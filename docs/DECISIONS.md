@@ -1,0 +1,61 @@
+# Decisions, blockers and source questions
+
+All entries are **open** as of December 16, 2026. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
+
+## Source decisions
+
+| ID | Decision | Default until resolved | Owner / affected work |
+| --- | --- | --- | --- |
+| 1 | ACH, check or both; 835 release timing | Manual payment; configurable trigger; no production release event selected | Alex, Sam, WakeMed; F1/F2/G1 |
+| 2 | Signed schedule and lesser-of rule | Production pricing blocked; billed below allowed holds | Contract owner (unassigned), Jamie review; C1/D2/F3 |
+| 3 | Patient cost-sharing | None; no PR adjustments; reassess scope if required | Business/contract owner (unassigned); D2/D3/F1 |
+| 4 | Inpatient pricing method | Inpatient lines hold; PER_DIEM and DRG disabled | Contract owner and Jamie (confirmation needed); D2/F3 |
+| 5 | FinThrive IDs and companion guide | Configurable values; placeholders in test only | Partner coordination owner unassigned; B4/B5/F2/F3 |
+| 6 | Facility 835 and zero-pay reporting | Build facility case; zero-pay 835 only if WakeMed agrees | WakeMed/FinThrive, Richard test delivery; F1/F3 |
+| 7 | Roster source | CSV snapshot for pilot | Data owner unassigned; C2/D1 |
+| 8 | BAA and retention | AI_ASSIST_MODE=off; synthetic data only | Compliance; D4/H2 |
+| 9 | S3 layout, Object Lock, retention | Separate archive bucket; confirm with infrastructure | Infrastructure owner unassigned; B3/F2/H2 |
+| 10 | Staffing | Confirm before committing dates | Richard/Jordyn coordination; all phases |
+| 11 | Payment grouping and UI authentication | One run per payee/employer funding account/approval batch, confirm with Alex; internal auth with role table and Platform bearer-JWT patterns | Alex for grouping; technical/security owner unassigned for auth; E1/G1 |
+
+Human approvals also remain outstanding for fee schedule sign-off, balancing rules, payment release, PHI controls, and denial rules (Jamie and McDermott). No automatic denials at launch. Coding-agent work cannot substitute for these approvals.
+
+## Source questions requiring resolution before affected implementation
+
+### Q1 — Queue placement and acceptance boundary
+
+The handoff §3 places intake/277CA before the PostgreSQL queue; §8 puts enqueueing in S1/I8 while describing one job per accepted claim. Deck slide 3 places I8 in the gateway; slide 4 says only intake-accepted claims queue for pricing. Clarify whether an earlier parsing job exists or I8 is logically after S2. The README depicts the common requirement that pricing jobs contain only intake-accepted claims. That depiction does not resolve transaction boundaries. Blocks affected A2/B5 orchestration design.
+
+### Q2 — Remittance release timing
+
+Handoff §12 allows ON_APPROVAL, ON_INITIATION or ON_SETTLEMENT, but decision 1 selects no default. Deck slide 6 describes initiation or settlement only. Do not select ON_APPROVAL or infer a production default from a diagram. Alex/Sam/WakeMed must agree on allowed events and the initial configuration. Blocks production F2 release and affected G1 state transitions.
+
+### Q3 — Claim and payment state ordering
+
+Handoff §6 places REMITTED before PAYMENT_APPROVED/PAYMENT_INITIATED/SETTLED, while §12 permits 835 delivery at initiation or settlement. A single linear state chain cannot describe all these orders without clarification. Define separate remittance/payment state dimensions or approve another explicit state contract before A2/D5/E1/F1/G1 implement transitions. Zero-pay/denied branches must remain representable without payment. No state-model correction is silently applied to the preserved source.
+
+### Q4 — Pricing bases and exact units
+
+Handoff §6 lists FLAT as a pricing basis, but §9 does not define its formula. §9 multiplies integer cents by units without defining supported unit precision or fractional-unit rounding. Define FLAT behavior and approved unit/rounding representation from the signed schedule and guides before D2 implementation. Also specify reviewed override balancing behavior; no invented rates or amount rules.
+
+## Inputs not supplied with this repository setup
+
+- Licensed 5010 guides and code lists; referenced synthetic 837P, 837I and 835 files.
+- Signed fee amendment, structured schedule, and approved independent expected prices.
+- FinThrive identifiers, companion guide, acknowledgment deadlines and partner test procedures.
+- Dated roster/provider snapshots and accountable source owners.
+- S3 resources, archive policy, bank procedures, approved denial list and compliance evidence.
+
+The supplied PowerPoint and build specification are preserved. Statements about legal advice, vendor versions, model availability and API costs are source assertions, not independently verified conclusions. Verify technical availability during A1/D4 and have responsible humans resolve legal/financial/compliance decisions.
+
+## Resolution record template
+
+```text
+Decision/question ID:
+Status: open | resolved | superseded
+Approved outcome and configuration/default:
+Approver and date:
+Evidence link (no sensitive data):
+Affected work items and acceptance changes:
+Source conflict resolved / remaining constraints:
+```

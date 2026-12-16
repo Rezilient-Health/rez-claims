@@ -1,0 +1,124 @@
+# rez-claims
+
+Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
+
+**Status: framework ready for review · Implementation not started · 0/24 work packages complete.**
+
+| Previous item | Current item / status | Next action | Next implementation item |
+| --- | --- | --- | --- |
+| Source review and phase decomposition | PREP-01 repository framework — awaiting review | Richard verifies the framework and authorizes implementation | A1.1 workspace/tooling setup — not started |
+
+[Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
+
+## Planned solution
+
+All components below are planned, not deployed. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
+
+```mermaid
+flowchart TB
+    IN["837P / 837I inbound exchange"]
+    OUT["Outbound exchange: 999 / TA1 / 277CA / 835"]
+    subgraph CLAIMS["rez-claims — launch scope; all components planned"]
+        subgraph WORKER["Worker — TypeScript pipeline and schedulers"]
+            GATE["S1 · EDI gateway<br/>Poll, receipt, archive and verify SHA-256"]
+            PARSE["X12 parse, validate and canonical mapping"]
+            ACK["999 / TA1 technical acknowledgment"]
+            INTAKE["S2 · Intake edits and duplicate checks"]
+            CA["277CA claim acceptance / rejection"]
+            QUEUE["Accepted claims · PostgreSQL job queue"]
+            PRICE["S3 · Eligibility, provider and pricing<br/>Deterministic integer cents"]
+            HOLD["Held claims · no remittance or payment"]
+            RESULT["Finalized result outbox"]
+            RUN["S6 · Payment run and unique TRN"]
+            REMIT["835 builder and balancing gate"]
+            RELEASE["835 release at agreed payment event<br/>Timing decision open"]
+            PAY["Funding check and distinct human approver"]
+            LEDGER["Append-only ledger<br/>Bank references, reconciliation and returns"]
+            RETRY["Retry, stuck-job recovery and dead letters"]
+        end
+        RAW[("Immutable S3 raw archive")]
+        DB[("One PostgreSQL database<br/>Claims, jobs, history, outbox and audit")]
+        REF["S4 · Versioned reference data<br/>Roster, employers, providers and fee schedule"]
+        AI["Optional Claude advice and cross-check<br/>Never calculates money · default off"]
+        WEB["S5 · React review and payment UI"]
+        API["Node HTTP API<br/>Roles, reviewer decisions and audit"]
+    end
+    BANK["External payment / bank confirmation<br/>Manual process at launch"]
+    IN --> GATE
+    GATE --> RAW
+    RAW --> PARSE
+    PARSE --> ACK --> OUT
+    PARSE --> INTAKE
+    INTAKE --> CA --> OUT
+    INTAKE -->|accepted only| QUEUE
+    QUEUE --> PRICE
+    QUEUE -.-> RETRY
+    REF --> PRICE
+    PRICE -.-> AI
+    AI -.-> PRICE
+    PRICE -->|exception or review-all mode| HOLD
+    HOLD --> WEB --> API
+    API -->|approved and balanced| RESULT
+    PRICE -->|all finalize gates pass| RESULT
+    RESULT --> RUN
+    RUN --> REMIT --> RELEASE --> OUT
+    RUN --> PAY
+    API -->|authorized approval| PAY
+    PAY -->|funded and approved| BANK
+    BANK -->|confirmed status| LEDGER
+    PAY --> LEDGER
+    LEDGER -.->|agreed event| RELEASE
+    WORKER -.-> DB
+    API -.-> DB
+    REF -.-> DB
+```
+
+The exchange is the existing S3 SFTP boundary used by FinThrive. The raw archive is a separate immutable S3 location. The repository will contain three deployables (`worker`, `api`, `web`), not one deployable per logical service. Rejected intake claims do not enter pricing; invalid transaction sets are quarantined. With AI off, every claim requires human review. Held claims receive neither an 835 nor payment; zero-pay claims receive an 835 only if WakeMed agrees. Bank confirmation alone advances settlement.
+
+Release timing, queue placement details and claim/payment state ordering require clarification before affected implementation; see [source questions Q1–Q4](docs/DECISIONS.md). The diagram does not choose an unresolved payment policy.
+
+## Delivery status
+
+| Phase | Scope | Packages | Estimate | Status |
+| --- | --- | --- | --- | --- |
+| A | Foundations | A1–A2 | 15 days | Not started |
+| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Not started |
+| C | Reference data | C1–C2 | 15 days | Not started |
+| D | Pricing and decisions | D1–D5 | 36 days | Not started |
+| E | Manual review | E1–E2 | 10 days | Not started |
+| F | 835 remittance | F1–F3 | 18 days | Not started |
+| G | Payment and reconciliation | G1–G3 | 21 days | Not started |
+| H | Production acceptance | H1–H2 | 20 days | Not started |
+
+Source targets: manual test 835 around **December 23, 2026**; WakeMed testing starts **January 19, 2027**; go-live target **March 1, 2027**. The **160 person-day** estimate depends on staffing and required approvals. These are planning targets, not verified commitments.
+
+## Repository framework
+
+```text
+apps/worker/          Pipeline and schedulers
+apps/api/             Review and payment API
+apps/web/             React review UI
+packages/x12/         Pure parsing, validation and EDI generation
+packages/contracts/   Zod schemas and DTOs
+packages/domain/      Business decisions and owned ports
+packages/db/          Prisma, migrations and repositories
+packages/integrations/ S3, Anthropic, clock and local-folder adapters
+fixtures/             Synthetic data only
+scripts/              Future loaders and test-835 tooling
+docs/                 Specification, phases, handoff, decisions and sources
+```
+
+Directories currently contain responsibility notes only. Runtime tooling, dependencies, CI, Docker and application code belong to A1 and later packages after verification.
+
+## Working on a phase
+
+Read [AGENTS.md](AGENTS.md) or [CLAUDE.md](CLAUDE.md) before work. Every session must update the previous item, current item/status, next concrete step, and next item in the phase in [STATUS.md](docs/STATUS.md), with matching phase checklists and this README summary. Completed items retain evidence and dated history so another conversation can resume reliably.
+
+Implementation requires Richard’s explicit start instruction. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and Claude is advisory only.
+
+## Source documents
+
+- [Full build handoff, sections 0–18](docs/CLAIMS_BUILD_HANDOFF.md); only the agent kickoff prompt was removed.
+- [Stack handoff](docs/CLAIMS_PLATFORM_STACK_HANDOFF.md) and [engineering standards snapshot](docs/reference/engineering-standards.md).
+- [Original solution and project-plan deck](docs/reference/wakemed-solution-project-plan.pptx) and [searchable slide text](docs/reference/deck-text.md).
+- [Source provenance and authority](docs/SOURCES.md).

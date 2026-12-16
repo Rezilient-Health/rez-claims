@@ -1,0 +1,20 @@
+# Local tooling and generated output
+.DS_Store
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+.data/
+.local/
+.contributions/
+# Real inbound/outbound claims and local database data must never enter Git
+inbound/
+outbound/
+raw-archive/
+postgres-data/
+*.pem
+*.key

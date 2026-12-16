@@ -1,0 +1,350 @@
+# Phase plan
+
+**Implementation: not started — awaiting Richard’s verification. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
+
+Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
+
+## Target windows
+
+| Window | Planned scope |
+| --- | --- |
+| Dec 16–23, 2026 | A1, A2 start, F3 manual 835, companion guide draft, C1 structure start |
+| Dec 24, 2026–Jan 18, 2027 | B1–B5, C1–C2, D1–D2, D5 and F1–F2 happy path |
+| Jan 19–Feb 14, 2027 | Seven-patient WakeMed testing (initial claims Jan 19–21; weeks of Jan 18 and 25), D3–D4, E1–E2, exceptions and G1 start |
+| Feb 15–Mar 1, 2027 | G1–G3, H1–H2, employee pilot and go-live decision |
+
+F3 is an early milestone despite its Phase F label. After authorization, proposed first item is A1.1; A2/C1 preparation and F3 follow readiness. D5’s early happy path must use review-all mode until D3/D4 and all gates are satisfied. No missing rates, guides or partner IDs may be invented to meet a date.
+
+## Cross-phase prerequisites and deliverables
+
+- [ ] X1: Supply licensed 5010 implementation guides/code lists and approved synthetic 837P, 837I and 835 samples (blocks guide-dependent B/F work).
+- [ ] X2: Confirm S3 layout, naming, Object Lock and retention with infrastructure; provision externally owned resources (B3/F2/H2).
+- [ ] X3: Supply signed schedule or structured proposed copy for flagged test use only (C1/D2/F3).
+- [ ] X4: Confirm FinThrive submitter ID, ISA05 qualifier and payer ID; draft, review and publish Rezilient companion guide (B4/B5/F2/F3).
+- [ ] X5: Name EDI/backend, pricing/data, frontend and QA owners; confirm technical lead capacity before dates are committed.
+- [ ] X6: Obtain BAA/retention and PHI-control decisions; keep AI off and development synthetic pending approval (D4/H2).
+- [ ] X7: Resolve source ambiguities Q1–Q4 and record the approved contract for affected work.
+
+## Phase A — Foundations
+
+Status: `not_started` · Estimate: 15 person-days · Gate: A1 reproducible build/local environment; A2 isolated-database reliability evidence. Proposed internal gate, not a separate source acceptance gate.
+
+### A1 — Repo, CI, tooling, docker-compose, local adapter
+
+Status: `not_started` · Estimate: 7 days · Class: Y · Owner: unassigned
+
+Prerequisites: User verification; stack/version availability. Source: §§3–5, 14.
+
+- [ ] **A1.1** — Validate runtime pins; configure npm workspaces, strict ESM TypeScript and build/test commands.
+- [ ] **A1.2** — Add non-root Docker, local PostgreSQL and synthetic-only folder configuration.
+- [ ] **A1.3** — Implement the local-folder adapter and CI; demonstrate reproducible local build and focused checks.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### A2 — DB foundation, job queue, dead letters, audit, control sequences
+
+Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+
+Prerequisites: A1; Q1/Q3 design resolution. Source: §§6, 8, 13–14.
+
+- [ ] **A2.1** — Model core tables and reviewed forward migrations, idempotency keys and status history.
+- [ ] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
+- [ ] **A2.3** — Prove constraints, concurrent claims, rollback, retries and audit writes against isolated PostgreSQL.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase B — 837 intake and acknowledgments
+
+Status: `not_started` · Estimate: 25 person-days · Gate: Gate B/C: parse all fixtures, return 999 and 277CA, and hold a versioned, dated fee schedule.
+
+### B1 — x12 core: tokenizer, envelope, control checks
+
+Status: `not_started` · Estimate: 4 days · Class: Y · Owner: unassigned
+
+Prerequisites: A1; licensed guides and synthetic samples. Source: §7.
+
+- [ ] **B1.1** — Derive separators from fixed-width ISA and tokenize without hardcoded delimiters.
+- [ ] **B1.2** — Validate envelopes, counts, control pairs and supported versions from licensed guides.
+- [ ] **B1.3** — Verify valid, malformed, alternate-delimiter and reused-control scenarios.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### B2 — 837P/I parsers and canonical mapping
+
+Status: `not_started` · Estimate: 8 days · Class: Y · Owner: unassigned
+
+Prerequisites: B1; canonical contracts. Source: §§6–8.
+
+- [ ] **B2.1** — Define canonical Zod claim contracts and source provenance.
+- [ ] **B2.2** — Map professional and institutional parties, lines, codes, units, dates and bill types.
+- [ ] **B2.3** — Golden-test both formats against synthetic samples and reject unsupported input.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### B3 — S3 intake, archive, receipts, stable-file detection
+
+Status: `not_started` · Estimate: 5 days · Class: Y · Owner: unassigned
+
+Prerequisites: A2; decision 9; infrastructure resources. Source: §§3, 8, 13.
+
+- [ ] **B3.1** — Implement all-object polling, stable-file checks and durable receipts with read-only inbound access.
+- [ ] **B3.2** — Copy original bytes to immutable archive and verify SHA-256 before parsing.
+- [ ] **B3.3** — Prove repeated delivery, duplicate-content receipts, archive failure and restart safety.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### B4 — 999, TA1 generation and X12 validation
+
+Status: `not_started` · Estimate: 4 days · Class: Y · Owner: unassigned
+
+Prerequisites: B1, B3; decisions 5/9; guides. Source: §§7–8.
+
+- [ ] **B4.1** — Implement guide-backed 999/TA1 builders and environment-usage validation.
+- [ ] **B4.2** — Correlate outbound acknowledgments and quarantine invalid interchanges/transactions.
+- [ ] **B4.3** — Golden-test acknowledgment outcomes, control numbers and segment counts.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### B5 — Intake edits, duplicate check, 277CA
+
+Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+
+Prerequisites: A2, B2, B4; Q1 resolved; guides. Source: §§7–8.
+
+- [ ] **B5.1** — Validate required fields, payer, NPI check digit, totals, dates, CI indicator and claim types.
+- [ ] **B5.2** — Reject exact duplicates; flag potential duplicates; build guide-backed 277CA.
+- [ ] **B5.3** — Prove only intake-accepted claims reach pricing and retries preserve claim/job identity.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase C — Reference data
+
+Status: `not_started` · Estimate: 15 person-days · Gate: Gate B/C shared with Phase B; source provenance and approved schedule controls retained.
+
+### C1 — Fee schedule model, loader, versioning
+
+Status: `not_started` · Estimate: 7 days · Class: P · Owner: unassigned
+
+Prerequisites: A2; working schedule; decision 2 for production. Source: §§6, 9.
+
+- [ ] **C1.1** — Model dated schedule versions, ranges, modifiers, setting and pricing basis.
+- [ ] **C1.2** — Load structured schedules with provenance, validation and explicit signed/proposed state.
+- [ ] **C1.3** — Verify effective dating and production exclusion of proposed rates; obtain human rate sign-off.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### C2 — Roster, employer and provider loaders
+
+Status: `not_started` · Estimate: 8 days · Class: Y · Owner: unassigned
+
+Prerequisites: A2; decision 7; source owners. Source: §§2, 6, 16.
+
+- [ ] **C2.1** — Define validated CSV snapshots and external member/employer/provider IDs.
+- [ ] **C2.2** — Load dated eligibility, engagement, Raleigh status, active employers and provider lists.
+- [ ] **C2.3** — Test replay, rejected rows and source snapshot provenance with synthetic data.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase D — Pricing and decisions
+
+Status: `not_started` · Estimate: 36 person-days · Gate: Gate D/E: independent price comparison matches to the cent; held claims reach the review UI with evidence.
+
+### D1 — Eligibility and provider checks
+
+Status: `not_started` · Estimate: 6 days · Class: P · Owner: unassigned
+
+Prerequisites: B5, C2. Source: §§2, 8.
+
+- [ ] **D1.1** — Check engagement, Raleigh and employer eligibility on service dates.
+- [ ] **D1.2** — Validate billing NPI against effective provider lists and retain evidence.
+- [ ] **D1.3** — Verify missing member, ineligible date and unknown provider produce review holds.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### D2 — Pricing engine with range resolution
+
+Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+
+Prerequisites: C1, B2; decisions 2–4; Q4. Source: §9.
+
+- [ ] **D2.1** — Implement signed effective schedule selection and exact/narrowest-range candidate resolution.
+- [ ] **D2.2** — Implement approved deterministic cents/basis-point pricing and lesser-of handling.
+- [ ] **D2.3** — Compare independent expected prices to the cent; verify ambiguous/missing codes and disabled inpatient methods hold.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### D3 — Exception checks, disposition, adjustments
+
+Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+
+Prerequisites: D1, D2; approved denial list; Q4. Source: §§8–9, 12.
+
+- [ ] **D3.1** — Implement all documented hold reasons and potential duplicate review.
+- [ ] **D3.2** — Apply approved disposition and CO-45 rules; keep PR disabled absent approved cost-sharing.
+- [ ] **D3.3** — Verify no automatic denials and require approved reasons/evidence for reviewer denial.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### D4 — Claude integration, decision log, mode flag
+
+Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+
+Prerequisites: D2; decision 8 for live use; model verification. Source: §10.
+
+- [ ] **D4.1** — Implement validated candidate mapping, cross-check and reviewer-note boundaries.
+- [ ] **D4.2** — Add off/synthetic_only/live modes, timeouts, retries, token/budget controls and safe decision logs.
+- [ ] **D4.3** — Prove invalid candidate/output and low confidence hold; test minimum input and pilot sampling.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### D5 — Auto-finalize, result outbox, balancing gate
+
+Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+
+Prerequisites: A2, D1, D2; D3/D4 for full acceptance; Q3. Source: §§6, 10, 12.
+
+- [ ] **D5.1** — Define transactional finalization, state/audit writes and idempotent result outbox.
+- [ ] **D5.2** — Enforce rule/balance/high-confidence checks and review-all behavior when AI is off.
+- [ ] **D5.3** — Test hold isolation, concurrent retries and line/claim/run invariants; obtain balancing-rule approval.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase E — Manual review
+
+Status: `not_started` · Estimate: 10 person-days · Gate: Gate D/E shared with Phase D; backend authorization and reviewer action history verified.
+
+### E1 — Review API
+
+Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+
+Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
+
+- [ ] **E1.1** — Define review DTOs, filters, evidence detail and internal bearer-JWT role policy.
+- [ ] **E1.2** — Implement approve-as-priced, reasoned override, approved denial and duplicate resolution.
+- [ ] **E1.3** — Prove backend authorization, concurrent decisions, audit/review history and repricing/balance validation.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### E2 — Review UI
+
+Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
+
+Prerequisites: E1. Source: §11.
+
+- [ ] **E2.1** — Build queue filters and detail views for trace, eligibility, AI advice and history.
+- [ ] **E2.2** — Implement review actions and role-aware screens using Platform table/list conventions.
+- [ ] **E2.3** — Verify held claims reach reviewers with evidence, action errors and safe state refresh.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase F — 835 remittance
+
+Status: `not_started` · Estimate: 18 person-days · Gate: Gate F: balanced professional and facility 835 files delivered to outbound and accepted by WakeMed in test.
+
+### F1 — 835 builder and invariants
+
+Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+
+Prerequisites: B1, A2, D5; guides; decisions 1/6; Q2/Q3. Source: §§7, 12.
+
+- [ ] **F1.1** — Build guide-backed 835 segments with CLM01 correlation and unique control numbers.
+- [ ] **F1.2** — Enforce line, claim, run and segment-count invariants including approved adjustments.
+- [ ] **F1.3** — Golden-test professional/facility, denied and confirmed zero-pay cases with independent totals.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### F2 — Delivery to S3, response handler
+
+Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
+
+Prerequisites: F1, B3; decisions 1/5/9; Q2. Source: §§12–13.
+
+- [ ] **F2.1** — Implement idempotent test/prod outbound delivery at the explicitly agreed release trigger.
+- [ ] **F2.2** — Correlate 999/TA1 responses with control IDs and persist delivery/ack states.
+- [ ] **F2.3** — Test retries, missing/mismatched responses and partner acceptance evidence.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### F3 — Manual test 835 and facility test cases
+
+Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+
+Prerequisites: Approved synthetic samples, guides, structured test schedule and partner IDs; A1 tooling. Source: §§7, 14–15.
+
+- [ ] **F3.1** — Inventory source samples and agree independent expected amounts for the manual test.
+- [ ] **F3.2** — Prepare reproducible manual test-835 tooling and add the missing facility case.
+- [ ] **F3.3** — Validate balance/control counts with human review and record FinThrive/WakeMed test feedback.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase G — Payment and reconciliation
+
+Status: `not_started` · Estimate: 21 person-days · Gate: Gate G: approved payment, ledger entries and reconciliation against bank references.
+
+### G1 — Payment runs, funding check, approval
+
+Status: `not_started` · Estimate: 8 days · Class: N · Owner: unassigned
+
+Prerequisites: D5, F1; decisions 1/11; Q2/Q3; finance owner. Source: §12.
+
+- [ ] **G1.1** — Have finance approve grouping, unique TRN linkage and funding/release rules.
+- [ ] **G1.2** — Prepare funding checks, AWAITING_FUNDS behavior and distinct preparer/approver workflow.
+- [ ] **G1.3** — Demonstrate manual approval and no unauthorized or partial release; record human acceptance.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### G2 — Ledger and posting rules
+
+Status: `not_started` · Estimate: 7 days · Class: N · Owner: unassigned
+
+Prerequisites: A2, G1; human-approved posting rules. Source: §§6, 12.
+
+- [ ] **G2.1** — Have finance define append-only event postings, derived balances and reversal rules.
+- [ ] **G2.2** — Prepare unique posting keys and atomic reservation/initiation/settlement/return recording.
+- [ ] **G2.3** — Prove replay cannot double-post and reconcile derived balances with independently approved examples.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### G3 — Reconciliation and bank-reference handling
+
+Status: `not_started` · Estimate: 6 days · Class: P · Owner: unassigned
+
+Prerequisites: G1, G2; bank process confirmed. Source: §12.
+
+- [ ] **G3.1** — Implement authorized manual bank-reference recording linked to run and TRN.
+- [ ] **G3.2** — Reconcile amount and bank-confirmed status; handle returns and discrepancies.
+- [ ] **G3.3** — Test duplicate references, mismatches and settlement confirmation with finance.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Phase H — Production acceptance
+
+Status: `not_started` · Estimate: 20 person-days · Gate: Gate H: WakeMed sign-off, pilot complete, runbook tested and Sam go-live decision.
+
+### H1 — End-to-end WakeMed test support, QA hardening
+
+Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+
+Prerequisites: B–G evidence; partner test readiness. Source: §§14, 18.
+
+- [ ] **H1.1** — Run all 14 documented partner scenarios using synthetic data and independent expected prices.
+- [ ] **H1.2** — Exercise replay, mid-job crash, duplicate delivery, dead letters and recovery.
+- [ ] **H1.3** — Record professional/facility remittance acceptance and close release-blocking defects.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+### H2 — Runbook, monitoring, pilot
+
+Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+
+Prerequisites: H1; security/infrastructure approvals; named operators. Source: §§13, 18.
+
+- [ ] **H2.1** — Document receipt/ack/aging/funding/reconciliation alerts, recovery and operational ownership.
+- [ ] **H2.2** — Exercise runbook and employee pilot with approved access and retention controls.
+- [ ] **H2.3** — Record WakeMed sign-off, Alex funding/reconciliation evidence and Sam go-live decision.
+
+Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+
+## Excluded from launch
+
+No benefit adjudication, accumulators, NCCI/medical necessity, COB, appeals, multiple health systems, 837D, 276/277 inquiries, NACHA generation or member portal. RH App/S7 read-only data integration is Phase 2 design only; it is not one of the 24 launch packages. Revisit scope through an approved decision if patient cost-sharing is required.
