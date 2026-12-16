@@ -25,11 +25,11 @@ Date: December 16, 2026. Contribution mode: AI (Codex); review owner: Richard. B
 | PostgreSQL `SELECT 1` | Returned 1 in isolated local database |
 | API/worker `id -u` | Both returned 1000 (non-root) |
 | `/api/status`, direct and via Vite | Synthetic/local mode, AI off, claims processing false |
-| Browser render | Headless Chromium check recorded with final handoff |
-| GitHub CI | Pending first push; result recorded in final handoff/PR |
+| Browser render | Passed: page rendered and displayed the successful real API connection state |
+| GitHub CI | [Implementation run passed](https://github.com/Rezilient-Health/rez-claims/actions/runs/49923879631). Current-head checks are on [PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1/checks). |
 | Documentation links / `git diff --check` | Passed |
 
-The first API test attempt was blocked by sandbox localhost-bind permissions; it passed when rerun with localhost access. No application fix was needed. Vite emits non-fatal dependency comment-annotation warnings; the production bundle builds. npm install reported zero known vulnerabilities at install time.
+The first API test attempt was blocked by sandbox localhost-bind permissions; it passed when rerun with localhost access. No application fix was needed. Vite emits non-fatal dependency comment-annotation warnings; the production bundle builds. npm install reported zero known vulnerabilities at install time. Hosted CI passed; its deprecated action-runtime annotation prompted updating checkout/setup-node to official v7.0.1/v7.2.0 releases. Current-head checks verify those updates.
 
 ## Boundaries and outstanding work
 

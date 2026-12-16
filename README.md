@@ -2,11 +2,11 @@
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Status: A1 foundations in progress · 0/24 work packages complete.**
+**Status: A1 implemented, awaiting review · 0/24 work packages accepted.**
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| A1.2 Docker/PostgreSQL | A1.3 adapter and CI — in progress | Finish verification and draft PR | A2.1 after Q1/Q3 resolution |
+| A1.3 adapter and CI verified | A1 — awaiting review ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) | Review foundations and resolve A2 state design | A2.1 after Q1/Q3 resolution |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -81,7 +81,7 @@ Release timing, queue placement details and claim/payment state ordering require
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
-| A | Foundations | A1–A2 | 15 days | A1 in progress |
+| A | Foundations | A1–A2 | 15 days | A1 awaiting review; A2 not started |
 | B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Not started |
 | C | Reference data | C1–C2 | 15 days | Not started |
 | D | Pricing and decisions | D1–D5 | 36 days | Not started |

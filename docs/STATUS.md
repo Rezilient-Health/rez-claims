@@ -1,22 +1,22 @@
 # Current work and conversation handoff
 
-Updated: December 16, 2026 (America/Denver). Program status: **in_progress**. Implementation completion: **0/24** work packages.
+Updated: December 16, 2026 (America/Denver). Program status: **awaiting_review** for A1. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | A1.2 complete: PostgreSQL healthy; API/worker UID 1000; synthetic status verified |
-| Current item | A1.3 — local adapter and CI verification |
-| Current status | `in_progress` |
+| Previous item | A1.3 complete: local adapter, CI and synthetic transport verified |
+| Current item | A1 — review of completed foundations ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) |
+| Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
 | Branch / base | `feat/a1-foundations` / `a08bd82` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | Finish web smoke check, documentation evidence and draft PR; verify hosted CI |
+| Next concrete step | Richard reviews PR #1; resolve Q1 queue boundary and Q3 separate remittance/payment state design before A2.1 |
 | Next item in phase | A2.1 after design questions Q1/Q3 are resolved |
 | Next queued package | A2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
 | Blockers | No A1 design blocker. AWS test SSO expired; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | Build, 8 tests, synthetic smoke, PostgreSQL and non-root containers passed; [A1 evidence](A1_FOUNDATIONS_EVIDENCE.md); hosted CI pending |
+| Verification | Build, 8 tests, synthetic smoke, PostgreSQL and non-root containers passed; [A1 evidence](A1_FOUNDATIONS_EVIDENCE.md); hosted implementation CI passed; current-head checks linked from PR #1 |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -59,3 +59,12 @@ Required human approvals / outstanding risks:
 - Evidence: strict build and 8 tests passed; synthetic transport smoke passed; PostgreSQL healthy with SELECT 1; API/worker UID 1000; API direct/proxy status confirmed synthetic and processing disabled.
 - S3: test SSO expired, exact claims prefix unknown; no real claim objects accessed.
 - Remaining review: A1 implementation and state-design questions for A2. See A1_FOUNDATIONS_EVIDENCE.md for limits.
+
+### December 16, 2026 — A1 implementation complete — awaiting_review
+
+- Previous: A1.3. Current: A1 review. Next concrete action: review [PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1). Next Phase A item: A2.1 after Q1/Q3 resolution, still not started.
+- Implementation commit: `fbebb6e`. All three A1 subtasks are checked off; package acceptance remains pending human review.
+- Verification: local build and 8 tests, synthetic transport, healthy PostgreSQL, non-root containers and headless Chromium page/API connection all passed. [Hosted implementation CI passed](https://github.com/Rezilient-Health/rez-claims/actions/runs/49923879631); final action-version updates are checked on the PR.
+- Local preview: http://127.0.0.1:4311 with Compose API/worker/PostgreSQL running. See LOCAL_DEVELOPMENT.md for stop commands and persistence boundaries.
+- Cloud limitation unchanged: test SSO expired; confirmed claims bucket/prefix needed. No real claim data accessed.
+- Remaining risks and non-scope are recorded in A1_FOUNDATIONS_EVIDENCE.md.
