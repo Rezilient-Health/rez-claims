@@ -23,6 +23,8 @@ jobs:
       - run: docker compose exec -T postgres psql -U claims_local -d claims_local -c 'SELECT 1;'
       - run: docker compose --profile app up -d --build --wait
       - run: curl --fail http://127.0.0.1:4310/api/status
+      - run: curl -fsS http://127.0.0.1:4311/ | grep -F 'Rezilient Claims'
+      - run: curl -fsS http://127.0.0.1:4311/api/status | grep -F '"dataMode":"synthetic"'
       - run: test "$(docker compose exec -T api id -u)" != 0
       - if: always()
         run: docker compose --profile app down --volumes

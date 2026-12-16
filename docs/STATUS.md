@@ -6,7 +6,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | A1.3 complete: local adapter, CI and synthetic transport verified |
+| Previous item | A1.3 preview restored and verified in Chromium |
 | Current item | A1 — review of completed foundations ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
@@ -68,3 +68,7 @@ Required human approvals / outstanding risks:
 - Local preview: http://127.0.0.1:4311 with Compose API/worker/PostgreSQL running. See LOCAL_DEVELOPMENT.md for stop commands and persistence boundaries.
 - Cloud limitation unchanged: test SSO expired; confirmed claims bucket/prefix needed. No real claim data accessed.
 - Remaining risks and non-scope are recorded in A1_FOUNDATIONS_EVIDENCE.md.
+
+### December 16, 2026 — A1.3 preview restored
+
+Codex (AI) on feat/a1-foundations from 51e88d7. Both ports refused connections with Docker stopped and the host web process gone. Added a detached Compose web service, API restart policy, preview proxy, CI probes and local instructions. Compose startup passed and Chromium rendered the connected synthetic status through port 4311. Docker Desktop must stay running. A1 remains under review in PR #1. Next step is review and Q1/Q3 resolution before A2.1.

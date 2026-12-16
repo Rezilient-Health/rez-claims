@@ -2,11 +2,11 @@
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Status: A1 implemented, awaiting review · 0/24 work packages accepted.**
+**Status: A1 preview restored, awaiting review · 0/24 work packages accepted.**
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| A1.3 adapter and CI verified | A1 — awaiting review ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) | Review foundations and resolve A2 state design | A2.1 after Q1/Q3 resolution |
+| A1.3 Compose preview verified | A1 — awaiting review ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) | Review foundations and resolve A2 state design | A2.1 after Q1/Q3 resolution |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -110,7 +110,17 @@ docs/                 Specification, phases, handoff, decisions and sources
 
 A1 adds workspace tooling, API/worker shells, a React status screen, Docker/PostgreSQL, CI and a synthetic local-folder adapter. Claims parsing, pricing, review, database schema and payment workflows remain planned.
 
-### Run locally
+### Open the local preview
+
+With Docker Desktop running, run this command from the repository root and open [WakeMed claims](http://127.0.0.1:4311/) on the same computer.
+
+```sh
+docker compose --profile app up -d --build --wait web
+```
+
+The preview and API run in the background. The page shows the synthetic environment status. For live editing, stop the preview with `docker compose --profile app stop web api` before starting the development servers.
+
+### Develop locally
 
 ```sh
 nvm use

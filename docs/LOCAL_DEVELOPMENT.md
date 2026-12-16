@@ -2,6 +2,12 @@
 
 A1 provides workspace tooling and process shells. It does not yet parse claims, price lines, authenticate reviewers, migrate a claims schema or release payments. All development data must be synthetic. S3 and Claude are not connected.
 
+## Open the preview
+
+Start Docker Desktop and run `docker compose --profile app up -d --build --wait web` in the repository root. Open [the local preview](http://127.0.0.1:4311/) on this Mac. Compose starts the API and serves the compiled app through Vite preview on loopback. Both services run independently of the terminal and restart with Docker unless explicitly stopped. The preview requires no AWS login or database.
+
+If the page is unreachable, check Docker Desktop and `docker compose --profile app ps`, then repeat the startup command. Use `docker compose --profile app stop web api` before switching to host development.
+
 ## Start from a clean checkout
 
 Use the repository pins (`Node 24.22.1`, `npm 11.19.0`):
@@ -51,7 +57,7 @@ curl --fail http://127.0.0.1:4310/api/status
 docker compose exec -T api id -u
 ```
 
-Stop the host API first to avoid a port conflict. Continue using `npm run dev:web` for the frontend. The worker uses the isolated `rez-claims-local_exchange_data` volume, **not** the host `.local/exchange` folder. Local adapter tests and `local:smoke` use disposable temporary folders.
+Stop the host API and web server first. Compose also starts the web preview on port 4311. The worker uses the isolated `rez-claims-local_exchange_data` volume, **not** the host `.local/exchange` folder. Local adapter tests and `local:smoke` use disposable temporary folders.
 
 ```sh
 docker compose --profile app down
