@@ -1,6 +1,6 @@
 # Phase plan
 
-**Implementation: not started — awaiting Richard’s verification. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
+**Implementation: authorized December 16, 2026 — A1 in progress. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
@@ -27,19 +27,19 @@ F3 is an early milestone despite its Phase F label. After authorization, propose
 
 ## Phase A — Foundations
 
-Status: `not_started` · Estimate: 15 person-days · Gate: A1 reproducible build/local environment; A2 isolated-database reliability evidence. Proposed internal gate, not a separate source acceptance gate.
+Status: `in_progress` · Estimate: 15 person-days · Gate: A1 reproducible build/local environment; A2 isolated-database reliability evidence. Proposed internal gate, not a separate source acceptance gate.
 
 ### A1 — Repo, CI, tooling, docker-compose, local adapter
 
-Status: `not_started` · Estimate: 7 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 7 days · Class: Y · Owner: Codex (AI), Richard (review)
 
-Prerequisites: User verification; stack/version availability. Source: §§3–5, 14.
+Prerequisites: User authorization recorded; Node 24.22.1 / npm 11.19.0 verified locally. Source: §§3–5, 14.
 
-- [ ] **A1.1** — Validate runtime pins; configure npm workspaces, strict ESM TypeScript and build/test commands.
-- [ ] **A1.2** — Add non-root Docker, local PostgreSQL and synthetic-only folder configuration.
+- [x] **A1.1** — Validate runtime pins; configure npm workspaces, strict ESM TypeScript and build/test commands.
+- [x] **A1.2** — Add non-root Docker, local PostgreSQL and synthetic-only folder configuration.
 - [ ] **A1.3** — Implement the local-folder adapter and CI; demonstrate reproducible local build and focused checks.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [A1 build/test/container evidence](A1_FOUNDATIONS_EVIDENCE.md). Local verification passed; hosted CI and human review pending.
 
 ### A2 — DB foundation, job queue, dead letters, audit, control sequences
 

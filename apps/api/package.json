@@ -1,0 +1,20 @@
+{
+  "name": "@rez-claims/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "test": "tsc -b tests && node --test tests/dist/*.test.js"
+  },
+  "dependencies": {
+    "@rez-claims/contracts": "0.1.0"
+  }
+}

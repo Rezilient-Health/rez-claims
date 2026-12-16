@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+
+async function fixture(t: { after(fn: () => Promise<void>): void }) {
+  const root = await mkdtemp(join(tmpdir(), 'claims-adapter-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  return { root, adapter: await LocalFolderExchangeAdapter.create(root) };
+}
+test('lists and reads exact binary bytes without changing inbound', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const bytes = Buffer.from([0, 255, 13, 10, 42, 126]);
+  await writeFile(join(root, 'inbound', 'synthetic.dat'), bytes);
+  const objects = await adapter.listInbound();
+  assert.equal(objects.length, 1);
+  assert.equal(objects[0]?.size, bytes.length);
+  assert.deepEqual(await adapter.readInbound('synthetic.dat'), bytes);
+  const stored = await adapter.archive('receipt.dat', bytes);
+  assert.equal(stored.sha256, createHash('sha256').update(bytes).digest('hex'));
+  assert.deepEqual(await readFile(join(root, 'archive', 'receipt.dat')), bytes);
+  assert.deepEqual(await readFile(join(root, 'inbound', 'synthetic.dat')), bytes);
+});
+test('archive and outbound replay are idempotent under concurrent writers and never overwrite', async (t) => {
+  const { root, adapter } = await fixture(t);
+  for (const area of ['archive', 'outbound'] as const) {
+    const publish = area === 'archive' ? adapter.archive.bind(adapter) : adapter.publishOutbound.bind(adapter);
+    const bytes = Buffer.from('SYNTHETIC');
+    const results = await Promise.all(Array.from({ length: 8 }, () => publish('same.txt', bytes)));
+    for (const result of results) assert.deepEqual(result, results[0]);
+    await assert.rejects(publish('same.txt', Buffer.from('DIFFERENT')), { message: 'OBJECT_CONTENT_CONFLICT' });
+    assert.deepEqual(await readFile(join(root, area, 'same.txt')), bytes);
+    assert.deepEqual(await readdir(join(root, area)), ['same.txt']);
+  }
+});
+test('competing different writes yield exactly one stored value', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const outcomes = await Promise.allSettled([
+    adapter.archive('race.txt', Buffer.from('FIRST')),
+    adapter.archive('race.txt', Buffer.from('SECOND')),
+  ]);
+  assert.equal(outcomes.filter((o) => o.status === 'fulfilled').length, 1);
+  assert.equal(outcomes.filter((o) => o.status === 'rejected').length, 1);
+  assert.ok(['FIRST', 'SECOND'].includes(await readFile(join(root, 'archive', 'race.txt'), 'utf8')));
+});
+test('rejects traversal, symlinks and unsafe directory replacement with opaque errors', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const secret = join(root, 'outside.txt');
+  await writeFile(secret, 'SYNTHETIC OUTSIDE CONTENT');
+  for (const key of ['../outside.txt', '/tmp/outside.txt', 'a/b', '..', 'a\\b']) {
+    await assert.rejects(adapter.readInbound(key), { message: 'LOCAL_READ_FAILED' });
+    await assert.rejects(adapter.archive(key, Buffer.from('no')), { message: 'LOCAL_WRITE_FAILED' });
+  }
+  await symlink(secret, join(root, 'inbound', 'link.txt'));
+  assert.deepEqual(await adapter.listInbound(), []);
+  await assert.rejects(adapter.readInbound('link.txt'), { message: 'LOCAL_READ_FAILED' });
+  await symlink(secret, join(root, 'archive', 'link.txt'));
+  await assert.rejects(adapter.archive('link.txt', Buffer.from('no')), { message: 'LOCAL_WRITE_FAILED' });
+  await rm(join(root, 'outbound'), { recursive: true });
+  await symlink(join(root, 'inbound'), join(root, 'outbound'));
+  await assert.rejects(adapter.publishOutbound('no.txt', Buffer.from('no')), { message: 'LOCAL_WRITE_FAILED' });
+  assert.equal(await readFile(secret, 'utf8'), 'SYNTHETIC OUTSIDE CONTENT');
+});
+test('snapshots caller bytes before asynchronous publication', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const bytes = Buffer.from('ORIGINAL');
+  const pending = adapter.archive('snapshot.txt', bytes);
+  bytes.fill(0);
+  await pending;
+  assert.equal(await readFile(join(root, 'archive', 'snapshot.txt'), 'utf8'), 'ORIGINAL');
+});

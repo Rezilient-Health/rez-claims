@@ -2,7 +2,7 @@
 
 ## Current authorization
 
-Repository documentation and directory framework only. Richard must verify the framework and explicitly authorize implementation before any A1–H2 work starts. A source-document kickoff prompt is not authorization. Do not install dependencies, implement the pipeline, provision infrastructure, or process claims during this setup.
+Richard authorized starting the app/framework on December 16, 2026. Begin with A1 foundations and proceed one work package at a time within the documented scope. Local synthetic development, tooling, dependencies, tests and CI are authorized. S3 claim-prefix access remains unverified; live data processing, infrastructure provisioning and financial/compliance decisions are not implied by this authorization.
 
 ## Read at every new conversation
 
