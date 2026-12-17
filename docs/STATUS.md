@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.4 synthetic API exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.4 simulated bank connector · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.8 escalation resolution and Demo queue |
-| Current item | B3.4 synthetic API exchange |
+| Previous item | B3.4 synthetic API exchange |
+| Current item | G1.4 simulated bank connector |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/synthetic-api-exchange` / `bb82da5` |
-| Scope / paths | Synthetic only. Integrations, worker, scripts and tests. No live credentials or changes to Demo. |
-| Next concrete step | Review the isolated API rehearsal |
-| Next item in phase | G1.4 simulated bank connector |
-| Next queued package | G1.4 simulated bank connector |
+| Branch / base | feat/synthetic-bank / a80d855 |
+| Scope / paths | Domain bank port, integrations and isolated synthetic drill. No live release or credentials. |
+| Next concrete step | Review the simulated bank failure and return cases |
+| Next item in phase | B3.5 isolated SFTP exchange |
+| Next queued package | B3.5 isolated SFTP exchange |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.4 evidence below. |
+| Verification | See dated G1.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -323,3 +323,7 @@ Codex implemented Richard’s queue and escalation request in the web client. Op
 ### December 17, 2026 — B3.4 synthetic API exchange — awaiting_review
 
 Codex added a loopback adapter and disposable worker test for B3 and F2. All ten integration package tests, npm run test:exchange and the Operations drill passed. Verified 14 generated submissions, archived responses, restart, lost confirmation and reconciliation. The earlier E2.8 npm run check, extended Operations browser suite and local health rerun passed. No live settings, partner validation or release permissions changed.
+
+### December 17, 2026 — G1.4 simulated bank connector — awaiting_review
+
+Codex implemented a synthetic bank port, loopback adapter and mock bank under G1–G3. All 12 integration package tests and npm run test:exchange passed. The register showed zero net paid and 12500 cents outstanding after replaying a return. No live ACH, releases, bank credentials or changes to Demo. Provider mapping and finance approval remain open.

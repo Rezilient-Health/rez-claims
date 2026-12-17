@@ -4,11 +4,12 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { template, scenarios, assess } from '@rez-claims/contracts';
+import { template, scenarios, assess, paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims, fixture } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
-import { InboundReceiptPoller } from '@rez-claims/domain';
+import { mockBank } from './mock-bank.mjs';
+import { InboundReceiptPoller, submitReserved } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 
@@ -75,7 +76,7 @@ await sandbox(async ({ url, root }) => {
   await once(server, 'listening');
   const lab = { port: server.address().port, token, paths };
   const store = createLocalClaims(url);
-  let worker;
+  let worker, bank;
   try {
     worker = await localRuns(url, root, lab);
     const get = async () => (await store.list(undefined, id))[0];
@@ -100,6 +101,15 @@ await sandbox(async ({ url, root }) => {
       for (const d of c.documents) assert.ok(sent.has(paths.outbound + d.id + '.json'));
     await move('approve');
     await move('reserve');
+    bank = await mockBank();
+    const reserved = await claim();
+    assert.equal(reserved.payment, 'RESERVED');
+    const instruction = { clientReference: reserved.id, amountCents: reserved.review.total };
+    const accepted = await submitReserved(bank.client, instruction);
+    assert.equal(accepted.state, 'ACCEPTED');
+    assert.deepEqual(await submitReserved(bank.client, instruction), accepted);
+    assert.equal(bank.submissions(), 1);
+    assert.equal(await bank.client.availableCents(), 487500);
     await move('initiate');
     await worker.close();
     worker = await localRuns(url, root, lab);
@@ -132,15 +142,41 @@ await sandbox(async ({ url, root }) => {
       await receipts.close();
     }
     await assert.rejects(move('reconcile'));
-    await move('settle', { confirmedCents: 12500, bankReference: randomUUID() });
+    bank.settle(instruction.clientReference);
+    const settled = await bank.client.lookup(instruction);
+    assert.equal(settled.state, 'SETTLED');
+    assert.equal(settled.bankReference, accepted.bankReference);
+    await move('settle', {
+      confirmedCents: settled.amountCents,
+      bankReference: settled.bankReference,
+    });
     await move('reconcile');
     await worker.tick();
     assert.equal((await claim()).payment, 'RECONCILED');
     assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
+    bank.returnFunds(c.id);
+    const returned = await bank.client.lookup(instruction);
+    assert.equal(returned.state, 'RETURNED');
+    assert.equal(returned.bankReference, accepted.bankReference);
+    const reversal = {
+      action: 'return_payment',
+      id: c.id,
+      version: (await claim()).version,
+      reference: returned.returnReference,
+    };
+    await store.operate(reversal);
+    await store.operate(reversal);
+    const register = paymentRegister(await get());
+    assert.equal(register.paid, 0);
+    assert.equal(register.outstanding, 12500);
+    assert.equal(register.rows[0].returnedCents, 12500);
+    assert.equal(await bank.client.availableCents(), 500000);
+    assert.equal(bank.submissions(), 1);
     console.log(
-      'Synthetic API: 14 scenarios, verified archives, restart, lost PUT response, one 835, acknowledgment and reconciliation passed.',
+      'Synthetic API: 14 scenarios, verified archives, restart, lost PUT response, one 835, acknowledgment, bank timeout, reconciliation and post-settlement return passed.',
     );
   } finally {
+    bank?.close();
     server.close();
     server.closeAllConnections();
     await Promise.all([worker?.close(), store.close()]);
