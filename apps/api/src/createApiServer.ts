@@ -3,6 +3,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
+  RegisteredReport,
   ReportRequest,
   mayPreviewReport,
   createFrameworkStatus,
@@ -37,6 +38,7 @@ export function createApiServer(
   },
   local?: {
     audit?(input: AuditFilter): Promise<AuditPage>;
+    registeredReport?(batch: string): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
     overview?(): Promise<Overview>;
     operate?(input: OpsCommand): Promise<void>;
@@ -90,6 +92,24 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
+      if (
+        local?.registeredReport &&
+        request.method === 'GET' &&
+        request.url?.split('?')[0] === '/api/registered-report'
+      ) {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url.split('?')[1]);
+        const id = ReceiptId.safeParse(params.get('batch'));
+        if (params.size !== 1 || !id.success) return send(400, { error: 'invalid_batch' });
+        try {
+          const report = await local.registeredReport(id.data);
+          return report
+            ? send(200, RegisteredReport.parse(report))
+            : send(404, { error: 'batch_unavailable' });
+        } catch {
+          return send(409, { error: 'unverified_totals' });
+        }
+      }
       if (request.method === 'GET' && request.url?.split('?')[0] === '/api/sample-report') {
         const params = new URLSearchParams(request.url.split('?')[1]);
         const parsed = ReportRequest.safeParse(Object.fromEntries(params));

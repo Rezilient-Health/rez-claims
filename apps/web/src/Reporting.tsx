@@ -1,8 +1,9 @@
+import { RegisteredPayments } from './RegisteredPayments.js';
 import { ReportLab } from './ReportLab.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { AuditPage, claimTotals, type Overview } from '@rez-claims/contracts';
+import { allowed, AuditPage, claimTotals, type Overview } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import { human } from './ReviewReason.js';
 
@@ -125,6 +126,7 @@ export function Reports({ data }: { data: Overview }) {
           ))}
         </section>
       </div>
+      {allowed(data.role, 'register_employer') && <RegisteredPayments runs={data.runs} />}
       <ReportLab role={data.role} />
       <section className="panel">
         <h2>Daily results</h2>

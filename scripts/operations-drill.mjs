@@ -43,6 +43,14 @@ await sandbox((lab) =>
         (await fetch('http://127.0.0.1:' + server.address().port + '/api/employers')).status,
         403,
       );
+      assert.equal(
+        (
+          await fetch(
+            'http://127.0.0.1:' + server.address().port + '/api/registered-report?batch=' + batch,
+          )
+        ).status,
+        403,
+      );
       for (const [route, payload] of [
         ['operations', config],
         ['operations', registration],
@@ -194,6 +202,14 @@ await sandbox((lab) =>
       confirmedCents: 12500,
       bankReference: randomUUID(),
     });
+    const paidReport = await store.registeredReport(batch);
+    assert.equal(paidReport.excluded, 0);
+    assert.equal(paidReport.groups.length, 1);
+    assert.equal(paidReport.groups[0].group, group);
+    assert.equal(paidReport.groups[0].totals.people, 2);
+    assert.equal(paidReport.groups[0].totals.approved, 52500);
+    assert.equal(paidReport.groups[0].totals.net, 12500);
+    assert.equal(paidReport.groups[0].totals.outstanding, 40000);
     const settled = claimTotals((await store.overview()).rows);
     assert.equal(settled.paid, 12500);
     assert.equal(settled.outstanding, 40000);
@@ -210,6 +226,10 @@ await sandbox((lab) =>
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
     assert.equal(paymentRegister(await get()).paid, 0);
     assert.equal((await store.overview()).rows.filter((c) => c.returned).length, 1);
+    const returnedReport = await store.registeredReport(batch);
+    assert.equal(returnedReport.ledgerNet, 0);
+    assert.equal(returnedReport.groups[0].totals.returned, 12500);
+    assert.equal(returnedReport.groups[0].totals.outstanding, 52500);
     const reversed = claimTotals((await store.overview()).rows);
     assert.equal(reversed.returned, 12500);
     assert.equal(reversed.paid, 0);

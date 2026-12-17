@@ -29,6 +29,7 @@ import {
   type CanonicalClaim,
 } from '@rez-claims/contracts';
 import {
+  registeredReport,
   checkEmployerChange,
   intakeChecks,
   priceLocal,
@@ -746,6 +747,49 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           }),
         ),
       });
+    },
+    async registeredReport(batch: string) {
+      return db.$transaction(
+        async (tx) => {
+          const run = await tx.local_batches.findFirst({
+            where: { id: batch, s3_demo: false, ready: true, replay_of: null },
+            select: { id: true },
+          });
+          if (!run) return null;
+          const rows = await tx.local_claims.findMany({
+            where: { batch_id: batch, claim_state: 'APPROVED' },
+            include: { events: { select: { action: true, amount: true } } },
+            orderBy: { id: 'asc' },
+          });
+          const history = await tx.local_employer_history.findMany({
+            where: { person_id: { in: rows.flatMap((c) => (c.person_id ? [c.person_id] : [])) } },
+          });
+          const journal = await tx.local_events.groupBy({
+            by: ['action'],
+            where: { claim: { batch_id: batch }, action: { in: ['SETTLE', 'PAYMENT_RETURNED'] } },
+            _sum: { amount: true },
+          });
+          const total = (action: string) =>
+            journal.find((e) => e.action === action)?._sum.amount ?? 0;
+          return registeredReport(
+            batch,
+            rows.map((row) => {
+              const claim = parseCanonicalClaim(row.canonical);
+              return {
+                personId: row.person_id,
+                dates: claim.lines.map((line) => line.serviceDate),
+                billed: claim.billedCents,
+                approved: LocalReview.parse(row.review).total ?? 0,
+                payment: row.payment_state,
+                events: row.events,
+              };
+            }),
+            history.map((e) => EmployerChange.parse(e.change)),
+            { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
+          );
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async employers() {
       const [people, history] = await db.$transaction([

@@ -131,3 +131,11 @@ The server checks role, group, audience and request parameters. The employer res
 - For all of 2026, group A has three claims across two encounters, five lines and two people. One payment returns and a third claim is unpaid. Net paid is $30. Group B is a separate person and claim.
 
 Real outputs still require authoritative group assignment, definition of encounters, carrier policy and paid-date rules, approved benchmarks, recipient grants, disclosure controls and validated delivery paths.
+
+### Registered group payments
+
+In **Operations → Reports**, an administrator or sandbox user can select a completed local run under **Registered group payments**. This uses the selected run's approved claims, recorded settlement and return events, and current synthetic enrollment history. It is independent of the fictional audience preview and the receipt-date filters. Custom reference runs are supported. S3 and correction replays are excluded.
+
+- Each service date must have exactly one enrollment for the recorded person. All lines must agree on group and plan. A renewal within the same group and plan is acceptable. Missing identity or coverage, overlapping coverage, and changes of group or plan place the entire claim in an unresolved bucket. Later changes in enrollment history can change the attribution.
+- Net is settled minus returned. Outstanding is approved minus net. Reserved and initiated amounts are outstanding. A full return restores the outstanding amount. The read transaction checks claim states and amounts against a separate aggregate query over the same run's local payment events. It stops on mismatch. This is an internal consistency check, not independent bank confirmation.
+- The run total includes unresolved claims. Only uniquely attributed group and plan aggregates appear in the matched CSV. The file contains integer cents and no individual IDs. People counts are distinct within a row and should not be summed across rows.

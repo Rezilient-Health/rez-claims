@@ -1,0 +1,93 @@
+import { RegisteredReport, type EmployerChange } from '@rez-claims/contracts';
+
+type Claim = {
+  personId: string | null;
+  dates: string[];
+  billed: number;
+  approved: number;
+  payment: string;
+  events: { action: string; amount: number | null }[];
+};
+type Coverage = Extract<EmployerChange, { action: 'add_coverage' }>;
+type Reason = RegisteredReport['unresolved'][number]['reason'];
+type Attribution = { reason: Reason } | { group: string; plan: string };
+function assign(c: Claim, coverage: Coverage[]): Attribution {
+  if (!c.personId) return { reason: 'Missing identity' };
+  const terms = coverage.filter((term) => term.personId === c.personId);
+  const matches = c.dates.map((date) =>
+    terms.filter((term) => term.start <= date && date <= term.end),
+  );
+  if (matches.some((rows) => rows.length > 1)) return { reason: 'Overlapping coverage' };
+  const first = matches[0]?.[0];
+  if (!first || matches.some((rows) => !rows.length)) return { reason: 'No coverage' };
+  if (matches.some((rows) => rows[0]!.group !== first.group || rows[0]!.plan !== first.plan))
+    return { reason: 'Group or plan changed' };
+  return { group: first.group, plan: first.plan };
+}
+type Entry = Claim & { settled: number; returned: number };
+function sum(rows: Entry[]) {
+  const add = (k: 'billed' | 'approved' | 'settled' | 'returned') =>
+    rows.reduce((n, row) => n + row[k], 0);
+  const settled = add('settled'),
+    returned = add('returned'),
+    net = settled - returned;
+  return {
+    people: new Set(rows.flatMap((c) => (c.personId ? [c.personId] : []))).size,
+    claims: rows.length,
+    lines: rows.reduce((n, c) => n + c.dates.length, 0),
+    billed: add('billed'),
+    approved: add('approved'),
+    settled,
+    returned,
+    net,
+    outstanding: add('approved') - net,
+  };
+}
+export function registeredReport(
+  batch: string,
+  claims: Claim[],
+  history: EmployerChange[],
+  ledger: { settled: number; returned: number },
+) {
+  const coverage = history.filter((e) => e.action === 'add_coverage');
+  const buckets = new Map<string, { key: Attribution; rows: Entry[] }>();
+  const all: Entry[] = [];
+  for (const c of claims) {
+    const pay = c.events.filter((e) => e.action === 'SETTLE');
+    const back = c.events.filter((e) => e.action === 'PAYMENT_RETURNED');
+    const paid = ['SETTLED', 'RECONCILED'].includes(c.payment);
+    if (
+      !Number.isSafeInteger(c.approved) ||
+      c.approved <= 0 ||
+      pay.length !== Number(paid) ||
+      back.length > 1 ||
+      (paid && pay[0]!.amount !== c.approved) ||
+      (back.length && (!paid || back[0]!.amount !== c.approved))
+    )
+      throw Error('INVALID_SETTLEMENT');
+    const entry = { ...c, settled: pay[0]?.amount ?? 0, returned: back[0]?.amount ?? 0 };
+    all.push(entry);
+    const key = assign(c, coverage),
+      id = JSON.stringify(key);
+    if (!buckets.has(id)) buckets.set(id, { key, rows: [] });
+    buckets.get(id)!.rows.push(entry);
+  }
+  const groups: RegisteredReport['groups'] = [],
+    unresolved: RegisteredReport['unresolved'] = [];
+  for (const { key, rows } of buckets.values()) {
+    const totals = sum(rows);
+    if ('reason' in key) unresolved.push({ ...key, totals });
+    else groups.push({ ...key, totals });
+  }
+  const totals = sum(all);
+  if (ledger.settled !== totals.settled || ledger.returned !== totals.returned)
+    throw Error('REPORT_MISMATCH');
+  return RegisteredReport.parse({
+    batch,
+    totals,
+    groups,
+    unresolved,
+    excluded: unresolved.reduce((n, r) => n + r.totals.claims, 0),
+    ledgerNet: ledger.settled - ledger.returned,
+  });
+}

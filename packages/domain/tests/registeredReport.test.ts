@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registeredReport } from '@rez-claims/domain';
+import { EmployerChange } from '@rez-claims/contracts';
+
+const batch = crypto.randomUUID(),
+  personId = crypto.randomUUID();
+const claim = {
+  personId,
+  dates: ['2026-01-01', '2026-07-01'],
+  billed: 10000,
+  approved: 6000,
+  payment: 'SETTLED',
+  events: [{ action: 'SETTLE', amount: 6000 }],
+};
+const ledger = { settled: 6000, returned: 0 };
+const term = EmployerChange.parse({
+  action: 'add_coverage',
+  revision: 2,
+  group: 'SYN-A',
+  plan: 'SYN-X',
+  personId,
+  eligibilityId: 'SYN-1',
+  individual: 'SYN-IND',
+  start: '2026-01-01',
+  end: '2026-12-31',
+});
+assert.equal(term.action, 'add_coverage');
+test('unresolved coverage remains in the run and out of group amounts', () => {
+  for (const [history, reason] of [
+    [[], 'No coverage'],
+    [[term, { ...term, group: 'SYN-B' }], 'Overlapping coverage'],
+    [
+      [
+        { ...term, end: '2026-06-30' },
+        { ...term, plan: 'SYN-Y', start: '2026-07-01' },
+      ],
+      'Group or plan changed',
+    ],
+  ] as const) {
+    const result = registeredReport(batch, [claim], [...history], ledger);
+    assert.equal(result.unresolved[0]!.reason, reason);
+    assert.equal(result.excluded, 1);
+    assert.equal(result.unresolved[0]!.totals.net, 6000);
+    assert.equal(result.groups.length, 0);
+    assert.equal(result.totals.net, result.ledgerNet);
+    assert.doesNotMatch(JSON.stringify(result), new RegExp(personId));
+  }
+});
+test('unambiguous renewals count once, repeated claims for one person count once per person', () => {
+  const history = [
+    EmployerChange.parse({ ...term, end: '2026-06-30' }),
+    EmployerChange.parse({ ...term, eligibilityId: 'SYN-2', start: '2026-07-01' }),
+  ];
+  const result = registeredReport(
+    batch,
+    [claim, { ...claim, events: [], payment: 'RESERVED' }],
+    history,
+    ledger,
+  );
+  assert.equal(result.groups[0]!.totals.people, 1);
+  assert.equal(result.groups[0]!.totals.claims, 2);
+  assert.equal(result.groups[0]!.totals.lines, 4);
+  assert.equal(result.groups[0]!.totals.outstanding, 6000);
+});
+test('stop when settlement, return or independent journal totals disagree', () => {
+  assert.throws(() => registeredReport(batch, [claim], [term], { ...ledger, settled: 5999 }));
+  assert.throws(() => registeredReport(batch, [{ ...claim, events: [] }], [term], ledger));
+  assert.throws(() =>
+    registeredReport(
+      batch,
+      [{ ...claim, events: [...claim.events, { action: 'PAYMENT_RETURNED', amount: 3000 }] }],
+      [term],
+      { ...ledger, returned: 3000 },
+    ),
+  );
+});
