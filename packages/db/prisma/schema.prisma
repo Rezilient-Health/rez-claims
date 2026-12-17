@@ -173,7 +173,18 @@ model local_review_actions {
  note String
  @@id([claim_id,revision])
 }
+model local_claim_people {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ namespace String
+ person_token String
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ claims local_claims[]
+ @@unique([namespace,person_token])
+}
 model local_claims {
+ person_id String? @db.Uuid
+ person local_claim_people? @relation(fields:[person_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ @@index([person_id])
  owner String?
  escalated Boolean @default(false)
  updates local_review_actions[]

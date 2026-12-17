@@ -1095,6 +1095,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             owner: c.owner,
             escalated: c.escalated,
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
+            personId: c.person_id,
             submission: c.canonical,
             version: c.version,
             claim: c.claim_state,
@@ -1195,11 +1196,22 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               policy.maxAttempts,
             )
           : null;
+        // Only the generated fixtures guarantee individual (not family) identifiers.
+        let personId: string | null = null;
+        if (claim?.payerId === 'SYN-P' && /^SYN-M[0-9]+$/.test(claim.memberId)) {
+          const [person] = await tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO local_claim_people(namespace, person_token)
+            VALUES ('synthetic-v1', ${claim.memberId})
+            ON CONFLICT (namespace, person_token) DO UPDATE SET person_token = EXCLUDED.person_token
+            RETURNING id`;
+          personId = person!.id;
+        }
         const row = await tx.local_claims.create({
           data: {
             batch_id: batch,
             scenario,
             receipt_id: receipt.receipt_id,
+            person_id: personId,
             job_id: job,
             ...(claim ? { canonical: claim } : {}),
             reasons: accepted ? checks.holds : checks.errors,

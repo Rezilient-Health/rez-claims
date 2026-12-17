@@ -9,3 +9,6 @@ node_modules
 .data
 docs/reference
 packages/db/src/generated/
+
+*.xlsx
+*.schedule-review.json

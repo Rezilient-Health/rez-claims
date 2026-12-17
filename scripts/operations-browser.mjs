@@ -94,6 +94,8 @@ try {
     .first()
     .waitFor();
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await p.getByText(/^Claims identity ·/).click();
+  await p.getByText('Organization unassigned · MPI not linked').waitFor();
   await button('Initiate simulated payout').click();
   await button('Simulate settlement').waitFor();
   await p.goto(root + '/operations?tab=Payments&run=' + run);
@@ -145,6 +147,30 @@ try {
     .first()
     .waitFor();
   await tab('Reference data');
+  await p.getByText(/Proposed fee schedules/).click();
+  await p.getByLabel('Open private schedule').setInputFiles({
+    name: 'test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'schedule-review-v1',
+        sources: ['0'.repeat(64), '1'.repeat(64)],
+        rows: [
+          {
+            section: 'ASP',
+            sheet: 'ASP',
+            row: 8,
+            fields: ['TEST1', 'Synthetic error', '#VALUE!'],
+            flags: ['Excel error'],
+          },
+        ],
+      }),
+    ),
+  });
+  await p.getByLabel('Filter schedule').selectOption('Excel error');
+  await p.getByText(/Synthetic error/).waitFor();
+  await button('Clear schedule').click();
+  assert.equal(await p.getByText(/Synthetic error/).count(), 0);
   await p.getByLabel('Find a record').fill('VISIT');
   assert.equal(await p.locator('.ops tbody tr').count(), 2);
   await p.getByRole('button', { name: /Members ·/ }).click();

@@ -626,6 +626,25 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
+                <details>
+                  <summary>
+                    {c.personId
+                      ? 'Claims identity · ' + c.personId.slice(0, 8)
+                      : 'Claims identity unavailable'}
+                  </summary>
+                  {c.personId ? (
+                    <>
+                      <p>Claims ID · {c.personId}</p>
+                      <p>Organization unassigned · MPI not linked</p>
+                      <p>
+                        {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
+                        submission(s) for this person in this run.
+                      </p>
+                    </>
+                  ) : (
+                    <p>No verified synthetic person identifier was available at intake.</p>
+                  )}
+                </details>
                 {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
                 {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>

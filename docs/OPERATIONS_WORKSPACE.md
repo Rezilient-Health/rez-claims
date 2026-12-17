@@ -39,3 +39,15 @@ In Settings, use Integration routes to preview inbound and outbound connection p
 - **Reference data** shows the versioned schedule and roster library. **Payments** previews test bank statements and reconciles matched settlements. See the [local run guide](LOCAL_RUNS.md) for templates and controls.
 - **Reports** groups current outcomes by UTC receipt day and source. Every generated submission and replay is counted. Returned payments reduce net settled and restore outstanding amounts. Approval time uses claims with an approval event. Billed less approved covers approved claims with known amounts and is not an estimate of realized savings.
 - **Audit** lets admins, observers and sandbox users search 50 events per page by action, simulated actor, entity or complete record ID. Identifiers open separately from the claim history. Events identify test roles and services. Employee attribution and production retention are pending.
+
+### Proposed schedule review
+
+With Python 3 and openpyxl 3.1.5, run `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx` on the two trusted local exports in that order. The command replaces the private file `.local/proposed.schedule-review.json` (mode 0600). It contains confidential text, source hashes and unrounded values. Keep it outside Git, tickets and logs. Run `python3 scripts/test-stage-schedules.py` for synthetic regression checks.
+
+In Operations → Reference data, open **Proposed fee schedules** with reference access. Select the private file locally (Cmd+Shift+G in the macOS picker to enter the path). Filter by section or issue. Clear the schedule when finished. This viewer has no upload, activation or pricing connection. Verify notes and overlaps against the original sheets. Header dates are not coverage dates. See DECISIONS.md.
+
+### Claims identity
+
+Open a submission in Operations → Claims, then expand **Claims identity**. Intake links a decoded local fixture to one UUID in the same transaction as claim creation. The generated SYN-P fixture set assigns individual SYN-M tokens that remain stable across runs. A repeat, hold or duplicate does not create a new person. Existing matching synthetic rows are backfilled. A malformed envelope without a decoded person stays unlinked. A receipt alone never creates a person.
+
+The UUID identifies a provisional claims record only. Do not reuse the synthetic rule for family or subscriber IDs. Organization ownership, membership history and MPI crosswalks remain open in C2.5. There are no external lookups, organization defaults, identity editing permissions or changes to eligibility and payments.

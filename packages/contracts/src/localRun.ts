@@ -140,6 +140,7 @@ export const LocalRuns = z.array(
             actor_id: z.uuid(),
           }),
         ),
+        personId: z.uuid().nullable(),
         submission: z
           .object({
             type: z.enum(['837P', '837I']),
