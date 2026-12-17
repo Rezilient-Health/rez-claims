@@ -1,6 +1,6 @@
 # Phase plan
 
-**B1.3 structural verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.1 canonical contracts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -81,15 +81,15 @@ Acceptance evidence: Structural tests passed against abstract fixtures. Version 
 
 ### B2 — 837P/I parsers and canonical mapping
 
-Status: `not_started` · Estimate: 8 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: B1; canonical contracts. Source: §§6–8.
 
-- [ ] **B2.1** — Define canonical Zod claim contracts and source provenance.
+- [x] **B2.1** — Define canonical Zod claim contracts and source provenance.
 - [ ] **B2.2** — Map professional and institutional parties, lines, codes, units, dates and bill types.
 - [ ] **B2.3** — Golden-test both formats against synthetic samples and reject unsupported input.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Professional and institutional contract tests passed. Partner loop mappings and golden comparisons pending guides and samples.
 
 ### B3 — S3 intake, archive, receipts, stable-file detection
 
