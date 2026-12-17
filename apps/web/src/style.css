@@ -1,10 +1,19 @@
+/* rez-code: packages/frontend-react/src/theme/extendPalette.ts */
+:root {
+  --rez-primary: #001d3f;
+  --rez-blue2: #bfd7ea;
+  --rez-blue3: #f0f5fa;
+  --rez-light-blue: #e3eef8;
+  --rez-action-blue: #2563eb;
+}
+
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: #f4f7fa;
-  color: #172b43;
+  background: var(--rez-blue3);
+  color: var(--rez-primary);
   font:
     14px -apple-system,
     BlinkMacSystemFont,
@@ -35,11 +44,11 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 3px solid #55b9da;
+  outline: 3px solid var(--rez-action-blue);
   outline-offset: 2px;
 }
 header {
-  background: #112e42;
+  background: var(--rez-primary);
   color: white;
 }
 .bar,
@@ -75,7 +84,7 @@ label,
   border-left: 1px solid #496274;
   padding-left: 12px;
   font-size: 18px;
-  color: #c9dae6;
+  color: var(--rez-blue2);
 }
 nav {
   height: 100%;
@@ -85,7 +94,7 @@ nav {
 nav a {
   height: 100%;
   gap: 8px;
-  color: #c6d5de;
+  color: var(--rez-blue2);
   text-decoration: none;
   font-weight: 500;
   border-bottom: 3px solid transparent;
@@ -93,13 +102,13 @@ nav a {
 }
 nav a.active {
   color: white;
-  border-color: #6ee2c7;
+  border-color: var(--rez-blue2);
 }
 .mode {
   margin-left: auto;
   border: 1px solid #496274;
   border-radius: 6px;
-  color: #dce6ec;
+  color: var(--rez-light-blue);
   padding: 6px 10px;
   font-size: 12px;
 }
@@ -110,8 +119,8 @@ nav a.active {
   border-radius: 50%;
 }
 .avatar {
-  background: #d1f3ec;
-  color: #164e4b;
+  background: var(--rez-blue2);
+  color: var(--rez-primary);
   width: 34px;
   height: 34px;
   font-size: 12px;
@@ -175,23 +184,23 @@ h1 {
   display: block;
   font-size: 28px;
   margin-top: 3px;
-  color: #132c43;
+  color: var(--rez-primary);
 }
 .tone0 {
   --bg: #fff4d9;
   --fg: #905600;
 }
 .tone1 {
-  --bg: #e8f1ff;
-  --fg: #245db3;
+  --bg: var(--rez-light-blue);
+  --fg: var(--rez-action-blue);
 }
 .tone2 {
   --bg: #ffebea;
   --fg: #ae383c;
 }
 .tone3 {
-  --bg: #dcf6ef;
-  --fg: #086953;
+  --bg: #f0fdf4;
+  --fg: #166534;
 }
 .panel {
   overflow: hidden;
@@ -235,7 +244,7 @@ label {
 input {
   border: 0;
   width: 205px;
-  color: #142c43;
+  color: var(--rez-primary);
 }
 .scroll {
   overflow: auto;
@@ -279,11 +288,11 @@ tbody tr {
 }
 tbody tr:hover,
 .event:hover {
-  background: #f1faf9;
+  background: var(--rez-blue3);
 }
 .link {
   font-weight: 600;
-  color: #006c71;
+  color: var(--rez-action-blue);
 }
 .link:hover {
   text-decoration: underline;
@@ -328,7 +337,7 @@ footer button:first-child {
 article {
   width: min(510px, 100vw);
   padding: 30px;
-  color: #173047;
+  color: var(--rez-primary);
 }
 .row {
   justify-content: space-between;
@@ -343,7 +352,7 @@ p {
 }
 aside {
   padding: 18px;
-  background: #f0f6fa;
+  background: var(--rez-blue3);
   border-radius: 10px;
 }
 aside p {
@@ -380,13 +389,13 @@ h3 {
 }
 .actions button {
   padding: 12px 20px;
-  border: 1px solid #0b6c67;
-  color: #08655e;
+  border: 1px solid var(--rez-action-blue);
+  color: var(--rez-action-blue);
   border-radius: 8px;
   font-weight: 600;
 }
 .actions button:first-child {
-  background: #086961;
+  background: var(--rez-primary);
   color: white;
 }
 .event {

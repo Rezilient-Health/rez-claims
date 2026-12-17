@@ -229,7 +229,7 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### E2 — Review UI
 
-The [synthetic preview](REVIEW_PREVIEW.md) uses the Platform Rezilient wordmark and covers queue navigation, sample evidence and local actions. The checklist below tracks production integration with E1 and remains open.
+The [synthetic preview](REVIEW_PREVIEW.md) uses the Platform Rezilient wordmark and blue palette and covers queue navigation, sample evidence and local actions. The checklist below tracks production integration with E1 and remains open.
 
 Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
 

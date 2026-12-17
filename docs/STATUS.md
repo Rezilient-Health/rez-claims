@@ -10,7 +10,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 | --- | --- |
 | Previous item | E2 synthetic review workflow and header verification |
 | Current item | E2 synthetic preview — queue, details and local activity |
-| Current status | `awaiting_review` — Platform logo verified on desktop and mobile. |
+| Current status | `awaiting_review` — Platform palette verified on desktop and mobile. |
 | Owner / contributor | Codex; AI implementation, Richard review |
 | Branch / base | `feat/e2-review-preview` / `f25a692` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
@@ -82,3 +82,7 @@ Codex (AI) built a local review workflow over A1.3 on feat/e2-review-preview. We
 ### December 16, 2026 — E2 preview header
 
 Codex updated the web header on feat/e2-review-preview from e86b2fe. The SVG matches rez-code/rez-platform/apps/web/public/logoWhite.svg byte for byte. The Compose web build passed and Chromium showed the queue and logo at 320, 390, 710 and 1200 pixels. Next review the preview, then integrate E2.1 with E1.
+
+### December 16, 2026 — E2 preview colors
+
+Codex updated the web stylesheet from 9c495ef on feat/e2-review-preview. Compose rebuilt successfully. Chromium confirmed Platform navy, action blue and pale blue in the queue and drawer at 390 and 1200 pixels. Next review the preview, then integrate E2.1 with E1.
