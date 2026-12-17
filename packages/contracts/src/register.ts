@@ -1,5 +1,10 @@
 import type { LocalRuns } from './localRun.js';
 export function paymentRegister(batch: LocalRuns[number]) {
+  const disputed = new Set(
+    batch.reservationGroups
+      ?.filter((g) => !g.verified)
+      .flatMap((g) => [...g.observed, ...g.items.map((item) => item.id)]),
+  );
   const rows = batch.claims
     .filter((c) => c.claim === 'APPROVED')
     .map((c) => {
@@ -11,7 +16,21 @@ export function paymentRegister(batch: LocalRuns[number]) {
       const initiated = event('INITIATE');
       const doc = c.documents.find((d) => d.kind === '835');
       const issues: string[] = [];
-      if (returned) issues.push('Returned');
+      if (c.responseIssue) issues.push('Check 835 response');
+      if (c.acknowledgmentIssue) issues.push('Check intake response');
+      if (c.referenceIssues?.length) issues.push('Check pricing references');
+      if (
+        disputed.has(c.id) ||
+        (reserve?.evidence_ref &&
+          !batch.reservationGroups?.some(
+            (g) =>
+              g.trace === reserve.evidence_ref &&
+              g.verified &&
+              g.items.some((item) => item.id === c.id && item.amount === amt) &&
+              g.observed.includes(c.id),
+          ))
+      )
+        issues.push('Check reservation group');
       if (!amt || !event('APPROVE') || amt !== c.review?.total) issues.push('Approval');
       if (
         [reserve, initiated, settlement].some((e) => e && e.amount !== amt) ||
@@ -20,7 +39,7 @@ export function paymentRegister(batch: LocalRuns[number]) {
         !!settlement !== ['SETTLED', 'RECONCILED'].includes(c.payment)
       )
         issues.push('Event mismatch');
-      if (c.payment === 'AWAITING_FUNDS') issues.push('Funding wait');
+
       if (!settlement && event('BANK_MISMATCH')) issues.push('Bank discrepancy');
       if (settlement && !settlement.bank_reference) issues.push('Missing reference');
       if (c.remit === 'REJECTED' || doc?.failed || doc?.responseFailed)
@@ -33,12 +52,32 @@ export function paymentRegister(batch: LocalRuns[number]) {
             doc.summary.claim !== c.submission?.claimReference))
       )
         issues.push('Remittance mismatch');
-      const matched =
-        !!event('RECONCILE') &&
+      const reconciled =
+        event('RECONCILE')?.actor === 'simulated finance' &&
+        doc?.sent &&
+        !!doc.respondedAt &&
         !!settlement &&
         doc?.response === '999_ACCEPTED' &&
         c.remit === 'ACKNOWLEDGED';
-      if (matched !== (c.payment === 'RECONCILED')) issues.push('Reconciliation evidence');
+      if (!!reconciled !== (c.payment === 'RECONCILED') || !!event('RECONCILE') !== !!reconciled)
+        issues.push('Reconciliation evidence');
+      const needsVerification = issues.length > 0;
+      const matched = reconciled && !needsVerification && !returned;
+      if (returned) issues.push('Returned');
+      if (c.payment === 'AWAITING_FUNDS') issues.push('Funding wait');
+      const verification = needsVerification
+        ? 'Needs verification'
+        : returned
+          ? 'Returned'
+          : matched
+            ? 'Verified'
+            : !settlement
+              ? 'Awaiting settlement'
+              : c.remit === 'ACKNOWLEDGED'
+                ? 'Ready to reconcile'
+                : doc?.sent
+                  ? 'Awaiting reply'
+                  : 'Awaiting delivery';
       return {
         scenario: c.scenario,
         trace: c.id,
@@ -53,6 +92,7 @@ export function paymentRegister(batch: LocalRuns[number]) {
         reference: settlement?.bank_reference ?? '',
         settledAt: settlement?.at ?? '',
         issues: issues.join(', '),
+        verification,
       };
     });
   const sum = (

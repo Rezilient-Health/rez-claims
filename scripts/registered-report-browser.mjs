@@ -553,6 +553,23 @@ await sandbox((lab) =>
       assert.equal(await page.getByRole('button', { name: 'Reconcile payment' }).count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      const registerPanel = page
+        .locator('details')
+        .filter({ has: page.getByLabel('Payment view') })
+        .last();
+      await page.locator('summary').filter({ hasText: 'Payment register' }).click();
+      await page.getByLabel('Payment view').selectOption('Needs verification');
+      const disputedPayment = registerPanel.locator('tbody tr').filter({ hasText: id });
+      await disputedPayment.getByText('Needs verification').waitFor();
+      assert.match(
+        decodeURIComponent(
+          await registerPanel
+            .getByRole('link', { name: /Export full register/ })
+            .getAttribute('href'),
+        ),
+        /Check 835 response.*Needs verification/,
+      );
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.getByRole('button', { name: /Open worklist/ }).click();
       await page.getByLabel('Needs attention').selectOption('REMITTANCE_MISMATCH');
       await page.locator('.worklist .work-item').filter({ hasText: 'Check 835 response' }).click();

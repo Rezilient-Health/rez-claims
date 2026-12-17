@@ -1,3 +1,4 @@
+import { paymentRegister, registerCSV } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -196,6 +197,18 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         assert.equal((await remits())[0].response, '999_ACCEPTED');
         const settlement = done.events.find((e) => e.action === 'SETTLE');
         assert.equal(settlement.amount, paid);
+        const entry = (report) => report.rows.find((row) => row.trace === done.id);
+        const clean = paymentRegister(await batch());
+        assert.equal(entry(clean).verification, 'Verified');
+        await setActor('unexpected');
+        const disputed = paymentRegister(await batch());
+        assert.equal(entry(disputed).payment, 'RECONCILED');
+        assert.equal(entry(disputed).verification, 'Needs verification');
+        assert.equal(disputed.paid, clean.paid);
+        assert.equal(disputed.unmatched, paid);
+        assert.match(registerCSV(disputed), /Check 835 response.*Needs verification/);
+        await setActor('synthetic gateway');
+        assert.deepEqual(paymentRegister(await batch()), clean);
         const prefix = trigger.toLowerCase() + '-' + type;
         artifacts.set(prefix + '-input.json', source);
         artifacts.set(prefix + '-835.json', bytes);

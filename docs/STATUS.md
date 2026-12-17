@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**A2.4 ensure newly queued claims are immediately eligible at database timestamp precision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist |
-| Current item | A2.4 ensure newly queued claims are immediately eligible at database timestamp precision |
+| Previous item | A2.4 ensure newly queued claims are immediately eligible at database timestamp precision |
+| Current item | G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/initial-queue-timestamp / 58194bd |
-| Scope / paths | JobStore immediate enqueue timestamp and isolated PostgreSQL test. Preserve scheduled retry delays, lease ownership and existing rows. |
-| Next concrete step | Verify reconciliation evidence in the register and CSV |
-| Next item in phase | G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export |
-| Next queued package | G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export |
+| Branch / base | fix/register-verification / a9ef7a8 |
+| Scope / paths | Payment register projection, reviewer UI, CSV and isolated browser and remittance drills. Preserve recorded ledger and independent Demo. |
+| Next concrete step | Check bank reference reuse across individual and imported payments |
+| Next item in phase | G3.6 verify duplicate bank reference handling across payments and statement imports |
+| Next queued package | G3.6 verify duplicate bank reference handling across payments and statement imports |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated A2.4 evidence below. |
+| Verification | See dated G3.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -631,3 +631,7 @@ Codex added remittance warnings and queue filters for RP-1747. Worklist and aler
 ### December 17, 2026 — A2.4 ensure newly queued claims are immediately eligible at database timestamp precision — awaiting_review
 
 Codex floored initial due times to milliseconds in JobStore for RP-1721. Retry scheduling and existing rows remain unchanged. npm run check passed 121 tests with loopback access. scripts/queue-precision.mjs verified 1,000 offsets and 20 immediate enqueues. Temporary PostgreSQL passed 10 integration tests and five repeated queue runs including delays, fencing and contention. npm run test:load -- 3 passed 42 synthetic claims with no dead letters. The earlier missed lease could not be reproduced. Jira draft pending.
+
+### December 17, 2026 — G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export — awaiting_review
+
+Codex separated register verification from payment history for RP-1752. npm run check passed 121 tests. Temporary PostgreSQL passed 10 integration tests and five additional queue runs. scripts/remittance-packet.mjs verified a disputed post-reconciliation reply, unchanged paid amounts, unmatched cents and full recovery for both timings and claim types. scripts/registered-report-browser.mjs verified mobile filtering and CSV. scripts/isolated-operations.mjs passed Operations and independent Demo. Simulated money only. Jira notes remain drafts pending approval.

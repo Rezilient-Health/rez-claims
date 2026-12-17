@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { paymentRegister, registerCSV, type LocalRuns } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
+function label(value: string) {
+  return value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
+}
 export function Register({
   batch,
   open,
@@ -13,6 +16,7 @@ export function Register({
   const rows = report.rows.filter(
     (r) =>
       view === 'All' ||
+      view === r.verification ||
       (view === 'Outstanding' && r.outstandingCents) ||
       (view === 'Unmatched' && r.unmatchedCents) ||
       (view === 'Exceptions' && r.issues),
@@ -44,15 +48,18 @@ export function Register({
       </div>
       <p>
         Simulated amounts for this run. Outstanding includes reservations and initiated payments
-        until settlement. Paid includes unmatched settlements.
+        until settlement. Paid includes unmatched settlements. A disputed payment stays unmatched
+        until its evidence checks pass.
       </p>
       <div className="run-controls">
         <label>
           Payment view
           <select value={view} onChange={(e) => set(e.target.value)}>
-            {['All', 'Outstanding', 'Unmatched', 'Exceptions'].map((label) => (
-              <option key={label}>{label}</option>
-            ))}
+            {['All', 'Outstanding', 'Unmatched', 'Needs verification', 'Exceptions'].map(
+              (label) => (
+                <option key={label}>{label}</option>
+              ),
+            )}
           </select>
         </label>
         {!!report.rows.length && (
@@ -92,8 +99,9 @@ export function Register({
                   <td>{money(r.outstandingCents)}</td>
                   <td>{money(r.paidCents)}</td>
                   <td>
-                    {r.payment}
-                    <small>{r.remittance}</small>
+                    <strong>{r.verification}</strong>
+                    <small>Ledger · {label(r.payment)}</small>
+                    <small>835 · {label(r.remittance)}</small>
                   </td>
                   <td>
                     {r.reference || '—'}

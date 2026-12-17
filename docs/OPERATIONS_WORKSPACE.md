@@ -262,3 +262,9 @@ Once the evidence is restored, refresh the claim. Confirm bank settlement separa
 ### Finding disputed remittances
 
 Use **Check 835 response** in Review queue or **Run tools → Open worklist** to locate conflicting evidence. The matching operational alert is **Remittance mismatch**. The queue suppresses the normal reply and reconciliation prompts until the records agree. This is separate from a verified rejection or a reply that is still pending. A disputed response does not reverse an existing bank settlement or authorize another payout.
+
+### Checking disputed payments
+
+Open **Run tools → Payment register** and select **Needs verification**. Review the exception and open the case to compare the recorded payment, intake responses, reservation and 835 history. A previously reconciled payment can still need verification. A disputed settlement stays in both **Paid** and **Paid, unmatched** until the evidence agrees. A recorded return removes the payment from both totals.
+
+**Export full register** includes every approved claim in the run, regardless of the filter. Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.
