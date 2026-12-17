@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.1 worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B3.1 isolated S3 test · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.1 local health | H2.1 worklist · awaiting_review | Review alert ownership and thresholds | B3.1 separate synthetic exchange |
+| H2.1 local operations worklist | B3.1 isolated S3 test · awaiting_review | Review the demo exchange and confirm dedicated partner test resources | B3.2 verify separate archive permissions and retention with infrastructure |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -88,7 +88,7 @@ Only accepted claims enter the pricing queue. Claim, payment and remittance stat
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
 | A | Foundations | A1–A2 | 15 days | A1 awaiting review, A2 receipts and queue tested locally |
-| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Structural envelope, intake and simulated S3 checks |
+| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Structural envelope, intake and [isolated S3 round trip](docs/S3_READINESS.md) |
 | C | Reference data | C1–C2 | 15 days | Synthetic loaders awaiting review |
 | D | Pricing and decisions | D1–D5 | 36 days | Eligibility and review-all safeguards tested |
 | E | Manual review | E1–E2 | 10 days | Synthetic UI and role preflight tested separately |

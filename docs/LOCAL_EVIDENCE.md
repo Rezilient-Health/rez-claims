@@ -53,7 +53,7 @@ Offline advice tests use a stub. The decision store awaits the write of purpose,
 
 ## Independent gates
 
-- B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). No live request was made in this work.
+- B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). The standalone [test exchange](S3_READINESS.md) verified generated objects in an isolated prefix only.
 - A2, D5 and E1 now use the agreed local queue boundary and independent state dimensions. The queue primitives are independently testable. Token verification and role lookup are injected interfaces. They are disconnected from the synthetic Demo.
 - D2 and D3 need Q4, approved schedules and denial rules. D4 accepts synthetic test adapters only. Runtime AI remains off. D5 always routes clean local examples to manual review.
 - G1–G3 require finance authorization, explicit release timing, posting and reversal rules, and bank-reference procedures. A successful preflight grants no authority to transfer funds.

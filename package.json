@@ -15,7 +15,8 @@
   "scripts": {
     "build": "npm run db:generate && tsc -b && npm run build --workspace @rez-claims/web",
     "typecheck": "npm run db:generate && tsc -b && npm run typecheck --workspace @rez-claims/web",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && node --test scripts/synthetic-exchange.test.mjs",
+    "s3:demo": "node scripts/synthetic-exchange.mjs",
     "check": "npm run build && npm test",
     "dev:api": "npm run db:generate && npm run build --workspace @rez-claims/api && node --env-file=.env apps/api/dist/server.js",
     "dev:worker": "npm run db:generate && npm run build --workspace @rez-claims/worker && node --env-file=.env apps/worker/dist/main.js",

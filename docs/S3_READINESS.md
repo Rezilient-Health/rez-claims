@@ -1,13 +1,35 @@
 # S3 readiness
 
-Status as of December 16, 2026: **claims-prefix access unverified**. Richard confirms general S3 access but is unsure about claims folders. A1 runs on local synthetic files and does not depend on this access.
+## Verified isolated test exchange · December 16, 2026
 
-## Evidence collected
+Richard requested new directories and generated data only. The test profile was refreshed and the new prefix had zero keys before setup. The test bucket has public access blocking and versioning enabled. No bucket policies, existing files, notifications or partner resources were changed.
 
-- AWS CLI is installed and `test-sso`, `prod-sso` and `default` profiles are configured.
-- `aws sts get-caller-identity --profile test-sso` failed because the SSO session is expired/invalid. This is an authentication limitation, **not evidence of an S3 permission denial**.
-- A bounded search of local `rezilient-infrastructure` Terraform found WakeMed eligibility/report exchange references and a warehouse `claims_sftp` prefix. None establishes the FinThrive/WakeMed 837/835 exchange contract; no bucket/prefix was selected from those references.
-- No claim objects were listed or downloaded. No S3 writes or permission changes were made.
+```text
+s3://rezilient-mirth-connect-files-test/rez-claims-demo/
+  exchange/inbound/     Generated test 837 drop
+  exchange/outbound/    Transport receipt for simulated pickup
+  processing/           Per-run working copy and receipt manifest
+  archive/raw/          Original bytes named by SHA-256
+```
+
+The first exercise completed with run ID `f59e8910-5b4e-43ff-9513-6c8556536394`. The standalone command wrote and verified five versioned objects using a newly generated test envelope. It listed only its unique input key, ran the stable-file poller and verified the raw archive and working copy before structural parsing. The outbound JSON receipt confirms archive verification only.
+
+The worker and web app remain local. This one-shot test uses one test identity to play both sides. It does not ingest arbitrary files or route claims to pricing. The 837 uses ISA15 T and FIXTURE version markers. It is unsuitable for partner exchange. No 999, 277CA, 835 or payment is issued by this command.
+
+### Repeat with new objects
+
+After the workspace build, an authorized operator signed into the test account can run the following command. It creates five new objects per invocation. Normal builds and CI run offline simulations only.
+
+```sh
+aws sso login --profile test-sso
+npm run s3:demo -- --create-synthetic
+```
+
+The command accepts no input path. It uses create-only encrypted writes, pinned versions, ETags and checksums. It stops on a collision, changed input, missing version or failed verification. Preserve partial runs for investigation. Running the command again starts a different exercise. No automatic deletion or overwrite occurs.
+
+## Partner exchange remains unverified
+
+General test access does not establish access to the eventual FinThrive exchange. The shared test bucket does not prove separate permissions, production retention or Object Lock. A separate archive bucket is still required for the intended deployment.
 
 ## Next verification
 
@@ -36,4 +58,4 @@ Decision 9 remains open: layout, file naming, retention, archive provisioning an
 
 The worker still constructs only the local exchange adapter. The S3 adapter requires an injected client, separate archive bucket, explicit distinct prefixes and a byte limit. Offline tests use synthetic SDK responses only. They verify pagination, conditional reads, archive readback, collision handling and write-only outbound delivery. A lost upload response or an existing outbound key is unconfirmed. Escalate for partner evidence before retrying an uncertain S3 send. Do not grant outbound read access for verification.
 
-Before enabling real test traffic, confirm archive verification permissions, Object Lock and retention, encryption, folder layout, upload limits, checksum behavior and recovery rules with infrastructure and the partner. No test or production connection is enabled by this work.
+Before enabling real test traffic, confirm archive verification permissions, Object Lock and retention, encryption, folder layout, upload limits, checksum behavior and recovery rules with infrastructure and the partner. The standalone exercise above is the only AWS path enabled for this test.
