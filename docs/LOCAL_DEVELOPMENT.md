@@ -2,6 +2,8 @@
 
 ## File intake and Demo
 
+Use [local verification](LOCAL_EVIDENCE.md) for isolated database and recovery tests. Run `npm run local:health` after startup and consult [the runbook](OPERATIONS.md) for failures.
+
 Start Docker Desktop and run `docker compose --profile app up -d --build --wait` from the repository root. This starts PostgreSQL, applies the local receipt migration, and starts the worker, API and web app. Docker keeps the services running after the terminal closes. All local files must be synthetic.
 
 - [Review queue](http://127.0.0.1:4311/) and [Activity](http://127.0.0.1:4311/activity) share the same synthetic history as their Demo counterparts.

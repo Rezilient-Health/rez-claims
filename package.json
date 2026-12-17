@@ -24,7 +24,8 @@
     "local:smoke": "npm run build --workspace @rez-claims/integrations && node scripts/local-smoke.mjs",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres",
-    "db:generate": "npm run generate -w @rez-claims/db"
+    "db:generate": "npm run generate -w @rez-claims/db",
+    "local:health": "node scripts/local-health.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

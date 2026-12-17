@@ -1,0 +1,78 @@
+import { execFileSync } from 'node:child_process';
+import { FrameworkStatusSchema, IntakeResponse } from '@rez-claims/contracts';
+
+async function read(path, schema) {
+  const response = await fetch('http://127.0.0.1:4311/api/' + path, {
+    signal: AbortSignal.timeout(5000),
+    redirect: 'error',
+  });
+  if (!response.ok) throw new Error();
+  return schema.parse(await response.json());
+}
+function compose(args) {
+  return execFileSync('docker', ['compose', '--profile', 'app', ...args], {
+    timeout: 10000,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+let step = 'services';
+try {
+  const healthy = compose([
+    'ps',
+    '--status',
+    'running',
+    '--format',
+    '{{.Service}} {{.Health}}',
+  ]).split('\n');
+  for (const service of ['worker', 'api', 'web', 'postgres']) {
+    if (!healthy.includes(service + ' healthy')) throw new Error();
+  }
+  step = 'synthetic_configuration';
+  await read('status', FrameworkStatusSchema);
+  step = 'intake';
+  const { receipts } = await read('intake', IntakeResponse);
+  step = 'journal';
+  const counts = JSON.parse(
+    compose([
+      'exec',
+      '-T',
+      'postgres',
+      'psql',
+      '-XAt',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'claims_local',
+      '-d',
+      'claims_local',
+      '-c',
+      `
+ SELECT json_build_object(
+  'jobsRunning',(SELECT count(*) FROM claim_jobs WHERE status='RUNNING'),
+  'jobsReady',(SELECT count(*) FROM claim_jobs WHERE status='READY'),
+  'deadLetters',(SELECT count(*) FROM dead_letters),
+  'unreportedDeadLetters',(SELECT count(*) FROM dead_letters WHERE alerted_at IS NULL),
+  'deliveryUnconfirmed',(SELECT count(*) FROM outbound_files WHERE delivered_at IS NULL),
+  'responsePending',(SELECT count(*) FROM outbound_files WHERE delivered_at IS NOT NULL AND ack_state='PENDING'),
+  'responseRejected',(SELECT count(*) FROM outbound_files WHERE ack_state='REJECTED')
+ )`,
+    ]),
+  );
+  if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
+  const review =
+    counts.deadLetters > 0 || counts.deliveryUnconfirmed > 0 || counts.responseRejected > 0;
+  console.log(
+    JSON.stringify({
+      status: review ? 'review' : 'healthy',
+      mode: 'synthetic',
+      receipts: receipts.length,
+      duplicates: receipts.filter((r) => r.duplicateOf).length,
+      ...counts,
+    }),
+  );
+  if (review) process.exitCode = 2;
+} catch {
+  console.error(JSON.stringify({ status: 'unavailable', step }));
+  process.exitCode = 1;
+}

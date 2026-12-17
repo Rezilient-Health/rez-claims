@@ -1,26 +1,28 @@
 # rez-claims
 
-**H1.2 local recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Status: Local intake and separate Demo available · 0/24 work packages accepted.**
+**Local intake and Demo are available. Human gates remain open for all 24 work packages.**
+
+[Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.2 scope and funding checks | H1.2 local recovery · awaiting_review | Confirm H1.1 reference amounts, guides and partner fixtures | H1.3 partner acceptance pending. H2.1 local runbook next. |
+| H1.2 recovery tests and 14-case matrix | H2.1 local readiness review · awaiting_review | Richard to confirm S3 test folders. Resolve Q1/Q3 and provide guide-backed samples in parallel. | H2.2 requires approvals. Resume B3.3 when test access is confirmed. |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 ## Planned solution
 
-Local file intake now archives synthetic files and stores receipts in PostgreSQL. Downstream processing remains planned. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
+Local file intake now archives synthetic files and stores receipts in PostgreSQL. The worker stops at receipt storage. Downstream modules run in isolation under test. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 
 ```mermaid
 flowchart TB
     IN["837P / 837I inbound exchange"]
     OUT["Outbound exchange: 999 / TA1 / 277CA / 835"]
-    subgraph CLAIMS["rez-claims — launch scope; all components planned"]
+    subgraph CLAIMS["rez-claims — planned launch flow"]
         subgraph WORKER["Worker — TypeScript pipeline and schedulers"]
             GATE["S1 · EDI gateway<br/>Poll, receipt, archive and verify SHA-256"]
             PARSE["X12 parse, validate and canonical mapping"]
@@ -84,13 +86,13 @@ Release timing, queue placement details and claim/payment state ordering require
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
 | A | Foundations | A1–A2 | 15 days | A1 awaiting review, A2 receipts and queue tested locally |
-| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | B3 local and simulated S3 tests passed |
+| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Structural envelope, intake and simulated S3 checks |
 | C | Reference data | C1–C2 | 15 days | Synthetic loaders awaiting review |
-| D | Pricing and decisions | D1–D5 | 36 days | D1 local rules tested |
-| E | Manual review | E1–E2 | 10 days | Synthetic preview available |
-| F | 835 remittance | F1–F3 | 18 days | F2 local delivery and response replay tested |
+| D | Pricing and decisions | D1–D5 | 36 days | Eligibility and review-all safeguards tested |
+| E | Manual review | E1–E2 | 10 days | Synthetic UI and role preflight tested separately |
+| F | 835 remittance | F1–F3 | 18 days | Local balance and delivery tests |
 | G | Payment and reconciliation | G1–G3 | 21 days | Local funding preflight and Demo Bank simulation |
-| H | Production acceptance | H1–H2 | 20 days | Not started |
+| H | Production acceptance | H1–H2 | 20 days | Local recovery tests and draft runbook |
 
 Source targets: manual test 835 around **December 23, 2026**; WakeMed testing starts **January 19, 2027**; go-live target **March 1, 2027**. The **160 person-day** estimate depends on staffing and required approvals. These are planning targets, not verified commitments.
 

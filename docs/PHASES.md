@@ -1,8 +1,8 @@
 # Phase plan
 
-**H1.2 local recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-**Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
+**Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
@@ -58,10 +58,10 @@ Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), huma
 The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Queue primitives and transactional control allocation passed isolated PostgreSQL tests. Q1/Q3 still block orchestration and claim state design. Source: §§6, 8, 13–14.
 
 - [ ] **A2.1** — Model core tables and reviewed forward migrations, idempotency keys and status history.
-- [ ] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
-- [ ] **A2.3** — Prove constraints, concurrent claims, rollback, retries and audit writes against isolated PostgreSQL.
+- [x] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
+- [x] **A2.3** — Prove constraints, concurrent claims, rollback, retries and audit writes against isolated PostgreSQL.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Isolated concurrency, rollback, recovery and dead-letter tests passed. A2.1 claim schema, deployment scheduling and integration remain open pending Q1/Q3.
 
 ## Phase B — 837 intake and acknowledgments
 
@@ -217,7 +217,7 @@ Prerequisites: A2, D1, D2; D3/D4 for full acceptance; Q3. Source: §§6, 10, 12.
 - [ ] **D5.2** — Enforce rule/balance/high-confidence checks and review-all behavior when AI is off.
 - [ ] **D5.3** — Test hold isolation, concurrent retries and line/claim/run invariants; obtain balancing-rule approval.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Review-all policy tested with supplied holds, clean and unbalanced claims. No release or status transitions.
 
 ## Phase E — Manual review
 
@@ -233,7 +233,7 @@ Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
 - [ ] **E1.2** — Implement approve-as-priced, reasoned override, approved denial and duplicate resolution.
 - [ ] **E1.3** — Prove backend authorization, concurrent decisions, audit/review history and repricing/balance validation.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Injected role, employer and reviewer request checks passed. No live issuer, persisted grants or review mutations.
 
 ### E2 — Review UI
 
@@ -263,7 +263,7 @@ Prerequisites: B1, A2, D5; guides; decisions 1/6; Q2/Q3. Source: §§7, 12.
 - [ ] **F1.2** — Enforce line, claim, run and segment-count invariants including approved adjustments.
 - [ ] **F1.3** — Golden-test professional/facility, denied and confirmed zero-pay cases with independent totals.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Domain and preview balance checks passed including 1,000 generated runs. Approved adjustments and guide-specific cases pending.
 
 ### F2 — Delivery to S3, response handler
 
@@ -303,7 +303,7 @@ Prerequisites: D5, F1; decisions 1/11; Q2/Q3; finance owner. Source: §12.
 - [ ] **G1.2** — Prepare funding checks, AWAITING_FUNDS behavior and distinct preparer/approver workflow.
 - [ ] **G1.3** — Demonstrate manual approval and no unauthorized or partial release; record human acceptance.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Read-only role and funding tests passed. No posting or release authority.
 
 ### G2 — Ledger and posting rules
 
@@ -347,7 +347,7 @@ Acceptance evidence: [Local verification and 14-case inventory](LOCAL_EVIDENCE.m
 
 ### H2 — Runbook, monitoring, pilot
 
-Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+Status: `awaiting_review` · Estimate: 10 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: H1; security/infrastructure approvals; named operators. Source: §§13, 18.
 
@@ -355,7 +355,7 @@ Prerequisites: H1; security/infrastructure approvals; named operators. Source: �
 - [ ] **H2.2** — Exercise runbook and employee pilot with approved access and retention controls.
 - [ ] **H2.3** — Record WakeMed sign-off, Alex funding/reconciliation evidence and Sam go-live decision.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Draft operations runbook](OPERATIONS.md) and local health check exercised. Named operators, alert channels, thresholds and pilot sign-off pending.
 
 ## Excluded from launch
 

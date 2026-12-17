@@ -74,6 +74,11 @@ services:
     profiles: [app]
     build: .
     command: [node, apps/worker/dist/main.js]
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now()-require('node:fs').statSync('/app/.local/poll-ok').mtimeMs < 30000 ? 0 : 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
     environment:
       DATABASE_URL: *local-db
       CLAIMS_ENV: local

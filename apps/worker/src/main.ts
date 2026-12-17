@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
@@ -16,7 +17,13 @@ try {
     const receipts = createReceiptStore(url);
     try {
       console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":true}');
-      await runIntake(new InboundReceiptPoller(files, receipts), shutdown.signal);
+      await runIntake(
+        new InboundReceiptPoller(files, receipts),
+        shutdown.signal,
+        config.root === '/app/.local/exchange'
+          ? () => writeFile('/app/.local/poll-ok', '', { mode: 0o600 })
+          : undefined,
+      );
     } finally {
       await receipts.close();
     }

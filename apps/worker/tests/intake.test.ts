@@ -94,6 +94,10 @@ test('shutdown drains the active poll without an additional pass', async (t) => 
       await receipts.record(row);
     },
   });
-  await runIntake(poller, controller.signal);
+  let heartbeats = 0;
+  await runIntake(poller, controller.signal, async () => {
+    heartbeats++;
+  });
+  assert.equal(heartbeats, 1);
   assert.equal(records.length, 1);
 });
