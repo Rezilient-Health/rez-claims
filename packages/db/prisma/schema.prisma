@@ -173,6 +173,7 @@ model local_batches {
  claims local_claims[]
 }
 model local_review_actions {
+ acting_role String?
  proposal Json?
  claim_id String @db.Uuid
  claim local_claims @relation(fields:[claim_id], references:[id],onDelete:Cascade,onUpdate:NoAction)

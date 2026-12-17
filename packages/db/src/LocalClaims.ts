@@ -198,6 +198,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       )
         throw Error('INVALID_REVIEW_UPDATE');
       const revision = c.version + 1;
+      const actingRole = specialist ? c.owner! : 'REVIEWER';
       await tx.local_claims.update({
         where: { id, version: c.version },
         data: {
@@ -211,6 +212,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           claim_id: id,
           revision,
           actor_id: actor.actorId,
+          acting_role: actingRole,
           owner,
           action: operation,
           note,
@@ -220,9 +222,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         data: {
           entity: 'local_claim',
           entity_id: id,
-          actor:
-            'simulated ' +
-            (role === 'sandbox' ? (specialist ? c.owner?.toLowerCase() : 'reviewer') : role),
+          actor: 'simulated ' + actingRole.toLowerCase(),
           action: transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
@@ -385,6 +385,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           claim_id: id,
           revision,
           actor_id: actor.actorId,
+          acting_role: 'REVIEWER',
           owner: 'PRICING',
           action: 'ESCALATE',
           note: request.reason,
@@ -1258,7 +1259,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     async alerts(input: AlertSettings) {
       const settings = AlertSettings.parse(input);
       const [result] = await db.$queryRaw<{ total: number; rows: unknown }[]>`
- WITH blocked AS (${blockedReservations}), cutoff AS (
+ WITH blocked AS MATERIALIZED (${blockedReservations}), cutoff AS (
  SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
@@ -1274,7 +1275,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
  LEFT JOIN claim_jobs j ON j.id=c.job_id
- ), issues AS (
+ ), all_issues AS (
  SELECT b.id batch,NULL::uuid claim,CASE WHEN b.problem IS NOT NULL THEN 'Run stopped' ELSE 'Exchange offline' END kind,
  COALESCE(b.exchange_tick,b.created_at) since FROM local_batches b CROSS JOIN cutoff
  WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
@@ -1295,6 +1296,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
  ('Reconciliation overdue',CASE WHEN NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
+ ), issues AS (
+ SELECT * FROM all_issues WHERE ${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
       return Alerts.parse(result);
@@ -1303,7 +1306,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       const { kind, hours, page } = WorkFilter.parse(input);
       // Return just enough to locate the issue. Never select submissions or document payloads.
       const [result] = await db.$queryRaw<{ total: number; items: unknown }[]>`
- WITH blocked AS (${blockedReservations}), work AS (
+ WITH blocked AS MATERIALIZED (${blockedReservations}), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,

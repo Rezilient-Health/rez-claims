@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
-import { notes, human } from './ReviewReason.js';
+import { notes, human, suggestedRoles } from './ReviewReason.js';
 
 // Build handoff §8, S3 pricing and decisions. A reference entry does not mean
 // its rule is enabled or that a real partner case has passed.
@@ -59,12 +59,13 @@ export function HoldGuide({ batch }: { batch: LocalRuns[number] }) {
       </p>
       {visible.map(({ code, claims }) => {
         const [title, description, action] = notes[code]!;
+        const suggested = suggestedRoles([code]);
         return (
           <details className="routing-row" key={code}>
             <summary>
               <strong>{title}</strong>
               <span>{claims.length ? claims.length + ' held' : 'Not observed'}</span>
-              <b>Review guidance</b>
+              <b>{suggested.length ? 'Suggested · ' + suggested[0] : 'Reviewer guidance'}</b>
             </summary>
             <p>{description}</p>
             <p>

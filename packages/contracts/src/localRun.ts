@@ -195,6 +195,7 @@ export const LocalRuns = z.array(
             revision: z.int(),
             action: z.string(),
             owner: z.enum(reviewTeams),
+            acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
             proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),

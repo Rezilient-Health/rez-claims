@@ -5,7 +5,7 @@ import { Investigation } from './Investigation.js';
 import { Escalation } from './Escalation.js';
 import { useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
-import { notes, label as reasonLabel } from './ReviewReason.js';
+import { notes, suggestedRoles, label as reasonLabel } from './ReviewReason.js';
 import './flow.css';
 import { AlertPanel } from './AlertPanel.js';
 import { Register } from './Register.js';
@@ -192,6 +192,7 @@ export function LocalRunPage() {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const suggested = suggestedRoles(c?.reasons ?? []);
   useEffect(() => {
     if (!batch?.ready || !c) return;
     const url = '/runs?batch=' + batch.id + '&claim=' + c.id;
@@ -299,6 +300,8 @@ export function LocalRunPage() {
           )}
         </div>
         <AlertPanel
+          key={batch?.id}
+          batch={batch?.id}
           open={(id, claim) => {
             browse([]);
             setTarget(id);
@@ -938,18 +941,24 @@ export function LocalRunPage() {
                       <div key={u.revision}>
                         <b>
                           {u.action === 'RETURN' ? 'Resolved and returned' : readable(u.action)} ·{' '}
+                          {u.action === 'NOTE' ? 'Team ' : 'To '}
                           {readable(u.owner)}
                         </b>{' '}
                         {u.note}
                         {u.proposal && <ProposalSummary proposal={u.proposal} />}
-                        <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
+                        <small>
+                          {new Date(u.at).toLocaleString()} ·{' '}
+                          {u.acting_role
+                            ? 'Recorded by ' + readable(u.acting_role)
+                            : 'Acting role unavailable'}
+                        </small>
                       </div>
                     ))}
                     {allowed(role, 'approve') &&
                       !c.escalated &&
                       ['REVIEW', 'HELD'].includes(c.claim) && (
                         <form
-                          key={c.version}
+                          key={c.id + '/' + c.version}
                           className="run-controls"
                           onSubmit={(e) => {
                             e.preventDefault();
@@ -990,6 +999,12 @@ export function LocalRunPage() {
                             Choose Benefits or Pricing and explain what needs investigation to
                             escalate this claim.
                           </p>
+                          {!!suggested.length && (
+                            <p>
+                              Suggested review · {suggested.join(' and ')}. Choose the team that
+                              should investigate first.
+                            </p>
+                          )}
                           <label>
                             Assign to role
                             <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>

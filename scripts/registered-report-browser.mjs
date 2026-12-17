@@ -117,6 +117,30 @@ await sandbox((lab) =>
         .first()
         .waitFor();
       assert.equal(await page.getByRole('button', { name: 'Approve as priced' }).count(), 0);
+      const team = page.locator('summary').filter({ hasText: 'Review team' });
+      await team.click();
+      await page.getByText(/Suggested review · Pricing/).waitFor();
+      assert.equal(await page.getByLabel('Assign to role').inputValue(), 'REVIEWER');
+      await page.getByLabel('Assign to role').selectOption('PRICING');
+      await page.getByLabel('Internal note').fill('Please verify the rate.');
+      await page.getByRole('button', { name: 'Escalate to selected specialist' }).click();
+      await page.getByLabel('Specialist note').fill('Please check coverage first.');
+      await page.getByRole('button', { name: 'Transfer to Benefits' }).click();
+      await page
+        .getByText(/Transferred to Benefits/)
+        .first()
+        .waitFor();
+      await page.getByLabel('Specialist note').fill('Coverage checked. Review rate separately.');
+      await page.getByRole('button', { name: 'Resolve and return to review' }).click();
+      await page.getByText(/Returned by Benefits/).waitFor();
+      await team.click();
+      for (const role of ['Reviewer', 'Pricing', 'Benefits'])
+        await page
+          .getByText('Recorded by ' + role, { exact: false })
+          .first()
+          .waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Approve as priced' }).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const payments = 'http://127.0.0.1:4311/operations?tab=Payments&run=';
       const beforeFunding = await store.list(undefined, batch);
       await page.goto(payments + batch);

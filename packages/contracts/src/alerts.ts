@@ -1,6 +1,7 @@
 import { z } from 'zod';
 const minutes = z.string().regex(/^[1-9]\d{0,5}$/);
 export const AlertSettings = z.strictObject({
+  batch: z.uuid().optional(),
   review: minutes.default('1440'),
   response: minutes.default('60'),
   worker: minutes.default('5'),

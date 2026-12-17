@@ -18,22 +18,16 @@ export function Escalation({
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
   const request = last('ESCALATE');
   const result = last('RETURN');
-  const assigned = last('ASSIGN');
-  const responder =
-    assigned &&
-    request &&
-    assigned.revision > request.revision &&
-    result &&
-    assigned.revision < result.revision
-      ? assigned.owner
-      : request?.owner;
   const other = claim.owner === 'PRICING' ? 'BENEFITS' : 'PRICING';
   if (!claim.escalated) {
     if (!result || !request || result.revision < request.revision) return null;
     return (
       <section className="case-resolution">
         <strong>
-          Returned by {human(responder ?? request.owner)} · {new Date(result.at).toLocaleString()}
+          {result.acting_role
+            ? 'Returned by ' + human(result.acting_role)
+            : 'Returned to review · Acting role unavailable'}{' '}
+          · {new Date(result.at).toLocaleString()}
         </strong>
         <p>{result.note}</p>
         {request.proposal && <ProposalSummary proposal={request.proposal} />}
@@ -63,7 +57,8 @@ export function Escalation({
         <p key={u.revision}>
           <b>
             {u.action === 'ASSIGN' ? 'Transferred to ' : ''}
-            {human(u.owner)} ·{' '}
+            {human(u.owner)}
+            {u.action === 'ASSIGN' && u.acting_role ? ' from ' + human(u.acting_role) : ''} ·{' '}
           </b>
           {u.note}
         </p>
@@ -86,7 +81,7 @@ export function Escalation({
               : 'The reviewer must still approve the claim separately.'}
           </p>
           <form
-            key={claim.version}
+            key={claim.id + '/' + claim.version}
             onSubmit={(event) => {
               event.preventDefault();
               const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');

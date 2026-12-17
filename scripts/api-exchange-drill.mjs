@@ -178,6 +178,19 @@ for (const transport of ['HTTPS', 'SFTP'])
         { operation: 'RETURN', owner: 'REVIEWER', note: 'Benefits verified.' },
         'benefits',
       );
+      assert.deepEqual(
+        (await claim()).updates.map((u) => [u.action, u.acting_role, u.owner]),
+        [
+          ['ESCALATE', 'REVIEWER', 'PRICING'],
+          ['NOTE', 'PRICING', 'PRICING'],
+          ['RETURN', 'PRICING', 'REVIEWER'],
+          ['ESCALATE', 'REVIEWER', 'BENEFITS'],
+          ['RETURN', 'BENEFITS', 'REVIEWER'],
+          ['ESCALATE', 'REVIEWER', 'PRICING'],
+          ['ASSIGN', 'PRICING', 'BENEFITS'],
+          ['RETURN', 'BENEFITS', 'REVIEWER'],
+        ],
+      );
       const checkPending = async (role, command, route) => {
         const before = await claim();
         const access = {

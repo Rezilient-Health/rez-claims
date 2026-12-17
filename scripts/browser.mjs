@@ -97,6 +97,7 @@ try {
   await visible('Insufficient funds');
   await click('Run tools');
   await summary('Operational alerts');
+  await p.getByLabel('Alert scope').selectOption('selected');
   await click('Apply thresholds');
   await p.locator('.lab .work-item').filter({ hasText: 'Funding wait' }).first().waitFor();
   await summary('Operational alerts');

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D3.4 cross-check reviewer holds against the documented exception inventory · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D3.5 test exception routing suggestions against reviewer roles and escalation ownership · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.6 enforce bounded synthetic Codex investigation and safe failure logging |
-| Current item | D3.4 cross-check reviewer holds against the documented exception inventory |
+| Previous item | D3.4 cross-check reviewer holds against the documented exception inventory |
+| Current item | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/hold-inventory / 4f25620 |
-| Scope / paths | Reviewer exception explanations, claim detail, Operations Tests and mobile drill. Preserve manual review and separate Demo. |
-| Next concrete step | Check suggested investigation roles against actual handoffs and specialist returns |
-| Next item in phase | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
-| Next queued package | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
+| Branch / base | feat/hold-role-guidance / f085cf7 |
+| Scope / paths | Role suggestions in the reviewer workspace, recorded synthetic role in history, API checks, mobile handoff tests. |
+| Next concrete step | Exercise each documented hold using independent expected outcomes and verify that approval stays blocked |
+| Next item in phase | D3.6 verify all documented hold paths with independent synthetic scenarios |
+| Next queued package | D3.6 verify all documented hold paths with independent synthetic scenarios |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D3.4 evidence below. |
+| Verification | See dated D3.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -527,3 +527,7 @@ Codex tightened offline synthetic guide authoring under §10. One attempt, timeo
 ### December 17, 2026 — D3.4 cross-check reviewer holds against the documented exception inventory — awaiting_review
 
 Codex mapped the 13 §8 holds to explanations and actions in Operations → Tests and reviewer detail. The 14-case baseline currently exhibits five documented reasons plus separate local holds. npm run check passed 112 tests. The strict mobile registered-report-browser drill verified observed and absent reasons, zero payment, receipt linkage and unavailable approval on a held claim. operations-browser passed independent Demo and desktop/mobile Operations. No pricing, sign-off, disposition or release rule changed.
+
+### December 17, 2026 — D3.5 test exception routing suggestions against reviewer roles and escalation ownership — awaiting_review
+
+Codex added advisory Benefits and Pricing suggestions, stored the simulated acting role on new review actions and separated it from the destination in history. The optional column remains empty on legacy rows. Six integration tests, 112 workspace tests, API and SFTP exchange and strict mobile handoff checks passed. The broad reviewer flow initially could not find a new funding alert among historical traces. Added a selected-run filter before alert pagination, verified isolation across batches in operations-drill and passed employee-browser and test:browser at 1280 and 390 pixels. Migration applied to local preview. Suggestions do not assign cases and specialist returns do not clear holds. Actual employee identity authorization is still external.

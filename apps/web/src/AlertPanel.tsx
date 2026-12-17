@@ -4,19 +4,32 @@ import { Alerts, AlertSettings } from '@rez-claims/contracts';
 const storage = 'synthetic-alert-settings';
 function initial() {
   try {
-    return AlertSettings.parse(JSON.parse(localStorage.getItem(storage) ?? '{}'));
+    const { review, response, worker } = AlertSettings.parse(
+      JSON.parse(localStorage.getItem(storage) ?? '{}'),
+    );
+    return AlertSettings.parse({ review, response, worker });
   } catch {
     return AlertSettings.parse({});
   }
 }
-export function AlertPanel({ open }: { open: (id: string, claim: string | null) => void }) {
+export function AlertPanel({
+  open,
+  batch,
+}: {
+  batch: string | undefined;
+  open: (id: string, claim: string | null) => void;
+}) {
   const [settings, set] = useState(initial);
+  const [selectedOnly, scope] = useState(false);
+  const selected = selectedOnly ? batch : undefined;
   const alerts = useQuery({
-    queryKey: ['local-runs', 'alerts', settings],
+    queryKey: ['local-runs', 'alerts', settings, selected],
     refetchInterval: 15000,
     retry: 1,
     queryFn: async () => {
-      const r = await fetch('/api/local-alerts?' + new URLSearchParams(settings));
+      const params = new URLSearchParams(settings);
+      if (selected) params.set('batch', selected);
+      const r = await fetch('/api/local-alerts?' + params);
       if (!r.ok) throw Error();
       return Alerts.parse(await r.json());
     },
@@ -27,9 +40,26 @@ export function AlertPanel({ open }: { open: (id: string, claim: string | null) 
         Operational alerts · {alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking')}
       </summary>
       <p>
-        All synthetic runs · Thresholds in minutes for this browser. Funding, delivery and response
-        failures appear immediately.
+        {selected ? 'Run ' + selected.slice(0, 6) : 'All synthetic runs'} · Thresholds in minutes
+        for this browser. Funding, delivery and response failures appear immediately.
       </p>
+      {batch && (
+        <div className="run-controls">
+          <label>
+            Alert scope
+            <select
+              value={selectedOnly ? 'selected' : 'all'}
+              onChange={(e) => {
+                scope(e.target.value === 'selected');
+                set({ ...settings, page: '0' });
+              }}
+            >
+              <option value="all">All runs</option>
+              <option value="selected">Selected run</option>
+            </select>
+          </label>
+        </div>
+      )}
       <form
         className="run-controls"
         onSubmit={(e) => {

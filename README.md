@@ -1,6 +1,6 @@
 # rez-claims
 
-**D3.4 cross-check reviewer holds against the documented exception inventory · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D3.5 test exception routing suggestions against reviewer roles and escalation ownership · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D4.6 enforce bounded synthetic Codex investigation and safe failure logging | D3.4 cross-check reviewer holds against the documented exception inventory · awaiting_review | Check suggested investigation roles against actual handoffs and specialist returns | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
+| D3.4 cross-check reviewer holds against the documented exception inventory | D3.5 test exception routing suggestions against reviewer roles and escalation ownership · awaiting_review | Exercise each documented hold using independent expected outcomes and verify that approval stays blocked | D3.6 verify all documented hold paths with independent synthetic scenarios |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

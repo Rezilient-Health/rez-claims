@@ -3,6 +3,30 @@ import { Link } from 'react-router-dom';
 import { exception, type CaseRow } from '@rez-claims/contracts';
 
 type Note = [label: string, description: string, next: string];
+// Display hints only. They never auto-assign a claim or grant access.
+export function suggestedRoles(reasons: readonly string[]) {
+  const options = new Set<'Benefits' | 'Pricing'>();
+  for (const code of reasons) {
+    if (['MEMBER_NOT_FOUND', 'NOT_ELIGIBLE_ON_DOS', 'PROVIDER_NOT_ON_LIST'].includes(code))
+      options.add('Benefits');
+    if (
+      [
+        'CODE_NOT_ON_SCHEDULE',
+        'AMBIGUOUS_CODE_MATCH',
+        'BILLED_LESS_THAN_ALLOWED',
+        'INPATIENT_METHOD_UNSET',
+        'SCHEDULE_NOT_SIGNED',
+        'UNSUPPORTED_BILL_TYPE',
+        'BALANCE_ERROR',
+        'SCHEDULE_NOT_EFFECTIVE',
+        'UNSUPPORTED_RATE_OR_UNITS',
+        'ZERO_PAY_REVIEW',
+      ].includes(code)
+    )
+      options.add('Pricing');
+  }
+  return [...options];
+}
 export const notes: Record<string, Note> = {
   INPATIENT_METHOD_UNSET: [
     'Inpatient pricing pending',

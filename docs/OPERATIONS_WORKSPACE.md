@@ -161,3 +161,11 @@ Run `node scripts/line-proposal-drill.mjs` after a build with local PostgreSQL r
 Open **Operations → Tests → Hold reasons** and choose a run. **In this run** lists documented reasons on claims currently held, with a link to each claim and the role currently assigned. **Not in this run** identifies scenarios still worth exercising. Expand a reason to see what it means, the evidence to check and its internal code. Local cases such as zero payment appear separately when they have no documented reason.
 
 The unmodified 14-case run demonstrates five of the 13 reasons in the handoff. A reason disappearing when a claim is resolved changes the current count. The guide does not activate a policy, price a claim, or establish acceptance. In particular, the advisory check examples remain reference material while runtime AI is off.
+
+### Who investigates a hold
+
+The hold guide suggests Benefits for eligibility and roster questions and Pricing for rate, setting or balance questions. These are local hints. They do not change the owner. If issues span teams, choose the first team to investigate and explain the question in the escalation note.
+
+**Review team** shows the destination and the simulated role that recorded each new action. A transfer keeps the escalation open until the receiving specialist returns it. A return closes the investigation and preserves any original hold. Earlier entries without recorded roles remain unattributed. The simulation shares a local reviewer grant across these review roles. Production employee identity and permissions still require confirmation.
+
+In **Local claims → Run tools → Operational alerts**, choose **Selected run** to check the current run without paging through older alerts. The count and pages use the same scope. Switching runs returns to **All runs**. The choice is temporary and does not acknowledge or remove alerts.

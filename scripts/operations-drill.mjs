@@ -468,6 +468,13 @@ await sandbox((lab) =>
     const initiate = (row) =>
       store.command({ action: 'initiate', id: row.id, version: row.version + 2 }, 'finance');
     await swap(trace);
+    for (const batch of ids) {
+      const scoped = await store.alerts({ batch });
+      assert.equal(scoped.total, 1);
+      assert.equal(scoped.rows[0].batch, batch);
+      assert.equal(scoped.rows[0].kind, 'Reservation mismatch');
+    }
+    assert.equal((await store.alerts({ batch: randomUUID() })).total, 0);
     for (const row of rows) await assert.rejects(initiate(row), /INVALID_GROUP_TRACE/);
     await swap(randomUUID());
     await assert.rejects(initiate(other), /INVALID_GROUP_TRACE/);
