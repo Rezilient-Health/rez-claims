@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { money } from './demoModel.js';
+import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { IntakeResponse } from '@rez-claims/contracts';
+import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
 async function readReceipts() {
@@ -22,6 +23,7 @@ export function Intake() {
   const [filter, setFilter] = useState<number>(0);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  const [selected, select] = useState<Receipt>();
   const rows = query.data ?? [];
   const duplicates = rows.filter((r) => r.duplicateOf).length;
   const counts = [rows.length, rows.length - duplicates, duplicates];
@@ -39,7 +41,8 @@ export function Intake() {
   return (
     <section className="intake">
       <h2>File intake</h2>
-      <p>Track synthetic files archived from the local inbound folder. Live S3 intake is off.</p>
+      {selected && <FileDetail row={selected} dismiss={() => select(undefined)} />}
+      <p>Select a receipt to inspect its synthetic claim and verified file text.</p>
       {query.isError && (
         <div role="alert" className="panel empty">
           {query.data ? 'Showing the last available receipts.' : 'Receipts are unavailable.'} Check
@@ -123,9 +126,17 @@ export function Intake() {
                     </thead>
                     <tbody>
                       {visible.slice(offset, offset + 10).map((row) => (
-                        <tr key={row.id}>
+                        <tr key={row.id} onClick={() => select(row)}>
                           <td>
-                            <code>{row.id}</code>
+                            <button
+                              className="link receipt-id"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                select(row);
+                              }}
+                            >
+                              <code>{row.id}</code>
+                            </button>
                           </td>
                           <td>
                             {new Date(row.receivedAt).toLocaleString('en-US', {
@@ -142,7 +153,10 @@ export function Intake() {
                             {row.duplicateOf && (
                               <button
                                 className="link original"
-                                onClick={() => show(0, row.duplicateOf!)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  show(0, row.duplicateOf!);
+                                }}
                               >
                                 View original
                               </button>
@@ -176,5 +190,119 @@ export function Intake() {
         </>
       )}
     </section>
+  );
+}
+
+type Receipt = IntakeResponse['receipts'][number];
+
+function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const [raw, setRaw] = useState(false);
+  const query = useQuery({
+    queryKey: ['received-file', row.id],
+    queryFn: async () => {
+      const res = await fetch('/api/intake/' + row.id);
+      if (!res.ok) throw Error('Unavailable');
+      return ReceivedFile.nullable().parse(await res.json());
+    },
+    retry: false,
+    gcTime: 0,
+  });
+  const file = query.data;
+  const c = file?.claim;
+  return (
+    <dialog ref={ref} className="received-file" aria-labelledby="file-heading" onCancel={dismiss}>
+      <button
+        className="link"
+        style={{ float: 'right' }}
+        onClick={() => {
+          ref.current?.close();
+          dismiss();
+        }}
+      >
+        Close
+      </button>
+      <h2 id="file-heading">Received file</h2>
+      <code>{row.id}</code>
+      <p>
+        {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
+      </p>
+      {row.duplicateOf && <p>Duplicate of {row.duplicateOf} · Showing the original claim.</p>}
+      {query.isPending && <p role="status">Checking receipt…</p>}
+      {(query.isError || file === null) && (
+        <p>
+          {query.isError
+            ? 'Could not verify this file. File text is hidden.'
+            : 'No linked synthetic claim yet. Transport-only receipts have no claim details.'}{' '}
+          <button className="link" onClick={() => query.refetch()}>
+            Retry
+          </button>
+        </p>
+      )}
+      {file && (
+        <>
+          <p>
+            <strong>{file.format === '837' ? 'S3 demo · 837' : 'Local run · JSON with 837'}</strong>{' '}
+            · {file.scenario} · {file.state} {file.reasons.join(', ')}
+          </p>
+          <div className="file-options">
+            {['Parsed claim', 'File text'].map((label, i) => (
+              <button key={label} aria-pressed={raw === !!i} onClick={() => setRaw(!!i)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {raw ? (
+            <>
+              <p>
+                Reconstructed from the synthetic fixture. Size and SHA-256 match the received file.
+              </p>
+              <pre>{file.text}</pre>
+            </>
+          ) : c ? (
+            <>
+              <h3>
+                {c.type} · {money(c.billedCents)} billed
+              </h3>
+              <code>{c.claimReference}</code>
+              <dl>
+                {Object.entries({
+                  Member: c.memberId,
+                  Payer: c.payerId,
+                  'Billing NPI': c.billingNpi,
+                  'Bill type': c.billType,
+                  ISA13: c.source.interchange,
+                  GS06: c.source.group,
+                  ST02: c.source.transaction,
+                }).map(
+                  ([label, value]) =>
+                    value && (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+              <h3>Service lines</h3>
+              {c.lines.map((l) => (
+                <p key={l.lineNo}>
+                  <strong>
+                    {l.lineNo}. {l.code} {l.modifiers.join(' ')}
+                  </strong>{' '}
+                  · {l.serviceDate} · {l.units} units · {money(l.billedCents)}
+                  {l.revenueCode && ' · Revenue ' + l.revenueCode}
+                </p>
+              ))}
+            </>
+          ) : (
+            <p>Unable to parse this claim. Select File text to inspect the received format.</p>
+          )}
+        </>
+      )}
+    </dialog>
   );
 }

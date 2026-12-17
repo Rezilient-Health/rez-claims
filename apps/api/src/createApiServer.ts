@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import {
   createFrameworkStatus,
   IntakeResponse,
+  ReceiptId,
+  ReceivedFile,
   LocalCommand,
   AlertSettings,
   Alerts,
@@ -15,7 +17,10 @@ import type { createPreview } from './preview.js';
 
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
-  intake?: { list(): Promise<IntakeResponse['receipts']> },
+  intake?: {
+    detail?(id: string): Promise<ReceivedFile | null>;
+    list(): Promise<IntakeResponse['receipts']>;
+  },
   local?: {
     alerts?(input: AlertSettings): Promise<Alerts>;
     references?(): Promise<Reference[]>;
@@ -38,6 +43,17 @@ export function createApiServer(
         return send(200, { status: 'ok' });
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
+      if (request.method === 'GET' && request.url?.startsWith('/api/intake/')) {
+        const id = ReceiptId.safeParse(request.url.slice('/api/intake/'.length));
+        if (!id.success) return send(404, { error: 'unknown_receipt' });
+        if (!intake?.detail) return send(503, { error: 'intake_unavailable' });
+        try {
+          const detail = await intake.detail(id.data);
+          return send(200, detail ? ReceivedFile.parse(detail) : null);
+        } catch {
+          return send(503, { error: 'verification_unavailable' });
+        }
+      }
       if (request.method === 'GET' && request.url === '/api/intake') {
         if (!intake) return send(503, { error: 'intake_unavailable' });
         try {

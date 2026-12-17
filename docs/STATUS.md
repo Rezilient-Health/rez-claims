@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.3 browser automation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.4 received file viewer · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.1 adjustable alerts |
-| Current item | E2.3 browser automation |
+| Previous item | E2.3 browser automation |
+| Current item | E2.4 received file viewer |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/browser-regression` / `cc5a56d` |
-| Scope / paths | Automate desktop and mobile testing using generated fixtures against loopback only |
-| Next concrete step | Review synthetic workflows and obtain approved samples and amounts |
+| Branch / base | `feat/receipt-viewer` / `58d4b97` |
+| Scope / paths | Receipt detail, worker, API and web |
+| Next concrete step | Review linked receipts and obtain approved samples and amounts |
 | Next item in phase | H1.3 partner acceptance pending B2 and F3 inputs |
 | Next queued package | H1.3 partner acceptance pending B2 and F3 inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated E2.3 evidence below. |
+| Verification | See the dated E2.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -297,3 +297,7 @@ Codex · Added adjustable age, delivery, reply and worker thresholds to alert AP
 ### December 16, 2026 — E2.3 browser automation — awaiting_review
 
 Codex added Chromium CI coverage. Local checks, browser, health and restore passed. See [local evidence](LOCAL_EVIDENCE.md) for load and split S3 testing. Partner acceptance remains open.
+
+### December 16, 2026 — E2.4 received file viewer — awaiting_review
+
+Codex verified row selection, keyboard reopen, parsed fields and digest-matched file text in Chromium at 1280 and 390 pixels. All four synthetic S3 claims resolved through the local API without AWS calls. API tests passed. File text is regenerated from a known fixture and verified against the receipt. No arbitrary archive access. Browser CI uses Ubuntu 24.04 and permits empty activity history.

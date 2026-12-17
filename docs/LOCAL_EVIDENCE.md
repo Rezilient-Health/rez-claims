@@ -77,3 +77,7 @@ Run `npm ci`, `npm run build`, `docker compose --profile app up -d --build --wai
 On December 16 the browser check passed locally. The reference drill preserved the original $125 result after importing a $99 rate. The isolated load run (`npm run test:load -- 72`) handled 1,008 claims, 792 priced claims and 72 settlements with 864 stale commands rejected and no dead letters. This measures one local exercise. The restore drill recovered 14 receipts and verified settlement replay and remittance recovery in disposable databases.
 
 A separate AWS test used fresh generated keys for run `2c196edf-7c38-4328-94fa-2a9b532e7388`. The receiver discovered the first delivery, stopped and resumed after the remaining deliveries. Four claims and 24 objects verified with zero reported issues. The receiver was stopped afterward. See [S3 readiness](S3_READINESS.md) for the isolated exchange procedure.
+
+## Inspect a receipt
+
+Open Demo → File intake. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.

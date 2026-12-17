@@ -571,9 +571,7 @@ h3 {
   gap: 4px;
   text-decoration: none;
 }
-.intake tbody tr {
-  cursor: default;
-}
+
 .intake .original {
   display: block;
   margin-top: 5px;
@@ -629,3 +627,16 @@ h3 {
   .bar nav {gap:12px; font-size:13px;}
   .bar nav svg {display:none;}
 }
+
+.intake tbody tr {cursor:pointer}
+.intake tbody tr:is(:hover,:focus-within) {background:#edf5ff}
+.receipt-id {overflow-wrap:anywhere; text-align:left; padding:0}
+.received-file {width:min(660px,94vw);max-height:88dvh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#182e50;overflow-wrap:anywhere}
+.received-file::backdrop {background:#10223c88}
+.received-file h2 {margin-top:0}
+.received-file dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:14px;background:#f3f7fc;padding:16px;border-radius:10px}
+.received-file dt {font-size:12px;color:#465e7c}
+.received-file dd {margin:4px 0;font-weight:600}
+.file-options button {padding:10px 14px;border:0;color:#144999;background:#eff5ff;cursor:pointer}
+.file-options [aria-pressed=true] {background:#1755bf;color:white}
+.received-file pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#10223c;color:#fff;padding:16px;border-radius:10px}

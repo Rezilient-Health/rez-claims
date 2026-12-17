@@ -36,6 +36,11 @@ try {
   await visible('Run pinned to synthetic version ' + input.version);
   await visible('Submissions · 14');
   await p.locator('.run-detail').getByText('$112.00', { exact: true }).first().waitFor();
+  const receiptId = (
+    await p.locator('.run-detail small').filter({ hasText: 'Receipt ·' }).first().innerText()
+  )
+    .split('·')[1]
+    .trim();
   await summary('Review team');
   async function update(action, note, team) {
     if (team) await p.getByLabel('Assign to').selectOption(team);
@@ -118,6 +123,21 @@ try {
     await p.reload();
     await check('.intake tbody tr');
     assert.ok(calls.includes('/api/intake') && !calls.includes('/api/preview'));
+    await p.getByLabel('Search receipt ID').fill(receiptId);
+    const receipt = p.locator('.intake tbody tr').filter({ hasText: receiptId });
+    await receipt.locator('td').nth(1).click();
+    const file = p.getByRole('dialog');
+    await file.getByText('Service lines').waitFor();
+    await file.getByRole('button', { name: 'File text' }).click();
+    const bytes = await file.locator('pre').innerText();
+    assert.ok(JSON.parse(bytes).envelope.includes('ST*837*'));
+    assert.ok(await file.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await p.keyboard.press('Escape');
+    await p.locator('dialog.received-file').waitFor({ state: 'detached' });
+    await receipt.getByRole('button', { name: receiptId }).press('Enter');
+    await file.getByText('Service lines').waitFor();
+    await file.getByRole('button', { name: 'Close' }).click();
+    await p.locator('dialog.received-file').waitFor({ state: 'detached' });
     await nav('Review queue', 'Demo pages');
     await check('table tbody tr');
     await nav('Activity', 'Demo pages');
