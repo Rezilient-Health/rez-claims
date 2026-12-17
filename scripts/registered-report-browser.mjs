@@ -225,6 +225,14 @@ await sandbox((lab) =>
       await approve.click();
       await page.getByText(/Ask Benefits to verify coverage/).waitFor();
       assert.ok(await page.locator('.command-alert').evaluate((e) => e === document.activeElement));
+      await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      await page.getByRole('button', { name: /Open worklist/ }).click();
+      await page.getByLabel('Needs attention').selectOption('ROSTER_MISMATCH');
+      await page.getByText('22 matching items · Oldest first').waitFor();
+      await page.getByText(/Ask Benefits to verify the roster/).waitFor();
+      assert.equal(await page.locator('.work-item').count(), 10);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.getByRole('button', { name: 'Close tools', exact: true }).click();
       await setHash(roster.source_hash);
       const setRate = (amount) =>
         lab.db.query(

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.13 identify and filter verification exceptions in the local reviewer worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.11 verify eligibility snapshot provenance before pricing and review decisions |
-| Current item | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
+| Previous item | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
+| Current item | E2.13 identify and filter verification exceptions in the local reviewer worklist |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/review-integrity-feedback / 0060192 |
-| Scope / paths | API and reviewer UI, operations payment warnings and isolated browser checks. No changes to decision permissions or Demo. |
-| Next concrete step | Identify schedule and roster exceptions before the reviewer attempts a decision |
-| Next item in phase | E2.13 identify and filter verification exceptions in the local reviewer worklist |
-| Next queued package | E2.13 identify and filter verification exceptions in the local reviewer worklist |
+| Branch / base | feat/reference-exceptions / 5eae4a3 |
+| Scope / paths | Local worklist filters for changed references, roster snapshots and fee schedules. Verify recovery and isolation in disposable database and browser. |
+| Next concrete step | Show reference mismatches and next steps on the main review queue and claim detail |
+| Next item in phase | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
+| Next queued package | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.12 evidence below. |
+| Verification | See dated E2.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -571,3 +571,7 @@ Codex added roster source verification for local processing, decisions, simulate
 ### December 17, 2026 — E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision — awaiting_review
 
 Codex added fixed API conflict reasons and focused reviewer guidance to Local claims and Operations. npm run check passed 120 tests including both API paths, role denial and unknown error masking. scripts/registered-report-browser.mjs exercised altered schedule and roster warnings, focus and unchanged claims after a stopped reservation. scripts/isolated-operations.mjs passed desktop, mobile and Demo. The controls do not assign a specialist or alter the original claim. RP-1742 and RP-1743.
+
+### December 17, 2026 — E2.13 identify and filter verification exceptions in the local reviewer worklist — awaiting_review
+
+Codex updated the local worklist query, contract, filters, guide and fault drills. npm run check passed 120 tests. npm run test:roster-integrity, test:schedule-integrity, test:draft-pricing and scripts/reference-drill.mjs verified isolated version failures, 11 affected claims across two pages and suppressed payment prompts. scripts/registered-report-browser.mjs verified 22 affected claims across two runs on mobile. scripts/isolated-operations.mjs passed desktop, mobile and full Demo. The query checks pinned inputs and links, not complete line recalculation. RP-1743. Human gates remain open.

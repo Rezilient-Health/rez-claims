@@ -35,7 +35,12 @@ await sandbox((lab) =>
     const drift = structuredClone(original.records);
     drift.members[1].engaged = 'N';
     const approval = { action: 'approve', id: claim.id, version: claim.version };
+    const mismatch = () => store.worklist({ kind: 'ROSTER_MISMATCH', hours: '0', page: '0' });
     await review({ ...claim.review, roster: other });
+    assert.deepEqual(
+      (await mismatch()).items.map((c) => c.claim),
+      [claim.id],
+    );
     await assert.rejects(store.command(approval), /ROSTER_CHANGED/);
     await review(claim.review);
     await change(original.records, '0'.repeat(64));
@@ -51,9 +56,17 @@ await sandbox((lab) =>
         ...(action === 'settle' ? { confirmedCents: 12500, bankReference: randomUUID() } : {}),
       };
       await change(drift);
+      const flagged = await mismatch();
+      assert.equal(flagged.total, 11);
+      assert.ok(
+        flagged.items.every(
+          (c) => !c.flags.some((f) => ['RESERVE', 'INITIATE', 'CONFIRM_SETTLEMENT'].includes(f)),
+        ),
+      );
       await assert.rejects(store.command(cmd), /ROSTER_CHANGED/);
       assert.deepEqual(await current(), before);
       await restore();
+      assert.equal((await mismatch()).total, 0);
       await store.command(cmd);
     }
     const doc = (await store.unsent()).find((d) => d.claim_id === claim.id && d.kind === '835');

@@ -147,6 +147,24 @@ await sandbox((lab) =>
       }
       await change(target.review);
       assert.deepEqual(await store.scheduleLines(id), actual);
+      const { digest } = (
+        await lab.db.query('SELECT digest FROM local_references WHERE version=$1', [draft.version])
+      ).rows[0];
+      const changeDigest = (hash) =>
+        lab.db.query('UPDATE local_references SET digest=$1 WHERE version=$2', [
+          hash,
+          draft.version,
+        ]);
+      await changeDigest('0'.repeat(64));
+      const flagged = (page) => store.worklist({ kind: 'REFERENCE_MISMATCH', hours: '0', page });
+      const first = await flagged('0'),
+        second = await flagged('1');
+      assert.equal(first.total, 11);
+      const all = [...first.items, ...second.items];
+      assert.equal(new Set(all.map((row) => row.claim)).size, 11);
+      assert.ok(all.every((row) => row.batch === id));
+      await changeDigest(digest);
+      assert.equal((await flagged('0')).total, 0);
       assert.deepEqual(await store.list(undefined, baseline), snapshot);
       console.log(
         draft.version,

@@ -346,6 +346,15 @@ export function LocalRunPage() {
                   </select>
                 </label>
               </div>
+              {work.kind === 'SCHEDULE_MISMATCH' && (
+                <p>Ask Pricing to verify the original schedule and rates before retrying.</p>
+              )}
+              {work.kind === 'ROSTER_MISMATCH' && (
+                <p>Ask Benefits to verify the roster for the service dates before retrying.</p>
+              )}
+              {work.kind === 'REFERENCE_MISMATCH' && (
+                <p>Ask an administrator to check the saved reference version before retrying.</p>
+              )}
               {worklist.isError ? (
                 <p role="alert">
                   Worklist unavailable.{' '}

@@ -55,6 +55,10 @@ await sandbox((lab) =>
         ...(action === 'settle' ? { bankReference: randomUUID(), confirmedCents: 12500 } : {}),
       };
       await alter();
+      const work = (kind) => store.worklist({ kind, hours: '0', page: '0' });
+      assert.equal((await work('SCHEDULE_MISMATCH')).total, 11);
+      for (const kind of ['RESERVE', 'INITIATE', 'CONFIRM_SETTLEMENT'])
+        assert.equal((await work(kind)).total, 0);
       assert.ok(
         (await store.scheduleLines(batch)).claims.every((c) => c.evidence === 'Schedule mismatch'),
       );

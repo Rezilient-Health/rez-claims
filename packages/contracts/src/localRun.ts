@@ -286,6 +286,9 @@ export const LocalRuns = z.array(
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
+  'REFERENCE_MISMATCH',
+  'SCHEDULE_MISMATCH',
+  'ROSTER_MISMATCH',
   'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',

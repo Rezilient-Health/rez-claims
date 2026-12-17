@@ -4,6 +4,7 @@ import {
   matchesProposal,
   verifiedSchedule,
   verifiedRoster,
+  referenceIndex,
 } from './localReference.js';
 import {
   blockedReservations,
@@ -1413,12 +1414,26 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);
       // Return just enough to locate the issue. Never select submissions or document payloads.
-      const [result] = await db.$queryRaw<{ total: number; items: unknown }[]>`
- WITH blocked AS MATERIALIZED (${blockedReservations}), work AS (
+      return db.$transaction(
+        async (tx) => {
+          const versions = await tx.$queryRaw<
+            { version: string | null }[]
+          >`SELECT DISTINCT reference_version AS version FROM local_batches WHERE ready`;
+          const catalog = await referenceIndex(
+            tx,
+            versions.map((v) => v.version),
+          );
+          const [result] = await tx.$queryRaw<{ total: number; items: unknown }[]>`
+ WITH blocked AS MATERIALIZED (${blockedReservations}), pins AS (
+ SELECT * FROM jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text)
+ ), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,
  array_remove(ARRAY[
+ issue.problem,
+ CASE WHEN issue.bad_schedule THEN 'SCHEDULE_MISMATCH' END,
+ CASE WHEN issue.bad_roster THEN 'ROSTER_MISMATCH' END,
  CASE WHEN blocked.claim_id IS NOT NULL THEN 'RESERVATION_MISMATCH' END,
  CASE WHEN c.escalated THEN 'ESCALATED' END,
  CASE WHEN c.owner IS NULL AND c.claim_state IN ('HELD','REVIEW') THEN 'UNASSIGNED' END,
@@ -1430,12 +1445,18 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
  CASE WHEN c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
- WHEN blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ WHEN issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
+ LEFT JOIN pins p ON p.version IS NOT DISTINCT FROM b.reference_version
+ CROSS JOIN LATERAL (SELECT
+ CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
+ (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
+ (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
+ ) issue
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  ), filtered AS (
  SELECT * FROM work WHERE cardinality(flags)>0 AND (${kind}='ALL' OR ${kind}=ANY(flags))
@@ -1446,7 +1467,10 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  SELECT (SELECT count(*)::int FROM filtered) AS total,
  COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'scenario',scenario,'flags',flags,
  'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim),'[]'::json) AS items FROM slice`;
-      return WorkPage.parse(result);
+          return WorkPage.parse(result);
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async list(before?: string, batchId?: string, withCoverage = false) {
       const batches = await db.$transaction(

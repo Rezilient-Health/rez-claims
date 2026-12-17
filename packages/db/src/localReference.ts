@@ -89,13 +89,57 @@ export async function verifiedRoster(
   id: string,
 ) {
   const row = await tx.roster_snapshots.findUnique({ where: { id } });
-  const parsed = Roster.safeParse(row?.records);
-  if (
-    !row ||
-    row.source_hash !== digest(reference.roster) ||
-    !parsed.success ||
-    !isDeepStrictEqual(parsed.data, parseRoster(reference.roster))
-  )
-    throw Error('ROSTER_CHANGED');
-  return { id, sourceHash: row.source_hash, records: parsed.data };
+  if (!row || !matchesRoster(row, reference)) throw Error('ROSTER_CHANGED');
+  return { id, sourceHash: row.source_hash, records: Roster.parse(row.records) };
+}
+
+function matchesRoster(row: { records: unknown; source_hash: string }, reference: Reference) {
+  const parsed = Roster.safeParse(row.records);
+  return (
+    row.source_hash === digest(reference.roster) &&
+    parsed.success &&
+    isDeepStrictEqual(parsed.data, parseRoster(reference.roster))
+  );
+}
+
+// Only opaque version and verified snapshot IDs cross into the worklist query.
+// A corrupt saved reference is isolated to the runs that selected it.
+export async function referenceIndex(tx: Prisma.TransactionClient, versions: (string | null)[]) {
+  const names = [...new Set(versions.filter((v): v is string => v !== null))];
+  const refs = await tx.local_references.findMany({
+    where: { version: { in: names } },
+    select: { version: true, content: true, digest: true },
+  });
+  const catalog = new Map(refs.map((r) => [r.version, r]));
+  const expected = [...new Set(versions)].map((version) => {
+    try {
+      const saved = savedReference({
+        reference_version: version,
+        reference: version === null ? null : (catalog.get(version) ?? null),
+      });
+      const reference = saved ?? Reference.parse(referenceTemplate);
+      return { version, proposal: localProposal(saved), reference, hash: digest(reference.roster) };
+    } catch {
+      return { version };
+    }
+  });
+  const schedules = await tx.fee_schedules.findMany({
+    where: { version: { in: expected.flatMap((r) => (r.proposal ? [r.proposal.version] : [])) } },
+    include: { entries: true },
+  });
+  const rosters = await tx.roster_snapshots.findMany({
+    where: { source_hash: { in: expected.flatMap((r) => (r.hash ? [r.hash] : [])) } },
+  });
+  const byVersion = new Map(schedules.map((s) => [s.version, s]));
+  const byHash = new Map(rosters.map((r) => [r.source_hash, r]));
+  return expected.map(({ version, proposal, reference, hash }) => {
+    const schedule = proposal && byVersion.get(proposal.version);
+    const roster = hash && byHash.get(hash);
+    return {
+      version,
+      valid: !!proposal,
+      schedule: schedule && matchesProposal(schedule, proposal!) ? schedule.id : null,
+      roster: roster && matchesRoster(roster, reference!) ? roster.id : null,
+    };
+  });
 }
