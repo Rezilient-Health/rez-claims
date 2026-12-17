@@ -4,6 +4,7 @@ import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   LocalRuns,
   LocalReview,
+  Roster,
   parseCanonicalClaim,
   scenarios,
   type LocalCommand,
@@ -367,6 +368,34 @@ export function createLocalClaims(url: string) {
         if (!amount || c.documents.some((d) => d.kind !== '835' && !d.sent_at))
           throw new Error('BLOCKED');
         const canonical = parseCanonicalClaim(c.canonical);
+        // Rebuild the decision from the pinned synthetic inputs, including on payout.
+        const source = await tx.roster_snapshots.findUniqueOrThrow({
+          where: { id: review.roster },
+        });
+        const schedule = await tx.fee_schedules.findFirstOrThrow({
+          where: { id: review.schedule, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+          include: { entries: true },
+        });
+        const fresh = priceLocal(
+          canonical,
+          [],
+          { id: source.id, sourceHash: source.source_hash, records: Roster.parse(source.records) },
+          schedule,
+        );
+        const signature = (r: LocalReview) =>
+          JSON.stringify([
+            r.total,
+            r.eligible,
+            r.lines.map((l) => [l.code, l.units, l.billed, l.adjustment, l.paid]),
+          ]);
+        if (
+          canonical.source.receiptId !== c.receipt_id ||
+          fresh.holds.length ||
+          signature(review) !== signature(fresh.review) ||
+          (review.evidence &&
+            JSON.stringify(review) !== JSON.stringify(LocalReview.parse(fresh.review)))
+        )
+          throw new Error('REPRICE_REQUIRED');
         assertBalanced({
           amount,
           claims: [

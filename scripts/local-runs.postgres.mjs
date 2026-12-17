@@ -150,6 +150,16 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await assert.rejects(move('initiate'));
     const c = await getCase('professional');
     const command = { action: 'approve', id: c.id, version: c.version };
+    const altered = structuredClone(c.review);
+    altered.total--;
+    altered.lines[0].paid--;
+    altered.lines[0].adjustment++;
+    const replaceReview = async (review) =>
+      db.query('UPDATE local_claims SET review=$2 WHERE id=$1', [c.id, review]);
+    await replaceReview(altered);
+    await assert.rejects(store.command(command), /REPRICE_REQUIRED/);
+    assert.equal((await getCase('professional')).version, c.version);
+    await replaceReview(c.review);
     const results = await Promise.allSettled([store.command(command), store.command(command)]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     await assert.rejects(store.command({ ...start, empty: !start.empty }));
