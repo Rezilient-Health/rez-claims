@@ -41,11 +41,19 @@ const service = z.strictObject({
   billedCents: z.int().nonnegative(),
 });
 export const ScheduleLines = ScheduleBatch.extend({
+  version: z.string().regex(/^SYN-(LOCAL-V1|LAB-[A-Z0-9_-]{1,30})$/),
   claims: z.array(
     z
       .strictObject({
         id: z.uuid(),
         scenario: z.enum(scenarios),
+        evidence: z.enum([
+          'Matched',
+          'Review missing',
+          'Schedule mismatch',
+          'Line mismatch',
+          'Total mismatch',
+        ]),
         type: z.enum(['837P', '837I']),
         billType: z
           .string()

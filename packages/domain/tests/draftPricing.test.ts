@@ -17,7 +17,17 @@ const line = {
 const make = (lines: unknown[]) =>
   ScheduleLines.parse({
     batch: randomUUID(),
-    claims: [{ id: randomUUID(), scenario: 'multi-line', type: '837P', billType: null, lines }],
+    version: 'SYN-LOCAL-V1',
+    claims: [
+      {
+        evidence: 'Matched',
+        id: randomUUID(),
+        scenario: 'multi-line',
+        type: '837P',
+        billType: null,
+        lines,
+      },
+    ],
   });
 const visit = base.entries[0]!;
 const draft = (patch: Partial<typeof visit>) =>

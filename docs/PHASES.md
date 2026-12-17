@@ -1,6 +1,6 @@
 # Phase plan
 
-**C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.12 show reviewers whether saved-version results match the schedule used for a run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **C1.12** — Show saved-version differences against recorded worker pricing.
+- [ ] **C1.13** — Verify schedule provenance before approval and release.
+- [x] **C1.12** — Show saved-version differences against recorded worker pricing.
 - [x] **C1.11** — Reconcile draft pricing with the worker on a saved synthetic version.
 - [x] **C1.10** — Preview the effect of a synthetic draft on line pricing and holds.
 - [x] **C1.9** — Compare draft and source periods against run dates before sign-off.

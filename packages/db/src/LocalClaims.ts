@@ -25,6 +25,7 @@ import {
   Alerts,
   AlertSettings,
   Reference,
+  referenceTemplate,
   LocalRuns,
   exchangeScenarios,
   WorkPage,
@@ -45,6 +46,7 @@ import {
   coverageLookup,
   registeredReport,
   scheduleCoverage,
+  recordedPricing,
   checkEmployerChange,
   intakeChecks,
   priceLocal,
@@ -907,40 +909,66 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       });
     },
     async scheduleLines(batch: string) {
-      const run = await db.local_batches.findFirst({
-        where: { id: batch, ready: true, s3_demo: false },
-        select: {
-          claims: {
-            where: { claim_state: { not: 'REJECTED' } },
-            select: { id: true, scenario: true, canonical: true },
-            orderBy: { scenario: 'asc' },
-          },
+      return db.$transaction(
+        async (tx) => {
+          const run = await tx.local_batches.findFirst({
+            where: { id: batch, ready: true, s3_demo: false },
+            select: {
+              reference_version: true,
+              reference: { select: { digest: true, content: true } },
+              claims: {
+                where: { claim_state: { not: 'REJECTED' } },
+                select: { id: true, scenario: true, canonical: true, review: true },
+                orderBy: { scenario: 'asc' },
+              },
+            },
+          });
+          if (!run) return null;
+          const version = run.reference_version ?? 'SYN-LOCAL-V1';
+          const reference = Reference.parse(
+            run.reference ? run.reference.content : referenceTemplate,
+          );
+          if (
+            run.reference_version &&
+            (!run.reference ||
+              reference.version !== version ||
+              createHash('sha256').update(JSON.stringify(reference)).digest('hex') !==
+                run.reference.digest)
+          )
+            throw Error('REFERENCE_CHANGED');
+          const pinned = await tx.fee_schedules.findFirst({
+            where: { version, status: 'PROPOSED' },
+            select: { id: true },
+          });
+          return ScheduleLines.parse({
+            version,
+            batch,
+            claims: run.claims.map(({ id, scenario, canonical, review }) => {
+              const claim = parseCanonicalClaim(canonical);
+              const { type, billType, lines } = claim;
+              return {
+                id,
+                evidence: recordedPricing(reference, pinned?.id ?? null, claim, review),
+                scenario,
+                type,
+                billType,
+                lines: lines.map(
+                  ({ lineNo, codeSystem, code, modifiers, units, serviceDate, billedCents }) => ({
+                    lineNo,
+                    codeSystem,
+                    code,
+                    modifiers,
+                    units,
+                    serviceDate,
+                    billedCents,
+                  }),
+                ),
+              };
+            }),
+          });
         },
-      });
-      if (!run) return null;
-      return ScheduleLines.parse({
-        batch,
-        claims: run.claims.map(({ id, scenario, canonical }) => {
-          const { type, billType, lines } = parseCanonicalClaim(canonical);
-          return {
-            id,
-            scenario,
-            type,
-            billType,
-            lines: lines.map(
-              ({ lineNo, codeSystem, code, modifiers, units, serviceDate, billedCents }) => ({
-                lineNo,
-                codeSystem,
-                code,
-                modifiers,
-                units,
-                serviceDate,
-                billedCents,
-              }),
-            ),
-          };
-        }),
-      });
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async scheduleCoverage(batch: string) {
       return db.$transaction(

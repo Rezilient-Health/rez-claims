@@ -1,4 +1,9 @@
-import type { Reference, ScheduleLines } from '@rez-claims/contracts';
+import {
+  LocalReview,
+  type CanonicalClaim,
+  type Reference,
+  type ScheduleLines,
+} from '@rez-claims/contracts';
 import { priceLines } from './localPricing.js';
 
 function schedule(r: Reference) {
@@ -64,4 +69,22 @@ export function comparePricing(source: Reference, draft: Reference, input: Sched
   if (!Number.isSafeInteger(totals.source) || !Number.isSafeInteger(totals.draft))
     throw Error('UNSAFE_TOTAL');
   return { totals, rows };
+}
+
+// Verify only the pricing evidence. A match does not establish eligibility,
+// adjudication, sign-off or payment authority.
+export function recordedPricing(
+  reference: Reference,
+  scheduleId: string | null,
+  claim: CanonicalClaim,
+  stored: unknown,
+) {
+  const parsed = LocalReview.safeParse(stored);
+  if (!parsed.success) return 'Review missing';
+  const review = parsed.data;
+  if (!scheduleId || review.schedule !== scheduleId) return 'Schedule mismatch';
+  const fresh = priceLines(claim, schedule(reference));
+  if (review.total !== fresh.total) return 'Total mismatch';
+  const expected = LocalReview.shape.lines.parse(fresh.lines);
+  return JSON.stringify(expected) === JSON.stringify(review.lines) ? 'Matched' : 'Line mismatch';
 }

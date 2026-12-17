@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.12 show reviewers whether saved-version results match the schedule used for a run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,18 +8,22 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines |
-| Current item | C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run |
+| Previous item | C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run |
+| Current item | C1.12 show reviewers whether saved-version results match the schedule used for a run |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/draft-reconciliation / 8306173 |
-| Scope / paths | Disposable PostgreSQL worker rehearsal, independent pricing examples, script and documentation. Generated local files only. |
-| Next concrete step | Compare recorded prices against the selected saved version and flag stale or mismatched results |
-| Next item in phase | C1.12 show reviewers whether saved-version results match the schedule used for a run |
-| Next queued package | C1.12 show reviewers whether saved-version results match the schedule used for a run |
+| Branch / base | feat/saved-rate-evidence / 466faca |
+| Scope / paths | Read-only pricing evidence under Reference data. Compare canonical dates and services with the pinned synthetic schedule and worker review. No contract activation. |
+| Next concrete step | Verify stored synthetic schedule entries against the import record at approval and release |
+| Next item in phase | C1.13 verify stored schedule content against import provenance before approval and release |
+| Next queued package | C1.13 verify stored schedule content against import provenance before approval and release |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C1.11 evidence below. |
+| Verification | See dated C1.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## Jira tracking
+
+[RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 31 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
 
 ## External inputs
 
@@ -551,3 +555,7 @@ Codex added admin and sandbox line comparison using the worker calculator, restr
 ### December 17, 2026 — C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run — awaiting_review
 
 Codex added scripts/draft-reconciliation.mjs, the npm command, CI step and guide. npm run test:draft-pricing passed on disposable PostgreSQL for changed rates, a tie and future dates. Each run verified 11 accepted claims, 12 service lines, three rejections, unchanged original claims and no payment activity. The revised version changed comparable allowances by $26.67 including the synthetic percentage example. Hosted CI and human contract approval remain open.
+
+### December 17, 2026 — C1.12 show reviewers whether saved-version results match the schedule used for a run — awaiting_review
+
+Codex added recorded pricing evidence to the local reference comparison and linked RP-1718 in this handoff. Missing reviews, wrong schedules, line changes and total mismatches pause comparisons. Contracts, domain, db, web, scripts and guide updated. npm run check passed 119 tests and npm run test:draft-pricing passed three versions with injected faults in disposable PostgreSQL. scripts/registered-report-browser.mjs verified mismatch suppression and restoration. scripts/isolated-operations.mjs passed Demo and desktop/mobile checks. Contract authority remains open.

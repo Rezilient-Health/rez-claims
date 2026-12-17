@@ -160,13 +160,11 @@ await sandbox((lab) =>
       const preview = page.getByRole('region', { name: 'Draft pricing' });
       const rates = Reference.parse(referenceTemplate);
       rates.entries[0].rateCents = 13000;
-      await page
-        .getByLabel('Import Fee schedule CSV')
-        .setInputFiles({
-          name: 'synthetic.csv',
-          mimeType: 'text/csv',
-          buffer: Buffer.from(rateCsv(rates)),
-        });
+      await page.getByLabel('Import Fee schedule CSV').setInputFiles({
+        name: 'synthetic.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(rateCsv(rates)),
+      });
       await preview.getByRole('button', { name: 'Compare line pricing' }).click();
       await preview.getByText(/8 of 11 claims comparable/).waitFor();
       await preview.getByText('Change · +$35.00').waitFor();
@@ -178,6 +176,20 @@ await sandbox((lab) =>
       await preview.getByText(/0 of 11 claims comparable/).waitFor();
       assert.equal(await preview.getByText(/Change ·/).count(), 0);
       await startDate.fill('2026-04-10');
+      await preview.getByText('Change · +$35.00').waitFor();
+      await preview.getByText(/11 of 11 claims match the pinned version/).waitFor();
+      const originalReview = (
+        await lab.db.query('SELECT review FROM local_claims WHERE id=$1', [id])
+      ).rows[0].review;
+      await lab.db.query(
+        "UPDATE local_claims SET review=jsonb_set(review,'{total}','1') WHERE id=$1",
+        [id],
+      );
+      await preview.getByRole('button', { name: 'Recheck recorded pricing' }).click();
+      await preview.getByText(/Professional · Total mismatch/).waitFor();
+      assert.equal(await preview.getByText(/Change ·/).count(), 0);
+      await lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2', [originalReview, id]);
+      await preview.getByRole('button', { name: 'Recheck recorded pricing' }).click();
       await preview.getByText('Change · +$35.00').waitFor();
       // Temporary catalog metadata in the disposable database only.
       for (const n of [1, 2]) {

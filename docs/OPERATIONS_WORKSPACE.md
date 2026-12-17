@@ -197,3 +197,5 @@ The change in dollars includes an entire claim only when both schedules price al
 ### Reconcile a preview with saved versions
 
 Run `npm run test:draft-pricing` after building the workspace and starting local PostgreSQL. This creates a disposable database, generates a 14-case baseline and runs three saved versions through the local worker. It verifies independently specified cents, hold reasons and unchanged original claims. The revised version changes the visit rate, adds a missing service and prices a lab line at a synthetic percentage. The other versions create tied matches and an out-of-period schedule. No contract or bank is involved.
+
+**Recheck recorded pricing** compares the worker review with the original synthetic schedule version attached to the selected run. The draft comparison pauses if a review is missing, refers to a different schedule, or differs in a service line or total. Inspect the affected claims and the saved reference before retrying. This check does not repair records, verify eligibility or authorize an adjustment.

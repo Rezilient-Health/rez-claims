@@ -79,6 +79,8 @@ await sandbox((lab) =>
       assert.equal(run.referenceVersion, draft.version);
       assert.equal(run.claims.filter((c) => c.claim === 'REJECTED').length, 3);
       const actual = await store.scheduleLines(id);
+      assert.equal(actual.version, draft.version);
+      assert.ok(actual.claims.every((c) => c.evidence === 'Matched'));
       const services = (claims) => claims.map(({ id, ...rest }) => rest);
       assert.deepEqual(services(actual.claims), services(input.claims));
       for (const row of prediction.rows) {
@@ -121,6 +123,30 @@ await sandbox((lab) =>
           assert.equal(claim.claim, 'HELD');
         assert.equal(claim.payment, 'NONE');
       }
+      const target = run.claims.find((c) => c.scenario === 'professional');
+      const change = async (review) =>
+        lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2', [review, target.id]);
+      for (const [review, expectedEvidence] of [
+        [null, 'Review missing'],
+        [{ ...target.review, schedule: randomUUID() }, 'Schedule mismatch'],
+        [{ ...target.review, total: 1 }, 'Total mismatch'],
+        [
+          {
+            ...target.review,
+            lines: target.review.lines.map((l) => ({ ...l, billed: l.billed + 1 })),
+          },
+          'Line mismatch',
+        ],
+      ]) {
+        await change(review);
+        const checked = await store.scheduleLines(id);
+        assert.deepEqual(
+          checked.claims.filter((c) => c.evidence !== 'Matched').map((c) => [c.id, c.evidence]),
+          [[target.id, expectedEvidence]],
+        );
+      }
+      await change(target.review);
+      assert.deepEqual(await store.scheduleLines(id), actual);
       assert.deepEqual(await store.list(undefined, baseline), snapshot);
       console.log(
         draft.version,

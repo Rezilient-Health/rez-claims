@@ -34,8 +34,9 @@ export function DraftPricing({
     },
   });
   const data = query.data;
+  const mismatches = data?.claims.filter((c) => c.evidence !== 'Matched') ?? [];
   let result: Result | undefined;
-  if (open && data && !query.isError) {
+  if (open && data && !mismatches.length && !query.isError) {
     try {
       result = comparePricing(source, draft, data);
     } catch {
@@ -51,7 +52,29 @@ export function DraftPricing({
           {open ? 'Hide comparison' : 'Compare line pricing'}
         </button>
       </div>
+      {open && data && !query.isError && (
+        <>
+          <p>
+            Recorded pricing · {data.version} · {data.claims.length - mismatches.length} of{' '}
+            {data.claims.length} claims match the pinned version.
+          </p>
+          {mismatches.length > 0 && (
+            <div role="alert">
+              <p>Comparison paused. Check these recorded results before comparing draft amounts.</p>
+              {mismatches.map((c) => (
+                <p key={c.id}>
+                  {human(c.scenario.toUpperCase().replaceAll('-', '_'))} · {c.evidence}
+                </p>
+              ))}
+            </div>
+          )}
+          <button disabled={query.isFetching} onClick={() => void query.refetch()}>
+            Recheck recorded pricing
+          </button>
+        </>
+      )}
       {open &&
+        (!mismatches.length || query.isError) &&
         (result && totals ? (
           <>
             <p>
