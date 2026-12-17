@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.2 recovery verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.3 local response tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.2 failure isolation |
-| Current item | H1.2 recovery verification |
+| Previous item | F2.2 response storage |
+| Current item | F2.3 local response tests |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/h1-run-recovery` / `de7a17a` |
-| Scope / paths | Synthetic worker and isolated database only |
-| Next concrete step | Review local failure evidence and define pilot escalation ownership |
-| Next item in phase | H2.1 thresholds need owners. F2.2 correlation next. |
-| Next queued package | H2.1 thresholds need owners. F2.2 correlation next. |
+| Branch / base | `feat/f2-local-correlation` / `b0882c2` |
+| Scope / paths | Synthetic remittance controls and local response history. No partner mappings. |
+| Next concrete step | Confirm partner correlation semantics with approved files |
+| Next item in phase | F3 needs samples. G1.2 shortfall recovery next. |
+| Next queued package | F3 needs samples. G1.2 shortfall recovery next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated H1.2 evidence below. |
+| Verification | See the dated F2.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -190,3 +190,7 @@ Codex added local synthetic range precedence, integer basis points, explicit inp
 ### December 16, 2026 — H1.2 recovery verification — awaiting_review
 
 Codex added blocked-run retry, isolated per-document publication, durable failed delivery visibility and exhausted pricing holds per §§8 and 13. Migration 007 applied. Five DB tests passed on rerun and both timing suites passed input collision, replay, output conflict and stale final lease checks. No live routing or deletion. Next F2.2.
+
+### December 16, 2026 — F2.3 local response tests — awaiting_review
+
+Codex added local 835 document IDs and SHA-256 checks, immutable response decisions, explicit 999 and TA1 rejection and operational counts. Five database tests and both trigger suites passed, including conflict, mismatched targets and retry checks. No X12 acceptance or real release. Next G1.2.

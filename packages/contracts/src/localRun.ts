@@ -17,6 +17,13 @@ export const scenarios = [
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('acknowledge'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    documentId: z.uuid(),
+    response: z.enum(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED']),
+  }),
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('start'),
@@ -24,15 +31,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
   }),
   z.strictObject({
-    action: z.enum([
-      'resolve',
-      'approve',
-      'reserve',
-      'initiate',
-      'acknowledge',
-      'settle',
-      'reconcile',
-    ]),
+    action: z.enum(['resolve', 'approve', 'reserve', 'initiate', 'settle', 'reconcile']),
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),
@@ -91,7 +90,14 @@ export const LocalRuns = z.array(
         reasons: z.array(z.string()),
         review: LocalReview.nullable(),
         documents: z.array(
-          z.object({ kind: z.string(), sent: z.boolean(), failed: z.boolean(), id: z.uuid() }),
+          z.object({
+            kind: z.string(),
+            response: z.string().nullable(),
+            sentAt: z.string().nullable(),
+            sent: z.boolean(),
+            failed: z.boolean(),
+            id: z.uuid(),
+          }),
         ),
         events: z.array(
           z.object({

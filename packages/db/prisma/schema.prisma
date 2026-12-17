@@ -159,6 +159,9 @@ model local_events {
  @@unique([claim_id,action])
 }
 model local_documents {
+ response_kind String?
+ response_result String?
+ responded_at DateTime? @db.Timestamptz(3)
  failed_at DateTime? @db.Timestamptz(3)
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  claim_id String @db.Uuid

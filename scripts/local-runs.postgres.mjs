@@ -148,7 +148,21 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await worker.tick();
     }
     await assert.rejects(move('reconcile'));
-    await move('acknowledge');
+    const sent = await getCase('professional');
+    const ack = {
+      action: 'acknowledge',
+      id: sent.id,
+      version: sent.version,
+      documentId: sent.documents.find((d) => d.kind === '835').id,
+      response: '999_ACCEPTED',
+    };
+    await assert.rejects(store.command({ ...ack, documentId: randomUUID() }), /UNMATCHED_RESPONSE/);
+    await store.command(ack);
+    await store.command(ack);
+    await assert.rejects(
+      store.command({ ...ack, response: 'TA1_REJECTED' }),
+      /CONFLICTING_RESPONSE/,
+    );
     if (trigger === 'INITIATION') {
       assert.equal((await getCase('professional')).payment, 'INITIATED');
       await assert.rejects(move('reconcile'));
@@ -166,6 +180,24 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const actual = JSON.parse(await readFile(join(out, doc.id + '.json'), 'utf8'));
     assert.equal(actual.amount, 12500);
     assert.equal(actual.trace, c.id);
+    for (const action of ['approve', 'reserve', 'initiate', 'settle'])
+      await move(action, 'multi-unit');
+    await worker.tick();
+    const rejectedClaim = await getCase('multi-unit');
+    const reject = {
+      action: 'acknowledge',
+      id: rejectedClaim.id,
+      version: rejectedClaim.version,
+      documentId: rejectedClaim.documents.find((d) => d.kind === '835').id,
+      response: trigger === 'INITIATION' ? 'TA1_REJECTED' : '999_REJECTED',
+    };
+    await assert.rejects(
+      store.command({ ...reject, documentId: ack.documentId }),
+      /UNMATCHED_RESPONSE/,
+    );
+    await store.command(reject);
+    assert.equal((await getCase('multi-unit')).remit, 'REJECTED');
+    await assert.rejects(move('reconcile', 'multi-unit'));
     // Simulate losing a publication confirmation and finding different bytes at its destination.
     await db.query(
       "UPDATE local_documents SET sent_at=NULL,sha256=NULL WHERE kind='999' AND claim_id=$1",

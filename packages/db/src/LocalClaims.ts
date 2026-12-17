@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
@@ -89,7 +90,13 @@ export function createLocalClaims(url: string) {
             reasons: c.reasons,
             review: c.review,
             events: c.events.map((e) => ({ ...e, at: e.at.toISOString() })),
-            documents: c.documents.map((d) => ({ ...d, sent: !!d.sent_at, failed: !!d.failed_at })),
+            documents: c.documents.map((d) => ({
+              ...d,
+              sent: !!d.sent_at,
+              sentAt: d.sent_at?.toISOString() ?? null,
+              response: d.response_kind ? d.response_kind + '_' + d.response_result : null,
+              failed: !!d.failed_at,
+            })),
           })),
         })),
       );
@@ -314,6 +321,20 @@ export function createLocalClaims(url: string) {
           events: await tx.local_events.findMany({ where: { claim_id: id } }),
           documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
         };
+        if (command.action === 'acknowledge') {
+          const d = c.documents.find(
+            (d) => d.id === command.documentId && d.kind === '835' && d.sent_at,
+          );
+          if (
+            !d ||
+            d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex')
+          )
+            throw new Error('UNMATCHED_RESPONSE');
+          if (d.response_kind) {
+            if (d.response_kind + '_' + d.response_result === command.response) return;
+            throw new Error('CONFLICTING_RESPONSE');
+          }
+        }
         if (!c.batch.ready || command.version !== c.version || !c.review) throw new Error('STALE');
         const review = LocalReview.parse(c.review);
         const amount = review.total;
@@ -408,9 +429,14 @@ export function createLocalClaims(url: string) {
           actor = 'local bank';
           payment = 'SETTLED';
           posting = amount;
-        } else if (action === 'acknowledge' && remit === 'SENT') {
+        } else if (command.action === 'acknowledge' && remit === 'SENT') {
+          const [kind, result] = command.response.split('_');
+          await tx.local_documents.update({
+            where: { id: command.documentId, response_kind: null },
+            data: { response_kind: kind!, response_result: result!, responded_at: new Date() },
+          });
           actor = 'synthetic gateway';
-          remit = 'ACKNOWLEDGED';
+          remit = command.response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED';
         } else if (action === 'reconcile' && payment === 'SETTLED' && remit === 'ACKNOWLEDGED') {
           const doc = c.documents.find((d) => d.kind === '835' && d.sent_at);
           const payload = doc?.payload as { amount: number; trace: string } | undefined;
@@ -428,13 +454,16 @@ export function createLocalClaims(url: string) {
           (action === 'settle' && c.batch.trigger_at === 'SETTLEMENT')
         ) {
           remit = 'READY';
+          const documentId = randomUUID();
           await tx.local_documents.create({
             data: {
+              id: documentId,
               kind: '835',
               claim_id: id,
               payload: {
                 synthetic: true,
                 kind: '835',
+                documentId,
                 trace: id,
                 claim: canonical.claimReference,
                 amount,
@@ -453,7 +482,14 @@ export function createLocalClaims(url: string) {
             version: { increment: 1 },
           },
         });
-        await event(tx, id, c.version + 1, action.toUpperCase(), actor, posting);
+        await event(
+          tx,
+          id,
+          c.version + 1,
+          command.action === 'acknowledge' ? command.response : action.toUpperCase(),
+          actor,
+          posting,
+        );
       });
     },
     async close() {

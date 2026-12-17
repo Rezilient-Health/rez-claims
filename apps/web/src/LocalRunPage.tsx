@@ -7,7 +7,7 @@ import { Icon } from './Icon.js';
 import './localRun.css';
 
 type Row = LocalRuns[number]['claims'][number];
-type Step = Exclude<LocalCommand['action'], 'start' | 'retry'>;
+type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge'>;
 function options(c: Row): [Step, string][] {
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
@@ -17,7 +17,7 @@ function options(c: Row): [Step, string][] {
   if (c.payment === 'NONE') return [['reserve', 'Reserve funds']];
   if (c.payment === 'RESERVED') return [['initiate', 'Initiate simulated payout']];
   const steps: [Step, string][] = [];
-  if (c.remit === 'SENT') steps.push(['acknowledge', 'Simulate matching 999']);
+
   if (c.payment === 'INITIATED') steps.push(['settle', 'Simulate settlement']);
   if (c.payment === 'SETTLED' && c.remit === 'ACKNOWLEDGED')
     steps.push(['reconcile', 'Reconcile payment']);
@@ -253,7 +253,49 @@ export function LocalRunPage() {
                   {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
                 </>
               )}
+              {c.remit === 'REJECTED' && (
+                <aside>
+                  Response rejected. Reconciliation is blocked. Preserve the published file for
+                  investigation.
+                </aside>
+              )}
               <div className="run-actions">
+                {c.remit === 'SENT' &&
+                  c.documents
+                    .filter((d) => d.kind === '835' && d.sent)
+                    .map((doc) => (
+                      <div key={doc.id} className="run-actions">
+                        {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
+                          (response) => (
+                            <button
+                              key={response}
+                              className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
+                              disabled={mutation.isPending || query.isError}
+                              onClick={() => {
+                                if (
+                                  response !== '999_ACCEPTED' &&
+                                  !window.confirm(
+                                    'Record a rejection? This blocks reconciliation for this synthetic submission.',
+                                  )
+                                )
+                                  return;
+                                mutation.mutate({
+                                  action: 'acknowledge',
+                                  id: c.id,
+                                  version: c.version,
+                                  documentId: doc.id,
+                                  response,
+                                });
+                              }}
+                            >
+                              {response === '999_ACCEPTED'
+                                ? 'Simulate matching 999'
+                                : 'Reject with ' + response.split('_')[0]}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    ))}
                 {options(c).map(([action, label]) => (
                   <button
                     className="run-button"
@@ -271,6 +313,7 @@ export function LocalRunPage() {
                 <div key={d.id} className="row line">
                   <span>
                     {d.kind} · {d.id}.json
+                    {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
                   </span>
                   <span>
                     {d.sent
