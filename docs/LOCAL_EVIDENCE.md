@@ -60,7 +60,20 @@ The initial pass count checks the worker decision, fixture price or hold reason 
 
 The two counters answer separate questions. A run can pass all 14 synthetic baseline checks with no approvals or payments. An 835 rejection can require follow-up even when the intake result was correct. The display does not authorize payment, certify a bank transaction or grant pilot acceptance.
 
-Run `node scripts/pilot-evidence.mjs` after building, with local PostgreSQL available. It creates a disposable database, uses generated claims and simulated actors, and checks the scenario results through reconciliation. Its fault tests change copies of the returned data. The browser walkthrough also checks disputed response evidence and returns in an isolated database. The [readiness inventory](READINESS.md) and [decision register](DECISIONS.md) track broader release requirements.
+Run `node scripts/pilot-evidence.mjs` after building, with local PostgreSQL available. It creates a disposable database per release setting, uses generated claims and simulated actors, and checks the scenario results through reconciliation. Its fault tests change copies of the returned data. The browser walkthrough also checks disputed response evidence and returns in an isolated database. The [readiness inventory](READINESS.md) and [decision register](DECISIONS.md) track broader release requirements.
+
+### Release timing checks
+
+The pilot drill uses the same 14 cases twice. Each exercise approves and pays the professional test case for $125, reconciles it and then records a full return. The return restores $125 outstanding. A second copy of the return instruction leaves one posting.
+
+| Local setting | Professional payment | Facility payment |
+| --- | --- | --- |
+| Initiation | An 835 can be published before settlement. An accepted 999 leaves the payment awaiting settlement. Early reconciliation fails. | A TA1 rejection remains open for follow-up and blocks reconciliation. |
+| Settlement | A worker poll after initiation produces no 835. Settlement makes it available for publication. A matching 999 permits reconciliation. | A 999 rejection remains open for follow-up and blocks reconciliation. |
+
+The simulated administrator records the gateway response. Finance can reconcile but cannot author that response. A different document ID or a conflicting second response fails. Repeating a matching acknowledgment records one acceptance event. Both exercises use synthetic JSON. Neither selects a production release trigger.
+
+**Release dependencies** include WakeMed and Finance agreement on timing and returned payments, approved 837 and 835 examples, partner control and acknowledgment mappings, independent expected prices, a confirmed bank statement format and validated partner exchange folders. See [open decisions](DECISIONS.md) for owners.
 
 ## Additional regression evidence
 

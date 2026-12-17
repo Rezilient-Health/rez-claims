@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.13 run synthetic regression checks against the pilot evidence and record release dependencies · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
-| Current item | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
+| Previous item | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
+| Current item | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/pilot-evidence / 0d32a0d |
-| Scope / paths | RP-1754. Synthetic scenario assessment, read-only lifecycle checks, web Tests panel and isolated regressions. No production acceptance decisions. |
-| Next concrete step | Exercise both 835 release triggers and recovery gaps against the pilot evidence |
-| Next item in phase | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
-| Next queued package | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
+| Branch / base | test/pilot-trigger-recovery / 4ff731f |
+| Scope / paths | RP-1754. Both local release triggers, actor separation, synthetic gateway rejection, idempotent response and bank return checks in scripts/pilot-evidence and domain evidence. |
+| Next concrete step | Verify pilot evidence after restoring a reconciled or returned payment |
+| Next item in phase | H2.17 verify pilot evidence after restoration of a reconciled or returned payment |
+| Next queued package | H2.17 verify pilot evidence after restoration of a reconciled or returned payment |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.12 evidence below. |
+| Verification | See dated H1.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -703,3 +703,7 @@ RP-1756. First-service-date filter covers complete claims and subsequent returns
 ### December 17, 2026 — H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps — awaiting_review
 
 RP-1754. Added baseline and lifecycle evidence to Operations Tests. npm run check passed 128 tests. scripts/pilot-evidence.mjs verified 14 baselines, a distinct encounter resolution, human roles, payment through reconciliation and 11 injected faults. Admin records the synthetic gateway reply. Browser drills verified pending publication before the worker tick, disputed responses, returns and a 320px card width fix. Replaced the isolated Operations request interception after a navigation race with an isolated local Vite proxy. scripts/isolated-operations.mjs passed the full independent presentation and all Operations sections on desktop and mobile. External acceptance, physical phone checks, approved expected prices and partner guides remain open. Jira draft pending.
+
+### December 17, 2026 — H1.13 run synthetic regression checks against the pilot evidence and record release dependencies — awaiting_review
+
+RP-1754. scripts/pilot-evidence.mjs passed against independent disposable databases at initiation and settlement, including 14 baselines per run, 11 altered evidence checks, duplicate resolution, reply idempotency, denied early reconciliation, a full return and rejected facility remittance. Documented outstanding release decisions in LOCAL_EVIDENCE.md. npm run check passed 128 tests. scripts/phone-demo.mjs passed 18 actions and two documents at three widths. scripts/payment-rehearsal-browser.mjs passed local and mocked Stripe tests. Four services healthy. No real payments, signed pricing or partner acceptance. Jira draft pending.

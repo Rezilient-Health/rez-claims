@@ -5,13 +5,13 @@ import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { sandbox } from './lab-db.mjs';
 
-export async function stage(lab, count, task) {
+export async function stage(lab, count, task, trigger = 'SETTLEMENT') {
   const { url, root } = lab;
   const store = createLocalClaims(url);
   const worker = await localRuns(url, root);
   const ids = Array.from({ length: count }, () => randomUUID());
   try {
-    for (const id of ids) await store.command({ action: 'start', id, trigger: 'SETTLEMENT' });
+    for (const id of ids) await store.command({ action: 'start', id, trigger });
     // Give deferred pricing work time to become eligible between polls.
     // A stopped run leaves pending() and fails the problem check below.
     const deadlines = new Map(ids.map((id) => [id, 0]));

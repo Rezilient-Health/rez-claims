@@ -4,86 +4,180 @@ import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
-// Exercise real local receipts, approvals and delivery. Mutations below affect only copies.
-await browserSandbox((lab) =>
-  stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
-    const snapshot = async () => (await store.list(undefined, batch))[0];
-    const initial = await snapshot();
-    const rows = pilotEvidence(initial);
-    assert.equal(rows.length, 14);
-    assert.deepEqual(
-      rows
-        .filter((r) => r.status !== 'Passed' || r.issues.length)
-        .map((r) => [r.scenario, r.status, r.issues]),
-      [],
-    );
-    const professional = (run) => run.claims.find((c) => c.scenario === 'professional');
-    const check = (run) => pilotEvidence(run).find((r) => r.scenario === 'professional');
-    for (const mutate of [
-      (c) => c.documents.push(c.documents[0]),
-      (c) => (c.documents[0].acknowledgment.receipt = randomUUID()),
-      (c) => (c.documents[0].sha256 = 'invalid'),
-      (c) => c.events.splice(0, 1),
-      (c) => c.review.total++,
-      (c) => (c.acknowledgmentIssue = true),
-    ]) {
-      const run = structuredClone(initial);
-      mutate(professional(run));
-      assert.equal(check(run).status, 'Failed');
-    }
-    const duplicate = initial.claims.find((c) => c.scenario === 'possible-duplicate');
-    await store.command(
-      { action: 'resolve', id: duplicate.id, version: duplicate.version },
-      'reviewer',
-    );
-    const resolved = pilotEvidence(await snapshot()).find(
-      (r) => r.scenario === 'possible-duplicate',
-    );
-    assert.equal(resolved.status, 'Passed');
-    assert.equal(resolved.next, 'Review price');
-    const act = async (action, extra = {}) => {
-      const { id, version } = professional(await snapshot());
-      await store.command(
-        { action, id, version, ...extra },
-        action === 'approve' ? 'reviewer' : action === 'acknowledge' ? 'admin' : 'finance',
-      );
-      const result = check(await snapshot());
-      assert.equal(result.status, 'Passed');
-      assert.deepEqual(result.issues, []);
-      return result.next;
-    };
-    assert.equal(await act('approve'), 'Reserve funds');
-    assert.equal(await act('reserve'), 'Initiate payment');
-    assert.equal(await act('initiate'), 'Confirm settlement');
-    assert.equal(
-      await act('settle', { confirmedCents: 12500, bankReference: randomUUID() }),
-      'Await 835 publication',
-    );
-    await worker.tick();
-    const sent = check(await snapshot());
-    assert.equal(sent.next, 'Await 835 response');
-    const documentId = sent.c.documents.find((d) => d.kind === '835').id;
-    assert.equal(
-      await act('acknowledge', { documentId, response: '999_ACCEPTED' }),
-      'Reconcile payment',
-    );
-    assert.equal(await act('reconcile'), 'Reconciled');
-    const done = await snapshot();
-    for (const mutate of [
-      (c) => c.documents.find((d) => d.kind === '835').summary.amount++,
-      (c) => (c.documents.find((d) => d.kind === '835').response = '999_REJECTED'),
-      (c) => c.events.find((e) => e.action === 'SETTLE').amount++,
-      (c) => (c.events.find((e) => e.action === 'RESERVE').actor_id = null),
-      (c) => (c.events = c.events.filter((e) => e.action !== 'RECONCILE')),
-    ]) {
-      const copy = structuredClone(done);
-      mutate(professional(copy));
-      assert.equal(check(copy).status, 'Passed');
-      assert.ok(check(copy).issues.length);
-      assert.notEqual(check(copy).next, 'Reconciled');
-    }
-    console.log(
-      '14 synthetic baselines, duplicate resolution, all payment stages and 11 evidence faults passed.',
-    );
-  }),
-);
+// Each release mode uses its own generated data and isolated local database.
+// Deliberate evidence faults affect only copies of returned records.
+for (const trigger of ['SETTLEMENT', 'INITIATION'])
+  await browserSandbox((lab) =>
+    stage(
+      lab,
+      1,
+      async ({ store, worker, ids: [batch] }) => {
+        const snapshot = async () => (await store.list(undefined, batch))[0];
+        const initial = await snapshot();
+        assert.equal(initial.trigger, trigger);
+        const rows = pilotEvidence(initial);
+        assert.equal(rows.length, 14);
+        assert.deepEqual(
+          rows
+            .filter((r) => r.status !== 'Passed' || r.issues.length)
+            .map((r) => [r.scenario, r.status, r.issues]),
+          [],
+        );
+        const professional = (run) => run.claims.find((c) => c.scenario === 'professional');
+        const check = (run) => pilotEvidence(run).find((r) => r.scenario === 'professional');
+        for (const mutate of [
+          (c) => c.documents.push(c.documents[0]),
+          (c) => (c.documents[0].acknowledgment.receipt = randomUUID()),
+          (c) => (c.documents[0].sha256 = 'invalid'),
+          (c) => c.events.splice(0, 1),
+          (c) => c.review.total++,
+          (c) => (c.acknowledgmentIssue = true),
+        ]) {
+          const run = structuredClone(initial);
+          mutate(professional(run));
+          assert.equal(check(run).status, 'Failed');
+        }
+        const duplicate = initial.claims.find((c) => c.scenario === 'possible-duplicate');
+        await store.command(
+          { action: 'resolve', id: duplicate.id, version: duplicate.version },
+          'reviewer',
+        );
+        const resolved = pilotEvidence(await snapshot()).find(
+          (r) => r.scenario === 'possible-duplicate',
+        );
+        assert.equal(resolved.status, 'Passed');
+        assert.equal(resolved.next, 'Review price');
+        const act = async (action, extra = {}) => {
+          const { id, version } = professional(await snapshot());
+          await store.command(
+            { action, id, version, ...extra },
+            action === 'approve' ? 'reviewer' : action === 'acknowledge' ? 'admin' : 'finance',
+          );
+          const result = check(await snapshot());
+          assert.equal(result.status, 'Passed');
+          assert.deepEqual(result.issues, []);
+          return result.next;
+        };
+        assert.equal(await act('approve'), 'Reserve funds');
+        assert.equal(await act('reserve'), 'Initiate payment');
+        const early = trigger === 'INITIATION';
+        const settle = () => act('settle', { confirmedCents: 12500, bankReference: randomUUID() });
+        assert.equal(await act('initiate'), early ? 'Await 835 publication' : 'Confirm settlement');
+        if (!early) {
+          await worker.tick();
+          assert.equal(
+            professional(await snapshot()).documents.some((d) => d.kind === '835'),
+            false,
+          );
+          assert.equal(await settle(), 'Await 835 publication');
+        }
+        await worker.tick();
+        const sent = check(await snapshot());
+        assert.equal(sent.next, early ? 'Confirm settlement' : 'Await 835 response');
+        const documentId = sent.c.documents.find((d) => d.kind === '835').id;
+        const reply = {
+          action: 'acknowledge',
+          id: sent.c.id,
+          version: sent.c.version,
+          documentId,
+          response: '999_ACCEPTED',
+        };
+        await assert.rejects(store.command(reply, 'finance'), /ROLE_DENIED/);
+        await assert.rejects(
+          store.command({ ...reply, documentId: randomUUID() }, 'admin'),
+          /UNMATCHED_RESPONSE/,
+        );
+        await store.command(reply, 'admin');
+        await store.command(reply, 'admin');
+        await assert.rejects(
+          store.command({ ...reply, response: '999_REJECTED' }, 'admin'),
+          /CONFLICTING_RESPONSE/,
+        );
+        const afterReply = check(await snapshot());
+        assert.equal(afterReply.c.events.filter((e) => e.action === '999_ACCEPTED').length, 1);
+        assert.equal(afterReply.next, early ? 'Confirm settlement' : 'Reconcile payment');
+        if (early) {
+          await assert.rejects(
+            store.command(
+              { action: 'reconcile', id: sent.c.id, version: afterReply.c.version },
+              'finance',
+            ),
+          );
+          assert.equal(await settle(), 'Reconcile payment');
+        }
+        assert.equal(await act('reconcile'), 'Reconciled');
+        const done = await snapshot();
+        for (const mutate of [
+          (c) => c.documents.find((d) => d.kind === '835').summary.amount++,
+          (c) => (c.documents.find((d) => d.kind === '835').response = '999_REJECTED'),
+          (c) => c.events.find((e) => e.action === 'SETTLE').amount++,
+          (c) => (c.events.find((e) => e.action === 'RESERVE').actor_id = null),
+          (c) => (c.events = c.events.filter((e) => e.action !== 'RECONCILE')),
+        ]) {
+          const copy = structuredClone(done);
+          mutate(professional(copy));
+          assert.equal(check(copy).status, 'Passed');
+          assert.ok(check(copy).issues.length);
+          assert.notEqual(check(copy).next, 'Reconciled');
+        }
+        const post = {
+          action: 'return_payment',
+          id: sent.c.id,
+          version: professional(done).version,
+          reference: randomUUID(),
+        };
+        await store.operate(post);
+        await store.operate(post);
+        const returned = check(await snapshot());
+        assert.deepEqual(returned.issues, ['Review bank return']);
+        assert.equal(returned.c.events.filter((e) => e.action === 'PAYMENT_RETURNED').length, 1);
+        const report = await store.registeredReport(batch);
+        assert.equal(report.totals.returned, 12500);
+        assert.equal(report.totals.net, 0);
+        assert.equal(report.totals.outstanding, 12500);
+        const second = initial.claims.find((c) => c.scenario === 'facility');
+        const getSecond = async () =>
+          pilotEvidence(await snapshot()).find((r) => r.scenario === 'facility');
+        for (const action of ['approve', 'reserve', 'initiate', 'settle']) {
+          const c = (await getSecond()).c;
+          await store.command(
+            {
+              action,
+              id: c.id,
+              version: c.version,
+              ...(action === 'settle'
+                ? { confirmedCents: 40000, bankReference: randomUUID() }
+                : {}),
+            },
+            action === 'approve' ? 'reviewer' : 'finance',
+          );
+        }
+        await worker.tick();
+        const facility = (await getSecond()).c;
+        await store.command(
+          {
+            action: 'acknowledge',
+            id: second.id,
+            version: facility.version,
+            documentId: facility.documents.find((d) => d.kind === '835').id,
+            response: early ? 'TA1_REJECTED' : '999_REJECTED',
+          },
+          'admin',
+        );
+        const rejected = await getSecond();
+        assert.equal(rejected.status, 'Passed');
+        assert.deepEqual(rejected.issues, ['Review rejected 835']);
+        await assert.rejects(
+          store.command(
+            { action: 'reconcile', id: second.id, version: rejected.c.version },
+            'finance',
+          ),
+        );
+        console.log(
+          trigger,
+          '14 baselines, duplicate resolution, 11 faults, repeated replies, returns and rejected facility 835 passed.',
+        );
+      },
+      trigger,
+    ),
+  );
