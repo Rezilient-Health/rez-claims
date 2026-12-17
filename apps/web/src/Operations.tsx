@@ -1,3 +1,4 @@
+import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
 import { checkCommandAccess } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
@@ -218,6 +219,9 @@ export function Operations() {
     batch?.claims.filter(
       (x) => x.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(x.payment),
     ) ?? [];
+  const invalidResult = group.some(
+    (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
+  );
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
   const cases = batch ? assess(batch) : [];
   const target = info?.replay && rows.find((r) => r.id === info.replay);
@@ -721,6 +725,7 @@ export function Operations() {
                     disabled={
                       !can('group') ||
                       !group.length ||
+                      invalidResult ||
                       batch.s3Demo ||
                       !batch.funded ||
                       !!info?.revoked.includes('payment_approver')
@@ -754,6 +759,12 @@ export function Operations() {
                       ? 'Funding needed. Request funds through the bank controls.'
                       : 'Only approved unpaid claims qualify. Insufficient funds block the entire batch.'}
                 </p>
+                {invalidResult && (
+                  <p role="alert">
+                    Approval and reservation records disagree. Check claim history before reserving
+                    funds.
+                  </p>
+                )}
                 {batch.claims
                   .filter((x) => x.claim === 'APPROVED')
                   .map((x) => {
@@ -765,7 +776,8 @@ export function Operations() {
                           {x.scenario} · {money(x.review?.total ?? 0)}
                         </Link>
                         <span>
-                          {trace && 'Batch ' + short(trace) + ' · '}
+                          {reservationEvidence(x.payment, x.review?.total ?? null, x.events).label}{' '}
+                          · {trace && 'Batch ' + short(trace) + ' · '}
                           {returned ? 'RETURNED' : x.payment} · {x.remit}
                         </span>
                         {!returned &&

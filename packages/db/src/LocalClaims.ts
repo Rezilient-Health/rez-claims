@@ -29,6 +29,7 @@ import {
   type CanonicalClaim,
 } from '@rez-claims/contracts';
 import {
+  reservationEvidence,
   registeredReport,
   checkEmployerChange,
   intakeChecks,
@@ -306,6 +307,15 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       ],
     });
     let { payment_state: payment, claim_state: state, remit_state: remit, reasons } = c;
+    if (['reserve', 'initiate', 'settle', 'reconcile', 'replenish'].includes(command.action)) {
+      if (state !== 'APPROVED') throw Error('INVALID_RESULT');
+      const evidence = reservationEvidence(
+        payment,
+        amount,
+        c.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+      );
+      if (!evidence.valid) throw Error('INVALID_RESULT');
+    }
     let actor = 'simulated reviewer',
       posting: number | undefined;
     const action = command.action;
@@ -1229,7 +1239,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             remit: c.remit_state,
             reasons: c.reasons,
             review: c.review,
-            events: c.events.map((e) => ({ ...e, at: e.at.toISOString() })),
+            events: c.events.map((e) => ({
+              ...e,
+              consumedAt: e.consumed_at?.toISOString() ?? null,
+              at: e.at.toISOString(),
+            })),
             documents: c.documents.map((d) => ({
               ...d,
               acknowledgment: d.kind === '835' ? null : d.payload,

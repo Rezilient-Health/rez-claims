@@ -5,7 +5,7 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 | Package | Local evidence | Remaining work or decision |
 | --- | --- | --- |
 | A1 | Workspace build, Compose, CI workflow and browser scripts | Review deployment and CI evidence for latest commits |
-| A2 | JobStore and jobs.postgres.test cover leases, failure and retry | Extend local event persistence for finalized review results. Review production schema and grants |
+| A2 | JobStore and jobs.postgres.test cover leases, failure and retry | Check pending approval evidence across restarts. Review production schema and grants |
 | B1 | packages/x12/src/index.ts and envelope tests | Validate implementation-guide versions and controls |
 | B2 | Canonical claim contract and generated companion data in fixture.ts | Real 837P/I mappings and golden samples require licensed guides and approved examples |
 | B3 | S3ExchangeAdapter, receipt tests and [isolated rehearsals](S3_READINESS.md) | Confirm partner folders, retention and immutable archive policy |
@@ -17,7 +17,7 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 | D2 | localPricing, schedulePreview and benefitLab | Confirm independent cent expectations, assignment of benefit responsibility and accumulator source |
 | D3 | reviewGate and synthetic duplicate holds | Complete hold inventory. Approved adjustments, denial evidence and reasons remain external |
 | D4 | demo-investigation.mjs and advice tests | Codex CLI examples use fixed fictional issues. Live model use requires separate approval |
-| D5 | reviewReadiness compares observed decisions. LocalClaims records approval and audit | Add transactional result outbox and replay coverage. Keep automatic finalization disabled |
+| D5 | reviewReadiness compares observed decisions. LocalClaims records approval and audit | The APPROVE event serves as the transactional result outbox. Verify consumption and replay. Keep automatic finalization disabled |
 | E1 | operator-lab and api-exchange-drill test roles and revocation | Add reasoned line override with rebalancing. Confirm denial list and employee directory policy |
 | E2 | operations-browser and employee-browser exercise role-owned escalation | Expose override evidence and check employer filtering against verified routing |
 | F1 | balance.ts and synthetic document lifecycle | Guide-backed 835 with independently verified controls, denial and zero-pay cases |
@@ -31,4 +31,4 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 
 ## Next local work
 
-First preserve approved results across worker interruptions without changing release timing. Then prepare the manual remittance evidence packet and add a reviewable line override workflow. These exercises use only synthetic fixtures. Existing files, real partner endpoints and private workbook contents stay outside the drills.
+First verify the existing approval handoff across worker interruptions without changing release timing. Then prepare the manual remittance evidence packet and add a reviewable line override workflow. These exercises use only synthetic fixtures. Existing files, real partner endpoints and private workbook contents stay outside the drills.

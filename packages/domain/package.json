@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./reservation-evidence": {
+      "types": "./dist/reservationEvidence.d.ts",
+      "import": "./dist/reservationEvidence.js"
+    },
     "./employee-mapping": {
       "types": "./dist/employeeMapping.d.ts",
       "import": "./dist/employeeMapping.js"

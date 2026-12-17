@@ -148,7 +148,9 @@ try {
   await button('Reserve funds').waitFor();
   await p.goto(root + '/operations?tab=Payments&run=' + run);
   p.once('dialog', (d) => d.accept());
+  await p.getByText(/Ready for reservation/).first().waitFor();
   await button('Approve and reserve batch').click();
+  await p.getByText(/Reservation matched/).first().waitFor();
   await p
     .getByText(/Batch .*RESERVED/)
     .first()

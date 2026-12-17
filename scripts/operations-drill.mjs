@@ -196,6 +196,23 @@ await sandbox((lab) =>
       total: 52500,
       items: cases.map((c) => ({ id: c.id, version: c.version + 1 })),
     };
+    const consumed = async () =>
+      (await get()).claims.filter((c) =>
+        c.events.some((e) => e.action === 'APPROVE' && e.consumedAt),
+      ).length;
+    assert.equal(await consumed(), 0);
+    const corrupt = cases[1].id;
+    await lab.db.query(
+      "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='APPROVE'",
+      [corrupt],
+    );
+    await assert.rejects(store.operate(input), /INVALID_RESULT/);
+    assert.equal(await consumed(), 0);
+    assert.equal(paymentRegister(await get()).reserved, 0);
+    await lab.db.query(
+      "UPDATE local_events SET amount=amount-1 WHERE claim_id=$1 AND action='APPROVE'",
+      [corrupt],
+    );
     const access = { action: 'access', batch, role: 'payment_approver', revoked: true };
     await store.operate(access);
     await assert.rejects(store.operate(input));
@@ -208,8 +225,20 @@ await sandbox((lab) =>
     const results = await Promise.allSettled([store.operate(input), store.operate(input)]);
     assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1);
     assert.equal(paymentRegister(await get()).reserved, 52500);
+    assert.equal(await consumed(), 2);
     const c = cases.find((x) => x.scenario === 'professional');
-    await store.command({ action: 'initiate', id: c.id, version: c.version + 2 });
+    const initiate = { action: 'initiate', id: c.id, version: c.version + 2 };
+    await lab.db.query(
+      "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='RESERVE'",
+      [c.id],
+    );
+    await assert.rejects(store.command(initiate), /INVALID_RESULT/);
+    assert.equal((await get()).claims.find((x) => x.id === c.id).payment, 'RESERVED');
+    await lab.db.query(
+      "UPDATE local_events SET amount=amount-1 WHERE claim_id=$1 AND action='RESERVE'",
+      [c.id],
+    );
+    await store.command(initiate);
     await store.command({
       action: 'settle',
       id: c.id,

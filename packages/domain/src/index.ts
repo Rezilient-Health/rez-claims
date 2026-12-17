@@ -19,3 +19,4 @@ export { syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
 export { checkEmployerChange } from './employerHistory.js';
 export { sampleReport, projectReport } from './reportLab.js';
 export { registeredReport } from './registeredReport.js';
+export { reservationEvidence } from './reservationEvidence.js';

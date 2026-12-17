@@ -208,6 +208,7 @@ export const LocalRuns = z.array(
           z.object({
             action: z.string(),
             actor: z.string(),
+            consumedAt: z.iso.datetime().nullable(),
             bank_reference: z.uuid().nullable(),
             actor_id: z.uuid().nullable(),
             resolution: z.string().nullable(),

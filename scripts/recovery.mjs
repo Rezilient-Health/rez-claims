@@ -40,6 +40,9 @@ await sandbox(async (source) => {
       confirmedCents: 12500,
     };
     await store.command(command);
+    const [run] = await store.list(undefined, ids[0]);
+    const facility = run.claims.find((c) => c.scenario === 'facility');
+    await store.command({ action: 'approve', id: facility.id, version: facility.version });
     const [before] = await store.list(undefined, ids[0]);
     assert.equal(before.claims.find((c) => c.id === row.id).remit, 'READY');
     return { id: ids[0], command, before };
@@ -69,6 +72,14 @@ await sandbox(async (source) => {
           claims: batch.claims.slice().sort((a, b) => a.id.localeCompare(b.id)),
         });
         assert.deepEqual(normalize(await current()), normalize(before));
+        const facility = before.claims.find((c) => c.scenario === 'facility');
+        assert.equal(facility.events.find((e) => e.action === 'APPROVE').consumedAt, null);
+        const reserve = { action: 'reserve', id: facility.id, version: facility.version };
+        await restored.command(reserve);
+        await assert.rejects(restored.command(reserve), /STALE/);
+        const reserved = (await current()).claims.find((c) => c.id === facility.id);
+        assert.ok(reserved.events.find((e) => e.action === 'APPROVE').consumedAt);
+        assert.equal(reserved.events.filter((e) => e.action === 'RESERVE').length, 1);
         await restored.command(command);
         await assert.rejects(restored.command({ ...command, bankReference: randomUUID() }));
         await worker.tick();

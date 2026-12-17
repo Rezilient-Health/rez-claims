@@ -62,3 +62,11 @@ With the local Compose database running, build the current workspace before usin
 - `node scripts/reference-drill.mjs` tests isolated proposal import, conflict handling and repricing with a new version.
 
 Production retention, encryption, backup scheduling, alert routing, recovery time and recovery point targets require operational sign-off.
+
+### Approval and reservation checks
+
+In Operations → Payments select the run. **Ready for reservation** means a reviewer approved the claim and Finance has yet to reserve funds. **Waiting for funds** leaves the same approval pending. **Reservation matched** means one reservation agrees with the reviewed total and the approval was consumed. Check settlement and return status separately.
+
+If the page flags approval or reservation evidence for review, open the claim history and compare approval, reservation and pricing evidence. Escalate discrepancies to Finance and engineering. Preserve the audit trail. Retrying with a different amount or generating a new payment can duplicate the obligation.
+
+The local result outbox uses the unique APPROVE event and its consumed_at timestamp. The reservation transaction checks the pinned price, the approval and available funds before consuming that event. Rejected batches roll back together. No background worker initiates payment. Legacy local approvals may have a null recorded amount and still require fresh pricing validation.
