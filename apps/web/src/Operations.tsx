@@ -228,6 +228,7 @@ export function Operations() {
     batch?.claims.filter(
       (x) => x.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(x.payment),
     ) ?? [];
+  const invalidReference = group.some((x) => x.referenceIssues?.length);
   const invalidResult = group.some(
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
   );
@@ -736,6 +737,7 @@ export function Operations() {
                     disabled={
                       !can('group') ||
                       !group.length ||
+                      invalidReference ||
                       invalidResult ||
                       batch.s3Demo ||
                       !batch.funded ||
@@ -770,6 +772,12 @@ export function Operations() {
                       ? 'Funding needed. Request funds through the bank controls.'
                       : 'Only approved unpaid claims qualify. Insufficient funds block the entire batch.'}
                 </p>
+                {invalidReference && (
+                  <p role="alert">
+                    Reservation paused. Verify the schedule and eligibility records for the affected
+                    claims.
+                  </p>
+                )}
                 {invalidResult && (
                   <p role="alert">
                     Approval and reservation records disagree. Check claim history before reserving

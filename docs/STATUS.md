@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.13 identify and filter verification exceptions in the local reviewer worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
-| Current item | E2.13 identify and filter verification exceptions in the local reviewer worklist |
+| Previous item | E2.13 identify and filter verification exceptions in the local reviewer worklist |
+| Current item | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/reference-exceptions / 5eae4a3 |
-| Scope / paths | Local worklist filters for changed references, roster snapshots and fee schedules. Verify recovery and isolation in disposable database and browser. |
-| Next concrete step | Show reference mismatches and next steps on the main review queue and claim detail |
-| Next item in phase | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
-| Next queued package | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
+| Branch / base | feat/claim-reference-warnings / 50b04b6 |
+| Scope / paths | Claim and queue visibility for verified snapshot mismatches in local runs. No workflow transitions, edits to historical evidence or live integrations. |
+| Next concrete step | Surface mismatches in operational alerts with recovery context |
+| Next item in phase | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
+| Next queued package | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.13 evidence below. |
+| Verification | See dated E2.14 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -575,3 +575,7 @@ Codex added fixed API conflict reasons and focused reviewer guidance to Local cl
 ### December 17, 2026 — E2.13 identify and filter verification exceptions in the local reviewer worklist — awaiting_review
 
 Codex updated the local worklist query, contract, filters, guide and fault drills. npm run check passed 120 tests. npm run test:roster-integrity, test:schedule-integrity, test:draft-pricing and scripts/reference-drill.mjs verified isolated version failures, 11 affected claims across two pages and suppressed payment prompts. scripts/registered-report-browser.mjs verified 22 affected claims across two runs on mobile. scripts/isolated-operations.mjs passed desktop, mobile and full Demo. The query checks pinned inputs and links, not complete line recalculation. RP-1743. Human gates remain open.
+
+### December 17, 2026 — E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions — awaiting_review
+
+Codex added live reference warnings to Review queue, claim history and payment controls for RP-1743. Original reasons remain intact. Stabilized synthetic claim order after a baseline comparison exposed database ordering drift. npm run check passed 120 tests. test:roster-integrity, test:schedule-integrity, test:draft-pricing and reference-drill passed. registered-report-browser verified warnings, review team access, disabled reservation, stale submissions and recovery on mobile. isolated-operations passed desktop, mobile and the separate Demo. Synthetic evidence only. Human gates remain open. Jira note pending approval.

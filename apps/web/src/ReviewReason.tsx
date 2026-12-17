@@ -7,10 +7,18 @@ type Note = [label: string, description: string, next: string];
 export function suggestedRoles(reasons: readonly string[]) {
   const options = new Set<'Benefits' | 'Pricing'>();
   for (const code of reasons) {
-    if (['MEMBER_NOT_FOUND', 'NOT_ELIGIBLE_ON_DOS', 'PROVIDER_NOT_ON_LIST'].includes(code))
+    if (
+      [
+        'MEMBER_NOT_FOUND',
+        'NOT_ELIGIBLE_ON_DOS',
+        'PROVIDER_NOT_ON_LIST',
+        'ROSTER_MISMATCH',
+      ].includes(code)
+    )
       options.add('Benefits');
     if (
       [
+        'SCHEDULE_MISMATCH',
         'CODE_NOT_ON_SCHEDULE',
         'AMBIGUOUS_CODE_MATCH',
         'BILLED_LESS_THAN_ALLOWED',
@@ -28,6 +36,21 @@ export function suggestedRoles(reasons: readonly string[]) {
   return [...options];
 }
 export const notes: Record<string, Note> = {
+  ROSTER_MISMATCH: [
+    'Eligibility needs verification',
+    'The original eligibility roster or its link to this claim could not be verified.',
+    'Ask Benefits to check the original roster and service dates.',
+  ],
+  SCHEDULE_MISMATCH: [
+    'Fee schedule needs verification',
+    'The stored rates or schedule link differ from the original import.',
+    'Ask Pricing to verify the imported version and service rates.',
+  ],
+  REFERENCE_MISMATCH: [
+    'Reference version needs verification',
+    'The saved reference version could not be verified.',
+    'Ask an administrator to check the original reference import.',
+  ],
   INPATIENT_METHOD_UNSET: [
     'Inpatient pricing pending',
     'The claim requires an inpatient pricing method that has not been confirmed.',
@@ -190,6 +213,9 @@ export const notes: Record<string, Note> = {
   ],
 };
 const red = new Set([
+  'ROSTER_MISMATCH',
+  'SCHEDULE_MISMATCH',
+  'REFERENCE_MISMATCH',
   'EXACT_DUPLICATE',
   'REUSED_CONTROL',
   'INVALID_ISA',
@@ -211,13 +237,14 @@ export function reasons(row: CaseRow) {
   const primary = exception(row);
   return [
     ...new Set([
+      ...(row.referenceIssues ?? []),
       ...(primary && primary !== row.reasons.join(', ') ? [primary] : []),
       ...row.reasons,
     ]),
   ];
 }
 export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
-  if (row.escalated)
+  if (row.escalated && !row.referenceIssues?.length)
     return (
       <Link
         className="review-badge escalation-link"

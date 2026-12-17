@@ -5,6 +5,7 @@ import {
   verifiedSchedule,
   verifiedRoster,
   referenceIndex,
+  issueLookup,
 } from './localReference.js';
 import {
   blockedReservations,
@@ -739,89 +740,97 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         postings,
         documents,
         enrollment,
+        issues,
       ] = await db.$transaction(
-        [
-          db.local_settings.findUnique({ where: { id: 1 } }),
-          db.local_batches.findMany({
-            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-            include: {
-              claims: {
-                orderBy: [{ scenario: 'asc' }, { id: 'asc' }],
-                select: {
-                  id: true,
-                  receipt_id: true,
-                  person_id: true,
-                  scenario: true,
-                  owner: true,
-                  escalated: true,
-                  claim_state: true,
-                  payment_state: true,
-                  remit_state: true,
-                  reasons: true,
-                  canonical: true,
-                  review: true,
-                  receipt: { select: { received_at: true } },
+        async (tx) => {
+          const result = [
+            await tx.local_settings.findUnique({ where: { id: 1 } }),
+            await tx.local_batches.findMany({
+              orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+              include: {
+                claims: {
+                  orderBy: [{ scenario: 'asc' }, { id: 'asc' }],
+                  select: {
+                    id: true,
+                    receipt_id: true,
+                    person_id: true,
+                    scenario: true,
+                    owner: true,
+                    escalated: true,
+                    claim_state: true,
+                    payment_state: true,
+                    remit_state: true,
+                    reasons: true,
+                    canonical: true,
+                    review: true,
+                    receipt: { select: { received_at: true } },
+                  },
                 },
               },
-            },
-          }),
-          db.local_events.findMany({
-            orderBy: [{ at: 'desc' }, { revision: 'desc' }, { id: 'desc' }],
-            take: 100,
-            select: { claim_id: true, at: true, actor: true, action: true },
-          }),
-          db.audit_events.findMany({
-            where: {
-              entity: 'local_claim',
-              action: {
-                in: [
-                  'REVIEW_ASSIGN',
-                  'REVIEW_ESCALATE',
-                  'LINE_CHANGE_PROPOSED',
-                  'REVIEW_NOTE',
-                  'REVIEW_RETURN',
-                  'ESCALATION_TRANSFERRED',
+            }),
+            await tx.local_events.findMany({
+              orderBy: [{ at: 'desc' }, { revision: 'desc' }, { id: 'desc' }],
+              take: 100,
+              select: { claim_id: true, at: true, actor: true, action: true },
+            }),
+            await tx.audit_events.findMany({
+              where: {
+                entity: 'local_claim',
+                action: {
+                  in: [
+                    'REVIEW_ASSIGN',
+                    'REVIEW_ESCALATE',
+                    'LINE_CHANGE_PROPOSED',
+                    'REVIEW_NOTE',
+                    'REVIEW_RETURN',
+                    'ESCALATION_TRANSFERRED',
+                  ],
+                },
+              },
+              orderBy: [{ at: 'desc' }, { id: 'desc' }],
+              take: 100,
+              select: { entity_id: true, actor: true, at: true, action: true },
+            }),
+            await tx.local_intake.findUniqueOrThrow({ where: { id: 1 } }),
+            await tx.local_roles.findMany({
+              where: { revoked: true },
+              select: { batch_id: true, role: true },
+            }),
+            await tx.local_review_actions.findMany({
+              where: { action: 'ESCALATE' },
+              orderBy: { revision: 'asc' },
+              select: { claim_id: true, at: true },
+            }),
+            await tx.local_events.findMany({
+              where: {
+                OR: [
+                  { action: { in: ['APPROVE', 'PAYMENT_RETURNED'] } },
+                  { bank_reference: { not: null } },
                 ],
               },
-            },
-            orderBy: [{ at: 'desc' }, { id: 'desc' }],
-            take: 100,
-            select: { entity_id: true, actor: true, at: true, action: true },
-          }),
-          db.local_intake.findUniqueOrThrow({ where: { id: 1 } }),
-          db.local_roles.findMany({
-            where: { revoked: true },
-            select: { batch_id: true, role: true },
-          }),
-          db.local_review_actions.findMany({
-            where: { action: 'ESCALATE' },
-            orderBy: { revision: 'asc' },
-            select: { claim_id: true, at: true },
-          }),
-          db.local_events.findMany({
-            where: {
-              OR: [
-                { action: { in: ['APPROVE', 'PAYMENT_RETURNED'] } },
-                { bank_reference: { not: null } },
-              ],
-            },
-            select: { claim_id: true, bank_reference: true, action: true, at: true },
-          }),
-          db.local_documents.findMany({
-            select: {
-              claim_id: true,
-              id: true,
-              kind: true,
-              failed_at: true,
-              response_failed_at: true,
-              sent_at: true,
-            },
-          }),
-          db.local_employer_history.findMany({
-            where: withCoverage ? { person_id: { not: null } } : { id: { in: [] } },
-            select: { change: true },
-          }),
-        ],
+              select: { claim_id: true, bank_reference: true, action: true, at: true },
+            }),
+            await tx.local_documents.findMany({
+              select: {
+                claim_id: true,
+                id: true,
+                kind: true,
+                failed_at: true,
+                response_failed_at: true,
+                sent_at: true,
+              },
+            }),
+            await tx.local_employer_history.findMany({
+              where: withCoverage ? { person_id: { not: null } } : { id: { in: [] } },
+              select: { change: true },
+            }),
+          ] as const;
+          const issues = await issueLookup(
+            tx,
+            result[1].map((b) => b.reference_version),
+          );
+          return [...result, issues] as const;
+        },
         { isolationLevel: 'RepeatableRead' },
       );
 
@@ -897,6 +906,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,
+              ...issues(b.reference_version, c.review),
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
@@ -1493,6 +1503,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             select: { batch_id: true },
           });
           const claims = await tx.local_claims.findMany({ where: { batch_id } });
+          // Keep the same fixture order as the reviewer UI across database query plans.
+          const order: readonly string[] = scenarios;
+          claims.sort(
+            (a, b) =>
+              order.indexOf(a.scenario) - order.indexOf(b.scenario) || a.id.localeCompare(b.id),
+          );
           const where = { claim_id: { in: claims.map((c) => c.id) } };
           const updates = await tx.local_review_actions.findMany({
             where,
@@ -1500,12 +1516,17 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           });
           const events = await tx.local_events.findMany({ where, orderBy: { revision: 'asc' } });
           const documents = await tx.local_documents.findMany({ where, orderBy: { kind: 'asc' } });
+          const issues = await issueLookup(
+            tx,
+            runs.map((r) => r.reference_version),
+          );
           const result = [];
           for (const run of runs) {
             const rows = claims
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
+                ...issues(run.reference_version, c.review),
                 updates: updates.filter((u) => u.claim_id === c.id),
                 events: events.filter((e) => e.claim_id === c.id),
                 documents: documents.filter((d) => d.claim_id === c.id),
@@ -1600,6 +1621,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             claim: c.claim_state,
             payment: c.payment_state,
             remit: c.remit_state,
+            ...(c.referenceIssues ? { referenceIssues: c.referenceIssues } : {}),
             reasons: c.reasons,
             review: c.review,
             events: c.events.map((e) => ({

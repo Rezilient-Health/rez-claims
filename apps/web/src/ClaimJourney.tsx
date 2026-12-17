@@ -11,11 +11,16 @@ export function journey(c: Claim, b: Batch) {
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
   const blocked = traceBlocked(b, c.id);
-  const finished = !blocked && c.payment === 'RECONCILED' && !returned;
+  const issues = c.referenceIssues ?? [];
+  const eligibilityIssue =
+    issues.includes('ROSTER_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
+  const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
+  const finished = !issues.length && !blocked && c.payment === 'RECONCILED' && !returned;
   const reserved = settled || ['INITIATED', 'RESERVED'].includes(c.payment);
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
   const paused =
+    issues.length > 0 ||
     blocked ||
     c.escalated ||
     held ||
@@ -30,8 +35,8 @@ export function journey(c: Claim, b: Batch) {
     ['Receive 837', true],
     ['Validate file', !badFile],
     ['Accept claim', !rejected],
-    ['Verify eligibility', !!c.review?.eligible],
-    ['Price services', c.review?.total != null],
+    ['Verify eligibility', !eligibilityIssue && !!c.review?.eligible],
+    ['Price services', !rateIssue && c.review?.total != null],
     ['Review claim', approved],
     ['Reserve funds', reserved],
     ['Initiate payout', settled || c.payment === 'INITIATED'],
@@ -44,6 +49,11 @@ export function journey(c: Claim, b: Batch) {
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {
+    if (issues.length)
+      return [
+        issues.length > 1 ? 'Reference data needs verification' : label(issues[0]!),
+        issues.map((reason) => notes[reason]?.[2]).join(' '),
+      ];
     if (blocked)
       return [
         'Finance review required',
@@ -196,11 +206,20 @@ export function JourneyHeader({ claim: c, batch }: { claim: Claim; batch: Batch 
           Billed<b>{c.submission ? money(c.submission.billedCents) : '—'}</b>
         </div>
         <div>
-          Payable<b>{amount == null ? 'Pending' : money(amount)}</b>
+          {c.referenceIssues?.length ? 'Recorded payable' : 'Payable'}
+          <b>{amount == null ? 'Pending' : money(amount)}</b>
         </div>
         <div>
           Eligibility
-          <b>{!c.review ? 'Not verified' : c.review.eligible ? 'Verified' : 'Check required'}</b>
+          <b>
+            {c.referenceIssues?.some((issue) => issue !== 'SCHEDULE_MISMATCH')
+              ? 'Check required'
+              : !c.review
+                ? 'Not verified'
+                : c.review.eligible
+                  ? 'Verified'
+                  : 'Check required'}
+          </b>
         </div>
         <div>
           Assigned to<b>{human(c.owner ?? 'UNASSIGNED')}</b>

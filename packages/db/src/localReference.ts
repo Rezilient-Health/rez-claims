@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Reference, referenceTemplate, Schedule, parseRoster, Roster } from '@rez-claims/contracts';
+import type { ReferenceIssue } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -142,4 +143,21 @@ export async function referenceIndex(tx: Prisma.TransactionClient, versions: (st
       roster: roster && matchesRoster(roster, reference!) ? roster.id : null,
     };
   });
+}
+
+// Keep current evidence separate from the reasons recorded at intake.
+export async function issueLookup(tx: Prisma.TransactionClient, versions: (string | null)[]) {
+  const pins = new Map((await referenceIndex(tx, versions)).map((row) => [row.version, row]));
+  return (version: string | null, review: unknown) => {
+    if (!review) return {};
+    const pin = pins.get(version);
+    const issues: ReferenceIssue[] = [];
+    if (!pin?.valid) issues.push('REFERENCE_MISMATCH');
+    else {
+      const record = review as { schedule?: string; roster?: string };
+      if (!pin.schedule || pin.schedule !== record.schedule) issues.push('SCHEDULE_MISMATCH');
+      if (!pin.roster || pin.roster !== record.roster) issues.push('ROSTER_MISMATCH');
+    }
+    return issues.length ? { referenceIssues: issues } : {};
+  };
 }

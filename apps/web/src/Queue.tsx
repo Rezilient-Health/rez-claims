@@ -10,13 +10,15 @@ const icons = ['Pending', 'In review', 'Escalated', 'Reviewed'] as const;
 const group = (r: CaseRow): number =>
   r.escalated
     ? 2
-    : r.claim === 'REVIEW'
-      ? 0
-      : r.claim === 'HELD'
-        ? 1
-        : r.claim === 'APPROVED'
-          ? 3
-          : -1;
+    : r.referenceIssues?.length
+      ? 1
+      : r.claim === 'REVIEW'
+        ? 0
+        : r.claim === 'HELD'
+          ? 1
+          : r.claim === 'APPROVED'
+            ? 3
+            : -1;
 const url = (r: CaseRow) => '/runs?batch=' + r.batch + '&claim=' + r.id;
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -269,7 +271,9 @@ export function Queue({ activity }: { activity: boolean }) {
                       ? 'Returned'
                       : r.escalated
                         ? 'Escalated'
-                        : human(r.payment === 'NONE' ? r.claim : r.payment)}
+                        : r.referenceIssues?.length && r.claim === 'REVIEW'
+                          ? 'Review paused'
+                          : human(r.payment === 'NONE' ? r.claim : r.payment)}
                   </td>
                   <td>
                     <ReviewBadge row={r} open={() => show(r)} />

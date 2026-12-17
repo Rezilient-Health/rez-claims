@@ -56,7 +56,12 @@ type Step = Exclude<
   'propose_line' | 'review_update' | 'start' | 'retry' | 'acknowledge' | 'retry_exchange'
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
-  if (c.escalated || c.events.some((e) => e.action === 'PAYMENT_RETURNED')) return [];
+  if (
+    c.referenceIssues?.length ||
+    c.escalated ||
+    c.events.some((e) => e.action === 'PAYMENT_RETURNED')
+  )
+    return [];
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
     return [['resolve', 'Confirm separate encounter']];
@@ -193,7 +198,7 @@ export function LocalRunPage() {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
-  const suggested = suggestedRoles(c?.reasons ?? []);
+  const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
   useEffect(() => {
     if (!batch?.ready || !c) return;
     const url = '/runs?batch=' + batch.id + '&claim=' + c.id;
@@ -868,9 +873,11 @@ export function LocalRunPage() {
                   <>
                     <h3>Service breakdown</h3>
                     <p>
-                      {c.review.eligible
-                        ? 'Member and provider verified'
-                        : 'Coverage or provider check failed'}{' '}
+                      {c.referenceIssues?.length
+                        ? 'Verification paused · Showing recorded evidence'
+                        : c.review.eligible
+                          ? 'Member and provider verified'
+                          : 'Coverage or provider check failed'}{' '}
                       · Synthetic rates
                     </p>
                     <div className="run-lines">
@@ -893,6 +900,7 @@ export function LocalRunPage() {
                       c.claim === 'REVIEW' &&
                       !c.escalated &&
                       !c.reasons.length &&
+                      !c.referenceIssues?.length &&
                       allowed(role, 'propose_line') && (
                         <LineProposalForm
                           key={c.id + c.version}

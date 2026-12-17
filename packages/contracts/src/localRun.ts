@@ -168,6 +168,13 @@ const ReservationGroup = z.strictObject({
   ),
   observed: z.array(z.uuid()),
 });
+export const ReferenceIssue = z.enum([
+  'REFERENCE_MISMATCH',
+  'SCHEDULE_MISMATCH',
+  'ROSTER_MISMATCH',
+]);
+export type ReferenceIssue = z.infer<typeof ReferenceIssue>;
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
@@ -232,6 +239,7 @@ export const LocalRuns = z.array(
         claim: z.string(),
         payment: z.string(),
         remit: z.string(),
+        referenceIssues: z.array(ReferenceIssue).optional(),
         reasons: z.array(z.string()),
         review: LocalReview.nullable(),
         documents: z.array(
@@ -286,9 +294,7 @@ export const LocalRuns = z.array(
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
-  'REFERENCE_MISMATCH',
-  'SCHEDULE_MISMATCH',
-  'ROSTER_MISMATCH',
+  ...ReferenceIssue.options,
   'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',

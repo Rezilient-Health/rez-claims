@@ -64,7 +64,7 @@ await sandbox((lab) =>
         ),
       );
       await assert.rejects(store.command(cmd), /ROSTER_CHANGED/);
-      assert.deepEqual(await current(), before);
+      assert.deepEqual(await current(), { ...before, referenceIssues: ['ROSTER_MISMATCH'] });
       await restore();
       assert.equal((await mismatch()).total, 0);
       await store.command(cmd);

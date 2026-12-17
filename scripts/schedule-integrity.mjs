@@ -63,7 +63,7 @@ await sandbox((lab) =>
         (await store.scheduleLines(batch)).claims.every((c) => c.evidence === 'Schedule mismatch'),
       );
       await assert.rejects(store.command(request), /SCHEDULE_CHANGED/);
-      assert.deepEqual(await current(), before);
+      assert.deepEqual(await current(), { ...before, referenceIssues: ['SCHEDULE_MISMATCH'] });
       await restore();
       await store.command(request);
     }

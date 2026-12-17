@@ -1,7 +1,7 @@
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -161,6 +161,7 @@ export const Overview = z.object({
       claim: z.string(),
       payment: z.string(),
       remit: z.string(),
+      referenceIssues: z.array(ReferenceIssue).optional(),
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
       bank: z.array(z.string()),

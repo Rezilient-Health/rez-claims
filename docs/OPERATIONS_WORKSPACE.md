@@ -215,3 +215,11 @@ The claim and payment screens show the next step when a decision fails verificat
 A failed batch reservation leaves the entire requested batch unreserved. Check the refreshed run before retrying. Access denials and unrelated conflicts retain their separate messages.
 
 In **Local claims → Run tools → Open worklist**, use **Needs attention** to find a reference, schedule or roster mismatch across completed runs. A changed schedule or roster can affect multiple claims. A wrong snapshot link affects the individual claim. A bad saved version is isolated to runs using that version. Reservation, initiation, settlement and reconciliation prompts disappear from the worklist for affected records. Unrelated review and delivery issues remain visible. The worklist rechecks the stored inputs on refresh and clears these warnings when the evidence matches again.
+
+## When eligibility or pricing needs verification
+
+Open the red warning in Review queue for a plain-language explanation, then follow **Open claim history**. Compare the recorded 837, service dates and evidence with the original import. Benefits checks the eligibility roster. Pricing checks the fee schedule. If the original reference itself cannot be verified, check both with the import owner. Review team remains available for notes and escalation on claims under review.
+
+The displayed amounts are historical. The warning is calculated on read and leaves the original intake reasons unchanged. Affected claims pause approval, price proposals and settlement. A single affected pending claim pauses reservation of the entire selected payment group. If evidence changes after the page loads, the server checks it again before committing the decision.
+
+Use **Run tools → Open worklist** to find other affected claims. After verified recovery, refresh and check that the warning has cleared before retrying. A new import applies to new runs. It cannot replace the evidence on an existing claim. Recovery never approves a claim or releases funds automatically.

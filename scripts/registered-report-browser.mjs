@@ -221,7 +221,17 @@ await sandbox((lab) =>
           hash,
           candidate.review.roster,
         ]);
-      await setHash('2'.repeat(64));
+      const changeOnPost = async (path, change) => {
+        const intercept = async (route) => {
+          if (route.request().method() === 'POST') {
+            await page.unroute(path, intercept);
+            await change();
+          }
+          await route.fallback();
+        };
+        await page.route(path, intercept);
+      };
+      await changeOnPost('**/api/local-runs', () => setHash('2'.repeat(64)));
       await approve.click();
       await page.getByText(/Ask Benefits to verify coverage/).waitFor();
       assert.ok(await page.locator('.command-alert').evaluate((e) => e === document.activeElement));
@@ -233,19 +243,40 @@ await sandbox((lab) =>
       assert.equal(await page.locator('.work-item').count(), 10);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.getByRole('button', { name: 'Close tools', exact: true }).click();
+      const warning = page.getByRole('heading', {
+        name: 'Eligibility needs verification',
+        exact: true,
+      });
+      await warning.waitFor();
+      assert.equal(await approve.count(), 0);
+      await page.goto('http://127.0.0.1:4311/?search=' + candidate.id + '&reason=ROSTER_MISMATCH');
+      await page.getByRole('button', { name: /Eligibility needs verification/ }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByText(/Ask Benefits to check the original roster/).waitFor();
+      await dialog.getByRole('link', { name: /Open claim history/ }).click();
+      await warning.waitFor();
+      await page.locator('summary').filter({ hasText: 'Review team' }).waitFor();
       await setHash(roster.source_hash);
+      await approve.waitFor();
       const setRate = (amount) =>
         lab.db.query(
           "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1'",
           [amount, candidate.review.schedule],
         );
-      await setRate(2501);
+      await changeOnPost('**/api/local-runs', () => setRate(2501));
       await approve.click();
       await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.goto('http://127.0.0.1:4311/operations?tab=Payments&run=' + batch);
+      await page.getByText(/Reservation paused/).waitFor();
+      const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
+      assert.ok(await reserve.isDisabled());
+      await setRate(2500);
+      await page.reload();
+      await reserve.waitFor();
+      await changeOnPost('**/api/operations', () => setRate(2501));
       page.once('dialog', (dialog) => dialog.accept());
-      await page.getByRole('button', { name: 'Approve and reserve batch' }).click();
+      await reserve.click();
       await page.getByText(/Batch stopped · No funds reserved/).waitFor();
       await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
       await setRate(2500);

@@ -109,7 +109,10 @@ export function SettlementReview({
                   <small> · Bank {r.bankReference.slice(0, 8)}</small>
                 </span>
                 <b>{r.status}</b>
-                {c && r.status === 'Matched' && (
+                {!!c?.referenceIssues?.length && (
+                  <span>Settlement paused · Verify reference data</span>
+                )}
+                {c && !c.referenceIssues?.length && r.status === 'Matched' && (
                   <button
                     className="run-button"
                     disabled={disabled || traceBlocked(batch, c.id)}
