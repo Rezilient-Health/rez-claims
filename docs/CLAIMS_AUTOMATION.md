@@ -6,9 +6,9 @@
 
 Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The same panel appears in the walkthrough at escalation or review, and on supported local holds and reviews. **AI investigation** defaults on. Its switch saves a browser preference across these views. Turning it off hides suggestions and leaves the evidence and manual workflow available.
 
-Claude CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. No runtime inference, claim submission to a model, rate lookup, automated approval or payment is enabled.
+Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. No runtime inference, claim submission to a model, rate lookup, automated approval or payment is enabled.
 
-To refresh the examples locally with an authenticated Claude CLI, run `node scripts/demo-investigation.mjs`. The script uses a fixed topic list, disables tools and ignores the API key. It validates the full output before replacing the JSON. Inspect the diff for accuracy, run `node --test scripts/demo-investigation.test.mjs` and rebuild the web client. Keep real records, credentials and private contract material out of prompts. The CLI is unnecessary during presentation or CI.
+To refresh the examples locally with an authenticated Codex CLI, run `node scripts/demo-investigation.mjs`. The script runs a fresh read-only Codex session with shell commands disabled in a temporary directory. It uses the CLI login and a fixed topic list. Leave `CLAIMS_CLI_MODEL` unset for the Codex default or set it to a supported Codex model. It validates the full output before replacing the JSON. Inspect the diff for accuracy, run `node --test scripts/demo-investigation.test.mjs` and rebuild the web client. Keep real records, credentials and private contract material out of prompts. The CLI is unnecessary during presentation or CI.
 
 ## Where the schedule fits
 

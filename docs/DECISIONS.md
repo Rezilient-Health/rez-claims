@@ -4,7 +4,7 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 ## Synthetic investigation guidance · December 17, 2026
 
-Richard requested AI investigation for the preferred-state demo and CLI use. Display pre-generated, synthetic Claude CLI guides with a per-browser off switch. This leaves live AI, privacy approvals, automatic finalization and monetary authority unchanged.
+Richard selected Codex CLI for the synthetic investigation demo. Display pre-generated, synthetic Codex CLI guides with a per-browser off switch. This leaves live AI, privacy approvals, automatic finalization and monetary authority unchanged.
 
 ## Local integration decisions · December 16, 2026
 

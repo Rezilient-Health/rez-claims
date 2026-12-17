@@ -42,6 +42,7 @@ try {
   await p.goto(root + '/demo');
   await button('Details for WM-10479').click();
   await p.getByRole('dialog').locator('.investigation-note').waitFor();
+  await p.getByText(/Prepared with Codex CLI/).waitFor();
   await button('Close').click();
   await p.getByRole('link', { name: 'WM-10479', exact: true }).click();
   await p.getByRole('heading', { name: /^Escalated ·/ }).waitFor();

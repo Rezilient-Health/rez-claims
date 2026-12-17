@@ -1,6 +1,6 @@
 # rez-claims
 
-**D4.4 synthetic investigation assistant · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D4.5 Codex CLI investigation guides · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,11 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D5.4 claims automation map | D4.4 synthetic investigation assistant · awaiting_review | Review the provider and eligibility demo examples and confirm guide wording | C2.5 organization onboarding and MPI policy (deferred) |
+| D4.4 synthetic investigation assistant | D4.5 Codex CLI investigation guides · awaiting_review | Review Codex CLI guides on the synthetic escalation screen | H1.5 employer group and reporting test plan |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
-[Demo investigation guidance](docs/CLAIMS_AUTOMATION.md#show-investigation-guidance) is on by default. Open **Details** on a Demo escalation to see the Claude CLI guide and its on/off switch. Live inference and automatic decisions remain off.
+[Demo investigation guidance](docs/CLAIMS_AUTOMATION.md#show-investigation-guidance) is on by default. Open **Details** on a Demo escalation to see the Codex CLI guide and its on/off switch. Live inference and automatic decisions remain off.
 
 The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. Expand **Claims identity** for the stable synthetic person ID. See [private schedule review](docs/OPERATIONS_WORKSPACE.md#proposed-schedule-review) for proposed workbook review. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
 
@@ -60,7 +60,7 @@ flowchart TB
         RAW[("Immutable S3 raw archive")]
         DB[("One PostgreSQL database<br/>Claims, jobs, history, outbox and audit")]
         REF["S4 · Versioned reference data<br/>Roster, employers, providers and fee schedule"]
-        AI["Optional Claude advice and cross-check<br/>Never calculates money · default off"]
+        AI["Optional Codex advice and cross-check<br/>Never calculates money · default off"]
         WEB["S5 · React review and payment UI"]
         API["Node HTTP API<br/>Roles, reviewer decisions and audit"]
     end
@@ -157,7 +157,7 @@ Then run `npm run dev:api` and `npm run dev:web` in separate terminals; open **h
 
 Read [AGENTS.md](AGENTS.md) or [CLAUDE.md](CLAUDE.md) before work. Every session must update the previous item, current item/status, next concrete step, and next item in the phase in [STATUS.md](docs/STATUS.md), with matching phase checklists and this README summary. Completed items retain evidence and dated history so another conversation can resume reliably.
 
-Richard authorized implementation on December 16, 2026. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and Claude is advisory only.
+Richard authorized implementation on December 16, 2026. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and AI is advisory only.
 
 ## Source documents
 

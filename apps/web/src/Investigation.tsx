@@ -57,7 +57,7 @@ export function Investigation({ reasons }: { reasons: string[] }) {
               </p>
             </div>
           ))}
-          <small>Prepared with Claude CLI for this sample scenario · Reviewer decides</small>
+          <small>Prepared with Codex CLI for this sample scenario · Reviewer decides</small>
         </>
       )}
     </section>
