@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import { referenceTemplate, parseCanonicalClaim, scenarios } from '@rez-claims/contracts';
 import {
   createLocalClaims,
+  localProposal,
   createReceiptStore,
   fixture,
   createScheduleStore,
@@ -16,18 +17,6 @@ import { inspectEnvelope } from '@rez-claims/x12';
 
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const worker = randomUUID();
-const { roster: bundle, entries } = referenceTemplate;
-const proposal = {
-  version: 'SYN-LOCAL-V1',
-  status: 'PROPOSED',
-  signedBy: null,
-  sourceDocRef: 'SYN-FIXTURE',
-  sourceSha256: digest(JSON.stringify(entries)),
-  effectiveFrom: '2026-01-01',
-  effectiveThrough: '2026-12-31',
-  entries,
-};
-
 export { fixture };
 export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
   const { envelope, companion } = JSON.parse(bytes.toString());
@@ -62,17 +51,10 @@ export async function priceBatch(
   schedules: ReturnType<typeof createScheduleStore>,
 ) {
   const input = await claims.reference(batch);
-  const draft = input
-    ? {
-        ...proposal,
-        version: input.version,
-        entries: input.entries,
-        effectiveFrom: input.effectiveFrom,
-        effectiveThrough: input.effectiveThrough,
-        sourceSha256: digest(JSON.stringify(input.entries)),
-      }
-    : proposal;
-  const snapshot = await rosters.read(await rosters.load(input?.roster ?? bundle));
+  const draft = localProposal(input);
+  const snapshot = await rosters.read(
+    await rosters.load(input?.roster ?? referenceTemplate.roster),
+  );
   if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
   await claims.process(batch, worker, snapshot, await schedules.importProposal(draft));
 }

@@ -1,4 +1,10 @@
 import {
+  savedReference,
+  localProposal,
+  matchesProposal,
+  verifiedSchedule,
+} from './localReference.js';
+import {
   blockedReservations,
   recordGroup,
   verifyGroup,
@@ -145,6 +151,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     });
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     verifyRemittance(doc, { ...claim, events }, false);
+    const review = LocalReview.parse(claim.review);
+    const { schedule, reference } = await verifiedSchedule(tx, claim.batch_id, review.schedule);
+    if (
+      recordedPricing(reference, schedule.id, parseCanonicalClaim(claim.canonical), review) !==
+      'Matched'
+    )
+      throw Error('REPRICE_REQUIRED');
     await verifyGroup(tx, claim.batch_id, claim.id);
   }
   async function applyClaim(
@@ -319,14 +332,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     const source = await tx.roster_snapshots.findUniqueOrThrow({
       where: { id: review.roster },
     });
-    const schedule = await tx.fee_schedules.findFirstOrThrow({
-      where: {
-        id: review.schedule,
-        status: 'PROPOSED',
-        version: c.batch.reference_version ?? 'SYN-LOCAL-V1',
-      },
-      include: { entries: true },
-    });
+    const { schedule } = await verifiedSchedule(tx, batch_id, review.schedule);
     const fresh = priceLocal(
       canonical,
       [],
@@ -924,22 +930,15 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             },
           });
           if (!run) return null;
-          const version = run.reference_version ?? 'SYN-LOCAL-V1';
-          const reference = Reference.parse(
-            run.reference ? run.reference.content : referenceTemplate,
-          );
-          if (
-            run.reference_version &&
-            (!run.reference ||
-              reference.version !== version ||
-              createHash('sha256').update(JSON.stringify(reference)).digest('hex') !==
-                run.reference.digest)
-          )
-            throw Error('REFERENCE_CHANGED');
-          const pinned = await tx.fee_schedules.findFirst({
-            where: { version, status: 'PROPOSED' },
-            select: { id: true },
+          const saved = savedReference(run);
+          const reference = saved ?? Reference.parse(referenceTemplate);
+          const expected = localProposal(saved);
+          const version = expected.version;
+          const stored = await tx.fee_schedules.findUnique({
+            where: { version },
+            include: { entries: true },
           });
+          const pinned = matchesProposal(stored, expected) ? stored : null;
           return ScheduleLines.parse({
             version,
             batch,
@@ -1292,14 +1291,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         where: { id },
         include: { reference: true },
       });
-      if (!batch.reference) return null;
-      const value = Reference.parse(batch.reference.content);
-      if (
-        value.version !== batch.reference_version ||
-        createHash('sha256').update(JSON.stringify(value)).digest('hex') !== batch.reference.digest
-      )
-        throw Error('REFERENCE_CHANGED');
-      return value;
+      return savedReference(batch);
     },
     async requested() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
@@ -1740,16 +1732,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       snapshot: Parameters<typeof priceLocal>[2],
       scheduleId: string,
     ) {
-      const schedule = await db.fee_schedules.findFirstOrThrow({
-        where: {
-          id: scheduleId,
-          status: 'PROPOSED',
-          version:
-            (await db.local_batches.findUniqueOrThrow({ where: { id: batch } }))
-              .reference_version ?? 'SYN-LOCAL-V1',
-        },
-        include: { entries: true },
-      });
+      const { schedule } = await verifiedSchedule(db, batch, scheduleId);
       const rows = await db.local_claims.findMany({
         where: { batch_id: batch, claim_state: 'QUEUED' },
       });

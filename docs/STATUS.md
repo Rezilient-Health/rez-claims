@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.12 show reviewers whether saved-version results match the schedule used for a run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.13 verify stored schedule content against import provenance before approval and release · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run |
-| Current item | C1.12 show reviewers whether saved-version results match the schedule used for a run |
+| Previous item | C1.12 show reviewers whether saved-version results match the schedule used for a run |
+| Current item | C1.13 verify stored schedule content against import provenance before approval and release |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/saved-rate-evidence / 466faca |
-| Scope / paths | Read-only pricing evidence under Reference data. Compare canonical dates and services with the pinned synthetic schedule and worker review. No contract activation. |
-| Next concrete step | Verify stored synthetic schedule entries against the import record at approval and release |
-| Next item in phase | C1.13 verify stored schedule content against import provenance before approval and release |
-| Next queued package | C1.13 verify stored schedule content against import provenance before approval and release |
+| Branch / base | feat/schedule-provenance / 9b23036 |
+| Scope / paths | Verify pinned fixture schedule and complete imported rates in db and worker. Fault injection in disposable PostgreSQL only. No contract activation. |
+| Next concrete step | Verify the roster used to price and approve each synthetic claim against the original import and stop on mismatches |
+| Next item in phase | C2.11 verify eligibility snapshot provenance before pricing and review decisions |
+| Next queued package | C2.11 verify eligibility snapshot provenance before pricing and review decisions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C1.12 evidence below. |
+| Verification | See dated C1.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -559,3 +559,7 @@ Codex added scripts/draft-reconciliation.mjs, the npm command, CI step and guide
 ### December 17, 2026 — C1.12 show reviewers whether saved-version results match the schedule used for a run — awaiting_review
 
 Codex added recorded pricing evidence to the local reference comparison and linked RP-1718 in this handoff. Missing reviews, wrong schedules, line changes and total mismatches pause comparisons. Contracts, domain, db, web, scripts and guide updated. npm run check passed 119 tests and npm run test:draft-pricing passed three versions with injected faults in disposable PostgreSQL. scripts/registered-report-browser.mjs verified mismatch suppression and restoration. scripts/isolated-operations.mjs passed Demo and desktop/mobile checks. Contract authority remains open.
+
+### December 17, 2026 — C1.13 verify stored schedule content against import provenance before approval and release — awaiting_review
+
+Codex implemented full synthetic schedule comparison across the worker, database, draft comparison and outbound checks. npm run check passed 119 tests. npm run test:schedule-integrity verified edited metadata, unrelated and jointly altered rates, failed intake pricing, approval and payment stops, 835 rollback and recovery. npm run test:draft-pricing, scripts/registered-report-browser.mjs and scripts/isolated-operations.mjs passed including Demo and mobile. CI step added. Local integrity evidence only. Contract approval and partner acceptance remain open. RP-1730 and RP-1736 are the relevant Jira items. No external updates posted.

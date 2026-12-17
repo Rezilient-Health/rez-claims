@@ -6,3 +6,4 @@ export { createDeliveryStore } from './DeliveryStore.js';
 export { createLocalClaims } from './LocalClaims.js';
 export { createDecisionStore } from './DecisionStore.js';
 export { fixture } from './fixture.js';
+export { localProposal } from './localReference.js';
