@@ -10,6 +10,10 @@ Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by
 
 To refresh the examples locally with an authenticated Codex CLI, run `node scripts/demo-investigation.mjs`. The script runs a fresh read-only Codex session with shell commands disabled in a temporary directory. It uses the CLI login and a fixed topic list. Leave `CLAIMS_CLI_MODEL` unset for the Codex default or set it to a supported Codex model. It validates the full output before replacing the JSON. Inspect the diff for accuracy, run `node --test scripts/demo-investigation.test.mjs` and rebuild the web client. Keep real records, credentials and private contract material out of prompts. The CLI is unnecessary during presentation or CI.
 
+The offline refresh makes one attempt with a two-minute timeout and accepts at most 16 KiB of guide JSON. Each topic needs a short question, an evidence check and a conditional escalation. Validation helps catch unsafe wording. Human review is still required. The console reports a fixed purpose, prompt version, hashes, elapsed milliseconds and outcome. It omits model output, command diagnostics and source text. A failed refresh keeps the existing examples.
+
+These are local execution and file limits. They do not impose a provider token or spending cap. This authoring script does not write clinical decision records. Runtime inference, live budgets and production logging remain separate decisions.
+
 ## Where the schedule fits
 
 The 837 tells us what the provider billed. The contract establishes how to calculate the allowed amount. The eligibility roster and provider list establish whether the claim can proceed. A price alone never authorizes a payment.

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.10 verify delivery backlog fairness and retry after repeated failures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.6 enforce bounded synthetic Codex investigation and safe failure logging · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.11 rehearse payment exception recovery across restored synthetic batches |
-| Current item | H2.10 verify delivery backlog fairness and retry after repeated failures |
+| Previous item | H2.10 verify delivery backlog fairness and retry after repeated failures |
+| Current item | D4.6 enforce bounded synthetic Codex investigation and safe failure logging |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/delivery-backlog / 33afb89 |
-| Scope / paths | Local worker, delivery polling and recovery tests. Preserve explicit S3 retries and immutable archive behavior. |
-| Next concrete step | Review bounded CLI invocation, output validation and error handling |
-| Next item in phase | D4.6 enforce bounded synthetic Codex investigation and safe failure logging |
-| Next queued package | D4.6 enforce bounded synthetic Codex investigation and safe failure logging |
+| Branch / base | feat/investigation-guardrails / 3195ede |
+| Scope / paths | Offline Codex guide generation and tests only. No claim prompts, runtime AI or live model calls. |
+| Next concrete step | Review the remaining hold explanations and evidence links against the handoff |
+| Next item in phase | D3.4 cross-check reviewer holds against the documented exception inventory |
+| Next queued package | D3.4 cross-check reviewer holds against the documented exception inventory |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.10 evidence below. |
+| Verification | See dated D4.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -519,3 +519,7 @@ Codex added a second 835 evidence check at commit under §12 and a restore drill
 ### December 17, 2026 — H2.10 verify delivery backlog fairness and retry after repeated failures — awaiting_review
 
 Codex added separate local pages of 100 new documents and eight retries per poll with durable rotation. Migration applied locally after six integration and two fake S3 tests passed. npm run check passed 109 tests. The new strict delivery-backlog drill verified 52 unique deliveries after outage and 104 existing files recovered without replacement. Recovery, loopback HTTP and SFTP exchange and desktop/mobile Operations with independent Demo passed. These limits are local choices. Real partner throughput and retry policy remain open.
+
+### December 17, 2026 — D4.6 enforce bounded synthetic Codex investigation and safe failure logging — awaiting_review
+
+Codex tightened offline synthetic guide authoring under §10. One attempt, timeout, bounded file acceptance, strict wording and hash-only content metadata. node --test scripts/demo-investigation.test.mjs passed all five tests, including an isolated failing CLI shim and unchanged existing notes. No live model invoked. These controls do not cap provider token billing or enable runtime auto-finalization.
