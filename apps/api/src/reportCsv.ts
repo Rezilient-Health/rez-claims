@@ -1,4 +1,4 @@
-import type { ReportResult, ReportRequest } from '@rez-claims/contracts';
+import type { RegisteredReport, ReportResult, ReportRequest } from '@rez-claims/contracts';
 export function reportCsv(report: ReportResult, q: ReportRequest) {
   const header = ['group', 'basis', 'from', 'through', 'siteFilter', 'site', 'system'];
   const identity = ['person', 'encounter', 'claim', 'service', 'payment', 'returnDate'] as const;
@@ -38,4 +38,28 @@ export function reportCsv(report: ReportResult, q: ReportRequest) {
         ];
   // Keys, dates, enums and integer cents have been checked by the strict schemas.
   return rows.map((r) => r.join(',')).join('\r\n') + '\r\n';
+}
+
+export function registeredCsv(rows: RegisteredReport['groups']) {
+  return (
+    [
+      'group,plan,people,approvedClaims,lines,billedCents,approvedCents,billedLessApprovedCents,settledCents,returnedCents,netCents,outstandingCents',
+      ...rows.map(({ group, plan, totals: t }) =>
+        [
+          group,
+          plan,
+          t.people,
+          t.claims,
+          t.lines,
+          t.billed,
+          t.approved,
+          t.billedDifference,
+          t.settled,
+          t.returned,
+          t.net,
+          t.outstanding,
+        ].join(','),
+      ),
+    ].join('\r\n') + '\r\n'
+  );
 }

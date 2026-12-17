@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { createApiServer } from '@rez-claims/api';
+import { sandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+
+await sandbox((lab) =>
+  stage(lab, 1, async ({ store, ids: [batch] }) => {
+    const [run] = await store.list(undefined, batch);
+    const sample = (name) => run.claims.find((c) => c.scenario === name);
+    const period = { start: '2026-01-01', end: '2026-12-31' };
+    const register = async (group, scenario) => {
+      const plan = group + '-PLAN';
+      await store.operate({
+        action: 'register_employer',
+        group,
+        revision: 0,
+        issuer: 'SYN-ISSUER',
+        roster: 'SYN-ROSTER',
+      });
+      await store.operate({
+        action: 'add_route',
+        group,
+        revision: 1,
+        plan,
+        system: 'SYN-X',
+        location: 'SYN-NORTH',
+        contract: 'SYN-CONTRACT',
+        funding: 'SYN-FUND',
+        schedule: 'SYN-RATE',
+        ...period,
+      });
+      await store.operate({
+        action: 'add_coverage',
+        group,
+        revision: 2,
+        plan,
+        personId: sample(scenario).personId,
+        individual: 'SYN-IND',
+        eligibilityId: group + '-FAM',
+        ...period,
+      });
+    };
+    await register('SYN-A', 'professional');
+    await register('SYN-B', 'facility');
+    for (const name of ['professional', 'facility', 'multi-line']) {
+      const { id, version } = sample(name);
+      await store.command({ action: 'approve', id, version }, 'reviewer');
+    }
+    const { id, version } = sample('professional');
+    for (const [index, action] of ['reserve', 'initiate', 'settle'].entries()) {
+      await store.command(
+        {
+          action,
+          id,
+          version: version + 1 + index,
+          ...(action === 'settle' ? { confirmedCents: 12500, bankReference: randomUUID() } : {}),
+        },
+        'finance',
+      );
+    }
+    const server = createApiServer(undefined, undefined, store);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const api = 'http://127.0.0.1:' + server.address().port;
+    const base = api + '/api/registered-report.csv?batch=' + batch;
+    const browser = await chromium.launch();
+    try {
+      const report = await store.registeredReport(batch);
+      assert.equal(report.totals.approved, 67500);
+      assert.equal(report.ledgerNet, 12500);
+      assert.equal(report.excluded, 1);
+      const all = await (await fetch(base)).text();
+      assert.equal(all.trim().split('\r\n').length, 3);
+      assert.doesNotMatch(all, /SYN-IND|SYN-ROSTER|SYN-ISSUER|personId|No coverage/);
+      const a = base + '&group=SYN-A';
+      const b = base + '&group=SYN-B';
+      assert.equal((await fetch(base + '&group=SYN-Z')).status, 404);
+      assert.equal((await fetch(a + '&group=SYN-B')).status, 400);
+      assert.equal((await fetch(a + '&plan=SYN-A-PLAN')).status, 400);
+      assert.equal((await fetch(base.replace(batch, randomUUID()))).status, 404);
+      const page = await browser.newPage({ viewport: { width: 390, height: 845 } });
+      // Keep the web bundle and route data requests to this drill's disposable API.
+      await page.route('**/api/**', async (route) => {
+        const original = new URL(route.request().url());
+        const response = await route.fetch({ url: api + original.pathname + original.search });
+        await route.fulfill({ response });
+      });
+      await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
+      const panel = page.getByRole('region', { name: 'Registered group payments' });
+      await panel.getByText('Unresolved claims · 1').waitFor();
+      await panel.getByLabel('Registered employer filter').selectOption('SYN-A');
+      await panel.getByText('Billed less approved $175.00', { exact: true }).waitFor();
+      assert.equal(await panel.getByText('SYN-B · SYN-B-PLAN').count(), 0);
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        panel.getByRole('link', { name: 'Download selected group CSV' }).click(),
+      ]);
+      const csv = await readFile(await file.path(), 'utf8');
+      assert.equal(
+        csv.trim().split('\r\n')[1],
+        'SYN-A,SYN-A-PLAN,1,1,1,30000,12500,17500,12500,0,12500,0',
+      );
+      assert.doesNotMatch(csv, /SYN-B|savings/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.close();
+      await store.operate({
+        action: 'return_payment',
+        id,
+        version: version + 4,
+        reference: randomUUID(),
+      });
+      assert.match(await (await fetch(a)).text(), /12500,12500,0,12500\r\n$/);
+      await register('SYN-OTHER', 'professional');
+      assert.equal((await fetch(a)).status, 404);
+      assert.equal((await fetch(b)).status, 200);
+      const changed = await store.registeredReport(batch);
+      assert.equal(changed.excluded, 2);
+      assert.equal(changed.ledgerNet, 0);
+      assert.equal(
+        changed.unresolved.find((r) => r.reason === 'Overlapping coverage').totals.returned,
+        12500,
+      );
+      await lab.db.query(
+        "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='APPROVE'",
+        [sample('facility').id],
+      );
+      assert.equal((await fetch(b)).status, 409);
+      const switchRole = await fetch(api + '/api/session', {
+        method: 'POST',
+        headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'reviewer' },
+      });
+      assert.equal(
+        (
+          await fetch(b, {
+            headers: { cookie: switchRole.headers.get('set-cookie').split(';')[0] },
+          })
+        ).status,
+        403,
+      );
+      console.log(
+        'Registered groups, mobile CSV, unresolved claims, reversal, changed coverage, approval mismatch and unauthorized download passed.',
+      );
+    } finally {
+      await browser.close();
+      server.close();
+      server.closeAllConnections();
+    }
+  }),
+);

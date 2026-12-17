@@ -5,13 +5,14 @@ import { EmployerChange } from '@rez-claims/contracts';
 
 const batch = crypto.randomUUID(),
   personId = crypto.randomUUID();
+const approval = { action: 'APPROVE', amount: 6000 };
 const claim = {
   personId,
   dates: ['2026-01-01', '2026-07-01'],
   billed: 10000,
   approved: 6000,
   payment: 'SETTLED',
-  events: [{ action: 'SETTLE', amount: 6000 }],
+  events: [approval, { action: 'SETTLE', amount: 6000 }],
 };
 const ledger = { settled: 6000, returned: 0 };
 const term = EmployerChange.parse({
@@ -54,7 +55,7 @@ test('unambiguous renewals count once, repeated claims for one person count once
   ];
   const result = registeredReport(
     batch,
-    [claim, { ...claim, events: [], payment: 'RESERVED' }],
+    [claim, { ...claim, events: [approval], payment: 'RESERVED' }],
     history,
     ledger,
   );
@@ -93,4 +94,24 @@ test('coverage labels use every date and never infer a group from a person alone
     reason: 'Missing identity',
   });
   assert.deepEqual(labels({ personId, dates: [] }), { reason: 'No coverage' });
+});
+
+test('registered summaries distinguish billed differences from savings and require approval evidence', () => {
+  const r = registeredReport(batch, [claim], [term], ledger);
+  assert.equal(r.groups[0]!.totals.billedDifference, 4000);
+  assert.equal('savings' in r.totals, false);
+  for (const events of [
+    claim.events.slice(1),
+    [...claim.events, approval],
+    [{ ...approval, amount: 5999 }, claim.events[1]!],
+  ]) {
+    assert.throws(
+      () => registeredReport(batch, [{ ...claim, events }], [term], ledger),
+      /UNVERIFIED_APPROVAL/,
+    );
+  }
+  assert.throws(
+    () => registeredReport(batch, [{ ...claim, billed: 5999 }], [term], ledger),
+    /UNVERIFIED_APPROVAL/,
+  );
 });

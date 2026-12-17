@@ -74,3 +74,13 @@ Open Operations → Reports → Audience preview. Each preview and CSV request u
 | Reviewer, Benefits or Pricing | No access | No access |
 
 Employer rows aggregate by site and system. People and encounter counts are distinct within each row, so use the on-screen overall counts for a person who attended multiple sites. Missing benchmark values leave savings blank. Carrier rows include fictional claim, encounter and person identifiers. Payment dates select the original payment cohort. Later returns affect that cohort only through the selected end date. These test grants do not provision external logins or authorize delivery to an employer or carrier.
+
+## Registered group payment checks
+
+In Operations → Reports, an administrator or sandbox user can choose one completed local run and select a registered employer. The selected employer limits matched group rows and the CSV. The full run summary and unresolved counts remain on screen for reconciliation. The sample audience preview uses a separate set of fictional claims.
+
+The API rebuilds the download using current enrollment history and the recorded service dates. Every included claim needs one matching recorded approval amount. A missing approval amount on a legacy run prevents a verified export. Settlement and return events must reconcile to the journal. The report records billed less approved in cents. This difference is not evidence of benchmark savings. There is no approved benchmark for these runs.
+
+The CSV includes only matched group and plan totals. Replays and S3 rehearsals are outside this report. One person enrolled in several plans may count in several rows. Use the full run people count for unique individuals across the run. If later enrollment changes make a selected group unavailable, select a current match. An old group link will return no file when there are no matching claims.
+
+Run `node scripts/registered-report-browser.mjs` with a built workspace, Chromium and the local preview running. It uses disposable PostgreSQL fixtures to check a two-employer run, unmatched and overlapping enrollment, a bank return, mismatched approvals, a role restriction and a mobile download. This is an internal synthetic comparison. External distribution and production group authority remain open.

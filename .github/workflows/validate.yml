@@ -49,6 +49,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: node scripts/report-browser.mjs
+      - run: node scripts/registered-report-browser.mjs
       - run: node scripts/operations-browser.mjs
       - run: node scripts/employee-browser.mjs
       - run: test "$(docker compose exec -T api id -u)" != 0

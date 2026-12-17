@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.8 check reporting exports against employer and carrier scope boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.9 registered employer performance and savings report readiness · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
-| Current item | H1.8 check reporting exports against employer and carrier scope boundaries |
+| Previous item | H1.8 check reporting exports against employer and carrier scope boundaries |
+| Current item | H1.9 registered employer performance and savings report readiness |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/report-export / bc5de6a |
-| Scope / paths | Synthetic report CSV, API, browser, role and ledger tests. No live recipient or external transfer. |
-| Next concrete step | Validate posted approval and payment evidence, report billed differences and restrict registered downloads by group |
-| Next item in phase | H1.9 registered employer performance and savings report readiness |
-| Next queued package | H1.9 registered employer performance and savings report readiness |
+| Branch / base | feat/registered-group-exports / 0cb7b6a |
+| Scope / paths | Synthetic registered report, financial evidence, CSV API and UI. No approved savings baseline or external delivery. |
+| Next concrete step | Review employer CSV boundaries and confirm a savings benchmark before publishing savings |
+| Next item in phase | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
+| Next queued package | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.8 evidence below. |
+| Verification | See dated H1.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -475,3 +475,7 @@ Codex reused registered report coverage matching on the landing queue and claim 
 ### December 17, 2026 — H1.8 check reporting exports against employer and carrier scope boundaries — awaiting_review
 
 Codex moved the synthetic audience CSV to the API and rechecks report role and scope for each download. npm run check passed 103 tests, including direct access after logout, duplicate filters, role changes, inclusive dates, group, site and reversal checks. scripts/report-browser.mjs verified real mobile downloads and signed-out denial. Operations initially timed out reloading employer setup. Separate rerun passed desktop, mobile and full Demo. Synthetic grants only. No partner release.
+
+### December 17, 2026 — H1.9 registered employer performance and savings report readiness — awaiting_review
+
+Codex implemented internal synthetic employer CSV filtering, approval reconciliation and mobile downloads under H1. No external delivery or savings baseline. npm run check passed 104 tests. Isolated operations-drill, registered-report-browser and report-browser passed, including overlapping coverage, reversal, mismatched approvals and role denial. operations-browser passed Demo and desktop/mobile Operations on rerun after an 18-second Specialist note timeout. Human review remains open.

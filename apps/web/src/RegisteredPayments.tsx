@@ -4,27 +4,6 @@ import { Link } from 'react-router-dom';
 import { RegisteredReport, type Overview } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 
-function groupFile(r: RegisteredReport) {
-  const csv = [
-    'group,plan,people,approvedClaims,lines,billedCents,approvedCents,settledCents,returnedCents,netCents,outstandingCents',
-    ...r.groups.map(({ group, plan, totals: t }) =>
-      [
-        group,
-        plan,
-        t.people,
-        t.claims,
-        t.lines,
-        t.billed,
-        t.approved,
-        t.settled,
-        t.returned,
-        t.net,
-        t.outstanding,
-      ].join(','),
-    ),
-  ].join('\r\n');
-  return 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-}
 function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
   return (
     <div className="op-line">
@@ -35,6 +14,7 @@ function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
       <span>
         Billed {money(t.billed)} · Approved {money(t.approved)}
       </span>
+      <span>Billed less approved {money(t.billedDifference)}</span>
       <span>
         Settled {money(t.settled)} · Returned {money(t.returned)}
       </span>
@@ -46,6 +26,7 @@ function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
 }
 export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
   const [selected, set] = useState('');
+  const [group, choose] = useState('');
   const available = runs.filter((r) => !r.s3 && r.ready && !r.replay);
   const batch = selected || available[0]?.id;
   const result = useQuery({
@@ -62,6 +43,8 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
     },
   });
   const report = result.isError ? undefined : result.data;
+  const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
+  const matched = report?.groups.filter((r) => !group || r.group === group);
   return (
     <section className="panel" aria-label="Registered group payments">
       <div className="tools">
@@ -70,7 +53,10 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           <select
             aria-label="Payment report run"
             value={batch}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              set(e.target.value);
+              choose('');
+            }}
           >
             {available.map((r) => (
               <option key={r.id} value={r.id}>
@@ -79,17 +65,40 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             ))}
           </select>
         )}
-        {!!report?.groups.length && (
-          <a href={groupFile(report)} download={'registered-groups-' + batch + '.csv'}>
-            Download matched groups CSV
+        {report && (codes.length > 0 || group) && (
+          <select
+            aria-label="Registered employer filter"
+            value={group}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">All matched groups</option>
+            {codes.map((code) => (
+              <option value={code} key={code}>
+                {code}
+              </option>
+            ))}
+            {group && !codes.includes(group) && (
+              <option value={group}>{group} · no current match</option>
+            )}
+          </select>
+        )}
+        {report && !!matched?.length && (
+          <a
+            href={
+              '/api/registered-report.csv?' +
+              new URLSearchParams({ batch: report.batch, ...(group ? { group } : {}) })
+            }
+          >
+            {group ? 'Download selected group CSV' : 'Download matched groups CSV'}
           </a>
         )}
       </div>
       <p>
         One local run · Approved claims only. Uses current{' '}
         <Link to="/operations?tab=Employers">enrollment history</Link> on service dates. Claims
-        without a unique group and plan remain in the run total and are excluded from the CSV.
-        Independent of receipt filters.
+        without a unique group and plan remain in the run total and are excluded from the CSV. The
+        group filter applies to matched rows and the CSV. Run totals include unresolved claims. CSV
+        amounts are cents.
       </p>
       {!batch ? (
         <p>Complete a local run first.</p>
@@ -104,7 +113,11 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             <strong>Payment events verified · {money(report.ledgerNet)} net</strong>
             <span>Unresolved claims · {report.excluded}</span>
           </div>
-          {report.groups.map((g) => (
+          <p>
+            Benchmark savings unavailable. No benchmark has been approved for registered groups.
+          </p>
+          {group && !matched?.length && <p role="status">No current match for this group.</p>}
+          {matched?.map((g) => (
             <Summary key={g.group + ' ' + g.plan} name={g.group + ' · ' + g.plan} t={g.totals} />
           ))}
           {report.unresolved.map((u) => (

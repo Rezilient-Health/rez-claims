@@ -47,6 +47,7 @@ function sum(rows: Entry[]) {
     lines: rows.reduce((n, c) => n + c.dates.length, 0),
     billed: add('billed'),
     approved: add('approved'),
+    billedDifference: add('billed') - add('approved'),
     settled,
     returned,
     net,
@@ -63,6 +64,15 @@ export function registeredReport(
   const buckets = new Map<string, { key: Attribution; rows: Entry[] }>();
   const all: Entry[] = [];
   for (const c of claims) {
+    const approval = c.events.filter((e) => e.action === 'APPROVE');
+    if (
+      approval.length !== 1 ||
+      approval[0]!.amount !== c.approved ||
+      !Number.isSafeInteger(c.billed) ||
+      c.billed < c.approved ||
+      !c.dates.length
+    )
+      throw Error('UNVERIFIED_APPROVAL');
     const pay = c.events.filter((e) => e.action === 'SETTLE');
     const back = c.events.filter((e) => e.action === 'PAYMENT_RETURNED');
     const paid = ['SETTLED', 'RECONCILED'].includes(c.payment);

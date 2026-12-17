@@ -1,9 +1,10 @@
-import { reportCsv } from './reportCsv.js';
+import { registeredCsv, reportCsv } from './reportCsv.js';
 import { sampleReport } from '@rez-claims/domain';
 import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
+  RegisteredDownload,
   RegisteredReport,
   ReportRequest,
   mayPreviewReport,
@@ -94,25 +95,40 @@ export function createApiServer(
         return send(200, { mode: 'managed', role, expiresAt: null });
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
+      const path = request.url?.split('?', 1)[0];
+      const csv = (name: string, contents: string) => {
+        response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
+        response.end(contents);
+      };
       if (
         local?.registeredReport &&
         request.method === 'GET' &&
-        request.url?.split('?')[0] === '/api/registered-report'
+        (path === '/api/registered-report' || path === '/api/registered-report.csv')
       ) {
         if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
-        const params = new URLSearchParams(request.url.split('?')[1]);
-        const id = ReceiptId.safeParse(params.get('batch'));
-        if (params.size !== 1 || !id.success) return send(400, { error: 'invalid_batch' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const input = RegisteredDownload.safeParse(Object.fromEntries(params));
+        if (
+          !input.success ||
+          params.size !== new Set(params.keys()).size ||
+          (path === '/api/registered-report' && input.data.group)
+        )
+          return send(400, { error: 'invalid_batch' });
+        const { batch, group } = input.data;
         try {
-          const report = await local.registeredReport(id.data);
-          return report
-            ? send(200, RegisteredReport.parse(report))
-            : send(404, { error: 'batch_unavailable' });
+          const value = await local.registeredReport(batch);
+          if (!value) return send(404, { error: 'batch_unavailable' });
+          const report = RegisteredReport.parse(value);
+          if (report.batch !== batch) throw Error('BATCH_MISMATCH');
+          if (path === '/api/registered-report') return send(200, report);
+          const matched = report.groups.filter((row) => !group || row.group === group);
+          if (!matched.length) return send(404, { error: 'empty_report' });
+          return csv('registered-' + (group ?? 'groups') + '-' + batch, registeredCsv(matched));
         } catch {
           return send(409, { error: 'unverified_totals' });
         }
       }
-      const path = request.url?.split('?', 1)[0];
       if (
         request.method === 'GET' &&
         (path === '/api/sample-report' || path === '/api/sample-report.csv')
@@ -129,10 +145,7 @@ export function createApiServer(
           const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
             '-',
           );
-          response.setHeader('Content-Type', 'text/csv; charset=utf-8');
-          response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
-          response.end(reportCsv(report, q));
-          return;
+          return csv(name, reportCsv(report, q));
         }
         return send(200, report);
       }
