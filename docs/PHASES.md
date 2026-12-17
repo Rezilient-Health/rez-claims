@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.19 protect uncertain sandbox transfer attempts across API restarts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.20 verify payment authorization recovery on mobile after a lost response · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -9,7 +9,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 ## Local integration outside production gates
 
 - [x] **G1.12** — Build a human-confirmed $1 transfer with an offline path, a fixed sandbox destination and independent verification.
-- [ ] **H2.20** — Verify payment authorization recovery on mobile after a lost response.
+- [ ] **H2.21** — Verify sandbox volume and recipient failure handling before confirmation.
+- [x] **H2.20** — Verify payment authorization recovery on mobile after a lost response.
 - [x] **H2.19** — Protect uncertain sandbox transfer attempts across API restarts.
 - [x] **H2.18** — Verify restoration of pending and rejected remittance evidence under both timing settings.
 - [x] **H2.17** — Verify pilot evidence after restoration of a reconciled or returned payment.

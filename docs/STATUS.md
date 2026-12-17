@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.19 protect uncertain sandbox transfer attempts across API restarts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.20 verify payment authorization recovery on mobile after a lost response · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.18 verify restoration of pending and rejected remittance evidence under both timing settings |
-| Current item | H2.19 protect uncertain sandbox transfer attempts across API restarts |
+| Previous item | H2.19 protect uncertain sandbox transfer attempts across API restarts |
+| Current item | H2.20 verify payment authorization recovery on mobile after a lost response |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/sandbox-transfer-restart / 128feae |
-| Scope / paths | RP-1750. API and payment adapter test-only recovery. No live provider calls. |
-| Next concrete step | Verify mobile transfer status and delayed receipt recovery after an interrupted confirmation |
-| Next item in phase | H2.20 verify payment authorization recovery on mobile after a lost response |
-| Next queued package | H2.20 verify payment authorization recovery on mobile after a lost response |
+| Branch / base | test/mobile-payment-recovery / c8aa264 |
+| Scope / paths | RP-1750. Mobile test-only delayed receipt and restart in scripts/payment-rehearsal-browser.mjs. |
+| Next concrete step | Verify sandbox volume and recipient failures before confirmation |
+| Next item in phase | H2.21 verify sandbox volume and recipient failure handling before confirmation |
+| Next queued package | H2.21 verify sandbox volume and recipient failure handling before confirmation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.19 evidence below. |
+| Verification | See dated H2.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -719,3 +719,7 @@ RP-1755. Codex tested one PostgreSQL dump containing both release settings, one 
 ### December 17, 2026 — H2.19 protect uncertain sandbox transfer attempts across API restarts — awaiting_review
 
 RP-1750. Codex added an exclusive per-reference attempt marker on the API review volume before the optional test bank submits. Two simulated Finance sessions sharing the directory submitted once. A restarted rehearsal held an uncertain outcome until a delayed receipt matched. All 129 workspace tests passed. The generated professional and facility remittance packet also passed both triggers. Preserve the volume. No Stripe account, real funds or live data used. Jira draft pending review.
+
+### December 17, 2026 — H2.20 verify payment authorization recovery on mobile after a lost response — awaiting_review
+
+RP-1750. Codex exercised local cancel, confirm and reset, a Finance-only simulated provider, insufficient funds, lost transfer reply, API restart, delayed receipt and redaction in Chromium. Payment panel checks passed at 320, 390 and 430 CSS pixels. One simulated transfer only. No physical device or connected account validation. Jira draft pending review.

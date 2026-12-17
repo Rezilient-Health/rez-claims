@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -62,7 +65,8 @@ try {
     reference: crypto.randomUUID(),
   };
   const transfers = [];
-  let available = 0;
+  let available = 0,
+    visible = false;
   const stripe = stripeSandbox(config, async (url, options) => {
     const target = new URL(url);
     if (target.pathname === '/v1/accounts/' + config.account)
@@ -94,20 +98,22 @@ try {
       });
       throw Error('Simulated lost response');
     }
-    return Response.json({ object: 'list', data: transfers, has_more: false });
+    return Response.json({ object: 'list', data: visible ? transfers : [], has_more: false });
   });
-  const remote = createApiServer(
-    undefined,
-    undefined,
-    undefined,
-    'sandbox',
-    paymentRehearsal(stripe),
-  );
-  remote.listen(0, '127.0.0.1');
-  await once(remote, 'listening');
-  try {
-    const host = 'http://127.0.0.1:' + remote.address().port;
-    const headers = { 'x-synthetic-run': '1', 'x-synthetic-operator': 'finance' };
+  const attempts = await mkdtemp(join(tmpdir(), 'claims-stripe-test-'));
+  let remote, host, cookie;
+  const headers = { 'x-synthetic-run': '1', 'x-synthetic-operator': 'finance' };
+  const start = async () => {
+    remote = createApiServer(
+      undefined,
+      undefined,
+      undefined,
+      'sandbox',
+      paymentRehearsal(stripe, Date.now, attempts),
+    );
+    remote.listen(0, '127.0.0.1');
+    await once(remote, 'listening');
+    host = 'http://127.0.0.1:' + remote.address().port;
     assert.equal(
       (
         await fetch(host + path, {
@@ -118,7 +124,16 @@ try {
       409,
     );
     const login = await fetch(host + '/api/session', { method: 'POST', headers });
-    const cookie = login.headers.get('set-cookie').split(';')[0];
+    cookie = login.headers.get('set-cookie').split(';')[0];
+  };
+  const stop = async () => {
+    const closed = once(remote, 'close');
+    remote.close();
+    remote.closeAllConnections();
+    await closed;
+  };
+  try {
+    await start();
     const replies = [];
     await page.route('**' + path, async (route) => {
       const request = route.request();
@@ -149,17 +164,36 @@ try {
     await button('Confirm $1.00 test transfer').waitFor();
     await checkPhonePanel(page, panel);
     await button('Confirm $1.00 test transfer').tap();
+    const uncertain = panel.getByText(/Outcome uncertain/);
+    await uncertain.waitFor();
+    assert.equal(transfers.length, 1);
+    await stop();
+    await start();
+    await page.reload();
+    await uncertain.waitFor();
+    await panel.getByText('Test reference · ' + config.reference).waitFor();
+    await checkPhonePanel(page, panel);
+    assert.equal(await button('Confirm $1.00 test transfer').count(), 0);
+    const pending = page.waitForResponse(
+      (r) => r.url().endsWith(path) && r.request().method() === 'POST',
+    );
+    await button('Check transfer status').tap();
+    assert.equal((await (await pending).json()).state, 'unknown');
+    await uncertain.waitFor();
+    visible = true;
+    await button('Check transfer status').tap();
     await panel.getByText('Receipt · tr_fixture').waitFor();
+    await checkPhonePanel(page, panel);
     assert.equal(transfers.length, 1);
     assert.equal(await button('New simulation').count(), 0);
     for (const sensitive of [config.email, config.account, config.key])
       assert.ok(!replies.join('').includes(sensitive));
     console.log(
-      'Mock Stripe Connect finance restriction, shortfall, verification after response loss and redaction passed.',
+      'Mock Stripe Connect finance restriction, shortfall, delayed receipt after API restart and redaction passed.',
     );
   } finally {
-    remote.close();
-    remote.closeAllConnections();
+    if (remote?.listening) await stop();
+    await rm(attempts, { recursive: true, force: true });
   }
 } finally {
   await browser.close();
