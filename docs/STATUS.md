@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.9 registered employer performance and savings report readiness · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.10 reconcile multi-group and unresolved reporting across synthetic runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.8 check reporting exports against employer and carrier scope boundaries |
-| Current item | H1.9 registered employer performance and savings report readiness |
+| Previous item | H1.9 registered employer performance and savings report readiness |
+| Current item | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/registered-group-exports / 0cb7b6a |
-| Scope / paths | Synthetic registered report, financial evidence, CSV API and UI. No approved savings baseline or external delivery. |
-| Next concrete step | Review employer CSV boundaries and confirm a savings benchmark before publishing savings |
-| Next item in phase | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
-| Next queued package | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
+| Branch / base | feat/compare-registered-runs / 66781e7 |
+| Scope / paths | H1 synthetic internal reporting, RegisteredPayments and browser drill. Preserve single-run downloads. |
+| Next concrete step | Check the selected and baseline run independently against the journal and group totals |
+| Next item in phase | H1.11 verify reconciliation against inconsistent report totals |
+| Next queued package | H1.11 verify reconciliation against inconsistent report totals |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.9 evidence below. |
+| Verification | See dated H1.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -479,3 +479,7 @@ Codex moved the synthetic audience CSV to the API and rechecks report role and s
 ### December 17, 2026 — H1.9 registered employer performance and savings report readiness — awaiting_review
 
 Codex implemented internal synthetic employer CSV filtering, approval reconciliation and mobile downloads under H1. No external delivery or savings baseline. npm run check passed 104 tests. Isolated operations-drill, registered-report-browser and report-browser passed, including overlapping coverage, reversal, mismatched approvals and role denial. operations-browser passed Demo and desktop/mobile Operations on rerun after an 18-second Specialist note timeout. Human review remains open.
+
+### December 17, 2026 — H1.10 reconcile multi-group and unresolved reporting across synthetic runs — awaiting_review
+
+Codex added an internal comparison across separate synthetic runs under Operations → Reports. npm run build -w @rez-claims/web and node scripts/registered-report-browser.mjs passed after synchronizing the browser drill with the baseline refresh. Mobile checks cover both delta directions, unresolved claims, missing group rows and reset on run change. The two reads are independent snapshots. The CSV remains single-run and excludes unresolved claims.

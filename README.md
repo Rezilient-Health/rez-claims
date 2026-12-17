@@ -1,6 +1,6 @@
 # rez-claims
 
-**H1.9 registered employer performance and savings report readiness · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.10 reconcile multi-group and unresolved reporting across synthetic runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H1.8 check reporting exports against employer and carrier scope boundaries | H1.9 registered employer performance and savings report readiness · awaiting_review | Review employer CSV boundaries and confirm a savings benchmark before publishing savings | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
+| H1.9 registered employer performance and savings report readiness | H1.10 reconcile multi-group and unresolved reporting across synthetic runs · awaiting_review | Check the selected and baseline run independently against the journal and group totals | H1.11 verify reconciliation against inconsistent report totals |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

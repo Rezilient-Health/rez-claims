@@ -8,7 +8,7 @@ import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
 await sandbox((lab) =>
-  stage(lab, 1, async ({ store, ids: [batch] }) => {
+  stage(lab, 2, async ({ store, ids: [batch, baseline], rows }) => {
     const [run] = await store.list(undefined, batch);
     const sample = (name) => run.claims.find((c) => c.scenario === name);
     const period = { start: '2026-01-01', end: '2026-12-31' };
@@ -50,6 +50,10 @@ await sandbox((lab) =>
       const { id, version } = sample(name);
       await store.command({ action: 'approve', id, version }, 'reviewer');
     }
+    await store.command(
+      { action: 'approve', id: rows[1].id, version: rows[1].version },
+      'reviewer',
+    );
     const { id, version } = sample('professional');
     for (const [index, action] of ['reserve', 'initiate', 'settle'].entries()) {
       await store.command(
@@ -91,6 +95,7 @@ await sandbox((lab) =>
       });
       await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
       const panel = page.getByRole('region', { name: 'Registered group payments' });
+      await panel.getByLabel('Payment report run').selectOption(batch);
       await panel.getByText('Unresolved claims · 1').waitFor();
       await panel.getByLabel('Registered employer filter').selectOption('SYN-A');
       await panel.getByText('Billed less approved $175.00', { exact: true }).waitFor();
@@ -106,6 +111,27 @@ await sandbox((lab) =>
       );
       assert.doesNotMatch(csv, /SYN-B|savings/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const comparison = panel.getByRole('region', { name: 'Run comparison' });
+      await comparison.getByLabel('Comparison run').selectOption(baseline);
+      await comparison.getByText('Change in net +$125.00').waitFor();
+      await comparison.getByText('Outstanding +$425.00').waitFor();
+      await comparison.getByText('Unresolved claims 0 → 1').waitFor();
+      await comparison
+        .locator('.op-line')
+        .filter({ hasText: 'SYN-B · SYN-B-PLAN' })
+        .getByText('Baseline · No approved claims')
+        .waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await panel.getByLabel('Payment report run').selectOption(baseline);
+      await panel.getByText('Unresolved claims · 0').waitFor();
+      assert.equal(await comparison.getByLabel('Comparison run').inputValue(), '');
+      const checkedAgain = page.waitForResponse((r) =>
+        r.url().endsWith('/api/registered-report?batch=' + batch),
+      );
+      await comparison.getByLabel('Comparison run').selectOption(batch);
+      assert.equal((await checkedAgain).status(), 200);
+      await comparison.getByText('Change in net −$125.00').waitFor();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.close();
       await store.operate({
         action: 'return_payment',

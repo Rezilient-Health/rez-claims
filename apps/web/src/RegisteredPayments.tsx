@@ -29,19 +29,10 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
   const [group, choose] = useState('');
   const available = runs.filter((r) => !r.s3 && r.ready && !r.replay);
   const batch = selected || available[0]?.id;
-  const result = useQuery({
-    queryKey: ['operations', 'registered-report', batch],
-    enabled: !!batch,
-    refetchInterval: 15000,
-    retry: false,
-    queryFn: async () => {
-      const response = await fetch('/api/registered-report?batch=' + batch);
-      if (!response.ok) throw Error();
-      const r = RegisteredReport.parse(await response.json());
-      if (r.batch !== batch) throw Error();
-      return r;
-    },
-  });
+  const result = usePaymentReport(batch);
+  const [baseline, compare] = useState('');
+  const other = available.find((r) => r.id === baseline && r.id !== batch);
+  const previous = usePaymentReport(other?.id);
   const report = result.isError ? undefined : result.data;
   const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
   const matched = report?.groups.filter((r) => !group || r.group === group);
@@ -55,6 +46,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             value={batch}
             onChange={(e) => {
               set(e.target.value);
+              compare('');
               choose('');
             }}
           >
@@ -125,6 +117,97 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           ))}
         </>
       )}
+      {report && available.length > 1 && (
+        <section aria-label="Run comparison">
+          <div className="tools">
+            <h3>Compare all groups</h3>
+            <select
+              aria-label="Comparison run"
+              value={other?.id ?? ''}
+              onChange={(e) => compare(e.target.value)}
+            >
+              <option value="">Choose a baseline run</option>
+              {available
+                .filter((r) => r.id !== batch)
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.id.slice(0, 8)} · {new Date(r.at).toLocaleString()}
+                  </option>
+                ))}
+            </select>
+          </div>
+          {other &&
+            (previous.isError ? (
+              <p role="alert">Unable to verify the baseline run.</p>
+            ) : previous.data ? (
+              <Comparison current={report} baseline={previous.data} />
+            ) : (
+              <p>Checking baseline…</p>
+            ))}
+        </section>
+      )}
     </section>
+  );
+}
+function usePaymentReport(batch?: string) {
+  return useQuery({
+    queryKey: ['operations', 'registered-report', batch],
+    enabled: !!batch,
+    refetchInterval: 15000,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch('/api/registered-report?batch=' + batch);
+      if (!response.ok) throw Error();
+      const r = RegisteredReport.parse(await response.json());
+      if (r.batch !== batch) throw Error();
+      return r;
+    },
+  });
+}
+
+function breakdown(report: RegisteredReport) {
+  const rows = new Map<string, RegisteredReport['totals']>();
+  for (const row of report.groups) rows.set(row.group + ' · ' + row.plan, row.totals);
+  for (const row of report.unresolved) rows.set('Unresolved · ' + row.reason, row.totals);
+  return rows;
+}
+function Comparison({
+  current,
+  baseline,
+}: {
+  current: RegisteredReport;
+  baseline: RegisteredReport;
+}) {
+  const before = breakdown(baseline),
+    after = breakdown(current);
+  const labels = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const describe = (t?: RegisteredReport['totals']) =>
+    t
+      ? t.claims + ' claims · ' + money(t.net) + ' net · ' + money(t.outstanding) + ' outstanding'
+      : 'No approved claims';
+  const delta = (value: number) =>
+    (value < 0 ? '−' : value > 0 ? '+' : '') + money(Math.abs(value));
+  return (
+    <>
+      <p>
+        Baseline {baseline.batch.slice(0, 8)} → selected {current.batch.slice(0, 8)}. Each run is
+        checked separately against current enrollment. Repeated test claims count once per run. The
+        employer filter and CSV above apply only to the selected run.
+      </p>
+      <div className="op-line">
+        <strong>Change in net {delta(current.ledgerNet - baseline.ledgerNet)}</strong>
+        <span>Outstanding {delta(current.totals.outstanding - baseline.totals.outstanding)}</span>
+        <span>
+          Unresolved claims {baseline.excluded} → {current.excluded}
+        </span>
+      </div>
+      {['All approved claims', ...labels].map((label, i) => (
+        <div className="op-line" key={label}>
+          <strong>{label}</strong>
+          <span>Baseline · {describe(i ? before.get(label) : baseline.totals)}</span>
+          <span>Selected · {describe(i ? after.get(label) : current.totals)}</span>
+        </div>
+      ))}
+    </>
   );
 }
