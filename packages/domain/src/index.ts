@@ -1,1 +1,7 @@
-export type { ClaimFileExchangePort, InboundObject, StoredObject } from './files/ClaimFileExchangePort.js';
+export type {
+  ClaimFileExchangePort,
+  InboundObject,
+  StoredObject,
+} from './files/ClaimFileExchangePort.js';
+export type { ReceiptStorePort, ArchivedReceipt } from './files/ReceiptStorePort.js';
+export { InboundReceiptPoller } from './files/InboundReceiptPoller.js';

@@ -1,0 +1,367 @@
+import { useState } from 'react';
+import { Drawer, Snackbar } from '@mui/material';
+import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { NavLink, useMatch } from 'react-router-dom';
+import { PreviewQueue, ReviewStatus, type Claim, type Command } from '@rez-claims/contracts';
+import { Icon } from './Icon.js';
+
+const statuses = ReviewStatus.options;
+const money = (cents: number) =>
+  '$' +
+  Math.trunc(cents / 100).toLocaleString('en-US') +
+  '.' +
+  String(cents % 100).padStart(2, '0');
+const total = (c: Claim) => money(c.lines.reduce((sum, line) => sum + line.billed, 0));
+const date = (s: string) =>
+  new Date(s + 'T12:00:00').toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+const stamp = (s: string) =>
+  new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+function Badge({ claim }: { claim: Claim }) {
+  return (
+    <span className={'badge tone' + statuses.indexOf(claim.status)}>
+      <i />
+      {claim.status}
+    </span>
+  );
+}
+
+async function load(command?: Command) {
+  const response = await fetch(
+    '/api/preview',
+    command
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Claims-Preview': '1' },
+          body: JSON.stringify(command),
+        }
+      : {},
+  );
+  if (!response.ok)
+    throw new Error(
+      response.status === 409
+        ? 'This claim changed. Check its latest status.'
+        : 'Could not connect to the review service.',
+    );
+  return PreviewQueue.parse(await response.json());
+}
+
+export function Demo() {
+  const client = useQueryClient();
+  const activity = !!useMatch('/demo/activity');
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [reason, setReason] = useState('');
+  const [employer, setEmployer] = useState('');
+  const [page, setPage] = useState(0);
+  const [selected, select] = useState('');
+  const [notice, notify] = useState('');
+  const query = useQuery({ queryKey: ['demo', 'claims'], queryFn: () => load(), retry: 1 });
+  const claims = query.data ?? [];
+  const claim = claims.find((c) => c.id === selected);
+  const mutation = useMutation({
+    mutationFn: (command: Command) => load(command),
+    onSuccess: (data, cmd) => {
+      client.setQueryData(['demo', 'claims'], data);
+      notify(cmd.id + ' · ' + data.find((c) => c.id === cmd.id)!.status);
+    },
+    onError: () => {
+      void query.refetch();
+    },
+  });
+  const open = (id: string) => {
+    mutation.reset();
+    select(id);
+  };
+  const rows = claims.filter(
+    (c) =>
+      (!status || c.status === status) &&
+      (!reason || c.reason === reason) &&
+      (!employer || c.employer === employer) &&
+      [c.id, c.member, c.facility, c.employer]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1));
+  const events = claims
+    .flatMap((c) => c.history.map((event) => ({ ...event, claim: c })))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const reset = () => {
+    setStatus('');
+    setReason('');
+    setEmployer('');
+    setSearch('');
+    setPage(0);
+  };
+  return (
+    <>
+      <main>
+        <div className="eyebrow">
+          WakeMed <span>/</span> Synthetic data
+        </div>
+        <h1>Demo</h1>
+        <nav className="demo-tabs" aria-label="Demo pages">
+          <NavLink end to="/demo">
+            <Icon name="queue" />
+            Review queue
+          </NavLink>
+          <NavLink to="/demo/activity">
+            <Icon name="history" />
+            Activity
+          </NavLink>
+        </nav>
+        {query.isPending ? (
+          <p role="status">Loading claims…</p>
+        ) : query.isError && !query.data ? (
+          <div role="alert">
+            Could not load claims. <button onClick={() => query.refetch()}>Retry</button>
+          </div>
+        ) : activity ? (
+          <section className="panel">
+            <h2>Local reviewer actions</h2>
+            {!events.length && (
+              <p className="empty">Start a review in the queue to see the first action here.</p>
+            )}
+            {events.map((e) => (
+              <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>
+                <Icon name="history" />
+                <strong>{e.id}</strong>
+                {e.action}
+                <small>{stamp(e.at)}</small>
+                <Icon name="next" />
+              </button>
+            ))}
+          </section>
+        ) : (
+          <>
+            <div className="cards">
+              {statuses.map((s, i) => (
+                <button
+                  key={s}
+                  aria-pressed={s === status}
+                  className={'card tone' + i}
+                  onClick={() => {
+                    setStatus(status === s ? '' : s);
+                    setPage(0);
+                  }}
+                >
+                  <span className="tile">
+                    <Icon name={s} />
+                  </span>
+                  <span>
+                    {s}
+                    <b>{claims.filter((c) => c.status === s).length}</b>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <section className="panel">
+              <div className="tools">
+                <h2>
+                  {status || 'All claims'} <em>{rows.length}</em>
+                </h2>
+                <label>
+                  <Icon name="search" />
+                  <input
+                    type="search"
+                    aria-label="Search claims"
+                    placeholder="Claim, member or facility"
+                    value={search}
+                    onChange={(e) => {
+                      setPage(0);
+                      setSearch(e.target.value);
+                    }}
+                  />
+                </label>
+                <select
+                  aria-label="Employer"
+                  value={employer}
+                  onChange={(e) => {
+                    setEmployer(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">All employers</option>
+                  {[...new Set(claims.map((c) => c.employer))].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Review reason"
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">All reasons</option>
+                  {[...new Set(claims.map((c) => c.reason))].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                {(status || reason || employer || search) && (
+                  <button className="link" onClick={reset}>
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        'Claim ID',
+                        'Received',
+                        'Facility',
+                        'Review reason',
+                        'Billed',
+                        'Status',
+                        '',
+                      ].map((s) => (
+                        <th key={s}>{s}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(current * 10, current * 10 + 10).map((c) => (
+                      <tr key={c.id} onClick={() => open(c.id)}>
+                        <td>
+                          <button className="link">{c.id}</button>
+                          <small>{c.member}</small>
+                        </td>
+                        <td>{date(c.received)}</td>
+                        <td>
+                          {c.facility}
+                          <small>{c.type}</small>
+                        </td>
+                        <td>{c.reason}</td>
+                        <td>{total(c)}</td>
+                        <td>
+                          <Badge claim={c} />
+                        </td>
+                        <td>
+                          <Icon name="next" />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!rows.length ? (
+                <div className="empty">
+                  No matching claims.{' '}
+                  <button className="link" onClick={reset}>
+                    Clear filters
+                  </button>
+                </div>
+              ) : (
+                <footer>
+                  {current * 10 + 1}–{Math.min(rows.length, current * 10 + 10)} of {rows.length}{' '}
+                  claims
+                  <button
+                    aria-label="Previous page"
+                    disabled={!current}
+                    onClick={() => setPage(current - 1)}
+                  >
+                    <Icon name="back" />
+                  </button>
+                  <button
+                    aria-label="Next page"
+                    disabled={(current + 1) * 10 >= rows.length}
+                    onClick={() => setPage(current + 1)}
+                  >
+                    <Icon name="next" />
+                  </button>
+                </footer>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+      <Drawer
+        anchor="right"
+        open={!!claim}
+        onClose={() => open('')}
+        PaperProps={{ role: 'dialog', 'aria-label': 'Claim details' }}
+      >
+        {claim && (
+          <article>
+            <div className="row">
+              <Badge claim={claim} />
+              <button aria-label="Close" onClick={() => open('')}>
+                <Icon name="close" />
+              </button>
+            </div>
+            <h1>{claim.id}</h1>
+            <p>
+              WakeMed · {claim.facility} · {claim.type}
+            </p>
+            <aside>
+              <strong>{claim.reason}</strong>
+              <p>{claim.evidence}</p>
+            </aside>
+            <dl>
+              {Object.entries({
+                'Member ID': claim.member,
+                Employer: claim.employer,
+                'Service date': date(claim.serviceDate),
+                Received: date(claim.received),
+              }).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <h3>Service lines</h3>
+            {claim.lines.map((l) => (
+              <div className="row line" key={l.label}>
+                {l.label}
+                <span>{money(l.billed)}</span>
+              </div>
+            ))}
+            <strong className="row line">
+              Total billed<span>{total(claim)}</span>
+            </strong>
+            <h3>Review history</h3>
+            <div className="row line">
+              Sample received<small>{date(claim.received)}</small>
+            </div>
+            {claim.history.map((h) => (
+              <div className="row line" key={h.revision}>
+                {h.action} · Local reviewer<small>{stamp(h.at)}</small>
+              </div>
+            ))}
+            <p className="hint">
+              Actions update this synthetic workspace only. No payments or remittances are sent.
+            </p>
+            {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+            <div className="actions">
+              {claim.actions.map((action) => (
+                <button
+                  disabled={mutation.isPending}
+                  key={action}
+                  onClick={() =>
+                    mutation.mutate({ id: claim.id, revision: claim.history.length, action })
+                  }
+                >
+                  {action}
+                </button>
+              ))}
+            </div>
+          </article>
+        )}
+      </Drawer>
+      <Snackbar
+        open={!!notice}
+        message={notice}
+        autoHideDuration={2500}
+        onClose={() => notify('')}
+      />
+    </>
+  );
+}

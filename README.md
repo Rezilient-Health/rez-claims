@@ -1,20 +1,20 @@
 # rez-claims
 
-**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**Local file intake and Demo · ready for review** · [Intake](http://127.0.0.1:4311/) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Status: A1 preview restored, awaiting review · 0/24 work packages accepted.**
+**Status: Local intake and separate Demo available · 0/24 work packages accepted.**
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2 queue and Platform colors verified | E2 synthetic review preview | Try a review and inspect Activity | E2.1 production integration after E1 |
+| E2 review preview | A2.1 file receipts and B3 local archive | Review the verified intake path and resolve Q1/Q3 | A2.1 remaining schema, then A2.2 |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 ## Planned solution
 
-The claims-processing components below remain planned; A1 supplies only local app shells and transport foundations. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
+Local file intake now archives synthetic files and stores receipts in PostgreSQL. Downstream processing remains planned. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
 
 ```mermaid
 flowchart TB
@@ -83,8 +83,8 @@ Release timing, queue placement details and claim/payment state ordering require
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
-| A | Foundations | A1–A2 | 15 days | A1 awaiting review; A2 not started |
-| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Not started |
+| A | Foundations | A1–A2 | 15 days | A1 awaiting review, A2 receipts in progress |
+| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Local B3 intake in progress |
 | C | Reference data | C1–C2 | 15 days | Not started |
 | D | Pricing and decisions | D1–D5 | 36 days | Not started |
 | E | Manual review | E1–E2 | 10 days | Synthetic preview available |
@@ -110,17 +110,17 @@ scripts/              Future loaders and test-835 tooling
 docs/                 Specification, phases, handoff, decisions and sources
 ```
 
-A1 adds workspace tooling, API/worker shells, a React status screen, Docker/PostgreSQL, CI and a synthetic local-folder adapter. Claims parsing, pricing, review, database schema and payment workflows remain planned.
+File intake shows verified local deliveries and duplicate links from PostgreSQL. Demo contains the synthetic review queue and activity history in separate storage. Claim parsing, pricing and payment workflows remain planned.
 
 ### Open the local preview
 
 With Docker Desktop running, run this command from the repository root and open [WakeMed claims](http://127.0.0.1:4311/) on the same computer.
 
 ```sh
-docker compose --profile app up -d --build --wait web
+docker compose --profile app up -d --build --wait
 ```
 
-The preview and API run in the background. The page opens the synthetic review queue. For live editing, stop the preview with `docker compose --profile app stop web api` before starting the development servers.
+The home page opens File intake. Select **Demo** for **Review queue** and **Activity**. The local worker uses synthetic files only. For live editing, stop the preview with `docker compose --profile app stop web api worker` before starting the development servers.
 
 ### Develop locally
 

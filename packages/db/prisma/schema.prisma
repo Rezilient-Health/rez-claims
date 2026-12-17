@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model inbound_files {
+  receipt_id  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_hash String   @db.Char(64)
+  sha256      String   @db.Char(64)
+  size        BigInt
+  archive_ref String
+  received_at DateTime @default(now()) @db.Timestamptz(3)
+  duplicate_of String? @db.Uuid
+  original    inbound_files? @relation("duplicates", fields: [duplicate_of], references: [receipt_id], onDelete: Restrict)
+  duplicates  inbound_files[] @relation("duplicates")
+
+  @@unique([source_hash, sha256])
+  @@index([received_at, receipt_id])
+}
+
+model audit_events {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor     String
+  action    String
+  entity    String
+  entity_id String   @db.Uuid
+  at        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([entity, entity_id, at])
+}

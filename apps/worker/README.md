@@ -1,7 +1,7 @@
-# apps/worker
+# Local receipt worker
 
-Pipeline execution, PostgreSQL job processing and scheduled reconciliation.
+With a validated local `DATABASE_URL` and the synthetic-only configuration, the worker inspects the local exchange every five seconds. Without a URL it stays idle. Set up the database and exchange using [local development](../../docs/LOCAL_DEVELOPMENT.md).
 
-Status: A1 foundation implemented; claims functionality remains planned. See the [phase plan](../../docs/PHASES.md).
+The worker records a receipt only after the archive adapter confirms the persisted bytes. It retries failed files on a later pass and emits opaque errors. No inbound bytes are deleted or parsed. Stop with SIGINT or SIGTERM to drain the active poll.
 
-See [local development](../../docs/LOCAL_DEVELOPMENT.md) for setup and current limits.
+This implements local receipt intake only. The [phase plan](../../docs/PHASES.md) tracks S3, validation and queue processing.

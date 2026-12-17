@@ -1,2 +1,1 @@
-// Reserved package boundary. Implementation belongs to A2.
-export {};
+export { createReceiptStore } from './ReceiptStore.js';

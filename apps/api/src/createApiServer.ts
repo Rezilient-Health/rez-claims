@@ -1,8 +1,11 @@
 import { createServer } from 'node:http';
-import { createFrameworkStatus, ReviewCommand } from '@rez-claims/contracts';
+import { createFrameworkStatus, IntakeResponse, ReviewCommand } from '@rez-claims/contracts';
 import type { createPreview } from './preview.js';
 
-export function createApiServer(preview?: ReturnType<typeof createPreview>) {
+export function createApiServer(
+  preview?: ReturnType<typeof createPreview>,
+  intake?: { list(): Promise<IntakeResponse['receipts']> },
+) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.setHeader('Cache-Control', 'no-store');
@@ -16,6 +19,14 @@ export function createApiServer(preview?: ReturnType<typeof createPreview>) {
         return send(200, { status: 'ok' });
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
+      if (request.method === 'GET' && request.url === '/api/intake') {
+        if (!intake) return send(503, { error: 'intake_unavailable' });
+        try {
+          return send(200, IntakeResponse.parse({ receipts: await intake.list() }));
+        } catch {
+          return send(503, { error: 'intake_unavailable' });
+        }
+      }
       if (preview && request.url === '/api/preview') {
         if (request.method === 'GET') return send(200, preview.list());
         if (request.method === 'POST') {

@@ -1,8 +1,8 @@
 # Phase plan
 
-**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](REVIEW_PREVIEW.md)
+**Local file intake and Demo · ready for review** · [Intake](http://127.0.0.1:4311/) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-**Implementation: authorized December 16, 2026 — A1 preview restored, awaiting review. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
+**Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
@@ -45,9 +45,9 @@ Acceptance evidence: [A1 build/test/container evidence](A1_FOUNDATIONS_EVIDENCE.
 
 ### A2 — DB foundation, job queue, dead letters, audit, control sequences
 
-Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
-Prerequisites: A1; Q1/Q3 design resolution. Source: §§6, 8, 13–14.
+The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Q1/Q3 remain open for queue and claim state design. Source: §§6, 8, 13–14.
 
 - [ ] **A2.1** — Model core tables and reviewed forward migrations, idempotency keys and status history.
 - [ ] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
@@ -57,7 +57,7 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase B — 837 intake and acknowledgments
 
-Status: `not_started` · Estimate: 25 person-days · Gate: Gate B/C: parse all fixtures, return 999 and 277CA, and hold a versioned, dated fee schedule.
+Status: `in_progress` · Estimate: 25 person-days · Gate: Gate B/C: parse all fixtures, return 999 and 277CA, and hold a versioned, dated fee schedule.
 
 ### B1 — x12 core: tokenizer, envelope, control checks
 
@@ -85,9 +85,9 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### B3 — S3 intake, archive, receipts, stable-file detection
 
-Status: `not_started` · Estimate: 5 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 5 days · Class: Y · Owner: unassigned
 
-Prerequisites: A2; decision 9; infrastructure resources. Source: §§3, 8, 13.
+Local B3.1–B3.3 coverage includes stable-file polling, archive verification, retry and duplicate receipts. S3 integration still needs decision 9 and infrastructure resources. Source: §§3, 8, 13.
 
 - [ ] **B3.1** — Implement all-object polling, stable-file checks and durable receipts with read-only inbound access.
 - [ ] **B3.2** — Copy original bytes to immutable archive and verify SHA-256 before parsing.
