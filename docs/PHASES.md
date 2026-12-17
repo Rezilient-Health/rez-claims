@@ -1,6 +1,6 @@
 # Phase plan
 
-**F1.2 arithmetic verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B1.3 structural verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -69,15 +69,15 @@ Status: `in_progress` · Estimate: 25 person-days · Gate: Gate B/C: parse all f
 
 ### B1 — x12 core: tokenizer, envelope, control checks
 
-Status: `not_started` · Estimate: 4 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: A1; licensed guides and synthetic samples. Source: §7.
 
-- [ ] **B1.1** — Derive separators from fixed-width ISA and tokenize without hardcoded delimiters.
+- [x] **B1.1** — Derive separators from fixed-width ISA and tokenize without hardcoded delimiters.
 - [ ] **B1.2** — Validate envelopes, counts, control pairs and supported versions from licensed guides.
-- [ ] **B1.3** — Verify valid, malformed, alternate-delimiter and reused-control scenarios.
+- [x] **B1.3** — Verify valid, malformed, alternate-delimiter and reused-control scenarios.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Structural tests passed against abstract fixtures. Version allowlist has no default. B1.2 guide verification pending.
 
 ### B2 — 837P/I parsers and canonical mapping
 

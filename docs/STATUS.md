@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F1.2 arithmetic verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B1.3 structural verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.3 delivery journal |
-| Current item | F1.2 arithmetic verification |
+| Previous item | B1.1 ISA tokenizer |
+| Current item | B1.3 structural verification |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/f1-balance-invariants` / `e6d3691` |
-| Scope / paths | packages/domain. Synthetic arithmetic invariants only. |
-| Next concrete step | Human balance review and licensed guide fixtures remain required |
-| Next item in phase | F1.3 golden cases pending. Independent B1.1 tokenizer next. |
-| Next queued package | F1.3 golden cases pending. Independent B1.1 tokenizer next. |
+| Branch / base | `feat/b1-envelope-checks` / `e8fe585` |
+| Scope / paths | packages/x12 pure structural checks only. No licensed content, version activation or response codes. |
+| Next concrete step | Confirm B1.2 versions with licensed guides |
+| Next item in phase | B2.1 canonical contracts |
+| Next queued package | B2.1 canonical contracts |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated F1.2 evidence below. |
+| Verification | See the dated B1.3 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -138,3 +138,7 @@ Codex added a synthetic-only journal and transport probe in packages/db and pack
 ### December 16, 2026 — F1.2 arithmetic verification — awaiting_review
 
 Codex added assertBalanced and Demo API approval/remittance checks in packages/domain and apps/api on feat/f1-balance-invariants from e6d3691 per §7. npm test -w @rez-claims/domain -w @rez-claims/api passed 11 tests including 1,000 seeded multi-line multi-claim runs and one-cent perturbations. No provider-level adjustments, release authorization or guide-backed 835 generation. Human sign-off pending. Continue B1 structural work.
+
+### December 16, 2026 — B1.3 structural verification — awaiting_review
+
+Codex implemented pure tokenization and envelope checks in packages/x12 on feat/b1-envelope-checks from e8fe585 per §7. Three tests passed via npm test -w @rez-claims/x12 including alternate separators, control and count failures, ordering and replay classification. See package README for the separator reference. Abstract fixture profile only. No live acceptance, licensed mappings or partner transactions. B1.2 requires guides. Continue B2.1.
