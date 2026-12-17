@@ -24,6 +24,13 @@ export const exchangeScenarios = [
 export type Scenario = (typeof scenarios)[number];
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('retry_exchange'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    documentId: z.uuid(),
+    failedAt: z.iso.datetime(),
+  }),
+  z.strictObject({
     action: z.literal('settle'),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -145,6 +152,7 @@ export const LocalRuns = z.array(
             response: z.string().nullable(),
             requested: z.string().nullable(),
             responseFailed: z.boolean(),
+            failedAt: z.iso.datetime().nullable(),
             sentAt: z.string().nullable(),
             sent: z.boolean(),
             failed: z.boolean(),

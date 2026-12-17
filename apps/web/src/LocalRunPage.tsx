@@ -13,7 +13,7 @@ import { Icon } from './Icon.js';
 import './localRun.css';
 
 type Row = LocalRuns[number]['claims'][number];
-type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge'>;
+type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge' | 'retry_exchange'>;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
@@ -360,7 +360,8 @@ export function LocalRunPage() {
           </p>
           {(!batch.exchangeTick || Date.now() - Date.parse(batch.exchangeTick) > 90000) && (
             <aside>
-              Worker heartbeat overdue. Check the test session before resuming this run.
+              Demo worker offline or waiting. Resume this run to process new transfers.
+              <code>npm run s3:worker -- --resume {batch.id}</code>
             </aside>
           )}
           <details>
@@ -731,6 +732,23 @@ export function LocalRunPage() {
                           </small>
                         </details>
                       )}
+                      {batch.s3Demo && d.failedAt && (
+                        <button
+                          className="link"
+                          disabled={mutation.isPending || query.isError}
+                          onClick={() =>
+                            mutation.mutate({
+                              action: 'retry_exchange',
+                              id: c.id,
+                              version: c.version,
+                              documentId: d.id,
+                              failedAt: d.failedAt!,
+                            })
+                          }
+                        >
+                          {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
+                        </button>
+                      )}
                       {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
                     </div>
                     <span>
@@ -739,7 +757,9 @@ export function LocalRunPage() {
                           ? 'Pickup verified'
                           : 'Published'
                         : d.failed
-                          ? 'Publication failed · retry pending'
+                          ? batch.s3Demo
+                            ? 'Pickup failed · check worker'
+                            : 'Publication failed · retry pending'
                           : 'Awaiting worker'}
                     </span>
                   </div>

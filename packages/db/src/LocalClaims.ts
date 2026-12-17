@@ -79,7 +79,11 @@ export function createLocalClaims(url: string, exchangeId?: string) {
     async requested() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
       return db.local_documents.findMany({
-        where: { requested_response: { not: null }, claim: { batch_id: exchangeId } },
+        where: {
+          response_failed_at: null,
+          requested_response: { not: null },
+          claim: { batch_id: exchangeId },
+        },
         include: { claim: { select: { version: true } } },
       });
     },
@@ -224,6 +228,7 @@ export function createLocalClaims(url: string, exchangeId?: string) {
               sentAt: d.sent_at?.toISOString() ?? null,
               requested: d.requested_response,
               responseFailed: !!d.response_failed_at,
+              failedAt: (d.response_failed_at ?? d.failed_at)?.toISOString() ?? null,
               response: d.response_kind ? d.response_kind + '_' + d.response_result : null,
               failed: !!d.failed_at,
             })),
@@ -395,6 +400,7 @@ export function createLocalClaims(url: string, exchangeId?: string) {
       db.local_documents.findMany({
         where: {
           sent_at: null,
+          ...(exchangeId ? { failed_at: null } : {}),
           claim: { batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) } },
         },
         orderBy: { kind: 'desc' },
@@ -498,6 +504,29 @@ export function createLocalClaims(url: string, exchangeId?: string) {
           events: await tx.local_events.findMany({ where: { claim_id: id } }),
           documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
         };
+        if (command.action === 'retry_exchange') {
+          if (!c.batch.s3_demo || !c.batch.ready || command.version !== c.version)
+            throw Error('STALE');
+          const failure = new Date(command.failedAt);
+          const result = await tx.local_documents.updateMany({
+            where: {
+              id: command.documentId,
+              claim_id: id,
+              OR: [{ failed_at: failure }, { response_failed_at: failure }],
+            },
+            data: { failed_at: null, response_failed_at: null },
+          });
+          if (!result.count) throw Error('NOT_FAILED');
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_document',
+              entity_id: command.documentId,
+              actor: 'local operator',
+              action: 'EXCHANGE_RETRY_REQUESTED',
+            },
+          });
+          return;
+        }
         if (command.action === 'settle') {
           const prior = await tx.local_events.findUnique({
             where: { bank_reference: command.bankReference },

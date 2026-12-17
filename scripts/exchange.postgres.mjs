@@ -100,11 +100,34 @@ test('isolated exchange holds on corruption, resumes with pinned versions and pu
   } finally {
     await beforePickup.close();
   }
+  const retry = async () => {
+    const c = await claim();
+    const d = c.documents.find((d) => d.failedAt);
+    const command = {
+      action: 'retry_exchange',
+      id: c.id,
+      version: c.version,
+      documentId: d.id,
+      failedAt: d.failedAt,
+    };
+    await assert.rejects(store.command({ ...command, documentId: randomUUID() }), /NOT_FAILED/);
+    await store.command(command);
+    await assert.rejects(store.command(command), /NOT_FAILED/);
+  };
   client.fault = 'collision';
   await worker.tick();
   assert.equal((await claim()).remit, 'READY');
   assert.ok((await claim()).documents.find((d) => d.kind === '835').failed);
   client.fault = undefined;
+  await worker.tick();
+  assert.equal((await claim()).remit, 'READY');
+  await retry();
+  client.fault = 'pickup';
+  await worker.tick();
+  assert.equal(client.keys.size, 25);
+  assert.equal((await claim()).remit, 'READY');
+  client.fault = undefined;
+  await retry();
   await worker.tick();
   await worker.tick();
   assert.equal(client.keys.size, 25);
@@ -138,6 +161,7 @@ test('isolated exchange holds on corruption, resumes with pinned versions and pu
   await worker.tick();
   assert.equal((await claim()).remit, 'SENT');
   assert.ok((await claim()).documents.some((d) => d.responseFailed));
+  await retry();
   await worker.close();
   worker = service();
   client.fault = undefined;
@@ -147,4 +171,30 @@ test('isolated exchange holds on corruption, resumes with pinned versions and pu
   assert.equal(client.keys.size, 29);
   await move('reconcile');
   assert.equal((await claim()).payment, 'RECONCILED');
+
+  for (const [scenario, response] of [
+    ['facility', 'TA1_REJECTED'],
+    ['possible-duplicate', '999_REJECTED'],
+  ]) {
+    const act = async (action, extra = {}) => {
+      const row = (await current()).claims.find((c) => c.scenario === scenario);
+      await store.command({ id: row.id, version: row.version, action, ...extra });
+    };
+    if (scenario === 'possible-duplicate') await act('resolve');
+    for (const a of ['approve', 'reserve', 'initiate']) await act(a);
+    await act('settle', {
+      bankReference: randomUUID(),
+      confirmedCents: scenario === 'facility' ? 40000 : 12500,
+    });
+    await worker.tick();
+    const before = (await current()).claims.find((c) => c.scenario === scenario);
+    await act('acknowledge', {
+      response,
+      documentId: before.documents.find((d) => d.kind === '835').id,
+    });
+    await worker.tick();
+    const after = (await current()).claims.find((c) => c.scenario === scenario);
+    assert.equal(after.remit, 'REJECTED');
+    await assert.rejects(act('reconcile'));
+  }
 });

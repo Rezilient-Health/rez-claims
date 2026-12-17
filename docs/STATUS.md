@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.2 S3 reply verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.3 safe recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed an isolated transport test. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.2 connected archive |
-| Current item | F2.2 S3 reply verification |
+| Previous item | F2.2 reply verification |
+| Current item | F2.3 safe recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/demo-gateway-responses` / `86b160e` |
-| Scope / paths | Synthetic S3 demo 999 and TA1 only. No partner traffic. |
-| Next concrete step | Exercise rejection and interrupted pickup |
-| Next item in phase | F2.3 failure recovery |
-| Next queued package | F2.3 failure recovery |
+| Branch / base | `feat/demo-exchange-recovery` / `a8be613` |
+| Scope / paths | Storage conflicts, isolation and negative responses on synthetic exchange |
+| Next concrete step | Confirm partner response identifiers and retry policy |
+| Next item in phase | H1.2 expanded synthetic exchange tests |
+| Next queued package | H1.2 expanded synthetic exchange tests |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated F2.2 evidence below. |
+| Verification | See the dated F2.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -257,3 +257,7 @@ Codex separated S3 and local batches. Generated structural 837 inputs go through
 ### December 16, 2026 — F2.2 S3 reply verification — awaiting_review
 
 Codex verified new batch 3fd8fb63-895b-4d92-b70e-84000237adcf. Chromium processed synthetic professional and facility claims for $125 and $400, with a funding wait and corrected bank mismatch. Both reconciled after verified responses. 34 verified objects. A browser locator initially timed out before any action, then the confirmed batch passed including mobile and unchanged Demo. Workspace check, six DB tests and three flows passed. No real remittance or transfer.
+
+### December 16, 2026 — F2.3 safe recovery — awaiting_review
+
+Codex added explicit audited retries on failed pickup or response. The injected PostgreSQL exchange test verified interrupted pickup reused the recorded version, rejected stale retry requests, and kept both negative 999 and TA1 responses unreconciled. Worker build and web typecheck passed.

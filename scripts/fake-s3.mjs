@@ -35,6 +35,7 @@ export function fake(fault) {
       assert.equal(input.IfMatch, 'tag');
       const data = Buffer.from(keys.get(Key));
       reads.push(Key);
+      if (this.fault === 'pickup' && Key.includes('exchange/outbound/')) throw Error('INTERRUPTED');
       if (this.fault === 'archive' && Key.includes('archive/raw/')) data[0] ^= 1;
       return {
         ContentLength: data.length,
