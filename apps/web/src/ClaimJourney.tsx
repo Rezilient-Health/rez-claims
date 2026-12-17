@@ -16,11 +16,17 @@ export function journey(c: Claim, b: Batch) {
     issues.includes('ROSTER_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const finished =
-    !c.acknowledgmentIssue && !issues.length && !blocked && c.payment === 'RECONCILED' && !returned;
+    !c.responseIssue &&
+    !c.acknowledgmentIssue &&
+    !issues.length &&
+    !blocked &&
+    c.payment === 'RECONCILED' &&
+    !returned;
   const reserved = settled || ['INITIATED', 'RESERVED'].includes(c.payment);
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
   const paused =
+    c.responseIssue ||
     c.acknowledgmentIssue ||
     issues.length > 0 ||
     blocked ||
@@ -44,7 +50,7 @@ export function journey(c: Claim, b: Batch) {
     ['Initiate payout', settled || c.payment === 'INITIATED'],
     ...(b.trigger === 'SETTLEMENT' ? [settle] : []),
     ['Send 835', sent],
-    ['Match response', c.remit === 'ACKNOWLEDGED'],
+    ['Match response', !c.responseIssue && c.remit === 'ACKNOWLEDGED'],
     ...(b.trigger === 'SETTLEMENT' ? [] : [settle]),
     ['Reconcile', finished],
   ];
@@ -55,6 +61,11 @@ export function journey(c: Claim, b: Batch) {
       const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;
       return [title, [step, ...issues.map((reason) => notes[reason]?.[2])].join(' ')];
     }
+    if (c.responseIssue)
+      return [
+        'Check 835 response',
+        'Ask Operations to compare the original 835 with the delivery journal and gateway reply. Reconciliation is paused.',
+      ];
     if (issues.length)
       return [
         issues.length > 1 ? 'Reference data needs verification' : label(issues[0]!),

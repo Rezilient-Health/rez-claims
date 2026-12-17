@@ -13,7 +13,7 @@ export async function verifyAcknowledgments(
   exchangeId?: string,
   pending?: Response,
 ) {
-  const row = await tx.local_claims.findFirst({
+  const claim = await tx.local_claims.findFirst({
     where: {
       id: claimId,
       batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) },
@@ -24,21 +24,20 @@ export async function verifyAcknowledgments(
       job_id: true,
       claim_state: true,
       reasons: true,
-      events: { where: { revision: 0 }, select: { action: true, actor: true } },
-      documents: {
-        where: { kind: { not: '835' } },
-        select: {
-          id: true,
-          kind: true,
-          payload: true,
-          sent_at: true,
-          failed_at: true,
-          sha256: true,
-        },
-      },
     },
   });
-  if (!row) throw Error('INVALID_ACKNOWLEDGMENT');
+  if (!claim) throw Error('INVALID_ACKNOWLEDGMENT');
+  const row = {
+    ...claim,
+    events: await tx.local_events.findMany({
+      where: { claim_id: claimId, revision: 0 },
+      select: { action: true, actor: true },
+    }),
+    documents: await tx.local_documents.findMany({
+      where: { claim_id: claimId, kind: { not: '835' } },
+      select: { id: true, kind: true, payload: true, sent_at: true, failed_at: true, sha256: true },
+    }),
+  };
   const source = row.canonical ? parseCanonicalClaim(row.canonical).source : null;
   if (intakeProblems(row, source, pending).length) throw Error('INVALID_ACKNOWLEDGMENT');
   if (pending) return;

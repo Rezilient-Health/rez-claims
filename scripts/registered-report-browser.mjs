@@ -10,7 +10,7 @@ import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
 await sandbox((lab) =>
-  stage(lab, 2, async ({ store, ids: [batch, baseline], rows }) => {
+  stage(lab, 2, async ({ store, worker, ids: [batch, baseline], rows }) => {
     const [run] = await store.list(undefined, batch);
     const sample = (name) => run.claims.find((c) => c.scenario === name);
     const period = { start: '2026-01-01', end: '2026-12-31' };
@@ -533,12 +533,38 @@ await sandbox((lab) =>
       await comparison.getByLabel('Comparison run').selectOption(batch);
       assert.equal((await checkedAgain).status(), 200);
       await comparison.getByText('Change in net −$125.00').waitFor();
+      await worker.tick();
+      const latest = async () =>
+        (await store.list(undefined, batch))[0].claims.find((c) => c.id === id);
+      const remittance = (await latest()).documents.find((d) => d.kind === '835');
+      await page.goto('http://127.0.0.1:4311/runs?batch=' + batch + '&claim=' + id);
+      const replyPanel = page.getByRole('region', { name: '835 response' });
+      await replyPanel.getByText(/Awaiting gateway reply/).waitFor();
+      await page.getByRole('button', { name: 'Simulate matching 999' }).click();
+      await replyPanel.getByText(/999 accepted/).waitFor();
+      const changeActor = (actor) =>
+        lab.db.query(
+          "UPDATE local_events SET actor=$1 WHERE claim_id=$2 AND action='999_ACCEPTED'",
+          [actor, id],
+        );
+      await changeActor('unexpected');
+      await page.reload();
+      await replyPanel.getByText(/Verification required/).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Reconcile payment' }).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await changeActor('synthetic gateway');
+      await page.reload();
+      await page.getByRole('button', { name: 'Reconcile payment' }).waitFor();
+      assert.equal(
+        (await latest()).documents.find((d) => d.id === remittance.id).response,
+        '999_ACCEPTED',
+      );
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.close();
       await store.operate({
         action: 'return_payment',
         id,
-        version: version + 4,
+        version: (await latest()).version,
         reference: randomUUID(),
       });
       assert.match(await (await fetch(a)).text(), /12500,12500,0,12500\r\n$/);

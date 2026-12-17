@@ -1,3 +1,4 @@
+import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
@@ -78,7 +79,7 @@ function options(c: Row, funded: boolean): [Step, string][] {
   const steps: [Step, string][] = [];
 
   if (c.payment === 'INITIATED') steps.push(['settle', 'Simulate settlement']);
-  if (c.payment === 'SETTLED' && c.remit === 'ACKNOWLEDGED')
+  if (!c.responseIssue && c.payment === 'SETTLED' && c.remit === 'ACKNOWLEDGED')
     steps.push(['reconcile', 'Reconcile payment']);
   return steps;
 }
@@ -719,6 +720,7 @@ export function LocalRunPage() {
                   <strong>{journey(c, batch).finished ? 'Complete' : 'What happens next'}</strong>
                   <p>{journey(c, batch).next}</p>
                   <AcknowledgmentWarnings claim={c} />
+                  <RemittanceReply claim={c} />
                   <Escalation
                     canResolve={ownsEscalation(role, c.owner)}
                     claim={c}
@@ -805,6 +807,7 @@ export function LocalRunPage() {
                     )}
                     {!c.acknowledgmentIssue &&
                       !c.referenceIssues?.length &&
+                      !c.responseIssue &&
                       allowed(role, 'acknowledge') &&
                       c.remit === 'SENT' &&
                       c.documents
@@ -874,6 +877,8 @@ export function LocalRunPage() {
                   {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
                     <strong>Bank returned this payment. Finance review required.</strong>
                   ) : (
+                    !c.responseIssue &&
+                    !c.acknowledgmentIssue &&
                     c.payment === 'RECONCILED' && (
                       <strong>Settlement and remittance matched.</strong>
                     )
@@ -1168,7 +1173,6 @@ export function LocalRunPage() {
                               {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
                             </button>
                           )}
-                          {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
                         </div>
                         <span>
                           {d.sent

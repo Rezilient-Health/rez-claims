@@ -224,6 +224,18 @@ for (const extended of [false, true])
         await assert.rejects(move('reconcile'));
         await move('settle', { confirmedCents: 12500, bankReference: randomUUID() });
       }
+      const key = 'rez-claims-demo/processing/' + id + '/response-' + doc.id + '.json';
+      const priorObject = (
+        await db.query('SELECT verified_at FROM demo_objects WHERE object_key=$1', [key])
+      ).rows[0];
+      const setVerified = (at) =>
+        db.query('UPDATE demo_objects SET verified_at=$1 WHERE object_key=$2', [at, key]);
+      assert.ok(priorObject.verified_at);
+      await setVerified(null);
+      assert.equal((await claim()).responseIssue, true);
+      await assert.rejects(move('reconcile'), /RESPONSE_EVIDENCE_MISMATCH/);
+      await setVerified(priorObject.verified_at);
+      assert.equal((await claim()).responseIssue, undefined);
       await move('reconcile');
       assert.equal((await claim()).payment, 'RECONCILED');
       const clean = await current();

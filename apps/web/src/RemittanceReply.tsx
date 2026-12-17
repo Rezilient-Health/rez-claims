@@ -1,0 +1,48 @@
+import type { LocalRuns } from '@rez-claims/contracts';
+type Claim = LocalRuns[number]['claims'][number];
+export function RemittanceReply({ claim }: { claim: Claim }) {
+  const file = claim.documents.find((d) => d.kind === '835');
+  if (!file && !claim.responseIssue) return null;
+  const state = claim.responseIssue
+    ? 'Verification required'
+    : file?.responseFailed
+      ? 'Reply verification failed'
+      : file?.failed
+        ? 'Delivery failed'
+        : !file?.sent
+          ? 'Awaiting publication'
+          : file.response === '999_ACCEPTED'
+            ? '999 accepted'
+            : file.response === '999_REJECTED'
+              ? '999 rejected'
+              : file.response === 'TA1_REJECTED'
+                ? 'TA1 rejected'
+                : file.requested
+                  ? 'Verifying reply'
+                  : 'Awaiting gateway reply';
+  const warning =
+    claim.responseIssue || file?.responseFailed || file?.failed || claim.remit === 'REJECTED';
+  const message = claim.responseIssue
+    ? 'The file, delivery or response history is inconsistent. Preserve the original records.'
+    : file?.responseFailed
+      ? 'Check the archived reply before retrying verification.'
+      : file?.failed
+        ? 'Check the delivery journal before retrying this file.'
+        : claim.remit === 'REJECTED'
+          ? 'Review the rejected response with Operations. Do not initiate another payout.'
+          : claim.remit === 'ACKNOWLEDGED'
+            ? 'The gateway accepted the 835. Bank settlement is tracked separately.'
+            : file?.sent
+              ? 'Match the reply to this remittance before reconciling.'
+              : 'No reply is expected until the 835 is published.';
+  return (
+    <section className={'remit-reply' + (warning ? ' attention' : '')} aria-label="835 response">
+      <strong>835 response · {state}</strong>
+      <p>{message}</p>
+      {file?.sentAt && <small>Sent {new Date(file.sentAt).toLocaleString()}</small>}
+      {file?.respondedAt && (
+        <small>Reply recorded {new Date(file.respondedAt).toLocaleString()}</small>
+      )}
+    </section>
+  );
+}

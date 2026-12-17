@@ -250,3 +250,11 @@ If a warning identifies an affected response, use the following checks before re
 | Delivery history mismatch | Confirm one worker publication, the right exchange and the recorded delivery state. |
 
 Intake responses are synthetic. Partner X12 validation and acceptance remain open.
+
+### Matching a gateway reply to an 835
+
+**835 response** shows the recorded delivery and reply times. This reply is separate from the 999 sent during intake. A matching 999 records gateway acceptance of the remittance. Bank settlement still requires its own evidence. A rejected 999 or TA1 goes to Operations for investigation. Do not reissue payment in response to a file rejection.
+
+**Verification required** pauses response matching and reconciliation. Compare the remittance document, receipt, payment trace, publication record, order of events and gateway reply. A reply timestamp before the recorded publication is inconsistent. In the S3 simulation, verify the original request and the recorded size, digest and verification state of each inbound, processing and archive copy. These checks use local evidence and do not contact the bucket.
+
+Once the evidence is restored, refresh the claim. Confirm bank settlement separately and reconcile only when both records agree. Test both publication timings with `npm run test:remittance`. Use the isolated exchange integration suite for missing archive evidence.

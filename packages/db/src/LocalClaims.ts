@@ -1,3 +1,4 @@
+import { expectedReply, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
   savedReference,
@@ -322,6 +323,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       if (!d || d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
         throw new Error('UNMATCHED_RESPONSE');
       verifyRemittance(d, c, true);
+      if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       await verifyGroup(tx, batch_id, id);
       if (d.response_kind) {
         if (d.response_kind + '_' + d.response_result === command.response) return;
@@ -334,26 +336,15 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       if (exchangeId) {
         if (!c.batch.s3_demo || batch_id !== exchangeId || !d.requested_response)
           throw Error('WRONG_EXCHANGE');
-        const expected = JSON.stringify({
-          synthetic: true,
-          batch: exchangeId,
-          documentId: d.id,
-          sha256: d.sha256,
-          response: command.response,
-        });
-        const sha256 = createHash('sha256').update(expected).digest('hex');
-        const keys = [
-          'exchange/inbound/' + exchangeId + '/response-' + d.id + '.json',
-          'archive/raw/' + sha256 + '.bin',
-          'processing/' + exchangeId + '/response-' + d.id + '.json',
-        ];
+        const { sha256, keys, size } = expectedReply(exchangeId, d.id, d.sha256!, command.response);
         if (
           (await tx.demo_objects.count({
             where: {
               batch_id,
               sha256,
               verified_at: { not: null },
-              object_key: { in: keys.map((k) => 'rez-claims-demo/' + k) },
+              size,
+              object_key: { in: keys },
             },
           })) !== 3
         )
@@ -599,6 +590,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       )
         throw new Error('MISMATCH');
       verifyRemittance(doc, c, true);
+      if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       actor = 'simulated finance';
       payment = 'RECONCILED';
     } else throw new Error('INVALID_TRANSITION');
@@ -1555,6 +1547,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx,
             runs.map((r) => r.reference_version),
           );
+          const replyIssues = await responseIssues(tx, { batches: batch_id.in });
           const ackIssues = await acknowledgmentIssues(
             tx,
             runs.map((r) => r.id),
@@ -1566,6 +1559,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               .map((c) => ({
                 ...c,
                 ...issues(run.reference_version, c.review),
+                responseIssue: replyIssues.has(c.id),
                 acknowledgmentIssue: ackIssues.has(c.id),
                 acknowledgmentProblems: ackIssues.get(c.id),
                 updates: updates.filter((u) => u.claim_id === c.id),
@@ -1662,6 +1656,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             claim: c.claim_state,
             payment: c.payment_state,
             remit: c.remit_state,
+            ...(c.responseIssue ? { responseIssue: true } : {}),
             ...(c.acknowledgmentIssue
               ? { acknowledgmentIssue: true, acknowledgmentProblems: c.acknowledgmentProblems }
               : {}),
@@ -1676,9 +1671,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             documents: c.documents.map((d) => ({
               ...d,
               acknowledgment: c.acknowledgmentIssue || d.kind === '835' ? null : d.payload,
-              summary: !c.acknowledgmentIssue && d.kind === '835' ? d.payload : null,
+              summary:
+                !c.responseIssue && !c.acknowledgmentIssue && d.kind === '835' ? d.payload : null,
               sent: !!d.sent_at,
               sentAt: d.sent_at?.toISOString() ?? null,
+              respondedAt: d.responded_at?.toISOString() ?? null,
               requested: d.requested_response,
               responseFailed: !!d.response_failed_at,
               failedAt: (d.response_failed_at ?? d.failed_at)?.toISOString() ?? null,

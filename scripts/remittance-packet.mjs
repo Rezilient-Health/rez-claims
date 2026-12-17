@@ -128,13 +128,46 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
           [code, '1', billed, adjusted, paid],
         );
         if (trigger === 'INITIATION') await settle();
-        await move('acknowledge', { documentId: doc.id, response: '999_ACCEPTED' });
+        const reply = { documentId: doc.id, response: '999_ACCEPTED' };
+        const setPublication = (actor) =>
+          db.query(
+            "UPDATE audit_events SET actor=$1 WHERE entity='local_document' AND entity_id=$2 AND action='LOCAL_PUBLICATION'",
+            [actor, doc.id],
+          );
+        assert.equal((await setPublication('unexpected')).rowCount, 1);
+        assert.equal((await get()).responseIssue, true);
+        await assert.rejects(move('acknowledge', reply), /RESPONSE_EVIDENCE_MISMATCH/);
+        await setPublication('worker');
+        await move('acknowledge', reply);
+        const recorded = await get();
+        const responded = (await remits())[0].respondedAt;
+        assert.ok(responded);
+        const setActor = (actor) =>
+          db.query("UPDATE local_events SET actor=$1 WHERE claim_id=$2 AND action='999_ACCEPTED'", [
+            actor,
+            initial.id,
+          ]);
+        const setTime = (at) =>
+          db.query('UPDATE local_documents SET responded_at=$1 WHERE id=$2', [at, doc.id]);
+        for (const [change, wrong, correct] of [
+          [setActor, 'unexpected', 'synthetic gateway'],
+          [setTime, '2000-01-01T00:00:00Z', responded],
+          [setPublication, 'unexpected', 'worker'],
+        ]) {
+          assert.equal((await change(wrong)).rowCount, 1);
+          assert.equal((await get()).responseIssue, true);
+          await assert.rejects(move('acknowledge', reply), /RESPONSE_EVIDENCE_MISMATCH/);
+          await assert.rejects(move('reconcile'), /RESPONSE_EVIDENCE_MISMATCH/);
+          await change(correct);
+          assert.deepEqual(await get(), recorded);
+        }
         await replace(altered);
         await assert.rejects(move('reconcile'), /INVALID_REMITTANCE/);
         await replace(pending.payload);
         await move('reconcile');
         const done = await get();
         assert.equal(done.payment, 'RECONCILED');
+        assert.equal(done.responseIssue, undefined);
         assert.equal(done.remit, 'ACKNOWLEDGED');
         assert.equal((await remits())[0].response, '999_ACCEPTED');
         const settlement = done.events.find((e) => e.action === 'SETTLE');

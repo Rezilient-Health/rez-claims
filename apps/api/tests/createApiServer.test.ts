@@ -103,6 +103,9 @@ test('only known integrity failures expose a safe reason on local and group comm
       SCHEDULE_CHANGED: 'schedule',
       ROSTER_CHANGED: 'roster',
       REFERENCE_CHANGED: 'reference',
+      RESPONSE_EVIDENCE_MISMATCH: 'remittance',
+      INVALID_REMITTANCE: 'remittance',
+      INVALID_REMITTANCE_LINE: 'remittance',
       INVALID_ACKNOWLEDGMENT: 'acknowledgment',
       REPRICE_REQUIRED: 'reprice',
     })) {

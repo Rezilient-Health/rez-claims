@@ -1,0 +1,172 @@
+import { createHash } from 'node:crypto';
+import type { Prisma } from './generated/prisma/client.js';
+import { verifyRemittance } from './remittanceEvidence.js';
+
+const replies = ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'];
+const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+
+// The existing synthetic exchange writes three verified copies of a reply.
+// Verify those same objects at response recording and again at reconciliation.
+export function expectedReply(
+  batch: string,
+  documentId: string,
+  fileHash: string,
+  response: string,
+) {
+  const content = JSON.stringify({
+    synthetic: true,
+    batch,
+    documentId,
+    sha256: fileHash,
+    response,
+  });
+  const sha256 = digest(content);
+  const keys = [
+    'exchange/inbound/' + batch + '/response-' + documentId + '.json',
+    'archive/raw/' + sha256 + '.bin',
+    'processing/' + batch + '/response-' + documentId + '.json',
+  ].map((k) => 'rez-claims-demo/' + k);
+  return { sha256, keys, size: Buffer.byteLength(content) };
+}
+
+export async function responseIssues(
+  tx: Prisma.TransactionClient,
+  scope: { batches: string[] } | { claim: string },
+) {
+  const issues = new Set<string>();
+  const claims = await tx.local_claims.findMany({
+    where: {
+      ...('claim' in scope ? { id: scope.claim } : { batch_id: { in: scope.batches } }),
+      OR: [
+        { remit_state: { not: 'NONE' } },
+        { documents: { some: { kind: '835' } } },
+        { events: { some: { action: 'REMITTANCE_SENT' } } },
+      ],
+    },
+    include: { batch: { select: { s3_demo: true, trigger_at: true } } },
+  });
+  if (!claims.length) return issues;
+  const claim_id = { in: claims.map((c) => c.id) };
+  const events = await tx.local_events.findMany({ where: { claim_id } });
+  const documents = await tx.local_documents.findMany({ where: { claim_id, kind: '835' } });
+  const rows = claims.map((c) => ({
+    ...c,
+    events: events.filter((e) => e.claim_id === c.id),
+    documents: documents.filter((d) => d.claim_id === c.id),
+  }));
+  const ids = rows.flatMap((c) => c.documents.map((d) => d.id));
+  const records = await tx.audit_events.findMany({
+    where: {
+      entity: 'local_document',
+      entity_id: { in: ids },
+      action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
+    },
+    select: { entity_id: true, action: true, actor: true },
+  });
+  const batches = [...new Set(rows.filter((c) => c.batch.s3_demo).map((c) => c.batch_id))];
+  const objects = batches.length
+    ? await tx.demo_objects.findMany({
+        where: { batch_id: { in: batches }, verified_at: { not: null } },
+        select: { batch_id: true, object_key: true, sha256: true, size: true },
+      })
+    : [];
+  for (const c of rows) {
+    const d = c.documents[0];
+    const s3 = c.batch.s3_demo;
+    const publication = c.events.find((e) => e.action === 'REMITTANCE_SENT');
+    const requests = c.events.filter(
+      (e) => e.action.startsWith('REQUEST_') && replies.includes(e.action.slice(8)),
+    );
+    const responses = c.events.filter((e) => replies.includes(e.action));
+    const valid = () => {
+      if (!d || c.documents.length !== 1) return false;
+      const audits = records.filter((a) => a.entity_id === d.id);
+      if (!d.sent_at)
+        return (
+          c.remit_state === 'READY' &&
+          !publication &&
+          !audits.length &&
+          !responses.length &&
+          !requests.length &&
+          !d.requested_response &&
+          !d.responded_at
+        );
+      if (
+        !d.sha256 ||
+        d.failed_at ||
+        !publication ||
+        publication.actor !== 'worker' ||
+        audits.length !== 1 ||
+        audits[0]?.actor !== 'worker' ||
+        audits[0].action !== (s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION')
+      )
+        return false;
+      try {
+        verifyRemittance(d, c, true);
+      } catch {
+        return false;
+      }
+      const response = d.response_kind ? d.response_kind + '_' + d.response_result : null;
+      const requested = s3 ? (response ?? d.requested_response) : null;
+      if (d.requested_response && !s3) return false;
+      if (requested) {
+        const request = requests[0];
+        if (
+          requests.length !== 1 ||
+          !request ||
+          request.actor !== 'simulated gateway' ||
+          request.action !== 'REQUEST_' + requested ||
+          request.revision <= publication.revision
+        )
+          return false;
+      } else if (requests.length) return false;
+      if (!response)
+        return (
+          c.remit_state === 'SENT' &&
+          !responses.length &&
+          !d.responded_at &&
+          c.payment_state !== 'RECONCILED'
+        );
+      const event = responses[0];
+      if (
+        !replies.includes(response) ||
+        !d.responded_at ||
+        d.responded_at < d.sent_at ||
+        d.requested_response ||
+        d.response_failed_at ||
+        responses.length !== 1 ||
+        !event ||
+        event.actor !== 'synthetic gateway' ||
+        event.action !== response ||
+        event.revision <= (requests[0]?.revision ?? publication.revision)
+      )
+        return false;
+      if (c.remit_state !== (response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED'))
+        return false;
+      if (
+        c.payment_state === 'RECONCILED' &&
+        (response !== '999_ACCEPTED' ||
+          !c.events.some((e) => e.action === 'RECONCILE' && e.revision > event.revision))
+      )
+        return false;
+      if (s3) {
+        const expected = expectedReply(c.batch_id, d.id, d.sha256, response);
+        if (
+          !expected.keys.every((key) =>
+            objects.some(
+              (o) =>
+                o.batch_id === c.batch_id &&
+                o.object_key === key &&
+                o.sha256 === expected.sha256 &&
+                o.size === expected.size,
+            ),
+          )
+        )
+          return false;
+      }
+      return true;
+    };
+    if (!valid()) issues.add(c.id);
+  }
+  return issues;
+}

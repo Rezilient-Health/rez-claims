@@ -1,3 +1,4 @@
+import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { ScheduleDates } from './ScheduleDates.js';
@@ -489,6 +490,7 @@ export function Operations() {
                         Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
                       </p>
                       <AcknowledgmentWarnings claim={c} />
+                      <RemittanceReply claim={c} />
                       <IntakeResponses
                         claim={c}
                         s3={batch.s3Demo}
@@ -516,7 +518,9 @@ export function Operations() {
                               {d.id} · {d.sentAt && stamp(d.sentAt)}
                             </p>
                             <p>{d.sha256}</p>
-                            {c.acknowledgmentIssue ? (
+                            {c.responseIssue ? (
+                              <p>Verify the remittance and reply records before continuing.</p>
+                            ) : c.acknowledgmentIssue ? (
                               <p>
                                 Response details paused until Operations verifies the intake
                                 acknowledgments.
