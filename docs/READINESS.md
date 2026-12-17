@@ -18,8 +18,8 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 | D3 | reviewGate and synthetic duplicate holds | Complete hold inventory. Approved adjustments, denial evidence and reasons remain external |
 | D4 | demo-investigation.mjs and advice tests | Codex CLI examples use fixed fictional issues. Live model use requires separate approval |
 | D5 | reviewReadiness compares observed decisions. LocalClaims records approval and audit | The APPROVE event serves as the transactional result outbox. Verify consumption and replay. Keep automatic finalization disabled |
-| E1 | operator-lab and api-exchange-drill test roles and revocation | Add reasoned line override with rebalancing. Confirm denial list and employee directory policy |
-| E2 | operations-browser and employee-browser exercise role-owned escalation | Expose override evidence and check employer filtering against verified routing |
+| E1 | operator-lab and api-exchange-drill test roles and revocation | [Line proposals](OPERATIONS_WORKSPACE.md#propose-a-line-change) pause approval. Confirm override rules, denial list and employee directory policy |
+| E2 | operations-browser and employee-browser exercise role-owned escalation | Check employer filtering against verified routing |
 | F1 | balance.ts and synthetic document lifecycle | Guide-backed 835 with independently verified controls, denial and zero-pay cases |
 | F2 | delivery.postgres.test and api-exchange-drill | Confirm release trigger, destination and partner acknowledgments |
 | F3 | [Scenario inventory](LOCAL_EVIDENCE.md) and sample staging | [Synthetic review packet](REMITTANCE_REVIEW.md) covers both cases. Real 835 needs approved samples and pricing |
@@ -31,4 +31,4 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 
 ## Next local work
 
-Approval recovery and the synthetic remittance review are covered locally. Next improve intake diagnostics and add a reviewable line override workflow. These exercises use only synthetic fixtures. Existing files, real partner endpoints and private workbook contents stay outside the drills.
+Approval recovery, synthetic remittance review, intake diagnostics and reasoned line proposals are covered locally. Next check the employer filters against dated coverage. These exercises use only synthetic fixtures. Existing files, real partner endpoints and private workbook contents stay outside the drills.

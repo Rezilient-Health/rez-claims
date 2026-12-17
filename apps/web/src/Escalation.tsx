@@ -1,3 +1,4 @@
+import { ProposalSummary } from './LineProposal.js';
 import type { LocalCommand, LocalRuns } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
@@ -35,6 +36,7 @@ export function Escalation({
           Returned by {human(responder ?? request.owner)} · {new Date(result.at).toLocaleString()}
         </strong>
         <p>{result.note}</p>
+        {request.proposal && <ProposalSummary proposal={request.proposal} />}
         {claim.claim === 'HELD' && (
           <p>The escalation is closed. The original hold still needs review.</p>
         )}
@@ -51,6 +53,7 @@ export function Escalation({
         {request?.note ??
           'No request note was recorded. Confirm the reason with the reviewer before returning this claim.'}
       </p>
+      {request?.proposal && <ProposalSummary proposal={request.proposal} />}
       {request && (
         <small>
           Sent to {human(request.owner)} · {new Date(request.at).toLocaleString()}

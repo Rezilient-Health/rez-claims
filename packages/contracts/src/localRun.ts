@@ -23,7 +23,32 @@ export const exchangeScenarios = [
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 export const reviewTeams = ['REVIEWER', 'BENEFITS', 'PRICING'] as const;
+export const LineProposal = z.strictObject({
+  lineNo: z.int().positive(),
+  code: z.string(),
+  billed: z.int().positive(),
+  original: z.int().nonnegative(),
+  proposed: z.int().nonnegative(),
+  adjustment: z.int().nonnegative(),
+  originalTotal: z.int().positive(),
+  proposedTotal: z.int().nonnegative(),
+});
+export type LineProposal = z.infer<typeof LineProposal>;
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('propose_line'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    lineNo: z.int().positive(),
+    amountCents: z.int().nonnegative(),
+    reason: z
+      .string()
+      .trim()
+      .min(3)
+      .max(240)
+      .regex(/^[a-zA-Z .,!?'-]+$/)
+      .regex(/[a-zA-Z]/),
+  }),
   z.strictObject({
     action: z.literal('review_update'),
     id: z.uuid(),
@@ -151,6 +176,7 @@ export const LocalRuns = z.array(
             action: z.string(),
             owner: z.enum(reviewTeams),
             note: z.string(),
+            proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),
           }),
         ),

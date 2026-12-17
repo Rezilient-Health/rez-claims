@@ -145,3 +145,13 @@ In **Operations → Reports**, an administrator or sandbox user can select a com
 In **Operations → Tests**, choose a completed local run. The comparison separates claims with recorded acceptance from intake exclusions. A rule candidate needs a linked synthetic person, accepted sent acknowledgments, evidence of eligibility and provider verification for all service dates, complete rate evidence, matching line arithmetic and balanced amounts. A recorded hold, duplicate resolution or escalation keeps the submission in the manual group. No record is finalized by this comparison.
 
 In the standard 14-case set, three are excluded at intake and five of the eleven accepted examples pass. These are deliberately selected fixtures. Do not use this fraction to forecast production automation. A reviewer approval is counted separately when its recorded amount matches the priced total. A missing or inconsistent approval is flagged for inspection. The check uses recorded rates and does not independently verify the contract or perform an AI cross-check. D5 production requirements remain open.
+
+## Propose a line change
+
+Open an unapproved, priced **Local claims** submission in review. Under the service lines choose **Propose a line change**, select the service and enter the proposed payable amount and a short synthetic reason. The preview shows how the line adjustment and claim total would change. The billed amount stays fixed. The preview requires integer cents and a balanced claim before and after the change.
+
+**Send to Pricing** adds the original and proposed amounts to review history and pauses approval. Open the escalated claim as Pricing to see the reason and impact, record findings and return it to review. The reviewer can then approve the original price or keep investigating. A specialist response never replaces the pinned rate. Do not approve a price known to be incorrect. Active overrides still require reviewed rules under Q4.
+
+The proposal is local to synthetic runs. Reviewers need the batch grant. Held, rejected, already escalated and approved claims are excluded. The API checks the revision, rebuilds the pinned price, calculates the preview again and stores the proposal, escalation and audit event together. There is no financial posting or new payment instruction when a proposal is sent.
+
+Run `node scripts/line-proposal-drill.mjs` after a build with local PostgreSQL running. The isolated drill checks competing submissions, stale edits, missing reasons, revoked permissions, wrong roles, the Pricing response and preservation of the original 835 amount.

@@ -1,3 +1,4 @@
+import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { checkCommandAccess } from './commandAccess.js';
 import { Investigation } from './Investigation.js';
 import { Escalation } from './Escalation.js';
@@ -50,7 +51,7 @@ const recovery: Record<IntakeStage, string> = {
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
   LocalCommand['action'],
-  'review_update' | 'start' | 'retry' | 'acknowledge' | 'retry_exchange'
+  'propose_line' | 'review_update' | 'start' | 'retry' | 'acknowledge' | 'retry_exchange'
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (c.escalated || c.events.some((e) => e.action === 'PAYMENT_RETURNED')) return [];
@@ -851,6 +852,20 @@ export function LocalRunPage() {
                         </div>
                       ))}
                     </div>
+                    {!batch.s3Demo &&
+                      c.claim === 'REVIEW' &&
+                      !c.escalated &&
+                      !c.reasons.length &&
+                      allowed(role, 'propose_line') && (
+                        <LineProposalForm
+                          key={c.id + c.version}
+                          claim={c}
+                          disabled={
+                            mutation.isPending || query.isError || c.documents.some((d) => !d.sent)
+                          }
+                          send={(command) => mutation.mutate(command)}
+                        />
+                      )}
                     <details>
                       <summary>Eligibility and rate evidence</summary>
                       {c.review.evidence?.map((e) => (
@@ -896,14 +911,15 @@ export function LocalRunPage() {
                       {c.escalated ? ' · Escalated' : ''}
                     </summary>
                     {c.updates.map((u) => (
-                      <p key={u.revision}>
+                      <div key={u.revision}>
                         <b>
                           {u.action === 'RETURN' ? 'Resolved and returned' : readable(u.action)} ·{' '}
                           {readable(u.owner)}
                         </b>{' '}
                         {u.note}
+                        {u.proposal && <ProposalSummary proposal={u.proposal} />}
                         <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
-                      </p>
+                      </div>
                     ))}
                     {allowed(role, 'approve') &&
                       !c.escalated &&

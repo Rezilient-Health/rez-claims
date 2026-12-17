@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.8 safe archive and worker failure diagnostics and recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.9 reasoned synthetic line override and balance checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.4 synthetic manual remittance review packet for professional and facility claims |
-| Current item | H2.8 safe archive and worker failure diagnostics and recovery |
+| Previous item | H2.8 safe archive and worker failure diagnostics and recovery |
+| Current item | E1.9 reasoned synthetic line override and balance checks |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/intake-diagnostics / 2a2c8ef |
-| Scope / paths | Local poller, worker, audit, run detail and recovery tests. Fixed stage labels only. |
-| Next concrete step | Check override preflight and prepare a role-restricted, reasoned proposal with independent balance validation |
-| Next item in phase | E1.9 reasoned synthetic line override and balance checks |
-| Next queued package | E1.9 reasoned synthetic line override and balance checks |
+| Branch / base | feat/line-proposals / 427de7a |
+| Scope / paths | Local reviewer proposal, Pricing escalation, balance preview, audit and tests. Active overrides and denials remain disabled. |
+| Next concrete step | Remove historical file scans and recheck the timed-out browser suite |
+| Next item in phase | H2.9 scope local fixture polling to the current batch |
+| Next queued package | H2.9 scope local fixture polling to the current batch |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.8 evidence below. |
+| Verification | See dated E1.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -459,3 +459,7 @@ Codex added npm run test:remittance and [review instructions](REMITTANCE_REVIEW.
 ### December 17, 2026 — H2.8 safe archive and worker failure diagnostics and recovery — awaiting_review
 
 Codex added fixed intake stage names to the failure audit and run detail with retry guidance. No raw errors or identifiers in stage labels. npm run check passed 96 tests. npm run test:restore covered the database restore and a forced stop after two claims, preserving receipt IDs, 14 total receipts, 11 jobs and one stop stage after administrator retry. Both local trigger tests and both mock exchange tests passed together on rerun. One earlier worklist assertion intermittently missed a stopped batch. Original intake interruptions remain unexplained. Operations browser passed including a mocked stopped-run view on mobile and the full independent Demo. No live partner connections.
+
+### December 17, 2026 — E1.9 reasoned synthetic line override and balance checks — awaiting_review
+
+Codex added a nullable proposal to synthetic escalation history and applied migration 20261217000400 to local preview. Only a reviewer can request a change, with a reason, balanced preview and pinned repricing. Automatic overrides remain disabled under Q4. npm run check passed 99 tests. Signed line-proposal and operations drills passed including revocation, concurrency and the original 15000-cent 835. Operations browser passed mobile preview, specialist return and full Demo. Separate npm run test:browser timed out during intake. The new run subsequently completed all 14 claims. The fixture folder has 854 files and each local poll scans all entries. H2.9 will target that cost and repeat verification.

@@ -296,3 +296,23 @@
 .lab .different {
   background: var(--rez-light-blue);
 }
+
+.run-detail .line-proposal form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.run-detail .line-proposal button {
+  justify-self: start;
+}
+.proposal-impact {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  margin: 10px 0;
+  border-left: 3px solid var(--rez-action-blue);
+  border-radius: 6px;
+  background: #eff5ff;
+  color: var(--rez-primary);
+  font-variant-numeric: tabular-nums;
+}

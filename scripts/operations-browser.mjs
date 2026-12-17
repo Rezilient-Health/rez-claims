@@ -152,6 +152,25 @@ try {
   await button('Close').click();
   await p.getByRole('link', { name: 'Open claim', exact: true }).click();
   const claimId = new URL(p.url()).searchParams.get('claim');
+  await p.setViewportSize({ width: 390, height: 850 });
+  await p.getByText('Propose a line change', { exact: true }).click();
+  const amount = p.getByLabel('Proposed payable ($)');
+  await amount.fill('120.001');
+  assert.ok(await button('Send to Pricing').isDisabled());
+  await amount.fill('120.01');
+  await p.getByText('Claim total $125.00 → $120.01').waitFor();
+  assert.ok(await button('Send to Pricing').isDisabled());
+  await p.getByLabel('Reason for Pricing').fill('Check the visit rate.');
+  await check();
+  await button('Send to Pricing').click();
+  await p.locator('.escalation-case').getByText('Payable $125.00 → $120.01').waitFor();
+  assert.equal(await button('Approve as priced').count(), 0);
+  await p.reload();
+  await p.getByLabel('Specialist note').fill('Keep the original visit rate.');
+  await button('Resolve and return to review').click();
+  await p.locator('.case-resolution').getByText('Claim total $125.00 → $120.01').waitFor();
+  await check();
+  await p.setViewportSize({ width: 1280, height: 800 });
   const setAccess = async (revoked) => {
     const response = await p.request.post(root + '/api/operations', {
       headers: { 'x-synthetic-run': '1' },

@@ -1,0 +1,108 @@
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { sandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { operatorLab } from './operator-lab.mjs';
+
+await sandbox((lab) =>
+  stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
+    const api = await operatorLab(store);
+    try {
+      const find = async (scenario = 'multi-line') =>
+        (await store.list(undefined, batch))[0].claims.find((c) => c.scenario === scenario);
+      const original = await find();
+      const { id, version } = original;
+      const proposal = {
+        action: 'propose_line',
+        id,
+        version,
+        lineNo: 2,
+        amountCents: 3001,
+        reason: 'Check the lab fee.',
+      };
+      for (const role of ['pricing', 'benefits', 'finance', 'observer', 'admin'])
+        await api.denied(role, proposal);
+      const access = { action: 'access', role: 'reviewer', batch };
+      await api.run('admin', { ...access, revoked: true }, 'operations');
+      await api.denied('reviewer', proposal);
+      await api.run('admin', { ...access, revoked: false }, 'operations');
+      await assert.rejects(api.run('reviewer', { ...proposal, reason: '  ' }), /invalid_request/);
+      await assert.rejects(
+        api.run('reviewer', { ...proposal, amountCents: 5001 }),
+        /command_conflict/,
+      );
+      const held = await find('possible-duplicate');
+      await assert.rejects(
+        api.run('reviewer', { ...proposal, id: held.id, version: held.version, lineNo: 1 }),
+        /command_conflict/,
+      );
+      assert.deepEqual(await find(), original);
+      const attempts = await Promise.allSettled([
+        api.run('reviewer', proposal),
+        api.run('reviewer', proposal),
+      ]);
+      assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
+      const pending = await find();
+      assert.equal(pending.owner, 'PRICING');
+      assert.ok(pending.escalated);
+      assert.deepEqual(pending.review, original.review);
+      assert.deepEqual(pending.events, original.events);
+      assert.equal(pending.updates.length, 1);
+      assert.deepEqual(pending.updates[0].proposal, {
+        lineNo: 2,
+        code: 'LAB',
+        billed: 5000,
+        original: 2500,
+        proposed: 3001,
+        adjustment: 1999,
+        originalTotal: 15000,
+        proposedTotal: 15501,
+      });
+      assert.equal(pending.updates[0].note, proposal.reason);
+      assert.equal(
+        (await store.audit({ search: id })).rows.filter((r) => r.action === 'LINE_CHANGE_PROPOSED')
+          .length,
+        1,
+      );
+      await assert.rejects(
+        api.run('reviewer', { action: 'approve', id, version: pending.version }),
+        /command_conflict/,
+      );
+      const response = {
+        action: 'review_update',
+        id,
+        version: pending.version,
+        owner: 'REVIEWER',
+        operation: 'RETURN',
+        note: 'Keep the original rate.',
+      };
+      await api.denied('benefits', response);
+      await api.run('pricing', response);
+      await assert.rejects(api.run('reviewer', proposal), /command_conflict/);
+      for (const [role, action] of [
+        ['reviewer', 'approve'],
+        ['finance', 'reserve'],
+        ['finance', 'initiate'],
+        ['finance', 'settle'],
+      ]) {
+        await api.run(role, {
+          id,
+          action,
+          version: (await find()).version,
+          ...(action === 'settle' ? { bankReference: randomUUID(), confirmedCents: 15000 } : {}),
+        });
+      }
+      await worker.tick();
+      const final = await find();
+      assert.deepEqual(final.review, original.review);
+      assert.equal(final.documents.find((d) => d.kind === '835').summary.amount, 15000);
+      assert.equal(final.events.find((e) => e.action === 'RESERVE').amount, 15000);
+      assert.deepEqual(final.updates[0], pending.updates[0]);
+      console.log(
+        'Line proposal, role handoff, stale and concurrent actions, audit and original 835 verified.',
+      );
+    } finally {
+      api.close();
+    }
+  }),
+);

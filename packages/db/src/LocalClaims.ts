@@ -26,11 +26,12 @@ import {
   Roster,
   parseCanonicalClaim,
   scenarios,
-  type LocalCommand,
+  LocalCommand,
   type Scenario,
   type CanonicalClaim,
 } from '@rez-claims/contracts';
 import {
+  previewLineProposal,
   reservationEvidence,
   registeredReport,
   checkEmployerChange,
@@ -314,6 +315,49 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         },
       ],
     });
+    if (command.action === 'propose_line') {
+      if (
+        c.batch.s3_demo ||
+        c.claim_state !== 'REVIEW' ||
+        c.payment_state !== 'NONE' ||
+        c.reasons.length
+      )
+        throw Error('REVIEW_BLOCKED');
+      const request = LocalCommand.parse(command);
+      if (request.action !== 'propose_line') throw Error('INVALID_REQUEST');
+      const actor = await requireGrant(
+        simulation(tx, preparer),
+        'Bearer synthetic',
+        batch_id,
+        'reviewer',
+      );
+      const proposal = previewLineProposal(canonical, review, request.lineNo, request.amountCents);
+      const revision = c.version + 1;
+      await tx.local_claims.update({
+        where: { id, version: c.version },
+        data: { version: revision, owner: 'PRICING', escalated: true },
+      });
+      await tx.local_review_actions.create({
+        data: {
+          claim_id: id,
+          revision,
+          actor_id: actor.actorId,
+          owner: 'PRICING',
+          action: 'ESCALATE',
+          note: request.reason,
+          proposal,
+        },
+      });
+      await tx.audit_events.create({
+        data: {
+          entity: 'local_claim',
+          entity_id: id,
+          actor: 'simulated reviewer',
+          action: 'LINE_CHANGE_PROPOSED',
+        },
+      });
+      return;
+    }
     let { payment_state: payment, claim_state: state, remit_state: remit, reasons } = c;
     if (['reserve', 'initiate', 'settle', 'reconcile', 'replenish'].includes(command.action)) {
       if (state !== 'APPROVED') throw Error('INVALID_RESULT');
@@ -678,6 +722,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                 in: [
                   'REVIEW_ASSIGN',
                   'REVIEW_ESCALATE',
+                  'LINE_CHANGE_PROPOSED',
                   'REVIEW_NOTE',
                   'REVIEW_RETURN',
                   'ESCALATION_TRANSFERRED',

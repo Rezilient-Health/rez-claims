@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./line-proposal": {
+      "types": "./dist/lineProposal.d.ts",
+      "import": "./dist/lineProposal.js"
+    },
     "./reservation-evidence": {
       "types": "./dist/reservationEvidence.d.ts",
       "import": "./dist/reservationEvidence.js"
