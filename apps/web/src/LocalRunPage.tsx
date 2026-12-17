@@ -1,3 +1,4 @@
+import { Escalation } from './Escalation.js';
 import { useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
 import { notes, label as reasonLabel } from './ReviewReason.js';
@@ -615,6 +616,11 @@ export function LocalRunPage() {
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
                   <strong>{journey(c, batch).finished ? 'Complete' : 'What happens next'}</strong>
                   <p>{journey(c, batch).next}</p>
+                  <Escalation
+                    claim={c}
+                    disabled={mutation.isPending || query.isError}
+                    submit={(command) => mutation.mutate(command)}
+                  />
                   {c.payment === 'NONE' && c.claim === 'APPROVED' && (
                     <p>
                       Available funds · <b>{money((batch.funded ? 500000 : 0) - used)}</b>
@@ -815,27 +821,22 @@ export function LocalRunPage() {
                   </>
                 )}
                 {(['REVIEW', 'HELD'].includes(c.claim) || c.updates.length > 0) && (
-                  <details open={c.escalated}>
+                  <details key={c.escalated ? 'history' : 'review-team'}>
                     <summary>
                       Review team · {readable(c.owner ?? 'UNASSIGNED')}
                       {c.escalated ? ' · Escalated' : ''}
                     </summary>
-                    {c.escalated && (
-                      <aside>
-                        Approval paused. Return to review after investigation. Existing holds stay
-                        in place.
-                      </aside>
-                    )}
                     {c.updates.map((u) => (
                       <p key={u.revision}>
                         <b>
-                          {readable(u.action)} · {readable(u.owner)}
+                          {u.action === 'RETURN' ? 'Resolved and returned' : readable(u.action)} ·{' '}
+                          {readable(u.owner)}
                         </b>{' '}
                         {u.note}
                         <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
                       </p>
                     ))}
-                    {['REVIEW', 'HELD'].includes(c.claim) && (
+                    {!c.escalated && ['REVIEW', 'HELD'].includes(c.claim) && (
                       <form
                         key={c.version}
                         className="run-controls"
@@ -845,13 +846,7 @@ export function LocalRunPage() {
                           const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
                             'value',
                           );
-                          if (
-                            op !== 'ASSIGN' &&
-                            op !== 'NOTE' &&
-                            op !== 'ESCALATE' &&
-                            op !== 'RETURN'
-                          )
-                            return;
+                          if (op !== 'ASSIGN' && op !== 'NOTE' && op !== 'ESCALATE') return;
                           const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
                           const note = e.currentTarget.querySelector('input')!;
                           if (
@@ -875,23 +870,26 @@ export function LocalRunPage() {
                             version: c.version,
                             action: 'review_update',
                             operation: op,
-                            owner: op === 'RETURN' ? 'REVIEWER' : op === 'NOTE' ? c.owner! : team,
+                            owner: op === 'NOTE' ? c.owner! : team,
                             note: String(f.get('note')).trim(),
                           });
                         }}
                       >
-                        {!c.escalated && (
-                          <label>
-                            Assign to
-                            <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
-                              {reviewTeams.map((t) => (
-                                <option key={t} value={t}>
-                                  {readable(t)}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
+                        <p>
+                          Choose Benefits or Pricing and explain what needs investigation to
+                          escalate this claim.
+                        </p>
+                        <label>
+                          Assign to
+                          <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
+                            {reviewTeams.map((t) => (
+                              <option key={t} value={t}>
+                                {readable(t)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
                         <label>
                           Internal note · synthetic only, letters and punctuation
                           <input
@@ -908,25 +906,18 @@ export function LocalRunPage() {
                           disabled={mutation.isPending || query.isError}
                           className="run-actions"
                         >
-                          {!c.escalated && (
-                            <button className="run-button" value="ASSIGN">
-                              Assign
-                            </button>
-                          )}
+                          <button className="run-button" value="ASSIGN">
+                            Assign
+                          </button>
+
                           {c.owner && (
                             <button className="link" value="NOTE">
                               Add note
                             </button>
                           )}
-                          {c.escalated ? (
-                            <button className="run-button" value="RETURN">
-                              Return to review
-                            </button>
-                          ) : (
-                            <button className="link" value="ESCALATE">
-                              Escalate to selected specialist
-                            </button>
-                          )}
+                          <button className="link" value="ESCALATE">
+                            Escalate to selected specialist
+                          </button>
                         </fieldset>
                       </form>
                     )}

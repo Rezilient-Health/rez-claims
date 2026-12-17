@@ -229,7 +229,14 @@ export function ClaimFlow({
     claims.find((row) => row.id === id) ??
     claims.find((row) => row.reason === 'Manual review') ??
     claims[0]!;
-  const [owner, summary, next] = describe(c);
+  const escalatedReceipt = c.status === 'Escalated' && c.stage === 'receipt';
+  const [owner, summary, next] = escalatedReceipt
+    ? [
+        'Claims reviewer',
+        c.evidence,
+        'Reopen the claim to start the intake checks. Reopening does not approve payment or clear later validation holds.',
+      ]
+    : describe(c);
   const action = c.history.at(-1)?.action;
   const index =
     c.stage === 'held'
@@ -239,7 +246,8 @@ export function ClaimFlow({
           ? 4
           : 5
       : stepIndex[c.stage];
-  const held = ['held', 'shortfall', 'quarantine', 'rejected'].includes(c.stage);
+  const held =
+    escalatedReceipt || ['held', 'shortfall', 'quarantine', 'rejected'].includes(c.stage);
   const submit = (action: Action) => run({ id: c.id, revision: c.history.length, action });
   const total = totals(c);
   const priced = index >= 5;
@@ -257,7 +265,7 @@ export function ClaimFlow({
       <div className="flow-picker">
         <Link className="link" to="/demo">
           <Icon name="back" />
-          Pipeline
+          Review queue
         </Link>
         <select
           aria-label="Choose demo claim"
@@ -314,7 +322,11 @@ export function ClaimFlow({
             </span>
           </div>
           <div aria-live="polite">
-            <h2>{stageLabel(c.stage)}</h2>
+            <h2>
+              {escalatedReceipt || c.stage === 'held'
+                ? 'Escalated · ' + c.reason
+                : stageLabel(c.stage)}
+            </h2>
             <strong>{owner}</strong>
             <p>{summary}</p>
           </div>
@@ -323,15 +335,21 @@ export function ClaimFlow({
             <p>{next}</p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">
-              {c.flowActions
-                .filter((a) => a !== 'Restart demo')
-                .map((a) => (
-                  <button key={a} disabled={busy} onClick={() => submit(a)}>
-                    {buttonText[a] ?? a}
-                  </button>
-                ))}
+              {escalatedReceipt && (
+                <button disabled={busy} onClick={() => submit('Reopen')}>
+                  Reopen for review
+                </button>
+              )}
+              {!escalatedReceipt &&
+                c.flowActions
+                  .filter((a) => a !== 'Restart demo')
+                  .map((a) => (
+                    <button key={a} disabled={busy} onClick={() => submit(a)}>
+                      {buttonText[a] ?? a}
+                    </button>
+                  ))}
               {c.stage === 'complete' && (
-                <Link className="link" to={'/demo?view=payments&claim=' + c.id}>
+                <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
                   View payments
                 </Link>
               )}

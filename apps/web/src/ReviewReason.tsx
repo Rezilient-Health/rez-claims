@@ -143,6 +143,15 @@ export function reasons(row: CaseRow) {
   ];
 }
 export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
+  if (row.escalated)
+    return (
+      <Link
+        className="review-badge escalation-link"
+        to={'/runs?batch=' + row.batch + '&claim=' + row.id}
+      >
+        Review escalation · {human(row.owner ?? 'Specialist')} ›
+      </Link>
+    );
   const codes = reasons(row);
   const first = codes[0];
   if (!first)

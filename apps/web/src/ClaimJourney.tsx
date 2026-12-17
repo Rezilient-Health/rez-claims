@@ -53,8 +53,8 @@ export function journey(c: Claim, b: Batch) {
       ];
     if (c.escalated)
       return [
-        'Approval paused',
-        'Check the specialist notes below. Return the claim to review when the investigation is complete.',
+        'Escalated to ' + human(c.owner ?? 'specialist'),
+        'Approval paused. Review the request and record your findings before returning this claim.',
       ];
     if (rejected)
       return [label(reason), notes[reason]?.[2] ?? 'Review the source file before resubmission.'];

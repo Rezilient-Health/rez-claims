@@ -60,7 +60,26 @@ try {
   await update('Escalate to selected specialist', 'Please verify rate', 'PRICING');
   await visible('Approval paused');
   assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);
-  await update('Return to review', 'Reviewed rate evidence');
+  await p.goto(root);
+  await p
+    .getByRole('button', { name: /Escalated/ })
+    .first()
+    .click();
+  await p.getByLabel('Search claims').fill(receiptId);
+  await p.getByRole('link', { name: /Review escalation · Pricing/ }).click();
+  await p.locator('.escalation-reason').waitFor();
+  assert.equal(await p.locator('.escalation-reason').innerText(), 'Please verify rate');
+  await p.getByLabel('Specialist note').fill('Checking the rate');
+  await click('Add note and keep escalated');
+  await p
+    .locator('.escalation-case')
+    .getByText(/Checking the rate/)
+    .waitFor();
+  await p.reload();
+  await p.getByLabel('Specialist note').fill('Reviewed rate evidence');
+  await click('Resolve and return to review');
+  await p.locator('.case-resolution').getByText('Reviewed rate evidence').waitFor();
+  await summary('Files and history');
   await click('Approve as priced');
   await click('Reserve funds');
   await visible('Insufficient funds');
@@ -135,6 +154,13 @@ try {
     await check('.event');
     assert.ok(!calls.includes('/api/preview'));
     await nav('Demo');
+    await check('table tbody tr');
+    assert.ok(p.url().endsWith('/demo/queue'));
+    assert.equal(
+      await p.getByRole('navigation', { name: 'Demo pages' }).getByRole('link').first().innerText(),
+      'Review queue',
+    );
+    await nav('Pipeline', 'Demo pages');
     await check('.pipeline li');
     await nav('File intake', 'Demo pages');
     await check('.intake tbody tr');
@@ -237,7 +263,7 @@ try {
       'Balanced',
       'Inbound 999 matched',
     ];
-    await p.goto(root);
+    await p.goto(root + '/pipeline');
     await button('Review 837');
     await inspect('837P', 'WM-10468', 'CLM01', 'CLM02', '$372.50');
     await p

@@ -80,5 +80,5 @@ export function reviewKey(claim: Claim, kind = '837', run = claim.run) {
 }
 export function reviewUrl(claim: Claim, kind = '837') {
   const view = kind === '837' ? 'received' : 'outbound';
-  return '/demo?' + new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) });
+  return '/demo/pipeline?' + new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) });
 }
