@@ -166,3 +166,9 @@ For a transfer on January 1, enter December 31 and January 1 as service dates. E
 ### Reviewing a proposed route against full coverage
 
 **Check a recorded claim** limits location choices to the selected employer and checks all registered enrollments for the claim's person and service dates. A date covered by a different employer or by overlapping employers needs Benefits review. Changing the selected employer cannot bypass an overlap. A claim spanning two plans within one group may have valid dated line matches. In that case the comparison retains those line details, warns about the plan change and hides the proposed schedule and funding account. A funding change across lines still requires Finance review. These checks affect the read-only simulation only.
+
+### Checking employer setup on a service date
+
+In Operations → Employers, select a registered group. **Employer setup check** defaults to January 1, 2026 to match the sample forms. Enter the date to test and choose a proposed reporting group. The proposal resets on an employer change. It does not grant access or persist a reporting permission.
+
+The check lists active plan routes by system and location, their contract, schedule and funding references, and the number of active enrollments for that plan. Enrollment counts repeat across locations of the same plan. A missing route, plan without active enrollment, enrollment with no matching plan route, duplicate route, overlapping coverage or mismatched reporting group prevents a passing result. The check uses stored synthetic identifiers. A pass establishes neither financial authorization nor actual schedule, account or roster validity. Only administrator and sandbox sessions can inspect the setup.

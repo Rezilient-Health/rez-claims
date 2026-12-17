@@ -975,7 +975,7 @@ export function Operations() {
         ))}
       {tab === 'Employers' &&
         (allowed(role, 'register_employer') ? (
-          <Employers batch={batch} selection={selection} />
+          <Employers role={role} batch={batch} selection={selection} />
         ) : (
           <p role="alert">Employer setup requires administrator access.</p>
         ))}

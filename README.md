@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.13 flag discrepancies between an explicitly selected route and whole-claim coverage · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.14 check employer onboarding prerequisites for missing route and coverage dates · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.12 verify enrollment changes across group transfers without asserting identity ownership | C2.13 flag discrepancies between an explicitly selected route and whole-claim coverage · awaiting_review | Check employer onboarding prerequisites for missing route and coverage dates | C2.14 check employer onboarding prerequisites for missing route and coverage dates |
+| C2.13 flag discrepancies between an explicitly selected route and whole-claim coverage | C2.14 check employer onboarding prerequisites for missing route and coverage dates · awaiting_review | Identify setup gaps throughout a service period, including individual sites | C2.15 identify enrollment and route gaps across a selected onboarding period |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

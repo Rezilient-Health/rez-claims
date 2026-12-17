@@ -1,8 +1,9 @@
+import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
 import { RegisteredRoute } from './RegisteredRoute.js';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { EmployerChange, EmployerDirectory } from '@rez-claims/contracts';
+import { EmployerChange, EmployerDirectory, type Operator } from '@rez-claims/contracts';
 
 function field(name: string, label: string, value: string) {
   return (
@@ -33,9 +34,10 @@ function dates() {
   );
 }
 export function Employers({
+  role,
   batch,
   selection,
-}: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'>) {
+}: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'> & { role: Operator }) {
   const client = useQueryClient();
   const [selected, select] = useState('');
   const [error, setError] = useState('');
@@ -137,6 +139,15 @@ export function Employers({
           </form>
         </details>
       </section>
+      {group && (
+        <EmployerReadiness
+          key={'setup-' + group}
+          history={history}
+          group={group}
+          groups={groups}
+          role={role}
+        />
+      )}
       {group && (
         <div className="op-grid" key={group}>
           <section className="panel">

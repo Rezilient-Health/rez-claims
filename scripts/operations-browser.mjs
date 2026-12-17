@@ -313,13 +313,22 @@ try {
   await field.fill(groupCode);
   await button('Register employer').click();
   await p.getByRole('heading', { name: 'Group history · ' + groupCode }).waitFor();
+  const setup = p.getByRole('region', { name: 'Employer setup check' });
+  const proposed = setup.getByLabel('Proposed reporting group');
+  await setup.getByText('Add a plan route covering this date.').waitFor();
+  await proposed.selectOption(groupCode);
   await button('Add route').click();
   await button('Add coverage').waitFor();
+  await setup.getByRole('status').getByText('Add member coverage for each active plan.').waitFor();
   await p
     .getByLabel('Claims person')
     .selectOption(original[0].claims.find((c) => c.id === claimId).personId);
   await button('Add coverage').click();
   await p.getByText('Coverage added', { exact: true }).waitFor();
+  await setup.getByText('Sample setup checks passed').waitFor();
+  await setup.getByLabel('Setup service date').fill('2027-01-01');
+  await setup.getByText('Add a plan route covering this date.').waitFor();
+  await checkPhonePanel(p, setup);
   await button('Add coverage').click();
   await p.getByText(/Save conflict/).waitFor();
   await p.reload();
@@ -346,6 +355,12 @@ try {
     await button(action).click();
   }
   await attribution.getByText('Combined claim · Group or plan changed').waitFor();
+  assert.equal(await proposed.inputValue(), '');
+  await setup.getByLabel('Setup service date').fill('2027-01-01');
+  await proposed.selectOption(groupCode);
+  await setup.getByText('Match the proposed reporting group to this employer.').waitFor();
+  await proposed.selectOption(laterGroup);
+  await setup.getByText('Sample setup checks passed').waitFor();
   await attribution.getByText(groupCode + ' · SYN-BASIC', { exact: true }).waitFor();
   await attribution.getByText(laterGroup + ' · SYN-BASIC', { exact: true }).waitFor();
   await checkPhonePanel(p, enrollment);
@@ -395,6 +410,10 @@ try {
   await p.getByText('Benefits review · Overlapping coverage').waitFor();
   assert.equal(await p.getByText(/Proposed schedule/).count(), 0);
   await checkPhonePanel(p, routePanel);
+  await setup
+    .getByRole('status')
+    .getByText('Review overlapping terms in Enrollment history.')
+    .waitFor();
   // The new coverage changes only the derived label for this person.
   const expectedOverlap = structuredClone(beforeRoute);
   for (const c of expectedOverlap[0].claims) {
