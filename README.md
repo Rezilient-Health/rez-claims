@@ -1,6 +1,6 @@
 # rez-claims
 
-**DEMO-03 · 837 and 835 views awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**A2 · queue primitives awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -8,7 +8,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| DEMO-02 navigation | DEMO-03 document review · awaiting_review | Walk through receipt, escalation, Demo Bank payout and 835 acknowledgment | A2.1 remaining schema, then A2.2 |
+| DEMO-03 document views | A2.2 queue primitives · awaiting_review | Review Q1/Q3, proceed with independent C1 modeling | A2.1 remaining schema, then A2.2 |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

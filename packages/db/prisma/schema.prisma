@@ -34,3 +34,32 @@ model audit_events {
 
   @@index([entity, entity_id, at])
 }
+
+model claim_jobs {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotency_key String    @unique @db.Char(64)
+  status          String    @default("READY")
+  attempts        Int       @default(0)
+  max_attempts    Int
+  next_attempt_at DateTime  @default(now()) @db.Timestamptz(3)
+  locked_at       DateTime? @db.Timestamptz(3)
+  locked_by       String?   @db.Uuid
+  lease           String?   @db.Uuid
+  last_error      String?
+  dead_letter     dead_letters?
+
+  @@index([status, next_attempt_at, id])
+  @@index([status, locked_at])
+}
+
+model dead_letters {
+  job_id     String    @id @db.Uuid
+  job        claim_jobs @relation(fields: [job_id], references: [id], onDelete: Restrict)
+  created_at DateTime  @default(now()) @db.Timestamptz(3)
+  alerted_at DateTime? @db.Timestamptz(3)
+}
+
+model control_number_sequences {
+  scope      String @id
+  last_value BigInt
+}

@@ -1,6 +1,6 @@
 # Phase plan
 
-**DEMO-03 · 837 and 835 views awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**A2 · queue primitives awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -55,7 +55,7 @@ Acceptance evidence: [A1 build/test/container evidence](A1_FOUNDATIONS_EVIDENCE.
 
 Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
-The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Q1/Q3 remain open for queue and claim state design. Source: §§6, 8, 13–14.
+The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Queue primitives and transactional control allocation passed isolated PostgreSQL tests. Q1/Q3 still block orchestration and claim state design. Source: §§6, 8, 13–14.
 
 - [ ] **A2.1** — Model core tables and reviewed forward migrations, idempotency keys and status history.
 - [ ] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.

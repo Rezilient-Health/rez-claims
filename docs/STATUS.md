@@ -1,22 +1,22 @@
 # Current work and conversation handoff
 
-**DEMO-03 · 837 and 835 views awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**A2 · queue primitives awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 16, 2026 (America/Denver). A2.1 and B3 remain paused during demo review. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | DEMO-02 landing page and navigation |
-| Current item | DEMO-03 read-only 837 and 835 review |
-| Current status | `awaiting_review` — Richard to review the 837 and 835 views |
+| Previous item | A2.1 job schema and migration |
+| Current item | A2.2 primitives and A2.3 queue evidence |
+| Current status | `awaiting_review` — standalone queue tested, Q1/Q3 orchestration pending |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/demo-claim-lifecycle` / `d45200a` |
+| Branch / base | `feat/a2-queue-foundation` / `40f6ebe` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | Review the standard and held claims, funding shortfall and 835 timing before resuming A2.1 |
+| Next concrete step | C1.1 dated schedule contracts while Q1/Q3 remain open |
 | Next item in phase | A2.1 remaining schema then A2.2 queue |
-| Next queued package | A2.2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
+| Next queued package | C1.1 local schedule contracts; F3 requires guides, samples and schedule |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
 | Verification | 19 tests passed via npm run check. Compose and Chromium verified the walkthrough, mobile widths and unchanged file intake. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
@@ -108,3 +108,9 @@ Codex restored the original Review queue and Activity routes and moved local rec
 ### December 16, 2026 — DEMO-03 — awaiting_review
 
 After DEMO-02, Codex added read-only 837 and 835 review actions and links for individual runs in Pipeline, ClaimFlow and demoModel. This extends the synthetic intake and remittance walkthrough without changing APIs, roles or storage. Original X12 files remain unavailable. All 19 tests passed with `npm run check`. Compose rebuilt web. Chromium at 1280px and 390px verified 837P, 837I, the same 835 trace and amount from Payments and Outbound, direct links after refresh and unchanged preview records. Review these views with Richard before resuming A2.1 after Q1/Q3 resolution.
+
+### December 16, 2026 — A2.1–A2.3 independent database operations — awaiting_review
+
+Richard authorized continuing across phases with local synthetic data pending S3 folder access. After DEMO-03, Codex added the queue migration, JobStore and PostgreSQL tests on feat/a2-queue-foundation from 40f6ebe (handoff §§6, 8, 13–14). No worker routing, financial effects or permissions changed.
+
+Applied migration 20261216000200 to claims_integration_test. Both database tests passed via npm run test:integration -w @rez-claims/db after generating and building. Verified duplicate enqueue, locked-row skipping, concurrent claims, backoff, stale lease fencing, recovery, atomic completion, rollback, concurrent control allocation, exhaustion, dead letters, pending alerts and audit rows. The store exposes recovery and pending alert operations. Scheduling, delivery and claim linkage remain pending. Q1/Q3 still block orchestration and claim states. Next independent work is C1.1. Human review remains open.
