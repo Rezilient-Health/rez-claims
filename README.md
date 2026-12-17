@@ -8,7 +8,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| A1.3 Compose preview | E2 synthetic review preview | Try a review and inspect Activity | E2.1 production integration after E1 |
+| E2 queue and Rezilient header verified | E2 synthetic review preview | Try a review and inspect Activity | E2.1 production integration after E1 |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -67,14 +67,14 @@ label,
   height: 72px;
   gap: 20px;
 }
-.brand {
-  font-size: 21px;
-  letter-spacing: -0.65px;
-  gap: 6px;
-  font-weight: 700;
+.brand img {
+  width: 184px;
+  margin-inline: -26px -16px;
 }
 .brand span {
-  font-weight: 400;
+  border-left: 1px solid #496274;
+  padding-left: 12px;
+  font-size: 18px;
   color: #c9dae6;
 }
 nav {
@@ -431,8 +431,13 @@ h3 {
     flex-wrap: wrap;
     padding-top: 16px;
   }
-  .brand {
-    font-size: 18px;
+  .brand img {
+    width: 146px;
+    margin-inline: -20px -12px;
+  }
+  .brand span {
+    padding-left: 9px;
+    font-size: 16px;
   }
   .mode {
     font-size: 11px;

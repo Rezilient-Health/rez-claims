@@ -133,11 +133,8 @@ function Workspace() {
       <header>
         <div className="bar">
           <div className="brand">
-            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-              <path fill="#69e2cb" d="M3 4h15a10 10 0 0 1 3 19l7 6H17L6 17h12a3 3 0 0 0 0-6H3z" />
-              <path fill="white" d="M3 17l10 12H3z" />
-            </svg>
-            Rezilient <span>Claims</span>
+            <img src="/logoWhite.svg" alt="Rezilient" />
+            <span>Claims</span>
           </div>
           <nav>
             <NavLink to="/">

@@ -8,9 +8,9 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | A1.3 preview restored and verified in Chromium |
+| Previous item | E2 synthetic review workflow and header verification |
 | Current item | E2 synthetic preview — queue, details and local activity |
-| Current status | `awaiting_review` |
+| Current status | `awaiting_review` — Platform logo verified on desktop and mobile. |
 | Owner / contributor | Codex; AI implementation, Richard review |
 | Branch / base | `feat/e2-review-preview` / `f25a692` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
@@ -78,3 +78,7 @@ Codex (AI) on feat/a1-foundations from 51e88d7. Both ports refused connections w
 ### December 16, 2026 — E2 synthetic preview awaiting review
 
 Codex (AI) built a local review workflow over A1.3 on feat/e2-review-preview. Web, API, contracts and Compose volume support synthetic reviews. The build and nine tests passed. Chromium verified the queue and a review persisted through an API restart. The next step is feedback on the sample workflow. E2.1 production integration depends on E1, with A2 queue and state questions still open. No production package was accepted.
+
+### December 16, 2026 — E2 preview header
+
+Codex updated the web header on feat/e2-review-preview from e86b2fe. The SVG matches rez-code/rez-platform/apps/web/public/logoWhite.svg byte for byte. The Compose web build passed and Chromium showed the queue and logo at 320, 390, 710 and 1200 pixels. Next review the preview, then integrate E2.1 with E1.
