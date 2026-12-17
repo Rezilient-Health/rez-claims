@@ -28,3 +28,9 @@ Only local worker poll failures, service readiness and journal counts are observ
 ## Before partner testing
 
 Follow [S3 readiness](S3_READINESS.md), [open decisions](DECISIONS.md) and [the 14-case inventory](LOCAL_EVIDENCE.md). Richard and infrastructure must confirm exact test resources and permissions. Confirm guides, test IDs and sample approval before exchanging files. Human sign-offs remain required for security, retention, fee schedules, balancing, denials, funds release, WakeMed acceptance and go-live.
+
+### Local claims recovery
+
+The health summary includes blocked rehearsal batches, publication failures, claims on hold and pending synthetic responses. A blocked batch or publication failure sets exit code 2. A healthy heartbeat only establishes that the polling loop can run.
+
+If a rehearsal input differs from the generated fixture, the worker stops that batch and records a failure. Preserve the input and archive. Check storage and permissions, then select **Retry run** after resolving the cause. A conflicting local output stays untouched. The same document ID retries until its expected bytes can be verified. An exhausted pricing lease creates a dead letter and a visible hold. Do not reset the attempt count. Other claims can still reach review.

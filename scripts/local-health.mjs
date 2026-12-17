@@ -49,6 +49,10 @@ try {
       '-c',
       `
  SELECT json_build_object(
+  'blockedBatches',(SELECT count(*) FROM local_batches WHERE problem IS NOT NULL),
+  'publicationFailures',(SELECT count(*) FROM local_documents WHERE failed_at IS NOT NULL),
+  'localResponsePending',(SELECT count(*) FROM local_claims WHERE remit_state='SENT'),
+  'localOnHold',(SELECT count(*) FROM local_claims WHERE claim_state='HELD'),
   'jobsRunning',(SELECT count(*) FROM claim_jobs WHERE status='RUNNING'),
   'jobsReady',(SELECT count(*) FROM claim_jobs WHERE status='READY'),
   'deadLetters',(SELECT count(*) FROM dead_letters),
@@ -61,7 +65,11 @@ try {
   );
   if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
   const review =
-    counts.deadLetters > 0 || counts.deliveryUnconfirmed > 0 || counts.responseRejected > 0;
+    counts.blockedBatches > 0 ||
+    counts.publicationFailures > 0 ||
+    counts.deadLetters > 0 ||
+    counts.deliveryUnconfirmed > 0 ||
+    counts.responseRejected > 0;
   console.log(
     JSON.stringify({
       status: review ? 'review' : 'healthy',

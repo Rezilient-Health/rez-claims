@@ -77,6 +77,7 @@ export function createLocalClaims(url: string) {
           createdAt: b.created_at.toISOString(),
           trigger: b.trigger_at,
           ready: b.ready,
+          problem: b.problem,
           claims: b.claims.map((c) => ({
             id: c.id,
             scenario: c.scenario,
@@ -88,17 +89,46 @@ export function createLocalClaims(url: string) {
             reasons: c.reasons,
             review: c.review,
             events: c.events.map((e) => ({ ...e, at: e.at.toISOString() })),
-            documents: c.documents.map((d) => ({ ...d, sent: !!d.sent_at })),
+            documents: c.documents.map((d) => ({ ...d, sent: !!d.sent_at, failed: !!d.failed_at })),
           })),
         })),
       );
     },
     pending: () =>
       db.local_batches.findMany({
-        where: { ready: false },
+        where: { ready: false, problem: null },
         orderBy: { created_at: 'asc' },
         take: 1,
       }),
+    async block(id: string, problem: 'ARCHIVE_FAILED' | 'WORKER_FAILED') {
+      await db.$transaction(async (tx) => {
+        const result = await tx.local_batches.updateMany({
+          where: { id, ready: false, problem: null },
+          data: { problem },
+        });
+        if (result.count)
+          await tx.audit_events.create({
+            data: { entity: 'local_batch', entity_id: id, actor: 'worker', action: problem },
+          });
+      });
+    },
+    async publicationFailed(id: string) {
+      await db.$transaction(async (tx) => {
+        const result = await tx.local_documents.updateMany({
+          where: { id, sent_at: null, failed_at: null },
+          data: { failed_at: new Date() },
+        });
+        if (result.count)
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_document',
+              entity_id: id,
+              actor: 'worker',
+              action: 'PUBLICATION_FAILED',
+            },
+          });
+      });
+    },
     async receive(
       batch: string,
       scenario: Scenario,
@@ -197,11 +227,27 @@ export function createLocalClaims(url: string) {
           await jobs.fail(lease);
         }
       }
+      // A failed last attempt can commit before a process crash. Repair from the durable queue state on every pass.
+      await db.$transaction(async (tx) => {
+        const dead = await tx.local_claims.findMany({
+          where: { batch_id: batch, claim_state: 'QUEUED', job: { status: 'DEAD' } },
+        });
+        for (const c of dead) {
+          const updated = await tx.local_claims.updateMany({
+            where: { id: c.id, claim_state: 'QUEUED' },
+            data: { claim_state: 'HELD', version: { increment: 1 }, reasons: ['JOB_EXHAUSTED'] },
+          });
+          if (updated.count) await event(tx, c.id, c.version + 1, 'PRICING_EXHAUSTED');
+        }
+      });
       const completed = await db.local_claims.count({
         where: { batch_id: batch, claim_state: { not: 'QUEUED' } },
       });
       if (completed === scenarios.length)
-        await db.local_batches.update({ where: { id: batch }, data: { ready: true } });
+        await db.local_batches.update({
+          where: { id: batch },
+          data: { ready: true, problem: null },
+        });
     },
     unsent: () =>
       db.local_documents.findMany({ where: { sent_at: null }, orderBy: { kind: 'desc' } }),
@@ -210,7 +256,7 @@ export function createLocalClaims(url: string) {
         const doc = await tx.local_documents.findUniqueOrThrow({ where: { id } });
         const changed = await tx.local_documents.updateMany({
           where: { id, sent_at: null },
-          data: { sent_at: new Date(), sha256 },
+          data: { sent_at: new Date(), sha256, failed_at: null },
         });
         if (!changed.count) return;
         await tx.audit_events.create({
@@ -231,6 +277,24 @@ export function createLocalClaims(url: string) {
       });
     },
     async command(command: LocalCommand) {
+      if (command.action === 'retry') {
+        await db.$transaction(async (tx) => {
+          const result = await tx.local_batches.updateMany({
+            where: { id: command.id, ready: false, problem: { not: null } },
+            data: { problem: null },
+          });
+          if (!result.count) throw new Error('NOT_BLOCKED');
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_batch',
+              entity_id: command.id,
+              actor: 'local operator',
+              action: 'RETRY_REQUESTED',
+            },
+          });
+        });
+        return;
+      }
       if (command.action === 'start') {
         const row = await db.local_batches.upsert({
           where: { id: command.id },

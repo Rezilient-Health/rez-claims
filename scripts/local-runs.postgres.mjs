@@ -1,6 +1,6 @@
 import '../packages/db/tests/guard.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
@@ -33,6 +33,9 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
         for (const table of ['local_documents', 'local_events'])
           await db.query('DELETE FROM ' + table + ' WHERE claim_id IN (SELECT id FROM cleanup)');
         await db.query('DELETE FROM local_claims WHERE batch_id=$1', [id]);
+        await db.query("DELETE FROM audit_events WHERE entity='local_batch' AND entity_id=$1", [
+          id,
+        ]);
         await db.query('DELETE FROM local_batches WHERE id=$1', [id]);
         await db.query('DELETE FROM dead_letters WHERE job_id IN (SELECT job_id FROM cleanup)');
         await db.query('DELETE FROM claim_jobs WHERE id IN (SELECT job_id FROM cleanup)');
@@ -49,6 +52,16 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const start = { action: 'start', id, trigger };
     await store.command(start);
     await store.command(start);
+    await worker.tick();
+    const source = join(root, 'rehearsal', 'inbound', id + '-professional.json');
+    const saved = await readFile(source);
+    // Corrupt a generated input before the stable poll. No archive or claim can be accepted.
+    await writeFile(source, 'unexpected fixture');
+    await worker.tick();
+    assert.equal((await get()).problem, 'ARCHIVE_FAILED');
+    assert.equal((await get()).claims.length, 0);
+    await writeFile(source, saved);
+    await store.command({ action: 'retry', id });
     await worker.tick();
     await worker.tick();
     const batch = await get();
@@ -153,4 +166,42 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const actual = JSON.parse(await readFile(join(out, doc.id + '.json'), 'utf8'));
     assert.equal(actual.amount, 12500);
     assert.equal(actual.trace, c.id);
+    // Simulate losing a publication confirmation and finding different bytes at its destination.
+    await db.query(
+      "UPDATE local_documents SET sent_at=NULL,sha256=NULL WHERE kind='999' AND claim_id=$1",
+      [c.id],
+    );
+    const otherDoc = done.documents.find((d) => d.kind === '999');
+    const conflict = join(out, otherDoc.id + '.json');
+    await rename(conflict, join(root, 'original'));
+    await writeFile(conflict, 'conflict');
+    await worker.tick();
+    assert.equal(
+      (await getCase('professional')).documents.find((d) => d.kind === '999').failed,
+      true,
+    );
+    assert.equal(await readFile(conflict, 'utf8'), 'conflict');
+    await rename(join(root, 'original'), conflict);
+    await worker.tick();
+    assert.equal(
+      (await getCase('professional')).documents.find((d) => d.kind === '999').sent,
+      true,
+    );
+    // Force a failed final lease in the isolated DB. It must not stall the rest of this batch.
+    const victim = await getCase('facility');
+    await db.query('DELETE FROM local_events WHERE claim_id=$1 AND revision=1', [victim.id]);
+    await db.query(
+      "UPDATE local_claims SET claim_state='QUEUED',review=NULL,version=0 WHERE id=$1",
+      [victim.id],
+    );
+    await db.query(
+      "UPDATE claim_jobs SET status='RUNNING',attempts=max_attempts,lease=gen_random_uuid(),locked_by=gen_random_uuid(),locked_at=now()-interval '1 hour' WHERE id=(SELECT job_id FROM local_claims WHERE id=$1)",
+      [victim.id],
+    );
+    await db.query('UPDATE local_batches SET ready=false WHERE id=$1', [id]);
+    await worker.tick();
+    await worker.tick();
+    assert.equal((await get()).ready, true);
+    assert.deepEqual((await getCase('facility')).reasons, ['JOB_EXHAUSTED']);
+    await assert.rejects(move('approve', 'facility'));
   });

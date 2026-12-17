@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.3 fixture holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.2 recovery verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D2.1 candidate matching |
-| Current item | D2.3 fixture holds |
+| Previous item | H1.2 failure isolation |
+| Current item | H1.2 recovery verification |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/d2-local-candidates` / `8dd385f` |
-| Scope / paths | Synthetic pricing and evidence only. No signed contract assumptions. |
-| Next concrete step | Obtain signed terms and unit rules for production |
-| Next item in phase | H1.2 recovery hardening |
-| Next queued package | H1.2 recovery hardening |
+| Branch / base | `feat/h1-run-recovery` / `de7a17a` |
+| Scope / paths | Synthetic worker and isolated database only |
+| Next concrete step | Review local failure evidence and define pilot escalation ownership |
+| Next item in phase | H2.1 thresholds need owners. F2.2 correlation next. |
+| Next queued package | H2.1 thresholds need owners. F2.2 correlation next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated D2.3 evidence below. |
+| Verification | See the dated H1.2 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -186,3 +186,7 @@ Richard agreed to Q1 accepted-only queueing, Q3 independent statuses, configurab
 ### December 16, 2026 — D2.3 fixture holds — awaiting_review
 
 Codex added local synthetic range precedence, integer basis points, explicit inpatient and unsupported-setting holds, rate and coverage evidence per §9. All 16 domain tests passed on feat/d2-local-candidates. No fractional units, FLAT policy or signed rates. Next H1.2.
+
+### December 16, 2026 — H1.2 recovery verification — awaiting_review
+
+Codex added blocked-run retry, isolated per-document publication, durable failed delivery visibility and exhausted pricing holds per §§8 and 13. Migration 007 applied. Five DB tests passed on rerun and both timing suites passed input collision, replay, output conflict and stale final lease checks. No live routing or deletion. Next F2.2.

@@ -7,7 +7,7 @@ import { Icon } from './Icon.js';
 import './localRun.css';
 
 type Row = LocalRuns[number]['claims'][number];
-type Step = Exclude<LocalCommand['action'], 'start'>;
+type Step = Exclude<LocalCommand['action'], 'start' | 'retry'>;
 function options(c: Row): [Step, string][] {
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
@@ -114,7 +114,12 @@ export function LocalRunPage() {
         </label>
         <button
           className="run-button"
-          disabled={!query.data || query.isError || mutation.isPending || batch?.ready === false}
+          disabled={
+            !query.data ||
+            query.isError ||
+            mutation.isPending ||
+            (batch?.ready === false && !batch.problem)
+          }
           onClick={() => mutation.mutate({ action: 'start', id: crypto.randomUUID(), trigger })}
         >
           Start local run
@@ -132,7 +137,22 @@ export function LocalRunPage() {
       {mutation.isError && (
         <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
       )}
-      {batch && !batch.ready && (
+      {batch?.problem && (
+        <div role="alert" className="panel run-detail">
+          <h3>Run stopped · {readable(batch.problem)}</h3>
+          <p>
+            Check local storage and worker health before retrying. Original files stay unchanged.
+          </p>
+          <button
+            className="run-button"
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate({ action: 'retry', id: batch.id })}
+          >
+            Retry run
+          </button>
+        </div>
+      )}
+      {batch && !batch.ready && !batch.problem && (
         <p role="status">
           Worker processing · {rows.length} of 14 receipts linked. Waiting for validation and
           pricing.
@@ -252,7 +272,13 @@ export function LocalRunPage() {
                   <span>
                     {d.kind} · {d.id}.json
                   </span>
-                  <span>{d.sent ? 'Published' : 'Awaiting worker'}</span>
+                  <span>
+                    {d.sent
+                      ? 'Published'
+                      : d.failed
+                        ? 'Publication failed · retry pending'
+                        : 'Awaiting worker'}
+                  </span>
                 </div>
               ))}
               <h3>History</h3>

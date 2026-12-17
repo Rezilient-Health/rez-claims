@@ -17,6 +17,7 @@ export const scenarios = [
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('start'),
     id: z.uuid(),
@@ -77,6 +78,7 @@ export const LocalRuns = z.array(
     createdAt: z.string(),
     trigger: z.string(),
     ready: z.boolean(),
+    problem: z.string().nullable(),
     claims: z.array(
       z.object({
         id: z.uuid(),
@@ -88,7 +90,9 @@ export const LocalRuns = z.array(
         remit: z.string(),
         reasons: z.array(z.string()),
         review: LocalReview.nullable(),
-        documents: z.array(z.object({ kind: z.string(), sent: z.boolean(), id: z.uuid() })),
+        documents: z.array(
+          z.object({ kind: z.string(), sent: z.boolean(), failed: z.boolean(), id: z.uuid() }),
+        ),
         events: z.array(
           z.object({
             action: z.string(),
