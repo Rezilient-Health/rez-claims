@@ -121,6 +121,17 @@ try {
     assert.equal(await dialog.locator('code').first().innerText(), code);
     await button('Close').click();
   }
+  await tab('Reference data');
+  await p.getByLabel('Find a record').fill('VISIT');
+  assert.equal(await p.locator('.ops tbody tr').count(), 2);
+  await p.getByRole('button', { name: /Members ·/ }).click();
+  await p.getByLabel('Find a record').fill('SYN-M0');
+  await p.getByLabel('Service date', { exact: true }).fill('2027-01-01');
+  await p.getByText('Outside period', { exact: true }).waitFor();
+  await p
+    .getByLabel('Import Members CSV')
+    .setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('invalid') });
+  await p.getByText(/draft was not changed/).waitFor();
   await tab('Settings');
   await p.getByRole('button', { name: /837 claims/ }).click();
   await p.getByLabel('Connection type').selectOption('SFTP');
@@ -143,6 +154,7 @@ try {
       'Files',
       'Exceptions',
       'Payments',
+      'Reference data',
       'Access',
       'Tests',
       'Settings',

@@ -1,3 +1,4 @@
+import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { useState } from 'react';
@@ -26,6 +27,7 @@ const tabs = [
   'Files',
   'Exceptions',
   'Payments',
+  'Reference data',
   'Access',
   'Tests',
   'Settings',
@@ -78,7 +80,7 @@ export function Operations() {
   });
   const versions = useQuery({
     queryKey: ['local-references'],
-    enabled: !!focus,
+    enabled: !!focus || tab === 'Reference data',
     queryFn: async () => Reference.array().parse(await read('local-references')),
   });
   const mutation = useMutation({
@@ -724,6 +726,26 @@ export function Operations() {
           </section>
         </>
       )}
+      {tab === 'Reference data' &&
+        (versions.data ? (
+          <ReferenceAdmin
+            catalog={versions.data}
+            admin={allowed(role, 'reference')}
+            start={(version) =>
+              send({
+                action: 'start',
+                id: crypto.randomUUID(),
+                referenceVersion: version,
+                empty: settings.empty,
+                trigger: settings.trigger,
+              })
+            }
+          />
+        ) : (
+          <section className="panel">
+            <p>{versions.isError ? 'Could not load reference data.' : 'Loading reference data…'}</p>
+          </section>
+        ))}
       {tab === 'Access' && (
         <section className="panel">
           <div className="tools">

@@ -77,3 +77,9 @@ A successful worker heartbeat is recorded at most every 15 seconds. Check the wo
 ## Escalation handoff
 
 Select **Escalated** in the main queue. Filter by role or hours waiting. The oldest open requests appear first. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.
+
+## Reference data
+
+In **Operations → Reference data**, choose a base version. Inspect rates or search the member, employer and provider rosters for a service date. Download the selected CSV to see the exact synthetic headers. Administrators can import replacement CSVs, inspect changes, choose effective dates and save a new SYN-LAB- version. Use **Run saved version** to generate 14 cases with the pinned version.
+
+Rates use integer cents for per-unit amounts or basis points for percentages. The importer accepts simple unquoted synthetic CSV only. New source formats, contract interpretation, real identifiers and signed rates remain outside this local workflow.
