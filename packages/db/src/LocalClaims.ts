@@ -610,13 +610,24 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       });
     },
     async overview() {
-      const [config, batches, events, updates, processing] = await db.$transaction(
+      // Keep independent collections as sequential reads in the same snapshot.
+      // Parallel nested includes can queue overlapping queries on a single pg client.
+      const [
+        config,
+        batches,
+        events,
+        updates,
+        processing,
+        revoked,
+        escalations,
+        postings,
+        documents,
+      ] = await db.$transaction(
         [
           db.local_settings.findUnique({ where: { id: 1 } }),
           db.local_batches.findMany({
             orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
             include: {
-              roles: true,
               claims: {
                 orderBy: [{ scenario: 'asc' }, { id: 'asc' }],
                 select: {
@@ -625,12 +636,6 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                   scenario: true,
                   owner: true,
                   escalated: true,
-                  updates: {
-                    where: { action: 'ESCALATE' },
-                    orderBy: { revision: 'desc' },
-                    take: 1,
-                    select: { at: true },
-                  },
                   claim_state: true,
                   payment_state: true,
                   remit_state: true,
@@ -638,16 +643,6 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                   canonical: true,
                   review: true,
                   receipt: { select: { received_at: true } },
-                  events: { select: { bank_reference: true, action: true, at: true } },
-                  documents: {
-                    select: {
-                      id: true,
-                      kind: true,
-                      failed_at: true,
-                      response_failed_at: true,
-                      sent_at: true,
-                    },
-                  },
                 },
               },
             },
@@ -675,9 +670,52 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             select: { entity_id: true, actor: true, at: true, action: true },
           }),
           db.local_intake.findUniqueOrThrow({ where: { id: 1 } }),
+          db.local_roles.findMany({
+            where: { revoked: true },
+            select: { batch_id: true, role: true },
+          }),
+          db.local_review_actions.findMany({
+            where: { action: 'ESCALATE' },
+            orderBy: { revision: 'asc' },
+            select: { claim_id: true, at: true },
+          }),
+          db.local_events.findMany({
+            where: {
+              OR: [
+                { action: { in: ['APPROVE', 'PAYMENT_RETURNED'] } },
+                { bank_reference: { not: null } },
+              ],
+            },
+            select: { claim_id: true, bank_reference: true, action: true, at: true },
+          }),
+          db.local_documents.findMany({
+            select: {
+              claim_id: true,
+              id: true,
+              kind: true,
+              failed_at: true,
+              response_failed_at: true,
+              sent_at: true,
+            },
+          }),
         ],
         { isolationLevel: 'RepeatableRead' },
       );
+
+      function groupRows<T>(rows: T[], key: (row: T) => string) {
+        const groups = new Map<string, T[]>();
+        for (const row of rows) {
+          const id = key(row);
+          const group = groups.get(id);
+          if (group) group.push(row);
+          else groups.set(id, [row]);
+        }
+        return groups;
+      }
+      const revokedByBatch = groupRows(revoked, (r) => r.batch_id);
+      const latestEscalation = new Map(escalations.map((e) => [e.claim_id, e.at]));
+      const eventsByClaim = groupRows(postings, (e) => e.claim_id);
+      const docsByClaim = groupRows(documents, (d) => d.claim_id);
       return Overview.parse({
         processing: {
           ...processing,
@@ -711,10 +749,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           ready: b.ready,
           problem: b.problem,
           replay: b.replay_of,
-          revoked: b.roles.filter((r) => r.revoked).map((r) => r.role),
+          revoked: (revokedByBatch.get(b.id) ?? []).map((r) => r.role),
         })),
         rows: batches.flatMap((b) =>
           b.claims.map((c) => {
+            const history = eventsByClaim.get(c.id) ?? [];
             const claim = c.canonical ? parseCanonicalClaim(c.canonical) : null;
             return {
               id: c.id,
@@ -728,16 +767,16 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               member: claim?.memberId ?? '',
               owner: c.owner,
               escalated: c.escalated,
-              approvedAt: c.events.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
-              escalatedAt: c.escalated ? (c.updates[0]?.at.toISOString() ?? null) : null,
+              approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
+              escalatedAt: c.escalated ? (latestEscalation.get(c.id)?.toISOString() ?? null) : null,
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
-              bank: c.events.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
-              returned: c.events.some((e) => e.action === 'PAYMENT_RETURNED'),
-              docs: c.documents.map((d) => ({
+              bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
+              returned: history.some((e) => e.action === 'PAYMENT_RETURNED'),
+              docs: (docsByClaim.get(c.id) ?? []).map((d) => ({
                 id: d.id,
                 kind: d.kind,
                 state:

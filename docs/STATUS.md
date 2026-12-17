@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.8 verify role changes and revocation on pending review actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.6 investigate exchange database concurrency warnings and test recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.7 employee identity readiness and mapped-role validation |
-| Current item | E1.8 verify role changes and revocation on pending review actions |
+| Previous item | E1.8 verify role changes and revocation on pending review actions |
+| Current item | H2.6 investigate exchange database concurrency warnings and test recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/pending-access / 6438325 |
-| Scope / paths | Signed API and exchange drills. Synthetic sessions and disposable databases only. |
-| Next concrete step | Trace concurrent queries in synthetic exchange and verify restart and recovery |
-| Next item in phase | H2.6 investigate exchange database concurrency warnings and test recovery |
-| Next queued package | H2.6 investigate exchange database concurrency warnings and test recovery |
+| Branch / base | fix/exchange-query-order / ce8298d |
+| Scope / paths | Disposable exchange, database adapter and recovery checks. Synthetic data only. |
+| Next concrete step | Compare the phase checklist with executable evidence and identify outstanding local work |
+| Next item in phase | H2.7 verify local readiness and document remaining acceptance dependencies |
+| Next queued package | H2.7 verify local readiness and document remaining acceptance dependencies |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.8 evidence below. |
+| Verification | See dated H2.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -439,3 +439,7 @@ Codex added a fictional employee group check to the signed issuer drill and Oper
 ### December 17, 2026 — E1.8 verify role changes and revocation on pending review actions — awaiting_review
 
 Codex tested pending approval, reserve and return after session changes, revocation and batch disablement (§11). API now reports denied grants as 403. The user sees an access explanation. npm run check passed 93 tests. HTTP and SFTP exchange drills passed including unchanged claim snapshots after denial. Web build and operations-browser.mjs passed with an actual mid-review revocation, restored approval, desktop and mobile Operations and full independent payment Demo. Synthetic only. Live identity, release and deployment remain unapproved.
+
+### December 17, 2026 — H2.6 investigate exchange database concurrency warnings and test recovery — awaiting_review
+
+Codex separated related overview reads inside one repeatable-read transaction. Exchange assertions now verify revoked roles, approval, bank reference, return and sent document status. npm run check passed 93 tests. Both exchange transports and operations-drill passed with --throw-deprecation. Restore passed with matching bytes, 14 receipts, 11 jobs, one settlement and one resumed 835. Load passed with 210 synthetic claims, 240 contention attempts and zero dead letters. Operations and employee browser checks passed including full independent Demo after the API restart. Local synthetic evidence only. Production volume, recovery objectives and human approval remain open.

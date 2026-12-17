@@ -188,9 +188,13 @@ for (const transport of ['HTTPS', 'SFTP'])
         await operators.staleSession(role, command, route);
         await operators.denied(role, { ...access, revoked: true }, 'operations');
         await operators.run('admin', { ...access, revoked: true }, 'operations');
+        const revokedRoles = async () =>
+          (await store.overview()).runs.find((r) => r.id === id).revoked;
+        assert.deepEqual(await revokedRoles(), [access.role]);
         await operators.denied(role, command, route);
         assert.deepEqual(await claim(), before);
         await operators.run('admin', { ...access, revoked: false }, 'operations');
+        assert.deepEqual(await revokedRoles(), []);
       };
       for (const [role, action] of [
         ['reviewer', 'approve'],
@@ -278,6 +282,11 @@ for (const transport of ['HTTPS', 'SFTP'])
       await checkPending('finance', reversal, 'operations');
       await operators.run('finance', reversal, 'operations');
       await operators.run('finance', reversal, 'operations');
+      const summary = (await store.overview()).rows.find((row) => row.id === c.id);
+      assert.ok(summary.approvedAt);
+      assert.equal(summary.returned, true);
+      assert.deepEqual(summary.bank, [settled.bankReference]);
+      assert.ok(summary.docs.some((doc) => doc.id === documentId && doc.state === 'Sent'));
       const register = paymentRegister(await get());
       assert.equal(register.paid, 0);
       assert.equal(register.outstanding, 12500);

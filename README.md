@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.8 verify role changes and revocation on pending review actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.6 investigate exchange database concurrency warnings and test recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E1.7 employee identity readiness and mapped-role validation | E1.8 verify role changes and revocation on pending review actions · awaiting_review | Trace concurrent queries in synthetic exchange and verify restart and recovery | H2.6 investigate exchange database concurrency warnings and test recovery |
+| E1.8 verify role changes and revocation on pending review actions | H2.6 investigate exchange database concurrency warnings and test recovery · awaiting_review | Compare the phase checklist with executable evidence and identify outstanding local work | H2.7 verify local readiness and document remaining acceptance dependencies |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
