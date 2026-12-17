@@ -42,3 +42,23 @@ If a rehearsal input differs from the generated fixture, the worker stops that b
 Use [Local claims](LOCAL_RUNS.md) to find the affected run. Health counts include earlier pages. Check **Awaiting funds** for unresolved reservations, **Initiated** for bank discrepancies and **Rejected** for negative responses. A pending approval remains unconsumed until a successful reservation. Pending approvals, pending acknowledgments and normal review holds are informational until aging criteria are supplied. Correct the simulated funding or confirmation through the UI. A rejected response has no reset action. Preserve its history for disposition.
 
 Choose **Open worklist · All runs** in Local claims to find stopped batches, publication failures, holds, approvals, payments and responses. Filter by issue and age since intake. These filters are investigative aids and do not define an SLA. One row can carry multiple flags. Opening a row selects the exact run and claim. The list refreshes every ten seconds while open.
+
+## Test thresholds and alert ownership
+
+Expand **Operational alerts** under Local claims to change the three limits for the current browser. The feed refreshes every 15 seconds. The CLI accepts the same limits through environment variables. Values are whole minutes from 1 through 999999. The synthetic defaults are 1440 minutes for reviews, 60 for delivery, reply and reconciliation, and 5 for overdue jobs and S3 demo inactivity. These are test settings only.
+
+```sh
+CLAIMS_REVIEW_MINUTES=30 CLAIMS_RESPONSE_MINUTES=15 CLAIMS_WORKER_MINUTES=2 npm run local:health
+```
+
+Review age is measured from receipt. Response age starts at publication. Reconciliation age starts at the later of acceptance and settlement. A stopped S3 worker alerts only when work is waiting. Deliberate idle runs remain readable. A stopped run, failed publication or reply, negative response, bank mismatch, dead letter or funding wait triggers review immediately. CLI exit 2 includes overdue items. No external notification is sent.
+
+## Isolated drills
+
+With the local Compose database running, build the current workspace before using these commands. The scripts connect to the local test stack on loopback port 54329, create UUID-named drill databases and temporary file trees, and remove just those resources in cleanup. They do not restore over the working database. On interruption inspect the generated drill databases before cleanup.
+
+- `npm run test:load -- 15` exercises 210 submissions. The argument selects 1–100 batches of 14. Each batch includes four competing commands for each of approval, reservation, initiation and settlement. Look for zero dead letters and one remittance per batch.
+- `npm run test:restore` stops its generated workload after settlement, dumps PostgreSQL to memory and restores into a second database. It compares the corresponding file hashes, replays the confirmation and confirms that exactly one 835 publishes. It does not create a retained backup of the shared environment.
+- `node scripts/reference-drill.mjs` tests isolated proposal import, conflict handling and repricing with a new version.
+
+Production retention, encryption, backup scheduling, alert routing, recovery time and recovery point targets require operational sign-off.

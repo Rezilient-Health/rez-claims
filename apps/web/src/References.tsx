@@ -112,7 +112,8 @@ export function References({ value, choose }: { value: string; choose: (value: s
       {candidate ? (
         <>
           <p>
-            {candidate.version} · {candidate.entries.length} rates · {changes.length} changes
+            {candidate.version} · {candidate.entries.length} rates · {changes.length}{' '}
+            {changes.length === 1 ? 'change' : 'changes'}
           </p>
           <div className="table-window">
             <table>
