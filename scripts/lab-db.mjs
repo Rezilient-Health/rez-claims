@@ -35,3 +35,7 @@ export async function sandbox(task, { migrate = true, port = 54329 } = {}) {
     }
   }
 }
+
+export function browserSandbox(task) {
+  return sandbox(task, { port: Number(process.env.CLAIMS_BROWSER_POSTGRES_PORT ?? 54329) });
+}

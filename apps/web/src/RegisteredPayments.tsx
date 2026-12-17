@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { RegisteredComparison, RegisteredReport, type Overview } from '@rez-claims/contracts';
@@ -25,6 +25,7 @@ function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
   );
 }
 export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
+  const [notice, notify] = useState('');
   const [selected, set] = useState('');
   const [group, choose] = useState('');
   const available = runs.filter((r) => !r.s3 && r.ready && !r.replay);
@@ -55,6 +56,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             aria-label="Payment report run"
             value={batch}
             onChange={(e) => {
+              notify('');
               set(e.target.value);
               compare('');
               choose('');
@@ -72,7 +74,10 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           <select
             aria-label="Registered employer filter"
             value={group}
-            onChange={(e) => choose(e.target.value)}
+            onChange={(e) => {
+              notify('');
+              choose(e.target.value);
+            }}
           >
             <option value="">All matched groups</option>
             {codes.map((code) => (
@@ -85,17 +90,19 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             )}
           </select>
         )}
-        {report && !!matched?.length && (
-          <a
-            href={
-              '/api/registered-report.csv?' +
-              new URLSearchParams({ batch: report.batch, ...(group ? { group } : {}) })
-            }
-          >
-            {group ? 'Download selected group CSV' : 'Download matched groups CSV'}
-          </a>
+        {report && !!matched?.length && result.data && (
+          <ReportDownload
+            key={[batch, baseline, group, result.data.version].join('/')}
+            batch={report.batch}
+            baseline={previous?.batch}
+            group={group}
+            version={result.data.version}
+            notify={notify}
+            refresh={() => void result.refetch()}
+          />
         )}
       </div>
+      {notice && <p role="alert">{notice}</p>}
       <details className="report-help">
         <summary>How these totals are calculated</summary>
         <p>
@@ -149,7 +156,10 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             <select
               aria-label="Comparison run"
               value={other?.id ?? ''}
-              onChange={(e) => compare(e.target.value)}
+              onChange={(e) => {
+                notify('');
+                compare(e.target.value);
+              }}
             >
               <option value="">Choose a baseline run</option>
               {available
@@ -189,9 +199,84 @@ function usePaymentReport(batch?: string, baseline?: string) {
         ? RegisteredComparison.parse(json)
         : { current: RegisteredReport.parse(json), baseline: undefined };
       if (pair.current.batch !== batch || pair.baseline?.batch !== baseline) throw Error();
-      return pair;
+      const version = response.headers.get('X-Report-Version');
+      if (!version || !/^[a-f0-9]{64}$/.test(version)) throw Error();
+      return { ...pair, version };
     },
   });
+}
+
+function ReportDownload({
+  batch,
+  baseline,
+  group,
+  version,
+  notify,
+  refresh,
+}: {
+  batch: string;
+  baseline: string | undefined;
+  group: string;
+  version: string;
+  notify: (message: string) => void;
+  refresh: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  async function download() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    notify('');
+    try {
+      const params = new URLSearchParams({
+        batch,
+        version,
+        ...(baseline ? { baseline } : {}),
+        ...(group ? { group } : {}),
+      });
+      const res = await fetch('/api/registered-report.csv?' + params, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (!res.ok || !res.headers.get('content-type')?.startsWith('text/csv')) {
+        notify(
+          res.status === 412
+            ? 'The report changed. Review the refreshed totals before downloading again.'
+            : 'Download unavailable. Check your access and the latest payment records.',
+        );
+        refresh();
+        return;
+      }
+      const blob = await res.blob();
+      if (controller.signal.aborted) return;
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = 'registered-' + (group || 'groups') + '-' + batch + '.csv';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      if (!controller.signal.aborted)
+        notify('Download interrupted. Check your connection and try again.');
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  return (
+    <button className="link" disabled={busy} onClick={download}>
+      {busy
+        ? 'Checking totals…'
+        : group
+          ? 'Download selected group CSV'
+          : 'Download matched groups CSV'}
+    </button>
+  );
 }
 
 function scopeTotals(report: RegisteredReport, group: string) {

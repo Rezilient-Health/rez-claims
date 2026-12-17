@@ -25,10 +25,17 @@ const totals = z
     'Unbalanced payment totals',
   );
 const key = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
-export const RegisteredDownload = z.strictObject({ batch: z.uuid(), group: key.optional() });
+
 export const RegisteredQuery = z
   .strictObject({ batch: z.uuid(), baseline: z.uuid().optional() })
   .refine((q) => q.batch.toLowerCase() !== q.baseline?.toLowerCase());
+export const RegisteredDownload = RegisteredQuery.safeExtend({
+  group: key.optional(),
+  version: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+}).refine((q) => !q.baseline || !!q.version);
 export const RegisteredReport = z
   .strictObject({
     batch: z.uuid(),

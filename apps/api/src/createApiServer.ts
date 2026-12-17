@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { registeredCsv, reportCsv } from './reportCsv.js';
 import { sampleReport, runHoldChecks } from '@rez-claims/domain';
 import { routeProbe } from '@rez-claims/integrations';
@@ -178,22 +179,28 @@ export function createApiServer(
         const { batch } = input.data;
         const group = 'group' in input.data ? input.data.group : undefined;
         try {
-          if ('baseline' in input.data && input.data.baseline) {
-            const pair = await local.registeredComparison?.(batch, input.data.baseline);
-            if (!pair) return send(404, { error: 'batch_unavailable' });
-            const comparison = RegisteredComparison.parse(pair);
-            if (
-              comparison.current.batch !== batch ||
-              comparison.baseline.batch !== input.data.baseline
-            )
-              throw Error('BATCH_MISMATCH');
-            return send(200, comparison);
-          }
-          const value = await local.registeredReport(batch);
+          const { baseline } = input.data;
+          const value = baseline
+            ? await local.registeredComparison?.(batch, baseline)
+            : await local.registeredReport(batch);
           if (!value) return send(404, { error: 'batch_unavailable' });
-          const report = RegisteredReport.parse(value);
-          if (report.batch !== batch) throw Error('BATCH_MISMATCH');
-          if (path === '/api/registered-report') return send(200, report);
+          const snapshot = baseline
+            ? RegisteredComparison.parse(value)
+            : RegisteredReport.parse(value);
+          const report = 'current' in snapshot ? snapshot.current : snapshot;
+          if (
+            report.batch !== batch ||
+            ('baseline' in snapshot && snapshot.baseline.batch !== baseline)
+          )
+            throw Error('BATCH_MISMATCH');
+          // The digest identifies aggregate figures only. Access is checked on every request.
+          const version = createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+          if (path === '/api/registered-report') {
+            response.setHeader('X-Report-Version', version);
+            return send(200, snapshot);
+          }
+          if ('version' in input.data && input.data.version && input.data.version !== version)
+            return send(412, { error: 'report_changed' });
           const matched = report.groups.filter((row) => !group || row.group === group);
           if (!matched.length) return send(404, { error: 'empty_report' });
           return csv('registered-' + (group ?? 'groups') + '-' + batch, registeredCsv(matched));

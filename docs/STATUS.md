@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.12 make employer reports and payment review usable on narrow phones · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.13 prevent stale CSV downloads when payment or enrollment totals change · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.11 verify employer report exceptions and recovery across historical plan changes |
-| Current item | G3.12 make employer reports and payment review usable on narrow phones |
+| Previous item | G3.12 make employer reports and payment review usable on narrow phones |
+| Current item | G3.13 prevent stale CSV downloads when payment or enrollment totals change |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/mobile-payments / 6020a57 |
-| Scope / paths | Mobile-first payment register and report controls, layout tests and mobile requirements in repo guidance. Keep desktop workflows and standalone Demo. |
-| Next concrete step | Verify a mobile CSV request still matches the report the reviewer saw |
-| Next item in phase | G3.13 prevent stale CSV downloads when payment or enrollment totals change |
-| Next queued package | G3.13 prevent stale CSV downloads when payment or enrollment totals change |
+| Branch / base | fix/report-download-version / 81d27f2 |
+| Scope / paths | Mobile download version validation, synthetic API checks and comparison refresh tests. No person-level fields in employer reports. |
+| Next concrete step | Verify employee report views and cached totals after role changes on phones |
+| Next item in phase | G3.14 verify registered payment report scope across employee role changes |
+| Next queued package | G3.14 verify registered payment report scope across employee role changes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.12 evidence below. |
+| Verification | See dated G3.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -663,3 +663,7 @@ Codex changed both report reads to a single repeatable-read snapshot for RP-1756
 ### December 17, 2026 — G3.12 make employer reports and payment review usable on narrow phones — awaiting_review
 
 Codex updated the mobile reviewer and Demo layouts for RP-1743 and RP-1756. AGENTS.md now requires narrow screen checks. npm run check passed 121 tests. scripts/phone-demo.mjs passed the full 18-action touch path, stage list and both document drawers at 320, 390 and 430 CSS pixels. scripts/registered-report-browser.mjs passed rate, payment, CSV and enrollment checks. During testing the shared local PostgreSQL server restarted twice with backend exit code 2 and recovered. Cause unconfirmed. The Operations suite passed on dedicated temporary PostgreSQL with all 13 sections at desktop and three phone widths. Browser tests emulate phones in Chromium. Physical device validation is open. Jira notes pending.
+
+### December 17, 2026 — G3.13 prevent stale CSV downloads when payment or enrollment totals change — awaiting_review
+
+Codex added version checks for RP-1756. npm run check passed before the additional API regression and npm test passed 122 tests including baseline-only changes and denied employee access. The first dedicated fixture setup stopped with ARCHIVE_FAILED before browser checks. scripts/registered-report-browser.mjs passed on fresh temporary memory-backed PostgreSQL, including payment and enrollment changes during a phone download. Both stale requests returned 412 without saving files and refreshed totals exported successfully. Local services and 320px phone preview checks passed. Jira draft pending. External permissions and real device tests remain open.

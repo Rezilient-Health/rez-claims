@@ -122,3 +122,71 @@ test('only known integrity failures expose a safe reason on local and group comm
     assert.equal((await post()).status, 403);
   }
 });
+
+test('comparison downloads verify both runs and recheck employee access on every request', async (t) => {
+  const batch = crypto.randomUUID();
+  const baseline = crypto.randomUUID();
+  const report = (id: string, returned: number) => {
+    const totals = {
+      people: 1,
+      claims: 1,
+      lines: 1,
+      billed: 30000,
+      approved: 12500,
+      billedDifference: 17500,
+      settled: 12500,
+      returned,
+      net: 12500 - returned,
+      outstanding: returned,
+    };
+    return {
+      batch: id,
+      totals,
+      excluded: 0,
+      ledgerNet: totals.net,
+      employers: [{ group: 'SYN-A', totals }],
+      groups: [{ group: 'SYN-A', plan: 'SYN-PLAN', totals }],
+      unresolved: [],
+    };
+  };
+  let reversal = 0;
+  let admin = true;
+  const server = createApiServer(
+    undefined,
+    undefined,
+    {
+      worklist: async () => ({ total: 0, items: [] }),
+      list: async () => [],
+      command: async () => {},
+      registeredReport: async () => report(batch, 0),
+      registeredComparison: async () => ({
+        current: report(batch, 0),
+        baseline: report(baseline, reversal),
+      }),
+    },
+    async () => (admin ? 'admin' : 'reviewer'),
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port + '/api/registered-report';
+  const query = '?batch=' + batch + '&baseline=' + baseline;
+  const response = await fetch(base + query);
+  assert.equal(response.status, 200);
+  const version = response.headers.get('X-Report-Version');
+  assert.match(version ?? '', /^[0-9a-f]{64}$/);
+  const url = base + '.csv' + query + '&version=' + version + '&group=SYN-A';
+  assert.equal((await fetch(url)).status, 200);
+  reversal = 12500;
+  const stale = await fetch(url);
+  assert.equal(stale.status, 412);
+  assert.deepEqual(await stale.json(), { error: 'report_changed' });
+  assert.equal(stale.headers.has('content-disposition'), false);
+  admin = false;
+  assert.equal((await fetch(url)).status, 403);
+  assert.equal((await fetch(base + query)).status, 403);
+});

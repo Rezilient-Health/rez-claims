@@ -7,10 +7,10 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createApiServer } from '@rez-claims/api';
-import { sandbox } from './lab-db.mjs';
+import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
-await sandbox((lab) =>
+await browserSandbox((lab) =>
   stage(lab, 2, async ({ store, worker, ids: [batch, baseline], rows }) => {
     const [run] = await store.list(undefined, batch);
     const sample = (name) => run.claims.find((c) => c.scenario === name);
@@ -133,6 +133,13 @@ await sandbox((lab) =>
       }
       assert.equal((await fetch(compareUrl + randomUUID())).status, 404);
       assert.equal((await fetch(base + '&baseline=' + baseline)).status, 400);
+      const version = (await fetch(compareUrl + baseline)).headers.get('X-Report-Version');
+      assert.match(version, /^[a-f0-9]{64}$/);
+      const paired = a + '&baseline=' + baseline + '&version=' + version;
+      assert.equal((await fetch(paired)).status, 200);
+      assert.equal((await fetch(paired + '&version=' + version)).status, 400);
+      assert.equal((await fetch(a + '&version=bad')).status, 400);
+      assert.equal((await fetch(a + '&version=' + version)).status, 412);
       const page = await browser.newPage({
         hasTouch: true,
         isMobile: true,
@@ -297,7 +304,10 @@ await sandbox((lab) =>
       await page.getByText(/Ask Operations to compare the 999 and 277CA/).waitFor();
       assert.ok(await page.locator('.command-alert').evaluate((e) => e === document.activeElement));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const ackWarning = page.getByRole('heading', { name: 'Check acknowledgments', exact: true });
+      const ackWarning = page.getByRole('heading', {
+        name: 'Check acknowledgments',
+        exact: true,
+      });
       await ackWarning.waitFor();
       assert.equal(await approve.count(), 0);
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
@@ -525,7 +535,7 @@ await sandbox((lab) =>
       assert.equal(await panel.getByText('SYN-B · SYN-B-PLAN').count(), 0);
       const [file] = await Promise.all([
         page.waitForEvent('download'),
-        panel.getByRole('link', { name: 'Download selected group CSV' }).click(),
+        panel.getByRole('button', { name: 'Download selected group CSV' }).tap(),
       ]);
       const csv = await readFile(await file.path(), 'utf8');
       assert.equal(
@@ -669,25 +679,50 @@ await sandbox((lab) =>
       await adjustBaseline(1);
       await refresh(409);
       await panel.getByText(/Unable to verify both runs/).waitFor();
-      assert.equal(await panel.getByRole('link', { name: /CSV/ }).count(), 0);
+      assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
       assert.equal(await comparison.getByText(/Change in net/).count(), 0);
       await adjustBaseline(-1);
       await refresh();
       await comparison.getByText('Change in net +$125.00').waitFor();
-      await store.operate({
-        action: 'return_payment',
-        id,
-        version: (await latest()).version,
-        reference: randomUUID(),
-      });
-      assert.match(await (await fetch(a)).text(), /12500,12500,0,12500\r\n$/);
-      await refresh();
+      const download = panel.getByRole('button', { name: 'Download selected group CSV' });
+      let filesSaved = 0;
+      page.on('download', () => filesSaved++);
+      const checkStale = async (change) => {
+        // Apply a change after the user taps but before the export reaches the API.
+        await page.route(
+          '**/api/registered-report.csv?*',
+          async (route) => {
+            await change();
+            await route.fallback();
+          },
+          { times: 1 },
+        );
+        const requested = page.waitForResponse((r) =>
+          r.url().includes('/api/registered-report.csv?'),
+        );
+        await download.tap();
+        assert.equal((await requested).status(), 412);
+        await panel.getByText(/The report changed/).waitFor();
+      };
+      await checkStale(async () =>
+        store.operate({
+          action: 'return_payment',
+          id,
+          version: (await latest()).version,
+          reference: randomUUID(),
+        }),
+      );
+      assert.equal((await fetch(paired)).status, 412);
       await comparison.getByText('Change in net $0.00').waitFor();
       await panel.getByText('Settled $125.00 · Returned $125.00').first().waitFor();
-      await register('SYN-OTHER', 'professional');
-      await refresh();
+      assert.equal(filesSaved, 0);
+      const [revised] = await Promise.all([page.waitForEvent('download'), download.tap()]);
+      assert.match(await readFile(await revised.path(), 'utf8'), /12500,12500,0,12500\r\n$/);
+      assert.equal(filesSaved, 1);
+      await checkStale(() => register('SYN-OTHER', 'professional'));
       await panel.getByText('No current match for this group.', { exact: true }).waitFor();
-      assert.equal(await panel.getByRole('link', { name: /CSV/ }).count(), 0);
+      assert.equal(filesSaved, 1);
+      assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
       assert.equal(await comparison.getByText(/Change in net/).count(), 0);
       await panel.getByLabel('Registered employer filter').selectOption('');
       await comparison.getByText('Unresolved claims 1 → 2').waitFor();
