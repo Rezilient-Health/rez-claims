@@ -1523,11 +1523,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     },
     async publicationFailed(id: string) {
       await db.$transaction(async (tx) => {
-        const result = await tx.local_documents.updateMany({
-          where: { id, sent_at: null, failed_at: null },
-          data: { failed_at: new Date() },
-        });
-        if (result.count)
+        const first =
+          await tx.$executeRaw`UPDATE local_documents SET failed_at=clock_timestamp(), delivery_order=clock_timestamp()
+          WHERE id=${id}::uuid AND sent_at IS NULL AND failed_at IS NULL`;
+        if (!first && !exchangeId) {
+          await tx.$executeRaw`UPDATE local_documents SET delivery_order=clock_timestamp()
+            WHERE id=${id}::uuid AND sent_at IS NULL AND failed_at IS NOT NULL`;
+        }
+        if (first)
           await tx.audit_events.create({
             data: {
               entity: 'local_document',
@@ -1687,6 +1690,25 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       sha256: string | null;
     }) {
       await checkOutbound(db, doc);
+    },
+    // Separate capacity keeps both fresh work and older retries moving.
+    // Host S3 exchanges use unsent() and explicit operator retries instead.
+    async localDeliveryPage() {
+      if (exchangeId) throw Error('LOCAL_ONLY');
+      const page = (retry: boolean, take: number) =>
+        db.local_documents.findMany({
+          where: {
+            sent_at: null,
+            failed_at: retry ? { not: null } : null,
+            claim: { batch: { s3_demo: false } },
+          },
+          orderBy: [{ delivery_order: 'asc' }, { kind: 'desc' }, { id: 'asc' }],
+          take,
+        });
+      const [fresh, retries] = await db.$transaction([page(false, 100), page(true, 8)], {
+        isolationLevel: 'RepeatableRead',
+      });
+      return [...fresh, ...retries];
     },
     unsent: () =>
       db.local_documents.findMany({

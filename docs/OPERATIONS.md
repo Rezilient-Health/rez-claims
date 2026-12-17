@@ -93,3 +93,9 @@ Run `npm run test:restore` to rehearse both database restore and a worker interr
 The third restore exercise captures a two-claim reservation with one deliberately detached trace, plus an independent settled claim. The restored worker must leave both affected 835s unpublished, report both claims under **Reservation mismatch** and continue the independent delivery. A restart must preserve the failure and avoid duplicate audit records. The test then reverses its own injected fault in the temporary database and checks all three original document IDs, file hashes and payment postings.
 
 Outside this drill, preserve the approval, trace, bank records and original bytes. Ask Finance and engineering to investigate. Do not rewrite event history or issue a replacement payment. Preflight checks run before publishing, and the database verifies the 835 again before recording delivery. If evidence changes between those steps, a file may already exist. Compare its digest and partner receipt before retrying.
+
+### Local outbound backlog
+
+Each local worker poll reads up to 100 new documents and eight retries from one database snapshot. New files go first. Repeated failures move to the back of the retry queue, including across restarts. The first failure timestamp and its audit event remain stable until delivery succeeds. These page sizes are local tuning choices. S3 demo failures still require an explicit retry.
+
+Run `node --throw-deprecation scripts/delivery-backlog.mjs` with the built workspace and local PostgreSQL. A simulated outage checks rotation and fresh work during recovery. A separate disposable run checks that a database snapshot behind the filesystem catches up across multiple pages without replacing existing files.

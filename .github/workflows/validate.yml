@@ -39,6 +39,7 @@ jobs:
       - run: npm run test:exchange
       - run: npm run test:remittance
       - run: npm run test:restore
+      - run: node --throw-deprecation scripts/delivery-backlog.mjs
       - run: docker compose --profile app up -d --build --wait
       - run: curl --fail http://127.0.0.1:4310/api/status
       - run: curl -fsS http://127.0.0.1:4311/ | grep -F 'Rezilient Claims'

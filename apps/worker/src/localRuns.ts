@@ -171,7 +171,7 @@ export async function localRuns(
           );
         }
       }
-      for (const d of await claims.unsent()) {
+      for (const d of await claims.localDeliveryPage()) {
         try {
           await claims.verifyOutbound(d);
           const bytes = Buffer.from(JSON.stringify(d.payload));

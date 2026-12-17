@@ -1,0 +1,124 @@
+import { stage } from './contention.mjs';
+import { stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createLocalClaims, fixture } from '@rez-claims/db';
+import { scenarios } from '@rez-claims/contracts';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
+import { sandbox } from './lab-db.mjs';
+
+await sandbox(async ({ url, root, db }) => {
+  const store = createLocalClaims(url);
+  const sources = new Map();
+  const failures = new Set();
+  const attempts = [];
+  const published = new Map();
+  let blocked = true;
+  const adapter = (storage) => ({
+    listInbound: async () =>
+      [...sources].map(([key, data]) => ({ key, size: data.length, modifiedAt: new Date(0) })),
+    readInbound: async (key) => sources.get(key),
+    archive: (...args) => storage.archive(...args),
+    publishOutbound: async (key, bytes, kind) => {
+      attempts.push(key);
+      if (blocked && (failures.size === 0 || failures.has(key))) throw Error('TEST_OFFLINE');
+      const result = await storage.publishOutbound(key, bytes, kind);
+      published.set(key, (published.get(key) ?? 0) + 1);
+      return result;
+    },
+  });
+  let worker = await localRuns(url, root, adapter);
+  const start = async () => {
+    const id = randomUUID();
+    for (const name of scenarios)
+      sources.set(id + '-' + name + '.json', Buffer.from(fixture(id, name)));
+    await store.command({ action: 'start', id, trigger: 'SETTLEMENT' });
+    await worker.tick();
+    const [run] = await store.list(undefined, id);
+    assert.ok(run.ready);
+    return run.claims.flatMap((c) => c.documents);
+  };
+  try {
+    const original = await start();
+    assert.ok(original.length > 16 && original.every((d) => d.failed && !d.sent));
+    const timestamps = async () =>
+      (
+        await db.query(
+          'SELECT id,failed_at FROM local_documents WHERE failed_at IS NOT NULL ORDER BY id',
+        )
+      ).rows;
+    const initial = await timestamps();
+    for (const doc of original) failures.add(doc.id + '.json');
+    attempts.length = 0;
+    const fresh = await start();
+    assert.ok(fresh.every((d) => d.sent && !d.failed));
+    const first = attempts.filter((key) => failures.has(key));
+    assert.equal(first.length, 8);
+    assert.ok(attempts.slice(0, fresh.length).every((key) => !failures.has(key)));
+    await worker.close();
+    worker = await localRuns(url, root, adapter);
+    attempts.length = 0;
+    await worker.tick();
+    assert.equal(attempts.length, 8);
+    assert.equal(new Set([...first, ...attempts]).size, 16);
+    assert.deepEqual(await timestamps(), initial);
+    const audits = async (action) =>
+      (
+        await db.query(
+          "SELECT count(*)::int n FROM audit_events WHERE entity='local_document' AND action=$1",
+          [action],
+        )
+      ).rows[0].n;
+    assert.equal(await audits('PUBLICATION_FAILED'), original.length);
+    blocked = false;
+    for (let i = 0; i < Math.ceil(original.length / 8); i++) await worker.tick();
+    await worker.tick();
+    assert.equal((await store.unsent()).length, 0);
+    assert.equal(published.size, original.length + fresh.length);
+    assert.ok([...published.values()].every((n) => n === 1));
+    assert.equal(await audits('LOCAL_PUBLICATION'), published.size);
+    assert.equal(await audits('PUBLICATION_FAILED'), original.length);
+    console.log(
+      'Bounded retries rotated after restart, preserved first failure times and delivered all ' +
+        published.size +
+        ' documents once.',
+    );
+  } finally {
+    await worker.close();
+    await store.close();
+  }
+});
+
+// Simulate restored database state lagging already published synthetic files.
+await sandbox((lab) =>
+  stage(lab, 4, async ({ store, worker }) => {
+    const output = join(lab.root, 'rehearsal', 'outbound');
+    const { rows } = await lab.db.query('SELECT id,sha256 FROM local_documents ORDER BY id');
+    assert.ok(rows.length > 100);
+    const stamps = async () =>
+      Promise.all(
+        rows.map(async (row) => {
+          const file = await stat(join(output, row.id + '.json'), { bigint: true });
+          return [file.ino, file.mtimeNs];
+        }),
+      );
+    const before = await stamps();
+    await lab.db.query('UPDATE local_documents SET sent_at=NULL,sha256=NULL');
+    assert.equal((await store.localDeliveryPage()).length, 100);
+    await worker.tick();
+    assert.equal((await store.unsent()).length, rows.length - 100);
+    await worker.tick();
+    assert.equal((await store.unsent()).length, 0);
+    assert.deepEqual(
+      (await lab.db.query('SELECT id,sha256 FROM local_documents ORDER BY id')).rows,
+      rows,
+    );
+    assert.deepEqual(await stamps(), before);
+    console.log(
+      'Recovered ' +
+        rows.length +
+        ' existing outbound files across two pages without replacing them.',
+    );
+  }),
+);
