@@ -1,6 +1,6 @@
 # Phase plan
 
-**D5.5 measure automation eligibility against actual synthetic review outcomes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.7 employee identity readiness and mapped-role validation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -17,7 +17,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 - [x] **C2.7** — Document input sources and compare proposed routes with baseline synthetic intake in Operations.
 - [x] **C2.6** — Build synthetic identity and mixed-group fixtures for ID-01–04 and GR-01–03. Keep C2.5 ownership open.
 - [ ] **D2.4** — Exercise plan design and accumulator cases PL-01–02 against approved examples once responsibility is confirmed.
-- [ ] **E1.7** — Verify simulated employee identity mappings and fail-closed role handling before external sign-in.
+- [x] **E1.7** — Verify simulated employee identity mappings and fail-closed role handling before external sign-in.
+- [ ] **E1.8** — Verify pending review and payment commands after revocation and role changes.
 - [x] **D5.5** — Compare deterministic review readiness against recorded synthetic decisions while leaving automatic finalization off.
 - [x] **H1.7** — Check report attribution against registered group history and recorded synthetic payments.
 - [x] **H1.6** — Verify employer reporting, scoped carrier exports and Yuzu visibility using RP-01–03 and YZ-01. [Scenario matrix](EMPLOYER_SCENARIOS.md).

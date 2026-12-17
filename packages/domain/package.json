@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./employee-mapping": {
+      "types": "./dist/employeeMapping.d.ts",
+      "import": "./dist/employeeMapping.js"
+    },
     "./review-readiness": {
       "types": "./dist/reviewReadiness.d.ts",
       "import": "./dist/reviewReadiness.js"

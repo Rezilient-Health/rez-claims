@@ -59,3 +59,9 @@ Use distinct keys and isolated roots per partner and environment. Allow inbound 
 `npm run test:exchange` uses distinct partner and worker keys on an in-memory loopback SFTP server. It tests new uploads, duplicate refusal, restricted directories, 835 pickup and a response upload. It also tests an internal HTTP simulator. Settings remain offline. No partner HTTP access is planned. A deployed SFTP service still needs per-organization isolation tests with multiple provisioned accounts, key rotation, monitoring and partner acceptance.
 
 When the schedule and transcript arrive, map each scenario to source rows, dates, units, modifiers, expected allowed amounts, escalation role and expected resolution. Record ambiguous rules for review before activating pricing. Keep source documents and sensitive data outside Git.
+
+### Test an employee mapping
+
+Open Operations → Access → Preview employee access. Each example uses a fictional claims group. A partner example carries an administrator group to show that a group alone cannot grant employee access. The preview leaves the active session unchanged.
+
+The disposable API drill signs employee type and group membership with an ephemeral key. It checks the mapped role against the session record after validating the token. Unknown groups, missing membership, conflicting roles, revoked sessions and mismatched subjects are denied. This strict single-role example applies only to simulated claims groups. The live directory contract and its handling of unrelated groups remain open.

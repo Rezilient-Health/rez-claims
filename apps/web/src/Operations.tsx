@@ -1,3 +1,4 @@
+import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
 import { Employers } from './Employers.js';
@@ -907,6 +908,7 @@ export function Operations() {
                 </div>
               );
             })}
+          <EmployeeMapping />
           <h3>Access boundaries</h3>
           <p>
             Employee sign-in is planned through Okta. Partner accounts only drop and collect files

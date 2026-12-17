@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D5.5 measure automation eligibility against actual synthetic review outcomes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.7 employee identity readiness and mapped-role validation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.7 report attribution for registered groups and recorded synthetic payments |
-| Current item | D5.5 measure automation eligibility against actual synthetic review outcomes |
+| Previous item | D5.5 measure automation eligibility against actual synthetic review outcomes |
+| Current item | E1.7 employee identity readiness and mapped-role validation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/review-readiness / dd95195 |
-| Scope / paths | Domain, operations comparison, tests and docs. Automatic decisions remain disabled. |
-| Next concrete step | Check employee identity mapping and fail-closed role tests against the existing session boundary |
-| Next item in phase | E1.7 employee identity readiness and mapped-role validation |
-| Next queued package | E1.7 employee identity readiness and mapped-role validation |
+| Branch / base | feat/employee-mapping / 60d550d |
+| Scope / paths | Domain, Operations Access, signed session drill, tests and docs. No live provider. |
+| Next concrete step | Check pending commands after access changes on both transports |
+| Next item in phase | E1.8 verify role changes and revocation on pending review actions |
+| Next queued package | E1.8 verify role changes and revocation on pending review actions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D5.5 evidence below. |
+| Verification | See dated E1.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -431,3 +431,7 @@ Codex added a synthetic admin-only registered group report using a consistent Po
 ### December 17, 2026 — D5.5 measure automation eligibility against actual synthetic review outcomes — awaiting_review
 
 Codex added a read-only preflight comparison in Operations → Tests. npm run check passed 91 tests. operations-browser.mjs and disposable operations-drill.mjs verified five candidates among eleven accepted fixtures, invalid evidence, mismatched approval and persisted duplicate resolution history. No write paths, access changes, independent model checks, pricing approvals or automatic finalization.
+
+### December 17, 2026 — E1.7 employee identity readiness and mapped-role validation — awaiting_review
+
+Codex added a fictional employee group check to the signed issuer drill and Operations Access preview (§11). npm run check passed 93 tests. npm run test:exchange passed HTTP and SFTP with disposable databases and synthetic bank, 835 and return. node scripts/employee-browser.mjs passed mobile mapping, unchanged permissions, sign-out and Demo isolation. The exchange emitted a pg concurrency deprecation warning. Okta, production groups and human acceptance remain open.

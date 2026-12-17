@@ -1,3 +1,4 @@
+import { labGroups, mapLabEmployee } from '@rez-claims/domain/employee-mapping';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
@@ -21,6 +22,8 @@ export async function operatorLab(store) {
       jti,
       iat: now,
       exp: now + 300,
+      kind: 'employee',
+      groups: [Array.from(labGroups).find(([, mapped]) => mapped === role)?.[0] ?? role],
       ...overrides,
     })
       .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
@@ -39,7 +42,9 @@ export async function operatorLab(store) {
       requiredClaims: ['exp', 'sub', 'jti', 'iat'],
     });
     const session = sessions.get(payload.jti);
-    return session?.sub === payload.sub ? session.role : null;
+    if (!session || session.sub !== payload.sub) return null;
+    const { role } = mapLabEmployee(payload.kind, payload.groups);
+    return role === session.role ? role : null;
   }
   const server = createApiServer(undefined, undefined, store, verify);
   const close = () => {
@@ -69,6 +74,11 @@ export async function operatorLab(store) {
       undefined,
       revoked.jwt,
       'malformed',
+      (await issue('admin', { kind: 'partner' })).jwt,
+      (await issue('admin', { groups: [] })).jwt,
+      (await issue('admin', { groups: ['lab-admin', 'lab-review'] })).jwt,
+      (await issue('reviewer', { groups: ['lab-admin'] })).jwt,
+      (await issue('reviewer', { sub: randomUUID() })).jwt,
       (await issue('sandbox')).jwt,
       (await issue('partner')).jwt,
       (await issue('finance', { exp: 1 })).jwt,

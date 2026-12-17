@@ -10,6 +10,15 @@ try {
   await page.getByLabel('Employee role').selectOption('pricing');
   await button('Simulate sign-in').click();
   await page.locator('.employee-trigger').getByText('Pricing').waitFor();
+  await page.goto(root + '/operations?tab=Access');
+  const example = page.getByLabel('Directory example');
+  await example.selectOption({ label: 'Employee · conflicting groups' });
+  await page.getByText('Conflicting roles').waitFor();
+  await example.selectOption({ label: 'Partner · file exchange only' });
+  await page.getByText('Employee identity required').waitFor();
+  await example.selectOption({ label: 'Employee · admin' });
+  await page.getByText('Role granted · admin').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.goto(root + '/operations?tab=Employers');
   await page.getByText(/Employer setup requires administrator access/).waitFor();
   assert.equal((await page.request.get(root + '/api/employers')).status(), 403);
