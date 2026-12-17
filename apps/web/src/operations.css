@@ -204,3 +204,82 @@
     gap: 8px;
   }
 }
+
+.ops .review-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 16px;
+  padding: 6px 11px;
+  line-height: 1.25;
+  text-align: left;
+}
+.ops .review-badge:hover {
+  box-shadow: 0 0 0 1px currentColor;
+}
+.ops .critical {
+  color: #b42318;
+  background: #feeceb;
+}
+.ops .attention {
+  color: #884500;
+  background: #fff3d8;
+}
+.reviewer-note section {
+  border-top: 1px solid #dae5ef;
+  padding-bottom: 20px;
+  line-height: 1.5;
+}
+.reviewer-note small {
+  color: #496274;
+}
+
+.connection-editor {
+  padding: 20px;
+  border-block: 1px solid #dae5ef;
+}
+.route-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+  gap: 24px;
+}
+.route-list button {
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.route-list button:hover,
+.route-list button[aria-pressed='true'] {
+  background: #e9f1ff;
+  color: #164fba;
+}
+.route-list small {
+  display: block;
+  color: #52677a;
+  margin-top: 3px;
+}
+.ops .connection-editor .op-fields {
+  padding: 0;
+}
+.connection-editor code {
+  display: block;
+  padding: 12px;
+  background: #f0f5fa;
+  border-radius: 8px;
+}
+.connection-editor p {
+  line-height: 1.5;
+  color: #52677a;
+}
+@media (max-width: 740px) {
+  .route-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .route-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

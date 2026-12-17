@@ -1,0 +1,212 @@
+import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { exception, type CaseRow } from '@rez-claims/contracts';
+
+type Note = [label: string, description: string, next: string];
+const notes: Record<string, Note> = {
+  EXACT_DUPLICATE: [
+    'Duplicate',
+    'This is an exact duplicate. The claim reference, member, billing provider and service dates match an earlier accepted submission.',
+    'Compare the original receipt before requesting a corrected claim.',
+  ],
+  POTENTIAL_DUPLICATE: [
+    'Possible duplicate',
+    'The member, provider, dates and services match another submission with a different claim reference.',
+    'Compare both encounters before confirming they are separate.',
+  ],
+  REUSED_CONTROL: [
+    'Control number reused',
+    'A different file used the same interchange control number (ISA13) as an earlier submission.',
+    'Compare both envelopes. Request a unique control number before resubmission.',
+  ],
+  INVALID_ISA: [
+    'Invalid envelope',
+    'The interchange header could not be validated.',
+    'Inspect the 837 envelope and request a corrected file.',
+  ],
+  CHARGE_MISMATCH: [
+    'Charges differ',
+    'The amount billed differs from the sum of the service lines.',
+    'Compare each service charge to the claim total.',
+  ],
+  INVALID_NPI_CHECKSUM: [
+    'Invalid NPI',
+    'The billing provider identifier failed its check digit validation.',
+    'Verify the billing NPI.',
+  ],
+  PROVIDER_NOT_ON_LIST: [
+    'Provider missing',
+    'The provider was not found on the applicable roster.',
+    'Verify the billing NPI and roster effective dates.',
+  ],
+  NOT_ELIGIBLE_ON_DOS: [
+    'Eligibility issue',
+    'Eligibility requirements were not met on the service date.',
+    'Check the coverage dates, employer and eligibility evidence.',
+  ],
+  MEMBER_NOT_FOUND: [
+    'Member missing',
+    'The submitted member could not be matched.',
+    'Verify the member ID against the roster.',
+  ],
+  BILLED_LESS_THAN_ALLOWED: [
+    'Below rate',
+    'The billed charge is below the scheduled rate.',
+    'Send to pricing for confirmation of the applicable contract rule.',
+  ],
+  AMBIGUOUS_CODE_MATCH: [
+    'Multiple rates',
+    'More than one schedule entry matches.',
+    'Check the code, modifiers and service setting with pricing.',
+  ],
+  CODE_NOT_ON_SCHEDULE: [
+    'Rate missing',
+    'No applicable fee schedule entry was found.',
+    'Verify the code, modifier and effective dates with pricing.',
+  ],
+  PRICING_REQUIRED: [
+    'Pricing needed',
+    'A final amount is unavailable.',
+    'Resolve the open pricing issues before approval.',
+  ],
+  ZERO_PAY_REVIEW: [
+    'Zero payment',
+    'The calculated payment is zero.',
+    'Confirm the zero-payment policy before proceeding.',
+  ],
+  JOB_EXHAUSTED: [
+    'Processing failed',
+    'The pricing job exhausted its retries.',
+    'Check the failure with operations before replaying.',
+  ],
+  BALANCE_ERROR: [
+    'Out of balance',
+    'The amounts do not balance.',
+    'Verify billed, allowed and adjustment amounts.',
+  ],
+  'Bank return': [
+    'Payment returned',
+    'The bank returned a settled payment.',
+    'Send the bank reference to finance for reconciliation.',
+  ],
+  'Delivery failed': [
+    'Delivery failed',
+    'A file transfer or response failed.',
+    'Inspect the document and confirm delivery status before retrying.',
+  ],
+  'Gateway rejected': [
+    'Response rejected',
+    'The receiving gateway rejected the outbound submission.',
+    'Inspect the acknowledgment with the integration team.',
+  ],
+  'Funding wait': [
+    'Awaiting funds',
+    'The funding account has insufficient funds.',
+    'Confirm funding with finance before reserving again.',
+  ],
+  'Bank mismatch': [
+    'Bank mismatch',
+    'The bank amount differs from the approved amount.',
+    'Verify the bank confirmation before recording a correction.',
+  ],
+  Escalated: [
+    'Escalated',
+    'A reviewer requested specialist review.',
+    'Check the assigned team and internal notes.',
+  ],
+};
+const red = new Set([
+  'EXACT_DUPLICATE',
+  'REUSED_CONTROL',
+  'INVALID_ISA',
+  'Bank return',
+  'Delivery failed',
+  'Gateway rejected',
+  'Bank mismatch',
+  'JOB_EXHAUSTED',
+  'BALANCE_ERROR',
+]);
+export const human = (value: string) =>
+  value === 'NONE'
+    ? 'Not started'
+    : value.includes('_') || /^[A-Z]+$/.test(value)
+      ? value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')
+      : value;
+export const label = (key: string) => notes[key]?.[0] ?? human(key);
+export function reasons(row: CaseRow) {
+  const primary = exception(row);
+  return [
+    ...new Set([
+      ...(primary && primary !== row.reasons.join(', ') ? [primary] : []),
+      ...row.reasons,
+    ]),
+  ];
+}
+export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
+  const codes = reasons(row);
+  const first = codes[0];
+  if (!first)
+    return (
+      <Link to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+        {row.claim === 'REVIEW' ? 'Ready for review' : 'View claim'}
+      </Link>
+    );
+  return (
+    <button
+      className={
+        'review-badge ' + (row.claim === 'REJECTED' || red.has(first) ? 'critical' : 'attention')
+      }
+      onClick={open}
+    >
+      {label(first)}
+      {codes.length > 1 && <span> +{codes.length - 1}</span>}
+      <span aria-hidden="true"> ›</span>
+    </button>
+  );
+}
+export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="received-file reviewer-note"
+      aria-labelledby="review-note-title"
+      onCancel={close}
+    >
+      <button
+        className="link"
+        style={{ float: 'right' }}
+        onClick={() => {
+          ref.current?.close();
+          close();
+        }}
+      >
+        Close
+      </button>
+      <h2 id="review-note-title">Review reason</h2>
+      <p>{row.reference || row.receipt}</p>
+      {reasons(row).map((code) => {
+        const note = notes[code];
+        return (
+          <section key={code}>
+            <h3>{label(code)}</h3>
+            <p>{note?.[1] ?? 'This issue needs manual review.'}</p>
+            <p>
+              <strong>Next step</strong> ·{' '}
+              {note?.[2] ?? 'Check the claim history and supporting evidence.'}
+            </p>
+            <small>
+              Internal code · <code>{code}</code>
+            </small>
+          </section>
+        );
+      })}
+      <Link className="link" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+        Open claim history →
+      </Link>
+    </dialog>
+  );
+}

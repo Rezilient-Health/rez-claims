@@ -1,7 +1,7 @@
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
-import { assess, defaults, paymentRegister, Settings } from '@rez-claims/contracts';
+import { template, assess, defaults, paymentRegister, Settings } from '@rez-claims/contracts';
 import { createApiServer } from '@rez-claims/api';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
@@ -38,6 +38,29 @@ await sandbox((lab) =>
     assert.equal(Settings.safeParse({ ...defaults, inbound: 'production/' }).success, false);
     await store.operate(config);
     await assert.rejects(store.operate(config));
+    const admin = createApiServer(undefined, undefined, store, 'admin');
+    admin.listen(0, '127.0.0.1');
+    await once(admin, 'listening');
+    try {
+      const endpoint = 'http://127.0.0.1:' + admin.address().port + '/api/operations';
+      const settings = structuredClone(defaults);
+      settings.connections.inbound = template('inbound', 'SFTP');
+      settings.connections.inbound.path = 'rez-claims-demo/partner/inbound/';
+      const save = () =>
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+          body: JSON.stringify({ action: 'configure', version: 1, settings }),
+        });
+      assert.equal((await save()).status, 200);
+      assert.equal((await save()).status, 409);
+      settings.connections.inbound.password = 'not-allowed';
+      assert.equal((await save()).status, 400);
+      delete settings.connections.inbound.password;
+      assert.deepEqual((await (await fetch(endpoint)).json()).settings, settings);
+    } finally {
+      admin.close();
+    }
     const cases = run.claims.filter((c) => ['professional', 'facility'].includes(c.scenario));
     for (const c of cases) await store.command({ action: 'approve', id: c.id, version: c.version });
     const input = {

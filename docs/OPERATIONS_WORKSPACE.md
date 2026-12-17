@@ -25,3 +25,9 @@ Settings saves a version-checked profile in PostgreSQL. Refresh frequency contro
 After the standard build, run `node scripts/operations-drill.mjs` against local Docker PostgreSQL. It creates a disposable database using migration 19. Run `node scripts/operations-browser.mjs` against the rebuilt stack with Chromium installed. It adds a generated local run, approves and reserves one simulated payment and checks all eight tabs. The Demo journey uses a temporary preview store, including escalation, resolution, funding recovery, payout and reconciliation. Both scripts run in CI.
 
 These tests do not grant partner, pricing, security or finance acceptance. See [current dependencies](STATUS.md#external-inputs).
+
+## Reviewer labels and connections
+
+In Claims, select the colored review badge to see what happened, the next step and the internal code. Red marks an exact duplicate or another blocking issue. Amber marks a possible duplicate or a review hold. A count indicates additional reasons. Search by the display label or the original code. Tests retains technical expectations. These notes explain recorded checks and do not change the claim decision.
+
+In Settings, use Integration routes to preview inbound and outbound connection profiles. See the [connection and bank roadmap](INTEGRATIONS.md) for the ten routes, credential boundaries and activation checklist.

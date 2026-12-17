@@ -91,6 +91,35 @@ try {
   await p.getByText('Archive and outbound files', { exact: true }).waitFor();
   await p.locator('summary').filter({ hasText: '277CA' }).first().click();
   await p.locator('.op-detail pre:visible').first().waitFor();
+  await tab('Claims');
+  for (const [code, title, phrase] of [
+    ['EXACT_DUPLICATE', 'Duplicate', 'exact duplicate'],
+    ['REUSED_CONTROL', 'Control number reused', 'ISA13'],
+    ['POTENTIAL_DUPLICATE', 'Possible duplicate', 'separate'],
+  ]) {
+    await p.getByLabel('Search across runs').fill(code);
+    const badge = p.getByRole('button', { name: title, exact: true }).first();
+    await badge.waitFor();
+    assert.equal(
+      await badge.evaluate((el) => el.classList.contains('critical')),
+      code !== 'POTENTIAL_DUPLICATE',
+    );
+    await badge.click();
+    const dialog = p.getByRole('dialog', { name: 'Review reason' });
+    assert.ok((await dialog.innerText()).includes(phrase));
+    assert.equal(await dialog.locator('code').first().innerText(), code);
+    await button('Close').click();
+  }
+  await tab('Settings');
+  await p.getByRole('button', { name: /837 claims/ }).click();
+  await p.getByLabel('Connection type').selectOption('SFTP');
+  await p.getByLabel('Directory', { exact: true }).fill('rez-claims-demo/../');
+  assert.ok(await button('Save profile').isDisabled());
+  await p.getByLabel('Directory', { exact: true }).fill('rez-claims-demo/demo/inbound/');
+  assert.ok(await button('Save profile').isEnabled());
+  await p.getByRole('button', { name: /ACH instructions/ }).click();
+  assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
+  await button('Reset changes').click();
   for (const width of [1280, 390]) {
     await p.setViewportSize({ width, height: 850 });
     for (const name of [

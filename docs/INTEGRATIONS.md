@@ -1,0 +1,34 @@
+# Connection and payment integration plan
+
+[Operations → Settings](http://127.0.0.1:4311/operations?tab=Settings) stores a versioned synthetic profile. Choose a route, edit the connection and inspect its preview before saving. A change affects the preview only. The running local worker and dedicated S3 demonstration keep their existing destinations. No production credentials belong in this form.
+
+## Data flow
+
+| Route | Source → destination | Candidate transport | Verification before activation |
+| --- | --- | --- | --- |
+| Inbound 837P and 837I | FinThrive → intake | S3, SFTP or HTTPS | Sender, environment, filenames, stability, control numbers, duplicates and partner test samples |
+| Original file archive | Intake → separate archive | S3 | Digest and immutable version verified before parsing, retention and restore reviewed |
+| 999, TA1 and 277CA | Claims → FinThrive | S3, SFTP or HTTPS | Correlation to original controls, acceptance and rejection examples, pickup evidence |
+| 835 | Claims → FinThrive | S3, SFTP or HTTPS | Approved release trigger, balanced totals, trace and both professional and facility acceptance |
+| Remittance responses | FinThrive → claims | S3, SFTP or HTTPS | Correlate response to the outbound document, handle negative, missing and duplicate acknowledgments |
+| Member, employer and provider rosters | Approved source → eligibility | S3, SFTP or HTTPS | Snapshot owner, schema, effective dates and stale-feed alerts |
+| Fee schedule | Contract owner → pricing | S3, SFTP or HTTPS | Human sign-off, version, dates and independent price comparisons |
+| Funding | Bank → payment preparation | Bank API or SFTP report | Employer account mapping, balance freshness, currency and reservation rules |
+| ACH instruction | Approved payment run → bank | Bank API or bank-supported file delivery | Independent manual release, single submission key per run, bank acknowledgment and status lookup |
+| Settlement and returns | Bank → reconciliation | Bank API, signed notification or SFTP report | Bank reference, amount, duplicate/out-of-order handling, exceptions and finance sign-off |
+
+The flow directions describe who supplies the data. An inbound file may be pulled by our worker. Confirm which party hosts each endpoint. A bank transfer and an 835 have different recipients and independent states.
+
+## Implementation checklist
+
+- [x] **E2.6** — Configure independent offline profiles. Older synthetic directories carry forward. Use only synthetic aliases, placeholder hosts under `.invalid` and unique paths within `rez-claims-demo/`. The server validates route and authentication combinations. No network requests are made to these destinations.
+- [ ] **B3 / F2** — Obtain partner-approved test locations and service identities. Confirm polling, cutoffs, timezone, archive policy, naming, temporary upload conventions and acknowledgment deadlines. Keep exchange and archive permissions separate. Test with newly generated keys only.
+- [ ] **A2 / E1** — Bind settings changes to authenticated staff identities, require approval for activation and audit profile revisions. Resolve credential references only inside the worker. Keep server secrets out of browser responses, logs and configuration exports. Plan key rotation, revocation and recovery.
+- [ ] **B3 / F2** — Implement adapters behind the existing exchange boundary. For S3 use scoped roles. For SFTP confirm SSH identity, pinned server key and partner directories. For APIs confirm OAuth client, scopes, mutual TLS and notification verification as applicable. Validate connectivity against an approved sandbox before enabling workers. Capture transfer results and reconcile uncertain outcomes before retry.
+- [ ] **G1 / G2** — Select a bank and sandbox. Define the bank connector for balance lookup, submission, lookup by client reference and receipt of status or return events. Confirm whether manual release remains necessary. ACH is the payment rail. A provider API or bank-supported SFTP interface supplies the transport. Direct NACHA generation remains outside phase one.
+- [ ] **G3** — Test shortfalls, duplicate submission attempts, timeouts after bank acceptance, partial failures, wrong amounts, rejection, delayed settlement and returns after reconciliation. A timeout leaves the payment unresolved until a lookup confirms the outcome. Bank acceptance alone does not settle a claim. Preserve original postings and require finance review before reissue.
+- [ ] **H1 / H2** — Verify failover, duplicate protection, monitoring, access removal and rollback with partner and finance owners. Obtain separate approval for production endpoints and traffic.
+
+## Remaining decisions
+
+FinThrive and infrastructure supply the hosting model, approved directories, test identifiers and authentication details. Finance supplies the bank, funding model, signers, settlement evidence and return rules. Security approves identity, secrets, retention and audit requirements. The UI options are candidates for these decisions. The synthetic profile cannot enable live ACH, authorize a payment, issue credentials or activate a production route.
