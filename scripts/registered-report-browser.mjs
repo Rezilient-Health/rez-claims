@@ -98,12 +98,18 @@ await sandbox((lab) =>
       await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
       const holds = page.getByRole('region', { name: 'Hold reasons' });
       await holds.getByText(/5 of 13 documented reasons/).waitFor();
+      await holds.getByRole('button', { name: 'Run hold checks' }).click();
+      await holds.getByText(/13 of 13 checks.*Clean claim passed/).waitFor();
       const holdFilter = holds.getByLabel('Show hold reasons');
       await holdFilter.selectOption('Not in this run');
       assert.equal(await holds.locator('details').count(), 8);
       assert.equal(await holds.getByRole('link').count(), 0);
       await holds.getByText('Unsigned schedule').click();
       await holds.getByText(/verify the signed version/).waitFor();
+      await holds
+        .getByText(/Hold detected · Approval blocked/)
+        .filter({ visible: true })
+        .waitFor();
       await holdFilter.selectOption('In this run');
       await holds.getByText('Rate missing').click();
       await holds.getByText(/Verify the code, modifier/).waitFor();

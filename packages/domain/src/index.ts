@@ -25,3 +25,4 @@ export {
   syntheticApprover,
 } from './reservationEvidence.js';
 export { previewLineProposal } from './lineProposal.js';
+export * from './holdChecks.js';

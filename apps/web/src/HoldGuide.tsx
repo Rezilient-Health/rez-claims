@@ -3,24 +3,17 @@ import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
 import { notes, human, suggestedRoles } from './ReviewReason.js';
 
-// Build handoff §8, S3 pricing and decisions. A reference entry does not mean
-// its rule is enabled or that a real partner case has passed.
-const inventory = [
-  'MEMBER_NOT_FOUND',
-  'NOT_ELIGIBLE_ON_DOS',
-  'PROVIDER_NOT_ON_LIST',
-  'CODE_NOT_ON_SCHEDULE',
-  'AMBIGUOUS_CODE_MATCH',
-  'POTENTIAL_DUPLICATE',
-  'BILLED_LESS_THAN_ALLOWED',
-  'INPATIENT_METHOD_UNSET',
-  'SCHEDULE_NOT_SIGNED',
-  'UNSUPPORTED_BILL_TYPE',
-  'AI_DISAGREES',
-  'AI_LOW_CONFIDENCE',
-  'BALANCE_ERROR',
-] as const;
+import { documentedHolds as inventory, HoldChecks } from '@rez-claims/contracts';
+import { useMutation } from '@tanstack/react-query';
 export function HoldGuide({ batch }: { batch: LocalRuns[number] }) {
+  const run = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/hold-checks', { cache: 'no-store' });
+      if (!response.ok) throw Error('unavailable');
+      return HoldChecks.parse(await response.json());
+    },
+  });
+  const passed = run.data?.checks.filter((c) => c.detected && c.approvalBlocked).length;
   const [filter, select] = useState('All reasons');
   const held = batch.claims.filter((c) => c.claim === 'HELD');
   const rows = inventory.map((code) => ({
@@ -57,8 +50,23 @@ export function HoldGuide({ batch }: { batch: LocalRuns[number] }) {
         can have several reasons. This count describes the selected run and does not measure partner
         acceptance.
       </p>
+      <p>
+        Test each reason with a separate synthetic claim and simulated advice. These checks leave
+        the run unchanged.
+      </p>
+      <button disabled={run.isPending} onClick={() => run.mutate()}>
+        {run.isPending ? 'Checking…' : 'Run hold checks'}
+      </button>
+      {run.isError && <p role="alert">Checks unavailable. Try again.</p>}
+      {run.data && (
+        <p role="status">
+          {passed} of {inventory.length} checks detected the expected hold and blocked approval.
+          Clean claim {run.data.controlPassed ? 'passed' : 'failed'} preflight.
+        </p>
+      )}
       {visible.map(({ code, claims }) => {
         const [title, description, action] = notes[code]!;
+        const check = run.data?.checks.find((c) => c.code === code);
         const suggested = suggestedRoles([code]);
         return (
           <details className="routing-row" key={code}>
@@ -67,6 +75,16 @@ export function HoldGuide({ batch }: { batch: LocalRuns[number] }) {
               <span>{claims.length ? claims.length + ' held' : 'Not observed'}</span>
               <b>{suggested.length ? 'Suggested · ' + suggested[0] : 'Reviewer guidance'}</b>
             </summary>
+            {check && (
+              <p>
+                <strong>Synthetic check</strong> ·{' '}
+                {!check.detected
+                  ? 'Expected hold missing'
+                  : check.approvalBlocked
+                    ? 'Hold detected · Approval blocked'
+                    : 'Approval was not blocked'}
+              </p>
+            )}
             <p>{description}</p>
             <p>
               <strong>Next step</strong> · {action}

@@ -160,7 +160,9 @@ Run `node scripts/line-proposal-drill.mjs` after a build with local PostgreSQL r
 
 Open **Operations → Tests → Hold reasons** and choose a run. **In this run** lists documented reasons on claims currently held, with a link to each claim and the role currently assigned. **Not in this run** identifies scenarios still worth exercising. Expand a reason to see what it means, the evidence to check and its internal code. Local cases such as zero payment appear separately when they have no documented reason.
 
-The unmodified 14-case run demonstrates five of the 13 reasons in the handoff. A reason disappearing when a claim is resolved changes the current count. The guide does not activate a policy, price a claim, or establish acceptance. In particular, the advisory check examples remain reference material while runtime AI is off.
+The unmodified 14-case run demonstrates five of the 13 reasons in the handoff. A reason disappearing when a claim is resolved changes the current count. The guide does not activate a policy, price a claim, or establish acceptance.
+
+Choose **Run hold checks** to test all 13 reasons independently. Expand a reason to see whether the rule detected it and whether that reason alone prevented approval. A clean claim must pass the same approval preflight. The local endpoint uses generated inputs, simulated reviewer permissions and fixed advisory responses. It reads no stored claims and records no decisions. The unsigned schedule check evaluates a proposal in isolation. Live AI and contract pricing remain off.
 
 ### Who investigates a hold
 

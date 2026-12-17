@@ -1,5 +1,5 @@
 import { registeredCsv, reportCsv } from './reportCsv.js';
-import { sampleReport } from '@rez-claims/domain';
+import { sampleReport, runHoldChecks } from '@rez-claims/domain';
 import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
@@ -93,6 +93,10 @@ export function createApiServer(
       } else role = access;
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
+      if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
+        response.setHeader('Cache-Control', 'no-store');
+        return send(200, await runHoldChecks());
+      }
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];

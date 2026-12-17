@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D3.5 test exception routing suggestions against reviewer roles and escalation ownership · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D3.6 verify all documented hold paths with independent synthetic scenarios · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D3.4 cross-check reviewer holds against the documented exception inventory |
-| Current item | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
+| Previous item | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
+| Current item | D3.6 verify all documented hold paths with independent synthetic scenarios |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/hold-role-guidance / f085cf7 |
-| Scope / paths | Role suggestions in the reviewer workspace, recorded synthetic role in history, API checks, mobile handoff tests. |
-| Next concrete step | Exercise each documented hold using independent expected outcomes and verify that approval stays blocked |
-| Next item in phase | D3.6 verify all documented hold paths with independent synthetic scenarios |
-| Next queued package | D3.6 verify all documented hold paths with independent synthetic scenarios |
+| Branch / base | feat/hold-checks / 55fdc2a |
+| Scope / paths | Synthetic hold matrix, review gate, approval preflight and Operations → Tests. No real schedule, AI calls or database writes. |
+| Next concrete step | Check every service date against signed versions and surface overlaps and gaps without pricing |
+| Next item in phase | C1.8 check effective signed schedules against claim dates without activating rates |
+| Next queued package | C1.8 check effective signed schedules against claim dates without activating rates |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D3.5 evidence below. |
+| Verification | See dated D3.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -531,3 +531,7 @@ Codex mapped the 13 §8 holds to explanations and actions in Operations → Test
 ### December 17, 2026 — D3.5 test exception routing suggestions against reviewer roles and escalation ownership — awaiting_review
 
 Codex added advisory Benefits and Pricing suggestions, stored the simulated acting role on new review actions and separated it from the destination in history. The optional column remains empty on legacy rows. Six integration tests, 112 workspace tests, API and SFTP exchange and strict mobile handoff checks passed. The broad reviewer flow initially could not find a new funding alert among historical traces. Added a selected-run filter before alert pagination, verified isolation across batches in operations-drill and passed employee-browser and test:browser at 1280 and 390 pixels. Migration applied to local preview. Suggestions do not assign cases and specialist returns do not clear holds. Actual employee identity authorization is still external.
+
+### December 17, 2026 — D3.6 verify all documented hold paths with independent synthetic scenarios — awaiting_review
+
+Codex implemented the §8 synthetic hold checks in contracts, domain, local API and Operations Tests. npm run check passed 113 tests. scripts/registered-report-browser.mjs passed on mobile with isolated PostgreSQL and scripts/operations-browser.mjs passed desktop, mobile and independent Demo through reconciliation. All 13 reasons individually blocked preflight and the clean control passed. Simulated grants and advisory responses only. No external calls, decision writes or human approvals in this check. C1.3 sign-off remains open.

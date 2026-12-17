@@ -23,3 +23,4 @@ export * from './scheduleReview.js';
 export * from './benefitLab.js';
 export * from './reportLab.js';
 export * from './registeredReport.js';
+export * from './holdChecks.js';
