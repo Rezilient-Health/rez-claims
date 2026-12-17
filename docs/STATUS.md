@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.1 independent receiver · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.2 load and contention · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.2 exchange regression |
-| Current item | B3.1 independent receiver |
+| Previous item | B3.1 split receiver |
+| Current item | H1.2 load and contention |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/split-demo-intake` / `c0f8859` |
-| Scope / paths | Synthetic sender and receiver only. New versions under demo UUID. No partner traffic. |
+| Branch / base | `feat/synthetic-contention` / `13569d5` |
+| Scope / paths | Disposable local PostgreSQL only. Race reviews, approvals and payments. |
 | Next concrete step | Review synthetic evidence. Production approvals remain open. |
-| Next item in phase | H1.2 concurrent load |
-| Next queued package | H1.2 concurrent load |
+| Next item in phase | H2.2 restore |
+| Next queued package | H2.2 restore |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated B3.1 evidence below. |
+| Verification | See the dated H1.2 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -269,3 +269,7 @@ Codex exercised a second new S3 run 67b27ec9-d67a-41ab-bda1-c6fdce9d1089 using a
 ### December 16, 2026 — B3.1 independent receiver — awaiting_review
 
 Codex · Separate sender and receiver with paginated discovery, generated-version allowlist and partial deliveries. Worker build, web typecheck and both injected PostgreSQL exchange journeys passed. Explicit AWS test follows final stack build.
+
+### December 16, 2026 — H1.2 load and contention — awaiting_review
+
+Codex · npm run test:load -- 15 verified 210 submissions, 165 pricing jobs and 15 settlements. Four simultaneous attempts per transition, 180 stale rejections and zero dead letters. Disposable DB only. No throughput guarantee.
