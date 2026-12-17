@@ -8,6 +8,8 @@ import {
   ScheduleLines,
   ScheduleCoverage,
   RegisteredDownload,
+  RegisteredQuery,
+  RegisteredComparison,
   RegisteredReport,
   ReportRequest,
   mayPreviewReport,
@@ -73,6 +75,7 @@ export function createApiServer(
     audit?(input: AuditFilter): Promise<AuditPage>;
     scheduleLines?(batch: string): Promise<ScheduleLines | null>;
     scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
+    registeredComparison?(batch: string, baseline: string): Promise<RegisteredComparison | null>;
     registeredReport?(batch: string): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
@@ -167,15 +170,25 @@ export function createApiServer(
       ) {
         if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
         const params = new URLSearchParams(request.url?.slice(path.length));
-        const input = RegisteredDownload.safeParse(Object.fromEntries(params));
-        if (
-          !input.success ||
-          params.size !== new Set(params.keys()).size ||
-          (path === '/api/registered-report' && input.data.group)
-        )
+        const input = (
+          path === '/api/registered-report' ? RegisteredQuery : RegisteredDownload
+        ).safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_batch' });
-        const { batch, group } = input.data;
+        const { batch } = input.data;
+        const group = 'group' in input.data ? input.data.group : undefined;
         try {
+          if ('baseline' in input.data && input.data.baseline) {
+            const pair = await local.registeredComparison?.(batch, input.data.baseline);
+            if (!pair) return send(404, { error: 'batch_unavailable' });
+            const comparison = RegisteredComparison.parse(pair);
+            if (
+              comparison.current.batch !== batch ||
+              comparison.baseline.batch !== input.data.baseline
+            )
+              throw Error('BATCH_MISMATCH');
+            return send(200, comparison);
+          }
           const value = await local.registeredReport(batch);
           if (!value) return send(404, { error: 'batch_unavailable' });
           const report = RegisteredReport.parse(value);

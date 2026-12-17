@@ -121,6 +121,17 @@ await sandbox((lab) =>
       assert.equal((await fetch(a + '&group=SYN-B')).status, 400);
       assert.equal((await fetch(a + '&plan=SYN-A-PLAN')).status, 400);
       assert.equal((await fetch(base.replace(batch, randomUUID()))).status, 404);
+      const compareUrl = api + '/api/registered-report?batch=' + batch + '&baseline=';
+      for (const invalid of [
+        batch,
+        batch.toUpperCase(),
+        baseline + '&baseline=' + batch,
+        baseline + '&group=SYN-A',
+      ]) {
+        assert.equal((await fetch(compareUrl + invalid)).status, 400);
+      }
+      assert.equal((await fetch(compareUrl + randomUUID())).status, 404);
+      assert.equal((await fetch(base + '&baseline=' + baseline)).status, 400);
       const page = await browser.newPage({ viewport: { width: 390, height: 845 } });
       // Keep the web bundle and route data requests to this drill's disposable API.
       await page.route('**/api/**', async (route) => {
@@ -540,7 +551,7 @@ await sandbox((lab) =>
       await panel.getByText('Unresolved claims · 0').waitFor();
       assert.equal(await comparison.getByLabel('Comparison run').inputValue(), '');
       const checkedAgain = page.waitForResponse((r) =>
-        r.url().endsWith('/api/registered-report?batch=' + batch),
+        r.url().endsWith('/api/registered-report?batch=' + baseline + '&baseline=' + batch),
       );
       await comparison.getByLabel('Comparison run').selectOption(batch);
       assert.equal((await checkedAgain).status(), 200);
@@ -625,8 +636,32 @@ await sandbox((lab) =>
         (await latest()).documents.find((d) => d.id === remittance.id).response,
         '999_ACCEPTED',
       );
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
-      await page.close();
+      await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
+      await panel.getByLabel('Payment report run').selectOption(batch);
+      await comparison.getByLabel('Comparison run').selectOption(baseline);
+      await comparison.getByText('Change in net +$125.00').waitFor();
+      await panel.getByLabel('Registered employer filter').selectOption('SYN-A');
+      const refresh = async (status = 200) => {
+        const response = page.waitForResponse((r) =>
+          r.url().endsWith('/api/registered-report?batch=' + batch + '&baseline=' + baseline),
+        );
+        await panel.getByRole('button', { name: 'Refresh payment report' }).click();
+        assert.equal((await response).status(), status);
+      };
+      // A failed baseline must hide both halves, including cached download links.
+      const adjustBaseline = (delta) =>
+        lab.db.query(
+          "UPDATE local_events SET amount=amount+$1 WHERE claim_id=$2 AND action='APPROVE'",
+          [delta, rows[1].id],
+        );
+      await adjustBaseline(1);
+      await refresh(409);
+      await panel.getByText(/Unable to verify both runs/).waitFor();
+      assert.equal(await panel.getByRole('link', { name: /CSV/ }).count(), 0);
+      assert.equal(await comparison.getByText(/Change in net/).count(), 0);
+      await adjustBaseline(-1);
+      await refresh();
+      await comparison.getByText('Change in net +$125.00').waitFor();
       await store.operate({
         action: 'return_payment',
         id,
@@ -634,7 +669,22 @@ await sandbox((lab) =>
         reference: randomUUID(),
       });
       assert.match(await (await fetch(a)).text(), /12500,12500,0,12500\r\n$/);
+      await refresh();
+      await comparison.getByText('Change in net $0.00').waitFor();
+      await panel.getByText('Settled $125.00 · Returned $125.00').first().waitFor();
       await register('SYN-OTHER', 'professional');
+      await refresh();
+      await panel.getByText('No current match for this group.', { exact: true }).waitFor();
+      assert.equal(await panel.getByRole('link', { name: /CSV/ }).count(), 0);
+      assert.equal(await comparison.getByText(/Change in net/).count(), 0);
+      await panel.getByLabel('Registered employer filter').selectOption('');
+      await comparison.getByText('Unresolved claims 1 → 2').waitFor();
+      await panel.getByLabel('Registered employer filter').selectOption('SYN-B');
+      await comparison.getByText('Outstanding +$400.00').waitFor();
+      assert.equal(await panel.getByText(/SYN-A ·|Overlapping coverage/).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await page.close();
       assert.equal((await fetch(a)).status, 404);
       assert.equal((await fetch(b)).status, 200);
       const changed = await store.registeredReport(batch);
@@ -653,6 +703,14 @@ await sandbox((lab) =>
         method: 'POST',
         headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'reviewer' },
       });
+      assert.equal(
+        (
+          await fetch(compareUrl + baseline, {
+            headers: { cookie: switchRole.headers.get('set-cookie').split(';')[0] },
+          })
+        ).status,
+        403,
+      );
       assert.equal(
         (
           await fetch(linesUrl, {

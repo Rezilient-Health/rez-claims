@@ -26,6 +26,9 @@ const totals = z
   );
 const key = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 export const RegisteredDownload = z.strictObject({ batch: z.uuid(), group: key.optional() });
+export const RegisteredQuery = z
+  .strictObject({ batch: z.uuid(), baseline: z.uuid().optional() })
+  .refine((q) => q.batch.toLowerCase() !== q.baseline?.toLowerCase());
 export const RegisteredReport = z
   .strictObject({
     batch: z.uuid(),
@@ -84,3 +87,9 @@ export const RegisteredReport = z
     );
   }, 'Unreconciled registered report');
 export type RegisteredReport = z.infer<typeof RegisteredReport>;
+
+export const RegisteredComparison = z.strictObject({
+  current: RegisteredReport,
+  baseline: RegisteredReport,
+});
+export type RegisteredComparison = z.infer<typeof RegisteredComparison>;

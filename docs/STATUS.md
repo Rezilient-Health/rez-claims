@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.10 reconcile scoped funding reports and bank evidence for employer groups · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.11 verify employer report exceptions and recovery across historical plan changes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.9 surface bank history conflicts in alerts and the reviewer worklist |
-| Current item | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
+| Previous item | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
+| Current item | G3.11 verify employer report exceptions and recovery across historical plan changes |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/employer-payment-scope / 758bb4b |
-| Scope / paths | Registered report contract, employer grouping, run comparison, browser, and synthetic coverage tests. Preserve local internal access and group export restrictions. |
-| Next concrete step | Verify report behavior as enrollment history changes while an employer comparison is open |
-| Next item in phase | G3.11 verify employer report exceptions and recovery across historical plan changes |
-| Next queued package | G3.11 verify employer report exceptions and recovery across historical plan changes |
+| Branch / base | fix/enrollment-comparison-snapshot / c3b8dd8 |
+| Scope / paths | Registered payment transaction, comparison API, employer selection and mobile enrollment change drill. Local synthetic data only. |
+| Next concrete step | Verify employer and payment review layouts at 320, 390 and 430 pixels |
+| Next item in phase | G3.12 make employer reports and payment review usable on narrow phones |
+| Next queued package | G3.12 make employer reports and payment review usable on narrow phones |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.10 evidence below. |
+| Verification | See dated G3.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -655,3 +655,7 @@ Codex routed local bank history conflicts to Finance for RP-1752 and RP-1743. np
 ### December 17, 2026 — G3.10 reconcile scoped funding reports and bank evidence for employer groups — awaiting_review
 
 Codex added employer totals across plans for RP-1756. npm run check passed 121 tests, including distinct people across plans and rejection of inconsistent summaries. scripts/registered-report-browser.mjs confirmed mobile group filtering and CSV, a $125 decrease in outstanding for SYN-A, a $400 increase for SYN-B and a $425 increase across the full run including $150 unresolved. Operations, independent Demo, recovery, bank drill and both loopback exchange protocols passed. Local archive preflight, services, read-only report contract and Chromium preview passed. Internal synthetic report only. Jira drafts for RP-1743, RP-1752 and RP-1756 pending approval.
+
+### December 17, 2026 — G3.11 verify employer report exceptions and recovery across historical plan changes — awaiting_review
+
+Codex changed both report reads to a single repeatable-read snapshot for RP-1756. npm run check passed 121 tests. scripts/registered-report-browser.mjs verified overlap, return, denied access, baseline failure and recovery on mobile. Isolated Operations, desktop and mobile Demo, operations-drill and test:restore passed. Richard requires mobile-friendly design across the platform. Next verify narrow phone layouts before download version checks. Jira draft pending.

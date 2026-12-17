@@ -166,6 +166,57 @@ function simulation(tx: Tx, id: string) {
     },
   };
 }
+async function paymentSnapshot(tx: Tx, batch: string) {
+  const run = await tx.local_batches.findFirst({
+    where: { id: batch, s3_demo: false, ready: true, replay_of: null },
+    select: { id: true },
+  });
+  if (!run) return null;
+  const rows = await tx.local_claims.findMany({
+    where: { batch_id: batch, claim_state: 'APPROVED' },
+    include: {
+      events: { select: { action: true, amount: true, actor_id: true, consumed_at: true } },
+    },
+    orderBy: { id: 'asc' },
+  });
+  const history = await tx.local_employer_history.findMany({
+    where: { person_id: { in: rows.flatMap((c) => (c.person_id ? [c.person_id] : [])) } },
+  });
+  const journal = await tx.local_events.groupBy({
+    by: ['action'],
+    where: { claim: { batch_id: batch }, action: { in: ['SETTLE', 'PAYMENT_RETURNED'] } },
+    _sum: { amount: true },
+  });
+  const total = (action: string) => journal.find((e) => e.action === action)?._sum.amount ?? 0;
+  const report = registeredReport(
+    batch,
+    rows.map((row) => {
+      const claim = parseCanonicalClaim(row.canonical);
+      if (
+        !reservationEvidence(
+          row.payment_state,
+          LocalReview.parse(row.review).total,
+          row.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+        ).valid
+      )
+        throw Error('INVALID_RESULT');
+      return {
+        personId: row.person_id,
+        dates: claim.lines.map((line) => line.serviceDate),
+        billed: claim.billedCents,
+        approved: LocalReview.parse(row.review).total ?? 0,
+        payment: row.payment_state,
+        events: row.events,
+      };
+    }),
+    history.map((e) => EmployerChange.parse(e.change)),
+    { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
+  );
+  await verifyGroup(tx, batch);
+  if ((await bankIssues(tx, { batches: [batch] })).size) throw Error('BANK_EVIDENCE_MISMATCH');
+  return report;
+}
+
 export function createLocalClaims(url: string, exchangeId?: string, extended = false) {
   // Local multi-write operations share a bounded transaction window, including
   // claim intake, payment group updates and individual review decisions.
@@ -1102,58 +1153,18 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       );
     },
     async registeredReport(batch: string) {
+      return db.$transaction((tx) => paymentSnapshot(tx, batch), {
+        isolationLevel: 'RepeatableRead',
+      });
+    },
+    async registeredComparison(batch: string, baseline: string) {
+      // Changes to coverage or payment postings must affect both runs together.
       return db.$transaction(
         async (tx) => {
-          const run = await tx.local_batches.findFirst({
-            where: { id: batch, s3_demo: false, ready: true, replay_of: null },
-            select: { id: true },
-          });
-          if (!run) return null;
-          const rows = await tx.local_claims.findMany({
-            where: { batch_id: batch, claim_state: 'APPROVED' },
-            include: {
-              events: { select: { action: true, amount: true, actor_id: true, consumed_at: true } },
-            },
-            orderBy: { id: 'asc' },
-          });
-          const history = await tx.local_employer_history.findMany({
-            where: { person_id: { in: rows.flatMap((c) => (c.person_id ? [c.person_id] : [])) } },
-          });
-          const journal = await tx.local_events.groupBy({
-            by: ['action'],
-            where: { claim: { batch_id: batch }, action: { in: ['SETTLE', 'PAYMENT_RETURNED'] } },
-            _sum: { amount: true },
-          });
-          const total = (action: string) =>
-            journal.find((e) => e.action === action)?._sum.amount ?? 0;
-          const report = registeredReport(
-            batch,
-            rows.map((row) => {
-              const claim = parseCanonicalClaim(row.canonical);
-              if (
-                !reservationEvidence(
-                  row.payment_state,
-                  LocalReview.parse(row.review).total,
-                  row.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
-                ).valid
-              )
-                throw Error('INVALID_RESULT');
-              return {
-                personId: row.person_id,
-                dates: claim.lines.map((line) => line.serviceDate),
-                billed: claim.billedCents,
-                approved: LocalReview.parse(row.review).total ?? 0,
-                payment: row.payment_state,
-                events: row.events,
-              };
-            }),
-            history.map((e) => EmployerChange.parse(e.change)),
-            { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
-          );
-          await verifyGroup(tx, batch);
-          if ((await bankIssues(tx, { batches: [batch] })).size)
-            throw Error('BANK_EVIDENCE_MISMATCH');
-          return report;
+          const current = await paymentSnapshot(tx, batch);
+          if (!current) return null;
+          const previous = await paymentSnapshot(tx, baseline);
+          return previous ? { current, baseline: previous } : null;
         },
         { isolationLevel: 'RepeatableRead' },
       );

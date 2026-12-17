@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { RegisteredReport, type Overview } from '@rez-claims/contracts';
+import { RegisteredComparison, RegisteredReport, type Overview } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 
 function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
@@ -29,11 +29,11 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
   const [group, choose] = useState('');
   const available = runs.filter((r) => !r.s3 && r.ready && !r.replay);
   const batch = selected || available[0]?.id;
-  const result = usePaymentReport(batch);
   const [baseline, compare] = useState('');
   const other = available.find((r) => r.id === baseline && r.id !== batch);
-  const previous = usePaymentReport(other?.id);
-  const report = result.isError ? undefined : result.data;
+  const result = usePaymentReport(batch, other?.id);
+  const report = result.isError ? undefined : result.data?.current;
+  const previous = result.data?.baseline;
   const scoped = report && scopeTotals(report, group);
   const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
   const matched = report?.groups.filter((r) => !group || r.group === group);
@@ -41,6 +41,15 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
     <section className="panel" aria-label="Registered group payments">
       <div className="tools">
         <h2>Registered group payments</h2>
+        {batch && (
+          <button
+            className="link"
+            disabled={result.isFetching}
+            onClick={() => void result.refetch()}
+          >
+            Refresh payment report
+          </button>
+        )}
         {available.length > 0 && (
           <select
             aria-label="Payment report run"
@@ -96,7 +105,10 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
       {!batch ? (
         <p>Complete a local run first.</p>
       ) : result.isError ? (
-        <p role="alert">Unable to verify this run. Refresh before using totals.</p>
+        <p role="alert">
+          Unable to verify {other ? 'both runs' : 'this run'}. Check enrollment and payment history,
+          then refresh the report.
+        </p>
       ) : !report ? (
         <p>Checking payment events…</p>
       ) : (
@@ -126,7 +138,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             ))}
         </>
       )}
-      {report && available.length > 1 && (
+      {available.length > 1 && (
         <section aria-label="Run comparison">
           <div className="tools">
             <h3>Compare {group || 'all groups'}</h3>
@@ -145,31 +157,31 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
                 ))}
             </select>
           </div>
-          {other &&
-            (previous.isError ? (
-              <p role="alert">Unable to verify the baseline run.</p>
-            ) : previous.data ? (
-              <Comparison group={group} current={report} baseline={previous.data} />
-            ) : (
-              <p>Checking baseline…</p>
-            ))}
+          {other && report && previous && (
+            <Comparison group={group} current={report} baseline={previous} />
+          )}
         </section>
       )}
     </section>
   );
 }
-function usePaymentReport(batch?: string) {
+function usePaymentReport(batch?: string, baseline?: string) {
   return useQuery({
-    queryKey: ['operations', 'registered-report', batch],
+    queryKey: ['operations', 'registered-report', batch, baseline],
     enabled: !!batch,
     refetchInterval: 15000,
     retry: false,
-    queryFn: async () => {
-      const response = await fetch('/api/registered-report?batch=' + batch);
+    queryFn: async ({ signal }) => {
+      if (!batch) throw Error();
+      const params = new URLSearchParams({ batch, ...(baseline ? { baseline } : {}) });
+      const response = await fetch('/api/registered-report?' + params, { signal });
       if (!response.ok) throw Error();
-      const r = RegisteredReport.parse(await response.json());
-      if (r.batch !== batch) throw Error();
-      return r;
+      const json = await response.json();
+      const pair = baseline
+        ? RegisteredComparison.parse(json)
+        : { current: RegisteredReport.parse(json), baseline: undefined };
+      if (pair.current.batch !== batch || pair.baseline?.batch !== baseline) throw Error();
+      return pair;
     },
   });
 }
@@ -210,8 +222,8 @@ function Comparison({
   return (
     <>
       <p>
-        Baseline {baseline.batch.slice(0, 8)} → selected {current.batch.slice(0, 8)}. Each run is
-        checked separately against current enrollment. Repeated test claims count once per run. The
+        Baseline {baseline.batch.slice(0, 8)} → selected {current.batch.slice(0, 8)}. Both runs use
+        the same snapshot of enrollment and payments. Repeated test claims count once per run. The
         CSV uses the selected run.
         {group && ' Both runs are filtered to ' + group + '.'}
       </p>
