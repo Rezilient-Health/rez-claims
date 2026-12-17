@@ -66,13 +66,13 @@
   .claim-list .tools label input {
     min-height: 38px;
   }
-  .ops .registered-payments .tools {
+  .ops :is(.registered-payments, .audience-report) .tools {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding: 14px;
     gap: 8px;
   }
-  .registered-payments .tools :is(a, button),
+  :is(.registered-payments, .audience-report) .tools :is(a, button),
   .payment-register .run-controls a {
     display: flex;
     align-items: center;
@@ -82,6 +82,17 @@
     min-height: 44px;
     font-weight: 600;
   }
+  .ops .audience-report .op-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ops .audience-report .op-fields :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
   .registered-payments .report-help {
     margin: 0 14px 8px;
   }
@@ -89,17 +100,17 @@
     min-height: 44px;
     padding-block: 10px;
   }
-  .ops .registered-payments .op-line {
+  .ops :is(.registered-payments, .audience-report) .op-line {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     font-variant-numeric: tabular-nums;
     gap: 6px;
     line-height: 1.45;
   }
-  .registered-payments .op-line > strong:first-child {
+  :is(.registered-payments, .audience-report) .op-line > strong:first-child {
     font-size: 16px;
   }
-  .ops .registered-payments .op-line span {
+  .ops :is(.registered-payments, .audience-report) .op-line span {
     color: #405a73;
   }
   .payment-register.lab {

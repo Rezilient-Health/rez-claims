@@ -42,7 +42,7 @@ export function ReportLab({ role }: { role: Operator }) {
   const data = valid && !result.isError ? result.data : undefined;
   const t = data?.totals;
   return (
-    <section className="panel" aria-label="Audience preview">
+    <section className="panel audience-report" aria-label="Audience preview">
       <div className="tools">
         <h2>Audience preview</h2>
         {data && t && t.claims > 0 && (

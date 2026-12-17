@@ -12,10 +12,16 @@ export async function checkPhonePanel(page, panel, cellCount = 0) {
         if (document.documentElement.scrollWidth > innerWidth) problems.push('Page overflows');
         for (const node of [
           el,
-          ...el.querySelectorAll('.scroll,.table-window,.tools,tbody tr,tbody td,button,a,select'),
+          ...el.querySelectorAll(
+            '.scroll,.table-window,.tools,tbody tr,tbody td,button,a,select,.audience-report input,.audience-report .op-line > *',
+          ),
         ]) {
           const rect = node.getBoundingClientRect();
-          if (!rect.width || !rect.height) continue;
+          if (!rect.width || !rect.height) {
+            if (el.matches('.audience-report') && node.matches('input,select,button,.op-line > *'))
+              problems.push('Hidden report field');
+            continue;
+          }
           if (
             rect.left < -1 ||
             rect.right > innerWidth + 1 ||
@@ -24,7 +30,10 @@ export async function checkPhonePanel(page, panel, cellCount = 0) {
               node.tagName !== 'SELECT')
           )
             problems.push(node.tagName + ' ' + node.className + ' overflow');
-          if (node.matches('button,select,td a,a[download],a[href*=".csv"]') && rect.height < 44)
+          if (
+            node.matches('button,select,.audience-report input,td a,a[download],a[href*=".csv"]') &&
+            rect.height < 44
+          )
             problems.push(node.tagName + ' ' + node.className + ' touch height ' + rect.height);
         }
         if (expected) {

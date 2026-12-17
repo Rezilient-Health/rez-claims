@@ -1,3 +1,4 @@
+import { checkPhonePanel } from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ try {
   await p.goto(root + '/operations?tab=Reports');
   const lab = p.getByRole('region', { name: 'Audience preview' });
   await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
+  await checkPhonePanel(p, lab);
   let path;
   const exportText = async (name) => {
     const [download, request] = await Promise.all([
@@ -40,6 +42,7 @@ try {
   await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
   await lab.getByLabel('Preview audience').selectOption('carrier');
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  await checkPhonePanel(p, lab);
   const carrierFile = await exportText('Download carrier sample CSV');
   assert.match(carrierFile, /SYN-P1/);
   assert.doesNotMatch(carrierFile, /SYN-P2|SYN-P3/);
