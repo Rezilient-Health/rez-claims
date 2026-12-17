@@ -1,3 +1,4 @@
+import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
 import { RegisteredRoute } from './RegisteredRoute.js';
@@ -97,6 +98,18 @@ export function Employers({
       );
     if (action !== 'register_employer' && String(fields.start) > String(fields.end))
       return setError('The end date must be on or after the start date.');
+    if (parsed.data.action === 'add_coverage') {
+      const gap = planRouteGap(
+        events.map((e) => e.change),
+        parsed.data,
+      );
+      if (gap)
+        return setError(
+          'Coverage needs a continuous route at one site. Check the plan and location on ' +
+            gap +
+            ' before saving.',
+        );
+    }
     setError('');
     save.mutate(parsed.data);
   }
@@ -172,6 +185,9 @@ export function Employers({
             <div className="tools">
               <h2>Member coverage</h2>
             </div>
+            <p>
+              Coverage can span consecutive route versions for the same plan, system and location.
+            </p>
             {!people.length ? (
               <p>Run the local scenarios to create synthetic claims identities.</p>
             ) : !plans.length ? (

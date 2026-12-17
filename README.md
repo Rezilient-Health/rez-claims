@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.15 identify enrollment and route gaps across a selected onboarding period · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.16 allow continuous member coverage across adjacent compatible plan routes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.14 check employer onboarding prerequisites for missing route and coverage dates | C2.15 identify enrollment and route gaps across a selected onboarding period · awaiting_review | Check enrollment spanning consecutive routes for the same plan and site | C2.16 allow continuous member coverage across adjacent compatible plan routes |
+| C2.15 identify enrollment and route gaps across a selected onboarding period | C2.16 allow continuous member coverage across adjacent compatible plan routes · awaiting_review | Challenge simultaneous enrollment changes and verify the saved history | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

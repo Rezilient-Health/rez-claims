@@ -178,3 +178,9 @@ The check lists active plan routes by system and location, their contract, sched
 Enter **Check through** to include both endpoints. The setup check splits the period at each relevant route or enrollment change. It includes other groups' terms for people enrolled in the selected employer so that a brief overlap stays visible. Invalid dates hide the previous result.
 
 Select **Required plan and site** to require a particular registered combination for the full period. A route at a second location cannot satisfy that check. Leaving **Group checks only** selected does not assume every historical site is required indefinitely. For example, if a north site ends April 30 and resumes May 2 while an east site stays open, requiring the north site identifies May 1 as the uncovered day. This comparison does not activate a route.
+
+### Enrollment through a route renewal
+
+The synthetic coverage editor and API accept a single enrollment spanning consecutive route versions within the same employer, plan, system and location. A new schedule or funding reference does not by itself end enrollment. Claim comparisons still check the dated routes and hold funding changes for Finance review. The employer check does not authorize payouts.
+
+A June 30 end date and July 2 restart leave July 1 uncovered. The editor identifies the date where continuous coverage stops and the API rejects the write. Add the missing route or narrow the enrollment to the supported dates. A route at a different site cannot bridge the missing day. This synthetic setup convention does not decide who owns the claims identity.

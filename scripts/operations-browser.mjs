@@ -405,17 +405,44 @@ try {
     .filter({ has: p.getByRole('heading', { name: 'Check a recorded claim' }) });
   await checkPhonePanel(p, routePanel);
   assert.equal(await p.getByText(/Proposed schedule/).count(), 0);
-  for (const action of ['Add route', 'Add coverage']) {
-    const form = p.locator('form').filter({ has: button(action) });
-    await form.getByLabel('Effective from').fill('2026-01-01');
-    await form.getByLabel('Effective through').fill('2026-12-31');
-    if (action === 'Add coverage') await form.getByLabel('Claims person').selectOption(memberId);
-    await button(action).click();
+  const addVersion = async (start, end, schedule, count) => {
+    const form = p.locator('form').filter({ has: button('Add route') });
+    await form.getByLabel('Effective from').fill(start);
+    await form.getByLabel('Effective through').fill(end);
+    await form.getByLabel('Schedule version').fill(schedule);
+    await button('Add route').click();
     await p
-      .getByText(action === 'Add route' ? 'Route added' : 'Coverage added', { exact: true })
-      .nth(1)
+      .getByText('Route added', { exact: true })
+      .nth(count - 1)
       .waitFor();
-  }
+  };
+  await addVersion('2026-01-01', '2026-06-30', 'SYN-V1', 2);
+  await addVersion('2026-07-02', '2026-12-31', 'SYN-V2', 3);
+  const enrollmentForm = p.locator('form').filter({ has: button('Add coverage') });
+  await enrollmentForm.getByLabel('Effective from').fill('2026-01-01');
+  await enrollmentForm.getByLabel('Effective through').fill('2026-12-31');
+  await enrollmentForm.getByLabel('Claims person').selectOption(memberId);
+  await button('Add coverage').click();
+  await p.getByText(/Check the plan and location on 2026-07-01/).waitFor();
+  const incomplete = await p.request.post(root + '/api/operations', {
+    headers: { 'x-synthetic-run': '1' },
+    data: {
+      action: 'add_coverage',
+      group: laterGroup,
+      revision: 5,
+      plan: 'SYN-BASIC',
+      personId: memberId,
+      individual: 'SYN-IND-0',
+      eligibilityId: 'SYN-FAMILY',
+      start: '2026-01-01',
+      end: '2026-12-31',
+    },
+  });
+  assert.equal(incomplete.status(), 409);
+  assert.equal(await p.getByText('Coverage added', { exact: true }).count(), 1);
+  await addVersion('2026-07-01', '2026-07-01', 'SYN-V1', 4);
+  await button('Add coverage').click();
+  await p.getByText('Coverage added', { exact: true }).nth(1).waitFor();
   await p.getByText('Benefits review · Overlapping coverage').waitFor();
   await p.getByLabel('Selected employer').selectOption(groupCode);
   await p.getByLabel('Recorded submission').selectOption(claimId);

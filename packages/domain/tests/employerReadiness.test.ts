@@ -1,3 +1,5 @@
+import { checkEmployerChange } from '@rez-claims/domain';
+import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { employerReadiness, employerPeriod } from '@rez-claims/domain/routing-preview';
@@ -92,4 +94,36 @@ test('GR-03 enrollment gaps and cross-group conflicts are confined to affected d
     run.windows?.map((w) => w.gaps),
     [['coverage'], [], ['overlap'], []],
   );
+});
+
+test('GR-02 continuous same-site renewals allow one term but never bridge other groups, sites or gaps', () => {
+  const term = { ...member, revision: 3 };
+  const prior = { ...route, revision: 2, end: '2026-06-30' };
+  const next = { ...route, start: '2026-07-01', schedule: 'SYN-V2', funding: 'SYN-F2' };
+  const rows = [registration, next, prior];
+  assert.doesNotThrow(() => checkEmployerChange(rows, term));
+  assert.equal(planRouteGap(rows, term), null);
+  for (const patch of [
+    { plan: 'SYN-Q' },
+    { location: 'SYN-S' },
+    { system: 'SYN-Y' },
+    { start: '2026-07-02' },
+  ]) {
+    const invalid = [registration, { ...next, ...patch }, prior];
+    assert.equal(planRouteGap(invalid, term), '2026-07-01');
+    assert.throws(() => checkEmployerChange(invalid, term), /MISSING_PLAN_ROUTE/);
+  }
+  assert.equal(planRouteGap([prior, { ...next, group: 'SYN-OTHER' }], term), '2026-07-01');
+  const leap = { ...term, start: '2028-02-28', end: '2028-03-01' };
+  assert.equal(
+    planRouteGap(
+      [
+        { ...route, start: leap.start, end: leap.start },
+        { ...next, start: leap.end, end: leap.end },
+      ],
+      leap,
+    ),
+    '2028-02-29',
+  );
+  assert.throws(() => checkEmployerChange(rows, { ...term, revision: 2 }), /STALE_GROUP/);
 });
