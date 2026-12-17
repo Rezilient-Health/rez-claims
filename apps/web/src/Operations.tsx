@@ -731,6 +731,20 @@ export function Operations() {
             API role · {role}. Sandbox permits all synthetic actions. Server settings can restrict
             writes to one role. Demo stays independent.
           </p>
+          <h3>Escalation ownership</h3>
+          <p>
+            Reviewers route claims to a role. Only the assigned specialist role can add findings or
+            return an escalation. Approval stays with the reviewer.
+          </p>
+          <div className="op-line">
+            <b>Benefits</b>
+            <span>Coverage, eligibility and provider roster</span>
+          </div>
+          <div className="op-line">
+            <b>Pricing</b>
+            <span>Rates, service lines and adjustments</span>
+          </div>
+          <h3>Batch access</h3>
           {info &&
             (['reviewer', 'payment_approver'] as const).map((r) => {
               const revoked = info.revoked.includes(r);
@@ -754,6 +768,11 @@ export function Operations() {
                 </div>
               );
             })}
+          <h3>Access boundaries</h3>
+          <p>
+            Employee sign-in is planned through Okta. Partner accounts only drop and collect files
+            through Rezilient SFTP.
+          </p>
           <p>
             Admins manage access, reference versions, runs, delivery retries and settings. Observers
             can inspect records. These accounts simulate staff roles without production sign-in.

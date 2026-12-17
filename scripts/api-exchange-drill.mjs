@@ -33,7 +33,7 @@ for (const transport of ['HTTPS', 'SFTP'])
     let lost = false;
     const publish = (path, bytes) => {
       sent.set(path, bytes);
-      if (path.startsWith(paths.remit)) {
+      if (transport === 'HTTPS' && path.startsWith(paths.remit)) {
         const { documentId } = JSON.parse(bytes);
         responses.set(
           documentId + '.json',
@@ -96,7 +96,7 @@ for (const transport of ['HTTPS', 'SFTP'])
       worker = await localRuns(url, root, lab);
       const get = async () => (await store.list(undefined, id))[0];
       const claim = async () => (await get()).claims.find((c) => c.scenario === 'professional');
-      const move = async (action, options = {}) => {
+      const move = async (action, options = {}, specialist) => {
         const c = await claim();
         const role = ['approve', 'review_update'].includes(action)
           ? 'reviewer'
@@ -106,7 +106,11 @@ for (const transport of ['HTTPS', 'SFTP'])
         const command = { id: c.id, version: c.version, action, ...options };
         if (action === 'reserve') await operators.denied('reviewer', command);
         if (action === 'approve') await operators.denied('finance', command);
-        await operators.run(role, command);
+        if (specialist) {
+          await operators.denied('reviewer', command);
+          await operators.denied(specialist === 'pricing' ? 'benefits' : 'pricing', command);
+        }
+        await operators.run(specialist ?? role, command);
       };
       await operators.run('admin', { action: 'start', id, trigger: 'INITIATION' });
       await worker.tick();
@@ -128,11 +132,30 @@ for (const transport of ['HTTPS', 'SFTP'])
         note: 'Verify the synthetic rate.',
       });
       await assert.rejects(move('approve'), /command_conflict/);
+      await move(
+        'review_update',
+        { operation: 'NOTE', owner: 'PRICING', note: 'Checking rate.' },
+        'pricing',
+      );
+      await move(
+        'review_update',
+        {
+          operation: 'RETURN',
+          owner: 'REVIEWER',
+          note: 'Rate matches the test schedule.',
+        },
+        'pricing',
+      );
       await move('review_update', {
-        operation: 'RETURN',
-        owner: 'REVIEWER',
-        note: 'Rate matches the test schedule.',
+        operation: 'ESCALATE',
+        owner: 'BENEFITS',
+        note: 'Verify eligibility.',
       });
+      await move(
+        'review_update',
+        { operation: 'RETURN', owner: 'REVIEWER', note: 'Coverage confirmed.' },
+        'benefits',
+      );
       await move('approve');
       await move('reserve');
       bank = await mockBank();
@@ -150,7 +173,9 @@ for (const transport of ['HTTPS', 'SFTP'])
       await worker.tick();
       const c = await claim();
       const documentId = c.documents.find((d) => d.kind === '835').id;
-      const remit = JSON.parse(sent.get(paths.remit + documentId + '.json'));
+      const remit = ssh
+        ? await ssh.pickup(documentId)
+        : JSON.parse(sent.get(paths.remit + documentId + '.json'));
       assert.equal(remit.documentId, documentId);
       assert.equal(remit.trace, c.id);
       assert.equal(remit.amount, 12500);

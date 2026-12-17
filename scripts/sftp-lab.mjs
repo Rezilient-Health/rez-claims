@@ -44,6 +44,7 @@ function serve(s, dirs, onPublish) {
   s.on('OPEN', (id, path, flags) => {
     if (flags === mode.READ) {
       const f = locate(path);
+      if (f?.dir.dropOnly) return s.status(id, code.PERMISSION_DENIED);
       const bytes = f?.dir.rows.get(f.key);
       if (!bytes) return s.status(id, code.NO_SUCH_FILE);
       return open(id, { bytes });
@@ -96,40 +97,51 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     path,
     time,
     write: ['outbound', 'remit'].includes(flow),
-    rows: flow === 'inbound' ? sources : flow === 'response' ? responses : new Map(),
+    rows: flow === 'response' ? responses : new Map(),
   }));
   const host = ssh.utils.generateKeyPairSync('ed25519');
   const user = ssh.utils.generateKeyPairSync('ed25519');
-  const allowed = ssh.utils.parseKey(user.public);
+  const partner = ssh.utils.generateKeyPairSync('ed25519');
+  const keys = new Map([
+    ['synthetic', ssh.utils.parseKey(user.public)],
+    ['partner', ssh.utils.parseKey(partner.public)],
+  ]);
+  const external = dirs.map((d) => ({ ...d, write: !d.write, dropOnly: !d.write }));
   const pin = hash(ssh.utils.parseKey(host.public).getPublicSSH());
   const server = new ssh.Server({ hostKeys: [host.private] }, (client) => {
     client.on('error', () => client.end());
+    let externalSession = false;
     client.on('authentication', (ctx) => {
+      const allowed = keys.get(ctx.username);
       if (
         ctx.method === 'publickey' &&
-        ctx.username === 'synthetic' &&
+        allowed &&
         ctx.key.data.equals(allowed.getPublicSSH()) &&
         (!ctx.signature || allowed.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)
-      )
+      ) {
+        externalSession = ctx.username === 'partner';
         return ctx.accept();
+      }
       ctx.reject(['publickey']);
     });
     client.on('ready', () =>
       client.on('session', (accept) =>
-        accept().on('sftp', (start) => serve(start(), dirs, onPublish)),
+        accept().on('sftp', (start) =>
+          serve(start(), externalSession ? external : dirs, externalSession ? () => {} : onPublish),
+        ),
       ),
     );
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  async function connect(expected, privateKey) {
+  async function connect(expected, privateKey, username = 'synthetic') {
     const client = new ssh.Client();
     try {
       const ready = once(client, 'ready');
       client.connect({
         host: '127.0.0.1',
         port: server.address().port,
-        username: 'synthetic',
+        username,
         privateKey,
         hostHash: 'sha256',
         hostVerifier: (value) => value === expected,
@@ -143,21 +155,67 @@ export async function sftpLab(paths, sources, responses, onPublish) {
       throw error;
     }
   }
+  let outside, inside;
   try {
     await assert.rejects(connect('0'.repeat(64), user.private), /Host denied|verification failed/i);
     await assert.rejects(
       connect(pin, ssh.utils.generateKeyPairSync('ed25519').private),
       /authentication methods failed/i,
     );
-    const { s, client } = await connect(pin, user.private);
+    await assert.rejects(
+      connect(pin, partner.private, 'synthetic'),
+      /authentication methods failed/i,
+    );
+    inside = await connect(pin, user.private);
+    const { s, client } = inside;
+    outside = await connect(pin, partner.private, 'partner');
+    const call = (method, ...args) => promisify(outside.s[method].bind(outside.s))(...args);
+    const drop = async (dir, key, bytes) => {
+      const part = dir + randomUUID() + '.json.part';
+      await call('writeFile', part, bytes, { flag: 'wx' });
+      await call('rename', part, dir + key);
+    };
+    for (const [key, bytes] of sources) await drop(paths.inbound, key, bytes);
+    const first = sources.keys().next().value;
+    await assert.rejects(call('readdir', paths.inbound));
+    await assert.rejects(call('open', paths.inbound + first, 'r'));
+    await assert.rejects(drop(paths.inbound, first, Buffer.from('conflict')));
+    for (const dir of [
+      paths.outbound,
+      paths.remit,
+      'rez-claims-demo/archive/',
+      'rez-claims-demo/other/inbound/',
+    ]) {
+      await assert.rejects(drop(dir, 'forbidden.json', Buffer.from('forbidden')));
+    }
+    for (const dir of ['rez-claims-demo/archive/', 'rez-claims-demo/other/outbound/'])
+      await assert.rejects(call('readdir', dir));
     return {
+      async pickup(documentId) {
+        const key = documentId + '.json';
+        const read = exchange(outside.s, paths, null, paths.remit);
+        const rows = await read.listInbound();
+        assert.ok(rows.some((row) => row.key === key));
+        const remit = JSON.parse(await read.readInbound(key));
+        assert.equal(remit.documentId, documentId);
+        await drop(
+          paths.response,
+          key,
+          Buffer.from(JSON.stringify({ documentId, response: '999_ACCEPTED' })),
+        );
+        await assert.rejects(call('open', paths.response + key, 'r'));
+        return remit;
+      },
       exchange: (archive, inbound = paths.inbound) => exchange(s, paths, archive, inbound),
       close() {
+        outside.client.end();
         client.end();
         server.close();
       },
     };
   } catch (error) {
+    outside?.client.end();
+    inside?.client.end();
     server.close();
     throw error;
   }

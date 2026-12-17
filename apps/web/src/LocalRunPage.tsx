@@ -11,6 +11,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   reviewTeams,
+  Operator,
+  allowed,
+  ownsEscalation,
   WorkPage,
   exchangeReport,
   workKinds,
@@ -56,6 +59,16 @@ const readable = (text: string) =>
     .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
 export function LocalRunPage() {
+  const session = useQuery({
+    queryKey: ['operator'],
+    queryFn: async () => {
+      const response = await fetch('/api/operator');
+      if (!response.ok) throw Error('Operator unavailable');
+      return Operator.parse((await response.json()).role);
+    },
+    refetchInterval: 15000,
+  });
+  const role = session.isError ? 'observer' : (session.data ?? 'observer');
   const picker = useRef<HTMLDetailsElement>(null);
   const client = useQueryClient();
   const [referenceVersion, setReference] = useState('');
@@ -613,10 +626,13 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
+                {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
+                {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
                   <strong>{journey(c, batch).finished ? 'Complete' : 'What happens next'}</strong>
                   <p>{journey(c, batch).next}</p>
                   <Escalation
+                    canResolve={ownsEscalation(role, c.owner)}
                     claim={c}
                     disabled={mutation.isPending || query.isError}
                     submit={(command) => mutation.mutate(command)}
@@ -660,7 +676,7 @@ export function LocalRunPage() {
                     </aside>
                   )}
                   <div className="run-actions">
-                    {c.payment === 'INITIATED' && !mismatch && (
+                    {allowed(role, 'settle') && c.payment === 'INITIATED' && !mismatch && (
                       <button
                         className="link"
                         disabled={mutation.isPending || query.isError}
@@ -684,7 +700,8 @@ export function LocalRunPage() {
                           : 'Waiting for the S3 demo worker to archive and verify the response.'}
                       </aside>
                     )}
-                    {c.remit === 'SENT' &&
+                    {allowed(role, 'acknowledge') &&
+                      c.remit === 'SENT' &&
                       c.documents
                         .filter((d) => d.kind === '835' && d.sent && !d.requested)
                         .map((doc) => (
@@ -720,28 +737,30 @@ export function LocalRunPage() {
                             )}
                           </div>
                         ))}
-                    {options(c, batch.funded).map(([action, label]) => (
-                      <button
-                        className="run-button"
-                        key={action}
-                        disabled={mutation.isPending || query.isError}
-                        onClick={() =>
-                          mutation.mutate(
-                            action === 'settle'
-                              ? {
-                                  action,
-                                  id: c.id,
-                                  version: c.version,
-                                  bankReference: crypto.randomUUID(),
-                                  confirmedCents: c.review!.total!,
-                                }
-                              : { id: c.id, version: c.version, action },
-                          )
-                        }
-                      >
-                        {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
-                      </button>
-                    ))}
+                    {options(c, batch.funded)
+                      .filter(([action]) => allowed(role, action))
+                      .map(([action, label]) => (
+                        <button
+                          className="run-button"
+                          key={action}
+                          disabled={mutation.isPending || query.isError}
+                          onClick={() =>
+                            mutation.mutate(
+                              action === 'settle'
+                                ? {
+                                    action,
+                                    id: c.id,
+                                    version: c.version,
+                                    bankReference: crypto.randomUUID(),
+                                    confirmedCents: c.review!.total!,
+                                  }
+                                : { id: c.id, version: c.version, action },
+                            )
+                          }
+                        >
+                          {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
+                        </button>
+                      ))}
                   </div>
                   {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
                     <strong>Bank returned this payment. Finance review required.</strong>
@@ -836,91 +855,93 @@ export function LocalRunPage() {
                         <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
                       </p>
                     ))}
-                    {!c.escalated && ['REVIEW', 'HELD'].includes(c.claim) && (
-                      <form
-                        key={c.version}
-                        className="run-controls"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                            'value',
-                          );
-                          if (op !== 'ASSIGN' && op !== 'NOTE' && op !== 'ESCALATE') return;
-                          const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
-                          const note = e.currentTarget.querySelector('input')!;
-                          if (
-                            (op === 'ESCALATE' && team === 'REVIEWER') ||
-                            (op === 'ASSIGN' && team === c.owner) ||
-                            note.value.trim().length < 3
-                          ) {
-                            note.setCustomValidity(
-                              note.value.trim().length < 3
-                                ? 'Enter at least three characters.'
-                                : op === 'ASSIGN'
-                                  ? 'Choose a different team.'
-                                  : 'Choose Benefits or Pricing to escalate.',
+                    {allowed(role, 'approve') &&
+                      !c.escalated &&
+                      ['REVIEW', 'HELD'].includes(c.claim) && (
+                        <form
+                          key={c.version}
+                          className="run-controls"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                              'value',
                             );
-                            note.reportValidity();
-                            note.setCustomValidity('');
-                            return;
-                          }
-                          mutation.mutate({
-                            id: c.id,
-                            version: c.version,
-                            action: 'review_update',
-                            operation: op,
-                            owner: op === 'NOTE' ? c.owner! : team,
-                            note: String(f.get('note')).trim(),
-                          });
-                        }}
-                      >
-                        <p>
-                          Choose Benefits or Pricing and explain what needs investigation to
-                          escalate this claim.
-                        </p>
-                        <label>
-                          Assign to
-                          <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
-                            {reviewTeams.map((t) => (
-                              <option key={t} value={t}>
-                                {readable(t)}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <label>
-                          Internal note · synthetic only, letters and punctuation
-                          <input
-                            required
-                            name="note"
-                            minLength={3}
-                            maxLength={240}
-                            pattern="[a-zA-Z .,!?'\x2D]{3,240}"
-                            placeholder="No patient details or IDs"
-                          />
-                        </label>
-                        <fieldset
-                          style={{ border: 0, padding: 0, minWidth: 0 }}
-                          disabled={mutation.isPending || query.isError}
-                          className="run-actions"
+                            if (op !== 'ASSIGN' && op !== 'NOTE' && op !== 'ESCALATE') return;
+                            const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
+                            const note = e.currentTarget.querySelector('input')!;
+                            if (
+                              (op === 'ESCALATE' && team === 'REVIEWER') ||
+                              (op === 'ASSIGN' && team === c.owner) ||
+                              note.value.trim().length < 3
+                            ) {
+                              note.setCustomValidity(
+                                note.value.trim().length < 3
+                                  ? 'Enter at least three characters.'
+                                  : op === 'ASSIGN'
+                                    ? 'Choose a different team.'
+                                    : 'Choose Benefits or Pricing to escalate.',
+                              );
+                              note.reportValidity();
+                              note.setCustomValidity('');
+                              return;
+                            }
+                            mutation.mutate({
+                              id: c.id,
+                              version: c.version,
+                              action: 'review_update',
+                              operation: op,
+                              owner: op === 'NOTE' ? c.owner! : team,
+                              note: String(f.get('note')).trim(),
+                            });
+                          }}
                         >
-                          <button className="run-button" value="ASSIGN">
-                            Assign
-                          </button>
+                          <p>
+                            Choose Benefits or Pricing and explain what needs investigation to
+                            escalate this claim.
+                          </p>
+                          <label>
+                            Assign to role
+                            <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
+                              {reviewTeams.map((t) => (
+                                <option key={t} value={t}>
+                                  {readable(t)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
 
-                          {c.owner && (
-                            <button className="link" value="NOTE">
-                              Add note
+                          <label>
+                            Internal note · synthetic only, letters and punctuation
+                            <input
+                              required
+                              name="note"
+                              minLength={3}
+                              maxLength={240}
+                              pattern="[a-zA-Z .,!?'\x2D]{3,240}"
+                              placeholder="No patient details or IDs"
+                            />
+                          </label>
+                          <fieldset
+                            style={{ border: 0, padding: 0, minWidth: 0 }}
+                            disabled={mutation.isPending || query.isError}
+                            className="run-actions"
+                          >
+                            <button className="run-button" value="ASSIGN">
+                              Assign
                             </button>
-                          )}
-                          <button className="link" value="ESCALATE">
-                            Escalate to selected specialist
-                          </button>
-                        </fieldset>
-                      </form>
-                    )}
+
+                            {c.owner && (
+                              <button className="link" value="NOTE">
+                                Add note
+                              </button>
+                            )}
+                            <button className="link" value="ESCALATE">
+                              Escalate to selected specialist
+                            </button>
+                          </fieldset>
+                        </form>
+                      )}
                   </details>
                 )}
 

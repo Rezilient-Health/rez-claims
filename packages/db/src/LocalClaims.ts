@@ -3,6 +3,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   Overview,
+  ownsEscalation,
+  allowed,
+  type Operator,
   defaults,
   type OpsCommand,
   Alerts,
@@ -86,6 +89,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     tx: Tx,
     command: Exclude<LocalCommand, { action: 'retry' | 'start' }>,
     trace?: string,
+    role: Operator = 'sandbox',
   ) {
     const id = command.id;
     const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
@@ -106,6 +110,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     if (command.action === 'reconcile' && c.events.some((e) => e.action === 'PAYMENT_RETURNED'))
       throw Error('RETURNED');
     if (command.action === 'review_update') {
+      const specialist =
+        command.operation === 'RETURN' || (command.operation === 'NOTE' && c.escalated);
+      if (
+        specialist
+          ? !c.escalated || !ownsEscalation(role, c.owner)
+          : role !== 'reviewer' && role !== 'sandbox'
+      )
+        throw Error('ROLE_DENIED');
       if (
         !c.batch.ready ||
         command.version !== c.version ||
@@ -149,7 +161,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         data: {
           entity: 'local_claim',
           entity_id: id,
-          actor: 'simulated reviewer',
+          actor:
+            'simulated ' +
+            (role === 'sandbox' ? (specialist ? c.owner?.toLowerCase() : 'reviewer') : role),
           action: 'REVIEW_' + operation,
         },
       });
@@ -1175,7 +1189,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         }
       });
     },
-    async command(command: LocalCommand) {
+    async command(command: LocalCommand, role: Operator = 'sandbox') {
+      if (!allowed(role, command.action)) throw Error('ROLE_DENIED');
       if (command.action === 'retry') {
         await db.$transaction(async (tx) => {
           const result = await tx.local_batches.updateMany({
@@ -1246,7 +1261,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           throw new Error('BATCH_CONFLICT');
         return;
       }
-      await db.$transaction((tx) => applyClaim(tx, command));
+      await db.$transaction((tx) => applyClaim(tx, command, undefined, role));
     },
     async close() {
       await Promise.all([jobs.close(), db.$disconnect()]);

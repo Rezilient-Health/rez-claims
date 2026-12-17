@@ -69,6 +69,15 @@ try {
   await p.getByRole('link', { name: /Review escalation · Pricing/ }).click();
   await p.locator('.escalation-reason').waitFor();
   assert.equal(await p.locator('.escalation-reason').innerText(), 'Please verify rate');
+  await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
+  await p.reload();
+  await visible('Signed in as Benefits');
+  await p.getByText(/Waiting for Pricing/).waitFor();
+  assert.equal(await p.getByLabel('Specialist note').count(), 0);
+  await p.unroute('**/api/operator');
+  await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'pricing' } }));
+  await p.reload();
+  await visible('Signed in as Pricing');
   await p.getByLabel('Specialist note').fill('Checking the rate');
   await click('Add note and keep escalated');
   await p
@@ -79,6 +88,9 @@ try {
   await p.getByLabel('Specialist note').fill('Reviewed rate evidence');
   await click('Resolve and return to review');
   await p.locator('.case-resolution').getByText('Reviewed rate evidence').waitFor();
+  assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);
+  await p.unroute('**/api/operator');
+  await p.reload();
   await summary('Files and history');
   await click('Approve as priced');
   await click('Reserve funds');

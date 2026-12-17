@@ -33,7 +33,7 @@ export function createApiServer(
     importReference?(input: unknown): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
     list(before?: string, batchId?: string): Promise<LocalRuns>;
-    command(command: LocalCommand): Promise<void>;
+    command(command: LocalCommand, role: Operator): Promise<void>;
   },
   access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
 ) {
@@ -59,6 +59,7 @@ export function createApiServer(
         }
         role = resolved.data;
       } else role = access;
+      if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET')
           return send(200, Overview.parse({ ...(await local.overview()), role }));
@@ -196,8 +197,10 @@ export function createApiServer(
           if (!input.success) return send(400, { error: 'invalid_request' });
           try {
             if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
-            await local.command(input.data);
-          } catch {
+            await local.command(input.data, role);
+          } catch (error) {
+            if (error instanceof Error && error.message === 'ROLE_DENIED')
+              return send(403, { error: 'permission_denied' });
             return send(409, { error: 'command_conflict' });
           }
           return send(200, { ok: true });

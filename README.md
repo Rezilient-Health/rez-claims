@@ -1,16 +1,16 @@
 # rez-claims
 
-**E1.4 synthetic authenticated sessions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
 **Local claims and Demo are available. Human gates remain open for all 24 work packages.**
 
-[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
+[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Connector and role map](docs/CONNECTOR_MAP.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B3.5 isolated SFTP exchange | E1.4 synthetic authenticated sessions · awaiting_review | Review the authenticated rehearsal and identify operator sign-in requirements | E1.5 operator sign-in and session UI |
+| E1.4 synthetic authenticated sessions | E1.5 employee roles and partner boundaries · awaiting_review | Review the connector map and confirm employee group mappings, partner directories and pricing inputs | E1.6 employee sign-in and session UI pending identity configuration |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

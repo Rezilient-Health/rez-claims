@@ -11,6 +11,19 @@ import {
   type Overview,
   type Transport,
 } from '@rez-claims/contracts';
+const routeAccess: Record<Flow, string> = {
+  inbound: 'Partner upload only · Submit 837 claims to the organization’s inbound folder.',
+  response: 'Partner upload only · Return acknowledgments for 835 files.',
+  outbound: 'Partner pickup only · Collect 999, TA1 and 277CA responses.',
+  remit: 'Partner pickup only · Collect 835 remittances.',
+  archive:
+    'Internal storage · The worker verifies original files before parsing. No partner access.',
+  rates: 'Pricing · Fee schedule format and example scenarios pending.',
+  roster: 'Benefits · Import source and roster format pending.',
+  funding: 'Finance · Request available funds from the bank.',
+  payout: 'Finance · Release approved payments through the bank connector.',
+  status: 'Finance · Match settlement and return notices to payouts.',
+};
 type Profiles = Overview['settings']['connections'];
 export function ConnectionsEditor({
   profiles,
@@ -31,6 +44,12 @@ export function ConnectionsEditor({
     <section className="connection-editor">
       <h2>Integration routes</h2>
       <p>
+        <strong>Partner access · Rezilient SFTP</strong>
+        <br />
+        Each organization has its own drop and pickup folders. Internal storage and test transport
+        options below do not grant partner access.
+      </p>
+      <p>
         Offline preview · Use placeholder hosts ending in .invalid and synthetic credential aliases
         only. No connections or payment instructions are sent.
       </p>
@@ -47,6 +66,7 @@ export function ConnectionsEditor({
         </div>
         <div>
           <h3>{flows[flow]}</h3>
+          <p>{routeAccess[flow]}</p>
           <div className="op-fields">
             <label>
               Connection type

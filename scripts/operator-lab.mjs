@@ -70,6 +70,7 @@ export async function operatorLab(store) {
       revoked.jwt,
       'malformed',
       (await issue('sandbox')).jwt,
+      (await issue('partner')).jwt,
       (await issue('finance', { exp: 1 })).jwt,
       (await issue('admin', { aud: 'other' })).jwt,
       (await issue('admin', { iss: 'other' })).jwt,
@@ -79,7 +80,7 @@ export async function operatorLab(store) {
       await response.body.cancel();
     }
     const roles = new Map();
-    for (const role of ['admin', 'reviewer', 'finance', 'observer'])
+    for (const role of ['admin', 'reviewer', 'finance', 'observer', 'pricing', 'benefits'])
       roles.set(role, (await issue(role)).jwt);
     const denied = async (role, command) => {
       const res = await request(roles.get(role), command);
