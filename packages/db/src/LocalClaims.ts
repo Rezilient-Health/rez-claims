@@ -1,3 +1,4 @@
+import { verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
   savedReference,
   localProposal,
@@ -170,7 +171,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       }))
     )
       throw Error('PUBLICATION_AUDIT_MISMATCH');
-    if (doc.kind !== '835') return;
+    if (doc.kind !== '835') return verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc);
     const claim = await tx.local_claims.findFirstOrThrow({
       where: {
         id: doc.claim_id,

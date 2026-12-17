@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.16 verify restored publication audit entries against local document state · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.4 validate local acknowledgment payloads and receipt correlation before release · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.15 reconcile local outbound artifacts against the publication journal on restore |
-| Current item | H2.16 verify restored publication audit entries against local document state |
+| Previous item | H2.16 verify restored publication audit entries against local document state |
+| Current item | F2.4 validate local acknowledgment payloads and receipt correlation before release |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/local-publication-audit / 5e83fa6 |
-| Scope / paths | Local journal and worker release checks, isolated delivery and integration tests, operations guide. No partner connections. |
-| Next concrete step | Validate local acknowledgment payloads and receipt correlation before release |
-| Next item in phase | F2.4 validate local acknowledgment payloads and receipt correlation before release |
-| Next queued package | F2.4 validate local acknowledgment payloads and receipt correlation before release |
+| Branch / base | feat/acknowledgment-evidence / 1df1cca |
+| Scope / paths | Synthetic acknowledgment evidence, LocalClaims, disposable fault tests and operations guide. No partner codes or licensed mappings. |
+| Next concrete step | Recheck published acknowledgment evidence before approval and payment |
+| Next item in phase | F2.5 verify published local acknowledgment evidence before claim approval and payment |
+| Next queued package | F2.5 verify published local acknowledgment evidence before claim approval and payment |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.16 evidence below. |
+| Verification | See dated F2.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -603,3 +603,7 @@ Codex added retained local outbound file verification at worker startup. RP-1755
 ### December 17, 2026 — H2.16 verify restored publication audit entries against local document state — awaiting_review
 
 Codex added publication audit checks on local restart, verification and commit. RP-1755. npm run check passed 121 tests. A temporary PostgreSQL instance passed six integration tests, two local-runs cases and two exchange cases. delivery-backlog exercised missing, repeated, wrong actor and pending audit conflicts then confirmed 104 distinct successes on 104 documents. test:restore, test:exchange, operations-drill and isolated-operations passed including desktop/mobile and independent Demo. Only disposable fixtures modified for fault injection. Live acceptance and Jira publication pending.
+
+### December 17, 2026 — F2.4 validate local acknowledgment payloads and receipt correlation before release — awaiting_review
+
+Codex added synthetic TA1, 999 and 277CA validation for RP-1726 and RP-1727 at verification and confirmation. npm run check passed 121 tests, plus 10 isolated PostgreSQL integration cases. acknowledgment-drill rejected 42 faults, held a conflicting pair while 24 other documents continued, and verified 26 confirmations after recovery. delivery-backlog, test:restore, test:exchange, operations-drill and isolated-operations passed, including the independent Demo. JSON rehearsal only, no partner validation. Jira note pending.

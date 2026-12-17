@@ -115,3 +115,9 @@ Run `node --throw-deprecation scripts/delivery-backlog.mjs` with the built works
 ### Archive failures after startup
 
 Immediately before each local acknowledgment or 835 publication, the worker verifies the original archived input again. If the linked file is missing, altered or inconsistent with the receipt, the response stays pending. Other claims can continue. **Pickup failed** can indicate an archive problem as well as an unavailable delivery destination. Check the receipt and backup before investigating the destination. The worker retries the existing document ID after recovery. Do not manually resend a second copy.
+
+### Synthetic intake acknowledgments
+
+A bad interchange or reused interchange control produces a TA1. Other synthetic submissions receive a 999 for syntax and a 277CA for the claim outcome. For example, an exact duplicate passes the syntax check and receives a rejected claim acknowledgment. A possible duplicate enters review. Neither response authorizes payment.
+
+The worker checks the receipt, initial intake event and complete response set before delivery and again before confirming publication. A mismatch holds the affected pending responses. Check the original receipt and intake history, preserve conflicting records and recover matching evidence before retrying. Run `node scripts/acknowledgment-drill.mjs` to test these cases locally. These files are synthetic JSON. Licensed transaction maps and partner acceptance are still required.
