@@ -193,3 +193,7 @@ Select a completed local run under **Schedule dates**. In **Reference library**,
 In **Prepare a version**, import generated fee schedule rows, then choose **Compare line pricing**. The selected source and unsaved draft run through the same service-line calculator as the local worker. Expand a claim to compare billed units, matched rows, amounts and hold guidance. Filter to changed lines or new, cleared and remaining draft holds.
 
 The change in dollars includes an entire claim only when both schedules price all of its lines without a pricing hold. A missing rate, ambiguous match or zero-pay review excludes the claim from both sums. With no comparable claims the totals stay hidden. This measures a rate change on the selected synthetic services. Eligibility, duplicate review, contract selection, payment authorization and savings reporting remain separate. The comparison reads only a completed local batch, omits intake rejections and sends no draft to the server.
+
+### Reconcile a preview with saved versions
+
+Run `npm run test:draft-pricing` after building the workspace and starting local PostgreSQL. This creates a disposable database, generates a 14-case baseline and runs three saved versions through the local worker. It verifies independently specified cents, hold reasons and unchanged original claims. The revised version changes the visit rate, adds a missing service and prices a lab line at a synthetic percentage. The other versions create tied matches and an out-of-period schedule. No contract or bank is involved.

@@ -33,6 +33,7 @@
     "db:down": "docker compose stop postgres",
     "db:generate": "npm run generate -w @rez-claims/db",
     "local:health": "node scripts/local-health.mjs",
+    "test:draft-pricing": "node scripts/draft-reconciliation.mjs",
     "test:exchange": "node scripts/api-exchange-drill.mjs"
   },
   "devDependencies": {

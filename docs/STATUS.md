@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.9 compare proposed schedule dates with selected claim batches before sign-off |
-| Current item | C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines |
+| Previous item | C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines |
+| Current item | C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/draft-pricing / 99f0f9b |
-| Scope / paths | Domain and web reference editor, synthetic pricing fixtures and regression checks. No changes to stored results or live rates. |
-| Next concrete step | Verify draft results against worker output for an independently generated saved version |
-| Next item in phase | C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run |
-| Next queued package | C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run |
+| Branch / base | feat/draft-reconciliation / 8306173 |
+| Scope / paths | Disposable PostgreSQL worker rehearsal, independent pricing examples, script and documentation. Generated local files only. |
+| Next concrete step | Compare recorded prices against the selected saved version and flag stale or mismatched results |
+| Next item in phase | C1.12 show reviewers whether saved-version results match the schedule used for a run |
+| Next queued package | C1.12 show reviewers whether saved-version results match the schedule used for a run |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C1.10 evidence below. |
+| Verification | See dated C1.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -547,3 +547,7 @@ Codex added date impact to the admin and sandbox reference editor, domain period
 ### December 17, 2026 — C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines — awaiting_review
 
 Codex added admin and sandbox line comparison using the worker calculator, restricted local service projection, hold filters and comparable cents totals. Updated contracts, domain, db, API, web, guide and browser checks. npm run check passed 119 tests. scripts/registered-report-browser.mjs verified 8 comparable claims, +$35 change, out-of-period exclusion, role denial and unchanged stored claims in disposable PostgreSQL. scripts/isolated-operations.mjs passed Demo and all Operations tabs on desktop and mobile. No schedule sign-off, payment authorization or eligibility change.
+
+### December 17, 2026 — C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run — awaiting_review
+
+Codex added scripts/draft-reconciliation.mjs, the npm command, CI step and guide. npm run test:draft-pricing passed on disposable PostgreSQL for changed rates, a tie and future dates. Each run verified 11 accepted claims, 12 service lines, three rejections, unchanged original claims and no payment activity. The revised version changed comparable allowances by $26.67 including the synthetic percentage example. Hosted CI and human contract approval remain open.

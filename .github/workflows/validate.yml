@@ -33,6 +33,7 @@ jobs:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
       - run: npm run test:load -- 3
       - run: node scripts/reference-drill.mjs
+      - run: npm run test:draft-pricing
       - run: node scripts/operations-drill.mjs
       - run: node scripts/line-proposal-drill.mjs
       - run: node scripts/schedule-drill.mjs
