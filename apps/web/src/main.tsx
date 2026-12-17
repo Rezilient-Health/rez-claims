@@ -109,10 +109,14 @@ function Workspace() {
               Demo
             </NavLink>
           </nav>
-          {session.data && <EmployeeSession key={session.data.role} session={session.data} />}
+          {session.data && !session.isError && (
+            <EmployeeSession key={session.data.role} session={session.data} />
+          )}
         </div>
       </header>
-      {!publicDemo && session.isError ? (
+      {!publicDemo && session.isPaused && !session.data ? (
+        <main role="status">Offline. Reconnect to verify employee access.</main>
+      ) : !publicDemo && session.isError ? (
         <main role="alert">
           Session unavailable.{' '}
           <button className="link" onClick={() => session.refetch()}>

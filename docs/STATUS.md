@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.14 verify registered payment report scope across employee role changes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.15 verify employee session expiry and recovery on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.13 prevent stale CSV downloads when payment or enrollment totals change |
-| Current item | G3.14 verify registered payment report scope across employee role changes |
+| Previous item | G3.14 verify registered payment report scope across employee role changes |
+| Current item | G3.15 verify employee session expiry and recovery on mobile |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/employee-report-scope / 3e7561d |
-| Scope / paths | EmployeeSession and main web cache boundary, registered-report-browser synthetic cross-tab tests. |
-| Next concrete step | Test mobile expiry, interrupted session checks and recovery |
-| Next item in phase | G3.15 verify employee session expiry and recovery on mobile |
-| Next queued package | G3.15 verify employee session expiry and recovery on mobile |
+| Branch / base | fix/mobile-session-expiry / c1e7e7e |
+| Scope / paths | Mobile employee expiry and network recovery in EmployeeSession, main, employee-browser and API session tests. |
+| Next concrete step | Verify employer and carrier report permissions when employees change roles on phones |
+| Next item in phase | G3.16 test employer and carrier report permissions across mobile session changes |
+| Next queued package | G3.16 test employer and carrier report permissions across mobile session changes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.14 evidence below. |
+| Verification | See dated G3.15 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -671,3 +671,7 @@ Codex added version checks for RP-1756. npm run check passed before the addition
 ### December 17, 2026 — G3.14 verify registered payment report scope across employee role changes — awaiting_review
 
 RP-1756. npm run check passed 122 tests with loopback access. scripts/phone-demo.mjs passed 18 actions and both documents at 320, 390 and 430px. scripts/registered-report-browser.mjs passed using disposable PostgreSQL and a shared Chromium context after explicitly selecting the populated batch on recovery. Changing role removed the report and canceled an authorized CSV still in transit. Sign-out left Demo available. Restored access started with a clean filter. Synthetic roles only. Jira draft pending.
+
+### December 17, 2026 — G3.15 verify employee session expiry and recovery on mobile — awaiting_review
+
+RP-1744. npm run check passed 122 tests including the exact synthetic 30-minute API cutoff. scripts/employee-browser.mjs passed twice, including 320px offline expiry, a delayed expired response, sign-out, and clean sandbox recovery. Initial attempts timed out loading Operations. Health checks showed four healthy services and a subsequent Operations read took 0.37s. Cause of intermittent delays remains open. scripts/phone-demo.mjs passed 18 actions and both documents at all three widths. Emulated Chromium only. Okta integration remains external. Jira draft pending.

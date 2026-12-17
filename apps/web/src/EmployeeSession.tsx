@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
-type Session = { mode: 'simulation' | 'managed'; role: Operator | null; expiresAt: number | null };
+const employeeSession = z.object({
+  mode: z.enum(['simulation', 'managed']),
+  role: Operator.nullable(),
+  expiresAt: z.number().int().positive().nullable(),
+});
+type Session = z.infer<typeof employeeSession>;
 const sessionChannel = 'rez-claims-session';
 export function useEmployeeSession() {
   const client = useQueryClient();
@@ -14,7 +20,11 @@ export function useEmployeeSession() {
     queryFn: async ({ signal }): Promise<Session> => {
       const res = await fetch('/api/session', { signal, cache: 'no-store' });
       if (!res.ok) throw Error('Session unavailable');
-      return res.json();
+      const session = employeeSession.parse(await res.json());
+      if (session.expiresAt !== null && session.expiresAt <= Date.now()) {
+        throw Error('Session expired');
+      }
+      return session;
     },
   });
   const expiry = query.data?.expiresAt;
@@ -24,8 +34,16 @@ export function useEmployeeSession() {
     const channel =
       typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(sessionChannel);
     channel?.addEventListener('message', reset);
-    const timer = expiry ? setTimeout(reset, Math.max(0, expiry - Date.now() + 100)) : undefined;
+    // Mobile browsers can suspend timers while a tab is in the background.
+    const resume = () => {
+      if (expiry && Date.now() >= expiry && !document.hidden) reset();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    const timer = expiry ? setTimeout(reset, Math.max(0, expiry - Date.now())) : undefined;
     return () => {
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
       clearTimeout(timer);
       channel?.close();
     };

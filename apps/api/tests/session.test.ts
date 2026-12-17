@@ -5,6 +5,7 @@ import { createApiServer } from '@rez-claims/api';
 
 for (const mode of ['sandbox', 'reviewer'] as const)
   test('synthetic sessions respect ' + mode + ' boundary', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const api = createApiServer(undefined, undefined, undefined, mode);
     api.listen(0, '127.0.0.1');
     await once(api, 'listening');
@@ -37,6 +38,13 @@ for (const mode of ['sandbox', 'reviewer'] as const)
     assert.equal((await read(token)).status, 401);
     const next = switched.headers.get('set-cookie')!.split(';')[0]!;
     assert.equal((await (await read(next)).json()).role, 'benefits');
-    await login('logout', next);
+    t.mock.timers.tick(30 * 60000 - 1);
+    assert.equal((await read(next)).status, 200);
+    t.mock.timers.tick(1);
+    assert.equal((await read(next)).status, 401);
+    const resumed = (await login('benefits', next)).headers.get('set-cookie')!.split(';')[0]!;
+    assert.equal((await read(resumed)).status, 200);
+    await login('logout', resumed);
+    assert.equal((await read(resumed)).status, 401);
     assert.equal((await read(next)).status, 401);
   });
