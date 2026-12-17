@@ -144,7 +144,17 @@ model local_references {
  created_at DateTime @default(now()) @db.Timestamptz(3)
  batches local_batches[]
 }
+model local_reservation_groups {
+ trace String @id @db.Uuid
+ batch_id String @db.Uuid
+ batch local_batches @relation(fields:[batch_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ total Int
+ items Json
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ @@index([batch_id])
+}
 model local_batches {
+ reservation_groups local_reservation_groups[]
  replay_of String? @db.Uuid
  reference_version String?
  reference local_references? @relation(fields:[reference_version],references:[version],onDelete:NoAction,onUpdate:NoAction)

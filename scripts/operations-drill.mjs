@@ -280,6 +280,38 @@ await sandbox((lab) =>
     assert.equal(await consumed(), 2);
     const c = cases.find((x) => x.scenario === 'professional');
     const initiate = { action: 'initiate', id: c.id, version: c.version + 2 };
+    const groups = await lab.db.query('SELECT * FROM local_reservation_groups WHERE batch_id=$1', [
+      batch,
+    ]);
+    assert.equal(groups.rowCount, 1);
+    const manifest = groups.rows[0];
+    assert.equal(manifest.total, 52500);
+    assert.deepEqual(manifest.items.map((i) => i.id).sort(), cases.map((i) => i.id).sort());
+    await assert.rejects(
+      lab.db.query('UPDATE local_reservation_groups SET total=1 WHERE trace=$1', [manifest.trace]),
+      /append only/,
+    );
+    const sibling = cases.find((x) => x.id !== c.id);
+    const editTrace = (trace) =>
+      lab.db.query(
+        "UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESERVE'",
+        [trace, sibling.id],
+      );
+    for (const ref of [null, randomUUID()]) {
+      await editTrace(ref);
+      await assert.rejects(store.command(initiate), /INVALID_GROUP_TRACE/);
+      await assert.rejects(store.registeredReport(batch), /INVALID_GROUP_TRACE/);
+    }
+    await editTrace(manifest.trace);
+    await lab.db.query(
+      "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='RESERVE'",
+      [sibling.id],
+    );
+    await assert.rejects(store.command(initiate), /INVALID_GROUP_TRACE/);
+    await lab.db.query(
+      "UPDATE local_events SET amount=amount-1 WHERE claim_id=$1 AND action='RESERVE'",
+      [sibling.id],
+    );
     await swap(c.id, 'RESERVE', reviewerId);
     await assert.rejects(store.command(initiate), /INVALID_RESULT/);
     await assert.rejects(store.registeredReport(batch), /INVALID_RESULT/);
@@ -396,6 +428,42 @@ await sandbox((lab) =>
     assert.ok(history.rows.some((r) => r.action === 'PAYMENT_RETURNED'));
     console.log(
       '14 cases, access, settings, rollback, concurrent reservation, return and linked replay passed',
+    );
+  }),
+);
+
+// A genuine reservation in a separate run cannot borrow a group's trace.
+await sandbox((lab) =>
+  stage(lab, 2, async ({ store, ids, rows }) => {
+    const [first, other] = rows;
+    for (const row of rows)
+      await store.command({ action: 'approve', id: row.id, version: row.version }, 'reviewer');
+    await store.operate({
+      action: 'group',
+      batch: ids[0],
+      total: 12500,
+      items: [{ id: first.id, version: first.version + 1 }],
+    });
+    await store.command({ action: 'reserve', id: other.id, version: other.version + 1 }, 'finance');
+    const trace = (
+      await lab.db.query('SELECT trace FROM local_reservation_groups WHERE batch_id=$1', [ids[0]])
+    ).rows[0].trace;
+    const swap = (ref) =>
+      lab.db.query(
+        "UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESERVE'",
+        [ref, other.id],
+      );
+    const initiate = (row) =>
+      store.command({ action: 'initiate', id: row.id, version: row.version + 2 }, 'finance');
+    await swap(trace);
+    for (const row of rows) await assert.rejects(initiate(row), /INVALID_GROUP_TRACE/);
+    await swap(randomUUID());
+    await assert.rejects(initiate(other), /INVALID_GROUP_TRACE/);
+    await initiate(first);
+    await swap(null);
+    await initiate(other);
+    console.log(
+      'Foreign trace, unexpected membership, missing manifest and independent reservations passed',
     );
   }),
 );

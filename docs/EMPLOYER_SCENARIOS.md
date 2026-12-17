@@ -102,3 +102,9 @@ Enter a hypothetical dollar balance for each employer account. Two payees on the
 The local simulation assigns separate fixture identities to the reviewer preparing an approval and the finance operator reserving funds. Reservations check the saved approval actor. Payout, return, registered financial reports and 835 verification also check the saved reservation actor when a reservation exists. Missing or unexpected actor evidence requires review. Existing records are never rewritten to fill in identities.
 
 Sandbox role switching can simulate both steps in one browser. This verifies event consistency only. Production separation of duties still requires distinct authenticated employees and approved permissions.
+
+### Group reservation trace
+
+When a reviewer’s approved claims are reserved together, the local database now saves the exact claim IDs, pre-reservation versions and cents with one batch trace. The append-only record, audit entry and reservations commit together. A mismatch on any member blocks the affected group’s payout and outbound 835. It also prevents a verified registered report for that run. Individual reservations have no batch trace and keep their own evidence checks.
+
+Earlier grouped reservations without this independent record require review. No claim history is reconstructed. The trace is an internal reservation identifier. Partner TRN rules and actual bank release remain open.

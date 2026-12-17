@@ -30,8 +30,14 @@ async function files(root) {
 await sandbox(async (source) => {
   const { id, command, before } = await stage(source, 1, async ({ store, rows, ids }) => {
     const row = rows[0];
-    for (const action of ['approve', 'reserve', 'initiate'])
-      await store.command({ action, id: row.id, version: row.version++ });
+    await store.command({ action: 'approve', id: row.id, version: row.version++ });
+    await store.operate({
+      action: 'group',
+      batch: ids[0],
+      total: 12500,
+      items: [{ id: row.id, version: row.version++ }],
+    });
+    await store.command({ action: 'initiate', id: row.id, version: row.version++ });
     const command = {
       action: 'settle',
       id: row.id,
@@ -72,6 +78,19 @@ await sandbox(async (source) => {
           claims: batch.claims.slice().sort((a, b) => a.id.localeCompare(b.id)),
         });
         assert.deepEqual(normalize(await current()), normalize(before));
+        const trace = before.claims
+          .find((c) => c.id === command.id)
+          .events.find((e) => e.action === 'RESERVE').evidence_ref;
+        assert.ok(trace);
+        assert.equal(
+          (
+            await target.db.query('SELECT total FROM local_reservation_groups WHERE trace=$1', [
+              trace,
+            ])
+          ).rows[0].total,
+          12500,
+        );
+        assert.equal((await restored.registeredReport(id)).ledgerNet, 12500);
         const facility = before.claims.find((c) => c.scenario === 'facility');
         assert.equal(facility.events.find((e) => e.action === 'APPROVE').consumedAt, null);
         const reserve = { action: 'reserve', id: facility.id, version: facility.version };

@@ -1,3 +1,4 @@
+import { recordGroup, verifyGroup, reservationGroups } from './reservationGroups.js';
 import { verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -238,6 +239,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       if (!d || d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
         throw new Error('UNMATCHED_RESPONSE');
       verifyRemittance(d, c, true);
+      await verifyGroup(tx, batch_id, id);
       if (d.response_kind) {
         if (d.response_kind + '_' + d.response_result === command.response) return;
         throw new Error('CONFLICTING_RESPONSE');
@@ -380,6 +382,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         c.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
       );
       if (!evidence.valid) throw Error('INVALID_RESULT');
+      if (!trace) await verifyGroup(tx, batch_id, id);
     }
     let actor = 'simulated reviewer',
       posting: number | undefined;
@@ -897,7 +900,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           });
           const total = (action: string) =>
             journal.find((e) => e.action === action)?._sum.amount ?? 0;
-          return registeredReport(
+          const report = registeredReport(
             batch,
             rows.map((row) => {
               const claim = parseCanonicalClaim(row.canonical);
@@ -921,6 +924,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             history.map((e) => EmployerChange.parse(e.change)),
             { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
           );
+          await verifyGroup(tx, batch);
+          return report;
         },
         { isolationLevel: 'RepeatableRead' },
       );
@@ -1032,6 +1037,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               ).valid
             )
               throw Error('INVALID_RETURN');
+            await verifyGroup(tx, batch_id, c.id);
             await tx.local_claims.update({
               where: { id: c.id, version: c.version },
               data: { version: { increment: 1 } },
@@ -1085,7 +1091,21 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               where: { id: item.id, payment_state: 'RESERVED' },
             });
           }
+          await recordGroup(
+            tx,
+            batch.id,
+            trace,
+            total,
+            items.map((c) => ({
+              id: c.id,
+              version: c.version,
+              amount: LocalReview.parse(c.review).total!,
+            })),
+          );
           await audit(trace, 'GROUP_RESERVED', 'simulated approver');
+          const evidence = await reservationGroups(tx, batch.id);
+          if (!evidence.find((g) => g.trace === trace)?.verified)
+            throw Error('INVALID_GROUP_TRACE');
         },
         { timeout: 15000 },
       );
@@ -1608,6 +1628,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         include: { batch: { select: { trigger_at: true } }, events: true },
       });
       verifyRemittance(doc, claim, false);
+      await verifyGroup(db, claim.batch_id, claim.id);
     },
     unsent: () =>
       db.local_documents.findMany({
