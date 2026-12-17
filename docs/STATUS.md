@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.1 scoped role preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.2 funding preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D5.2 combined review policy |
-| Current item | E1.1 scoped role preflight |
+| Previous item | E1.1 scope checks |
+| Current item | G1.2 funding preflight |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/e1-review-policy` / `9ea721c` |
-| Scope / paths | packages/contracts and domain tests. No deployed bearer token issuer or active mutation routes. |
-| Next concrete step | Confirm identity provider and role-table configuration before exposing API |
-| Next item in phase | E1.2 requires Q3 and approvals. Independent G1.2 checks next. |
-| Next queued package | E1.2 requires Q3 and approvals. Independent G1.2 checks next. |
+| Branch / base | `feat/g1-funding-preflight` / `dad617f` |
+| Scope / paths | packages/domain only. No approval, reservation or external payment capability. |
+| Next concrete step | Finance to confirm payment grouping, account controls and posting rules |
+| Next item in phase | G1.3 requires finance. H1.2 recovery tests next. |
+| Next queued package | G1.3 requires finance. H1.2 recovery tests next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated E1.1 evidence below. |
+| Verification | See the dated G1.2 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -162,3 +162,7 @@ Codex combined canonical intake, eligibility, supplied pricing holds and balanci
 ### December 16, 2026 — E1.1 scoped role preflight — awaiting_review
 
 Codex added review request, filter and role contracts and preflight in packages/contracts and domain on feat/e1-review-policy from 9ea721c per §11. Twelve domain tests passed. Requires an injected bearer verifier plus independently scoped actor, role and employer data. No admin bypass. Unapproved denial and override remain blocked. No mutation endpoint or token verifier configured and the synthetic Demo still uses a local reviewer. Continue G1.2 isolated safeguards.
+
+### December 16, 2026 — G1.2 funding preflight — awaiting_review
+
+Codex added read-only funding checks in packages/domain on feat/g1-funding-preflight from dad617f per §12. Fourteen domain tests passed. Tested separation of duties, employer scope, full funding, mixed batches, duplicate claims and shortfalls. No approval, account mutation or transfer. G1.1 and G2 rules remain with finance, followed by G3 bank operations. Continue H1.2.

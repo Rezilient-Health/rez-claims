@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.1 scoped role preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G1.2 funding preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -8,7 +8,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D5.2 combined review policy | E1.1 scoped role preflight · awaiting_review | Confirm identity provider and role-table configuration before exposing API | E1.2 requires Q3 and approvals. Independent G1.2 checks next. |
+| E1.1 scope checks | G1.2 funding preflight · awaiting_review | Finance to confirm payment grouping, account controls and posting rules | G1.3 requires finance. H1.2 recovery tests next. |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -89,7 +89,7 @@ Release timing, queue placement details and claim/payment state ordering require
 | D | Pricing and decisions | D1–D5 | 36 days | D1 local rules tested |
 | E | Manual review | E1–E2 | 10 days | Synthetic preview available |
 | F | 835 remittance | F1–F3 | 18 days | F2 local delivery and response replay tested |
-| G | Payment and reconciliation | G1–G3 | 21 days | Demo Bank simulation only |
+| G | Payment and reconciliation | G1–G3 | 21 days | Local funding preflight and Demo Bank simulation |
 | H | Production acceptance | H1–H2 | 20 days | Not started |
 
 Source targets: manual test 835 around **December 23, 2026**; WakeMed testing starts **January 19, 2027**; go-live target **March 1, 2027**. The **160 person-day** estimate depends on staffing and required approvals. These are planning targets, not verified commitments.

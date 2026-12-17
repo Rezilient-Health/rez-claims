@@ -1,6 +1,6 @@
 # Phase plan
 
-**E1.1 scoped role preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.2 funding preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -291,11 +291,11 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase G — Payment and reconciliation
 
-Status: `not_started` · Estimate: 21 person-days · Gate: Gate G: approved payment, ledger entries and reconciliation against bank references.
+Status: `in_progress` · Estimate: 21 person-days · Gate: Gate G: approved payment, ledger entries and reconciliation against bank references.
 
 ### G1 — Payment runs, funding check, approval
 
-Status: `not_started` · Estimate: 8 days · Class: N · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: N · Owner: Codex (AI), human review pending
 
 Prerequisites: D5, F1; decisions 1/11; Q2/Q3; finance owner. Source: §12.
 
