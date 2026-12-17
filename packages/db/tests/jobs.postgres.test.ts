@@ -127,7 +127,10 @@ test('queue races, lease fencing, transactional control numbers, rollback and de
       [id],
     );
     assert.ok(Number(rows[0].wait) > delay - 10 && Number(rows[0].wait) <= delay);
-    await client.query('UPDATE claim_jobs SET next_attempt_at=now() WHERE id=$1', [id]);
+    await client.query(
+      "UPDATE claim_jobs SET next_attempt_at=date_trunc('milliseconds',now()) WHERE id=$1",
+      [id],
+    );
   };
   await due(30);
   const retry = await store.take(worker);
