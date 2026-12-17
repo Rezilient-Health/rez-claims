@@ -2,6 +2,10 @@ import { createServer } from 'node:http';
 import {
   createFrameworkStatus,
   IntakeResponse,
+  Operator,
+  OpsCommand,
+  Overview,
+  allowed,
   ReceiptId,
   ReceivedFile,
   LocalCommand,
@@ -22,6 +26,8 @@ export function createApiServer(
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
+    overview?(): Promise<Overview>;
+    operate?(input: OpsCommand): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     references?(): Promise<Reference[]>;
     importReference?(input: unknown): Promise<void>;
@@ -29,6 +35,7 @@ export function createApiServer(
     list(before?: string, batchId?: string): Promise<LocalRuns>;
     command(command: LocalCommand): Promise<void>;
   },
+  role: Operator = 'sandbox',
 ) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -39,6 +46,35 @@ export function createApiServer(
       response.end(JSON.stringify(data));
     };
     try {
+      if (local?.overview && local.operate && request.url === '/api/operations') {
+        if (request.method === 'GET')
+          return send(200, Overview.parse({ ...(await local.overview()), role }));
+        if (request.method === 'POST') {
+          if (
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1'
+          )
+            return send(403, { error: 'synthetic_only' });
+          let body = '';
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 4096) return send(413, { error: 'too_large' });
+          }
+          let command;
+          try {
+            command = OpsCommand.parse(JSON.parse(body));
+          } catch {
+            return send(400, { error: 'invalid_request' });
+          }
+          if (!allowed(role, command.action)) return send(403, { error: 'permission_denied' });
+          try {
+            await local.operate(command);
+          } catch {
+            return send(409, { error: 'operation_conflict' });
+          }
+          return send(200, { ok: true });
+        }
+      }
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
       if (request.method === 'GET' && request.url === '/api/status')
@@ -81,6 +117,7 @@ export function createApiServer(
             request.headers['x-synthetic-run'] !== '1'
           )
             return send(403, { error: 'synthetic_only' });
+          if (!allowed(role, 'reference')) return send(403, { error: 'permission_denied' });
           const chunks: Buffer[] = [];
           let length = 0;
           for await (const chunk of request) {
@@ -147,6 +184,7 @@ export function createApiServer(
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
           try {
+            if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
             await local.command(input.data);
           } catch {
             return send(409, { error: 'command_conflict' });

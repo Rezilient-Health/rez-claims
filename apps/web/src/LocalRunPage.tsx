@@ -23,7 +23,7 @@ type Step = Exclude<
   'review_update' | 'start' | 'retry' | 'acknowledge' | 'retry_exchange'
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
-  if (c.escalated) return [];
+  if (c.escalated || c.events.some((e) => e.action === 'PAYMENT_RETURNED')) return [];
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
     return [['resolve', 'Confirm separate encounter']];
@@ -52,7 +52,7 @@ const key = ['local-runs'];
 export function LocalRunPage() {
   const client = useQueryClient();
   const [referenceVersion, setReference] = useState('');
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState(new URLSearchParams(location.search).get('batch') ?? '');
   const [showWork, show] = useState(false);
   const [work, setWork] = useState({ kind: 'ALL', hours: '0', page: '0' });
   const worklist = useQuery({
@@ -79,7 +79,7 @@ export function LocalRunPage() {
   const [run, setRun] = useState('');
   const defaults = { owner: '', search: '', status: '', reason: '', age: '', employer: '' };
   const [filters, filter] = useState(defaults);
-  const [selected, select] = useState('');
+  const [selected, select] = useState(new URLSearchParams(location.search).get('claim') ?? '');
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
   const query = useQuery({
     queryKey: [...key, before, target],
@@ -162,6 +162,9 @@ export function LocalRunPage() {
   const paid = payments
     .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
     .reduce((sum, r) => sum + r.review!.total!, 0);
+  const returned = payments
+    .filter((r) => r.events.some((e) => e.action === 'PAYMENT_RETURNED'))
+    .reduce((n, r) => n + r.review!.total!, 0);
   const report = batch?.s3Demo ? exchangeReport(batch) : null;
   const used = payments.reduce((sum, r) => sum + r.review!.total!, 0);
   return (
@@ -478,7 +481,10 @@ export function LocalRunPage() {
               Reserved<b>{money(used - paid)}</b>
             </div>
             <div>
-              Paid<b>{money(paid)}</b>
+              Net paid<b>{money(paid - returned)}</b>
+            </div>
+            <div>
+              Returned<b>{money(returned)}</b>
             </div>
             <div>
               835 timing<b>{readable(batch.trigger)}</b>
@@ -530,7 +536,15 @@ export function LocalRunPage() {
                   }}
                 >
                   <span>{readable(r.scenario)}</span>
-                  <small>{readable(r.payment !== 'NONE' ? r.payment : r.claim)}</small>
+                  <small>
+                    {readable(
+                      r.events.some((e) => e.action === 'PAYMENT_RETURNED')
+                        ? 'RETURNED'
+                        : r.payment !== 'NONE'
+                          ? r.payment
+                          : r.claim,
+                    )}
+                  </small>
                 </button>
               ))}
             </section>
@@ -691,7 +705,12 @@ export function LocalRunPage() {
                 <div className="run-states">
                   {[
                     ['Claim', c.claim],
-                    ['Payment', c.payment],
+                    [
+                      'Payment',
+                      c.events.some((e) => e.action === 'PAYMENT_RETURNED')
+                        ? 'RETURNED'
+                        : c.payment,
+                    ],
                     ['Remittance', c.remit],
                   ].map(([label, state]) => (
                     <div key={label}>
@@ -890,7 +909,11 @@ export function LocalRunPage() {
                     </button>
                   ))}
                 </div>
-                {c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>}
+                {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
+                  <strong>Bank returned this payment. Finance review required.</strong>
+                ) : (
+                  c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>
+                )}
                 <h3>{batch.s3Demo ? 'S3 outbound · synthetic summaries' : 'Local outbound'}</h3>
                 {c.documents.map((d) => (
                   <div key={d.id} className="row line">

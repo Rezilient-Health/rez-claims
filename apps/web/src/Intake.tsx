@@ -195,7 +195,7 @@ export function Intake() {
 
 type Receipt = IntakeResponse['receipts'][number];
 
-function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void }) {
+export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();

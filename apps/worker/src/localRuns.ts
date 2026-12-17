@@ -95,11 +95,11 @@ export async function localRuns(url: string, root: string) {
     },
     receipts,
   );
-  async function prepare(batch: string) {
+  async function prepare(batch: string, correction?: string) {
     current = batch;
     for (const scenario of scenarios) {
       const key = batch + '-' + scenario + '.json';
-      const data = fixture(batch, scenario);
+      const data = fixture(batch, scenario, correction);
       try {
         await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
       } catch (err) {
@@ -111,7 +111,7 @@ export async function localRuns(url: string, root: string) {
     const status = await poller.poll(Date.now());
     if (status.failed || status.verificationFailures) throw new Error('LOCAL_ARCHIVE_FAILED');
     for (const scenario of scenarios) {
-      const sha = digest(fixture(batch, scenario));
+      const sha = digest(fixture(batch, scenario, correction));
       const copy = await files.readVerifiedArchive(sha);
       if (!copy) return; // Wait for the normal stable-file check.
       await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
@@ -122,7 +122,7 @@ export async function localRuns(url: string, root: string) {
     async tick() {
       for (const b of await claims.pending()) {
         try {
-          await prepare(b.id);
+          await prepare(b.id, b.replay_of ? await claims.replayScenario(b.replay_of) : undefined);
         } catch (error) {
           await claims.block(
             b.id,

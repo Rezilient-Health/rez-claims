@@ -1,0 +1,27 @@
+# Claims operations
+
+Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
+
+## First rehearsal
+
+1. Open Tests and run 14 scenarios. Wait for the local worker to archive, price and publish the synthetic acknowledgments. The checks use fixed baseline prices in cents and expected rejection and hold reasons. Results are a live comparison at intake. Later approvals change those results. Custom reference runs, replays and S3 runs are outside this baseline.
+2. Select professional. Inspect the 837, then open the claim in Local claims and approve it as priced. Repeat for facility. Each case has an immutable receipt link.
+3. Select the same run under Payments. Approve and reserve the group. The service checks every pending approved item and the expected total under a run lock. Any stale selection, revoked grant or shortfall cancels the entire transaction. For an empty account, use the bank controls to request funds and replenish before retrying the group.
+4. Open a reserved claim, initiate the simulated payout, confirm its settlement and match the 999 when the synthetic 835 is visible. Reconcile the matched payment. For a return exercise, select Record bank return on a locally settled or reconciled claim. The original events remain visible. A return reduces net settled, increases outstanding and flags finance review. Funds stay unavailable pending a human reversal policy. There is no automatic reissue.
+5. In Exceptions, select a bad ISA or reused control and choose Correct envelope and replay. A new local run regenerates the scenario with a corrected envelope. Compare the original and replay links. For roster and pricing experiments, import a new synthetic version under Local claims and select it when replaying a held case. Duplicate holds still require review. Stopped runs and failed S3 demo documents use explicit retry controls. A separate synthetic exchange worker must be running for S3 pickup.
+
+## Finding evidence
+
+Overview aggregates linked synthetic submissions across runs. UTC days use receipt timestamps. Aging includes review and held claims. Claims searches across run, claim, member, receipt, document and bank IDs. Select the scenario for history or follow the review link to act. Files shows inbound and archive evidence, outbound JSON and response states. File text is regenerated from synthetic fixtures and checked against the receipt digest and size. The viewer never reads arbitrary archive keys. Acknowledgments and remittances are structured test data. The global index is designed for local volumes and currently loads all linked cases before client-side filtering and pagination.
+
+## Permissions and settings
+
+The API reads `CLAIMS_LOCAL_ROLE` at startup. The default `sandbox` enables all synthetic actions. `reviewer` allows decisions and notes. `finance` allows reservations, payout, bank returns and reconciliation. `admin` controls runs, references, settings, simulated responses and grants. `observer` is read-only for operations. Access can revoke and restore the synthetic reviewer or payment approver on each run. Backend grants apply to Local claims and Operations. The independent presentation Demo is unaffected. This models role enforcement with fixed test identities. Authenticated staff sessions, production provisioning and actual payment approval require separate review.
+
+Settings saves a version-checked profile in PostgreSQL. Refresh frequency controls the global index. Funding and remittance defaults apply to newly launched console and replay runs. Partner identifiers and test paths are planning fields only. They cannot turn on an exchange or redirect the S3 worker. No production mode, credentials, PHI or live bank connections are supported.
+
+## Verification
+
+After the standard build, run `node scripts/operations-drill.mjs` against local Docker PostgreSQL. It creates a disposable database using migration 19. Run `node scripts/operations-browser.mjs` against the rebuilt stack with Chromium installed. It adds a generated local run, approves and reserves one simulated payment and checks all eight tabs. The Demo journey uses a temporary preview store, including escalation, resolution, funding recovery, payout and reconciliation. Both scripts run in CI.
+
+These tests do not grant partner, pricing, security or finance acceptance. See [current dependencies](STATUS.md#external-inputs).

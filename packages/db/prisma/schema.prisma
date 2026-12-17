@@ -145,6 +145,7 @@ model local_references {
  batches local_batches[]
 }
 model local_batches {
+ replay_of String? @db.Uuid
  reference_version String?
  reference local_references? @relation(fields:[reference_version],references:[version],onDelete:NoAction,onUpdate:NoAction)
  extended_demo Boolean @default(false)
@@ -239,4 +240,10 @@ model ai_decision_log {
  latency_ms Int
  outcome String
  output_hash String? @db.Char(64)
+}
+
+model local_settings {
+ id Int @id
+ version Int
+ settings Json
 }

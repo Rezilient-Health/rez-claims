@@ -61,6 +61,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('start'),
+    replayOf: z.uuid().optional(),
     referenceVersion: z
       .string()
       .regex(/^SYN-LAB-[A-Z0-9_-]{1,30}$/)
@@ -174,6 +175,16 @@ export const LocalRuns = z.array(
           z.object({
             kind: z.string(),
             sha256: z.string().nullable(),
+            acknowledgment: z
+              .object({
+                synthetic: z.literal(true),
+                kind: z.string(),
+                receipt: z.uuid(),
+                accepted: z.boolean(),
+                errors: z.array(z.string()),
+              })
+              .nullable()
+              .optional(),
             summary: z
               .object({
                 amount: z.int(),
@@ -222,6 +233,7 @@ export const workKinds = [
   'AWAITING_FUNDS',
   'RESPONSE_PENDING',
   'RECONCILE',
+  'BANK_RETURN',
   'HELD',
   'REVIEW',
   'RESERVE',

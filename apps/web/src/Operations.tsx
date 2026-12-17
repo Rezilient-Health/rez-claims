@@ -1,0 +1,894 @@
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Overview,
+  exception,
+  Settings,
+  assess,
+  allowed,
+  LocalRuns,
+  IntakeResponse,
+  Reference,
+  type CaseRow,
+  type LocalCommand,
+  type OpsCommand,
+} from '@rez-claims/contracts';
+import { money } from './demoModel.js';
+import { FileDetail } from './Intake.js';
+import { Icon } from './Icon.js';
+import './operations.css';
+const tabs = [
+  'Overview',
+  'Claims',
+  'Files',
+  'Exceptions',
+  'Payments',
+  'Access',
+  'Tests',
+  'Settings',
+];
+const stamp = (at: string) =>
+  new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+const short = (id: string) => id.slice(0, 8);
+const path = (tab: string, run = '', claim = '') =>
+  '/operations?' + new URLSearchParams({ tab, run, claim });
+const review = (c: CaseRow) => '/runs?batch=' + c.batch + '&claim=' + c.id;
+async function read(url: string) {
+  const r = await fetch('/api/' + url);
+  if (!r.ok) throw Error();
+  return r.json();
+}
+type Action = OpsCommand | LocalCommand;
+export function Operations() {
+  const [params, navigate] = useSearchParams();
+  const tab = params.get('tab') || 'Overview';
+  const [query, setQuery] = useState('');
+  const [status, filter] = useState('');
+  const [page, turn] = useState(0);
+  const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
+  const [revision, change] = useState('');
+  const client = useQueryClient();
+  const index = useQuery({
+    queryKey: ['operations'],
+    queryFn: async () => Overview.parse(await read('operations')),
+    refetchInterval: (q) => (q.state.data?.settings.interval ?? 15) * 1000,
+  });
+  const data = index.data;
+  const rows = data?.rows ?? [];
+  const focus = rows.find((c) => c.id === params.get('claim'));
+  const run = focus?.batch || params.get('run')?.match(/^[a-f0-9-]{36}$/)?.[0] || data?.runs[0]?.id;
+  const info = data?.runs.find((r) => r.id === run);
+  const detail = useQuery({
+    queryKey: ['operations', run],
+    enabled: !!run && (['Payments', 'Tests'].includes(tab) || !!focus),
+    queryFn: async () => LocalRuns.parse(await read('local-runs?batch=' + run))[0] ?? null,
+    refetchInterval: 5000,
+  });
+  const batch = detail.data;
+  const c = batch?.claims.find((x) => x.id === focus?.id);
+  const receipts = useQuery({
+    queryKey: ['intake', 'receipts'],
+    enabled: tab === 'Files' || !!focus,
+    queryFn: async () => IntakeResponse.parse(await read('intake')).receipts,
+    refetchInterval: 15000,
+  });
+  const versions = useQuery({
+    queryKey: ['local-references'],
+    enabled: !!focus,
+    queryFn: async () => Reference.array().parse(await read('local-references')),
+  });
+  const mutation = useMutation({
+    mutationFn: async (input: Action) => {
+      const route = ['configure', 'access', 'group', 'return_payment'].includes(input.action)
+        ? 'operations'
+        : 'local-runs';
+      const res = await fetch('/api/' + route, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(input),
+      });
+      if (!res.ok)
+        throw Error(
+          res.status === 403
+            ? 'Permission denied.'
+            : 'Unable to apply this change. Check the run, permissions and available funds.',
+        );
+    },
+    onSuccess: (_, input) => {
+      if (input.action === 'start')
+        navigate({ tab: input.replayOf ? 'Claims' : 'Tests', run: input.id });
+    },
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ['operations'] });
+      await client.invalidateQueries({ queryKey: ['intake'] });
+    },
+  });
+  if (!data)
+    return (
+      <main>
+        <h1>Operations</h1>
+        {index.isError ? (
+          <button className="link" onClick={() => index.refetch()}>
+            Unavailable · Retry
+          </button>
+        ) : (
+          'Loading operations…'
+        )}
+      </main>
+    );
+  const { settings, role, runs } = data;
+  const can = (action: string) => !mutation.isPending && allowed(role, action);
+  const send = (input: Action) => mutation.mutate(input);
+
+  const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
+  const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
+  const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
+  const issues = rows.filter(exception);
+  const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
+  const days = Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
+  );
+  const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
+  const list = (tab === 'Exceptions' ? issues : rows).filter(
+    (r) =>
+      (!params.get('run') || focus || r.batch === params.get('run')) &&
+      (!status ||
+        [r.claim, r.payment, r.remit, exception(r), ...r.docs.map((d) => d.kind)].includes(
+          status,
+        )) &&
+      [
+        r.id,
+        r.batch,
+        r.receipt,
+        r.reference,
+        r.member,
+        r.scenario,
+        r.owner,
+        r.claim,
+        r.payment,
+        r.remit,
+        exception(r),
+        ...r.bank,
+        ...r.docs.map((d) => d.id),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const comparison = targetRow();
+  function targetRow() {
+    const original = rows.find((c) => c.id === info?.replay);
+    return original && rows.find((c) => c.batch === run && c.scenario === original.scenario);
+  }
+  const selection = (
+    <select
+      aria-label="Select run"
+      value={run ?? ''}
+      onChange={(e) => {
+        mutation.reset();
+        navigate({ tab, run: e.target.value });
+      }}
+    >
+      {runs.map((r) => (
+        <option key={r.id} value={r.id}>
+          {short(r.id)} · {stamp(r.at)} · {r.s3 ? 'S3' : 'Local'}
+        </option>
+      ))}
+    </select>
+  );
+  const preview = (r: CaseRow) => {
+    const receipt = receipts.data?.find((x) => x.id === r.receipt);
+    return (
+      <button className="link" disabled={!receipt} onClick={() => inspect(receipt)}>
+        View 837
+      </button>
+    );
+  };
+  const group =
+    batch?.claims.filter(
+      (x) => x.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(x.payment),
+    ) ?? [];
+  const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
+  const cases = batch ? assess(batch) : [];
+  const target = info?.replay && rows.find((r) => r.id === info.replay);
+  const metrics = [
+    ['Received today', String(volumes[0]), 'Claims'],
+    ['Approved unpaid', sum(outstanding), 'Payments'],
+    ['Exceptions', String(issues.length), 'Exceptions'],
+    ['Net settled', sum(rows.filter(paid)), 'Payments'],
+  ] as const;
+  return (
+    <main className="ops">
+      <div className="eyebrow">WakeMed / Synthetic operations</div>
+      <div className="row run-heading">
+        <h1>Operations</h1>
+        <Link className="link" to="/runs">
+          Local claims <Icon name="next" />
+        </Link>
+      </div>
+      <nav className="demo-tabs" aria-label="Operations">
+        {tabs.map((t) => (
+          <Link
+            key={t}
+            to={path(t)}
+            className={t === tab ? 'active' : ''}
+            onClick={() => {
+              turn(0);
+              filter('');
+              setQuery('');
+              change('');
+              mutation.reset();
+            }}
+          >
+            {t}
+          </Link>
+        ))}
+      </nav>
+      <div className="op-line">
+        <span>
+          {settings.partner} · {role} · {runs.length} runs · {rows.length} claims
+        </span>
+        <button
+          className="link"
+          onClick={() => client.invalidateQueries({ queryKey: ['operations'] })}
+        >
+          Refresh
+        </button>
+      </div>
+      {mutation.isPending && <p role="status">Saving…</p>}
+      {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+      {mutation.isSuccess && (
+        <p role="status">Saved · {mutation.variables.action.replaceAll('_', ' ')}</p>
+      )}
+      {(index.isError || detail.isError || receipts.isError) && (
+        <p role="alert">Some records are unavailable. Refresh to retry.</p>
+      )}
+      {file && <FileDetail row={file} dismiss={() => inspect(undefined)} />}
+      {tab === 'Overview' && (
+        <>
+          <div className="cards">
+            {metrics.map(([label, value, to], i) => (
+              <Link className={'card tone' + [1, 0, 2, 3][i]} key={label} to={path(to)}>
+                <span className="tile">
+                  <Icon name={i === 3 ? 'Reviewed' : i === 0 ? 'file' : 'history'} />
+                </span>
+                <span>
+                  {label}
+                  <b>{value}</b>
+                </span>
+              </Link>
+            ))}
+          </div>
+          <div className="op-grid">
+            <section className="panel">
+              <h2>Daily receipts · UTC</h2>
+              {days.map((day, i) => (
+                <div className="op-line" key={day}>
+                  <span>{day}</span>
+                  <progress value={volumes[i]} max={Math.max(...volumes, 1)} />
+                  <b>{volumes[i]}</b>
+                </div>
+              ))}
+            </section>
+            <section className="panel">
+              <h2>Review aging</h2>
+              {['Under 24 hours', '24–72 hours', '72 hours or more'].map((label, i) => (
+                <div className="op-line" key={label}>
+                  {label}
+                  <b>
+                    {
+                      rows.filter(
+                        (r) =>
+                          ['REVIEW', 'HELD'].includes(r.claim) &&
+                          (age(r) < 24 ? 0 : age(r) < 72 ? 1 : 2) === i,
+                      ).length
+                    }
+                  </b>
+                </div>
+              ))}
+              <h2>Needs attention</h2>
+              {issues.slice(0, 4).map((r) => (
+                <Link className="op-line" key={r.id} to={path('Exceptions', r.batch, r.id)}>
+                  {r.scenario}
+                  <span>{exception(r).replaceAll('_', ' ')}</span>
+                </Link>
+              ))}
+              {!issues.length && <p>No exceptions.</p>}
+            </section>
+          </div>
+          <section className="panel">
+            <div className="tools">
+              <h2>Recent runs</h2>
+              <Link className="run-button" to={path('Tests')}>
+                Run scenarios
+              </Link>
+            </div>
+            {runs.slice(0, 6).map((r) => (
+              <Link key={r.id} className="op-line" to={path('Claims', r.id)}>
+                {short(r.id)} · {stamp(r.at)}{' '}
+                <b>{r.problem || (r.ready ? 'Ready' : 'Processing')}</b>
+              </Link>
+            ))}
+          </section>
+        </>
+      )}
+      {['Claims', 'Files', 'Exceptions'].includes(tab) && (
+        <>
+          {focus && (
+            <section className="panel op-detail">
+              <div className="tools">
+                <h2>
+                  {focus.scenario} · {short(focus.id)}
+                </h2>
+                {preview(focus)}
+                <Link className="link" to={review(focus)}>
+                  Open claim
+                </Link>
+                <button className="link" onClick={() => navigate({ tab })}>
+                  Close details
+                </button>
+              </div>
+              <p>
+                {focus.reference || focus.receipt} · {focus.member} · {focus.owner ?? 'Unassigned'}{' '}
+                · {exception(focus) || focus.claim}
+              </p>
+              {c && batch && (
+                <>
+                  <div className="op-line">
+                    Received {stamp(focus.at)}{' '}
+                    <b>
+                      {c.review?.total != null ? money(c.review.total) : 'Unpriced'} ·{' '}
+                      {focus.returned ? 'RETURNED' : c.payment} · {c.remit}
+                    </b>
+                  </div>
+                  <div className="op-grid">
+                    <section>
+                      <h3>History</h3>
+                      {c.events.map((e, i) => (
+                        <div className="op-line" key={i}>
+                          {stamp(e.at)}{' '}
+                          <span>
+                            {e.action.replaceAll('_', ' ')} · {e.actor}{' '}
+                            {e.amount !== null && money(e.amount)}
+                          </span>
+                        </div>
+                      ))}
+                      {c.updates.map((u) => (
+                        <p key={u.revision}>
+                          {stamp(u.at)} · {u.owner} · {u.note}
+                        </p>
+                      ))}
+                    </section>
+                    <section>
+                      <h3>Archive and outbound files</h3>
+                      <p>Receipt · {c.receipt}</p>
+                      <p>
+                        Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
+                      </p>
+                      {c.documents.map((d) => (
+                        <details key={d.id}>
+                          <summary>
+                            {d.kind} ·{' '}
+                            {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'}{' '}
+                            {d.response}
+                          </summary>
+                          <p>
+                            {d.id} · {d.sentAt && stamp(d.sentAt)}
+                          </p>
+                          <p>{d.sha256}</p>
+                          <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
+                          {batch.s3Demo && d.failedAt && (
+                            <button
+                              className="run-button"
+                              disabled={!can('retry_exchange')}
+                              onClick={() =>
+                                send({
+                                  action: 'retry_exchange',
+                                  documentId: d.id,
+                                  failedAt: d.failedAt!,
+                                  id: c.id,
+                                  version: c.version,
+                                })
+                              }
+                            >
+                              Retry exchange
+                            </button>
+                          )}
+                        </details>
+                      ))}
+                      {batch.s3Demo && (
+                        <details>
+                          <summary>Run object verification</summary>
+                          {batch.objects.map((o) => (
+                            <p key={o.key}>
+                              {o.verified ? 'Verified' : 'Pending'} · {o.key}
+                            </p>
+                          ))}
+                        </details>
+                      )}
+                    </section>
+                  </div>
+                  {['HELD', 'REJECTED'].includes(c.claim) && (
+                    <div className="tools">
+                      <h2>Reprocess in a fresh local run</h2>
+                      <select
+                        aria-label="Replay reference"
+                        value={revision}
+                        onChange={(e) => change(e.target.value)}
+                      >
+                        <option value="">Baseline references</option>
+                        {versions.data?.map((v) => (
+                          <option key={v.version}>{v.version}</option>
+                        ))}
+                      </select>
+                      <button
+                        className="run-button"
+                        disabled={!can('start')}
+                        onClick={() => {
+                          turn(0);
+                          setQuery('');
+                          filter('');
+                          send({
+                            action: 'start',
+                            id: crypto.randomUUID(),
+                            replayOf: c.id,
+                            trigger: settings.trigger,
+                            empty: settings.empty,
+                            ...(revision ? { referenceVersion: revision } : {}),
+                          });
+                        }}
+                      >
+                        {['bad-isa', 'reused-control'].includes(c.scenario)
+                          ? 'Correct envelope and replay'
+                          : 'Replay with references'}
+                      </button>
+                      <small>
+                        Runs all 14 scenarios with the selected schedule and roster. The original
+                        remains unchanged.
+                      </small>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {!focus && params.get('run') && (
+            <div className="op-line">
+              Run {short(run ?? '')} · {info?.problem ?? (info?.ready ? 'Ready' : 'Processing')}{' '}
+              {target && (
+                <Link to={path('Claims', target.batch, target.id)}>
+                  Original · {target.scenario}
+                </Link>
+              )}
+              {comparison && (
+                <Link to={path('Claims', run, comparison.id)}>Replay · {comparison.claim}</Link>
+              )}
+              <Link to={path(tab)}>All runs</Link>
+            </div>
+          )}
+          {tab === 'Exceptions' &&
+            runs
+              .filter((r) => r.problem)
+              .map((r) => (
+                <div key={r.id} className="op-line panel">
+                  {short(r.id)} · {r.problem}
+                  <button
+                    disabled={!can('retry')}
+                    className="link"
+                    onClick={() => send({ action: 'retry', id: r.id })}
+                  >
+                    Retry run
+                  </button>
+                </div>
+              ))}
+          <section className="panel">
+            <div className="tools">
+              <h2>
+                {tab} <em>{list.length}</em>
+              </h2>
+              <input
+                type="search"
+                aria-label="Search across runs"
+                placeholder="Claim, member, receipt, bank or file"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  turn(0);
+                }}
+              />
+              <select
+                aria-label="Filter state"
+                value={status}
+                onChange={(e) => {
+                  filter(e.target.value);
+                  turn(0);
+                }}
+              >
+                <option value="">All states</option>
+                {Array.from(
+                  new Set(
+                    rows.flatMap((r) => [
+                      r.claim,
+                      r.payment,
+                      r.remit,
+                      exception(r),
+                      ...r.docs.map((d) => d.kind),
+                    ]),
+                  ),
+                )
+                  .filter(Boolean)
+                  .sort()
+                  .map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+              </select>
+            </div>
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Claim / Run</th>
+                    <th>Received</th>
+                    <th>{tab === 'Files' ? 'Inbound / archive' : 'Claim'}</th>
+                    <th>{tab === 'Files' ? 'Outbound' : 'Payment'}</th>
+                    <th>Review</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.slice(page * 12, page * 12 + 12).map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <button
+                          className="link"
+                          onClick={() => {
+                            change('');
+                            navigate({ tab, claim: r.id });
+                          }}
+                        >
+                          {r.scenario} · {short(r.id)}
+                        </button>
+                        <small>
+                          {short(r.batch)} · {r.member}
+                        </small>
+                      </td>
+                      <td>{stamp(r.at)}</td>
+                      <td>{tab === 'Files' ? preview(r) : r.claim}</td>
+                      <td>
+                        {tab === 'Files' ? (
+                          <button className="link" onClick={() => navigate({ tab, claim: r.id })}>
+                            {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
+                          </button>
+                        ) : r.returned ? (
+                          'RETURNED'
+                        ) : (
+                          r.payment
+                        )}
+                      </td>
+                      <td>
+                        <Link to={review(r)}>{exception(r) || 'Review details'}</Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!list.length && <p className="empty">No matching claims.</p>}
+            <div className="op-line">
+              <button className="link" disabled={!page} onClick={() => turn(page - 1)}>
+                Previous
+              </button>
+              Page {page + 1}
+              <button
+                className="link"
+                disabled={(page + 1) * 12 >= list.length}
+                onClick={() => turn(page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </section>
+          {tab === 'Files' && (
+            <Link to="/demo/intake">View all receipts including transport-only files</Link>
+          )}
+        </>
+      )}
+      {tab === 'Payments' && (
+        <>
+          <section className="panel">
+            <div className="tools">
+              <h2>Payment batches</h2>
+              {selection}
+            </div>
+            {batch && (
+              <>
+                <div className="op-line">
+                  SYN-E · WakeMed · {group.length} awaiting reservation <b>{money(total)}</b>
+                </div>
+                <div className="tools">
+                  <button
+                    className="run-button"
+                    disabled={
+                      !can('group') ||
+                      !group.length ||
+                      batch.s3Demo ||
+                      !batch.funded ||
+                      !!info?.revoked.includes('payment_approver')
+                    }
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'Reserve ' +
+                            money(total) +
+                            ' for all ' +
+                            group.length +
+                            ' approved claims in this local run?',
+                        )
+                      )
+                        send({
+                          action: 'group',
+                          batch: batch.id,
+                          total,
+                          items: group.map(({ id, version }) => ({ id, version })),
+                        });
+                    }}
+                  >
+                    Approve and reserve batch
+                  </button>
+                  <Link to={'/runs?batch=' + batch.id}>Open funding and bank controls</Link>
+                </div>
+                <p>
+                  {batch.s3Demo
+                    ? 'Group reservations and returns are local only.'
+                    : !batch.funded
+                      ? 'Funding needed. Request funds through the bank controls.'
+                      : 'Only approved unpaid claims qualify. Insufficient funds block the entire batch.'}
+                </p>
+                {batch.claims
+                  .filter((x) => x.claim === 'APPROVED')
+                  .map((x) => {
+                    const returned = x.events.find((e) => e.action === 'PAYMENT_RETURNED');
+                    const trace = x.events.find((e) => e.action === 'RESERVE')?.evidence_ref;
+                    return (
+                      <div className="op-line" key={x.id}>
+                        <Link to={'/runs?batch=' + batch.id + '&claim=' + x.id}>
+                          {x.scenario} · {money(x.review?.total ?? 0)}
+                        </Link>
+                        <span>
+                          {trace && 'Batch ' + short(trace) + ' · '}
+                          {returned ? 'RETURNED' : x.payment} · {x.remit}
+                        </span>
+                        {!returned &&
+                          !batch.s3Demo &&
+                          ['SETTLED', 'RECONCILED'].includes(x.payment) && (
+                            <button
+                              className="link"
+                              disabled={
+                                !can('return_payment') ||
+                                !!info?.revoked.includes('payment_approver')
+                              }
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    'Record a simulated bank return? This keeps the settlement history and flags the amount for review.',
+                                  )
+                                )
+                                  send({
+                                    action: 'return_payment',
+                                    id: x.id,
+                                    version: x.version,
+                                    reference: crypto.randomUUID(),
+                                  });
+                              }}
+                            >
+                              Record bank return
+                            </button>
+                          )}
+                      </div>
+                    );
+                  })}
+              </>
+            )}
+          </section>
+          <section className="panel">
+            <h2>Outstanding by run · {sum(outstanding)}</h2>
+            {runs.map((r) => {
+              const matches = outstanding.filter((x) => x.batch === r.id);
+              return matches.length ? (
+                <Link className="op-line" key={r.id} to={path('Payments', r.id)}>
+                  {short(r.id)} · {matches.length} unpaid<b>{sum(matches)}</b>
+                </Link>
+              ) : null;
+            })}
+          </section>
+        </>
+      )}
+      {tab === 'Access' && (
+        <section className="panel">
+          <div className="tools">
+            <h2>Run permissions</h2>
+            {selection}
+          </div>
+          <p>
+            API role · {role}. Sandbox permits all synthetic actions. Server settings can restrict
+            writes to one role. Demo stays independent.
+          </p>
+          {info &&
+            (['reviewer', 'payment_approver'] as const).map((r) => {
+              const revoked = info.revoked.includes(r);
+              return (
+                <div className="op-line" key={r}>
+                  <span>
+                    {r === 'reviewer'
+                      ? 'Reviewer · notes, decisions and escalation'
+                      : 'Finance · reservation, payout, returns and reconciliation'}
+                  </span>
+                  <b>{revoked ? 'Revoked' : 'Granted'}</b>
+                  <button
+                    disabled={!can('access')}
+                    className="link"
+                    onClick={() =>
+                      send({ action: 'access', batch: info.id, role: r, revoked: !revoked })
+                    }
+                  >
+                    {revoked ? 'Restore' : 'Revoke'} {r === 'reviewer' ? 'reviewer' : 'finance'}
+                  </button>
+                </div>
+              );
+            })}
+          <p>
+            Admins manage access, reference versions, runs, delivery retries and settings. Observers
+            can inspect records. These accounts simulate staff roles without production sign-in.
+          </p>
+        </section>
+      )}
+      {tab === 'Tests' && (
+        <section className="panel">
+          <div className="tools">
+            <h2>Scenario console</h2>
+            {selection}
+            <button
+              className="run-button"
+              disabled={!can('start')}
+              onClick={() =>
+                send({
+                  action: 'start',
+                  trigger: settings.trigger,
+                  empty: settings.empty,
+                  id: crypto.randomUUID(),
+                })
+              }
+            >
+              Run 14 scenarios
+            </button>
+          </div>
+          <p>
+            Checks the initial baseline disposition, synthetic prices and sent acknowledgments.
+            Later review actions change the comparison. No bank or partner traffic.
+          </p>
+          {batch &&
+            (batch.s3Demo || batch.referenceVersion || info?.replay ? (
+              <p>Choose a baseline local run for these checks.</p>
+            ) : (
+              <>
+                <div className="op-line">
+                  <b>{cases.filter((x) => x.status === 'Passed').length} of 14 passed</b>
+                  <span>
+                    {cases.filter((x) => x.status === 'Failed').length} failed ·{' '}
+                    {cases.filter((x) => x.status === 'Pending').length} pending
+                  </span>
+                </div>
+                {cases.map((x) => (
+                  <div className="op-line" key={x.scenario}>
+                    <Link to={path('Claims', batch.id, x.c?.id)}>{x.scenario}</Link>
+                    <span>
+                      Expected {typeof x.target === 'number' ? money(x.target) : x.target}
+                    </span>
+                    <span>
+                      {x.c?.claim}{' '}
+                      {x.c?.review?.total != null
+                        ? money(x.c.review.total)
+                        : x.c?.reasons.join(', ')}
+                    </span>
+                    <strong className={'outcome ' + x.status}>{x.status}</strong>
+                  </div>
+                ))}
+              </>
+            ))}
+        </section>
+      )}
+      {tab === 'Settings' && (
+        <Profile key={data.version} data={data} save={send} disabled={!can('configure')} />
+      )}
+    </main>
+  );
+}
+function Profile({
+  data,
+  save,
+  disabled,
+}: {
+  data: Overview;
+  save: (input: Action) => void;
+  disabled: boolean;
+}) {
+  const [draft, set] = useState(data.settings);
+  const valid = Settings.safeParse(draft);
+  return (
+    <section className="panel">
+      <h2>Environment and partner profile · v{data.version}</h2>
+      <p>
+        Refresh and scenario defaults apply to Operations. Partner routes are a planning preview
+        only. Live delivery, credentials and AI are disabled.
+      </p>
+      <div className="op-fields">
+        {(['partner', 'inbound', 'outbound', 'archive'] as const).map((k) => (
+          <label key={k}>
+            {k}
+            <input value={draft[k]} onChange={(e) => set({ ...draft, [k]: e.target.value })} />
+          </label>
+        ))}
+        <label>
+          Environment
+          <select
+            value={draft.environment}
+            onChange={(e) =>
+              set({ ...draft, environment: e.target.value as typeof draft.environment })
+            }
+          >
+            <option value="local">Local</option>
+            <option value="test-preview">Test preview</option>
+          </select>
+        </label>
+        <label>
+          Refresh seconds
+          <input
+            type="number"
+            min={5}
+            max={300}
+            value={draft.interval}
+            onChange={(e) => set({ ...draft, interval: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Remittance trigger
+          <select
+            value={draft.trigger}
+            onChange={(e) => set({ ...draft, trigger: e.target.value as typeof draft.trigger })}
+          >
+            <option value="INITIATION">Initiation</option>
+            <option value="SETTLEMENT">Settlement</option>
+          </select>
+        </label>
+        <label>
+          Starting balance
+          <select
+            value={draft.empty ? 'empty' : 'funded'}
+            onChange={(e) => set({ ...draft, empty: e.target.value === 'empty' })}
+          >
+            <option value="funded">Funded</option>
+            <option value="empty">Empty</option>
+          </select>
+        </label>
+      </div>
+      {!valid.success && (
+        <p role="alert">
+          Check {valid.error.issues.map((x) => x.path.join('.')).join(', ')}. Use a SYN- identifier,
+          5–300 seconds and dedicated rez-claims-demo paths.
+        </p>
+      )}
+      <div className="tools">
+        <button
+          disabled={disabled || !valid.success}
+          className="run-button"
+          onClick={() => save({ action: 'configure', version: data.version, settings: draft })}
+        >
+          Save profile
+        </button>
+        <button className="link" onClick={() => set(data.settings)}>
+          Reset changes
+        </button>
+      </div>
+    </section>
+  );
+}

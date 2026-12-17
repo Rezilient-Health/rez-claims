@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.4 received file viewer · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.5 operations workspace · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.3 browser automation |
-| Current item | E2.4 received file viewer |
+| Previous item | E2.4 received file viewer |
+| Current item | E2.5 operations workspace |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/receipt-viewer` / `58d4b97` |
-| Scope / paths | Receipt detail, worker, API and web |
-| Next concrete step | Review linked receipts and obtain approved samples and amounts |
+| Branch / base | `feat/claims-operations` / `16686cc` |
+| Scope / paths | apps/web, apps/api, apps/worker, packages/contracts and db, scripts, compose and CI. Generated data only. Demo stays separate. |
+| Next concrete step | Review Operations and obtain approved partner samples and expected amounts |
 | Next item in phase | H1.3 partner acceptance pending B2 and F3 inputs |
 | Next queued package | H1.3 partner acceptance pending B2 and F3 inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated E2.4 evidence below. |
+| Verification | See the dated E2.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -303,3 +303,7 @@ Codex added Chromium CI coverage. Local checks, browser, health and restore pass
 Codex verified row selection, keyboard reopen, parsed fields and digest-matched file text in Chromium at 1280 and 390 pixels. All four synthetic S3 claims resolved through the local API without AWS calls. API tests passed. File text is regenerated from a known fixture and verified against the receipt. No arbitrary archive access. Browser CI uses Ubuntu 24.04 and permits empty activity history.
 
 The clean CI install exposed two test assumptions. Browser assertions now create a separate completed synthetic remittance without changing Demo. The invalid employer test now targets the exact CSV field even when the generated member ID begins with SYN-E. All six local database integration tests passed.
+
+### December 16, 2026 — E2.5 operations workspace — awaiting_review
+
+Codex implemented eight [Operations tools](OPERATIONS_WORKSPACE.md) under sections 8–14. Migration 19 adds settings, replay links and return uniqueness. Local verification passed npm run check, DB integration, both local and injected exchange journeys, operations drill, restore, Chromium at desktop and phone widths, and local health. A concurrent build caused transaction timeouts on the first integration run. The rerun passed. A separate Demo claim advanced during a browser run, so the local presentation test now checks all 18 intercepted writes and CI also compares the complete shared snapshot. Controls are simulated, production authority and policy remain open. No live exchange or payments.
