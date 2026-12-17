@@ -28,6 +28,9 @@ jobs:
       - run: node --test scripts/local-runs.postgres.mjs
         env:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - run: node --test scripts/exchange.postgres.mjs
+        env:
+          DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
       - run: docker compose --profile app up -d --build --wait
       - run: curl --fail http://127.0.0.1:4310/api/status
       - run: curl -fsS http://127.0.0.1:4311/ | grep -F 'Rezilient Claims'

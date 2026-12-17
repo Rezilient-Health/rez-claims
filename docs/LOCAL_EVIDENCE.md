@@ -51,6 +51,17 @@ The isolated worker suite checks both 835 release settings. Each run exercises a
 
 Offline advice tests use a stub. The decision store awaits the write of purpose, prompt version, usage, latency, outcome and digests. Raw output is excluded pending the retention decision. The weekly sampler takes an externally selected closed cohort of opaque IDs, count and independently generated seed. No pilot population, cadence job or live model is configured.
 
+## S3 demo evidence · December 16, 2026
+
+| Synthetic run | Trigger | Initial submissions | Verified objects | Reconciled |
+| --- | --- | --- | --- | --- |
+| `3fd8fb63-895b-4d92-b70e-84000237adcf` | Settlement | 4 | 34 | $525 across professional and facility |
+| `67b27ec9-d67a-41ab-bda1-c6fdce9d1089` | Initiation | 14 | 97 | $550 across multi-line, multi-unit and modifier |
+
+The four-case run started empty, recovered from a funding wait, corrected a one-cent discrepancy and resolved a possible duplicate back to review. The full run yielded three intake rejections, six holds and five reviews. Each run has remaining fixtures for further testing. Both reports had zero evidence issues. Chromium inspected the 390-pixel layout and the full run download. The legacy Demo data remained unchanged. Host workers stopped after the checks. [Resume instructions](S3_READINESS.md#integrated-test-worker).
+
+CI also runs `node --test scripts/exchange.postgres.mjs` against the isolated integration database with the injected test client. It covers archive corruption, failed publication, lost pickup, retries, a forged confirmation attempt, reply corruption, conflicting responses and both negative reply types. No AWS credentials are needed for CI.
+
 ## Independent gates
 
 - B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). The standalone [test exchange](S3_READINESS.md) verified generated objects in an isolated prefix only.

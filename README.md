@@ -1,6 +1,6 @@
 # rez-claims
 
-**B3.1 isolated S3 test · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.2 exchange regression · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,13 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.1 local operations worklist | B3.1 isolated S3 test · awaiting_review | Review the demo exchange and confirm dedicated partner test resources | B3.2 verify separate archive permissions and retention with infrastructure |
+| F2.3 safe recovery | H1.2 exchange regression · awaiting_review | Obtain approved synthetic partner samples and independent prices | H1.3 partner acceptance pending B2 and F3 inputs |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a funding hold, replenishment, payment, 835 review and reconciliation. The [Demo](docs/REVIEW_PREVIEW.md) uses a separate dataset.
+
+[S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 
 ## Planned solution
 

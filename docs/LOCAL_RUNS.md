@@ -2,6 +2,8 @@
 
 Open [Review queue](http://127.0.0.1:4311/) and choose **Local claims**, or open [the integrated view](http://127.0.0.1:4311/runs) directly. Start the [local stack](LOCAL_DEVELOPMENT.md) first. The original Demo retains its own data.
 
+For S3 demo runs, follow the [host worker instructions](S3_READINESS.md#integrated-test-worker). The local start button creates a separate local run. Only the dedicated test command creates or resumes an S3 exchange.
+
 ## Walkthrough
 
 1. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.

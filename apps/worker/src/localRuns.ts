@@ -53,7 +53,7 @@ const proposal = {
 };
 
 // Explicit fixture format. The companion fields stand in for licensed loop mappings.
-function fixture(batch: string, scenario: Scenario) {
+export function fixture(batch: string, scenario: Scenario) {
   const i = scenarios.indexOf(scenario);
   const duplicate = scenario === 'exact-duplicate' || scenario === 'possible-duplicate';
   const control = String(scenario === 'reused-control' ? 1 : i + 1).padStart(9, '0');
@@ -124,7 +124,7 @@ function fixture(batch: string, scenario: Scenario) {
     }),
   );
 }
-function decode(bytes: Buffer, receiptId: string) {
+export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
   const { envelope, companion } = JSON.parse(bytes.toString());
   let segments: string[][];
   try {
@@ -141,7 +141,7 @@ function decode(bytes: Buffer, receiptId: string) {
     billedCents: Number(segments[3]![2]),
     source: {
       receiptId,
-      sha256: digest(bytes),
+      sha256: digest(raw),
       interchange: segments[0]![13],
       group: segments[1]![6],
       transaction: segments[2]![2],
@@ -149,6 +149,16 @@ function decode(bytes: Buffer, receiptId: string) {
       claimSegment: 4,
     },
   });
+}
+export async function priceBatch(
+  claims: ReturnType<typeof createLocalClaims>,
+  batch: string,
+  rosters: ReturnType<typeof createRosterStore>,
+  schedules: ReturnType<typeof createScheduleStore>,
+) {
+  const snapshot = await rosters.read(await rosters.load(bundle));
+  if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
+  await claims.process(batch, worker, snapshot, await schedules.importProposal(proposal));
 }
 export async function localRuns(url: string, root: string) {
   const directory = join(root, 'rehearsal');
@@ -191,9 +201,7 @@ export async function localRuns(url: string, root: string) {
       if (!copy) return; // Wait for the normal stable-file check.
       await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
     }
-    const snapshot = await rosters.read(await rosters.load(bundle));
-    if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
-    await claims.process(batch, worker, snapshot, await schedules.importProposal(proposal));
+    await priceBatch(claims, batch, rosters, schedules);
   }
   return {
     async tick() {

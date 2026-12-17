@@ -49,7 +49,8 @@ try {
       '-c',
       `
  SELECT json_build_object(
-  'blockedBatches',(SELECT count(*) FROM local_batches WHERE problem IS NOT NULL),
+  'responseVerificationFailures',(SELECT count(*) FROM local_documents WHERE response_failed_at IS NOT NULL),
+ 'blockedBatches',(SELECT count(*) FROM local_batches WHERE problem IS NOT NULL),
   'publicationFailures',(SELECT count(*) FROM local_documents WHERE failed_at IS NOT NULL),
   'localResponseRejected',(SELECT count(*) FROM local_claims WHERE remit_state='REJECTED'),
   'localResponsePending',(SELECT count(*) FROM local_claims WHERE remit_state='SENT'),
@@ -69,6 +70,7 @@ try {
   );
   if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
   const review =
+    counts.responseVerificationFailures > 0 ||
     counts.bankMismatches > 0 ||
     counts.awaitingFunds > 0 ||
     counts.blockedBatches > 0 ||

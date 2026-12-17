@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   WorkPage,
+  exchangeReport,
   workKinds,
   LocalRuns,
   scenarios,
@@ -13,7 +14,7 @@ import { Icon } from './Icon.js';
 import './localRun.css';
 
 type Row = LocalRuns[number]['claims'][number];
-type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge'>;
+type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge' | 'retry_exchange'>;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
@@ -147,6 +148,7 @@ export function LocalRunPage() {
   const paid = payments
     .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
     .reduce((sum, r) => sum + r.review!.total!, 0);
+  const report = batch?.s3Demo ? exchangeReport(batch) : null;
   const used = payments.reduce((sum, r) => sum + r.review!.total!, 0);
   return (
     <main className="runs">
@@ -155,8 +157,9 @@ export function LocalRunPage() {
       </Link>
       <h1>Local claims</h1>
       <p>
-        Each run creates 14 synthetic submissions in the local worker. You play the reviewer,
-        approver and bank roles. No money or files leave this environment.
+        Local runs use 14 generated submissions. S3 demo runs exchange four or 14 generated fixtures
+        through the test bucket. All review, bank and response actions are simulated. No money
+        moves.
       </p>
       <section className="panel worklist">
         <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
@@ -284,7 +287,8 @@ export function LocalRunPage() {
             >
               {query.data?.map((b) => (
                 <option value={b.id} key={b.id}>
-                  {new Date(b.createdAt).toLocaleString()} · {b.id.slice(0, 6)}
+                  {b.s3Demo ? 'S3 demo' : 'Local'} · {new Date(b.createdAt).toLocaleString()} ·{' '}
+                  {b.id.slice(0, 6)}
                 </option>
               ))}
             </select>
@@ -346,12 +350,61 @@ export function LocalRunPage() {
       {mutation.isError && (
         <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
       )}
+      {batch?.s3Demo && (
+        <section className="panel run-detail">
+          <h2>S3 demo · {batch.id.slice(0, 6)}</h2>
+          <p>
+            Test exchange · {batch.objects.filter((o) => o.verified).length} of{' '}
+            {batch.objects.length} objects verified ·{' '}
+            {batch.exchangeTick
+              ? 'Worker last seen ' + new Date(batch.exchangeTick).toLocaleString()
+              : 'Waiting for worker'}
+          </p>
+          {(!batch.exchangeTick || Date.now() - Date.parse(batch.exchangeTick) > 90000) && (
+            <aside>
+              Demo worker offline or waiting. Resume this run to process new transfers.
+              <code>npm run s3:worker -- --resume {batch.id}</code>
+            </aside>
+          )}
+          <details>
+            <summary>Exchange evidence</summary>
+            {report && (
+              <>
+                <p>
+                  Paid {money(report.paidCents)} · Reconciled {money(report.reconciledCents)} ·{' '}
+                  {report.issues.length
+                    ? report.issues.map(readable).join(' · ')
+                    : 'Recorded checks passed'}
+                </p>
+                <a
+                  className="link"
+                  download={'synthetic-' + report.batch + '.json'}
+                  href={
+                    'data:application/json;charset=utf-8,' +
+                    encodeURIComponent(JSON.stringify(report, null, 2))
+                  }
+                >
+                  Download synthetic report
+                </a>
+              </>
+            )}
+            <small>Run · {batch.id}</small>
+            {batch.objects
+              .slice()
+              .sort((a, b) => a.key.localeCompare(b.key))
+              .map((o) => (
+                <p key={o.key}>
+                  {o.verified ? 'Verified' : 'Pending'} · {o.key}
+                  <small>SHA-256 · {o.sha256}</small>
+                </p>
+              ))}
+          </details>
+        </section>
+      )}
       {batch?.problem && (
         <div role="alert" className="panel run-detail">
           <h3>Run stopped · {readable(batch.problem)}</h3>
-          <p>
-            Check local storage and worker health before retrying. Original files stay unchanged.
-          </p>
+          <p>Check storage and worker health before retrying. Original files stay unchanged.</p>
           <button
             className="run-button"
             disabled={mutation.isPending}
@@ -363,8 +416,8 @@ export function LocalRunPage() {
       )}
       {batch && !batch.ready && !batch.problem && (
         <p role="status">
-          Worker processing · {rows.length} of 14 receipts linked. Waiting for validation and
-          pricing.
+          Worker processing · {rows.length} of {batch.expectedClaims} receipts linked. Waiting for
+          validation and pricing.
         </p>
       )}
       {batch && batch.ready && (
@@ -608,9 +661,16 @@ export function LocalRunPage() {
                       Simulate one cent short
                     </button>
                   )}
+                  {c.documents.some((d) => d.requested) && (
+                    <aside role="status">
+                      {c.documents.some((d) => d.responseFailed)
+                        ? 'Response verification failed. Check the demo worker. Reconciliation remains blocked.'
+                        : 'Waiting for the S3 demo worker to archive and verify the response.'}
+                    </aside>
+                  )}
                   {c.remit === 'SENT' &&
                     c.documents
-                      .filter((d) => d.kind === '835' && d.sent)
+                      .filter((d) => d.kind === '835' && d.sent && !d.requested)
                       .map((doc) => (
                         <div key={doc.id} className="run-actions">
                           {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
@@ -668,11 +728,13 @@ export function LocalRunPage() {
                   ))}
                 </div>
                 {c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>}
-                <h3>Local outbound</h3>
+                <h3>{batch.s3Demo ? 'S3 outbound · synthetic summaries' : 'Local outbound'}</h3>
                 {c.documents.map((d) => (
                   <div key={d.id} className="row line">
                     <div>
-                      {d.kind} · {d.id}.json
+                      {d.kind}
+                      {batch.s3Demo ? '-' : ' · '}
+                      {d.id}.json
                       {d.summary && (
                         <details>
                           <summary>Review 835 · {money(d.summary.amount)}</summary>
@@ -692,13 +754,34 @@ export function LocalRunPage() {
                           </small>
                         </details>
                       )}
+                      {batch.s3Demo && d.failedAt && (
+                        <button
+                          className="link"
+                          disabled={mutation.isPending || query.isError}
+                          onClick={() =>
+                            mutation.mutate({
+                              action: 'retry_exchange',
+                              id: c.id,
+                              version: c.version,
+                              documentId: d.id,
+                              failedAt: d.failedAt!,
+                            })
+                          }
+                        >
+                          {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
+                        </button>
+                      )}
                       {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
                     </div>
                     <span>
                       {d.sent
-                        ? 'Published'
+                        ? batch.s3Demo
+                          ? 'Pickup verified'
+                          : 'Published'
                         : d.failed
-                          ? 'Publication failed · retry pending'
+                          ? batch.s3Demo
+                            ? 'Pickup failed · check worker'
+                            : 'Publication failed · retry pending'
                           : 'Awaiting worker'}
                     </span>
                   </div>
