@@ -1,3 +1,4 @@
+import { LocalRunPage } from './LocalRunPage.js';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, NavLink, Outlet, Route, Routes, useMatch } from 'react-router-dom';
@@ -46,7 +47,14 @@ function ReviewHome() {
       <div className="eyebrow">
         WakeMed <span>/</span> Raleigh, NC
       </div>
-      <h1>{activity ? 'Review activity' : 'Review queue'}</h1>
+      <div className="row run-heading">
+        <h1>{activity ? 'Review activity' : 'Review queue'}</h1>
+        {!activity && (
+          <NavLink className="link" to="/runs">
+            Local claims <Icon name="next" />
+          </NavLink>
+        )}
+      </div>
       <Demo />
     </main>
   );
@@ -84,6 +92,7 @@ function Workspace() {
       </header>
       <Routes>
         <Route path="/" element={<ReviewHome />} />
+        <Route path="/runs" element={<LocalRunPage />} />
         <Route path="/activity" element={<ReviewHome />} />
         <Route path="/demo" element={<DemoLayout />}>
           <Route index element={<Demo />} />

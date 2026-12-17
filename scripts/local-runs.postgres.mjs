@@ -1,0 +1,156 @@
+import '../packages/db/tests/guard.mjs';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Client } from 'pg';
+import { createLocalClaims } from '@rez-claims/db';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
+
+for (const trigger of ['INITIATION', 'SETTLEMENT'])
+  test('14 synthetic claims through local worker, review and bank / ' + trigger, async (t) => {
+    const url = process.env.DATABASE_URL;
+    const db = new Client({ connectionString: url });
+    await db.connect();
+    const root = await mkdtemp(join(tmpdir(), 'local-runs-'));
+    const store = createLocalClaims(url);
+    let worker = await localRuns(url, root);
+    const id = randomUUID();
+    t.after(async () => {
+      await worker.close();
+      await store.close();
+      try {
+        await db.query('BEGIN');
+        await db.query(
+          'CREATE TEMP TABLE cleanup ON COMMIT DROP AS SELECT id,job_id,receipt_id FROM local_claims WHERE batch_id=$1',
+          [id],
+        );
+        await db.query(
+          'DELETE FROM audit_events WHERE entity_id IN (SELECT id FROM cleanup UNION SELECT job_id FROM cleanup UNION SELECT receipt_id FROM cleanup UNION SELECT id FROM local_documents WHERE claim_id IN (SELECT id FROM cleanup))',
+        );
+        for (const table of ['local_documents', 'local_events'])
+          await db.query('DELETE FROM ' + table + ' WHERE claim_id IN (SELECT id FROM cleanup)');
+        await db.query('DELETE FROM local_claims WHERE batch_id=$1', [id]);
+        await db.query('DELETE FROM local_batches WHERE id=$1', [id]);
+        await db.query('DELETE FROM dead_letters WHERE job_id IN (SELECT job_id FROM cleanup)');
+        await db.query('DELETE FROM claim_jobs WHERE id IN (SELECT job_id FROM cleanup)');
+        await db.query(
+          'DELETE FROM inbound_files WHERE receipt_id IN (SELECT receipt_id FROM cleanup)',
+        );
+        await db.query('COMMIT');
+      } finally {
+        await db.end();
+        await rm(root, { recursive: true, force: true });
+      }
+    });
+    const get = async () => (await store.list()).find((r) => r.id === id);
+    const start = { action: 'start', id, trigger };
+    await store.command(start);
+    await store.command(start);
+    await worker.tick();
+    await worker.tick();
+    const batch = await get();
+    assert.equal(batch.ready, true);
+    assert.equal(batch.claims.length, 14);
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int AS n FROM local_claims c JOIN claim_jobs j ON j.id=c.job_id WHERE batch_id=$1 AND j.status='DONE'",
+          [id],
+        )
+      ).rows[0].n,
+      11,
+    );
+    const links = async () =>
+      (
+        await db.query(
+          'SELECT id,receipt_id,job_id FROM local_claims WHERE batch_id=$1 ORDER BY id',
+          [id],
+        )
+      ).rows;
+    const original = await links();
+    // Simulate losing the batch completion marker after pricing commits.
+    await db.query('UPDATE local_batches SET ready=false WHERE id=$1', [id]);
+    await worker.tick();
+    assert.deepEqual(await links(), original);
+    assert.equal((await get()).ready, true);
+    const getCase = async (scenario) => (await get()).claims.find((c) => c.scenario === scenario);
+    const expected = {
+      professional: 12500,
+      facility: 40000,
+      'multi-line': 15000,
+      'multi-unit': 25000,
+      modifier: 15000,
+    };
+    for (const [scenario, total] of Object.entries(expected)) {
+      const c = await getCase(scenario);
+      assert.equal(c.claim, 'REVIEW', scenario);
+      assert.equal(c.review.total, total, scenario);
+      assert.ok(c.review.eligible);
+    }
+    const rejected = {
+      'bad-isa': 'INVALID_ISA',
+      'reused-control': 'REUSED_CONTROL',
+      'exact-duplicate': 'EXACT_DUPLICATE',
+    };
+    const held = {
+      unlisted: 'CODE_NOT_ON_SCHEDULE',
+      'possible-duplicate': 'POTENTIAL_DUPLICATE',
+      'unknown-provider': 'PROVIDER_NOT_ON_LIST',
+      ineligible: 'NOT_ELIGIBLE_ON_DOS',
+      'below-rate': 'BILLED_LESS_THAN_ALLOWED',
+      'zero-pay': 'ZERO_PAY_REVIEW',
+    };
+    for (const [name, reason] of Object.entries({ ...held, ...rejected })) {
+      const row = await getCase(name);
+      assert.equal(row.claim, name in rejected ? 'REJECTED' : 'HELD', name);
+      assert.ok(row.reasons.includes(reason), name);
+      await assert.rejects(store.command({ action: 'approve', id: row.id, version: row.version }));
+      assert.ok(!row.documents.some((d) => d.kind === '835'));
+    }
+    const move = async (action, scenario = 'professional') => {
+      const c = await getCase(scenario);
+      await store.command({ action, id: c.id, version: c.version });
+    };
+    await move('resolve', 'possible-duplicate');
+    assert.equal((await getCase('possible-duplicate')).claim, 'REVIEW');
+    await assert.rejects(move('initiate'));
+    const c = await getCase('professional');
+    const command = { action: 'approve', id: c.id, version: c.version };
+    const results = await Promise.allSettled([store.command(command), store.command(command)]);
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    await move('reserve');
+    await move('initiate');
+    assert.equal(
+      (await getCase('professional')).remit,
+      trigger === 'INITIATION' ? 'READY' : 'NONE',
+    );
+    await worker.close();
+    worker = await localRuns(url, root);
+    await worker.tick();
+    if (trigger === 'SETTLEMENT') {
+      await move('settle');
+      await worker.tick();
+    }
+    await assert.rejects(move('reconcile'));
+    await move('acknowledge');
+    if (trigger === 'INITIATION') {
+      assert.equal((await getCase('professional')).payment, 'INITIATED');
+      await assert.rejects(move('reconcile'));
+      await move('settle');
+    }
+    await move('reconcile');
+    await worker.tick();
+    const done = await getCase('professional');
+    assert.equal(done.payment, 'RECONCILED');
+    assert.equal(done.remit, 'ACKNOWLEDGED');
+    assert.equal(done.events.filter((e) => e.action === 'SETTLE').length, 1);
+    const out = join(root, 'rehearsal', 'outbound');
+    assert.equal((await readdir(out)).length, 27);
+    const doc = done.documents.find((d) => d.kind === '835');
+    const actual = JSON.parse(await readFile(join(out, doc.id + '.json'), 'utf8'));
+    assert.equal(actual.amount, 12500);
+    assert.equal(actual.trace, c.id);
+  });

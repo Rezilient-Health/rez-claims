@@ -1,22 +1,22 @@
 # rez-claims
 
-**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.1 integrated synthetic run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Local intake and Demo are available. Human gates remain open for all 24 work packages.**
+**Local claims and Demo are available. Human gates remain open for all 24 work packages.**
 
 [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.1 local archive rehearsal | H2.1 local readiness review · awaiting_review | Confirm S3 test folders for B3.3 and F2.3. Resolve Q1–Q4 and supply guides and samples. | H2.2 pilot after partner, security and finance approval |
+| B5.3 accepted-only queue and replay verification | H1.1 integrated synthetic run · awaiting_review | Review Local claims. Confirm test folders, licensed guides and partner examples. | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 ## Planned solution
 
-Local file intake now archives synthetic files and stores receipts in PostgreSQL. The worker stops at receipt storage. Downstream modules run in isolation under test. This diagram shows the planned launch flow. Payment and remittance timing remain open.
+Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 
 ```mermaid
 flowchart TB
@@ -79,7 +79,7 @@ flowchart TB
 
 The exchange is the existing S3 SFTP boundary used by FinThrive. The raw archive is a separate immutable S3 location. The repository will contain three deployables (`worker`, `api`, `web`), not one deployable per logical service. Rejected intake claims do not enter pricing; invalid transaction sets are quarantined. With AI off, every claim requires human review. Held claims receive neither an 835 nor payment; zero-pay claims receive an 835 only if WakeMed agrees. Bank confirmation alone advances settlement.
 
-Release timing, queue placement details and claim/payment state ordering require clarification before affected implementation; see [source questions Q1–Q4](docs/DECISIONS.md). The diagram does not choose an unresolved payment policy.
+Only accepted claims enter the pricing queue. Claim, payment and remittance states advance independently. Production release timing is still open. See [decisions](docs/DECISIONS.md).
 
 ## Delivery status
 

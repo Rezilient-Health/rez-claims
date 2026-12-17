@@ -62,22 +62,15 @@ export function createJobStore(url: string, policy: Policy) {
     async enqueue(key: string) {
       if (!/^[a-f0-9]{64}$/.test(key)) throw new Error('INVALID_JOB_KEY');
       return db.$transaction(async (tx) => {
-        const [created] = await tx.claim_jobs.createManyAndReturn({
-          data: [{ idempotency_key: key, max_attempts: maxAttempts }],
-          skipDuplicates: true,
-        });
-        if (!created)
-          return (await tx.claim_jobs.findUniqueOrThrow({ where: { idempotency_key: key } })).id;
-        await audit(tx, created.id, 'JOB_QUEUED');
-        return created.id;
+        return enqueueInTransaction(tx, key, maxAttempts);
       });
     },
-    async take(worker: string) {
+    async take(worker: string, onlyId?: string) {
       return db.$transaction(async (tx) => {
         const [job] = await tx.$queryRaw<Job[]>`
           UPDATE claim_jobs SET status='RUNNING', attempts=attempts+1,locked_by=${worker}::uuid,
             locked_at=clock_timestamp(),lease=gen_random_uuid()
-          WHERE id=(SELECT id FROM claim_jobs WHERE status='READY' AND next_attempt_at<=now()
+          WHERE id=(SELECT id FROM claim_jobs WHERE status='READY' AND next_attempt_at<=now() AND (${onlyId ?? null}::uuid IS NULL OR id=${onlyId ?? null}::uuid)
             ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
           RETURNING id,lease,idempotency_key,attempts,max_attempts`;
         if (job) await audit(tx, job.id, 'JOB_STARTED');
@@ -105,10 +98,10 @@ export function createJobStore(url: string, policy: Policy) {
         return retry(tx, locked, 'TRANSIENT');
       });
     },
-    async recoverOne() {
+    async recoverOne(onlyId?: string) {
       return db.$transaction(async (tx) => {
         const [job] = await tx.$queryRaw<Job[]>`SELECT * FROM claim_jobs WHERE status='RUNNING'
-          AND locked_at<=now()-${staleMs} * interval '1 millisecond'
+          AND (${onlyId ?? null}::uuid IS NULL OR id=${onlyId ?? null}::uuid) AND locked_at<=now()-${staleMs} * interval '1 millisecond'
           ORDER BY locked_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`;
         return job ? retry(tx, job, 'LEASE_EXPIRED') : null;
       });
@@ -126,4 +119,15 @@ export function createJobStore(url: string, policy: Policy) {
       }),
     close: () => db.$disconnect(),
   };
+}
+
+export async function enqueueInTransaction(tx: Tx, key: string, maxAttempts: number) {
+  const [created] = await tx.claim_jobs.createManyAndReturn({
+    data: [{ idempotency_key: key, max_attempts: maxAttempts }],
+    skipDuplicates: true,
+  });
+  if (!created)
+    return (await tx.claim_jobs.findUniqueOrThrow({ where: { idempotency_key: key } })).id;
+  await audit(tx, created.id, 'JOB_QUEUED');
+  return created.id;
 }

@@ -1,0 +1,86 @@
+import { z } from 'zod';
+export const scenarios = [
+  'professional',
+  'facility',
+  'multi-line',
+  'multi-unit',
+  'modifier',
+  'unlisted',
+  'exact-duplicate',
+  'possible-duplicate',
+  'unknown-provider',
+  'ineligible',
+  'below-rate',
+  'zero-pay',
+  'bad-isa',
+  'reused-control',
+] as const;
+export type Scenario = (typeof scenarios)[number];
+export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('start'),
+    id: z.uuid(),
+    trigger: z.enum(['INITIATION', 'SETTLEMENT']),
+  }),
+  z.strictObject({
+    action: z.enum([
+      'resolve',
+      'approve',
+      'reserve',
+      'initiate',
+      'acknowledge',
+      'settle',
+      'reconcile',
+    ]),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+  }),
+]);
+export type LocalCommand = z.infer<typeof LocalCommand>;
+export const LocalReview = z.object({
+  roster: z.uuid(),
+  schedule: z.uuid(),
+  eligible: z.boolean(),
+  lines: z.array(
+    z.object({
+      code: z.string(),
+      units: z.string(),
+      billed: z.int().nonnegative(),
+      paid: z.int().nonnegative().nullable(),
+      adjustment: z.int().nonnegative().nullable(),
+    }),
+  ),
+  total: z.int().nonnegative().nullable(),
+});
+export type LocalReview = z.infer<typeof LocalReview>;
+export const LocalRuns = z.array(
+  z.object({
+    id: z.uuid(),
+    createdAt: z.string(),
+    trigger: z.string(),
+    ready: z.boolean(),
+    claims: z.array(
+      z.object({
+        id: z.uuid(),
+        receipt: z.uuid(),
+        scenario: z.enum(scenarios),
+        version: z.int(),
+        claim: z.string(),
+        payment: z.string(),
+        remit: z.string(),
+        reasons: z.array(z.string()),
+        review: LocalReview.nullable(),
+        documents: z.array(z.object({ kind: z.string(), sent: z.boolean(), id: z.uuid() })),
+        events: z.array(
+          z.object({
+            action: z.string(),
+            actor: z.string(),
+            amount: z.int().nullable(),
+            at: z.string(),
+          }),
+        ),
+      }),
+    ),
+  }),
+);
+export type LocalRuns = z.infer<typeof LocalRuns>;

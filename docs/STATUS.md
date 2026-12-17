@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.1 integrated synthetic run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,18 +8,18 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.1 local archive rehearsal |
-| Current item | H2.1 local readiness review |
+| Previous item | B5.3 accepted-only queue and replay verification |
+| Current item | H1.1 integrated synthetic run |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/h2-local-operations` / `008efaa` |
-| Scope / paths | Local worker and operational checks, documentation and CI. Draft PR #5 against the Demo branch. |
-| Next concrete step | Confirm S3 test folders for B3.3 and F2.3. Resolve Q1–Q4 and supply guides and samples. |
-| Next item in phase | H2.2 pilot after partner, security and finance approval |
-| Next queued package | H2.2 pilot after partner, security and finance approval |
-| Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated H2.1 evidence below. |
-| Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
+| Branch / base | `feat/local-claims-integration` / `b3e532f` |
+| Scope / paths | Local worker, database, review UI, API, synthetic pricing and bank, CI, docs |
+| Next concrete step | Review Local claims. Confirm test folders, licensed guides and partner examples. |
+| Next item in phase | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
+| Next queued package | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
+| Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
+| Verification | See the dated H1.1 evidence below. |
+| Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
 
@@ -178,3 +178,7 @@ Codex added local poll health and read-only service and journal checks plus OPER
 ### December 16, 2026 — H2.1 local readiness review — awaiting_review
 
 Codex extended npm run local:smoke on feat/h2-local-operations to exercise the receipt poller, verify archived bytes before synthetic envelope inspection, prove no automatic send and separately publish an explicit transport probe in a disposable directory. Passed locally. See PR #5, LOCAL_EVIDENCE.md, OPERATIONS.md and S3_READINESS.md for the remaining gates. No worker parsing or external publication enabled.
+
+### December 16, 2026 — H1.1 integrated synthetic run — awaiting_review
+
+Richard agreed to Q1 accepted-only queueing, Q3 independent statuses, configurable synthetic 835 timing at initiation, fixture rates and AI off. Codex implemented the local integration on feat/local-claims-integration from b3e532f across A2, B5, D1/D5, E, F, G and H1. See LOCAL_RUNS.md. Migration 20261216000600 applied. npm run check passed 41 tests, the isolated database suite passed five, and both trigger-mode runs passed all 14 synthetic scenarios including replay and concurrent approvals. Compose and local:health passed. Chromium exercised the $125 professional case through reconciliation, verified persisted history, mobile width and unchanged Demo history. Live S3, licensed mappings, production identities, policy and financial approvals remain gated. Next H1.3 after fixture and pricing acceptance.

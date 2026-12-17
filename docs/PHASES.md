@@ -1,10 +1,14 @@
 # Phase plan
 
-**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.1 integrated synthetic run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
+
+## Local integration outside production gates
+
+[Local claims](LOCAL_RUNS.md) exercises A2 receipt and state persistence, B5 accepted-only jobs, synthetic whole-unit pricing, D5 manual review, E1/E2 local actions, F2 JSON publication and a G1–G3 simulated payout. H1.1 has local coverage for all 14 cases. Independent reference prices, licensed mappings and human approvals remain outstanding.
 
 ## Demo milestone outside production gates
 
@@ -12,7 +16,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 - [x] **DEMO-02** — Restore the review landing page and move File intake under Demo.
 
-- [x] **DEMO-01** — Implement the [interactive 837 to reconciliation walkthrough](REVIEW_PREVIEW.md), including holds, synthetic payout, 835 and 999. Awaiting Richard’s review. A2.1 remaining schema work follows review and Q1/Q3 resolution.
+- [x] **DEMO-01** — Implement the [interactive 837 to reconciliation walkthrough](REVIEW_PREVIEW.md), including holds, synthetic payout, 835 and 999. Awaiting Richard’s review. Local integration is tracked separately.
 
 ## Target windows
 
@@ -55,13 +59,13 @@ Acceptance evidence: [A1 build/test/container evidence](A1_FOUNDATIONS_EVIDENCE.
 
 Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
-The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Queue primitives and transactional control allocation passed isolated PostgreSQL tests. Q1/Q3 still block orchestration and claim state design. Source: §§6, 8, 13–14.
+The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Queue primitives and transactional control allocation passed isolated PostgreSQL tests. Q1/Q3 are resolved for [synthetic runs](LOCAL_RUNS.md). Source: §§6, 8, 13–14.
 
 - [ ] **A2.1** — Model core tables and reviewed forward migrations, idempotency keys and status history.
 - [x] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
 - [x] **A2.3** — Prove constraints, concurrent claims, rollback, retries and audit writes against isolated PostgreSQL.
 
-Acceptance evidence: Isolated concurrency, rollback, recovery and dead-letter tests passed. A2.1 claim schema, deployment scheduling and integration remain open pending Q1/Q3.
+Acceptance evidence: Isolated concurrency, rollback, recovery and dead-letter tests passed. Local schema, acceptance transaction and replay verified. Production migration review remains open.
 
 ## Phase B — 837 intake and acknowledgments
 
@@ -123,9 +127,9 @@ Prerequisites: A2, B2, B4; Q1 resolved; guides. Source: §§7–8.
 
 - [x] **B5.1** — Validate required fields, payer, NPI check digit, totals, dates, CI indicator and claim types.
 - [ ] **B5.2** — Reject exact duplicates; flag potential duplicates; build guide-backed 277CA.
-- [ ] **B5.3** — Prove only intake-accepted claims reach pricing and retries preserve claim/job identity.
+- [x] **B5.3** — Prove only intake-accepted claims reach pricing and retries preserve claim/job identity.
 
-Acceptance evidence: Canonical tests passed with configured synthetic payer, charge checks and [CMS NPI check digit](https://www.cms.gov/regulations-and-guidance/administrative-simplification/nationalprovidentstand/downloads/npicheckdigit.pdf). B5.2 and B5.3 require guide codes, duplicate persistence and Q1.
+Acceptance evidence: Canonical tests passed with configured synthetic payer, charge checks and [CMS NPI check digit](https://www.cms.gov/regulations-and-guidance/administrative-simplification/nationalprovidentstand/downloads/npicheckdigit.pdf). The local batch test preserves claim, job and receipt identity across replay. B5.2 still requires guide-backed responses.
 
 ## Phase C — Reference data
 
@@ -169,7 +173,7 @@ Prerequisites: B5, C2. Source: §§2, 8.
 - [x] **D1.2** — Validate billing NPI against effective provider lists and retain evidence.
 - [x] **D1.3** — Verify missing member, ineligible date and unknown provider produce review holds.
 
-Acceptance evidence: Local eligibility policy tested. B5 integration and production source verification pending.
+Acceptance evidence: Local eligibility policy tested. B5 synthetic integration passed. Production source verification pending.
 
 ### D2 — Pricing engine with range resolution
 

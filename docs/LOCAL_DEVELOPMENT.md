@@ -2,6 +2,8 @@
 
 ## File intake and Demo
 
+Open [Local claims](http://127.0.0.1:4311/runs) for the [integrated synthetic walkthrough](LOCAL_RUNS.md).
+
 Use [local verification](LOCAL_EVIDENCE.md) for isolated database and recovery tests. Run `npm run local:health` after startup and consult [the runbook](OPERATIONS.md) for failures.
 
 Start Docker Desktop and run `docker compose --profile app up -d --build --wait` from the repository root. This starts PostgreSQL, applies the local receipt migration, and starts the worker, API and web app. Docker keeps the services running after the terminal closes. All local files must be synthetic.
@@ -11,7 +13,7 @@ Start Docker Desktop and run `docker compose --profile app up -d --build --wait`
 - [Demo](http://127.0.0.1:4311/demo) opens Pipeline with Received claims, Payments and Outbound. It also includes the review queue and [Activity](http://127.0.0.1:4311/demo/activity). The claim walkthrough reads and writes only `/api/preview` using the existing review_data volume. It works without PostgreSQL when running the web and API alone.
 - For a local intake exercise, after installing dependencies and building, run `node scripts/intake-smoke.mjs`. It writes two uniquely named synthetic text files with identical bytes to the worker volume. Both files and receipts remain available for inspection. Select **View original** on the duplicate to find the first receipt.
 
-The worker polls every five seconds. A file qualifies when its size matches the previous poll or it is older than 60 seconds. The worker verifies the archived bytes before committing a receipt and audit event. Reprocessing the same source and bytes adds no receipt. A different source with matching bytes points to the original. Failed files are retried. This local implementation stops before X12 parsing. S3, AI, reviewer authentication, pricing and payment release remain disconnected.
+The worker polls every five seconds. A file qualifies when its size matches the previous poll or it is older than 60 seconds. The worker verifies the archived bytes before committing a receipt and audit event. Reprocessing the same source and bytes adds no receipt. A different source with matching bytes points to the original. Failed files are retried. Ordinary intake stops before X12 parsing. Only generated rehearsal files enter the local workflow. S3, AI, reviewer authentication, pricing and payment release remain disconnected.
 
 If the page is unreachable, check Docker Desktop and `docker compose --profile app ps -a`. The one-time migration should exit successfully. Run the start command again to rebuild. Stop the container web, worker and API before switching to host processes.
 
@@ -43,7 +45,7 @@ npm run dev:worker
 npm run dev:web
 ```
 
-Open **http://127.0.0.1:4311**. The web dev server proxies `/api` to port 4310. The synthetic review queue uses `GET /api/preview` and `POST /api/preview`. See [review preview](REVIEW_PREVIEW.md). The API exposes `GET /healthz` (process liveness only) and `GET /api/status` (foundation capabilities); all claim/payment routes return 404. The host worker reads .local/exchange/inbound when configured. Ctrl-C stops each process.
+Open **http://127.0.0.1:4311**. The web dev server proxies `/api` to port 4310. The synthetic review queue uses `GET /api/preview` and `POST /api/preview`. See [review preview](REVIEW_PREVIEW.md). The API exposes `GET /healthz` (process liveness only) and `GET /api/status` (foundation capabilities); the local synthetic workflow uses GET and POST /api/local-runs. The host worker reads .local/exchange/inbound when configured. Ctrl-C stops each process.
 
 `CLAIMS_ENV` must explicitly be `local`, `test` or `ci`; data mode must be `synthetic`, storage `local`, and AI `off`. Unsupported/missing settings fail startup with an opaque error. No cloud credentials are needed. The API binds loopback by default; Compose explicitly binds inside the container while exposing only host loopback.
 
