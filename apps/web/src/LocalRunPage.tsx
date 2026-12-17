@@ -589,7 +589,15 @@ export function LocalRunPage() {
                   <div className="row line" key={e.action}>
                     <span>
                       {readable(e.action)} {e.amount !== null && money(e.amount)}
-                      <small>{e.actor}</small>
+                      <small>
+                        {e.actor}
+                        {e.actor_id && ' · ' + e.actor_id}
+                      </small>
+                      {e.resolution && (
+                        <small>
+                          {readable(e.resolution)} · Receipt {e.evidence_ref}
+                        </small>
+                      )}
                       {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
                     </span>
                     <span>{new Date(e.at).toLocaleTimeString()}</span>

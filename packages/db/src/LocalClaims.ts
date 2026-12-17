@@ -29,9 +29,11 @@ async function event(
   actor = 'worker',
   amount?: number,
   bank_reference?: string,
+  identity?: { actor_id: string; evidence_ref?: string; resolution?: string },
 ) {
   await tx.local_events.create({
     data: {
+      ...identity,
       claim_id: id,
       revision,
       action,
@@ -54,13 +56,16 @@ async function lock(tx: Tx, batch: string) {
 const preparer = '00000000-0000-4000-8000-000000000001';
 const approver = '00000000-0000-4000-8000-000000000002';
 // Fixed synthetic actors. This adapter never verifies production credentials.
-function simulation(id: string, role: string, employerId: string) {
+function simulation(tx: Tx, id: string) {
   return {
-    async verifyBearer() {
-      return id;
+    async verifyBearer(token: string) {
+      return token === 'synthetic' ? id : null;
     },
-    async grant() {
-      return { actorId: id, employerId, role };
+    async grant(actorId: string, employerId: string, role: string) {
+      const grants = await tx.$queryRaw<
+        { role: string }[]
+      >`SELECT role FROM local_roles WHERE batch_id=${employerId}::uuid AND actor_id=${actorId}::uuid AND role=${role} AND NOT revoked FOR SHARE`;
+      return grants.length === 1 ? { actorId, employerId, role } : null;
     },
   };
 }
@@ -316,14 +321,25 @@ export function createLocalClaims(url: string) {
         return;
       }
       if (command.action === 'start') {
-        const row = await db.local_batches.upsert({
-          where: { id: command.id },
-          create: {
-            id: command.id,
-            opening_cents: command.empty ? 0 : 500000,
-            trigger_at: command.trigger,
-          },
-          update: {},
+        const row = await db.$transaction(async (tx) => {
+          const [created] = await tx.local_batches.createManyAndReturn({
+            data: [
+              {
+                id: command.id,
+                opening_cents: command.empty ? 0 : 500000,
+                trigger_at: command.trigger,
+              },
+            ],
+            skipDuplicates: true,
+          });
+          if (!created) return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
+          await tx.local_roles.createMany({
+            data: [
+              { batch_id: created.id, actor_id: preparer, role: 'reviewer' },
+              { batch_id: created.id, actor_id: approver, role: 'payment_approver' },
+            ],
+          });
+          return created;
         });
         if (
           row.trigger_at !== command.trigger ||
@@ -435,7 +451,7 @@ export function createLocalClaims(url: string) {
                 }
               : { action: 'approve_as_priced' };
           await reviewPreflight(
-            simulation(preparer, 'reviewer', batch_id),
+            simulation(tx, preparer),
             'Bearer synthetic',
             {
               id,
@@ -479,7 +495,7 @@ export function createLocalClaims(url: string) {
             _sum: { amount: true },
           });
           const funds = await checkFunding(
-            simulation(approver, 'payment_approver', batch_id),
+            simulation(tx, approver),
             'Bearer synthetic',
             {
               ...group,
@@ -589,6 +605,17 @@ export function createLocalClaims(url: string) {
           actor,
           posting,
           command.action === 'settle' ? command.bankReference : undefined,
+          action === 'resolve'
+            ? {
+                actor_id: preparer,
+                evidence_ref: c.receipt_id,
+                resolution: 'DISTINCT_SYNTHETIC_ENCOUNTER',
+              }
+            : action === 'approve'
+              ? { actor_id: preparer }
+              : action === 'reserve'
+                ? { actor_id: approver }
+                : undefined,
         );
       });
     },

@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.1 recovery access · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.3 local grant tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -237,7 +237,7 @@ Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
 - [ ] **E1.2** — Implement approve-as-priced, reasoned override, approved denial and duplicate resolution.
 - [ ] **E1.3** — Prove backend authorization, concurrent decisions, audit/review history and repricing/balance validation.
 
-Acceptance evidence: Injected role, employer and reviewer request checks passed. No live issuer, persisted grants or review mutations.
+Acceptance evidence: Synthetic scoped grants checked under lock. Revocation, competing reviews, duplicate evidence, balances and repricing tested. Real issuer, grants and disposition policy pending.
 
 ### E2 — Review UI
 

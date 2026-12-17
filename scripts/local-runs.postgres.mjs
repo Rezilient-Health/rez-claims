@@ -159,7 +159,17 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
         );
       } else await store.command(request);
     };
+    const revoke = (role, flag) =>
+      db.query('UPDATE local_roles SET revoked=$3 WHERE batch_id=$1 AND role=$2', [id, role, flag]);
+    await revoke('reviewer', true);
+    await store.command(start);
+    await assert.rejects(move('resolve', 'possible-duplicate'), /FORBIDDEN/);
+    await assert.rejects(move('approve'), /FORBIDDEN/);
+    await revoke('reviewer', false);
     await move('resolve', 'possible-duplicate');
+    const resolved = await getCase('possible-duplicate');
+    assert.equal(resolved.events.at(-1).evidence_ref, resolved.receipt);
+    assert.equal(resolved.events.at(-1).resolution, 'DISTINCT_SYNTHETIC_ENCOUNTER');
     assert.equal((await getCase('possible-duplicate')).claim, 'REVIEW');
     await assert.rejects(move('initiate'));
     const c = await getCase('professional');
@@ -188,6 +198,10 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
         )
       ).rows;
     assert.deepEqual(await result(), [{ amount: 12500, consumed_at: null }]);
+    await revoke('payment_approver', true);
+    await assert.rejects(move('reserve'), /FORBIDDEN/);
+    assert.equal((await getCase('professional')).payment, 'NONE');
+    await revoke('payment_approver', false);
     if (start.empty) {
       await move('reserve');
       const waiting = await getCase('professional');

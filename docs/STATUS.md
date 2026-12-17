@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.1 recovery access · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.3 local grant tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.3 offline sampling |
-| Current item | H2.1 recovery access |
+| Previous item | H2.1 recovery access |
+| Current item | E1.3 local grant tests |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/local-claims-verification` / `78fb21f` |
-| Scope / paths | Local verification and operations |
-| Next concrete step | Retest browser after final rebuild |
-| Next item in phase | E1.1 local role grants before handoff |
-| Next queued package | E1.1 local role grants before handoff |
+| Branch / base | `feat/e1-local-grants` / `1bb22a3` |
+| Scope / paths | Synthetic database roles only, no real credentials |
+| Next concrete step | Confirm identity provider and provisioning |
+| Next item in phase | H2 integrated checks and sign-off |
+| Next queued package | H2 integrated checks and sign-off |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated H2.1 evidence below. |
+| Verification | See the dated E1.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -222,3 +222,7 @@ Codex added opt-in stub audit persistence and reproducible sampling from an exte
 ### December 16, 2026 — H2.1 recovery access — awaiting_review
 
 Codex added opaque cursor navigation for earlier runs and tested tie-breaking across ten concurrent timestamps. Workspace check passed with 46 tests. Six adapter tests and both journeys passed. Initial Chromium workflow passed including funding, mismatch correction, refresh and unchanged Demo. One Demo close timed out at five seconds and passed on a longer retry at both widths.
+
+### December 16, 2026 — E1.3 local grant tests — awaiting_review
+
+Codex added scoped stored synthetic grants and recorded reviewer identity, distinct encounter disposition and evidence receipt. Revoking either role prevented its action and retrying start did not restore it. Workspace build and 46 tests, six isolated PostgreSQL tests and both local workflows passed. Synthetic identities only.
