@@ -1,18 +1,20 @@
 # rez-claims
 
+**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Status: framework ready for review · Implementation not started · 0/24 work packages complete.**
+**Status: A1 preview restored, awaiting review · 0/24 work packages accepted.**
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| Source review and phase decomposition | PREP-01 repository framework — awaiting review | Richard verifies the framework and authorizes implementation | A1.1 workspace/tooling setup — not started |
+| A1.3 Compose preview | E2 synthetic review preview | Try a review and inspect Activity | E2.1 production integration after E1 |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 ## Planned solution
 
-All components below are planned, not deployed. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
+The claims-processing components below remain planned; A1 supplies only local app shells and transport foundations. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
 
 ```mermaid
 flowchart TB
@@ -81,11 +83,11 @@ Release timing, queue placement details and claim/payment state ordering require
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
-| A | Foundations | A1–A2 | 15 days | Not started |
+| A | Foundations | A1–A2 | 15 days | A1 awaiting review; A2 not started |
 | B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Not started |
 | C | Reference data | C1–C2 | 15 days | Not started |
 | D | Pricing and decisions | D1–D5 | 36 days | Not started |
-| E | Manual review | E1–E2 | 10 days | Not started |
+| E | Manual review | E1–E2 | 10 days | Synthetic preview available |
 | F | 835 remittance | F1–F3 | 18 days | Not started |
 | G | Payment and reconciliation | G1–G3 | 21 days | Not started |
 | H | Production acceptance | H1–H2 | 20 days | Not started |
@@ -108,13 +110,34 @@ scripts/              Future loaders and test-835 tooling
 docs/                 Specification, phases, handoff, decisions and sources
 ```
 
-Directories currently contain responsibility notes only. Runtime tooling, dependencies, CI, Docker and application code belong to A1 and later packages after verification.
+A1 adds workspace tooling, API/worker shells, a React status screen, Docker/PostgreSQL, CI and a synthetic local-folder adapter. Claims parsing, pricing, review, database schema and payment workflows remain planned.
+
+### Open the local preview
+
+With Docker Desktop running, run this command from the repository root and open [WakeMed claims](http://127.0.0.1:4311/) on the same computer.
+
+```sh
+docker compose --profile app up -d --build --wait web
+```
+
+The preview and API run in the background. The page opens the synthetic review queue. For live editing, stop the preview with `docker compose --profile app stop web api` before starting the development servers.
+
+### Develop locally
+
+```sh
+nvm use
+npm ci
+npm run local:setup
+npm run check
+```
+
+Then run `npm run dev:api` and `npm run dev:web` in separate terminals; open **http://127.0.0.1:4311**. See [local development](docs/LOCAL_DEVELOPMENT.md) for worker, PostgreSQL and container commands, and [S3 readiness](docs/S3_READINESS.md) for the access checks still needed.
 
 ## Working on a phase
 
 Read [AGENTS.md](AGENTS.md) or [CLAUDE.md](CLAUDE.md) before work. Every session must update the previous item, current item/status, next concrete step, and next item in the phase in [STATUS.md](docs/STATUS.md), with matching phase checklists and this README summary. Completed items retain evidence and dated history so another conversation can resume reliably.
 
-Implementation requires Richard’s explicit start instruction. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and Claude is advisory only.
+Richard authorized implementation on December 16, 2026. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and Claude is advisory only.
 
 ## Source documents
 

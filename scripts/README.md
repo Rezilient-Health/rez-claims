@@ -1,5 +1,6 @@
-# scripts
+# Development scripts
 
-Future test-835 generator and reference-data loaders.
+- `setup-local.mjs`: create synthetic local configuration and directories without overwriting existing files.
+- `local-smoke.mjs`: verify local transport in a disposable folder.
 
-Status: planned; implementation has not started. See the [phase plan](../docs/PHASES.md).
+Test-835 generation and reference-data loaders remain future phase items. See [local development](../docs/LOCAL_DEVELOPMENT.md).

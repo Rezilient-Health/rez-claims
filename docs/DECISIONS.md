@@ -38,6 +38,10 @@ Handoff §6 places REMITTED before PAYMENT_APPROVED/PAYMENT_INITIATED/SETTLED, w
 
 Handoff §6 lists FLAT as a pricing basis, but §9 does not define its formula. §9 multiplies integer cents by units without defining supported unit precision or fractional-unit rounding. Define FLAT behavior and approved unit/rounding representation from the signed schedule and guides before D2 implementation. Also specify reviewed override balancing behavior; no invented rates or amount rules.
 
+## S3 access readiness
+
+General S3 access does not yet establish access to FinThrive claim prefixes. The configured test SSO session is expired; no claim objects were accessed. See [S3 readiness](S3_READINESS.md) for evidence and scoped verification steps. This does not block local A1 development.
+
 ## Inputs not supplied with this repository setup
 
 - Licensed 5010 guides and code lists; referenced synthetic 837P, 837I and 835 files.

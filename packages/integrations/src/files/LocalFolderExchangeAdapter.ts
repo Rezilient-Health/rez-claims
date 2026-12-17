@@ -1,0 +1,112 @@
+import { constants } from 'node:fs';
+import { link, lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { isAbsolute, join, resolve } from 'node:path';
+import type { ClaimFileExchangePort, InboundObject, StoredObject } from '@rez-claims/domain';
+
+type Area = 'inbound' | 'archive' | 'outbound';
+const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const isCode = (error: unknown, code: string) =>
+  error instanceof Error && 'code' in error && error.code === code;
+
+/** Synthetic, single-host adapter. Directory ownership must be exclusive to the developer.
+ * Atomic hard-link publication provides no-overwrite behavior; this is not S3 Object Lock.
+ * Flat opaque keys only; no recursive directory or symbolic-link traversal.
+ */
+export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
+  private constructor(private readonly root: string) {}
+
+  static async create(root: string): Promise<LocalFolderExchangeAdapter> {
+    try {
+      const absolute = resolve(root);
+      await mkdir(absolute, { recursive: true, mode: 0o700 });
+      if ((await lstat(absolute)).isSymbolicLink()) throw new Error('UNSAFE_LOCAL_ROOT');
+      const canonical = await realpath(absolute);
+      for (const area of ['inbound', 'archive', 'outbound'] as const) {
+        const path = join(canonical, area);
+        await mkdir(path, { recursive: true, mode: 0o700 });
+        if (!(await lstat(path)).isDirectory() || (await lstat(path)).isSymbolicLink()) {
+          throw new Error('UNSAFE_LOCAL_ROOT');
+        }
+      }
+      return new LocalFolderExchangeAdapter(canonical);
+    } catch {
+      throw new Error('LOCAL_EXCHANGE_UNAVAILABLE');
+    }
+  }
+
+  private async path(area: Area, key: string): Promise<string> {
+    if (isAbsolute(key) || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}(?:\.[A-Za-z0-9]{1,8})?$/.test(key)) {
+      throw new Error('INVALID_OBJECT_KEY');
+    }
+    const dir = join(this.root, area);
+    const info = await lstat(dir);
+    if (!info.isDirectory() || info.isSymbolicLink() || await realpath(dir) !== dir) {
+      throw new Error('UNSAFE_LOCAL_DIRECTORY');
+    }
+    return join(dir, key);
+  }
+
+  private async readFile(path: string): Promise<Buffer> {
+    const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      if (!(await file.stat()).isFile()) throw new Error('INVALID_FILE_TYPE');
+      return await file.readFile();
+    } finally { await file.close(); }
+  }
+
+  async listInbound(): Promise<InboundObject[]> {
+    try {
+      const directory = join(this.root, 'inbound');
+      await this.path('inbound', 'directory-check');
+      const entries = await readdir(directory, { withFileTypes: true });
+      const objects: InboundObject[] = [];
+      for (const entry of entries) {
+        // No raw file names are logged or included in errors.
+        if (!entry.isFile()) continue;
+        const path = await this.path('inbound', entry.name);
+        const stat = await lstat(path);
+        if (!stat.isFile() || stat.isSymbolicLink()) continue;
+        objects.push({ key: entry.name, size: stat.size, modifiedAt: stat.mtime });
+      }
+      return objects.sort((a, b) => a.key.localeCompare(b.key));
+    } catch { throw new Error('LOCAL_LIST_FAILED'); }
+  }
+
+  async readInbound(key: string): Promise<Uint8Array> {
+    try { return await this.readFile(await this.path('inbound', key)); }
+    catch { throw new Error('LOCAL_READ_FAILED'); }
+  }
+
+  archive(key: string, bytes: Uint8Array): Promise<StoredObject> {
+    return this.store('archive', key, bytes);
+  }
+
+  publishOutbound(key: string, bytes: Uint8Array): Promise<StoredObject> {
+    return this.store('outbound', key, bytes);
+  }
+
+  private async store(area: 'archive' | 'outbound', key: string, input: Uint8Array): Promise<StoredObject> {
+    // Snapshot before the first await so a caller cannot mutate in-flight bytes.
+    const bytes = Buffer.from(input);
+    let temporary: string | undefined;
+    try {
+      const target = await this.path(area, key);
+      temporary = await this.path(area, `pending-${randomUUID()}.tmp`);
+      const file = await open(temporary, 'wx', 0o600);
+      try { await file.writeFile(bytes); await file.sync(); }
+      finally { await file.close(); }
+      try { await link(temporary, target); }
+      catch (error) { if (!isCode(error, 'EEXIST')) throw error; }
+      // The same key/content is a retry; different content is never overwritten.
+      const stored = await this.readFile(target);
+      if (!stored.equals(bytes)) throw new Error('OBJECT_CONTENT_CONFLICT');
+      return { key, sha256: hash(stored), size: stored.byteLength };
+    } catch (error) {
+      if (error instanceof Error && error.message === 'OBJECT_CONTENT_CONFLICT') throw error;
+      throw new Error('LOCAL_WRITE_FAILED');
+    } finally {
+      if (temporary) await unlink(temporary).catch(() => undefined);
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "@rez-claims/root",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.22.1",
+    "npm": "11.19.0"
+  },
+  "packageManager": "npm@11.19.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "tsc -b && npm run build --workspace @rez-claims/web",
+    "typecheck": "tsc -b && npm run typecheck --workspace @rez-claims/web",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run build && npm test",
+    "dev:api": "npm run build --workspace @rez-claims/api && node --env-file=.env apps/api/dist/server.js",
+    "dev:worker": "npm run build --workspace @rez-claims/worker && node --env-file=.env apps/worker/dist/main.js",
+    "dev:web": "npm run dev --workspace @rez-claims/web",
+    "local:setup": "node scripts/setup-local.mjs",
+    "local:smoke": "npm run build --workspace @rez-claims/integrations && node scripts/local-smoke.mjs",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose stop postgres"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.7.3"
+  }
+}
