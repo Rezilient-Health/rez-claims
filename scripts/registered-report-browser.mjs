@@ -542,6 +542,23 @@ await sandbox((lab) =>
       await replyPanel.getByText(/Awaiting gateway reply/).waitFor();
       await page.getByRole('button', { name: 'Simulate matching 999' }).click();
       await replyPanel.getByText(/999 accepted/).waitFor();
+      const settlement = (await latest()).events.find((e) => e.action === 'SETTLE');
+      const changeBank = (ref) =>
+        lab.db.query(
+          "UPDATE local_events SET bank_reference=$1 WHERE claim_id=$2 AND action='SETTLE'",
+          [ref, id],
+        );
+      await changeBank(null);
+      await page.reload();
+      await page.getByRole('alert').filter({ hasText: 'Check bank history' }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Reconcile payment' }).count(), 0);
+      assert.equal((await fetch(base)).status, 409);
+      await assert.rejects(
+        store.command({ id, version: (await latest()).version, action: 'reconcile' }, 'finance'),
+        /BANK_EVIDENCE_MISMATCH/,
+      );
+      await changeBank(settlement.bank_reference);
+      assert.equal((await fetch(base)).status, 200);
       const changeActor = (actor) =>
         lab.db.query(
           "UPDATE local_events SET actor=$1 WHERE claim_id=$2 AND action='999_ACCEPTED'",

@@ -527,6 +527,45 @@ await sandbox(async (source) => {
           assert.deepEqual(await files(target.root), manifest);
         };
         await check();
+        // Mutate only the restored lab. Each check restores the exact field from
+        // the known snapshot before continuing to the next fault.
+        const paid = postings[1].id;
+        for (const [id, action, field, bad] of [
+          [paid, 'SETTLE', 'bank_reference', null],
+          [paid, 'RECONCILE', 'actor', 'unexpected'],
+          [paid, 'BANK_MISMATCH', 'amount', 12500],
+          [reversal.id, 'PAYMENT_RETURNED', 'actor_id', randomUUID()],
+          [reversal.id, 'PAYMENT_RETURNED', 'evidence_ref', null],
+          [reversal.id, 'PAYMENT_RETURNED', 'evidence_ref', postings[1].bankReference],
+        ]) {
+          const event = before.claims
+            .find((row) => row.id === id)
+            .events.find((e) => e.action === action);
+          const change = (value) =>
+            target.db.query(
+              'UPDATE local_events SET ' + field + '=$1 WHERE claim_id=$2 AND action=$3',
+              [value, id, action],
+            );
+          assert.equal((await change(bad)).rowCount, 1);
+          const [changed] = await restored.list(undefined, batch);
+          const register = paymentRegister(changed);
+          const affected = register.rows.find((r) => r.trace === id);
+          assert.equal(affected.verification, 'Needs verification');
+          assert.match(affected.issues, /Check bank history/);
+          assert.equal(register.paid, 12500);
+          if (id === paid || bad === postings[1].bankReference)
+            assert.equal(register.unmatched, 12500);
+          await assert.rejects(restored.registeredReport(batch), /BANK_EVIDENCE_MISMATCH/);
+          await assert.rejects(
+            id === paid ? restored.command(postings[1], 'finance') : restored.operate(reversal),
+            /BANK_EVIDENCE_MISMATCH/,
+          );
+          assert.equal((await change(event[field])).rowCount, 1);
+          await check();
+        }
+        console.log(
+          'Six bank history faults held reports and replays until original evidence was restored.',
+        );
         for (const cmd of postings) await restored.command(cmd, 'finance');
         await restored.operate(reversal);
         await assert.rejects(

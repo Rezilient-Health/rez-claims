@@ -1,6 +1,6 @@
 # Phase plan
 
-**G3.7 verify settlement, return and reconciliation history after recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.8 flag incomplete bank evidence in payment review and financial reporting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **G3.8** — Flag incomplete bank evidence in payment review and financial reporting.
+- [ ] **G3.9** — Surface bank history conflicts in alerts and the reviewer worklist.
+- [x] **G3.8** — Flag incomplete bank evidence in payment review and financial reporting.
 - [x] **G3.7** — Verify settlement, return and reconciliation history after recovery.
 - [x] **G3.6** — Verify duplicate bank reference handling across payments and statement imports.
 - [x] **G3.5** — Distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export.

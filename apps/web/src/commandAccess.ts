@@ -11,6 +11,10 @@ export async function checkCommandAccess(response: Response) {
   if (status !== 409) return;
   const body = await response.json().catch(() => null);
   switch (body?.reason) {
+    case 'bank_history':
+      throw new VerificationError(
+        'Ask Finance to compare the settlement and return history with the original bank statement before continuing.',
+      );
     case 'bank_reference':
       throw new VerificationError(
         'This bank reference is already in use. Search all runs for the reference and compare the original payment or return with the statement before retrying.',

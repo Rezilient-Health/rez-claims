@@ -1,0 +1,45 @@
+import { syntheticApprover } from '@rez-claims/domain';
+import { Prisma } from './generated/prisma/client.js';
+
+// Reference uniqueness spans two separately indexed event columns. Check both
+// against all runs even when the requested register contains only one batch.
+export async function bankIssues(
+  tx: Prisma.TransactionClient,
+  scope?: { batches: string[] } | { claim: string },
+) {
+  const filter = !scope
+    ? Prisma.empty
+    : 'claim' in scope
+      ? Prisma.sql`AND c.id=${scope.claim}::uuid`
+      : Prisma.sql`AND c.batch_id=ANY(${scope.batches}::uuid[])`;
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT c.id FROM local_claims c
+    LEFT JOIN local_events a ON a.claim_id=c.id AND a.action='APPROVE'
+    LEFT JOIN local_events r ON r.claim_id=c.id AND r.action='RESERVE'
+    LEFT JOIN local_events i ON i.claim_id=c.id AND i.action='INITIATE'
+    LEFT JOIN local_events m ON m.claim_id=c.id AND m.action='BANK_MISMATCH'
+    LEFT JOIN local_events s ON s.claim_id=c.id AND s.action='SETTLE'
+    LEFT JOIN local_events f ON f.claim_id=c.id AND f.action='RECONCILE'
+    LEFT JOIN local_events b ON b.claim_id=c.id AND b.action='PAYMENT_RETURNED'
+    WHERE TRUE ${filter} AND (
+      (i.id IS NOT NULL) = (c.payment_state IN ('INITIATED','SETTLED','RECONCILED'))
+      AND (s.id IS NOT NULL) = (c.payment_state IN ('SETTLED','RECONCILED'))
+      AND (f.id IS NOT NULL) = (c.payment_state='RECONCILED')
+      AND (i.id IS NULL OR (c.claim_state='APPROVED' AND a.revision<r.revision AND r.revision<i.revision
+        AND i.actor='local bank' AND i.amount=r.amount AND i.amount>0 AND to_jsonb(i.amount)=c.review->'total'))
+      AND (m.id IS NULL OR (m.actor='local bank' AND m.bank_reference IS NOT NULL AND m.amount>=0
+        AND m.amount<>i.amount AND m.revision>i.revision AND (s.id IS NULL OR s.revision>m.revision)))
+      AND (s.id IS NULL OR (s.actor='local bank' AND s.bank_reference IS NOT NULL
+        AND s.amount=i.amount AND s.revision>i.revision))
+      AND (f.id IS NULL OR (f.actor='simulated finance' AND f.revision>s.revision))
+      AND (b.id IS NULL OR (b.actor='simulated finance' AND b.actor_id=${syntheticApprover}::uuid
+        AND b.evidence_ref IS NOT NULL AND b.amount=s.amount AND b.revision>COALESCE(f.revision,s.revision)
+        AND NOT EXISTS (SELECT FROM local_events x WHERE x.bank_reference=b.evidence_ref)))
+      AND NOT EXISTS (SELECT FROM local_events x WHERE x.action='PAYMENT_RETURNED'
+        AND x.evidence_ref IN (m.bank_reference,s.bank_reference))
+    ) IS NOT TRUE`;
+  return new Set(rows.map((r) => r.id));
+}
+export async function verifyBank(tx: Prisma.TransactionClient, claim: string) {
+  if ((await bankIssues(tx, { claim })).size) throw Error('BANK_EVIDENCE_MISMATCH');
+}

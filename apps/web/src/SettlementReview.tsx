@@ -123,6 +123,7 @@ export function SettlementReview({
                   <span>Settlement paused · Verify reference data</span>
                 )}
                 {c &&
+                  !c.bankIssue &&
                   !c.acknowledgmentIssue &&
                   !c.referenceIssues?.length &&
                   r.status === 'Matched' && (

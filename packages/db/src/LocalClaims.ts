@@ -1,3 +1,4 @@
+import { bankIssues, verifyBank } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
@@ -202,6 +203,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     });
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     verifyRemittance(doc, { ...claim, events }, false);
+    await verifyBank(tx, claim.id);
     await verifyAcknowledgments(tx, claim.id, exchangeId);
     const review = LocalReview.parse(claim.review);
     const { schedule, reference } = await verifiedSchedule(tx, claim.batch_id, review.schedule);
@@ -325,6 +327,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       return;
     }
     if (command.action === 'settle') {
+      await verifyBank(tx, c.id);
       const prior = await bankPosting(tx, command.bankReference);
       if (prior) {
         if (
@@ -611,6 +614,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         throw new Error('MISMATCH');
       verifyRemittance(doc, c, true);
       if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
+      await verifyBank(tx, c.id);
       actor = 'simulated finance';
       payment = 'RECONCILED';
     } else throw new Error('INVALID_TRANSITION');
@@ -1142,6 +1146,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
           );
           await verifyGroup(tx, batch);
+          if ((await bankIssues(tx, { batches: [batch] })).size)
+            throw Error('BANK_EVIDENCE_MISMATCH');
           return report;
         },
         { isolationLevel: 'RepeatableRead' },
@@ -1240,6 +1246,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               include: { events: true },
             });
             const previous = c.events.find((e) => e.action === 'PAYMENT_RETURNED');
+            await verifyBank(tx, c.id);
             const prior = await bankPosting(tx, input.reference);
             if (prior) {
               if (prior.action === 'PAYMENT_RETURNED' && prior.claim_id === c.id) return;
@@ -1588,6 +1595,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx,
             runs.map((r) => r.reference_version),
           );
+          const bankProblems = await bankIssues(tx, { batches: batch_id.in });
           const replyIssues = await responseIssues(tx, { batches: batch_id.in });
           const ackIssues = await acknowledgmentIssues(
             tx,
@@ -1600,6 +1608,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               .map((c) => ({
                 ...c,
                 ...issues(run.reference_version, c.review),
+                bankIssue: bankProblems.has(c.id),
                 responseIssue: replyIssues.has(c.id),
                 acknowledgmentIssue: ackIssues.has(c.id),
                 acknowledgmentProblems: ackIssues.get(c.id),
@@ -1697,6 +1706,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             claim: c.claim_state,
             payment: c.payment_state,
             remit: c.remit_state,
+            ...(c.bankIssue ? { bankIssue: true } : {}),
             ...(c.responseIssue ? { responseIssue: true } : {}),
             ...(c.acknowledgmentIssue
               ? { acknowledgmentIssue: true, acknowledgmentProblems: c.acknowledgmentProblems }

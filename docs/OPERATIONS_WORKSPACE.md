@@ -274,3 +274,11 @@ Open **Run tools → Payment register** and select **Needs verification**. Revie
 In **Operations → Payments**, import a synthetic statement for the selected run. A repeated reference within the file blocks every affected row. **Reference in use** means a prior posting already uses that identifier. Search all runs for the full bank reference and compare the amount, claim and any return with the statement. **Already posted** means that settlement matches the recorded trace, reference and amount.
 
 The local simulator treats a settlement, an amount discrepancy and a return as distinct bank postings. Each needs a unique reference across all runs. An unchanged retry of the same posting has no additional effect. The server checks again when recording a payment, including when two runs submit the same reference concurrently. A corrected settlement needs fresh bank evidence. Confirm the production bank’s identifier rules before connecting a live account.
+
+### Verifying bank history
+
+**Check bank history** flags a conflict between recorded payment stages, amounts, actors or references. Use the original bank statement to verify the initiation, any corrected confirmation, settlement and any return. A matching 835 reply alone cannot clear this warning.
+
+Recorded ledger values remain visible for investigation. Affected settlements cannot be confirmed or reconciled and new returns are paused. A run with inconsistent bank records cannot produce a registered employer report or its CSV. An 835 still awaiting publication stays pending while the bank evidence is inconsistent. After Finance verifies the original records, refresh and review any pending actions. Do not create another payout to resolve a history warning.
+
+The isolated recovery drill checks missing confirmation and return references, a return reference reused from a settlement, an incorrect return actor, an incorrect reconciliation actor and an inconsistent discrepancy amount. Only disposable restored fixtures are changed by the drill.

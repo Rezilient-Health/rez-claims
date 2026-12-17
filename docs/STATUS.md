@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.7 verify settlement, return and reconciliation history after recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.8 flag incomplete bank evidence in payment review and financial reporting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.6 verify duplicate bank reference handling across payments and statement imports |
-| Current item | G3.7 verify settlement, return and reconciliation history after recovery |
+| Previous item | G3.7 verify settlement, return and reconciliation history after recovery |
+| Current item | G3.8 flag incomplete bank evidence in payment review and financial reporting |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/bank-history-restore / abc5042 |
-| Scope / paths | Synthetic database snapshot and recovery drill for bank events, register and CSV. No live recovery actions. |
-| Next concrete step | Verify restored bank evidence before displaying matches or exporting employer totals |
-| Next item in phase | G3.8 flag incomplete bank evidence in payment review and financial reporting |
-| Next queued package | G3.8 flag incomplete bank evidence in payment review and financial reporting |
+| Branch / base | fix/verify-bank-history / 48f6557 |
+| Scope / paths | Synthetic bank posting history checks for LocalClaims, register, financial reports and recovery. Keep recorded payments and returns intact. |
+| Next concrete step | Route bank history discrepancies to Finance in the main queue, worklist and operational alerts |
+| Next item in phase | G3.9 surface bank history conflicts in alerts and the reviewer worklist |
+| Next queued package | G3.9 surface bank history conflicts in alerts and the reviewer worklist |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.7 evidence below. |
+| Verification | See dated G3.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -643,3 +643,7 @@ Codex serialized synthetic bank references across runs for RP-1752. Settlement a
 ### December 17, 2026 — G3.7 verify settlement, return and reconciliation history after recovery — awaiting_review
 
 Codex extended scripts/recovery.mjs for RP-1752. npm run test:restore passed including a real isolated PostgreSQL dump and restore, $124.99 discrepancy corrected to $125, two reconciliations, one $400 return and unchanged $125 net after replay. Existing file, reservation and job recovery cases passed. No production recovery or partner acceptance. Jira draft pending.
+
+### December 17, 2026 — G3.8 flag incomplete bank evidence in payment review and financial reporting — awaiting_review
+
+Codex added local bank event checks for RP-1752. npm run check passed 121 tests and temporary PostgreSQL passed ten integration tests plus five queue repetitions. npm run test:restore verified six injected faults and recovery. Mobile browser verified blocked reconciliation and employer CSV on missing settlement reference. Bank reference, operations, remittance packet, synthetic HTTP and SFTP, 42-claim load, isolated desktop and mobile Operations and independent Demo passed. Recorded payments stay visible and human review remains required. Jira draft pending.

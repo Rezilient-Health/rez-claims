@@ -246,6 +246,7 @@ export const LocalRuns = z.array(
         payment: z.string(),
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
+        bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
         acknowledgmentIssue: z.boolean().optional(),
         acknowledgmentProblems: z.array(AcknowledgmentProblem).optional(),

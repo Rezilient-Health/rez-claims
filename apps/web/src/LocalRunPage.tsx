@@ -59,6 +59,7 @@ type Step = Exclude<
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (
+    c.bankIssue ||
     c.acknowledgmentIssue ||
     c.referenceIssues?.length ||
     c.escalated ||
@@ -764,6 +765,12 @@ export function LocalRunPage() {
                       investigation.
                     </aside>
                   )}
+                  {c.bankIssue && (
+                    <aside role="alert">
+                      Check bank history. Ask Finance to compare the original bank statement, amount
+                      and return reference with the payment history before continuing.
+                    </aside>
+                  )}
                   {mismatch && (
                     <aside>
                       Bank amount differs from the approved payment. Settlement and reconciliation
@@ -778,6 +785,7 @@ export function LocalRunPage() {
                   <div className="run-actions">
                     {!c.acknowledgmentIssue &&
                       !c.referenceIssues?.length &&
+                      !c.bankIssue &&
                       allowed(role, 'settle') &&
                       c.payment === 'INITIATED' &&
                       !mismatch && (

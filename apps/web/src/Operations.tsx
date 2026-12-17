@@ -836,6 +836,7 @@ export function Operations() {
                           {x.scenario} · {money(x.review?.total ?? 0)}
                         </Link>
                         <span>
+                          {x.bankIssue && <strong>Check bank history · </strong>}
                           {x.responseIssue && <strong>Check 835 response · </strong>}
                           {x.acknowledgmentIssue && <strong>Check acknowledgments · </strong>}
                           {traceBlocked(batch, x.id)
@@ -852,6 +853,7 @@ export function Operations() {
                               className="link"
                               disabled={
                                 traceBlocked(batch, x.id) ||
+                                !!x.bankIssue ||
                                 !can('return_payment') ||
                                 !!info?.revoked.includes('payment_approver')
                               }

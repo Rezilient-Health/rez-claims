@@ -103,6 +103,7 @@ test('only known integrity failures expose a safe reason on local and group comm
       SCHEDULE_CHANGED: 'schedule',
       ROSTER_CHANGED: 'roster',
       REFERENCE_CHANGED: 'reference',
+      BANK_EVIDENCE_MISMATCH: 'bank_history',
       REFERENCE_CONFLICT: 'bank_reference',
       RESPONSE_EVIDENCE_MISMATCH: 'remittance',
       INVALID_REMITTANCE: 'remittance',
