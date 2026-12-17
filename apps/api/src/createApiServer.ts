@@ -5,6 +5,7 @@ import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
   ScheduleBatch,
+  ScheduleLines,
   ScheduleCoverage,
   RegisteredDownload,
   RegisteredReport,
@@ -42,6 +43,7 @@ export function createApiServer(
   },
   local?: {
     audit?(input: AuditFilter): Promise<AuditPage>;
+    scheduleLines?(batch: string): Promise<ScheduleLines | null>;
     scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
     registeredReport?(batch: string): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
@@ -104,9 +106,9 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
       if (
-        local?.scheduleCoverage &&
+        local &&
         request.method === 'GET' &&
-        path === '/api/schedule-coverage'
+        (path === '/api/schedule-coverage' || path === '/api/schedule-lines')
       ) {
         response.setHeader('Cache-Control', 'no-store');
         if (!allowed(role, 'reference')) return send(403, { error: 'permission_denied' });
@@ -114,10 +116,13 @@ export function createApiServer(
         const parsed = ScheduleBatch.safeParse(Object.fromEntries(params));
         if (params.size !== 1 || !parsed.success) return send(400, { error: 'invalid_batch' });
         try {
-          const report = await local.scheduleCoverage(parsed.data.batch);
+          const lines = path === '/api/schedule-lines';
+          const report = lines
+            ? await local.scheduleLines?.(parsed.data.batch)
+            : await local.scheduleCoverage?.(parsed.data.batch);
           if (!report) return send(404, { error: 'batch_unavailable' });
           if (report.batch !== parsed.data.batch) throw Error('BATCH_MISMATCH');
-          return send(200, ScheduleCoverage.parse(report));
+          return send(200, lines ? ScheduleLines.parse(report) : ScheduleCoverage.parse(report));
         } catch {
           return send(409, { error: 'coverage_unavailable' });
         }

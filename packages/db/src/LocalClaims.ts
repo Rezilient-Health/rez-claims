@@ -10,6 +10,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   IntakeStage,
+  ScheduleLines,
   EmployerDirectory,
   EmployerChange,
   Overview,
@@ -903,6 +904,42 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             };
           }),
         ),
+      });
+    },
+    async scheduleLines(batch: string) {
+      const run = await db.local_batches.findFirst({
+        where: { id: batch, ready: true, s3_demo: false },
+        select: {
+          claims: {
+            where: { claim_state: { not: 'REJECTED' } },
+            select: { id: true, scenario: true, canonical: true },
+            orderBy: { scenario: 'asc' },
+          },
+        },
+      });
+      if (!run) return null;
+      return ScheduleLines.parse({
+        batch,
+        claims: run.claims.map(({ id, scenario, canonical }) => {
+          const { type, billType, lines } = parseCanonicalClaim(canonical);
+          return {
+            id,
+            scenario,
+            type,
+            billType,
+            lines: lines.map(
+              ({ lineNo, codeSystem, code, modifiers, units, serviceDate, billedCents }) => ({
+                lineNo,
+                codeSystem,
+                code,
+                modifiers,
+                units,
+                serviceDate,
+                billedCents,
+              }),
+            ),
+          };
+        }),
       });
     },
     async scheduleCoverage(batch: string) {

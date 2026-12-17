@@ -187,3 +187,9 @@ For a browser rehearsal with a disposable database, build the workspace, start t
 ### Preview a draft period
 
 Select a completed local run under **Schedule dates**. In **Reference library**, choose a source version. Under **Prepare a version**, change the effective dates to see **Draft date impact** before saving. The comparison uses the source period you chose, which can differ from the schedule used to price the run. It counts a claim once even when dates move in both directions. Expand a claim to inspect the dates and service line counts. Units do not multiply the line count. Invalid drafts hide the comparison. Editing the dates does not update stored claims or approve a schedule.
+
+### Compare draft pricing
+
+In **Prepare a version**, import generated fee schedule rows, then choose **Compare line pricing**. The selected source and unsaved draft run through the same service-line calculator as the local worker. Expand a claim to compare billed units, matched rows, amounts and hold guidance. Filter to changed lines or new, cleared and remaining draft holds.
+
+The change in dollars includes an entire claim only when both schedules price all of its lines without a pricing hold. A missing rate, ambiguous match or zero-pay review excludes the claim from both sums. With no comparable claims the totals stay hidden. This measures a rate change on the selected synthetic services. Eligibility, duplicate review, contract selection, payment authorization and savings reporting remain separate. The comparison reads only a completed local batch, omits intake rejections and sends no draft to the server.

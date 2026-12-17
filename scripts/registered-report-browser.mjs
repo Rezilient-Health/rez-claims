@@ -1,3 +1,4 @@
+import { rateCsv, referenceTemplate, Reference } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -77,6 +78,16 @@ await sandbox((lab) =>
     try {
       const beforeDates = (await store.list(undefined, batch))[0].claims;
       const datesUrl = api + '/api/schedule-coverage?batch=' + batch;
+      const linesUrl = api + '/api/schedule-lines?batch=' + batch;
+      const projected = await (await fetch(linesUrl)).json();
+      assert.equal(projected.claims.length, 11);
+      assert.equal(projected.claims.flatMap((c) => c.lines).length, 12);
+      assert.doesNotMatch(
+        JSON.stringify(projected),
+        /"(memberId|billingNpi|source|claimReference|personId|payerId)"/,
+      );
+      assert.equal((await fetch(linesUrl + '&batch=' + batch)).status, 400);
+      assert.equal((await fetch(linesUrl.replace(batch, randomUUID()))).status, 404);
       const initial = await (await fetch(datesUrl)).json();
       assert.equal(initial.claims.length, 11);
       assert.equal(initial.rejected, 3);
@@ -146,6 +157,28 @@ await sandbox((lab) =>
       await impact.waitFor({ state: 'detached' });
       await startDate.fill('2026-04-10');
       await impact.getByText(/0 of 11 accepted claims change/).waitFor();
+      const preview = page.getByRole('region', { name: 'Draft pricing' });
+      const rates = Reference.parse(referenceTemplate);
+      rates.entries[0].rateCents = 13000;
+      await page
+        .getByLabel('Import Fee schedule CSV')
+        .setInputFiles({
+          name: 'synthetic.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from(rateCsv(rates)),
+        });
+      await preview.getByRole('button', { name: 'Compare line pricing' }).click();
+      await preview.getByText(/8 of 11 claims comparable/).waitFor();
+      await preview.getByText('Change · +$35.00').waitFor();
+      await preview.getByLabel('Show pricing results').selectOption('Changed lines');
+      await preview.getByText('Multi unit', { exact: true }).click();
+      await preview.getByText(/Draft · \$260.00/).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await startDate.fill('2026-04-11');
+      await preview.getByText(/0 of 11 claims comparable/).waitFor();
+      assert.equal(await preview.getByText(/Change ·/).count(), 0);
+      await startDate.fill('2026-04-10');
+      await preview.getByText('Change · +$35.00').waitFor();
       // Temporary catalog metadata in the disposable database only.
       for (const n of [1, 2]) {
         await lab.db.query(
@@ -358,6 +391,14 @@ await sandbox((lab) =>
         method: 'POST',
         headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'reviewer' },
       });
+      assert.equal(
+        (
+          await fetch(linesUrl, {
+            headers: { cookie: switchRole.headers.get('set-cookie').split(';')[0] },
+          })
+        ).status,
+        403,
+      );
       assert.equal(
         (
           await fetch(datesUrl, {

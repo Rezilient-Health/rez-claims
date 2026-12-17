@@ -1,3 +1,4 @@
+import { DraftPricing } from './DraftPricing.js';
 import { DraftDates } from './ScheduleDates.js';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -306,6 +307,9 @@ export function ReferenceAdmin({
           </fieldset>
           {parsed.success && !error && !uploading && (
             <DraftDates batch={batch} source={base} draft={parsed.data} />
+          )}
+          {batch && parsed.success && !error && !uploading && (
+            <DraftPricing key={batch} batch={batch} source={base} draft={parsed.data} />
           )}
           {error && <p role="alert">{error} The draft was not changed.</p>}
           {!parsed.success && <p role="alert">Check version ID and effective dates.</p>}

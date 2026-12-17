@@ -28,3 +28,35 @@ export const ScheduleCoverage = z
   })
   .refine((r) => new Set(r.claims.map((c) => c.id)).size === r.claims.length);
 export type ScheduleCoverage = z.infer<typeof ScheduleCoverage>;
+
+// Only synthetic service fields needed by the local line calculator.
+const token = z.string().regex(/^[A-Z0-9]{1,32}$/);
+const service = z.strictObject({
+  lineNo: z.int().positive(),
+  codeSystem: z.literal('SYN'),
+  code: token,
+  modifiers: z.array(token),
+  units: z.string().regex(/^\d+(?:\.\d+)?$/),
+  serviceDate: z.iso.date(),
+  billedCents: z.int().nonnegative(),
+});
+export const ScheduleLines = ScheduleBatch.extend({
+  claims: z.array(
+    z
+      .strictObject({
+        id: z.uuid(),
+        scenario: z.enum(scenarios),
+        type: z.enum(['837P', '837I']),
+        billType: z
+          .string()
+          .regex(/^[0-9]{2}[0-9X]$/)
+          .nullable(),
+        lines: z
+          .array(service)
+          .nonempty()
+          .refine((lines) => new Set(lines.map((l) => l.lineNo)).size === lines.length),
+      })
+      .refine((c) => (c.type === '837P') === (c.billType === null)),
+  ),
+}).refine((r) => new Set(r.claims.map((c) => c.id)).size === r.claims.length);
+export type ScheduleLines = z.infer<typeof ScheduleLines>;

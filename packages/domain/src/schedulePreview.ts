@@ -197,3 +197,4 @@ export function comparePeriods(source: Period, draft: Period, claims: ScheduleCo
   });
   return { totals, affected };
 }
+export { comparePricing } from './draftPricing.js';
