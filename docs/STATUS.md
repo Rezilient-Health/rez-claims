@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.2 funding preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.2 local recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.1 scope checks |
-| Current item | G1.2 funding preflight |
+| Previous item | G1.2 scope and funding checks |
+| Current item | H1.2 local recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/g1-funding-preflight` / `dad617f` |
-| Scope / paths | packages/domain only. No approval, reservation or external payment capability. |
-| Next concrete step | Finance to confirm payment grouping, account controls and posting rules |
-| Next item in phase | G1.3 requires finance. H1.2 recovery tests next. |
-| Next queued package | G1.3 requires finance. H1.2 recovery tests next. |
+| Branch / base | `feat/h1-local-recovery` / `994a3de` |
+| Scope / paths | Isolated database tests, local checks and synthetic readiness documentation |
+| Next concrete step | Confirm H1.1 reference amounts, guides and partner fixtures |
+| Next item in phase | H1.3 partner acceptance pending. H2.1 local runbook next. |
+| Next queued package | H1.3 partner acceptance pending. H2.1 local runbook next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated G1.2 evidence below. |
+| Verification | See the dated H1.2 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -166,3 +166,7 @@ Codex added review request, filter and role contracts and preflight in packages/
 ### December 16, 2026 — G1.2 funding preflight — awaiting_review
 
 Codex added read-only funding checks in packages/domain on feat/g1-funding-preflight from dad617f per §12. Fourteen domain tests passed. Tested separation of duties, employer scope, full funding, mixed batches, duplicate claims and shortfalls. No approval, account mutation or transfer. G1.1 and G2 rules remain with finance, followed by G3 bank operations. Continue H1.2.
+
+### December 16, 2026 — H1.2 local recovery — awaiting_review
+
+Codex added a real subprocess exit during job completion and the local evidence matrix on feat/h1-local-recovery from 994a3de per §14. npm run check passed 41 tests. Five PostgreSQL tests passed including process exit and one-file send recovery. npm run local:smoke and full Compose rebuild passed. Chromium verified landing page, Demo navigation and both 837/835 summaries at 1280px and 390px without mutating preview history. See LOCAL_EVIDENCE.md. Continue H2.1 runbook.

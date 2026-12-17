@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -70,7 +71,47 @@ test('queue races, lease fencing, transactional control numbers, rollback and de
   assert.equal(await store.take(randomUUID()), undefined);
   const id = await store.enqueue(keys[2]!);
   const worker = randomUUID();
-  const attempt = await store.take(worker);
+  // Exit a separate process inside the completion transaction. PostgreSQL must
+  // discard its control increment and leave the committed lease recoverable.
+  const child = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import {createJobStore,nextControl} from '@rez-claims/db';
+    const store=createJobStore(process.env.DATABASE_URL,JSON.parse(process.env.TEST_POLICY));
+    const job=await store.take(process.env.TEST_WORKER);
+    if(job?.id!==process.env.TEST_JOB) process.exit(1);
+    await store.complete(job,async tx=>{
+      await nextControl(tx,process.env.TEST_SCOPE,3n);
+      process.exit(73);
+    });
+  `,
+    ],
+    {
+      timeout: 15000,
+      env: {
+        ...process.env,
+        TEST_JOB: id,
+        TEST_POLICY: JSON.stringify(policy),
+        TEST_WORKER: worker,
+        TEST_SCOPE: scope,
+      },
+    },
+  );
+  assert.equal(child.status, 73);
+  const attempt = (
+    await client.query('SELECT id,lease FROM claim_jobs WHERE id=$1 AND status=$2 FOR UPDATE', [
+      id,
+      'RUNNING',
+    ])
+  ).rows[0];
+  assert.equal(
+    (await client.query('SELECT last_value FROM control_number_sequences WHERE scope=$1', [scope]))
+      .rows[0].last_value,
+    '2',
+  );
   assert.equal(attempt?.id, id);
   await assert.rejects(
     store.complete(attempt!, (tx) => nextControl(tx, scope, 2n)),

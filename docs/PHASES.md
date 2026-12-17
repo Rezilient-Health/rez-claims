@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.2 funding preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.2 local recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -331,19 +331,19 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase H — Production acceptance
 
-Status: `not_started` · Estimate: 20 person-days · Gate: Gate H: WakeMed sign-off, pilot complete, runbook tested and Sam go-live decision.
+Status: `in_progress` · Estimate: 20 person-days · Gate: Gate H: WakeMed sign-off, pilot complete, runbook tested and Sam go-live decision.
 
 ### H1 — End-to-end WakeMed test support, QA hardening
 
-Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 10 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: B–G evidence; partner test readiness. Source: §§14, 18.
 
 - [ ] **H1.1** — Run all 14 documented partner scenarios using synthetic data and independent expected prices.
-- [ ] **H1.2** — Exercise replay, mid-job crash, duplicate delivery, dead letters and recovery.
+- [x] **H1.2** — Exercise replay, mid-job crash, duplicate delivery, dead letters and recovery.
 - [ ] **H1.3** — Record professional/facility remittance acceptance and close release-blocking defects.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Local verification and 14-case inventory](LOCAL_EVIDENCE.md). Partner sign-off pending.
 
 ### H2 — Runbook, monitoring, pilot
 
