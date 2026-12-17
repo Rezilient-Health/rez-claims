@@ -194,6 +194,24 @@ await sandbox(async (source) => {
         assert.equal(reserved.events.filter((e) => e.action === 'RESERVE').length, 1);
         await restored.command(command);
         await assert.rejects(restored.command({ ...command, bankReference: randomUUID() }));
+        // A file can disappear after a successful startup but before the first 835.
+        const input = join(
+          target.root,
+          'rehearsal',
+          'archive',
+          before.claims.find((c) => c.id === command.id).submission.source.sha256 + '.bin',
+        );
+        const held = join(target.root, 'held-input');
+        await rename(input, held);
+        await worker.tick();
+        await worker.tick();
+        assert.equal((await current()).claims.find((c) => c.id === command.id).remit, 'READY');
+        assert.equal((await restored.unsent()).filter((d) => d.id === pending.id).length, 1);
+        await assert.rejects(
+          readFile(join(target.root, 'rehearsal', 'outbound', pending.id + '.json')),
+          { code: 'ENOENT' },
+        );
+        await rename(held, input);
         await worker.tick();
         await worker.tick();
         const claim = (await current()).claims.find((c) => c.id === command.id);

@@ -1,5 +1,5 @@
 import { stage } from './contention.mjs';
-import { stat } from 'node:fs/promises';
+import { stat, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -71,7 +71,24 @@ await sandbox(async ({ url, root, db }) => {
         )
       ).rows[0].n;
     assert.equal(await audits('PUBLICATION_FAILED'), original.length);
+    // Lose a single linked input after startup. Unrelated documents must drain.
+    const { rows: affected } = await db.query(`SELECT d.id,f.sha256 FROM local_documents d
+      JOIN local_claims c ON c.id=d.claim_id JOIN inbound_files f ON f.receipt_id=c.receipt_id
+      WHERE d.sent_at IS NULL AND c.scenario='professional'`);
+    assert.equal(affected.length, 2);
+    const archive = join(root, 'rehearsal', 'archive', affected[0].sha256 + '.bin');
+    const saved = join(root, 'held-input');
+    await rename(archive, saved);
+    attempts.length = 0;
     blocked = false;
+    for (let i = 0; i < original.length; i++) await worker.tick();
+    assert.deepEqual(
+      (await store.unsent()).map((d) => d.id).sort(),
+      affected.map((d) => d.id).sort(),
+    );
+    for (const d of affected) assert.ok(!attempts.includes(d.id + '.json'));
+    assert.equal(await audits('PUBLICATION_FAILED'), original.length);
+    await rename(saved, archive);
     for (let i = 0; i < Math.ceil(original.length / 8); i++) await worker.tick();
     await worker.tick();
     assert.equal((await store.unsent()).length, 0);

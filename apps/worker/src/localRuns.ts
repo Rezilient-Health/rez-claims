@@ -77,11 +77,14 @@ export async function localRuns(
   const archive = await LocalFolderExchangeAdapter.create(directory);
   // Verify before scheduling, intake, or resuming any pending publication.
   const receipts = createReceiptStore(url);
+  type Evidence = { sha256: string; size: bigint };
+  async function verifyArchive(evidence: Evidence | null | undefined) {
+    if (!evidence) throw Error('LOCAL_ARCHIVE_MISMATCH');
+    const bytes = await archive.readVerifiedArchive(evidence.sha256);
+    if (!bytes || BigInt(bytes.length) !== evidence.size) throw Error('LOCAL_ARCHIVE_MISMATCH');
+  }
   try {
-    for await (const { sha256, size } of receipts.localArchiveEvidence()) {
-      const bytes = await archive.readVerifiedArchive(sha256);
-      if (!bytes || BigInt(bytes.length) !== size) throw Error('LOCAL_ARCHIVE_MISMATCH');
-    }
+    for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
   } catch (error) {
     await receipts.close();
     if (
@@ -167,9 +170,15 @@ export async function localRuns(
           );
         }
       }
-      for (const d of await claims.localDeliveryPage()) {
+      const page = await claims.localDeliveryPage();
+      const evidenceByClaim = new Map<string, Evidence | null>();
+      const ids = [...new Set(page.map((d) => d.claim_id))];
+      for await (const row of receipts.localArchiveEvidence(ids))
+        evidenceByClaim.set(row.id, row.evidence);
+      for (const d of page) {
         try {
           await claims.verifyOutbound(d);
+          await verifyArchive(evidenceByClaim.get(d.claim_id));
           const bytes = Buffer.from(JSON.stringify(d.payload));
           const result = await files.publishOutbound(d.id + '.json', bytes, d.kind);
           if (result.sha256 !== digest(bytes) || result.size !== bytes.length)

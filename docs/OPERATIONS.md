@@ -105,3 +105,7 @@ Outside this drill, preserve the approval, trace, bank records and original byte
 Each local worker poll reads up to 100 new documents and eight retries from one database snapshot. New files go first. Repeated failures move to the back of the retry queue, including across restarts. The first failure timestamp and its audit event remain stable until delivery succeeds. These page sizes are local tuning choices. S3 demo failures still require an explicit retry.
 
 Run `node --throw-deprecation scripts/delivery-backlog.mjs` with the built workspace and local PostgreSQL. A simulated outage checks rotation and fresh work during recovery. A separate disposable run checks that a database snapshot behind the filesystem catches up across multiple pages without replacing existing files.
+
+### Archive failures after startup
+
+Immediately before each local acknowledgment or 835 publication, the worker verifies the original archived input again. If the linked file is missing, altered or inconsistent with the receipt, the response stays pending. Other claims can continue. **Pickup failed** can indicate an archive problem as well as an unavailable delivery destination. Check the receipt and backup before investigating the destination. The worker retries the existing document ID after recovery. Do not manually resend a second copy.

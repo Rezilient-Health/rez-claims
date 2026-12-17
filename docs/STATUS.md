@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.13 check backup archive hashes before restarting local processing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.14 recheck original local 837 evidence before outbound publication · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.12 verify reference integrity after synthetic backup restoration |
-| Current item | H2.13 check backup archive hashes before restarting local processing |
+| Previous item | H2.13 check backup archive hashes before restarting local processing |
+| Current item | H2.14 recheck original local 837 evidence before outbound publication |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/local-archive-preflight / fd361d6 |
-| Scope / paths | ReceiptStore, worker startup, recovery drill and operations guide. Linked synthetic rehearsal archives only, no S3 reads. |
-| Next concrete step | Recheck each claim archive before transmitting local responses |
-| Next item in phase | H2.14 recheck original local 837 evidence before outbound publication |
-| Next queued package | H2.14 recheck original local 837 evidence before outbound publication |
+| Branch / base | feat/check-archive-before-publication / 1646993 |
+| Scope / paths | Local worker and receipt store, delivery backlog and recovery drills, operations guide. Only generated local archives. |
+| Next concrete step | Compare restored local outbound files to recorded publication hashes |
+| Next item in phase | H2.15 reconcile local outbound artifacts against the publication journal on restore |
+| Next queued package | H2.15 reconcile local outbound artifacts against the publication journal on restore |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.13 evidence below. |
+| Verification | See dated H2.14 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -591,3 +591,7 @@ Codex extended scripts/recovery.mjs and docs/OPERATIONS.md for RP-1755. npm run 
 ### December 17, 2026 — H2.13 check backup archive hashes before restarting local processing — awaiting_review
 
 Codex added startup checks for linked local rehearsal receipts, canonical sources, byte counts and archive hashes. RP-1755. npm run check passed 120 tests. npm run test:restore stopped before publication on missing, altered and size-mismatched archives for approved and rejected claims. Recovery verified 14 receipts, 11 jobs and one resumed 835. npm run test:exchange passed HTTP and SFTP. operations-drill and isolated-operations passed including independent Demo and desktop/mobile Operations. No S3 reads. API remains separate. Local evidence only, Jira note pending.
+
+### December 17, 2026 — H2.14 recheck original local 837 evidence before outbound publication — awaiting_review
+
+Codex added claim-scoped archive verification before every local publication. RP-1755. npm run check passed 120 tests. delivery-backlog held two responses without contacting transport, recovered all 52 once and verified 104 prior files across two pages. test:restore withheld a pending 835 after runtime archive loss then sent once. test:exchange verified HTTP and SFTP. operations-drill and isolated-operations passed including the independent Demo. No live activity. API remains separate. Jira note pending.

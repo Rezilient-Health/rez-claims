@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
 import { fixture } from './fixture.js';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from './generated/prisma/client.js';
+import { Prisma, PrismaClient } from './generated/prisma/client.js';
 
 type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveRef: string };
 
@@ -59,7 +59,11 @@ export function createReceiptStore(url: string) {
 
     // A quiescent restore can span many batches. Return only receipt evidence,
     // never a payload, source name or database-supplied filesystem path.
-    async *localArchiveEvidence() {
+    async *localArchiveEvidence(claimIds?: string[]) {
+      if (claimIds?.length === 0) return;
+      const scope = claimIds
+        ? Prisma.sql`AND c.id IN (${Prisma.join(claimIds.map((id) => Prisma.sql`${id}::uuid`))})`
+        : Prisma.empty;
       let after: string | null = null;
       for (;;) {
         const rows: { id: string; sha256: string; size: bigint; linked: boolean }[] =
@@ -71,11 +75,13 @@ export function createReceiptStore(url: string) {
                  c.canonical #>> '{source,sha256}' = f.sha256))) AS linked
           FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
           LEFT JOIN inbound_files f ON f.receipt_id=c.receipt_id
-          WHERE NOT b.s3_demo AND (${after}::uuid IS NULL OR c.id > ${after}::uuid)
+          WHERE NOT b.s3_demo ${scope} AND (${after}::uuid IS NULL OR c.id > ${after}::uuid)
           ORDER BY c.id LIMIT 100`;
         for (const row of rows) {
-          if (!row.linked) throw Error('LOCAL_ARCHIVE_MISMATCH');
-          yield { sha256: row.sha256, size: row.size };
+          yield {
+            id: row.id,
+            evidence: row.linked ? { sha256: row.sha256, size: row.size } : null,
+          };
           after = row.id;
         }
         if (rows.length < 100) return;
