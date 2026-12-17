@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./routing-preview": {
+      "types": "./dist/routingPreview.d.ts",
+      "import": "./dist/routingPreview.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

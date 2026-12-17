@@ -1,3 +1,4 @@
+import { RoutingPreview } from './RoutingPreview.js';
 import { WorkbookReview } from './WorkbookReview.js';
 import { Reports, Audit } from './Reporting.js';
 import { SettlementReview } from './SettlementReview.js';
@@ -956,6 +957,9 @@ export function Operations() {
               </>
             ))}
         </section>
+      )}
+      {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && (
+        <RoutingPreview key={batch.id} batch={batch} />
       )}
       {tab === 'Settings' && (
         <Profile key={data.version} data={data} save={send} disabled={!can('configure')} />

@@ -51,3 +51,18 @@ In Operations → Reference data, open **Proposed fee schedules** with reference
 Open a submission in Operations → Claims, then expand **Claims identity**. Intake links a decoded local fixture to one UUID in the same transaction as claim creation. The generated SYN-P fixture set assigns individual SYN-M tokens that remain stable across runs. A repeat, hold or duplicate does not create a new person. Existing matching synthetic rows are backfilled. A malformed envelope without a decoded person stays unlinked. A receipt alone never creates a person.
 
 The UUID identifies a provisional claims record only. Do not reuse the synthetic rule for family or subscriber IDs. Organization ownership, membership history and MPI crosswalks remain open in C2.5. There are no external lookups, organization defaults, identity editing permissions or changes to eligibility and payments.
+
+### Compare routing without changing the run
+
+Open [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), run the 14 baseline cases and scroll to **Routing comparison**. Expand a submission to compare its recorded schedule with the proposed contract, funding and per-line evidence. Change the scenario to **Missing individual ID** and select **Benefits holds**. Professional should show two family roster candidates and no verified individual. With **Overlapping contracts**, select **Pricing holds** to see a contract conflict. Switch back to **Mixed employers** to restore the comparison. No changes are submitted.
+
+| Input | Current source | Evidence still needed before activation |
+| --- | --- | --- |
+| Submission and dates | Local run claim status, decoded service lines and provisional claims ID | Confirm partner field mappings and resubmission rules |
+| Person and eligibility | Separate fictional issuer, family and individual identifiers mapped by scenario | Verify issuer, dependent identifier, renewal crosswalk and conflict handling |
+| Employer and plan | Synthetic dated enrollment | Confirm group boundaries and authoritative roster, including effective dates |
+| System and location | Fictional test profile | Confirm provider directory and service location mapping. Do not use transport partner as owner |
+| Pricing | Recorded review schedule ID compared with proposed test versions | Confirm contract scope, location precedence and signed effective versions |
+| Funding | Synthetic routing directory | Confirm group accounts and authorization before using a route for payment |
+
+The browser compares a baseline local run only. Rejected, queued, unlinked and undecoded rows are skipped. The proposed role is a suggestion. Only the existing review workflow can change assignments. A matched route does not imply a verified provider or a payable claim. No rate recalculation, MPI lookup, new membership, or account movement occurs.

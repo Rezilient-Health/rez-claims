@@ -93,6 +93,29 @@ try {
   await p.waitForURL(/run=[0-9a-f-]{36}/);
   const run = new URL(p.url()).searchParams.get('run');
   await p.getByText('14 of 14 passed', { exact: true }).waitFor({ timeout: 65000 });
+  const comparison = p.getByRole('region', { name: 'Routing comparison' });
+  await comparison.getByText('1 current · 3 proposed schedules').waitFor();
+  const snapshotRun = async () =>
+    (await p.request.get(root + '/api/local-runs?batch=' + run)).json();
+  const original = await snapshotRun();
+  const mode = comparison.getByLabel('Routing scenario');
+  await mode.selectOption('Missing individual ID');
+  await comparison.getByLabel('Proposed hold owner').selectOption('Benefits');
+  const family = comparison
+    .locator('details.routing-row')
+    .filter({ hasText: 'Professional' })
+    .first();
+  await family.locator('summary').click();
+  await family.getByText(/Roster matches 2 · Individual matches 0/).waitFor();
+  await mode.selectOption('Overlapping contracts');
+  await comparison.getByLabel('Proposed hold owner').selectOption('Pricing');
+  await family.getByText(/Confirm which contract/).waitFor();
+  await mode.selectOption('Mixed employers');
+  await family.getByText(/Funding SYN-FA/).waitFor();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await check();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  assert.deepEqual(await snapshotRun(), original);
   await p.getByRole('link', { name: 'professional', exact: true }).click();
   await button('View 837').click();
   await p.getByText('Service lines', { exact: true }).waitFor();
