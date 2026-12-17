@@ -109,31 +109,39 @@ export function SettlementReview({
                   <small> · Bank {r.bankReference.slice(0, 8)}</small>
                 </span>
                 <b>{r.status}</b>
+                {c?.acknowledgmentIssue && (
+                  <span>Settlement paused · Check intake acknowledgments</span>
+                )}
                 {!!c?.referenceIssues?.length && (
                   <span>Settlement paused · Verify reference data</span>
                 )}
-                {c && !c.referenceIssues?.length && r.status === 'Matched' && (
-                  <button
-                    className="run-button"
-                    disabled={disabled || traceBlocked(batch, c.id)}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          'Record ' + money(r.amountCents) + ' as settled on this synthetic claim?',
+                {c &&
+                  !c.acknowledgmentIssue &&
+                  !c.referenceIssues?.length &&
+                  r.status === 'Matched' && (
+                    <button
+                      className="run-button"
+                      disabled={disabled || traceBlocked(batch, c.id)}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            'Record ' +
+                              money(r.amountCents) +
+                              ' as settled on this synthetic claim?',
+                          )
                         )
-                      )
-                        send({
-                          action: 'settle',
-                          id: r.trace,
-                          version: c.version,
-                          bankReference: r.bankReference,
-                          confirmedCents: r.amountCents,
-                        });
-                    }}
-                  >
-                    Record settlement
-                  </button>
-                )}
+                          send({
+                            action: 'settle',
+                            id: r.trace,
+                            version: c.version,
+                            bankReference: r.bankReference,
+                            confirmedCents: r.amountCents,
+                          });
+                      }}
+                    >
+                      Record settlement
+                    </button>
+                  )}
               </div>
             );
           })}

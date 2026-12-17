@@ -57,6 +57,7 @@ type Step = Exclude<
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (
+    c.acknowledgmentIssue ||
     c.referenceIssues?.length ||
     c.escalated ||
     c.events.some((e) => e.action === 'PAYMENT_RETURNED')
@@ -81,11 +82,13 @@ function options(c: Row, funded: boolean): [Step, string][] {
   return steps;
 }
 const readable = (text: string) =>
-  text
-    .toLowerCase()
-    .replaceAll('_', ' ')
-    .replaceAll('-', ' ')
-    .replace(/^./, (s) => s.toUpperCase());
+  text === 'ACKNOWLEDGMENT_MISMATCH'
+    ? reasonLabel(text)
+    : text
+        .toLowerCase()
+        .replaceAll('_', ' ')
+        .replaceAll('-', ' ')
+        .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
 export function LocalRunPage() {
   const session = useQuery({
@@ -351,6 +354,9 @@ export function LocalRunPage() {
                   </select>
                 </label>
               </div>
+              {work.kind === 'ACKNOWLEDGMENT_MISMATCH' && (
+                <p>{notes.ACKNOWLEDGMENT_MISMATCH![2]}</p>
+              )}
               {work.kind === 'SCHEDULE_MISMATCH' && (
                 <p>Ask Pricing to verify the original schedule and rates before retrying.</p>
               )}
@@ -765,23 +771,29 @@ export function LocalRunPage() {
                     </Link>
                   )}
                   <div className="run-actions">
-                    {allowed(role, 'settle') && c.payment === 'INITIATED' && !mismatch && (
-                      <button
-                        className="link"
-                        disabled={traceBlocked(batch, c.id) || mutation.isPending || query.isError}
-                        onClick={() =>
-                          mutation.mutate({
-                            action: 'settle',
-                            id: c.id,
-                            version: c.version,
-                            bankReference: crypto.randomUUID(),
-                            confirmedCents: c.review!.total! - 1,
-                          })
-                        }
-                      >
-                        Simulate one cent short
-                      </button>
-                    )}
+                    {!c.acknowledgmentIssue &&
+                      !c.referenceIssues?.length &&
+                      allowed(role, 'settle') &&
+                      c.payment === 'INITIATED' &&
+                      !mismatch && (
+                        <button
+                          className="link"
+                          disabled={
+                            traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                          }
+                          onClick={() =>
+                            mutation.mutate({
+                              action: 'settle',
+                              id: c.id,
+                              version: c.version,
+                              bankReference: crypto.randomUUID(),
+                              confirmedCents: c.review!.total! - 1,
+                            })
+                          }
+                        >
+                          Simulate one cent short
+                        </button>
+                      )}
                     {c.documents.some((d) => d.requested) && (
                       <aside role="status">
                         {c.documents.some((d) => d.responseFailed)
@@ -789,7 +801,9 @@ export function LocalRunPage() {
                           : 'Waiting for the S3 demo worker to archive and verify the response.'}
                       </aside>
                     )}
-                    {allowed(role, 'acknowledge') &&
+                    {!c.acknowledgmentIssue &&
+                      !c.referenceIssues?.length &&
+                      allowed(role, 'acknowledge') &&
                       c.remit === 'SENT' &&
                       c.documents
                         .filter((d) => d.kind === '835' && d.sent && !d.requested)
@@ -900,6 +914,7 @@ export function LocalRunPage() {
                       c.claim === 'REVIEW' &&
                       !c.escalated &&
                       !c.reasons.length &&
+                      !c.acknowledgmentIssue &&
                       !c.referenceIssues?.length &&
                       allowed(role, 'propose_line') && (
                         <LineProposalForm
@@ -1093,6 +1108,11 @@ export function LocalRunPage() {
                     <p>Unable to decode the 837 envelope.</p>
                   )}
                   <h3>{batch.s3Demo ? 'S3 outbound · synthetic summaries' : 'Local outbound'}</h3>
+                  {c.acknowledgmentIssue && (
+                    <p>
+                      Response details paused until Operations verifies the intake acknowledgments.
+                    </p>
+                  )}
                   {c.documents.map((d) => (
                     <div key={d.id} className="row line">
                       <div>

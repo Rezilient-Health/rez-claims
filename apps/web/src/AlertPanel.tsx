@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings } from '@rez-claims/contracts';
 const recovery: Partial<Record<Alerts['rows'][number]['kind'], string>> = {
+  'Acknowledgment mismatch': 'Ask Operations to compare the 837 receipt and intake responses.',
   'Reference mismatch': 'Ask the import owner to verify the original version.',
   'Schedule mismatch': 'Ask Pricing to verify the original rates.',
   'Roster mismatch': 'Ask Benefits to verify the original eligibility roster.',

@@ -1,4 +1,4 @@
-import { verifyAcknowledgments } from './acknowledgmentEvidence.js';
+import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
   savedReference,
   localProposal,
@@ -76,8 +76,10 @@ async function referenceChecks(tx: Tx, batch?: string) {
     tx,
     versions.map((v) => v.version),
   );
+  const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  CROSS JOIN LATERAL (SELECT
+ c.id=ANY(${[...affected]}::uuid[]) AS bad_ack,
  CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
@@ -772,6 +774,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         documents,
         enrollment,
         issues,
+        ackIssues,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -860,7 +863,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx,
             result[1].map((b) => b.reference_version),
           );
-          return [...result, issues] as const;
+          return [...result, issues, await acknowledgmentIssues(tx)] as const;
         },
         { isolationLevel: 'RepeatableRead' },
       );
@@ -938,6 +941,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               payment: c.payment_state,
               remit: c.remit_state,
               ...issues(b.reference_version, c.review),
+              ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
@@ -1417,14 +1421,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='BANK_MISMATCH') AS mismatch,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='PAYMENT_RETURNED') AS returned_at,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
- FROM local_claims c JOIN local_events e ON e.claim_id=c.id AND e.revision=0
+ FROM local_claims c LEFT JOIN local_events e ON e.claim_id=c.id AND e.revision=0
  JOIN local_batches b ON b.id=c.batch_id
  ${checks}
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
@@ -1444,6 +1448,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
  WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
  ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
  ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
  ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
  ('Roster mismatch',CASE WHEN bad_roster THEN received END),
@@ -1452,7 +1457,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ('Reconciliation overdue',CASE WHEN NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), issues AS (
  SELECT * FROM all_issues WHERE ${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid
@@ -1473,8 +1478,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  WITH blocked AS MATERIALIZED (${blockedReservations}), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
  UNION ALL
- SELECT c.batch_id,c.id,c.scenario,first_event.at,
+ SELECT c.batch_id,c.id,c.scenario,COALESCE(first_event.at,b.created_at),
  array_remove(ARRAY[
+ CASE WHEN issue.bad_ack THEN 'ACKNOWLEDGMENT_MISMATCH' END,
  issue.problem,
  CASE WHEN issue.bad_schedule THEN 'SCHEDULE_MISMATCH' END,
  CASE WHEN issue.bad_roster THEN 'ROSTER_MISMATCH' END,
@@ -1489,12 +1495,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
  CASE WHEN c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
- WHEN issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ WHEN NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
- JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
+ LEFT JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
  ${checks}
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  ), filtered AS (
@@ -1549,6 +1555,10 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx,
             runs.map((r) => r.reference_version),
           );
+          const ackIssues = await acknowledgmentIssues(
+            tx,
+            runs.map((r) => r.id),
+          );
           const result = [];
           for (const run of runs) {
             const rows = claims
@@ -1556,6 +1566,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               .map((c) => ({
                 ...c,
                 ...issues(run.reference_version, c.review),
+                acknowledgmentIssue: ackIssues.has(c.id),
                 updates: updates.filter((u) => u.claim_id === c.id),
                 events: events.filter((e) => e.claim_id === c.id),
                 documents: documents.filter((d) => d.claim_id === c.id),
@@ -1650,6 +1661,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             claim: c.claim_state,
             payment: c.payment_state,
             remit: c.remit_state,
+            ...(c.acknowledgmentIssue ? { acknowledgmentIssue: true } : {}),
             ...(c.referenceIssues ? { referenceIssues: c.referenceIssues } : {}),
             reasons: c.reasons,
             review: c.review,
@@ -1660,8 +1672,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             })),
             documents: c.documents.map((d) => ({
               ...d,
-              acknowledgment: d.kind === '835' ? null : d.payload,
-              summary: d.kind === '835' ? d.payload : null,
+              acknowledgment: c.acknowledgmentIssue || d.kind === '835' ? null : d.payload,
+              summary: !c.acknowledgmentIssue && d.kind === '835' ? d.payload : null,
               sent: !!d.sent_at,
               sentAt: d.sent_at?.toISOString() ?? null,
               requested: d.requested_response,

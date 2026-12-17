@@ -281,7 +281,26 @@ await sandbox((lab) =>
       await page.getByText(/Ask Operations to compare the 999 and 277CA/).waitFor();
       assert.ok(await page.locator('.command-alert').evaluate((e) => e === document.activeElement));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const ackWarning = page.getByRole('heading', { name: 'Check acknowledgments', exact: true });
+      await ackWarning.waitFor();
+      assert.equal(await approve.count(), 0);
+      await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      await page.getByRole('button', { name: /Open worklist/ }).click();
+      await page.getByLabel('Needs attention').selectOption('ACKNOWLEDGMENT_MISMATCH');
+      await page
+        .locator('.worklist .work-item')
+        .filter({ hasText: 'Check acknowledgments' })
+        .click();
+      await ackWarning.waitFor();
+      await page.goto(
+        'http://127.0.0.1:4311/?search=' + candidate.id + '&reason=ACKNOWLEDGMENT_MISMATCH',
+      );
+      await page.getByRole('button', { name: /Check acknowledgments/ }).click();
+      await dialog.getByText(/Ask Operations to compare the 837 receipt/).waitFor();
+      await dialog.getByRole('link', { name: /Open claim history/ }).click();
+      await ackWarning.waitFor();
       await changeAck(originalAck.sha256);
+      await approve.waitFor();
       const setRate = (amount) =>
         lab.db.query(
           "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1'",
@@ -297,6 +316,19 @@ await sandbox((lab) =>
       assert.ok(await reserve.isDisabled());
       assert.equal((await store.alerts({ batch })).rows[0].kind, 'Schedule mismatch');
       await setRate(2500);
+      const groupAck = (
+        await lab.db.query(
+          "SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind='277CA'",
+          [sample('facility').id],
+        )
+      ).rows[0];
+      const groupHash = (value) =>
+        lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [value, groupAck.id]);
+      await groupHash('1'.repeat(64));
+      await page.reload();
+      await page.getByText(/Reservation paused. Check intake acknowledgments/).waitFor();
+      assert.ok(await reserve.isDisabled());
+      await groupHash(groupAck.sha256);
       assert.equal((await store.alerts({ batch })).total, 0);
       await page.reload();
       await reserve.waitFor();

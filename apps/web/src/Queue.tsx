@@ -10,7 +10,7 @@ const icons = ['Pending', 'In review', 'Escalated', 'Reviewed'] as const;
 const group = (r: CaseRow): number =>
   r.escalated
     ? 2
-    : r.referenceIssues?.length
+    : r.acknowledgmentIssue || r.referenceIssues?.length
       ? 1
       : r.claim === 'REVIEW'
         ? 0
@@ -271,7 +271,8 @@ export function Queue({ activity }: { activity: boolean }) {
                       ? 'Returned'
                       : r.escalated
                         ? 'Escalated'
-                        : r.referenceIssues?.length && r.claim === 'REVIEW'
+                        : (r.acknowledgmentIssue || r.referenceIssues?.length) &&
+                            r.claim === 'REVIEW'
                           ? 'Review paused'
                           : human(r.payment === 'NONE' ? r.claim : r.payment)}
                   </td>

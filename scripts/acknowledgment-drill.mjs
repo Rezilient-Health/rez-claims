@@ -24,6 +24,22 @@ await sandbox((lab) =>
       "DELETE FROM audit_events WHERE entity='local_document' AND action='LOCAL_PUBLICATION'",
     );
     await lab.db.query('UPDATE local_documents SET sha256=NULL,sent_at=NULL');
+    const mismatches = () => store.worklist({ kind: 'ACKNOWLEDGMENT_MISMATCH' });
+    assert.equal((await mismatches()).total, 0);
+    const verifyMismatch = async (claim) => {
+      const result = await mismatches();
+      assert.equal(result.total, 1);
+      assert.equal(result.items[0].claim, claim);
+      assert.ok(
+        !result.items[0].flags.some((f) =>
+          ['RESERVE', 'INITIATE', 'CONFIRM_SETTLEMENT', 'RECONCILE'].includes(f),
+        ),
+      );
+      assert.ok((await store.overview()).rows.find((r) => r.id === claim).acknowledgmentIssue);
+      const alert = (await store.alerts({})).rows.find((a) => a.kind === 'Acknowledgment mismatch');
+      assert.equal(alert?.claim, claim);
+      assert.doesNotMatch(JSON.stringify(result), /sha256|payload|receipt_id|canonical/);
+    };
     const update = async (id, payload) =>
       (
         await lab.db.query('UPDATE local_documents SET payload=$2 WHERE id=$1 RETURNING *', [
@@ -61,7 +77,14 @@ await sandbox((lab) =>
     const held = await store.unsent();
     assert.equal(held.length, 2);
     assert.ok(held.every((d) => d.claim_id === rejected.claim_id && d.failed_at));
+    await verifyMismatch(rejected.claim_id);
+    assert.ok(
+      (await store.overview()).rows
+        .find((r) => r.id === rejected.claim_id)
+        .reasons.includes('EXACT_DUPLICATE'),
+    );
     await update(rejected.id, rejected.payload);
+    assert.equal((await mismatches()).total, 0);
     await worker.tick();
     await worker.tick();
     assert.equal((await store.unsent()).length, 0);
@@ -86,7 +109,11 @@ await sandbox((lab) =>
         action,
         ...(action === 'settle' ? { confirmedCents: 12500, bankReference: randomUUID() } : {}),
       };
-      const reject = () => assert.rejects(store.command(request), /INVALID_ACKNOWLEDGMENT/);
+      const reject = async () => {
+        await assert.rejects(store.command(request), /INVALID_ACKNOWLEDGMENT/);
+        await verifyMismatch(ack.claim_id);
+        assert.equal((await current()).acknowledgmentIssue, true);
+      };
       if (action === 'approve') {
         // A missing member of the pair once passed the all-sent test.
         await lab.db.query("UPDATE local_documents SET kind='835' WHERE id=$1", [ack.id]);
@@ -115,6 +142,7 @@ await sandbox((lab) =>
       await update(ack.id, { ...ack.payload, receipt: randomUUID() });
       await reject();
       await update(ack.id, ack.payload);
+      assert.equal((await mismatches()).total, 0);
       assert.deepEqual(await current(), before);
       await store.command(request);
     }

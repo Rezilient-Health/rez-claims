@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { parseCanonicalClaim } from '@rez-claims/contracts';
-import type { Prisma } from './generated/prisma/client.js';
+import { Prisma } from './generated/prisma/client.js';
 
 type Response = { id: string; kind: string; payload: unknown };
 
@@ -39,12 +39,43 @@ export async function verifyAcknowledgments(
     },
   });
   if (!row) throw Error('INVALID_ACKNOWLEDGMENT');
+  const source = row.canonical ? parseCanonicalClaim(row.canonical).source : null;
+  if (!matchesIntake(row, source, pending)) throw Error('INVALID_ACKNOWLEDGMENT');
+  if (pending) return;
+  // Decisions require evidence for both acknowledgments, including a unique
+  // publication by the worker. An unsent or incomplete set cannot qualify.
+  const audits = await tx.audit_events.findMany({
+    where: {
+      entity: 'local_document',
+      entity_id: { in: row.documents.map((d) => d.id) },
+      action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
+    },
+    select: { entity_id: true, actor: true, action: true },
+  });
+  if (!matchesPublication(row.documents, audits, !!exchangeId, false))
+    throw Error('INVALID_ACKNOWLEDGMENT');
+}
+
+type Document = Response & {
+  sent_at: Date | string | null;
+  failed_at: Date | string | null;
+  sha256: string | null;
+};
+type Audit = { entity_id: string; actor: string; action: string };
+type Intake = {
+  job_id: string | null;
+  claim_state: string;
+  receipt_id: string;
+  reasons: string[];
+  events: { actor: string; action: string }[];
+  documents: Document[];
+};
+function matchesIntake(row: Intake, source: { receiptId: string } | null, pending?: Response) {
   const accepted = row.job_id !== null;
   const errors = accepted ? [] : row.reasons;
   const envelope = errors.includes('INVALID_ISA') || errors.includes('REUSED_CONTROL');
   const expected = envelope ? ['TA1'] : ['999', '277CA'];
   const initial = row.events[0];
-  const source = row.canonical ? parseCanonicalClaim(row.canonical).source : null;
   if (
     initial?.actor !== 'worker' ||
     initial.action !== (accepted ? 'ACCEPTED_AND_QUEUED' : 'INTAKE_REJECTED') ||
@@ -62,7 +93,7 @@ export async function verifyAcknowledgments(
           isDeepStrictEqual(d.payload, pending.payload),
       ))
   )
-    throw Error('INVALID_ACKNOWLEDGMENT');
+    return false;
   for (const kind of expected) {
     const doc = row.documents.find((d) => d.kind === kind);
     if (
@@ -75,30 +106,70 @@ export async function verifyAcknowledgments(
         errors: kind === '999' ? [] : errors,
       })
     )
-      throw Error('INVALID_ACKNOWLEDGMENT');
+      return false;
   }
 
-  if (pending) return;
-  // Decisions require evidence for both acknowledgments, including a unique
-  // publication by the worker. An unsent or incomplete set cannot qualify.
-  const audits = await tx.audit_events.findMany({
-    where: {
-      entity: 'local_document',
-      entity_id: { in: row.documents.map((d) => d.id) },
-      action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
-    },
-    select: { entity_id: true, actor: true, action: true },
+  return true;
+}
+function matchesPublication(
+  documents: Document[],
+  audits: Audit[],
+  s3: boolean,
+  allowPending: boolean,
+) {
+  const action = s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION';
+  return documents.every((d) => {
+    const records = audits.filter((a) => a.entity_id === d.id);
+    if (!d.sent_at) return allowPending && !records.length && d.sha256 === null;
+    return (
+      !d.failed_at &&
+      d.sha256 === createHash('sha256').update(JSON.stringify(d.payload)).digest('hex') &&
+      records.length === 1 &&
+      records[0]?.actor === 'worker' &&
+      records[0].action === action
+    );
   });
-  const action = exchangeId ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION';
-  if (
-    audits.length !== row.documents.length ||
-    row.documents.some(
-      (d) =>
-        !d.sent_at ||
-        d.failed_at ||
-        d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex') ||
-        !audits.some((a) => a.entity_id === d.id && a.actor === 'worker' && a.action === action),
-    )
-  )
-    throw Error('INVALID_ACKNOWLEDGMENT');
+}
+
+// Scan only the intake acknowledgment fields. Keep the 837, 835 and audit details
+// out of the queue response. An ordinary pending delivery is not a discrepancy.
+export async function acknowledgmentIssues(tx: Prisma.TransactionClient, batches?: string[]) {
+  const issues = new Set<string>();
+  if (batches?.length === 0) return issues;
+  const scope = batches
+    ? Prisma.sql`AND c.batch_id IN (${Prisma.join(batches.map((id) => Prisma.sql`${id}::uuid`))})`
+    : Prisma.empty;
+  type Snapshot = Intake & {
+    id: string;
+    s3_demo: boolean;
+    source: { receiptId: string } | null;
+    audits: Audit[];
+  };
+  let after: string | null = null;
+  for (;;) {
+    const rows: Snapshot[] = await tx.$queryRaw`
+      SELECT c.id,c.claim_state,c.job_id,c.receipt_id,c.reasons,b.s3_demo,
+      CASE WHEN c.canonical IS NOT NULL THEN jsonb_build_object('receiptId',c.canonical #>> '{source,receiptId}') END source,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('actor',e.actor,'action',e.action))
+        FROM local_events e WHERE e.claim_id=c.id AND e.revision=0),'[]') events,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'kind',d.kind,'sent_at',d.sent_at,
+        'failed_at',d.failed_at,'sha256',d.sha256,'payload',
+        CASE WHEN jsonb_typeof(d.payload)='object' THEN CASE WHEN d.payload - ARRAY['kind','synthetic','receipt','accepted','errors']='{}'::jsonb THEN d.payload END END))
+        FROM local_documents d WHERE d.claim_id=c.id AND d.kind<>'835'),'[]') documents,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('entity_id',a.entity_id,'actor',a.actor,'action',a.action))
+        FROM local_documents d JOIN audit_events a ON a.entity='local_document' AND a.entity_id=d.id
+        WHERE d.claim_id=c.id AND d.kind<>'835' AND a.action IN ('LOCAL_PUBLICATION','S3_DEMO_PICKUP')),'[]') audits
+      FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
+      WHERE (${after}::uuid IS NULL OR c.id>${after}::uuid) ${scope}
+      ORDER BY c.id LIMIT 250`;
+    for (const row of rows) {
+      if (
+        !matchesIntake(row, row.source) ||
+        !matchesPublication(row.documents, row.audits, row.s3_demo, true)
+      )
+        issues.add(row.id);
+      after = row.id;
+    }
+    if (rows.length < 250) return issues;
+  }
 }

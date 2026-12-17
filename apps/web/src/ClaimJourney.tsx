@@ -15,11 +15,13 @@ export function journey(c: Claim, b: Batch) {
   const eligibilityIssue =
     issues.includes('ROSTER_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
-  const finished = !issues.length && !blocked && c.payment === 'RECONCILED' && !returned;
+  const finished =
+    !c.acknowledgmentIssue && !issues.length && !blocked && c.payment === 'RECONCILED' && !returned;
   const reserved = settled || ['INITIATED', 'RESERVED'].includes(c.payment);
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
   const paused =
+    c.acknowledgmentIssue ||
     issues.length > 0 ||
     blocked ||
     c.escalated ||
@@ -33,7 +35,7 @@ export function journey(c: Claim, b: Batch) {
   const settle = ['Settle funds', settled] as const;
   const steps: (readonly [string, boolean])[] = [
     ['Receive 837', true],
-    ['Validate file', !badFile],
+    ['Validate file', !badFile && !c.acknowledgmentIssue],
     ['Accept claim', !rejected],
     ['Verify eligibility', !eligibilityIssue && !!c.review?.eligible],
     ['Price services', !rateIssue && c.review?.total != null],
@@ -49,6 +51,10 @@ export function journey(c: Claim, b: Batch) {
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {
+    if (c.acknowledgmentIssue) {
+      const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;
+      return [title, [step, ...issues.map((reason) => notes[reason]?.[2])].join(' ')];
+    }
     if (issues.length)
       return [
         issues.length > 1 ? 'Reference data needs verification' : label(issues[0]!),

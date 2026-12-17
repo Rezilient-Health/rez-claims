@@ -225,3 +225,11 @@ The displayed amounts are historical. The warning is calculated on read and leav
 Use **Run tools → Open worklist** to find other affected claims. After verified recovery, refresh and check that the warning has cleared before retrying. A new import applies to new runs. It cannot replace the evidence on an existing claim. Recovery never approves a claim or releases funds automatically.
 
 **Operational alerts** checks the same evidence as the worklist. Select **All runs** to find shared failures or **Selected run** to investigate one batch. Roster, schedule and saved reference mismatches appear without waiting for an age threshold. Each row links to the affected claim. The timestamp is the receipt time because the exact time the evidence changed may be unknown. A claim with separate schedule and roster issues contributes two alerts. When the original import cannot be verified, investigate that single alert first. Refresh after recovery and confirm the affected claims are clear before resuming work.
+
+## Intake acknowledgment discrepancies
+
+In **Review queue**, select **Check acknowledgments** to see why Operations needs to investigate. Follow **Open claim history** for the original 837 receipt and intake decision. A TA1 covers an interchange rejection. Otherwise check the 999 for syntax and the 277CA for the claim outcome. A claim can pass syntax checks and still be rejected as a duplicate.
+
+Use **Run tools → Open worklist → Needs attention → Check acknowledgments** to see affected claims across runs. Operational alerts also show a mismatch immediately. Ordinary pending deliveries do not trigger this warning. A missing member of the response set, inconsistent outcome, altered digest or conflicting publication history does. The recorded hold, escalation and payment history stay intact.
+
+Approval, settlement, 835 actions and reservations involving an affected claim pause while the evidence is inconsistent. Review team remains available for notes and escalation. Compare against verified originals and the publication journal with Operations before retrying. Refresh after recovery. Clearing the warning never releases funds.

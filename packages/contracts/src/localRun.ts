@@ -240,6 +240,7 @@ export const LocalRuns = z.array(
         payment: z.string(),
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
+        acknowledgmentIssue: z.boolean().optional(),
         reasons: z.array(z.string()),
         review: LocalReview.nullable(),
         documents: z.array(
@@ -295,6 +296,7 @@ export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
   ...ReferenceIssue.options,
+  'ACKNOWLEDGMENT_MISMATCH',
   'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',

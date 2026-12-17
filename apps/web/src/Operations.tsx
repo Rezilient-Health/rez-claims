@@ -228,6 +228,7 @@ export function Operations() {
     batch?.claims.filter(
       (x) => x.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(x.payment),
     ) ?? [];
+  const invalidAcknowledgment = group.some((x) => x.acknowledgmentIssue);
   const invalidReference = group.some((x) => x.referenceIssues?.length);
   const invalidResult = group.some(
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
@@ -495,7 +496,14 @@ export function Operations() {
                             {d.id} · {d.sentAt && stamp(d.sentAt)}
                           </p>
                           <p>{d.sha256}</p>
-                          <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
+                          {c.acknowledgmentIssue ? (
+                            <p>
+                              Response details paused until Operations verifies the intake
+                              acknowledgments.
+                            </p>
+                          ) : (
+                            <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
+                          )}
                           {batch.s3Demo && d.failedAt && (
                             <button
                               className="run-button"
@@ -737,6 +745,7 @@ export function Operations() {
                     disabled={
                       !can('group') ||
                       !group.length ||
+                      invalidAcknowledgment ||
                       invalidReference ||
                       invalidResult ||
                       batch.s3Demo ||
@@ -772,6 +781,11 @@ export function Operations() {
                       ? 'Funding needed. Request funds through the bank controls.'
                       : 'Only approved unpaid claims qualify. Insufficient funds block the entire batch.'}
                 </p>
+                {invalidAcknowledgment && (
+                  <p role="alert">
+                    Reservation paused. Check intake acknowledgments for the affected claims.
+                  </p>
+                )}
                 {invalidReference && (
                   <p role="alert">
                     Reservation paused. Verify the schedule and eligibility records for the affected
@@ -795,6 +809,7 @@ export function Operations() {
                           {x.scenario} · {money(x.review?.total ?? 0)}
                         </Link>
                         <span>
+                          {x.acknowledgmentIssue && <strong>Check acknowledgments · </strong>}
                           {traceBlocked(batch, x.id)
                             ? 'Check batch evidence'
                             : reservationEvidence(x.payment, x.review?.total ?? null, x.events)
