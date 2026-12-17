@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D5.6 durable synthetic review result outbox and replay checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.4 synthetic manual remittance review packet for professional and facility claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.7 verify local readiness and document remaining acceptance dependencies |
-| Current item | D5.6 durable synthetic review result outbox and replay checks |
+| Previous item | D5.6 durable synthetic review result outbox and replay checks |
+| Current item | F3.4 synthetic manual remittance review packet for professional and facility claims |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/review-result-outbox / f72de5e |
-| Scope / paths | Existing local_events outbox, domain, contracts, Payments UI, recovery and tests. No new schema or automatic release. |
-| Next concrete step | Build an isolated two-claim remittance evidence packet and check independent synthetic expected totals |
-| Next item in phase | F3.4 synthetic manual remittance review packet for professional and facility claims |
-| Next queued package | F3.4 synthetic manual remittance review packet for professional and facility claims |
+| Branch / base | feat/remittance-packet / 8e55a0f |
+| Scope / paths | Domain checks, local reconciliation, disposable synthetic test packet, scripts and docs. No external delivery or licensed data. |
+| Next concrete step | Add safe failure stages to distinguish intake faults and verify clean retries |
+| Next item in phase | H2.8 safe archive and worker failure diagnostics and recovery |
+| Next queued package | H2.8 safe archive and worker failure diagnostics and recovery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D5.6 evidence below. |
+| Verification | See dated F3.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -451,3 +451,7 @@ Codex reviewed the 24 packages and mapped implementation evidence and remaining 
 ### December 17, 2026 — D5.6 durable synthetic review result outbox and replay checks — awaiting_review
 
 Codex corrected the H2.7 assessment after inspecting migration 20261216001100_local_result. The existing unique APPROVE event is the outbox. Payments now displays its state and backend validation blocks mismatched approvals or reservations through payout. No migration or autonomous consumption. npm run check passed 95 tests. Operations drill proved one-cent corruption rolls back a batch and prevents initiation. Restore consumed a pending facility approval once after recovery. Exchange passed both transports. Operations and browser scripts passed including the independent Demo, shortfall, settlement correction and CSV. One 3-run load attempt stopped with ARCHIVE_FAILED. Fresh rerun passed 42 claims and 48 contention attempts. One browser run stopped with WORKER_FAILED after four receipts. Retry restored all 14 with the same first four IDs and the full browser rerun passed. Underlying causes remain unconfirmed. Track safe diagnostics in H2.8. Finance and human release gates remain open.
+
+### December 17, 2026 — F3.4 synthetic manual remittance review packet for professional and facility claims — awaiting_review
+
+Codex added npm run test:remittance and [review instructions](REMITTANCE_REVIEW.md) covering 837P and 837I under both triggers. Each run balanced 90000 billed, 37500 adjusted and 52500 paid cents. Tampering blocked before publication and reconciliation. Local synthetic JSON only. npm run check passed 95 tests, HTTP/SFTP, restore and Operations desktop/mobile with full independent Demo passed. Concurrent mock exchange hit a 5-second transaction expiry and a separate pinned browser run stopped after two receipts. Matched local claim transactions to the 15-second group limit, recovered all 14 preserving those receipts, then both mock exchange cases and npm run test:browser passed sequentially. Intake root cause unconfirmed. Actual X12 and partner acceptance remain gated.

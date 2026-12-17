@@ -1,6 +1,6 @@
 # rez-claims
 
-**D5.6 durable synthetic review result outbox and replay checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F3.4 synthetic manual remittance review packet for professional and facility claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,9 +10,9 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.7 verify local readiness and document remaining acceptance dependencies | D5.6 durable synthetic review result outbox and replay checks · awaiting_review | Build an isolated two-claim remittance evidence packet and check independent synthetic expected totals | F3.4 synthetic manual remittance review packet for professional and facility claims |
+| D5.6 durable synthetic review result outbox and replay checks | F3.4 synthetic manual remittance review packet for professional and facility claims · awaiting_review | Add safe failure stages to distinguish intake faults and verify clean retries | H2.8 safe archive and worker failure diagnostics and recovery |
 
-[Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
+[Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 [Demo investigation guidance](docs/CLAIMS_AUTOMATION.md#show-investigation-guidance) is on by default. Open **Details** on a Demo escalation to see the Codex CLI guide and its on/off switch. Live inference and automatic decisions remain off.
 

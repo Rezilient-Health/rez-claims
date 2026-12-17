@@ -159,6 +159,7 @@ export async function localRuns(
       }
       for (const d of await claims.unsent()) {
         try {
+          await claims.verifyOutbound(d);
           const bytes = Buffer.from(JSON.stringify(d.payload));
           const result = await files.publishOutbound(d.id + '.json', bytes, d.kind);
           if (result.sha256 !== digest(bytes) || result.size !== bytes.length)

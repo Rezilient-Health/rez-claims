@@ -195,6 +195,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     }
     for (const d of await store.unsent()) {
       try {
+        await store.verifyOutbound(d);
         const data = json(d.payload);
         const key = root + 'exchange/outbound/' + id + '/' + d.kind + '-' + d.id + '.json';
         const pickup = await verify(await pin(key, data));

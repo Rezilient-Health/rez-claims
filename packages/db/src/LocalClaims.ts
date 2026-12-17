@@ -1,3 +1,4 @@
+import { verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
@@ -91,7 +92,12 @@ function simulation(tx: Tx, id: string) {
   };
 }
 export function createLocalClaims(url: string, exchangeId?: string, extended = false) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  // Local multi-write operations share a bounded transaction window, including
+  // claim intake, payment group updates and individual review decisions.
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url }),
+    transactionOptions: { timeout: 15000 },
+  });
   const jobs = createJobStore(url, policy);
   async function applyClaim(
     tx: Tx,
@@ -216,6 +222,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       );
       if (!d || d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
         throw new Error('UNMATCHED_RESPONSE');
+      verifyRemittance(d, c, true);
       if (d.response_kind) {
         if (d.response_kind + '_' + d.response_result === command.response) return;
         throw new Error('CONFLICTING_RESPONSE');
@@ -452,13 +459,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       remit = command.response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED';
     } else if (action === 'reconcile' && payment === 'SETTLED' && remit === 'ACKNOWLEDGED') {
       const doc = c.documents.find((d) => d.kind === '835' && d.sent_at);
-      const payload = doc?.payload as { amount: number; trace: string } | undefined;
       if (
-        payload?.amount !== amount ||
-        payload.trace !== id ||
+        !doc ||
+        doc.response_kind !== '999' ||
+        doc.response_result !== 'ACCEPTED' ||
         c.events.find((e) => e.action === 'SETTLE')?.amount !== amount
       )
         throw new Error('MISMATCH');
+      verifyRemittance(doc, c, true);
       actor = 'simulated finance';
       payment = 'RECONCILED';
     } else throw new Error('INVALID_TRANSITION');
@@ -1445,6 +1453,24 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           where: { id: batch },
           data: { ready: true, problem: null },
         });
+    },
+    async verifyOutbound(doc: {
+      id: string;
+      claim_id: string;
+      kind: string;
+      payload: unknown;
+      sha256: string | null;
+    }) {
+      if (doc.kind !== '835') return;
+      const claim = await db.local_claims.findFirstOrThrow({
+        where: {
+          id: doc.claim_id,
+          remit_state: 'READY',
+          batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) },
+        },
+        include: { batch: { select: { trigger_at: true } }, events: true },
+      });
+      verifyRemittance(doc, claim, false);
     },
     unsent: () =>
       db.local_documents.findMany({

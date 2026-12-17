@@ -1,6 +1,6 @@
 # Phase plan
 
-**D5.6 durable synthetic review result outbox and replay checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.4 synthetic manual remittance review packet for professional and facility claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -9,7 +9,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 ## Local integration outside production gates
 
 - [x] **D5.6** — Verify the approval outbox, rollback, replay and recovery after restore.
-- [ ] **F3.4** — Prepare synthetic professional and institutional manual remittance evidence.
+- [x] **F3.4** — Prepare synthetic professional and institutional manual remittance evidence.
 - [ ] **H2.8** — Distinguish safe failure stages for archive and worker interruptions and verify recovery.
 - [x] **H2.7** — Verify local readiness and map acceptance dependencies to remaining work.
 - [x] **H2.6** — Identify concurrent transaction reads, verify isolated exchanges and rehearse restore.

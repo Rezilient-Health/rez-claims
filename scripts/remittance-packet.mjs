@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createLocalClaims, fixture } from '@rez-claims/db';
+import { assertBalanced } from '@rez-claims/domain';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
+import { sandbox } from './lab-db.mjs';
+
+// Independent expectations for the built-in samples, never a contract rate source.
+const examples = [
+  {
+    scenario: 'professional',
+    type: '837P',
+    code: 'VISIT',
+    billed: 30000,
+    adjusted: 17500,
+    paid: 12500,
+  },
+  { scenario: 'facility', type: '837I', code: 'SITE', billed: 60000, adjusted: 20000, paid: 40000 },
+];
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const packet = [];
+const artifacts = new Map();
+for (const trigger of ['INITIATION', 'SETTLEMENT']) {
+  await sandbox(async ({ url, root, db }) => {
+    const store = createLocalClaims(url);
+    const worker = await localRuns(url, root);
+    try {
+      const id = randomUUID();
+      await store.command({ action: 'start', id, trigger }, 'admin');
+      for (let i = 0; i < 4 && (await store.pending()).length; i++) await worker.tick();
+      const batch = async () => (await store.list(undefined, id))[0];
+      assert.ok((await batch()).ready);
+      const rows = [];
+      for (const expected of examples) {
+        const { scenario, type, code, billed, adjusted, paid } = expected;
+        const get = async () => (await batch()).claims.find((c) => c.scenario === scenario);
+        const initial = await get();
+        const claim = initial.submission;
+        assert.equal(claim.type, type);
+        assert.equal(claim.billedCents, billed);
+        assert.equal(claim.lines.length, 1);
+        assert.equal(claim.lines[0].code, code);
+        const source = fixture(id, scenario);
+        const sourceClaim = JSON.parse(source)
+          .envelope.split('~')
+          .find((segment) => segment.startsWith('CLM*'))
+          .split('*');
+        assert.equal(sourceClaim[1], claim.claimReference);
+        assert.equal(sourceClaim[2], String(billed));
+        const hash = digest(source);
+        assert.equal(hash, claim.source.sha256);
+        assert.deepEqual(await readFile(join(root, 'rehearsal', 'archive', hash + '.bin')), source);
+        const move = async (action, extra = {}) => {
+          const c = await get();
+          const role =
+            action === 'approve' ? 'reviewer' : action === 'acknowledge' ? 'admin' : 'finance';
+          await store.command({ action, id: c.id, version: c.version, ...extra }, role);
+        };
+        const remits = async () => (await get()).documents.filter((d) => d.kind === '835');
+        const settle = () => move('settle', { bankReference: randomUUID(), confirmedCents: paid });
+        await move('approve');
+        await move('reserve');
+        assert.equal((await remits()).length, 0);
+        await move('initiate');
+        if (trigger === 'SETTLEMENT') {
+          await worker.tick();
+          assert.equal((await remits()).length, 0);
+          await settle();
+        }
+        const [intent] = await remits();
+        const file = join(root, 'rehearsal', 'outbound', intent.id + '.json');
+        const [pending] = (await store.unsent()).filter((d) => d.id === intent.id);
+        assert.ok(pending);
+        for (const changed of [
+          { amount: paid + 1 },
+          { trace: randomUUID() },
+          { documentId: randomUUID() },
+          { lines: [] },
+          { claim: 'SYN-WRONG' },
+        ]) {
+          await assert.rejects(
+            store.verifyOutbound({ ...pending, payload: { ...pending.payload, ...changed } }),
+            /INVALID_REMITTANCE/,
+          );
+        }
+        const replace = (payload) =>
+          db.query('UPDATE local_documents SET payload=$1::jsonb WHERE id=$2', [
+            JSON.stringify(payload),
+            intent.id,
+          ]);
+        const altered = structuredClone(pending.payload);
+        altered.lines[0].paid++;
+        altered.lines[0].adjustment--;
+        await replace(altered);
+        await worker.tick();
+        assert.ok((await remits())[0].failed);
+        await assert.rejects(readFile(file), { code: 'ENOENT' });
+        await replace(pending.payload);
+        await worker.tick();
+        await worker.tick();
+        const docs = await remits();
+        assert.equal(docs.length, 1);
+        const [doc] = docs;
+        assert.ok(doc.sent && !doc.failed);
+        const bytes = await readFile(file);
+        assert.equal(digest(bytes), doc.sha256);
+        const body = JSON.parse(bytes);
+        assert.equal(body.claim, claim.claimReference);
+        assert.equal(body.trace, initial.id);
+        assert.equal(body.documentId, doc.id);
+        assert.equal(body.amount, paid);
+        assert.equal(body.lines.length, 1);
+        const line = body.lines[0];
+        assert.deepEqual(
+          [line.code, line.units, line.billed, line.adjustment, line.paid],
+          [code, '1', billed, adjusted, paid],
+        );
+        if (trigger === 'INITIATION') await settle();
+        await move('acknowledge', { documentId: doc.id, response: '999_ACCEPTED' });
+        await replace(altered);
+        await assert.rejects(move('reconcile'), /INVALID_REMITTANCE/);
+        await replace(pending.payload);
+        await move('reconcile');
+        const done = await get();
+        assert.equal(done.payment, 'RECONCILED');
+        assert.equal(done.remit, 'ACKNOWLEDGED');
+        assert.equal((await remits())[0].response, '999_ACCEPTED');
+        const settlement = done.events.find((e) => e.action === 'SETTLE');
+        assert.equal(settlement.amount, paid);
+        const prefix = trigger.toLowerCase() + '-' + type;
+        artifacts.set(prefix + '-input.json', source);
+        artifacts.set(prefix + '-835.json', bytes);
+        rows.push({
+          ...expected,
+          claim: body.claim,
+          trace: body.trace,
+          receipt: done.receipt,
+          sourceSha256: hash,
+          documentId: doc.id,
+          outputSha256: doc.sha256,
+          bankReference: settlement.bank_reference,
+          response: (await remits())[0].response,
+          payment: done.payment,
+        });
+      }
+      assertBalanced({
+        amount: 52500,
+        claims: rows.map((r) => ({
+          id: r.claim,
+          billed: r.billed,
+          paid: r.paid,
+          lines: [{ billed: r.billed, paid: r.paid, adjustments: [r.adjusted] }],
+        })),
+      });
+      assert.equal(
+        (await batch()).claims.flatMap((c) => c.documents).filter((d) => d.kind === '835').length,
+        2,
+      );
+      packet.push({ trigger, id, rows });
+    } finally {
+      await worker.close();
+      await store.close();
+    }
+  });
+}
+for (const key of ['trace', 'documentId', 'bankReference', 'receipt', 'claim']) {
+  assert.equal(new Set(packet.flatMap((run) => run.rows.map((row) => row[key]))).size, 4);
+}
+await mkdir('.local', { recursive: true, mode: 0o700 });
+const path = await mkdtemp('.local/remittance-review-');
+const summary = [
+  '# Synthetic remittance review',
+  '',
+  'Local JSON fixtures only. No X12 transmission or bank transfer. Each trigger repeats the same two cases. Compare the runs separately.',
+  '',
+  '| Release | Input | Service | Billed | Adjustment | Paid | Response | Payment |',
+  '| --- | --- | --- | ---: | ---: | ---: | --- | --- |',
+];
+const money = (c) => '$' + (c / 100).toFixed(2);
+for (const { trigger, rows } of packet) {
+  for (const r of rows)
+    summary.push(
+      '| ' +
+        [
+          trigger,
+          r.type,
+          r.code,
+          money(r.billed),
+          money(r.adjusted),
+          money(r.paid),
+          r.response,
+          r.payment,
+        ].join(' | ') +
+        ' |',
+    );
+}
+summary.push(
+  '',
+  'Each run balances $900.00 billed against $375.00 adjusted and $525.00 paid. Compare each input claim reference with its output and match the trace, document ID, settlement reference and SHA-256 values in manifest.json.',
+  '',
+  'Partner acceptance and release timing remain open.',
+);
+artifacts.set(
+  'manifest.json',
+  JSON.stringify({ synthetic: true, unit: 'cents', runs: packet }, null, 2) + '\n',
+);
+artifacts.set('README.md', summary.join('\n') + '\n');
+for (const [file, bytes] of artifacts) {
+  await writeFile(join(path, file), bytes, { flag: 'wx', mode: 0o600 });
+  assert.equal(digest(await readFile(join(path, file))), digest(bytes));
+}
+console.log(
+  'Synthetic 837P and 837I remittance review passed for both triggers. Open ' + path + '/README.md',
+);

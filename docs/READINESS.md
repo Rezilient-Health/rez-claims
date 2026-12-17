@@ -22,7 +22,7 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 | E2 | operations-browser and employee-browser exercise role-owned escalation | Expose override evidence and check employer filtering against verified routing |
 | F1 | balance.ts and synthetic document lifecycle | Guide-backed 835 with independently verified controls, denial and zero-pay cases |
 | F2 | delivery.postgres.test and api-exchange-drill | Confirm release trigger, destination and partner acknowledgments |
-| F3 | [Scenario inventory](LOCAL_EVIDENCE.md) and sample staging | Prepare synthetic professional and facility review packet. Real 835 needs approved samples and pricing |
+| F3 | [Scenario inventory](LOCAL_EVIDENCE.md) and sample staging | [Synthetic review packet](REMITTANCE_REVIEW.md) covers both cases. Real 835 needs approved samples and pricing |
 | G1 | funding.ts and operations-drill test reservation rollback | Finance approves grouping, trace and release policy |
 | G2 | LocalClaims events and contention.mjs | Independent posting expectations and authorized reversal policy |
 | G3 | SettlementReview and simulated return in exchange drill | Bank contract, reference format and finance reconciliation review |
@@ -31,4 +31,4 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 
 ## Next local work
 
-First verify the existing approval handoff across worker interruptions without changing release timing. Then prepare the manual remittance evidence packet and add a reviewable line override workflow. These exercises use only synthetic fixtures. Existing files, real partner endpoints and private workbook contents stay outside the drills.
+Approval recovery and the synthetic remittance review are covered locally. Next improve intake diagnostics and add a reviewable line override workflow. These exercises use only synthetic fixtures. Existing files, real partner endpoints and private workbook contents stay outside the drills.
