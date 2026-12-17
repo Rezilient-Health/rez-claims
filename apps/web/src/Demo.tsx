@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { NavLink, useMatch } from 'react-router-dom';
+import { NavLink, useMatch, useSearchParams } from 'react-router-dom';
 import { PreviewQueue, ReviewStatus, type Claim, type Command } from '@rez-claims/contracts';
+import { Pipeline } from './Pipeline.js';
+import { stageLabel } from './demoModel.js';
+import { ClaimFlow } from './ClaimFlow.js';
 import { Icon } from './Icon.js';
 
 const statuses = ReviewStatus.options;
@@ -51,7 +54,11 @@ async function load(command?: Command) {
 
 export function Demo() {
   const client = useQueryClient();
+  const pipeline = !!useMatch('/demo');
+  const flow = !!useMatch('/demo/flow');
+  const [params, setParams] = useSearchParams();
   const activity = !!useMatch('/demo/activity');
+  useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity]);
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [reason, setReason] = useState('');
@@ -66,7 +73,7 @@ export function Demo() {
     mutationFn: (command: Command) => load(command),
     onSuccess: (data, cmd) => {
       client.setQueryData(['demo', 'claims'], data);
-      notify(cmd.id + ' · ' + data.find((c) => c.id === cmd.id)!.status);
+      if (!flow) notify(cmd.id + ' · ' + data.find((c) => c.id === cmd.id)!.status);
     },
     onError: () => {
       void query.refetch();
@@ -105,7 +112,11 @@ export function Demo() {
         </div>
         <h1>Demo</h1>
         <nav className="demo-tabs" aria-label="Demo pages">
-          <NavLink end to="/demo">
+          <NavLink end className={({ isActive }) => (isActive || flow ? 'active' : '')} to="/demo">
+            <Icon name="file" />
+            Pipeline
+          </NavLink>
+          <NavLink to="/demo/queue">
             <Icon name="queue" />
             Review queue
           </NavLink>
@@ -120,12 +131,24 @@ export function Demo() {
           <div role="alert">
             Could not load claims. <button onClick={() => query.refetch()}>Retry</button>
           </div>
+        ) : pipeline ? (
+          <Pipeline claims={claims} />
+        ) : flow && claims.length ? (
+          <ClaimFlow
+            claims={claims}
+            id={params.get('claim')}
+            choose={(id) => {
+              mutation.reset();
+              setParams({ claim: id });
+            }}
+            run={(command) => mutation.mutate(command)}
+            busy={mutation.isPending}
+            error={mutation.error?.message}
+          />
         ) : activity ? (
           <section className="panel">
-            <h2>Local reviewer actions</h2>
-            {!events.length && (
-              <p className="empty">Start a review in the queue to see the first action here.</p>
-            )}
+            <h2>Demo activity</h2>
+            {!events.length && <p className="empty">Advance a claim to see its history here.</p>}
             {events.map((e) => (
               <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>
                 <Icon name="history" />
@@ -242,6 +265,7 @@ export function Demo() {
                         <td>{total(c)}</td>
                         <td>
                           <Badge claim={c} />
+                          {c.stage !== 'receipt' && <small>{stageLabel(c.stage)}</small>}
                         </td>
                         <td>
                           <Icon name="next" />
@@ -301,8 +325,15 @@ export function Demo() {
               WakeMed · {claim.facility} · {claim.type}
             </p>
             <aside>
-              <strong>{claim.reason}</strong>
-              <p>{claim.evidence}</p>
+              <strong>
+                {claim.reason}
+                {claim.resolved && ' · Resolved'}
+              </strong>
+              <p>
+                {claim.resolved
+                  ? 'The specialist cleared the original hold. See claim history for the decision.'
+                  : claim.evidence}
+              </p>
             </aside>
             <dl>
               {Object.entries({
@@ -327,13 +358,24 @@ export function Demo() {
             <strong className="row line">
               Total billed<span>{total(claim)}</span>
             </strong>
-            <h3>Review history</h3>
+            <NavLink
+              className="flow-link"
+              onClick={() => open('')}
+              to={'/demo/flow?claim=' + claim.id}
+            >
+              <Icon name="file" />{' '}
+              {claim.stage === 'receipt' ? 'Walk through this claim' : 'Continue claim flow'}{' '}
+              <Icon name="next" />
+            </NavLink>
+            <p>Flow step · {stageLabel(claim.stage)}</p>
+            <h3>Claim history</h3>
             <div className="row line">
               Sample received<small>{date(claim.received)}</small>
             </div>
             {claim.history.map((h) => (
               <div className="row line" key={h.revision}>
-                {h.action} · Local reviewer<small>{stamp(h.at)}</small>
+                {h.action}
+                <small>{stamp(h.at)}</small>
               </div>
             ))}
             <p className="hint">

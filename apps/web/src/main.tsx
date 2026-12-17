@@ -39,6 +39,8 @@ function Workspace() {
       <Routes>
         <Route path="/" element={<Intake />} />
         <Route path="/demo" element={<Demo />} />
+        <Route path="/demo/flow" element={<Demo />} />
+        <Route path="/demo/queue" element={<Demo />} />
         <Route path="/demo/activity" element={<Demo />} />
         <Route path="/activity" element={<Navigate to="/demo/activity" replace />} />
         <Route

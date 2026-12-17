@@ -1,0 +1,211 @@
+.flow-picker,
+.flow-picker .link,
+.flow-link,
+.flow-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.flow-picker {
+  margin: 0 0 18px;
+  flex-wrap: wrap;
+}
+.flow-picker .link,
+.flow-link {
+  text-decoration: none;
+}
+.flow-picker select {
+  font-weight: 600;
+  max-width: 100%;
+}
+.flow-picker button {
+  margin-left: auto;
+}
+.flow-layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.flow-steps ol {
+  list-style: none;
+  padding: 0 12px 14px;
+  margin: 0;
+}
+.flow-steps li {
+  padding: 8px 12px;
+  color: #586979;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.flow-steps li span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf1f6;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.flow-steps .done span {
+  background: #e6f7eb;
+  color: #156435;
+}
+.flow-steps .current {
+  background: var(--rez-blue3);
+  font-weight: 600;
+  color: var(--rez-primary);
+}
+.flow-steps .current span {
+  background: var(--rez-action-blue);
+  color: white;
+}
+.flow-detail {
+  padding: 26px;
+  min-width: 0;
+}
+.flow-detail h2 {
+  font-size: 26px;
+  margin: 14px 0 12px;
+}
+.flow-detail h3 {
+  font-size: 16px;
+}
+.flow-detail small {
+  margin-top: 20px;
+}
+.flow-detail aside {
+  line-height: 1.7;
+}
+.next-step {
+  background: var(--rez-blue3);
+  padding: 18px;
+  border-radius: 10px;
+}
+.next-step.caution {
+  background: #fffaed;
+}
+.flow-detail .actions {
+  flex-wrap: wrap;
+}
+.flow-detail .actions button {
+  padding: 11px 15px;
+}
+.flow-detail .actions button:not(:first-child) {
+  background: white;
+}
+.flow-detail .actions button:hover {
+  box-shadow: 0 0 0 2px var(--rez-blue2);
+}
+.flow-lines > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px 0;
+  gap: 14px;
+  border-bottom: 1px solid #dce4ea;
+  font-variant-numeric: tabular-nums;
+}
+.flow-lines > div:has(> :nth-child(4)) {
+  grid-template-columns: minmax(0, 1fr) repeat(3, 19%);
+}
+.flow-lines > div > :not(:first-child) {
+  text-align: right;
+}
+.flow-lines > div:first-child {
+  font-size: 12px;
+  color: #52677a;
+}
+.flow-link {
+  border-radius: 8px;
+  background: var(--rez-primary);
+  color: white;
+  margin-top: 20px;
+  padding: 14px;
+  justify-content: center;
+  font-weight: 600;
+}
+.bank {
+  background: var(--rez-primary);
+  color: white;
+  padding: 20px;
+  margin-top: 20px;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bank .row {
+  gap: 7px;
+  flex-wrap: wrap;
+  line-height: 1.6;
+}
+.bank p,
+.bank small,
+.bank-balances {
+  color: #cee1f3;
+}
+.bank small {
+  margin-top: 10px;
+}
+.bank-balances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  font-size: 12px;
+  border-bottom: 1px solid #436080;
+  padding-bottom: 16px;
+  margin-bottom: 14px;
+}
+.bank-balances b {
+  display: block;
+  color: white;
+  font-size: 19px;
+  margin-top: 5px;
+}
+@media (max-width: 760px) {
+  .flow-layout {
+    display: block;
+  }
+  .flow-steps {
+    display: none;
+  }
+  .flow-picker select {
+    max-width: 100%;
+    width: 100%;
+    order: 3;
+  }
+  .flow-detail {
+    padding: 16px;
+  }
+  .flow-detail h2 {
+    font-size: 22px;
+  }
+  .flow-lines > div {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .flow-lines > div:has(> :nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  }
+  .flow-lines > div > :first-child {
+    overflow-wrap: anywhere;
+  }
+  .demo-tabs {
+    gap: 14px;
+    font-size: 13px;
+  }
+  .demo-tabs a {
+    gap: 5px;
+  }
+  .bank {
+    padding: 14px;
+  }
+  .bank-balances b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 400px) {
+  .demo-tabs svg {
+    display: none;
+  }
+}
