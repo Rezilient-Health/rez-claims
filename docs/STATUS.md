@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.20 verify service-period filters and ledger reconciliation for registered employer payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
-| Current item | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
+| Previous item | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
+| Current item | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/registered-service-period / 1293339 |
-| Scope / paths | RP-1756. Report date selection in the web, contracts, API, local database and isolated browser tests. Earliest service date groups whole claims for synthetic reporting only. |
-| Next concrete step | Verify cross-phase synthetic acceptance and remaining evidence gaps |
-| Next item in phase | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
-| Next queued package | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
+| Branch / base | feat/pilot-evidence / 0d32a0d |
+| Scope / paths | RP-1754. Synthetic scenario assessment, read-only lifecycle checks, web Tests panel and isolated regressions. No production acceptance decisions. |
+| Next concrete step | Exercise both 835 release triggers and recovery gaps against the pilot evidence |
+| Next item in phase | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
+| Next queued package | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.20 evidence below. |
+| Verification | See dated H1.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -699,3 +699,7 @@ RP-1756. Implemented versioned employer-scoped site CSVs and mobile run comparis
 ### December 17, 2026 — G3.20 verify service-period filters and ledger reconciliation for registered employer payments — awaiting_review
 
 RP-1756. First-service-date filter covers complete claims and subsequent returns across both runs. A separate journal sum verifies selected settlements and returns after the complete run passes. npm run check passed 128 tests. scripts/registered-report-browser.mjs with isolated PostgreSQL verified one-day scope, exclusions, empty and incomplete dates, invalidation, later returns and blocked mismatches outside the scope. Updated API, verified preview response and passed scripts/report-browser.mjs and scripts/phone-demo.mjs. This local period convention remains subject to business review. Jira draft pending.
+
+### December 17, 2026 — H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps — awaiting_review
+
+RP-1754. Added baseline and lifecycle evidence to Operations Tests. npm run check passed 128 tests. scripts/pilot-evidence.mjs verified 14 baselines, a distinct encounter resolution, human roles, payment through reconciliation and 11 injected faults. Admin records the synthetic gateway reply. Browser drills verified pending publication before the worker tick, disputed responses, returns and a 320px card width fix. Replaced the isolated Operations request interception after a navigation race with an isolated local Vite proxy. scripts/isolated-operations.mjs passed the full independent presentation and all Operations sections on desktop and mobile. External acceptance, physical phone checks, approved expected prices and partner guides remain open. Jira draft pending.

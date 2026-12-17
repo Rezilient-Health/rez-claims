@@ -325,3 +325,39 @@
   min-width: 0;
   font-size: 16px;
 }
+
+.pilot-evidence > p {
+  margin: 8px 16px;
+}
+.pilot-evidence article {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  border-top: 1px solid #dae4ec;
+  padding: 14px 20px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.pilot-evidence article > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.pilot-evidence article a {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rez-action-blue);
+}
+@media (max-width: 740px) {
+  .pilot-evidence article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 12px 14px;
+  }
+  .pilot-evidence article a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

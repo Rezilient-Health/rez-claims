@@ -45,6 +45,23 @@ These 14 cases are tracked against handoff §14. No row represents a completed p
 | Bad ISA | Width and separator failures | Guide-backed quarantine and TA1 |
 | Reused control | Byte replay distinguished from control reuse | Persistent correlation and agreed rejection response |
 
+## Following a scenario after intake
+
+Open [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests) and choose a baseline local run. **Run 14 scenarios** creates new synthetic submissions. Replays, S3 exercises and imported reference versions have different inputs and stay outside the baseline.
+
+The initial pass count checks the worker decision, fixture price or hold reason and expected intake documents. Approval at the expected price preserves the baseline. A possible duplicate can move to review when its hold and distinct-encounter resolution are recorded against the same receipt. The check reconstructs evidence from the current run. It cannot independently attest to a partner rate.
+
+| Filter | What to check | Remaining release evidence |
+| --- | --- | --- |
+| All scenarios | Compare the price or reason with the recorded result and the expected intake response. Select a scenario to open its claim in Operations. | Approved 837 samples, independent prices, denial decisions and partner response mappings |
+| Approved claims | Trace each approval through reservation, initiation and settlement. Confirm the 835 appears at the configured trigger. | Finance authorization, bank connectivity and a release timing decision |
+| Open payments | Follow the next action, including funding, receipt of the 835 response or reconciliation. Returned funds stay visible even after a previous reconciliation. | Approved bank statements, partner responses and operational ownership |
+| Evidence issues | Investigate incorrect acknowledgments, missing postings, returns, altered remittance evidence and disputed responses. Expected holds alone do not indicate a failed scenario. | Independent QA review and resolution of discrepancies |
+
+The two counters answer separate questions. A run can pass all 14 synthetic baseline checks with no approvals or payments. An 835 rejection can require follow-up even when the intake result was correct. The display does not authorize payment, certify a bank transaction or grant pilot acceptance.
+
+Run `node scripts/pilot-evidence.mjs` after building, with local PostgreSQL available. It creates a disposable database, uses generated claims and simulated actors, and checks the scenario results through reconciliation. Its fault tests change copies of the returned data. The browser walkthrough also checks disputed response evidence and returns in an isolated database. The [readiness inventory](READINESS.md) and [decision register](DECISIONS.md) track broader release requirements.
+
 ## Additional regression evidence
 
 The isolated worker suite checks both 835 release settings. Each run exercises all 14 submissions. It also covers a corrupted input, conflicting output, an exhausted lease, concurrent approvals, revoked grants, a balanced pricing substitution, one-time reservation, bank discrepancies and duplicate references, and conflicting or rejected responses. The settlement case starts unfunded. The synthetic summaries cannot establish interchange compliance.

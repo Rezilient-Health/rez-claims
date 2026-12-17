@@ -1,3 +1,4 @@
+import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
@@ -27,7 +28,6 @@ import {
   Overview,
   exception,
   Settings,
-  assess,
   allowed,
   LocalRuns,
   IntakeResponse,
@@ -251,7 +251,6 @@ export function Operations() {
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
   );
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
-  const cases = batch ? assess(batch) : [];
   const target = info?.replay && rows.find((r) => r.id === info.replay);
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
@@ -1059,38 +1058,11 @@ export function Operations() {
               Run 14 scenarios
             </button>
           </div>
-          <p>
-            Checks the initial baseline disposition, synthetic prices and sent acknowledgments.
-            Later review actions change the comparison. No bank or partner traffic.
-          </p>
           {batch &&
             (batch.s3Demo || batch.referenceVersion || info?.replay ? (
               <p>Choose a baseline local run for these checks.</p>
             ) : (
-              <>
-                <div className="op-line">
-                  <b>{cases.filter((x) => x.status === 'Passed').length} of 14 passed</b>
-                  <span>
-                    {cases.filter((x) => x.status === 'Failed').length} failed ·{' '}
-                    {cases.filter((x) => x.status === 'Pending').length} pending
-                  </span>
-                </div>
-                {cases.map((x) => (
-                  <div className="op-line" key={x.scenario}>
-                    <Link to={path('Claims', batch.id, x.c?.id)}>{x.scenario}</Link>
-                    <span>
-                      Expected {typeof x.target === 'number' ? money(x.target) : label(x.target)}
-                    </span>
-                    <span>
-                      {x.c && human(x.c.claim)}{' '}
-                      {x.c?.review?.total != null
-                        ? money(x.c.review.total)
-                        : x.c?.reasons.map(label).join(', ')}
-                    </span>
-                    <strong className={'outcome ' + x.status}>{x.status}</strong>
-                  </div>
-                ))}
-              </>
+              <PilotEvidence key={batch.id} batch={batch} />
             ))}
         </section>
       )}

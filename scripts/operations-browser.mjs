@@ -6,22 +6,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-const root = 'http://127.0.0.1:4311';
+const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT || '4311');
 const browser = await chromium.launch();
-const api = process.env.CLAIMS_DRILL_PORT
-  ? 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT)
-  : root;
-async function newPage(options) {
-  const page = await browser.newPage(options);
-  if (api !== root)
-    await page.route('**/api/**', async (route) => {
-      const url = new URL(route.request().url());
-      await route.fulfill({
-        response: await route.fetch({ url: api + url.pathname + url.search }),
-      });
-    });
-  return page;
-}
+const api = root;
+const newPage = (options) => browser.newPage(options);
 const folder = await mkdtemp(join(tmpdir(), 'claims-presentation-'));
 try {
   const demo = createPreview(folder);
@@ -93,6 +81,10 @@ try {
   await p.waitForURL(/run=[0-9a-f-]{36}/);
   const run = new URL(p.url()).searchParams.get('run');
   await p.getByText('14 of 14 passed', { exact: true }).waitFor({ timeout: 65000 });
+  const evidence = p.getByRole('region', { name: 'Scenario evidence' });
+  await evidence.getByText('0 of 0 approvals reconciled').waitFor();
+  assert.equal(await evidence.getByRole('link').count(), 14);
+  await checkPhonePanel(p, evidence);
   const rules = p.getByRole('region', { name: 'Review readiness' });
   await rules.getByText('5 of 11 accepted claims pass rule checks').waitFor();
   await rules.getByLabel('Readiness filter').selectOption('Rule candidates');
@@ -172,7 +164,7 @@ try {
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });
   assert.deepEqual(await snapshotRun(), original);
-  await p.getByRole('link', { name: 'professional', exact: true }).click();
+  await evidence.getByRole('link', { name: 'Professional', exact: true }).click();
   await button('View 837').click();
   await p.getByText('Service lines', { exact: true }).waitFor();
   await button('Close').click();

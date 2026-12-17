@@ -209,18 +209,60 @@ export function assess(run: LocalRuns[number]) {
     const c = run.claims.find((c) => c.scenario === scenario);
     const target = expected[scenario];
     const rejected = ['bad-isa', 'reused-control', 'exact-duplicate'].includes(scenario);
+    const recorded = (action: string) =>
+      c?.events.some((e) => e.actor === 'worker' && e.action === action);
+    const reviewed =
+      c?.claim === 'REVIEW' ||
+      (c?.claim === 'APPROVED' &&
+        c.events.some((e) => e.action === 'APPROVE' && e.amount === c.review?.total));
+    const resolved =
+      scenario === 'possible-duplicate' &&
+      reviewed &&
+      c?.events.some(
+        (e) =>
+          e.action === 'RESOLVE' &&
+          e.resolution === 'DISTINCT_SYNTHETIC_ENCOUNTER' &&
+          e.evidence_ref === c.receipt,
+      );
     const valid =
       typeof target === 'number'
-        ? c?.claim === 'REVIEW' && c.review?.eligible && c.review.total === target
-        : c?.claim === (rejected ? 'REJECTED' : 'HELD') && c.reasons.includes(target);
+        ? reviewed &&
+          recorded('REVIEW_REQUIRED') &&
+          c?.review?.eligible &&
+          c.review.total === target
+        : rejected
+          ? c?.claim === 'REJECTED' && c.reasons.includes(target)
+          : recorded('REVIEW_HELD') &&
+            ((c?.claim === 'HELD' && c.reasons.includes(target)) || resolved);
     const kinds = ['bad-isa', 'reused-control'].includes(scenario) ? ['TA1'] : ['999', '277CA'];
+    const docs = c?.documents.filter((d) => d.kind !== '835') ?? [];
+    const badResponse = docs.some((d) => {
+      const ack = d.acknowledgment;
+      return (
+        !kinds.includes(d.kind) ||
+        d.failed ||
+        !ack ||
+        ack.kind !== d.kind ||
+        ack.receipt !== c?.receipt ||
+        ack.accepted !== (d.kind === '999' || !rejected) ||
+        (ack.accepted ? ack.errors.length > 0 : !ack.errors.includes(String(target))) ||
+        (d.sent && (!d.sentAt || !d.sha256 || !/^[a-f0-9]{64}$/.test(d.sha256)))
+      );
+    });
     const status = run.problem
       ? 'Failed'
       : !run.ready
         ? 'Pending'
-        : !c || !valid || c.documents.some((d) => d.failed)
+        : !c ||
+            !valid ||
+            run.claims.filter((row) => row.scenario === scenario).length !== 1 ||
+            !recorded(rejected ? 'INTAKE_REJECTED' : 'ACCEPTED_AND_QUEUED') ||
+            c.acknowledgmentIssue ||
+            c.referenceIssues?.length ||
+            badResponse ||
+            new Set(docs.map((d) => d.kind)).size !== docs.length
           ? 'Failed'
-          : kinds.every((kind) => c.documents.some((d) => d.kind === kind && d.sent && d.sha256))
+          : kinds.every((kind) => docs.some((d) => d.kind === kind && d.sent))
             ? 'Passed'
             : 'Pending';
     return { scenario, target, status, c };

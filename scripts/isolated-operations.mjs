@@ -1,3 +1,4 @@
+import { preview } from 'vite';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
@@ -21,11 +22,24 @@ await browserSandbox(async ({ url, root }) => {
       await delay(250);
     }
   })();
+  let web;
   try {
-    process.env.CLAIMS_DRILL_PORT = String(server.address().port);
+    // Proxy the built app directly. Browser navigation can cancel in-flight requests.
+    web = await preview({
+      configFile: false,
+      root: 'apps/web',
+      preview: {
+        host: '127.0.0.1',
+        port: 0,
+        strictPort: true,
+        proxy: { '/api': 'http://127.0.0.1:' + server.address().port },
+      },
+    });
+    process.env.CLAIMS_DRILL_PORT = String(web.httpServer.address().port);
     await import('./operations-browser.mjs');
   } finally {
     running = false;
+    await web?.close();
     server.close();
     server.closeAllConnections();
     try {

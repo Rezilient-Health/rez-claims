@@ -123,3 +123,4 @@ export function reviewReadiness(batch: LocalRuns[number]) {
     complete: batch.ready && !batch.problem && batch.claims.length === batch.expectedClaims,
   };
 }
+export { pilotEvidence, pilotFollowUp } from './pilotEvidence.js';

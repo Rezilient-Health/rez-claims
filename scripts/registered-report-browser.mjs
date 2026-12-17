@@ -1,3 +1,4 @@
+import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { checkPhonePanel } from './phone-layout.mjs';
 import { rateCsv, referenceTemplate, Reference } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
@@ -411,6 +412,17 @@ await browserSandbox((lab) =>
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
       await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
+      const pilot = page.getByRole('region', { name: 'Scenario evidence' });
+      await pilot.getByText('14 of 14 passed').waitFor();
+      await pilot.getByText('0 of 3 approvals reconciled').waitFor();
+      await pilot.getByLabel('Scenario evidence filter').selectOption('open');
+      assert.equal(await pilot.locator('article').count(), 3);
+      await pilot.getByText('Await 835 publication', { exact: true }).waitFor();
+      await checkPhonePanel(page, pilot);
+      await pilot.getByLabel('Scenario evidence filter').selectOption('issues');
+      await pilot.getByText('No scenarios match this filter.').waitFor();
+      await pilot.getByLabel('Scenario evidence filter').selectOption('all');
+      assert.equal(await pilot.locator('article').count(), 14);
       const holds = page.getByRole('region', { name: 'Hold reasons' });
       await holds.getByText(/5 of 13 documented reasons/).waitFor();
       await holds.getByRole('button', { name: 'Run hold checks' }).click();
@@ -679,7 +691,13 @@ await browserSandbox((lab) =>
       await dialog.getByText(/Keep reconciliation paused/).waitFor();
       await dialog.getByRole('link', { name: /Open claim history/ }).click();
       await replyPanel.getByText(/Verification required/).waitFor();
+      const inspectPilot = async () =>
+        pilotEvidence((await store.list(undefined, batch))[0]).find(
+          (r) => r.scenario === 'professional',
+        );
+      assert.ok((await inspectPilot()).issues.includes('Verify the 835 response'));
       await changeActor('synthetic gateway');
+      assert.equal((await inspectPilot()).next, 'Reconcile payment');
       await page.reload();
       await page.getByRole('button', { name: 'Reconcile payment' }).waitFor();
       assert.equal(
@@ -810,6 +828,10 @@ await browserSandbox((lab) =>
       );
       assert.equal((await fetch(a)).status, 404);
       assert.equal((await fetch(b)).status, 200);
+      assert.ok((await inspectPilot()).issues.includes('Review bank return'));
+      console.log(
+        'Scenario evidence distinguishes approvals, disputed 835 replies, reconciliation and bank returns.',
+      );
       const changed = await store.registeredReport(batch);
       assert.equal(changed.excluded, 2);
       assert.equal(changed.ledgerNet, 0);

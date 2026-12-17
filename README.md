@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.20 verify service-period filters and ledger reconciliation for registered employer payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments | G3.20 verify service-period filters and ledger reconciliation for registered employer payments · awaiting_review | Verify cross-phase synthetic acceptance and remaining evidence gaps | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
+| G3.20 verify service-period filters and ledger reconciliation for registered employer payments | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps · awaiting_review | Exercise both 835 release triggers and recovery gaps against the pilot evidence | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -32,7 +32,7 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 
-[Measure review readiness](docs/OPERATIONS_WORKSPACE.md#review-readiness) · [Check registered payments](docs/OPERATIONS_WORKSPACE.md#registered-group-payments) · [Preview scoped reports](docs/OPERATIONS_WORKSPACE.md#audience-preview) · [Compare fictional benefits](docs/OPERATIONS_WORKSPACE.md#fictional-benefit-comparison) · [Test proposed rates privately](docs/OPERATIONS_WORKSPACE.md#private-rate-simulator) · [Set up synthetic employers](docs/OPERATIONS_WORKSPACE.md#synthetic-employers) · [Compare synthetic routes](docs/OPERATIONS_WORKSPACE.md#compare-routing-without-changing-the-run) · [Employer groups, identity, benefits and reporting test plan](docs/EMPLOYER_SCENARIOS.md)
+[Follow scenario evidence](docs/LOCAL_EVIDENCE.md#following-a-scenario-after-intake) · [Measure review readiness](docs/OPERATIONS_WORKSPACE.md#review-readiness) · [Check registered payments](docs/OPERATIONS_WORKSPACE.md#registered-group-payments) · [Preview scoped reports](docs/OPERATIONS_WORKSPACE.md#audience-preview) · [Compare fictional benefits](docs/OPERATIONS_WORKSPACE.md#fictional-benefit-comparison) · [Test proposed rates privately](docs/OPERATIONS_WORKSPACE.md#private-rate-simulator) · [Set up synthetic employers](docs/OPERATIONS_WORKSPACE.md#synthetic-employers) · [Compare synthetic routes](docs/OPERATIONS_WORKSPACE.md#compare-routing-without-changing-the-run) · [Employer groups, identity, benefits and reporting test plan](docs/EMPLOYER_SCENARIOS.md)
 
 ## Planned solution
 
