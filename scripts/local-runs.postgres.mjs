@@ -84,6 +84,20 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
         )
       ).rows;
     const original = await links();
+    const newer = Array.from({ length: 10 }, () => randomUUID());
+    try {
+      await db.query(
+        "INSERT INTO local_batches(id,trigger_at,created_at,ready) SELECT unnest($1::uuid[]),'SETTLEMENT',now()+interval '1 day',true",
+        [newer],
+      );
+      const recent = await store.list();
+      assert.ok(recent.every((row) => newer.includes(row.id)));
+      const earlier = await store.list(recent.at(-1).id);
+      assert.ok(earlier.some((row) => row.id === id));
+      assert.ok(earlier.every((row) => !newer.includes(row.id)));
+    } finally {
+      await db.query('DELETE FROM local_batches WHERE id=ANY($1::uuid[])', [newer]);
+    }
     // Simulate losing the batch completion marker after pricing commits.
     await db.query('UPDATE local_batches SET ready=false WHERE id=$1', [id]);
     await worker.tick();

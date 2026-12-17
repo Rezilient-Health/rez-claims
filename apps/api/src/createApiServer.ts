@@ -11,7 +11,10 @@ import type { createPreview } from './preview.js';
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: { list(): Promise<IntakeResponse['receipts']> },
-  local?: { list(): Promise<LocalRuns>; command(command: LocalCommand): Promise<void> },
+  local?: {
+    list(before?: string): Promise<LocalRuns>;
+    command(command: LocalCommand): Promise<void>;
+  },
 ) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -33,6 +36,14 @@ export function createApiServer(
         } catch {
           return send(503, { error: 'intake_unavailable' });
         }
+      }
+      if (local && request.method === 'GET' && request.url?.startsWith('/api/local-runs?')) {
+        const cursor =
+          /^\/api\/local-runs\?before=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
+            request.url,
+          );
+        if (!cursor) return send(400, { error: 'invalid_cursor' });
+        return send(200, LocalRuns.parse(await local.list(cursor[1])));
       }
       if (local && request.url === '/api/local-runs') {
         if (request.method === 'GET') return send(200, LocalRuns.parse(await local.list()));

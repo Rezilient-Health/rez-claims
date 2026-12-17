@@ -68,9 +68,10 @@ export function createLocalClaims(url: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
-    async list() {
+    async list(before?: string) {
       const batches = await db.local_batches.findMany({
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        ...(before ? { cursor: { id: before }, skip: 1 } : {}),
         take: 10,
         include: {
           claims: {

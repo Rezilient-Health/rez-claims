@@ -37,15 +37,24 @@ const key = ['local-runs'];
 export function LocalRunPage() {
   const client = useQueryClient();
   const [empty, setEmpty] = useState(false);
+  const [pages, setPages] = useState<string[]>([]);
+  const before = pages.at(-1);
+  function browse(next: string[]) {
+    setPages(next);
+    setRun('');
+    select('');
+    filter(defaults);
+    mutation.reset();
+  }
   const [run, setRun] = useState('');
   const defaults = { search: '', status: '', reason: '', age: '', employer: '' };
   const [filters, filter] = useState(defaults);
   const [selected, select] = useState('');
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
   const query = useQuery({
-    queryKey: key,
+    queryKey: [...key, before],
     queryFn: async () => {
-      const response = await fetch('/api/local-runs');
+      const response = await fetch('/api/local-runs' + (before ? '?before=' + before : ''));
       if (!response.ok) throw new Error();
       return LocalRuns.parse(await response.json());
     },
@@ -64,6 +73,7 @@ export function LocalRunPage() {
     },
     onSuccess: (_, command) => {
       if (command.action === 'start') {
+        setPages([]);
         setRun(command.id);
         filter(defaults);
         select('');
@@ -71,7 +81,7 @@ export function LocalRunPage() {
     },
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
-  const batch = query.data?.find((r) => r.id === run) ?? query.data?.[0];
+  const batch = run ? query.data?.find((r) => r.id === run) : query.data?.[0];
   const rows = [...(batch?.claims ?? [])].sort(
     (a, b) => scenarios.indexOf(a.scenario) - scenarios.indexOf(b.scenario),
   );
@@ -126,6 +136,21 @@ export function LocalRunPage() {
         approver and bank roles. No money or files leave this environment.
       </p>
       <section className="panel run-controls">
+        {before && (
+          <button
+            disabled={mutation.isPending}
+            className="link"
+            onClick={() => browse(pages.slice(0, -1))}
+          >
+            Newer runs
+          </button>
+        )}
+        {before && query.data?.length === 0 && <span>No older runs</span>}
+        {run && query.data && !batch && (
+          <button className="link" onClick={() => browse([])}>
+            Return to latest runs
+          </button>
+        )}
         {batch && (
           <label>
             Run
@@ -145,6 +170,15 @@ export function LocalRunPage() {
               ))}
             </select>
           </label>
+        )}
+        {query.data?.length === 10 && (
+          <button
+            disabled={mutation.isPending}
+            className="link"
+            onClick={() => browse([...pages, query.data!.at(-1)!.id])}
+          >
+            Older runs
+          </button>
         )}
         <label>
           New run · send 835
