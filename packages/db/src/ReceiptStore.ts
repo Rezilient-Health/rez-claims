@@ -57,6 +57,31 @@ export function createReceiptStore(url: string) {
       );
     },
 
+    // A quiescent restore can span many batches. Return only receipt evidence,
+    // never a payload, source name or database-supplied filesystem path.
+    async *localArchiveEvidence() {
+      let after: string | null = null;
+      for (;;) {
+        const rows: { id: string; sha256: string; size: bigint; linked: boolean }[] =
+          await db.$queryRaw`
+          SELECT c.id, f.sha256, f.size,
+            (f.archive_ref = f.sha256 || '.bin' AND
+              (c.canonical IS NULL OR
+                (c.canonical #>> '{source,receiptId}' = f.receipt_id::text AND
+                 c.canonical #>> '{source,sha256}' = f.sha256))) AS linked
+          FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
+          LEFT JOIN inbound_files f ON f.receipt_id=c.receipt_id
+          WHERE NOT b.s3_demo AND (${after}::uuid IS NULL OR c.id > ${after}::uuid)
+          ORDER BY c.id LIMIT 100`;
+        for (const row of rows) {
+          if (!row.linked) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          yield { sha256: row.sha256, size: row.size };
+          after = row.id;
+        }
+        if (rows.length < 100) return;
+      }
+    },
+
     async detail(id: string) {
       const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
       if (!receipt) return null;

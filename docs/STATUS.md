@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.12 verify reference integrity after synthetic backup restoration · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.13 check backup archive hashes before restarting local processing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
-| Current item | H2.12 verify reference integrity after synthetic backup restoration |
+| Previous item | H2.12 verify reference integrity after synthetic backup restoration |
+| Current item | H2.13 check backup archive hashes before restarting local processing |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/restored-reference-integrity / dbef1eb |
-| Scope / paths | scripts/recovery.mjs and recovery guidance. Disposable PostgreSQL restore with generated files only. |
-| Next concrete step | Check missing and altered archive files before local restore resumes |
-| Next item in phase | H2.13 check backup archive hashes before restarting local processing |
-| Next queued package | H2.13 check backup archive hashes before restarting local processing |
+| Branch / base | feat/local-archive-preflight / fd361d6 |
+| Scope / paths | ReceiptStore, worker startup, recovery drill and operations guide. Linked synthetic rehearsal archives only, no S3 reads. |
+| Next concrete step | Recheck each claim archive before transmitting local responses |
+| Next item in phase | H2.14 recheck original local 837 evidence before outbound publication |
+| Next queued package | H2.14 recheck original local 837 evidence before outbound publication |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.12 evidence below. |
+| Verification | See dated H2.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -587,3 +587,7 @@ Codex added reference alerts and recovery instructions to the local alert panel.
 ### December 17, 2026 — H2.12 verify reference integrity after synthetic backup restoration — awaiting_review
 
 Codex extended scripts/recovery.mjs and docs/OPERATIONS.md for RP-1755. npm run test:restore verified that rate and roster damage each alerted 11 claims and blocked reservation and 835 publication before and at commit. The original values restored an identical claim snapshot, 14 receipts and 11 jobs. Retrying produced one settlement and one resumed 835. Interrupted intake and broken reservation recovery passed. npm run test:exchange passed on loopback. No production backup, partner acceptance or human approval implied. Jira work notes remain unpublished pending review.
+
+### December 17, 2026 — H2.13 check backup archive hashes before restarting local processing — awaiting_review
+
+Codex added startup checks for linked local rehearsal receipts, canonical sources, byte counts and archive hashes. RP-1755. npm run check passed 120 tests. npm run test:restore stopped before publication on missing, altered and size-mismatched archives for approved and rejected claims. Recovery verified 14 receipts, 11 jobs and one resumed 835. npm run test:exchange passed HTTP and SFTP. operations-drill and isolated-operations passed including independent Demo and desktop/mobile Operations. No S3 reads. API remains separate. Local evidence only, Jira note pending.

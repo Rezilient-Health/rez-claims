@@ -75,6 +75,24 @@ export async function localRuns(
     throw Error('ISOLATED_DATABASE_REQUIRED');
   const directory = join(root, 'rehearsal');
   const archive = await LocalFolderExchangeAdapter.create(directory);
+  // Verify before scheduling, intake, or resuming any pending publication.
+  const receipts = createReceiptStore(url);
+  try {
+    for await (const { sha256, size } of receipts.localArchiveEvidence()) {
+      const bytes = await archive.readVerifiedArchive(sha256);
+      if (!bytes || BigInt(bytes.length) !== size) throw Error('LOCAL_ARCHIVE_MISMATCH');
+    }
+  } catch (error) {
+    await receipts.close();
+    if (
+      error instanceof Error &&
+      ['ARCHIVE_READ_FAILED', 'INVALID_ARCHIVE_DIGEST', 'LOCAL_ARCHIVE_MISMATCH'].includes(
+        error.message,
+      )
+    )
+      throw Error('LOCAL_ARCHIVE_PREFLIGHT_FAILED');
+    throw error;
+  }
   const files =
     typeof lab === 'function'
       ? lab(archive)
@@ -82,7 +100,6 @@ export async function localRuns(
         ? new SyntheticApiExchange(lab.paths, lab.port, lab.token, archive)
         : archive;
   const claims = createLocalClaims(url),
-    receipts = createReceiptStore(url),
     schedules = createScheduleStore(url),
     rosters = createRosterStore(url);
   // Scope consecutive observations to the active batch, including after a restart.

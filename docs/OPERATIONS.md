@@ -10,6 +10,12 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
 5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
 
+## Local archive verification on restart
+
+Keep the worker stopped and pause operator actions while restoring a matching database and file snapshot. On startup the worker reads each linked local rehearsal archive, including intake rejections and partially linked runs. It checks the receipt, any parsed claim's source identifiers, the stored size and the SHA-256 of the actual bytes. The worker derives each filename from the digest. It never follows a database path. Unlinked inbox files and S3 runs are outside this check.
+
+The event `local_archive_preflight_failed` means the worker stopped before polling, pricing or publishing. Keep the affected snapshot intact. Recover the matching originals from a verified backup, then restart the worker and check its heartbeat and pending publications. Never regenerate evidence from the claim preview or change a recorded digest to fit a file. The API runs separately and this startup check does not lock it. Confirm the receipt, payment and remittance audit history before resuming manual actions.
+
 ## Alert routing for review
 
 These are proposed responsibilities. No on-call assignment, notification delivery or release authority has been configured.

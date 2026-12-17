@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.12 verify reference integrity after synthetic backup restoration · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.13 check backup archive hashes before restarting local processing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **H2.13** — Check archive hashes before restarting local processing.
+- [ ] **H2.14** — Recheck local archive evidence before outbound publication.
+- [x] **H2.13** — Check archive hashes before restarting local processing.
 - [x] **H2.12** — Verify reference integrity after synthetic backup restoration.
 - [x] **H2.11** — Alert on changes to saved schedules, references and roster snapshots.
 - [x] **E2.14** — Show reference failures directly in review and prevent invalid actions.

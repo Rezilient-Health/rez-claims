@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.12 verify reference integrity after synthetic backup restoration · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.13 check backup archive hashes before restarting local processing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.11 include reference integrity exceptions in operational alerts and recovery guidance | H2.12 verify reference integrity after synthetic backup restoration · awaiting_review | Check missing and altered archive files before local restore resumes | H2.13 check backup archive hashes before restarting local processing |
+| H2.12 verify reference integrity after synthetic backup restoration | H2.13 check backup archive hashes before restarting local processing · awaiting_review | Recheck each claim archive before transmitting local responses | H2.14 recheck original local 837 evidence before outbound publication |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -32,7 +32,11 @@ try {
     const timer = setInterval(() => undefined, 60_000);
     shutdown.signal.addEventListener('abort', () => clearInterval(timer), { once: true });
   }
-} catch {
-  console.error('{"event":"worker_startup_or_shutdown_failed"}');
+} catch (error) {
+  console.error(
+    error instanceof Error && error.message === 'LOCAL_ARCHIVE_PREFLIGHT_FAILED'
+      ? '{"event":"local_archive_preflight_failed"}'
+      : '{"event":"worker_startup_or_shutdown_failed"}',
+  );
   process.exitCode = 1;
 }

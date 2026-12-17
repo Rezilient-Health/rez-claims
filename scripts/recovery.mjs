@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cp, readFile, readdir } from 'node:fs/promises';
+import { cp, readFile, readdir, rename, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
@@ -69,6 +69,49 @@ await sandbox(async (source) => {
       );
       await cp(source.root, target.root, { recursive: true });
       assert.deepEqual(await files(target.root), manifest);
+      // Only the disposable target is perturbed. Keep its original copy intact.
+      const checkBlocked = async () => {
+        await assert.rejects(localRuns(target.url, target.root), {
+          message: 'LOCAL_ARCHIVE_PREFLIGHT_FAILED',
+        });
+        assert.equal(
+          (
+            await target.db.query(
+              "SELECT count(*)::int n FROM local_documents WHERE kind='835' AND sent_at IS NOT NULL",
+            )
+          ).rows[0].n,
+          0,
+        );
+      };
+      for (const state of ['REJECTED', 'APPROVED']) {
+        const receipt = before.claims.find((c) => c.claim === state).receipt;
+        const { sha256 } = (
+          await target.db.query('SELECT sha256 FROM inbound_files WHERE receipt_id=$1', [receipt])
+        ).rows[0];
+        const path = join(target.root, 'rehearsal', 'archive', sha256 + '.bin');
+        const saved = join(target.root, sha256 + '.saved');
+        await rename(path, saved);
+        await checkBlocked();
+        const corrupted = await readFile(saved);
+        corrupted[0] ^= 1;
+        await writeFile(path, corrupted, { flag: 'wx' });
+        await checkBlocked();
+        assert.deepEqual(await readFile(path), corrupted);
+        await rename(path, saved + '.fault');
+        await rename(saved, path);
+        await unlink(saved + '.fault');
+        await target.db.query('UPDATE inbound_files SET size=size+1 WHERE receipt_id=$1', [
+          receipt,
+        ]);
+        await checkBlocked();
+        await target.db.query('UPDATE inbound_files SET size=size-1 WHERE receipt_id=$1', [
+          receipt,
+        ]);
+      }
+      assert.deepEqual(await files(target.root), manifest);
+      console.log(
+        'Worker startup rejected missing, same-size altered and size-mismatched archives on approved and rejected claims.',
+      );
       const restored = createLocalClaims(target.url);
       const worker = await localRuns(target.url, target.root);
       try {
