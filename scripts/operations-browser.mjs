@@ -93,6 +93,18 @@ try {
     .getByText(/Batch .*RESERVED/)
     .first()
     .waitFor();
+  await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await button('Initiate simulated payout').click();
+  await button('Simulate settlement').waitFor();
+  await p.goto(root + '/operations?tab=Payments&run=' + run);
+  await button('Generate sample statement').click();
+  await p.getByText('Matched', { exact: true }).waitFor();
+  p.once('dialog', (d) => d.accept());
+  await button('Record settlement').click();
+  await p.getByText('Already posted', { exact: true }).waitFor();
+  await tab('Exceptions');
+  await p.getByRole('button', { name: /^Reviewer ·/ }).click();
+  assert.equal(new URL(p.url()).searchParams.get('team'), 'Reviewer');
   await tab('Files');
   await p.getByLabel('Search across runs').fill(claimId);
   await p

@@ -1,3 +1,4 @@
+import { SettlementReview } from './SettlementReview.js';
 import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
@@ -137,8 +138,20 @@ export function Operations() {
     new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
+  const workstream = (r: CaseRow) =>
+    r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+      ? 'Finance'
+      : r.escalated
+        ? human(r.owner ?? 'Reviewer')
+        : r.remit === 'REJECTED' ||
+            r.docs.some((d) => d.state === 'Failed') ||
+            r.claim === 'REJECTED'
+          ? 'Admin'
+          : 'Reviewer';
+  const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
+      (tab !== 'Exceptions' || !owner || workstream(r) === owner) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
         [r.claim, r.payment, r.remit, ...reasons(r), ...r.docs.map((d) => d.kind)].includes(
@@ -325,6 +338,38 @@ export function Operations() {
       )}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>
+          {tab === 'Exceptions' && (
+            <section className="panel">
+              <div className="tools">
+                <h2>Route exceptions</h2>
+                <button
+                  className={!owner ? 'run-button' : 'link'}
+                  onClick={() => {
+                    turn(0);
+                    navigate({ tab });
+                  }}
+                >
+                  All teams
+                </button>
+                {['Reviewer', 'Benefits', 'Pricing', 'Admin', 'Finance'].map((team) => (
+                  <button
+                    key={team}
+                    className={owner === team ? 'run-button' : 'link'}
+                    onClick={() => {
+                      turn(0);
+                      navigate({ tab, team });
+                    }}
+                  >
+                    {team} · {issues.filter((r) => workstream(r) === team).length}
+                  </button>
+                ))}
+              </div>
+              <p>
+                Choose a team to review its exceptions. Reprocessing creates a separate linked run
+                and preserves the original submission.
+              </p>
+            </section>
+          )}
           {focus && (
             <section className="panel op-detail">
               <div className="tools">
@@ -350,6 +395,33 @@ export function Operations() {
               </p>
               {c && batch && (
                 <>
+                  {tab === 'Exceptions' && (
+                    <div className="op-line">
+                      <strong>Next team · {workstream(focus)}</strong>
+                      <Link
+                        className="link"
+                        to={
+                          workstream(focus) === 'Finance'
+                            ? path('Payments', focus.batch)
+                            : review(focus)
+                        }
+                      >
+                        {workstream(focus) === 'Finance'
+                          ? 'Review payment'
+                          : 'Review claim and evidence'}
+                      </Link>
+                      {info?.replay && (
+                        <Link to={path('Claims', '', info.replay)}>Original claim</Link>
+                      )}
+                      {runs
+                        .filter((r) => r.replay === focus.id)
+                        .map((r) => (
+                          <Link key={r.id} to={path('Tests', r.id)}>
+                            Replay {short(r.id)}
+                          </Link>
+                        ))}
+                    </div>
+                  )}
                   <div className="op-line">
                     Received {stamp(focus.at)}{' '}
                     <b>
@@ -713,6 +785,17 @@ export function Operations() {
               </>
             )}
           </section>
+          {batch && (
+            <SettlementReview
+              key={batch.id}
+              batch={batch}
+              rows={rows}
+              disabled={
+                !can('settle') || !!info?.revoked.includes('payment_approver') || detail.isError
+              }
+              send={send}
+            />
+          )}
           <section className="panel">
             <h2>Outstanding by run · {sum(outstanding)}</h2>
             {runs.map((r) => {

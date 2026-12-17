@@ -83,3 +83,9 @@ Select **Escalated** in the main queue. Filter by role or hours waiting. The old
 In **Operations → Reference data**, choose a base version. Inspect rates or search the member, employer and provider rosters for a service date. Download the selected CSV to see the exact synthetic headers. Administrators can import replacement CSVs, inspect changes, choose effective dates and save a new SYN-LAB- version. Use **Run saved version** to generate 14 cases with the pinned version.
 
 Rates use integer cents for per-unit amounts or basis points for percentages. The importer accepts simple unquoted synthetic CSV only. New source formats, contract interpretation, real identifiers and signed rates remain outside this local workflow.
+
+## Synthetic settlement review
+
+Open **Operations → Payments** and select a local batch. Initiate an approved and reserved test payment in the claim view. Generate a sample statement or upload a synthetic CSV using the exact header `trace,bankReference,amountCents`. Both references must be UUIDs. The trace is the claim ID. Enter positive integer cents. The preview rejects repeated, unknown, mismatched and previously posted instructions. Confirm an exact match to record settlement. Reconcile only after the 835 acknowledgment and settlement are present.
+
+Use **Operations → Exceptions** to filter by responsible team, inspect the evidence or open linked replay runs. Returned funds require review. No reissue is automated.
