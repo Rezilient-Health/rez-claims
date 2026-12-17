@@ -1,6 +1,6 @@
 # Phase plan
 
-**C2.3 snapshot verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D1.3 eligibility holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -129,7 +129,7 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase C — Reference data
 
-Status: `not_started` · Estimate: 15 person-days · Gate: Gate B/C shared with Phase B; source provenance and approved schedule controls retained.
+Status: `in_progress` · Estimate: 15 person-days · Gate: Gate B/C shared with Phase B; source provenance and approved schedule controls retained.
 
 ### C1 — Fee schedule model, loader, versioning
 
@@ -157,19 +157,19 @@ Acceptance evidence: Synthetic CSV bundle and isolated database replay tests pas
 
 ## Phase D — Pricing and decisions
 
-Status: `not_started` · Estimate: 36 person-days · Gate: Gate D/E: independent price comparison matches to the cent; held claims reach the review UI with evidence.
+Status: `in_progress` · Estimate: 36 person-days · Gate: Gate D/E: independent price comparison matches to the cent; held claims reach the review UI with evidence.
 
 ### D1 — Eligibility and provider checks
 
-Status: `not_started` · Estimate: 6 days · Class: P · Owner: unassigned
+Status: `awaiting_review` · Estimate: 6 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: B5, C2. Source: §§2, 8.
 
-- [ ] **D1.1** — Check engagement, Raleigh and employer eligibility on service dates.
-- [ ] **D1.2** — Validate billing NPI against effective provider lists and retain evidence.
-- [ ] **D1.3** — Verify missing member, ineligible date and unknown provider produce review holds.
+- [x] **D1.1** — Check engagement, Raleigh and employer eligibility on service dates.
+- [x] **D1.2** — Validate billing NPI against effective provider lists and retain evidence.
+- [x] **D1.3** — Verify missing member, ineligible date and unknown provider produce review holds.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Local eligibility policy tested. B5 integration and production source verification pending.
 
 ### D2 — Pricing engine with range resolution
 

@@ -5,3 +5,4 @@ export type {
 } from './files/ClaimFileExchangePort.js';
 export type { ReceiptStorePort, ArchivedReceipt } from './files/ReceiptStorePort.js';
 export { InboundReceiptPoller } from './files/InboundReceiptPoller.js';
+export { checkEligibility } from './eligibility.js';
