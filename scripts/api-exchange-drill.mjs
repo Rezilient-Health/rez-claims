@@ -8,177 +8,201 @@ import { template, scenarios, assess, paymentRegister } from '@rez-claims/contra
 import { createLocalClaims, fixture } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
+import { sftpLab } from './sftp-lab.mjs';
 import { mockBank } from './mock-bank.mjs';
 import { InboundReceiptPoller, submitReserved } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-await sandbox(async ({ url, root }) => {
-  const id = randomUUID();
-  const token = randomBytes(32).toString('hex');
-  const paths = Object.fromEntries(
-    ['inbound', 'outbound', 'remit'].map((flow) => [flow, template(flow, 'HTTPS').path]),
-  );
-  const sources = new Map(
-    scenarios.map((name) => [id + '-' + name + '.json', Buffer.from(fixture(id, name))]),
-  );
-  const modifiedAt = new Date().toISOString();
-  const responses = new Map();
-  const responsePath = template('response', 'HTTPS').path;
-  const sent = new Map();
-  let lost = false;
-  const server = createServer(async (req, res) => {
-    const end = (code, data) => {
-      res.writeHead(code);
-      res.end(data);
-    };
-    if (req.headers.authorization !== 'Bearer ' + token) return end(401);
-    const path = req.url.slice(1);
-    const inbound = path.startsWith(responsePath) ? responsePath : paths.inbound;
-    const items = inbound === responsePath ? responses : sources;
-    if (req.method === 'GET' && path === inbound)
-      return end(
-        200,
-        JSON.stringify(
-          [...items].map(([key, b]) => ({
-            key,
-            size: b.length,
-            revision: digest(b),
-            modifiedAt,
-          })),
-        ),
-      );
-    if (req.method === 'GET' && path.startsWith(inbound)) {
-      const bytes = items.get(path.slice(inbound.length));
-      if (!bytes || req.headers['if-match'] !== '"' + digest(bytes) + '"') return end(412);
-      return end(200, bytes);
-    }
-    if (!path.startsWith(paths.outbound) && !path.startsWith(paths.remit)) return end(404);
-    if (req.method === 'GET') return end(sent.has(path) ? 200 : 404, sent.get(path));
-    if (req.method !== 'PUT' || req.headers['if-none-match'] !== '*' || sent.has(path))
-      return end(412);
-    const chunks = [];
-    for await (const part of req) chunks.push(part);
-    sent.set(path, Buffer.concat(chunks));
-    if (!lost && path.startsWith(paths.remit)) {
-      const { documentId } = JSON.parse(sent.get(path));
-      responses.set(
-        documentId + '.json',
-        Buffer.from(JSON.stringify({ documentId, response: '999_ACCEPTED' })),
-      );
-      lost = true;
-      return res.destroy();
-    }
-    end(201);
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const lab = { port: server.address().port, token, paths };
-  const store = createLocalClaims(url);
-  let worker, bank;
-  try {
-    worker = await localRuns(url, root, lab);
-    const get = async () => (await store.list(undefined, id))[0];
-    const claim = async () => (await get()).claims.find((c) => c.scenario === 'professional');
-    const move = async (action, options = {}) => {
-      const c = await claim();
-      await store.command({ id: c.id, version: c.version, action, ...options });
-    };
-    await store.command({ action: 'start', id, trigger: 'INITIATION' });
-    await worker.tick();
-    await worker.tick();
-    const run = await get();
-    assert.equal(run.claims.length, 14);
-    assert.ok(assess(run).every((x) => x.status === 'Passed'));
-    for (const bytes of sources.values()) {
-      assert.deepEqual(
-        await readFile(join(root, 'rehearsal', 'archive', digest(bytes) + '.bin')),
-        bytes,
-      );
-    }
-    for (const c of run.claims)
-      for (const d of c.documents) assert.ok(sent.has(paths.outbound + d.id + '.json'));
-    await move('approve');
-    await move('reserve');
-    bank = await mockBank();
-    const reserved = await claim();
-    assert.equal(reserved.payment, 'RESERVED');
-    const instruction = { clientReference: reserved.id, amountCents: reserved.review.total };
-    const accepted = await submitReserved(bank.client, instruction);
-    assert.equal(accepted.state, 'ACCEPTED');
-    assert.deepEqual(await submitReserved(bank.client, instruction), accepted);
-    assert.equal(bank.submissions(), 1);
-    assert.equal(await bank.client.availableCents(), 487500);
-    await move('initiate');
-    await worker.close();
-    worker = await localRuns(url, root, lab);
-    await worker.tick();
-    const c = await claim();
-    const documentId = c.documents.find((d) => d.kind === '835').id;
-    const remit = JSON.parse(sent.get(paths.remit + documentId + '.json'));
-    assert.equal(remit.documentId, documentId);
-    assert.equal(remit.trace, c.id);
-    assert.equal(remit.amount, 12500);
-    assert.ok(lost);
-    const archive = await LocalFolderExchangeAdapter.create(join(root, 'responses'));
-    const api = new SyntheticApiExchange(
-      { ...paths, inbound: responsePath },
-      lab.port,
-      token,
-      archive,
+for (const transport of ['HTTPS', 'SFTP'])
+  await sandbox(async ({ url, root }) => {
+    const id = randomUUID();
+    const token = randomBytes(32).toString('hex');
+    const paths = Object.fromEntries(
+      ['inbound', 'outbound', 'remit'].map((flow) => [flow, template(flow, transport).path]),
     );
-    const receipts = createReceiptStore(url);
-    try {
-      const poller = new InboundReceiptPoller(api, receipts);
-      await poller.poll(Date.now());
-      await poller.poll(Date.now());
-      assert.equal(responses.size, 1);
-      const hash = digest(responses.get(documentId + '.json'));
-      const ack = JSON.parse(await archive.readVerifiedArchive(hash));
-      assert.deepEqual(ack, { documentId, response: '999_ACCEPTED' });
-      await move('acknowledge', ack);
-    } finally {
-      await receipts.close();
-    }
-    await assert.rejects(move('reconcile'));
-    bank.settle(instruction.clientReference);
-    const settled = await bank.client.lookup(instruction);
-    assert.equal(settled.state, 'SETTLED');
-    assert.equal(settled.bankReference, accepted.bankReference);
-    await move('settle', {
-      confirmedCents: settled.amountCents,
-      bankReference: settled.bankReference,
+    const sources = new Map(
+      scenarios.map((name) => [id + '-' + name + '.json', Buffer.from(fixture(id, name))]),
+    );
+    const modifiedAt = new Date().toISOString();
+    const responses = new Map();
+    const responsePath = template('response', transport).path;
+    const sent = new Map();
+    let lost = false;
+    const publish = (path, bytes) => {
+      sent.set(path, bytes);
+      if (path.startsWith(paths.remit)) {
+        const { documentId } = JSON.parse(bytes);
+        responses.set(
+          documentId + '.json',
+          Buffer.from(JSON.stringify({ documentId, response: '999_ACCEPTED' })),
+        );
+      }
+    };
+    const server = createServer(async (req, res) => {
+      const end = (code, data) => {
+        res.writeHead(code);
+        res.end(data);
+      };
+      if (req.headers.authorization !== 'Bearer ' + token) return end(401);
+      const path = req.url.slice(1);
+      const inbound = path.startsWith(responsePath) ? responsePath : paths.inbound;
+      const items = inbound === responsePath ? responses : sources;
+      if (req.method === 'GET' && path === inbound)
+        return end(
+          200,
+          JSON.stringify(
+            [...items].map(([key, b]) => ({
+              key,
+              size: b.length,
+              revision: digest(b),
+              modifiedAt,
+            })),
+          ),
+        );
+      if (req.method === 'GET' && path.startsWith(inbound)) {
+        const bytes = items.get(path.slice(inbound.length));
+        if (!bytes || req.headers['if-match'] !== '"' + digest(bytes) + '"') return end(412);
+        return end(200, bytes);
+      }
+      if (!path.startsWith(paths.outbound) && !path.startsWith(paths.remit)) return end(404);
+      if (req.method === 'GET') return end(sent.has(path) ? 200 : 404, sent.get(path));
+      if (req.method !== 'PUT' || req.headers['if-none-match'] !== '*' || sent.has(path))
+        return end(412);
+      const chunks = [];
+      for await (const part of req) chunks.push(part);
+      publish(path, Buffer.concat(chunks));
+      if (!lost && path.startsWith(paths.remit)) {
+        lost = true;
+        return res.destroy();
+      }
+      end(201);
     });
-    await move('reconcile');
-    await worker.tick();
-    assert.equal((await claim()).payment, 'RECONCILED');
-    assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
-    bank.returnFunds(c.id);
-    const returned = await bank.client.lookup(instruction);
-    assert.equal(returned.state, 'RETURNED');
-    assert.equal(returned.bankReference, accepted.bankReference);
-    const reversal = {
-      action: 'return_payment',
-      id: c.id,
-      version: (await claim()).version,
-      reference: returned.returnReference,
-    };
-    await store.operate(reversal);
-    await store.operate(reversal);
-    const register = paymentRegister(await get());
-    assert.equal(register.paid, 0);
-    assert.equal(register.outstanding, 12500);
-    assert.equal(register.rows[0].returnedCents, 12500);
-    assert.equal(await bank.client.availableCents(), 500000);
-    assert.equal(bank.submissions(), 1);
-    console.log(
-      'Synthetic API: 14 scenarios, verified archives, restart, lost PUT response, one 835, acknowledgment, bank timeout, reconciliation and post-settlement return passed.',
-    );
-  } finally {
-    bank?.close();
-    server.close();
-    server.closeAllConnections();
-    await Promise.all([worker?.close(), store.close()]);
-  }
-});
+    const ssh =
+      transport === 'SFTP'
+        ? await sftpLab({ ...paths, response: responsePath }, sources, responses, publish)
+        : undefined;
+    if (!ssh) {
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+    }
+    const lab = ssh?.exchange ?? { port: server.address().port, token, paths };
+    const store = createLocalClaims(url);
+    let worker, bank;
+    try {
+      worker = await localRuns(url, root, lab);
+      const get = async () => (await store.list(undefined, id))[0];
+      const claim = async () => (await get()).claims.find((c) => c.scenario === 'professional');
+      const move = async (action, options = {}) => {
+        const c = await claim();
+        await store.command({ id: c.id, version: c.version, action, ...options });
+      };
+      await store.command({ action: 'start', id, trigger: 'INITIATION' });
+      await worker.tick();
+      await worker.tick();
+      const run = await get();
+      assert.equal(run.claims.length, 14);
+      assert.ok(assess(run).every((x) => x.status === 'Passed'));
+      for (const bytes of sources.values()) {
+        assert.deepEqual(
+          await readFile(join(root, 'rehearsal', 'archive', digest(bytes) + '.bin')),
+          bytes,
+        );
+      }
+      for (const c of run.claims)
+        for (const d of c.documents) assert.ok(sent.has(paths.outbound + d.id + '.json'));
+      await move('approve');
+      await move('reserve');
+      bank = await mockBank();
+      const reserved = await claim();
+      assert.equal(reserved.payment, 'RESERVED');
+      const instruction = { clientReference: reserved.id, amountCents: reserved.review.total };
+      const accepted = await submitReserved(bank.client, instruction);
+      assert.equal(accepted.state, 'ACCEPTED');
+      assert.deepEqual(await submitReserved(bank.client, instruction), accepted);
+      assert.equal(bank.submissions(), 1);
+      assert.equal(await bank.client.availableCents(), 487500);
+      await move('initiate');
+      await worker.close();
+      worker = await localRuns(url, root, lab);
+      await worker.tick();
+      const c = await claim();
+      const documentId = c.documents.find((d) => d.kind === '835').id;
+      const remit = JSON.parse(sent.get(paths.remit + documentId + '.json'));
+      assert.equal(remit.documentId, documentId);
+      assert.equal(remit.trace, c.id);
+      assert.equal(remit.amount, 12500);
+      if (ssh) {
+        const publisher = ssh.exchange(null);
+        const key = documentId + '.json';
+        const expected = sent.get(paths.remit + key);
+        await publisher.publishOutbound(key, expected, '835');
+        await assert.rejects(
+          publisher.publishOutbound(key, Buffer.from('{}'), '835'),
+          /SFTP_OUTPUT_CONFLICT/,
+        );
+        assert.deepEqual(sent.get(paths.remit + key), expected);
+        await assert.rejects(publisher.readInbound('../outside.json'), /SFTP_UNLISTED/);
+      }
+      if (!ssh) assert.ok(lost);
+      const archive = await LocalFolderExchangeAdapter.create(join(root, 'responses'));
+      const api = ssh
+        ? ssh.exchange(archive, responsePath)
+        : new SyntheticApiExchange({ ...paths, inbound: responsePath }, lab.port, token, archive);
+      const receipts = createReceiptStore(url);
+      try {
+        const poller = new InboundReceiptPoller(api, receipts);
+        await poller.poll(Date.now());
+        await poller.poll(Date.now());
+        assert.equal(responses.size, 1);
+        const hash = digest(responses.get(documentId + '.json'));
+        const ack = JSON.parse(await archive.readVerifiedArchive(hash));
+        assert.deepEqual(ack, { documentId, response: '999_ACCEPTED' });
+        await move('acknowledge', ack);
+      } finally {
+        await receipts.close();
+      }
+      await assert.rejects(move('reconcile'));
+      bank.settle(instruction.clientReference);
+      const settled = await bank.client.lookup(instruction);
+      assert.equal(settled.state, 'SETTLED');
+      assert.equal(settled.bankReference, accepted.bankReference);
+      await move('settle', {
+        confirmedCents: settled.amountCents,
+        bankReference: settled.bankReference,
+      });
+      await move('reconcile');
+      await worker.tick();
+      assert.equal((await claim()).payment, 'RECONCILED');
+      assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
+      bank.returnFunds(c.id);
+      const returned = await bank.client.lookup(instruction);
+      assert.equal(returned.state, 'RETURNED');
+      assert.equal(returned.bankReference, accepted.bankReference);
+      const reversal = {
+        action: 'return_payment',
+        id: c.id,
+        version: (await claim()).version,
+        reference: returned.returnReference,
+      };
+      await store.operate(reversal);
+      await store.operate(reversal);
+      const register = paymentRegister(await get());
+      assert.equal(register.paid, 0);
+      assert.equal(register.outstanding, 12500);
+      assert.equal(register.rows[0].returnedCents, 12500);
+      assert.equal(await bank.client.availableCents(), 500000);
+      assert.equal(bank.submissions(), 1);
+      console.log(
+        (ssh ? 'SFTP' : 'Loopback HTTP') +
+          ' synthetic exchange passed including 14 scenarios, verified archives, restart, one 835, acknowledgment, bank timeout, reconciliation and post-settlement return.',
+      );
+    } finally {
+      bank?.close();
+      ssh?.close();
+      if (!ssh) server.close();
+      server.closeAllConnections();
+      await Promise.all([worker?.close(), store.close()]);
+    }
+  });

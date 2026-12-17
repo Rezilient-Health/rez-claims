@@ -9,7 +9,7 @@ import {
   createScheduleStore,
   createRosterStore,
 } from '@rez-claims/db';
-import { InboundReceiptPoller } from '@rez-claims/domain';
+import { InboundReceiptPoller, type ClaimFileExchangePort } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { inspectEnvelope } from '@rez-claims/x12';
 
@@ -78,11 +78,13 @@ export async function priceBatch(
 export async function localRuns(
   url: string,
   root: string,
-  lab?: {
-    port: number;
-    token: string;
-    paths: ConstructorParameters<typeof SyntheticApiExchange>[0];
-  },
+  lab?:
+    | ((storage: LocalFolderExchangeAdapter) => ClaimFileExchangePort)
+    | {
+        port: number;
+        token: string;
+        paths: ConstructorParameters<typeof SyntheticApiExchange>[0];
+      },
 ) {
   if (
     lab &&
@@ -93,7 +95,12 @@ export async function localRuns(
     throw Error('ISOLATED_DATABASE_REQUIRED');
   const directory = join(root, 'rehearsal');
   const archive = await LocalFolderExchangeAdapter.create(directory);
-  const files = lab ? new SyntheticApiExchange(lab.paths, lab.port, lab.token, archive) : archive;
+  const files =
+    typeof lab === 'function'
+      ? lab(archive)
+      : lab
+        ? new SyntheticApiExchange(lab.paths, lab.port, lab.token, archive)
+        : archive;
   const claims = createLocalClaims(url),
     receipts = createReceiptStore(url),
     schedules = createScheduleStore(url),

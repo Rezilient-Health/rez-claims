@@ -1,0 +1,225 @@
+import ssh from 'ssh2';
+import { once } from 'node:events';
+import { promisify } from 'node:util';
+import { createHash, randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+const { STATUS_CODE: code, OPEN_MODE: mode } = ssh.utils.sftp;
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const name = /^[a-zA-Z0-9_-]{1,120}\.json$/;
+const limit = 1024 * 1024;
+
+// In-memory SFTP subsystem, only the four paths generated for this rehearsal.
+function serve(s, dirs, onPublish) {
+  const handles = new Map();
+  const staged = new Map();
+  function open(id, data) {
+    const key = randomUUID().slice(0, 16);
+    handles.set(key, data);
+    s.handle(id, Buffer.from(key));
+  }
+  const fail = (id) => s.status(id, code.FAILURE);
+  function locate(path) {
+    const dir = dirs.find((d) => path.startsWith(d.path));
+    if (!dir) return null;
+    const key = path.slice(dir.path.length);
+    return name.test(key) ? { dir, key } : null;
+  }
+  s.on('OPENDIR', (id, path) => {
+    const d = dirs.find((d) => !d.write && d.path === path);
+    if (!d) return fail(id);
+    open(id, {
+      list: [...d.rows].map(([filename, b]) => ({
+        filename,
+        longname: filename,
+        attrs: { size: b.length, mode: 0o100400, mtime: d.time, atime: d.time },
+      })),
+    });
+  });
+  s.on('READDIR', (id, h) => {
+    const list = handles.get(h.toString())?.list;
+    if (!list) return fail(id);
+    if (!list.length) return s.status(id, code.EOF);
+    s.name(id, list.splice(0));
+  });
+  s.on('OPEN', (id, path, flags) => {
+    if (flags === mode.READ) {
+      const f = locate(path);
+      const bytes = f?.dir.rows.get(f.key);
+      if (!bytes) return s.status(id, code.NO_SUCH_FILE);
+      return open(id, { bytes });
+    }
+    const f = locate(path.slice(0, -5));
+    if (
+      !(flags & mode.EXCL) ||
+      !(flags & mode.WRITE) ||
+      !path.endsWith('.part') ||
+      !f?.dir.write ||
+      staged.has(path)
+    )
+      return fail(id);
+    open(id, { path, bytes: Buffer.alloc(0) });
+  });
+  s.on('READ', (id, h, offset, len) => {
+    const entry = handles.get(h.toString());
+    if (!entry?.bytes || entry.path) return fail(id);
+    if (offset >= entry.bytes.length) return s.status(id, code.EOF);
+    s.data(id, entry.bytes.subarray(offset, offset + len));
+  });
+  s.on('WRITE', (id, h, offset, bytes) => {
+    const entry = handles.get(h.toString());
+    if (!entry?.path || entry.bytes.length !== offset || offset + bytes.length > limit)
+      return fail(id);
+    entry.bytes = Buffer.concat([entry.bytes, bytes]);
+    s.status(id, code.OK);
+  });
+  s.on('CLOSE', (id, h) => {
+    const entry = handles.get(h.toString());
+    if (!entry) return fail(id);
+    if (entry.path) staged.set(entry.path, entry.bytes);
+    handles.delete(h.toString());
+    s.status(id, code.OK);
+  });
+  s.on('RENAME', (id, from, to) => {
+    const f = locate(to);
+    const bytes = staged.get(from);
+    if (!bytes || !f?.dir.write || f.dir.rows.has(f.key) || !from.startsWith(f.dir.path))
+      return fail(id);
+    f.dir.rows.set(f.key, bytes);
+    staged.delete(from);
+    onPublish(to, bytes);
+    s.status(id, code.OK);
+  });
+}
+export async function sftpLab(paths, sources, responses, onPublish) {
+  const time = Math.floor(Date.now() / 1000);
+  const dirs = Object.entries(paths).map(([flow, path]) => ({
+    path,
+    time,
+    write: ['outbound', 'remit'].includes(flow),
+    rows: flow === 'inbound' ? sources : flow === 'response' ? responses : new Map(),
+  }));
+  const host = ssh.utils.generateKeyPairSync('ed25519');
+  const user = ssh.utils.generateKeyPairSync('ed25519');
+  const allowed = ssh.utils.parseKey(user.public);
+  const pin = hash(ssh.utils.parseKey(host.public).getPublicSSH());
+  const server = new ssh.Server({ hostKeys: [host.private] }, (client) => {
+    client.on('error', () => client.end());
+    client.on('authentication', (ctx) => {
+      if (
+        ctx.method === 'publickey' &&
+        ctx.username === 'synthetic' &&
+        ctx.key.data.equals(allowed.getPublicSSH()) &&
+        (!ctx.signature || allowed.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)
+      )
+        return ctx.accept();
+      ctx.reject(['publickey']);
+    });
+    client.on('ready', () =>
+      client.on('session', (accept) =>
+        accept().on('sftp', (start) => serve(start(), dirs, onPublish)),
+      ),
+    );
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  async function connect(expected, privateKey) {
+    const client = new ssh.Client();
+    try {
+      const ready = once(client, 'ready');
+      client.connect({
+        host: '127.0.0.1',
+        port: server.address().port,
+        username: 'synthetic',
+        privateKey,
+        hostHash: 'sha256',
+        hostVerifier: (value) => value === expected,
+        readyTimeout: 5000,
+      });
+      await ready;
+      const s = await promisify(client.sftp.bind(client))();
+      return { s, client };
+    } catch (error) {
+      client.destroy();
+      throw error;
+    }
+  }
+  try {
+    await assert.rejects(connect('0'.repeat(64), user.private), /Host denied|verification failed/i);
+    await assert.rejects(
+      connect(pin, ssh.utils.generateKeyPairSync('ed25519').private),
+      /authentication methods failed/i,
+    );
+    const { s, client } = await connect(pin, user.private);
+    return {
+      exchange: (archive, inbound = paths.inbound) => exchange(s, paths, archive, inbound),
+      close() {
+        client.end();
+        server.close();
+      },
+    };
+  } catch (error) {
+    server.close();
+    throw error;
+  }
+}
+
+function exchange(s, paths, archive, inbound) {
+  const call = (method, ...args) => promisify(s[method].bind(s))(...args);
+  const read = async (path) => {
+    const handle = await call('open', path, 'r');
+    try {
+      const chunks = [];
+      let offset = 0;
+      while (offset <= limit) {
+        const buf = Buffer.alloc(16384);
+        const count = await call('read', handle, buf, 0, buf.length, offset);
+        if (!count) return Buffer.concat(chunks);
+        chunks.push(buf.subarray(0, count));
+        offset += count;
+      }
+      throw Error('SFTP_SIZE_LIMIT');
+    } finally {
+      await call('close', handle);
+    }
+  };
+  const listed = new Map();
+  return {
+    async listInbound() {
+      listed.clear();
+      const rows = await call('readdir', inbound);
+      return rows.map(({ filename: key, attrs }) => {
+        if (!name.test(key) || listed.has(key) || !attrs.isFile() || attrs.size > limit)
+          throw Error('SFTP_INVALID_ITEM');
+        listed.set(key, attrs.size);
+        return { key, size: attrs.size, modifiedAt: new Date(attrs.mtime * 1000) };
+      });
+    },
+    async readInbound(key) {
+      if (!listed.has(key)) throw Error('SFTP_UNLISTED');
+      const bytes = await read(inbound + key);
+      if (bytes.length !== listed.get(key)) throw Error('SFTP_SIZE_CHANGED');
+      return bytes;
+    },
+    archive: (key, bytes) => archive.archive(key, bytes),
+    async publishOutbound(key, input, kind) {
+      if (!name.test(key) || !input.length || input.length > limit)
+        throw Error('SFTP_INVALID_OUTPUT');
+      const bytes = Buffer.from(input);
+      const dir = kind === '835' ? paths.remit : paths.outbound;
+      const part = dir + randomUUID() + '.json.part';
+      const handle = await call('open', part, 'wx');
+      try {
+        await call('write', handle, bytes, 0, bytes.length, 0);
+      } finally {
+        await call('close', handle);
+      }
+      try {
+        await call('rename', part, dir + key);
+      } catch {
+        // Only a byte-identical previously published file can confirm a replay.
+      }
+      if (!(await read(dir + key)).equals(bytes)) throw Error('SFTP_OUTPUT_CONFLICT');
+      return { key, size: bytes.length, sha256: hash(bytes) };
+    },
+  };
+}
