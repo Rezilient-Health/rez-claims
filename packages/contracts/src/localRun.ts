@@ -285,6 +285,7 @@ export const LocalRuns = z.array(
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
+  'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',
   'RESPONSE_FAILED',

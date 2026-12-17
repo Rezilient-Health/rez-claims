@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createLocalClaims } from '@rez-claims/db';
@@ -11,8 +12,20 @@ export async function stage(lab, count, task) {
   const ids = Array.from({ length: count }, () => randomUUID());
   try {
     for (const id of ids) await store.command({ action: 'start', id, trigger: 'SETTLEMENT' });
-    for (let i = 0; i < count * 4 && (await store.pending()).length; i++) await worker.tick();
-    assert.equal((await store.pending()).length, 0);
+    // Give deferred pricing work time to become eligible between polls.
+    // A stopped run leaves pending() and fails the problem check below.
+    const deadlines = new Map(ids.map((id) => [id, 0]));
+    let [next] = await store.pending();
+    while (next) {
+      const id = next.id;
+      assert.ok(deadlines.has(id), 'Unexpected run in disposable database');
+      const deadline = deadlines.get(id) || Date.now() + 30000;
+      deadlines.set(id, deadline);
+      assert.ok(Date.now() < deadline, 'Synthetic run still pending after 30 seconds');
+      await worker.tick();
+      [next] = await store.pending();
+      if (next?.id === id) await delay(100);
+    }
     const rows = [];
     for (const id of ids) {
       const [batch] = await store.list(undefined, id);

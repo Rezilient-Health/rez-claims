@@ -25,6 +25,7 @@ export const Alerts = z.object({
           'Dead letter',
           'Pickup failed',
           'Response failed',
+          'Reservation mismatch',
           'Funding wait',
           'Bank mismatch',
           'Bank return',

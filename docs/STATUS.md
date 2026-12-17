@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.9 expose batch reconciliation and receipt links in Operations Payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.10 surface group trace exceptions in the operational worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.8 verify mixed-claim reservations against their shared batch trace |
-| Current item | G1.9 expose batch reconciliation and receipt links in Operations Payments |
+| Previous item | G1.9 expose batch reconciliation and receipt links in Operations Payments |
+| Current item | G1.10 surface group trace exceptions in the operational worklist |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/group-reconciliation / 294fbb7 |
-| Scope / paths | Selected local run contract, Payments detail, claim receipt links and mobile evidence checks. |
-| Next concrete step | Route affected claims to Finance from the operational worklist |
-| Next item in phase | G1.10 surface group trace exceptions in the operational worklist |
-| Next queued package | G1.10 surface group trace exceptions in the operational worklist |
+| Branch / base | feat/trace-worklist / 16addad |
+| Scope / paths | Reservation trace checks shared across worklist and operational alerts, database and browser tests. |
+| Next concrete step | Test restored payment mismatches, paused outbound publication and safe resumption |
+| Next item in phase | G1.11 rehearse payment exception recovery across restored synthetic batches |
+| Next queued package | G1.11 rehearse payment exception recovery across restored synthetic batches |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.9 evidence below. |
+| Verification | See dated G1.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -507,3 +507,7 @@ Codex implemented an append-only approval snapshot for local grouped reservation
 ### December 17, 2026 — G1.9 expose batch reconciliation and receipt links in Operations Payments — awaiting_review
 
 Codex implemented Operations payment evidence and 837 access with a repeatable snapshot. The server checks all claims in the group. A one-cent sibling discrepancy disabled initiation during the mobile registered-report-browser drill. Serial reads cleared a driver warning. operations-drill, recovery and registered-report-browser passed under --throw-deprecation. npm run check passed 109 tests. operations-browser initially saw a settlement conflict while the worker published the 835. It passed Demo and desktop/mobile Operations after waiting for the publication revision. Stale updates remain blocked. No live payment approval.
+
+### December 17, 2026 — G1.10 surface group trace exceptions in the operational worklist — awaiting_review
+
+Codex reused the G1.8 reservation check in local alerts and worklist filtering. The queue shows each affected claim once and suppresses payment prompts. npm run check passed 109 tests. An initial disposable run remained pending after four rapid polls. Updated the harness to poll the actual pending queue with a per-run deadline. Strict operations-drill, registered-report-browser and contention tests passed. The mobile test navigated to batch evidence through the filtered worklist. The 15-run test processed 210 submissions, 165 pricing jobs and 15 remittances. It rejected 180 of 240 competing commands as stale with zero dead letters. No historical records were repaired.

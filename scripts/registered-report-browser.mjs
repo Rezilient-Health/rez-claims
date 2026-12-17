@@ -161,6 +161,18 @@ await sandbox((lab) =>
       await facility.getByRole('link').click();
       await page.getByRole('link', { name: 'Review batch evidence' }).waitFor();
       assert.ok(await page.getByRole('button', { name: 'Initiate simulated payout' }).isDisabled());
+      await page.getByRole('button', { name: 'Run tools' }).click();
+      await page
+        .getByText(/Operational alerts/)
+        .first()
+        .click();
+      await page.getByText('Reservation mismatch', { exact: true }).first().waitFor();
+      await page.getByRole('button', { name: /Open worklist/ }).click();
+      await page.getByLabel('Needs attention').selectOption('RESERVATION_MISMATCH');
+      await page.getByText(/2 matching items/).waitFor();
+      await page.locator('.worklist .work-item').first().click();
+      await page.getByRole('link', { name: 'Review batch evidence' }).click();
+      await checks.getByText('Finance review required').waitFor();
       await changeReserve(15000);
       await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
       const panel = page.getByRole('region', { name: 'Registered group payments' });

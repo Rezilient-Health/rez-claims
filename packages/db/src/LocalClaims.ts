@@ -1,4 +1,9 @@
-import { recordGroup, verifyGroup, reservationGroups } from './reservationGroups.js';
+import {
+  blockedReservations,
+  recordGroup,
+  verifyGroup,
+  reservationGroups,
+} from './reservationGroups.js';
 import { verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -1230,12 +1235,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     async alerts(input: AlertSettings) {
       const settings = AlertSettings.parse(input);
       const [result] = await db.$queryRaw<{ total: number; rows: unknown }[]>`
- WITH cutoff AS (
+ WITH blocked AS (${blockedReservations}), cutoff AS (
  SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,blocked.claim_id IS NOT NULL AS trace_issue,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1243,6 +1248,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='PAYMENT_RETURNED') AS returned_at,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
  FROM local_claims c JOIN local_events e ON e.claim_id=c.id AND e.revision=0
+ LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
  LEFT JOIN claim_jobs j ON j.id=c.job_id
  ), issues AS (
@@ -1259,11 +1265,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
  WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
  ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Reservation mismatch',CASE WHEN trace_issue THEN received END),
  ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ('Reconciliation overdue',CASE WHEN NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
@@ -1273,11 +1280,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       const { kind, hours, page } = WorkFilter.parse(input);
       // Return just enough to locate the issue. Never select submissions or document payloads.
       const [result] = await db.$queryRaw<{ total: number; items: unknown }[]>`
- WITH work AS (
+ WITH blocked AS (${blockedReservations}), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,
  array_remove(ARRAY[
+ CASE WHEN blocked.claim_id IS NOT NULL THEN 'RESERVATION_MISMATCH' END,
  CASE WHEN c.escalated THEN 'ESCALATED' END,
  CASE WHEN c.owner IS NULL AND c.claim_state IN ('HELD','REVIEW') THEN 'UNASSIGNED' END,
  CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.response_failed_at IS NOT NULL) THEN 'RESPONSE_FAILED' END,
@@ -1288,12 +1296,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
  CASE WHEN c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
- WHEN c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ WHEN blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
+ LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  ), filtered AS (
  SELECT * FROM work WHERE cardinality(flags)>0 AND (${kind}='ALL' OR ${kind}=ANY(flags))
  AND since <= CURRENT_TIMESTAMP - ${Number(hours)}::int * interval '1 hour'

@@ -299,10 +299,22 @@ await sandbox((lab) =>
       );
     for (const ref of [null, randomUUID()]) {
       await editTrace(ref);
+      const blocked = await store.worklist({ kind: 'RESERVATION_MISMATCH' });
+      assert.equal(blocked.total, 2);
+      assert.deepEqual(blocked.items.map((i) => i.claim).sort(), cases.map((i) => i.id).sort());
+      assert.ok(blocked.items.every((i) => !i.flags.includes('INITIATE')));
+      assert.equal((await store.worklist({ kind: 'INITIATE' })).total, 0);
+      assert.equal(
+        (await store.alerts({})).rows.filter((i) => i.kind === 'Reservation mismatch').length,
+        2,
+      );
       await assert.rejects(store.command(initiate), /INVALID_GROUP_TRACE/);
       await assert.rejects(store.registeredReport(batch), /INVALID_GROUP_TRACE/);
     }
     await editTrace(manifest.trace);
+    assert.equal((await store.worklist({ kind: 'RESERVATION_MISMATCH' })).total, 0);
+    assert.equal((await store.worklist({ kind: 'INITIATE' })).total, 2);
+    assert.ok(!(await store.alerts({})).rows.some((i) => i.kind === 'Reservation mismatch'));
     await lab.db.query(
       "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='RESERVE'",
       [sibling.id],

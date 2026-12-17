@@ -1,4 +1,4 @@
-import type { Prisma } from './generated/prisma/client.js';
+import { Prisma } from './generated/prisma/client.js';
 import { syntheticApprover, syntheticPreparer } from '@rez-claims/domain';
 
 type Member = { id: string; version: number; amount: number };
@@ -21,17 +21,17 @@ type Result = {
 };
 // Include traces found only on events (legacy or unexpected) as well as groups
 // whose events lost their trace. Check for extra members across batch boundaries.
-export async function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
-  return tx.$queryRaw<Result[]>`
+function groupQuery(batch?: string) {
+  return Prisma.sql`
  WITH traces AS (
-   SELECT trace FROM local_reservation_groups WHERE batch_id=${batch}::uuid
+   SELECT batch_id,trace FROM local_reservation_groups ${batch ? Prisma.sql`WHERE batch_id=${batch}::uuid` : Prisma.empty}
    UNION
-   SELECT e.evidence_ref FROM local_events e JOIN local_claims c ON c.id=e.claim_id
-   WHERE c.batch_id=${batch}::uuid AND e.action='RESERVE' AND e.evidence_ref IS NOT NULL
+   SELECT c.batch_id,e.evidence_ref FROM local_events e JOIN local_claims c ON c.id=e.claim_id
+   WHERE e.action='RESERVE' AND e.evidence_ref IS NOT NULL ${batch ? Prisma.sql`AND c.batch_id=${batch}::uuid` : Prisma.empty}
  )
- SELECT t.trace, g.total,
+ SELECT t.batch_id,t.trace, g.total,
    COALESCE(g.items,'[]'::jsonb) AS items,
-   ARRAY(SELECT claim_id::text FROM local_events e JOIN local_claims c ON c.id=e.claim_id WHERE c.batch_id=${batch}::uuid AND action='RESERVE' AND evidence_ref=t.trace ORDER BY 1) AS observed,
+   ARRAY(SELECT claim_id::text FROM local_events e JOIN local_claims c ON c.id=e.claim_id WHERE c.batch_id=t.batch_id AND action='RESERVE' AND evidence_ref=t.trace ORDER BY 1) AS observed,
    COALESCE(
      g.trace IS NOT NULL AND
      (SELECT count(*) FROM audit_events WHERE entity='local_operations' AND entity_id=t.trace
@@ -50,9 +50,22 @@ export async function reservationGroups(tx: Prisma.TransactionClient, batch: str
          AND r.evidence_ref=t.trace AND r.revision=(item->>'version')::int+1
          AND a.revision<r.revision AND a.amount=r.amount AND r.amount=(item->>'amount')::int) IS NOT TRUE
      ),false) AS verified
- FROM traces t LEFT JOIN local_reservation_groups g ON g.trace=t.trace AND g.batch_id=${batch}::uuid
- ORDER BY t.trace`;
+ FROM traces t LEFT JOIN local_reservation_groups g ON g.trace=t.trace AND g.batch_id=t.batch_id`;
 }
+
+export function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
+  return tx.$queryRaw<
+    Result[]
+  >`SELECT trace,total,items,observed,verified FROM (${groupQuery(batch)}) checks ORDER BY trace`;
+}
+
+// Both the recorded list and the observed events can identify a blocked claim.
+// Collapse duplicate traces so one claim occupies one queue row.
+export const blockedReservations = Prisma.sql`
+ SELECT DISTINCT batch_id, affected.id::uuid AS claim_id
+ FROM (${groupQuery()}) checks
+ CROSS JOIN LATERAL unnest(observed || ARRAY(SELECT item->>'id' FROM jsonb_array_elements(items) item)) AS affected(id)
+ WHERE NOT verified`;
 
 export async function verifyGroup(tx: Prisma.TransactionClient, batch: string, claim?: string) {
   const groups = await reservationGroups(tx, batch);
