@@ -1,5 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { FrameworkStatusSchema, IntakeResponse } from '@rez-claims/contracts';
+import {
+  AlertSettings,
+  Alerts,
+  FrameworkStatusSchema,
+  IntakeResponse,
+} from '@rez-claims/contracts';
 
 async function read(path, schema) {
   const response = await fetch('http://127.0.0.1:4311/api/' + path, {
@@ -32,6 +37,13 @@ try {
   await read('status', FrameworkStatusSchema);
   step = 'intake';
   const { receipts } = await read('intake', IntakeResponse);
+  step = 'alerts';
+  const settings = AlertSettings.parse({
+    review: process.env.CLAIMS_REVIEW_MINUTES,
+    response: process.env.CLAIMS_RESPONSE_MINUTES,
+    worker: process.env.CLAIMS_WORKER_MINUTES,
+  });
+  const alerts = await read('local-alerts?' + new URLSearchParams(settings), Alerts);
   step = 'journal';
   const counts = JSON.parse(
     compose([
@@ -70,6 +82,7 @@ try {
   );
   if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
   const review =
+    alerts.total > 0 ||
     counts.responseVerificationFailures > 0 ||
     counts.bankMismatches > 0 ||
     counts.awaitingFunds > 0 ||
@@ -84,6 +97,7 @@ try {
       status: review ? 'review' : 'healthy',
       mode: 'synthetic',
       receipts: receipts.length,
+      activeAlerts: alerts.total,
       duplicates: receipts.filter((r) => r.duplicateOf).length,
       ...counts,
     }),

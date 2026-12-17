@@ -45,3 +45,15 @@ DATABASE_URL=postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_
 ```
 
 Both trigger modes exercise 14 synthetic cases. The tests check calculated totals, intake errors, holds, accepted-only jobs, a competing review, restart during delivery, a one-time settlement and the published 835 amount and trace. They cannot establish partner acceptance. See [decisions](DECISIONS.md) and [S3 readiness](S3_READINESS.md).
+
+## Tune a synthetic run
+
+1. Open **Reference data** and download the template. The JSON contains draft rates, effective dates, and three CSV strings for members, employers and providers. Use only synthetic identifiers. Amounts are integer cents or basis points. Keep the synthetic provider number from the template. Choose a new version beginning with `SYN-LAB-`.
+2. Import the edited JSON or use the inline editor. Pick a previous version under **Compare against**. Review changed, added and removed records. The version list shows the latest 50 imports. A saved version is immutable. Switching back to **Built-in fixtures** restores the standard choices for subsequent runs.
+3. Select **Start local run**. Check the version above the claims. Approval repeats pricing from that run's pinned schedule and roster. Reference imports have no effect on S3 tests, previously created runs or approved fee schedules.
+
+## Review and payment controls
+
+Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pricing, type a synthetic internal note and assign the case. Notes are stored in the local database. Do not include real names, patient information or identifiers. Add notes after assignment, or choose Benefits or Pricing to escalate. An open escalation blocks approval and duplicate resolution. Returning to review requires a note and keeps underlying holds. The owner is a routing label. It confers no access rights. Use the owner filter or the cross-run worklist to locate escalations.
+
+**Payment register** shows approved claims in the selected run. Outstanding is the approved amount awaiting settlement, including reserved funds. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. The export contains the full run's approved rows, regardless of filters, in integer cents. This is a synthetic operational report. Finance must still supply posting and reversal rules.

@@ -1,7 +1,11 @@
+import { AlertPanel } from './AlertPanel.js';
+import { Register } from './Register.js';
+import { References } from './References.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
+  reviewTeams,
   WorkPage,
   exchangeReport,
   workKinds,
@@ -14,8 +18,12 @@ import { Icon } from './Icon.js';
 import './localRun.css';
 
 type Row = LocalRuns[number]['claims'][number];
-type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge' | 'retry_exchange'>;
+type Step = Exclude<
+  LocalCommand['action'],
+  'review_update' | 'start' | 'retry' | 'acknowledge' | 'retry_exchange'
+>;
 function options(c: Row, funded: boolean): [Step, string][] {
+  if (c.escalated) return [];
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
     return [['resolve', 'Confirm separate encounter']];
@@ -43,6 +51,7 @@ const readable = (text: string) =>
 const key = ['local-runs'];
 export function LocalRunPage() {
   const client = useQueryClient();
+  const [referenceVersion, setReference] = useState('');
   const [target, setTarget] = useState('');
   const [showWork, show] = useState(false);
   const [work, setWork] = useState({ kind: 'ALL', hours: '0', page: '0' });
@@ -68,7 +77,7 @@ export function LocalRunPage() {
     mutation.reset();
   }
   const [run, setRun] = useState('');
-  const defaults = { search: '', status: '', reason: '', age: '', employer: '' };
+  const defaults = { owner: '', search: '', status: '', reason: '', age: '', employer: '' };
   const [filters, filter] = useState(defaults);
   const [selected, select] = useState('');
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
@@ -115,6 +124,10 @@ export function LocalRunPage() {
       (!filters.age || (filters.age === 'Under 24 hours' ? age < 86400000 : age >= 86400000)) &&
       (!filters.status || [row.claim, row.payment, row.remit].includes(filters.status)) &&
       (!filters.reason || row.reasons.includes(filters.reason)) &&
+      (!filters.owner ||
+        (filters.owner === 'ESCALATED'
+          ? row.escalated
+          : filters.owner === (row.owner ?? 'UNASSIGNED'))) &&
       (!filters.employer || filters.employer === 'SYN-E') &&
       [
         row.id,
@@ -140,6 +153,7 @@ export function LocalRunPage() {
       ),
     ],
     ['reason', 'Hold or rejection', [...new Set(rows.flatMap((r) => r.reasons))]],
+    ['owner', 'Owner', ['UNASSIGNED', 'ESCALATED', ...reviewTeams]],
     ['age', 'Age', ['Under 24 hours', '24 hours or more']],
     ['employer', 'Employer', ['SYN-E']],
   ];
@@ -161,6 +175,15 @@ export function LocalRunPage() {
         through the test bucket. All review, bank and response actions are simulated. No money
         moves.
       </p>
+      <AlertPanel
+        open={(id, claim) => {
+          browse([]);
+          setTarget(id);
+          setRun(id);
+          select(claim ?? '');
+          show(false);
+        }}
+      />
       <section className="panel worklist">
         <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
           {showWork ? 'Hide worklist' : 'Open worklist'} · All runs
@@ -252,6 +275,7 @@ export function LocalRunPage() {
           </>
         )}
       </section>
+      <References value={referenceVersion} choose={setReference} />
       <section className="panel run-controls">
         {target && (
           <button className="link" onClick={() => browse([])}>
@@ -332,7 +356,13 @@ export function LocalRunPage() {
             (batch?.ready === false && !batch.problem)
           }
           onClick={() =>
-            mutation.mutate({ action: 'start', id: crypto.randomUUID(), empty, trigger })
+            mutation.mutate({
+              action: 'start',
+              id: crypto.randomUUID(),
+              empty,
+              trigger,
+              ...(referenceVersion ? { referenceVersion } : {}),
+            })
           }
         >
           Start local run
@@ -349,6 +379,11 @@ export function LocalRunPage() {
       )}
       {mutation.isError && (
         <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
+      )}
+      {batch?.referenceVersion && (
+        <p>
+          Run pinned to synthetic version <b>{batch.referenceVersion}</b>
+        </p>
       )}
       {batch?.s3Demo && (
         <section className="panel run-detail">
@@ -422,6 +457,16 @@ export function LocalRunPage() {
       )}
       {batch && batch.ready && (
         <>
+          <Register
+            key={batch.id}
+            batch={batch}
+            open={(id) => {
+              filter(defaults);
+              select(id);
+              mutation.reset();
+              requestAnimationFrame(() => document.querySelector('.run-layout')?.scrollIntoView());
+            }}
+          />
           <div className="run-bank">
             <div>
               Local bank<b>Simulated</b>
@@ -498,6 +543,124 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail">
                 <h2>{readable(c.scenario)}</h2>
+                {(['REVIEW', 'HELD'].includes(c.claim) || c.updates.length > 0) && (
+                  <details open={c.escalated}>
+                    <summary>
+                      Review team · {readable(c.owner ?? 'UNASSIGNED')}
+                      {c.escalated ? ' · Escalated' : ''}
+                    </summary>
+                    {c.escalated && (
+                      <aside>
+                        Approval paused. Return to review after investigation. Existing holds stay
+                        in place.
+                      </aside>
+                    )}
+                    {c.updates.map((u) => (
+                      <p key={u.revision}>
+                        <b>
+                          {readable(u.action)} · {readable(u.owner)}
+                        </b>{' '}
+                        {u.note}
+                        <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
+                      </p>
+                    ))}
+                    {['REVIEW', 'HELD'].includes(c.claim) && (
+                      <form
+                        key={c.version}
+                        className="run-controls"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                            'value',
+                          );
+                          if (
+                            op !== 'ASSIGN' &&
+                            op !== 'NOTE' &&
+                            op !== 'ESCALATE' &&
+                            op !== 'RETURN'
+                          )
+                            return;
+                          const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
+                          const note = e.currentTarget.querySelector('input')!;
+                          if (
+                            (op === 'ESCALATE' && team === 'REVIEWER') ||
+                            (op === 'ASSIGN' && team === c.owner) ||
+                            note.value.trim().length < 3
+                          ) {
+                            note.setCustomValidity(
+                              note.value.trim().length < 3
+                                ? 'Enter at least three characters.'
+                                : op === 'ASSIGN'
+                                  ? 'Choose a different team.'
+                                  : 'Choose Benefits or Pricing to escalate.',
+                            );
+                            note.reportValidity();
+                            note.setCustomValidity('');
+                            return;
+                          }
+                          mutation.mutate({
+                            id: c.id,
+                            version: c.version,
+                            action: 'review_update',
+                            operation: op,
+                            owner: op === 'RETURN' ? 'REVIEWER' : op === 'NOTE' ? c.owner! : team,
+                            note: String(f.get('note')).trim(),
+                          });
+                        }}
+                      >
+                        {!c.escalated && (
+                          <label>
+                            Assign to
+                            <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
+                              {reviewTeams.map((t) => (
+                                <option key={t} value={t}>
+                                  {readable(t)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        <label>
+                          Internal note · synthetic only, letters and punctuation
+                          <input
+                            required
+                            name="note"
+                            minLength={3}
+                            maxLength={240}
+                            pattern="[a-zA-Z .,!?'\x2D]{3,240}"
+                            placeholder="No patient details or IDs"
+                          />
+                        </label>
+                        <fieldset
+                          style={{ border: 0, padding: 0, minWidth: 0 }}
+                          disabled={mutation.isPending || query.isError}
+                          className="run-actions"
+                        >
+                          {!c.escalated && (
+                            <button className="run-button" value="ASSIGN">
+                              Assign
+                            </button>
+                          )}
+                          {c.owner && (
+                            <button className="link" value="NOTE">
+                              Add note
+                            </button>
+                          )}
+                          {c.escalated ? (
+                            <button className="run-button" value="RETURN">
+                              Return to review
+                            </button>
+                          ) : (
+                            <button className="link" value="ESCALATE">
+                              Escalate to selected specialist
+                            </button>
+                          )}
+                        </fieldset>
+                      </form>
+                    )}
+                  </details>
+                )}
                 <small>Receipt · {c.receipt}</small>
                 <small>
                   SYN-E · Received {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} ·

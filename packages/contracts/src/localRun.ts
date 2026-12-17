@@ -22,7 +22,21 @@ export const exchangeScenarios = [
   'unlisted',
 ] as const;
 export type Scenario = (typeof scenarios)[number];
+export const reviewTeams = ['REVIEWER', 'BENEFITS', 'PRICING'] as const;
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('review_update'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    operation: z.enum(['ASSIGN', 'NOTE', 'ESCALATE', 'RETURN']),
+    owner: z.enum(reviewTeams),
+    note: z
+      .string()
+      .trim()
+      .min(3)
+      .max(240)
+      .regex(/^[a-zA-Z .,!?'-]+$/),
+  }),
   z.strictObject({
     action: z.literal('retry_exchange'),
     id: z.uuid(),
@@ -47,6 +61,10 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('start'),
+    referenceVersion: z
+      .string()
+      .regex(/^SYN-LAB-[A-Z0-9_-]{1,30}$/)
+      .optional(),
     empty: z.boolean().optional(),
     id: z.uuid(),
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
@@ -97,6 +115,7 @@ export const LocalRuns = z.array(
     id: z.uuid(),
     createdAt: z.string(),
     s3Demo: z.boolean(),
+    referenceVersion: z.string().nullable(),
     expectedClaims: z.int().positive(),
     exchangeTick: z.string().nullable(),
     objects: z.array(z.object({ key: z.string(), verified: z.boolean(), sha256: z.string() })),
@@ -108,6 +127,18 @@ export const LocalRuns = z.array(
       z.object({
         id: z.uuid(),
         receipt: z.uuid(),
+        owner: z.enum(reviewTeams).nullable(),
+        escalated: z.boolean(),
+        updates: z.array(
+          z.object({
+            at: z.string(),
+            revision: z.int(),
+            action: z.string(),
+            owner: z.enum(reviewTeams),
+            note: z.string(),
+            actor_id: z.uuid(),
+          }),
+        ),
         submission: z
           .object({
             type: z.enum(['837P', '837I']),
@@ -180,6 +211,8 @@ export const LocalRuns = z.array(
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
+  'ESCALATED',
+  'UNASSIGNED',
   'RESPONSE_FAILED',
   'RUN_STOPPED',
   'PUBLICATION_FAILED',

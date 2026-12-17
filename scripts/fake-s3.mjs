@@ -9,6 +9,16 @@ export function fake(fault) {
     async send({ input, constructor }) {
       const { Key } = input;
       if (constructor.name === 'ListObjectsV2Command') {
+        if (input.Prefix.endsWith('/')) {
+          const start = Number(input.ContinuationToken ?? 0);
+          const all = [...keys.keys()].filter((k) => k.startsWith(input.Prefix));
+          const rows = all.slice(start, start + 2).map((Key) => ({ Key }));
+          return {
+            Contents: rows,
+            IsTruncated: start + 2 < all.length,
+            NextContinuationToken: String(start + 2),
+          };
+        }
         assert.ok(keys.has(input.Prefix));
         return {
           Contents: [

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.2 exchange regression · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.3 browser automation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.3 safe recovery |
-| Current item | H1.2 exchange regression |
+| Previous item | H2.1 adjustable alerts |
+| Current item | E2.3 browser automation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/exchange-regression` / `89f6d83` |
-| Scope / paths | Generated fixtures, offline exchange suite, operator evidence and runbook |
-| Next concrete step | Obtain approved synthetic partner samples and independent prices |
+| Branch / base | `feat/browser-regression` / `cc5a56d` |
+| Scope / paths | Automate desktop and mobile testing using generated fixtures against loopback only |
+| Next concrete step | Review synthetic workflows and obtain approved samples and amounts |
 | Next item in phase | H1.3 partner acceptance pending B2 and F3 inputs |
 | Next queued package | H1.3 partner acceptance pending B2 and F3 inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated H1.2 evidence below. |
+| Verification | See the dated E2.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -265,3 +265,35 @@ Codex added explicit audited retries on failed pickup or response. The injected 
 ### December 16, 2026 — H1.2 exchange regression — awaiting_review
 
 Codex exercised a second new S3 run 67b27ec9-d67a-41ab-bda1-c6fdce9d1089 using all 14 cases at initiation. 97 objects verified and three simulated claims reconciled for $550. Both host workers stopped after testing. Reports for both runs passed. npm run check (50), six isolated adapter tests, two local and two injected exchange journeys passed. Compose, health, smoke, Chromium navigation, document views, mobile and report download passed. See docs/LOCAL_EVIDENCE.md and docs/S3_READINESS.md. No external partner data, live model or real funds.
+
+### December 16, 2026 — B3.1 independent receiver — awaiting_review
+
+Codex · Separate sender and receiver with paginated discovery, generated-version allowlist and partial deliveries. Worker build, web typecheck and both injected PostgreSQL exchange journeys passed. Explicit AWS test follows final stack build.
+
+### December 16, 2026 — H1.2 load and contention — awaiting_review
+
+Codex · npm run test:load -- 15 verified 210 submissions, 165 pricing jobs and 15 settlements. Four simultaneous attempts per transition, 180 stale rejections and zero dead letters. Disposable DB only. No throughput guarantee.
+
+### December 16, 2026 — H2.2 isolated restore — awaiting_review
+
+Codex · 1,008 generated claims, 792 priced and 72 simulated settlements, 864 stale attempts rejected. npm run test:restore restored 14 receipts and 11 jobs with file hashes intact and resumed one 835. No live backup or approved recovery target.
+
+### December 16, 2026 — E1.2 reviewer workflow — awaiting_review
+
+Codex · Local team assignments, versioned notes and escalation history are scoped to simulated reviewer grants. Six isolated DB tests plus both local and exchange journeys passed including concurrent assignment and hold preservation. No override, denial or external note transmission.
+
+### December 16, 2026 — C1.3 synthetic reference management — awaiting_review
+
+Codex · Reference JSON template, diff, import and run pinning added. npm run typecheck and node scripts/reference-drill.mjs passed. Changed rate priced at $99, prior run stayed at $125, changed roster held facility. No activation on S3 or production.
+
+### December 16, 2026 — G3.2 register — awaiting_review
+
+Codex · Added simulated run register with approved, outstanding, reserved, paid and unmatched amounts, filters, exception checks and CSV. All six DB tests and four journeys passed including funding waits, mismatches and negative responses. Accounting rules remain external.
+
+### December 16, 2026 — H2.1 adjustable alerts — awaiting_review
+
+Codex · Added adjustable age, delivery, reply and worker thresholds to alert API, UI and health CLI. Local test defaults only. Typecheck, six DB tests and both local and exchange journeys passed including aging and immediate alerts. No external delivery.
+
+### December 16, 2026 — E2.3 browser automation — awaiting_review
+
+Codex added Chromium CI coverage. Local checks, browser, health and restore passed. See [local evidence](LOCAL_EVIDENCE.md) for load and split S3 testing. Partner acceptance remains open.

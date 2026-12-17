@@ -1,6 +1,6 @@
 # Phase plan
 
-**H1.2 exchange regression · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.3 browser automation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -139,6 +139,8 @@ Status: `awaiting_review` · Estimate: 15 person-days · Gate: Gate B/C shared w
 
 ### C1 — Fee schedule model, loader, versioning
 
+[Local evidence](LOCAL_EVIDENCE.md) · Preview and pin synthetic roster and fee schedule versions.
+
 Status: `awaiting_review` · Estimate: 7 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2; working schedule; decision 2 for production. Source: §§6, 9.
@@ -231,6 +233,8 @@ Status: `blocked` · Estimate: 10 person-days · Gate: Gate D/E shared with Phas
 
 ### E1 — Review API
 
+[Local evidence](LOCAL_EVIDENCE.md) · Assign a team, record a note and escalate without clearing holds.
+
 Status: `blocked` · Estimate: 4 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
@@ -242,6 +246,8 @@ Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
 Acceptance evidence: Synthetic scoped grants checked under lock. Revocation, competing reviews, duplicate evidence, balances and repricing tested. Real issuer, grants and disposition policy pending.
 
 ### E2 — Review UI
+
+[Local evidence](LOCAL_EVIDENCE.md) · Chromium exercises Demo and the local review workflow.
 
 The [synthetic preview](REVIEW_PREVIEW.md) uses the Platform Rezilient wordmark and blue palette and covers queue navigation, sample evidence and local actions. The checklist below tracks production integration with E1 and remains open.
 
@@ -325,6 +331,8 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### G3 — Reconciliation and bank-reference handling
 
+[Local evidence](LOCAL_EVIDENCE.md) · Inspect unpaid balances and export the synthetic payment register.
+
 Status: `blocked` · Estimate: 6 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: G1, G2; bank process confirmed. Source: §12.
@@ -352,6 +360,8 @@ Prerequisites: B–G evidence; partner test readiness. Source: §§14, 18.
 Acceptance evidence: [Local and integrated S3 results](LOCAL_EVIDENCE.md) include both timing settings, 131 verified test objects and five simulated reconciliations. Partner sign-off pending.
 
 ### H2 — Runbook, monitoring, pilot
+
+[Local evidence](LOCAL_EVIDENCE.md) · Exercise configurable alerts, concurrent operations and isolated recovery.
 
 Status: `awaiting_review` · Estimate: 10 days · Class: P · Owner: Codex (AI), human review pending
 

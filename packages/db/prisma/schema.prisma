@@ -136,7 +136,17 @@ model demo_objects {
  size Int
  verified_at DateTime? @db.Timestamptz(3)
 }
+model local_references {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ version String @unique
+ content Json
+ digest String @unique @db.Char(64)
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ batches local_batches[]
+}
 model local_batches {
+ reference_version String?
+ reference local_references? @relation(fields:[reference_version],references:[version],onDelete:NoAction,onUpdate:NoAction)
  extended_demo Boolean @default(false)
  s3_demo Boolean @default(false)
  exchange_tick DateTime? @db.Timestamptz(3)
@@ -151,7 +161,21 @@ model local_batches {
  ready Boolean @default(false)
  claims local_claims[]
 }
+model local_review_actions {
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id], references:[id],onDelete:Cascade,onUpdate:NoAction)
+ revision Int
+ actor_id String @db.Uuid
+ at DateTime @default(now()) @db.Timestamptz(3)
+ action String
+ owner String
+ note String
+ @@id([claim_id,revision])
+}
 model local_claims {
+ owner String?
+ escalated Boolean @default(false)
+ updates local_review_actions[]
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  batch_id String @db.Uuid
  batch local_batches @relation(fields:[batch_id],references:[id],onDelete:NoAction,onUpdate:NoAction)

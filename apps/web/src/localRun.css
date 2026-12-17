@@ -222,3 +222,77 @@
     grid-column: 2;
   }
 }
+.run-detail form.run-controls {
+  padding: 0;
+}
+.run-detail form input,
+.run-detail form select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #bdcfe0;
+  border-radius: 6px;
+  background: white;
+}
+.run-detail code {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.lab {
+  padding: 18px 20px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.lab summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--rez-action-blue);
+}
+.lab label {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  min-width: 0;
+}
+.lab textarea,
+.lab select,
+.lab input {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #cbd9e6;
+  border-radius: 6px;
+  background: white;
+  padding: 10px;
+  color: inherit;
+}
+.lab .run-controls {
+  padding: 0;
+}
+.table-window {
+  overflow: auto;
+  max-height: 360px;
+  margin: 16px 0;
+}
+.lab table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.lab th,
+.lab td {
+  padding: 12px;
+  border-bottom: 1px solid var(--rez-blue2);
+  min-width: 120px;
+}
+.lab thead {
+  position: sticky;
+  top: 0;
+  background: var(--rez-primary);
+  color: white;
+}
+.lab .different {
+  background: var(--rez-light-blue);
+}

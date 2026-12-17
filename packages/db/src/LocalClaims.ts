@@ -2,6 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
+  Alerts,
+  AlertSettings,
+  Reference,
   LocalRuns,
   exchangeScenarios,
   WorkPage,
@@ -17,6 +20,7 @@ import {
 import {
   intakeChecks,
   priceLocal,
+  requireGrant,
   reviewPreflight,
   checkFunding,
   assertBalanced,
@@ -76,6 +80,49 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
+    async references() {
+      return (
+        await db.local_references.findMany({ orderBy: { created_at: 'desc' }, take: 50 })
+      ).map((r) => Reference.parse(r.content));
+    },
+    async importReference(value: unknown) {
+      const content = Reference.parse(value);
+      const digest = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+      return db.$transaction(async (tx) => {
+        const [row] = await tx.local_references.createManyAndReturn({
+          data: [{ version: content.version, digest, content }],
+          skipDuplicates: true,
+        });
+        if (row)
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_reference',
+              entity_id: row.id,
+              actor: 'simulated reviewer',
+              action: 'DRAFT_IMPORTED',
+            },
+          });
+        else if (
+          (await tx.local_references.findUniqueOrThrow({ where: { version: content.version } }))
+            .digest !== digest
+        )
+          throw Error('VERSION_CONFLICT');
+      });
+    },
+    async reference(id: string) {
+      const batch = await db.local_batches.findUniqueOrThrow({
+        where: { id },
+        include: { reference: true },
+      });
+      if (!batch.reference) return null;
+      const value = Reference.parse(batch.reference.content);
+      if (
+        value.version !== batch.reference_version ||
+        createHash('sha256').update(JSON.stringify(value)).digest('hex') !== batch.reference.digest
+      )
+        throw Error('REFERENCE_CHANGED');
+      return value;
+    },
     async requested() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
       return db.local_documents.findMany({
@@ -109,6 +156,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             },
           });
       });
+    },
+    async source(key: string) {
+      if (!exchangeId || !key.startsWith('rez-claims-demo/exchange/inbound/' + exchangeId + '/'))
+        throw Error('EXCHANGE_DISABLED');
+      return db.demo_objects.findFirst({ where: { batch_id: exchangeId, object_key: key } });
     },
     async exchangeTick() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
@@ -145,6 +197,46 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         data: { verified_at: new Date() },
       });
     },
+    async alerts(input: AlertSettings) {
+      const settings = AlertSettings.parse(input);
+      const [result] = await db.$queryRaw<{ total: number; rows: unknown }[]>`
+ WITH cutoff AS (
+ SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
+ now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
+ now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
+ ), base AS (
+ SELECT c.*,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
+ (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='BANK_MISMATCH') AS mismatch,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
+ FROM local_claims c JOIN local_events e ON e.claim_id=c.id AND e.revision=0
+ LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
+ LEFT JOIN claim_jobs j ON j.id=c.job_id
+ ), issues AS (
+ SELECT b.id batch,NULL::uuid claim,CASE WHEN b.problem IS NOT NULL THEN 'Run stopped' ELSE 'Exchange offline' END kind,
+ COALESCE(b.exchange_tick,b.created_at) since FROM local_batches b CROSS JOIN cutoff
+ WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
+ SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
+ UNION ALL
+ SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
+ ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
+ ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
+ ('Dead letter',CASE WHEN job_state='DEAD' THEN received END),
+ ('Response overdue',CASE WHEN c.remit_state='SENT' AND sent_at<response_due THEN sent_at END),
+ ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
+ WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
+ ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
+ ('Bank mismatch',CASE WHEN payment_state='INITIATED' THEN mismatch END),
+ ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
+ ('Reconciliation overdue',CASE WHEN payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ) v(kind,since) WHERE v.since IS NOT NULL
+ ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
+ SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
+      return Alerts.parse(result);
+    },
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);
       // Return just enough to locate the issue. Never select submissions or document payloads.
@@ -154,6 +246,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,
  array_remove(ARRAY[
+ CASE WHEN c.escalated THEN 'ESCALATED' END,
+ CASE WHEN c.owner IS NULL AND c.claim_state IN ('HELD','REVIEW') THEN 'UNASSIGNED' END,
  CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.response_failed_at IS NOT NULL) THEN 'RESPONSE_FAILED' END,
  CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.failed_at IS NOT NULL) THEN 'PUBLICATION_FAILED' END,
  CASE WHEN 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'PRICING_EXHAUSTED' END,
@@ -188,6 +282,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           objects: true,
           claims: {
             include: {
+              updates: { orderBy: { revision: 'asc' } },
               events: { orderBy: { revision: 'asc' } },
               documents: { orderBy: { kind: 'asc' } },
             },
@@ -199,6 +294,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           id: b.id,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
+          referenceVersion: b.reference_version,
           expectedClaims:
             b.s3_demo && !b.extended_demo ? exchangeScenarios.length : scenarios.length,
           exchangeTick: b.exchange_tick?.toISOString() ?? null,
@@ -215,6 +311,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             id: c.id,
             scenario: c.scenario,
             receipt: c.receipt_id,
+            owner: c.owner,
+            escalated: c.escalated,
+            updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
             submission: c.canonical,
             version: c.version,
             claim: c.claim_state,
@@ -345,7 +444,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       scheduleId: string,
     ) {
       const schedule = await db.fee_schedules.findFirstOrThrow({
-        where: { id: scheduleId, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+        where: {
+          id: scheduleId,
+          status: 'PROPOSED',
+          version:
+            (await db.local_batches.findUniqueOrThrow({ where: { id: batch } }))
+              .reference_version ?? 'SYN-LOCAL-V1',
+        },
         include: { entries: true },
       });
       const rows = await db.local_claims.findMany({
@@ -478,6 +583,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                 id: command.id,
                 s3_demo: !!exchangeId,
                 extended_demo: extended,
+                reference_version: command.referenceVersion ?? null,
                 opening_cents: command.empty ? 0 : 500000,
                 trigger_at: command.trigger,
               },
@@ -494,6 +600,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           return created;
         });
         if (
+          row.reference_version !== (command.referenceVersion ?? null) ||
           row.extended_demo !== extended ||
           row.s3_demo !== !!exchangeId ||
           row.trigger_at !== command.trigger ||
@@ -512,6 +619,57 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           events: await tx.local_events.findMany({ where: { claim_id: id } }),
           documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
         };
+        if (command.action === 'review_update') {
+          if (
+            !c.batch.ready ||
+            command.version !== c.version ||
+            !['HELD', 'REVIEW'].includes(c.claim_state)
+          )
+            throw Error('STALE');
+          const actor = await requireGrant(
+            simulation(tx, preparer),
+            'Bearer synthetic',
+            batch_id,
+            'reviewer',
+          );
+          const { operation, owner, note } = command;
+          if (
+            (operation === 'ESCALATE' && (c.escalated || owner === 'REVIEWER')) ||
+            (operation === 'RETURN' && (!c.escalated || owner !== 'REVIEWER')) ||
+            (operation === 'NOTE' && owner !== c.owner) ||
+            (operation === 'ASSIGN' && (owner === c.owner || c.escalated))
+          )
+            throw Error('INVALID_REVIEW_UPDATE');
+          const revision = c.version + 1;
+          await tx.local_claims.update({
+            where: { id, version: c.version },
+            data: {
+              version: revision,
+              owner,
+              escalated: operation === 'NOTE' ? c.escalated : operation === 'ESCALATE',
+            },
+          });
+          await tx.local_review_actions.create({
+            data: {
+              claim_id: id,
+              revision,
+              actor_id: actor.actorId,
+              owner,
+              action: operation,
+              note,
+            },
+          });
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_claim',
+              entity_id: id,
+              actor: 'simulated reviewer',
+              action: 'REVIEW_' + operation,
+            },
+          });
+          return;
+        }
+        if (c.escalated) throw Error('ESCALATED');
         if (command.action === 'retry_exchange') {
           if (!c.batch.s3_demo || !c.batch.ready || command.version !== c.version)
             throw Error('STALE');
@@ -601,7 +759,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           where: { id: review.roster },
         });
         const schedule = await tx.fee_schedules.findFirstOrThrow({
-          where: { id: review.schedule, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+          where: {
+            id: review.schedule,
+            status: 'PROPOSED',
+            version: c.batch.reference_version ?? 'SYN-LOCAL-V1',
+          },
           include: { entries: true },
         });
         const fresh = priceLocal(

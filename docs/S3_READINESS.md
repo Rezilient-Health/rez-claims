@@ -89,3 +89,9 @@ Decision 9 remains open: layout, file naming, retention, archive provisioning an
 The default Compose worker constructs only the local exchange adapter. The S3 adapter requires an injected client, separate archive bucket, explicit distinct prefixes and a byte limit. Offline tests use synthetic SDK responses only. They verify pagination, conditional reads, archive readback, collision handling and write-only outbound delivery. A lost upload response or an existing outbound key is unconfirmed. Escalate for partner evidence before retrying an uncertain S3 send. Do not grant outbound read access for verification.
 
 Before enabling real test traffic, confirm archive verification permissions, Object Lock and retention, encryption, folder layout, upload limits, checksum behavior and recovery rules with infrastructure and the partner. Only the two explicit host commands above use AWS.
+
+## Separate sender and receiver
+
+Run `npm run s3:worker -- --listen SETTLEMENT empty` to allocate a fresh four-case receiver. Add `--full` for the full matrix. Copy the printed UUID to a second terminal and run `npm run s3:worker -- --send RUN_UUID professional` to deliver a single case. Omit the scenario to finish sending the set. Use `--resume RUN_UUID` to restart the receiver.
+
+The receiver lists only that UUID's inbound prefix. Both processes share the local database as an ownership registry. The sender records each created version. Unknown keys are never downloaded. Repeating a send before completion reuses recorded versions. Duplicate fixtures wait for the original. Review opens once the full set is priced. The original combined command remains available. The sender simulates a partner and cannot upload arbitrary input.

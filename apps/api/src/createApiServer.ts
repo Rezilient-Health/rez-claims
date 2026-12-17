@@ -3,6 +3,9 @@ import {
   createFrameworkStatus,
   IntakeResponse,
   LocalCommand,
+  AlertSettings,
+  Alerts,
+  Reference,
   LocalRuns,
   WorkFilter,
   WorkPage,
@@ -14,6 +17,9 @@ export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: { list(): Promise<IntakeResponse['receipts']> },
   local?: {
+    alerts?(input: AlertSettings): Promise<Alerts>;
+    references?(): Promise<Reference[]>;
+    importReference?(input: unknown): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
     list(before?: string, batchId?: string): Promise<LocalRuns>;
     command(command: LocalCommand): Promise<void>;
@@ -38,6 +44,46 @@ export function createApiServer(
           return send(200, IntakeResponse.parse({ receipts: await intake.list() }));
         } catch {
           return send(503, { error: 'intake_unavailable' });
+        }
+      }
+      if (
+        local?.alerts &&
+        request.method === 'GET' &&
+        request.url?.split('?')[0] === '/api/local-alerts'
+      ) {
+        const params = new URLSearchParams(request.url.slice('/api/local-alerts'.length));
+        const input = AlertSettings.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_thresholds' });
+        return send(200, Alerts.parse(await local.alerts(input.data)));
+      }
+      if (local?.references && local.importReference && request.url === '/api/local-references') {
+        if (request.method === 'GET') return send(200, await local.references());
+        if (request.method === 'POST') {
+          if (
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1'
+          )
+            return send(403, { error: 'synthetic_only' });
+          const chunks: Buffer[] = [];
+          let length = 0;
+          for await (const chunk of request) {
+            length += chunk.length;
+            if (length > 131072) return send(413, { error: 'too_large' });
+            chunks.push(chunk);
+          }
+          let value;
+          try {
+            value = Reference.parse(JSON.parse(Buffer.concat(chunks).toString()));
+          } catch {
+            return send(400, { error: 'invalid_reference' });
+          }
+          try {
+            await local.importReference(value);
+          } catch {
+            return send(409, { error: 'reference_unavailable' });
+          }
+          return send(200, { ok: true });
         }
       }
       if (local && request.method === 'GET' && request.url?.split('?')[0] === '/api/local-work') {
