@@ -557,6 +557,16 @@ await sandbox((lab) =>
         store.command({ id, version: (await latest()).version, action: 'reconcile' }, 'finance'),
         /BANK_EVIDENCE_MISMATCH/,
       );
+      await page.goto('http://127.0.0.1:4311/?search=' + id + '&reason=BANK_HISTORY_CONFLICT');
+      await page.getByRole('button', { name: /Check bank history/ }).click();
+      await dialog.getByText(/Ask Finance to compare/).waitFor();
+      await dialog.getByRole('link', { name: /Open claim history/ }).click();
+      await page.getByRole('alert').filter({ hasText: 'Check bank history' }).waitFor();
+      await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      await page.getByRole('button', { name: /Open worklist/ }).click();
+      await page.getByLabel('Needs attention').selectOption('BANK_HISTORY_CONFLICT');
+      await page.locator('.worklist .work-item').filter({ hasText: 'Check bank history' }).click();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await changeBank(settlement.bank_reference);
       assert.equal((await fetch(base)).status, 200);
       const changeActor = (actor) =>

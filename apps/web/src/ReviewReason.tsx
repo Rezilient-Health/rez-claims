@@ -36,6 +36,11 @@ export function suggestedRoles(reasons: readonly string[]) {
   return [...options];
 }
 export const notes: Record<string, Note> = {
+  BANK_HISTORY_CONFLICT: [
+    'Check bank history',
+    'The payment sequence, amount or bank reference conflicts with the recorded history.',
+    'Ask Finance to compare the original bank statement with the settlement and any return. Keep reconciliation paused and do not repeat the payout.',
+  ],
   REMITTANCE_MISMATCH: [
     'Check 835 response',
     'The remittance file, delivery record or gateway reply could not be verified.',
@@ -223,6 +228,7 @@ export const notes: Record<string, Note> = {
   ],
 };
 const red = new Set([
+  'BANK_HISTORY_CONFLICT',
   'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',
   'ROSTER_MISMATCH',
@@ -249,6 +255,7 @@ export function reasons(row: CaseRow) {
   const primary = exception(row);
   return [
     ...new Set([
+      ...(row.bankIssue ? ['BANK_HISTORY_CONFLICT'] : []),
       ...(row.responseIssue ? ['REMITTANCE_MISMATCH'] : []),
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),
@@ -260,6 +267,7 @@ export function reasons(row: CaseRow) {
 export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
   if (
     row.escalated &&
+    !row.bankIssue &&
     !row.responseIssue &&
     !row.acknowledgmentIssue &&
     !row.referenceIssues?.length

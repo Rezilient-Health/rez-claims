@@ -154,7 +154,7 @@ export function Operations() {
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
   const issues = rows.filter(
-    (row) => row.responseIssue || row.acknowledgmentIssue || exception(row),
+    (row) => row.bankIssue || row.responseIssue || row.acknowledgmentIssue || exception(row),
   );
   const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
   const days = Array.from({ length: 7 }, (_, i) =>
@@ -162,17 +162,19 @@ export function Operations() {
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
-    r.responseIssue || r.acknowledgmentIssue
-      ? 'Admin'
-      : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
-        ? 'Finance'
-        : r.escalated
-          ? human(r.owner ?? 'Reviewer')
-          : r.remit === 'REJECTED' ||
-              r.docs.some((d) => d.state === 'Failed') ||
-              r.claim === 'REJECTED'
-            ? 'Admin'
-            : 'Reviewer';
+    r.bankIssue
+      ? 'Finance'
+      : r.responseIssue || r.acknowledgmentIssue
+        ? 'Admin'
+        : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+          ? 'Finance'
+          : r.escalated
+            ? human(r.owner ?? 'Reviewer')
+            : r.remit === 'REJECTED' ||
+                r.docs.some((d) => d.state === 'Failed') ||
+                r.claim === 'REJECTED'
+              ? 'Admin'
+              : 'Reviewer';
   const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
@@ -426,7 +428,10 @@ export function Operations() {
               <p>
                 {focus.reference || focus.receipt} · {focus.member} · {focus.owner ?? 'Unassigned'}{' '}
                 ·{' '}
-                {focus.responseIssue || focus.acknowledgmentIssue || exception(focus) ? (
+                {focus.bankIssue ||
+                focus.responseIssue ||
+                focus.acknowledgmentIssue ||
+                exception(focus) ? (
                   <ReviewBadge row={focus} open={() => showNote(focus)} />
                 ) : (
                   human(focus.claim)

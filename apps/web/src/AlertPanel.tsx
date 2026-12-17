@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings } from '@rez-claims/contracts';
 const recovery: Partial<Record<Alerts['rows'][number]['kind'], string>> = {
+  'Bank history conflict': 'Ask Finance to verify the payment and return against the statement.',
   'Remittance mismatch': 'Ask Operations to confirm the 835 and gateway reply.',
   'Acknowledgment mismatch': 'Ask Operations to compare the 837 receipt and intake responses.',
   'Reference mismatch': 'Ask the import owner to verify the original version.',

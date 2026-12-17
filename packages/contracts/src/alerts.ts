@@ -33,6 +33,7 @@ export const Alerts = z.object({
           'Roster mismatch',
           'Reservation mismatch',
           'Funding wait',
+          'Bank history conflict',
           'Bank mismatch',
           'Bank return',
           'Response rejected',

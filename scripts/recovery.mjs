@@ -517,6 +517,7 @@ await sandbox(async (source) => {
           assert.equal(queue.total, 1);
           assert.equal(queue.items[0].claim, reversal.id);
           assert.equal((await restored.worklist({ kind: 'RECONCILE' })).total, 0);
+          assert.equal((await restored.worklist({ kind: 'BANK_HISTORY_CONFLICT' })).total, 0);
           for (const row of current.claims.filter((c) => c.claim === 'APPROVED')) {
             const original = before.claims.find((c) => c.id === row.id);
             assert.equal(row.version, original.version);
@@ -549,6 +550,13 @@ await sandbox(async (source) => {
           assert.equal((await change(bad)).rowCount, 1);
           const [changed] = await restored.list(undefined, batch);
           const register = paymentRegister(changed);
+          const work = await restored.worklist({ kind: 'BANK_HISTORY_CONFLICT' });
+          assert.ok(work.items.some((item) => item.claim === id));
+          assert.ok(work.items.every((item) => !item.flags.includes('RECONCILE')));
+          const alerts = await restored.alerts({ batch });
+          assert.ok(
+            alerts.rows.some((row) => row.claim === id && row.kind === 'Bank history conflict'),
+          );
           const affected = register.rows.find((r) => r.trace === id);
           assert.equal(affected.verification, 'Needs verification');
           assert.match(affected.issues, /Check bank history/);
