@@ -51,12 +51,26 @@ export function simulateBenefits(
   // the order of active services that tie in the stable date sort.
   if (sameDay === 'opposite') services.reverse();
   services.sort((a, b) => a.date.localeCompare(b.date));
+  // Identify every active service without a starting balance before allocating
+  // anything. Missing evidence is different from a verified zero at rollover.
+  const missing = new Map<number, string[]>();
+  for (const service of services) {
+    const year = Number(service.date.slice(0, 4));
+    if (reversed.has(service.id) || balances.has(year)) continue;
+    const ids = missing.get(year) ?? [];
+    ids.push(service.id);
+    missing.set(year, ids);
+  }
+  if (missing.size)
+    return {
+      hold: 'Opening balance unavailable for the service year',
+      missingYears: Array.from(missing, ([year, services]) => ({ year, services })),
+    } as const;
   const rows = [];
   for (const service of services) {
     const { id, member, date, allowed } = service;
     if (reversed.has(id)) continue;
-    const b = balances.get(Number(date.slice(0, 4)));
-    if (!b) return { hold: 'Opening balance unavailable for the service year' } as const;
+    const b = balances.get(Number(date.slice(0, 4)))!;
     const deductible = Math.min(
       allowed,
       individual - b[member],

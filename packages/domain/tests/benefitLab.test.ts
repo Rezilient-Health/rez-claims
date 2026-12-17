@@ -146,3 +146,34 @@ test('PL-02 opposite same-day order changes the split but preserves service year
   );
   assert.equal(simulateBenefits(plan, opening, [reverse, first], 'opposite').rows, undefined);
 });
+
+test('PL-02 missing years identify only active unique services and never yield a partial total', () => {
+  const later = { ...first, id: 'SYN-JAN', date: '2027-01-01' };
+  const events = [later, first, second, first, reverse];
+  const all = simulateBenefits(plan, [], events);
+  assert.deepEqual(all.missingYears, [
+    { year: 2026, services: ['SYN-B'] },
+    { year: 2027, services: ['SYN-JAN'] },
+  ]);
+  assert.equal(all.rows, undefined);
+  const partial = simulateBenefits(plan, opening.slice(0, 1), events);
+  assert.deepEqual(partial.missingYears, [{ year: 2027, services: ['SYN-JAN'] }]);
+  assert.equal(partial.rows, undefined);
+  assert.equal(benefitImpact(plan, opening.slice(0, 1), events), undefined);
+  const restored = simulateBenefits(plan, opening, events);
+  assert.deepEqual(
+    restored.rows?.map((r) => [r.id, r.deductible]),
+    [
+      ['SYN-B', 7000],
+      ['SYN-JAN', 10000],
+    ],
+  );
+  const undone = simulateBenefits(plan, opening.slice(0, 1), [
+    ...events,
+    { kind: 'reverse', id: 'SYN-CANCEL', target: later.id },
+  ]);
+  assert.deepEqual(
+    undone.rows?.map((r) => r.id),
+    ['SYN-B'],
+  );
+});

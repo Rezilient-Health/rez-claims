@@ -144,3 +144,9 @@ The latest change lists the event first and then any other services whose deduct
 Choose **Reset examples** and **Try same-day services** in Operations → Benefits. Both services now fall on March 10. The standard example has $700 of family deductible left. Subscriber first allocates $400 to the subscriber deductible and $300 to the dependent. Dependent first allocates the full $700 to the dependent. At 20% coinsurance the subscriber share changes from $520 to $200 and the dependent share changes from $440 to $760. Combined responsibility stays at $960. In the high deductible example each member owes the entire fictional $1,000 allowance under either ordering.
 
 Only the comparison changes processing order. Event history, replay checks, reversals and the main results keep their original order. With three or more services on one day, the comparison shows the opposite order only. The benefit administrator still needs to confirm how simultaneous claims are ordered.
+
+### Missing opening balances at rollover
+
+In Operations → Benefits, reset the examples and choose **Try year rollover**. The January 1 service (SYN-3) lacks a 2027 opening balance. The example lists the affected service and withholds the combined calculation for both plans. Select **Missing 2026** to see SYN-1 and SYN-2 instead. **Missing both years** shows both groups. Replay does not add another affected service, and a reversal removes the original service from the list.
+
+Select **Available** under Opening balances. The supplied fictional zero balance for 2027 lets the $500 January allowance count toward the new deductible. The standard example shows $1,460 in combined member responsibility and the high deductible example shows $2,500. No opening balance is inferred from a previous year's closing amount.

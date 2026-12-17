@@ -46,7 +46,21 @@ function PlanCard({
         member coinsurance
       </p>
       {result.hold ? (
-        <p role="alert">{result.hold}. Restore the inputs to see the split.</p>
+        <div role="alert">
+          {result.missingYears ? (
+            <>
+              <strong>Missing opening balances</strong>
+              {result.missingYears.map(({ year, services }) => (
+                <p key={year}>
+                  {year} · {services.join(', ')}
+                </p>
+              ))}
+              <p>Choose Available under Opening balances to recalculate the full comparison.</p>
+            </>
+          ) : (
+            <p>{result.hold}. Restore the inputs to see the split.</p>
+          )}
+        </div>
       ) : (
         <>
           <div className="op-line">
@@ -153,9 +167,11 @@ export function BenefitLab() {
   const [member, choose] = useState('Subscriber');
   const [date, changeDate] = useState('2026-02-01');
   const [amount, charge] = useState('500.00');
-  const [available, setAvailable] = useState(true);
+  const [availability, setAvailability] = useState('Available');
   const [hsa, setHsa] = useState(true);
-  const opening = available ? initial : [];
+  const opening = initial.filter(
+    (b) => availability !== 'Missing' && availability !== 'Missing ' + b.year,
+  );
   const id = 'SYN-' + (events.length + 1);
   const parts = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(amount);
   const parsed = LabEvent.safeParse({
@@ -192,12 +208,31 @@ export function BenefitLab() {
           </button>
           <button
             className="link"
+            disabled={events !== samples}
+            onClick={() => {
+              update([
+                ...samples,
+                {
+                  kind: 'service',
+                  id: 'SYN-3',
+                  date: '2027-01-01',
+                  member: 'Subscriber',
+                  allowed: 50000,
+                },
+              ]);
+              setAvailability('Missing 2027');
+            }}
+          >
+            Try year rollover
+          </button>
+          <button
+            className="link"
             onClick={() => {
               update(samples);
               choose('Subscriber');
               changeDate('2026-02-01');
               charge('500.00');
-              setAvailable(true);
+              setAvailability('Available');
               setHsa(true);
             }}
           >
@@ -210,8 +245,9 @@ export function BenefitLab() {
           a member.
         </p>
         <p>
-          Opening amounts applied in 2026 · Subscriber $600 · Dependent $200. Both reset to zero in
-          2027. Service date determines the year. Same-day services follow entry order.
+          Sample openings for 2026 are $600 for the subscriber and $200 for the dependent. The 2027
+          example starts at zero only when its opening balance is available. Service date determines
+          the year. Same-day services follow entry order.
         </p>
         <div className="op-fields">
           <label>
@@ -251,12 +287,11 @@ export function BenefitLab() {
           </button>
           <label>
             Opening balances
-            <select
-              value={available ? 'Available' : 'Missing'}
-              onChange={(e) => setAvailable(e.target.value === 'Available')}
-            >
+            <select value={availability} onChange={(e) => setAvailability(e.target.value)}>
               <option>Available</option>
-              <option>Missing</option>
+              <option>Missing 2026</option>
+              <option>Missing 2027</option>
+              <option value="Missing">Missing both years</option>
             </select>
           </label>
           <label>

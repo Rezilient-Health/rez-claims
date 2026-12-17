@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.7 compare simultaneous service ordering in the synthetic benefit lab · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.8 rehearse missing opening balances for a single benefit year · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D2.6 show the impact of late services and reversals on synthetic benefit splits |
-| Current item | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
+| Previous item | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
+| Current item | D2.8 rehearse missing opening balances for a single benefit year |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/same-day-benefits / 3c6f508 |
-| Scope / paths | PL-02. Add a same-day ordering comparison to Operations Benefits and synthetic tests. No production rule changes. |
-| Next concrete step | Exercise a missing opening balance for one year across rollover |
-| Next item in phase | D2.8 rehearse missing opening balances for a single benefit year |
-| Next queued package | D2.8 rehearse missing opening balances for a single benefit year |
+| Branch / base | feat/benefit-year-holds / d04f5e1 |
+| Scope / paths | PL-02. Operations Benefits and isolated scenario tests. D2.4 plan authority and G1.13 Stripe test access remain open. |
+| Next concrete step | Compare corrected accumulator credits with the original sample history |
+| Next item in phase | D2.9 show how correcting a synthetic opening balance changes deductible allocation |
+| Next queued package | D2.9 show how correcting a synthetic opening balance changes deductible allocation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D2.7 evidence below. |
+| Verification | See dated D2.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -735,3 +735,7 @@ PL-01 and PL-02. Codex added before and after allocations in Operations → Bene
 ### December 17, 2026 — D2.7 compare simultaneous service ordering in the synthetic benefit lab — awaiting_review
 
 PL-02. Codex added a same-day sample and opposite-order comparison to Operations → Benefits. Input validation, reversal handling and the main split retain original entry order. All 132 workspace tests and the isolated Operations and Demo workflow passed. Chromium touch checks verified the same-day split, replay, missing evidence and reversal at 320, 390 and 430 CSS pixels. No production ordering policy, pricing changes, new access or actual billing. Approval and G1.13 provider credentials remain external.
+
+### December 17, 2026 — D2.8 rehearse missing opening balances for a single benefit year — awaiting_review
+
+PL-02. Codex added a two-year rollover example, selectable missing evidence and a per-year list of active services. Combined totals stay hidden until the opening evidence is restored or all affected services are reversed. All 133 workspace tests passed. The isolated Operations and Demo browser workflow passed, plus rollover touch tests at 320, 390 and 430 CSS pixels. Synthetic lab only. No new access, billing or production accumulator policy. G1.13 and D2.4 remain external.

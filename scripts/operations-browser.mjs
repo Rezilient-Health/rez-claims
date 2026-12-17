@@ -490,6 +490,17 @@ try {
   await button('Reverse SYN-2').click();
   assert.equal(await sameDay.count(), 0);
   await button('Reset examples').click();
+  await button('Try year rollover').click();
+  const opening = p.getByLabel('Opening balances');
+  await standard.getByRole('alert').getByText('2027 · SYN-3', { exact: true }).waitFor();
+  await checkPhonePanel(p, standard);
+  await opening.selectOption('Missing 2026');
+  await high.getByRole('alert').getByText('2026 · SYN-1, SYN-2', { exact: true }).waitFor();
+  assert.equal(await standard.locator('progress').count(), 0);
+  await opening.selectOption('Available');
+  await standard.getByText('Member $1,460.00', { exact: true }).waitFor();
+  await high.getByText('Member $2,500.00', { exact: true }).waitFor();
+  await button('Reset examples').click();
   const baseHigh = await high.innerText();
   await p.getByLabel('High deductible HSA indicator').selectOption('Absent');
   assert.equal(await high.innerText(), baseHigh);
