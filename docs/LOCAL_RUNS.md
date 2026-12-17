@@ -73,3 +73,7 @@ This control is for synthetic training only. A fresh browser starts unrestricted
 Open **Operations → Overview → Scheduled test intake**. An admin can schedule one to ten synthetic batches with the first due after the chosen interval. Each run uses the saved funding and remittance defaults at dispatch. Stopping cancels future runs only. Scheduling starts disabled and does not approve claims or initiate payments.
 
 A successful worker heartbeat is recorded at most every 15 seconds. Check the worker after 60 seconds without an update. A pending or stopped local batch defers the schedule. Address stopped runs with **Retry run** after fixing the underlying cause. A database lock protects dispatch and a missed interval resumes with one run. There is no burst of missed runs.
+
+## Escalation handoff
+
+Select **Escalated** in the main queue. Filter by role or hours waiting. The oldest open requests appear first. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.

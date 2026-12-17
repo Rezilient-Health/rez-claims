@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.4 processing controls · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.10 escalation operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.9 connector checks |
-| Current item | H2.4 processing controls |
+| Previous item | H2.4 processing controls |
+| Current item | E2.10 escalation operations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/processing / b40620e |
+| Branch / base | feat/escalations / 6a8b972 |
 | Scope / paths | Local synthetic only. Web, API, shared packages, tests and handoff. Preserve Demo. |
-| Next concrete step | Review H2.4 processing controls |
-| Next item in phase | E2.10 escalation operations |
-| Next queued package | E2.10 escalation operations |
+| Next concrete step | Review E2.10 escalation operations |
+| Next item in phase | C1.4 reference administration |
+| Next queued package | C1.4 reference administration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.4 evidence below. |
+| Verification | See dated E2.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -351,3 +351,7 @@ Codex implemented E2.9 connector checks for the local synthetic workspace. All 1
 ### December 17, 2026 — H2.4 processing controls — awaiting_review
 
 Codex implemented H2.4 processing controls for the local synthetic workspace. Disposable PostgreSQL schedule drill passed for concurrent workers, backlog, limit and cancellation. Additive migration deployed only on local Postgres. API and worker healthy with scheduling off. The worker uses a read-only preview mount. No live access or approvals granted.
+
+### December 17, 2026 — E2.10 escalation operations — awaiting_review
+
+Codex implemented E2.10 escalation operations for the local synthetic workspace. Browser and dual transport tests passed. Pricing transferred a case to Benefits, the original request time remained intact, and unauthorized returns and premature approval were denied. No live access or approvals granted.

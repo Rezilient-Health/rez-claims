@@ -155,6 +155,29 @@ for (const transport of ['HTTPS', 'SFTP'])
         { operation: 'RETURN', owner: 'REVIEWER', note: 'Coverage confirmed.' },
         'benefits',
       );
+      await move('review_update', {
+        operation: 'ESCALATE',
+        owner: 'PRICING',
+        note: 'Check terms.',
+      });
+      const original = (await store.overview()).rows.find(
+        (row) => row.id === run.claims.find((c) => c.scenario === 'professional').id,
+      );
+      assert.ok(original.escalatedAt);
+      await move(
+        'review_update',
+        { operation: 'ASSIGN', owner: 'BENEFITS', note: 'Check benefits first.' },
+        'pricing',
+      );
+      const transferred = (await store.overview()).rows.find((row) => row.id === original.id);
+      assert.equal(transferred.escalatedAt, original.escalatedAt);
+      assert.equal(transferred.owner, 'BENEFITS');
+      await assert.rejects(move('approve'), /command_conflict/);
+      await move(
+        'review_update',
+        { operation: 'RETURN', owner: 'REVIEWER', note: 'Benefits verified.' },
+        'benefits',
+      );
       await move('approve');
       await move('reserve');
       bank = await mockBank();

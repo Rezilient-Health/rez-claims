@@ -111,8 +111,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     if (command.action === 'reconcile' && c.events.some((e) => e.action === 'PAYMENT_RETURNED'))
       throw Error('RETURNED');
     if (command.action === 'review_update') {
+      const transfer = command.operation === 'ASSIGN' && c.escalated;
       const specialist =
-        command.operation === 'RETURN' || (command.operation === 'NOTE' && c.escalated);
+        transfer || command.operation === 'RETURN' || (command.operation === 'NOTE' && c.escalated);
       if (
         specialist
           ? !c.escalated || !ownsEscalation(role, c.owner)
@@ -136,7 +137,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         (operation === 'ESCALATE' && (c.escalated || owner === 'REVIEWER')) ||
         (operation === 'RETURN' && (!c.escalated || owner !== 'REVIEWER')) ||
         (operation === 'NOTE' && owner !== c.owner) ||
-        (operation === 'ASSIGN' && (owner === c.owner || c.escalated))
+        (operation === 'ASSIGN' && (owner === c.owner || (transfer && owner === 'REVIEWER')))
       )
         throw Error('INVALID_REVIEW_UPDATE');
       const revision = c.version + 1;
@@ -145,7 +146,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         data: {
           version: revision,
           owner,
-          escalated: operation === 'NOTE' ? c.escalated : operation === 'ESCALATE',
+          escalated: transfer || (operation === 'NOTE' ? c.escalated : operation === 'ESCALATE'),
         },
       });
       await tx.local_review_actions.create({
@@ -165,7 +166,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           actor:
             'simulated ' +
             (role === 'sandbox' ? (specialist ? c.owner?.toLowerCase() : 'reviewer') : role),
-          action: 'REVIEW_' + operation,
+          action: transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
       return;
@@ -596,6 +597,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                   scenario: true,
                   owner: true,
                   escalated: true,
+                  updates: {
+                    where: { action: 'ESCALATE' },
+                    orderBy: { revision: 'desc' },
+                    take: 1,
+                    select: { at: true },
+                  },
                   claim_state: true,
                   payment_state: true,
                   remit_state: true,
@@ -674,6 +681,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               member: claim?.memberId ?? '',
               owner: c.owner,
               escalated: c.escalated,
+              escalatedAt: c.escalated ? (c.updates[0]?.at.toISOString() ?? null) : null,
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,

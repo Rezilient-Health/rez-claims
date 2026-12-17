@@ -17,12 +17,22 @@ export function Escalation({
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
   const request = last('ESCALATE');
   const result = last('RETURN');
+  const assigned = last('ASSIGN');
+  const responder =
+    assigned &&
+    request &&
+    assigned.revision > request.revision &&
+    result &&
+    assigned.revision < result.revision
+      ? assigned.owner
+      : request?.owner;
+  const other = claim.owner === 'PRICING' ? 'BENEFITS' : 'PRICING';
   if (!claim.escalated) {
     if (!result || !request || result.revision < request.revision) return null;
     return (
       <section className="case-resolution">
         <strong>
-          Returned by {human(request.owner)} · {new Date(result.at).toLocaleString()}
+          Returned by {human(responder ?? request.owner)} · {new Date(result.at).toLocaleString()}
         </strong>
         <p>{result.note}</p>
         {claim.claim === 'HELD' && (
@@ -32,7 +42,7 @@ export function Escalation({
     );
   }
   const comments = claim.updates.filter(
-    (u) => u.action === 'NOTE' && u.revision > (request?.revision ?? 0),
+    (u) => ['ASSIGN', 'NOTE'].includes(u.action) && u.revision > (request?.revision ?? 0),
   );
   return (
     <section className="escalation-case" aria-label="Escalation request">
@@ -48,7 +58,10 @@ export function Escalation({
       )}
       {comments.map((u) => (
         <p key={u.revision}>
-          <b>{human(u.owner)} · </b>
+          <b>
+            {u.action === 'ASSIGN' ? 'Transferred to ' : ''}
+            {human(u.owner)} ·{' '}
+          </b>
           {u.note}
         </p>
       ))}
@@ -74,13 +87,18 @@ export function Escalation({
             onSubmit={(event) => {
               event.preventDefault();
               const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
-              if (operation !== 'NOTE' && operation !== 'RETURN') return;
+              if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN') return;
               const note = String(new FormData(event.currentTarget).get('note')).trim();
               if (note.length < 3) return;
               submit({
                 action: 'review_update',
                 operation,
-                owner: operation === 'RETURN' ? 'REVIEWER' : claim.owner!,
+                owner:
+                  operation === 'RETURN'
+                    ? 'REVIEWER'
+                    : operation === 'ASSIGN'
+                      ? other
+                      : claim.owner!,
                 note,
                 id: claim.id,
                 version: claim.version,
@@ -118,6 +136,9 @@ export function Escalation({
                 disabled={disabled || !claim.owner}
               >
                 Add note and keep escalated
+              </button>
+              <button type="submit" className="link" value="ASSIGN" disabled={disabled}>
+                Transfer to {human(other)}
               </button>
             </div>
           </form>

@@ -150,6 +150,7 @@ export const Overview = z.object({
       member: z.string(),
       owner: z.string().nullable(),
       escalated: z.boolean(),
+      escalatedAt: z.string().nullable().optional(),
       claim: z.string(),
       payment: z.string(),
       remit: z.string(),
