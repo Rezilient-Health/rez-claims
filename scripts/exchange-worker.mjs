@@ -64,8 +64,10 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     await store.verified(Key);
     return bytes;
   }
-  async function drop(name, expected) {
-    const source = await pin(prefix + name, expected);
+  async function drop(name, expected, source = undefined) {
+    if (!source) source = await pin(prefix + name, expected);
+    if (source.sha256 !== hash(expected) || source.object_key !== prefix + name)
+      throw Error('INPUT_MISMATCH');
     let copy, receipt;
     const poller = new InboundReceiptPoller(
       {
@@ -124,9 +126,39 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     );
     return { staged, receipt };
   }
-  async function intake(scenario) {
+  async function send(selected) {
+    const batch = (await store.list(undefined, id))[0];
+    if (!batch?.s3Demo || batch.ready) throw Error('INVALID_BATCH');
+    const plan = batch.expectedClaims === 14 ? scenarios : exchangeScenarios;
+    if (selected && !plan.includes(selected)) throw Error('UNKNOWN_SCENARIO');
+    for (const scenario of plan) {
+      if (selected && scenario !== selected) continue;
+      const data = JSON.parse(fixture(id, scenario));
+      await pin(prefix + scenario + '.837', Buffer.from(data.envelope));
+    }
+  }
+  async function discover() {
+    const found = new Set(),
+      seen = new Set();
+    let token;
+    do {
+      const page = await client.send(
+        new ListObjectsV2Command({ ...scope, Prefix: prefix, ContinuationToken: token }),
+      );
+      for (const row of page.Contents ?? []) {
+        if (!row.Key?.startsWith(prefix)) throw Error('INVALID_LIST');
+        found.add(row.Key.slice(prefix.length));
+      }
+      if (!page.IsTruncated) break;
+      token = page.NextContinuationToken;
+      if (!token || seen.has(token)) throw Error('INVALID_PAGE');
+      seen.add(token);
+    } while (true);
+    return found;
+  }
+  async function intake(scenario, source) {
     const test = JSON.parse(fixture(id, scenario));
-    const { staged, receipt } = await drop(scenario + '.837', Buffer.from(test.envelope));
+    const { staged, receipt } = await drop(scenario + '.837', Buffer.from(test.envelope), source);
     await receipts.record(receipt);
     // Companion data comes only from the generated scenario. Controls and charges come from verified bytes.
     await store.receive(id, scenario, receipt.sha256, (receiptId) =>
@@ -137,8 +169,24 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     await store.exchangeTick();
     for (const batch of await store.pending()) {
       try {
-        for (const scenario of batch.extended_demo ? scenarios : exchangeScenarios)
-          await intake(scenario);
+        const found = await discover();
+        const existing = new Set(
+          (await store.list(undefined, id))[0].claims.map((c) => c.scenario),
+        );
+        for (const scenario of batch.extended_demo ? scenarios : exchangeScenarios) {
+          if (existing.has(scenario) || !found.has(scenario + '.837')) continue;
+          // Duplicate fixtures depend on the original encounter, even when deliveries are reordered.
+          if (
+            ['possible-duplicate', 'exact-duplicate', 'reused-control'].includes(scenario) &&
+            !existing.has('professional')
+          )
+            continue;
+          const ref = await store.source(prefix + scenario + '.837');
+          if (!ref) continue;
+          await intake(scenario, ref);
+          existing.add(scenario);
+        }
+        if (!existing.size) continue;
         await priceBatch(store, batch.id, rosters, schedules);
       } catch {
         await store.block(id, 'ARCHIVE_FAILED');
@@ -187,6 +235,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     async start(trigger, empty) {
       await store.command(LocalCommand.parse({ action: 'start', id, trigger, empty }));
     },
+    send,
     tick,
     close: () => Promise.all([store.close(), receipts.close(), rosters.close(), schedules.close()]),
   };
@@ -196,13 +245,16 @@ if (import.meta.main) {
   let service, client;
   try {
     const args = process.argv.slice(2);
-    const create = args[0] === '--create-synthetic';
+    const sender = args[0] === '--send';
+    const create = args[0] === '--create-synthetic' || args[0] === '--listen';
     if (
       create
         ? (args.length !== 3 && !(args.length === 4 && args[3] === '--full')) ||
           !['INITIATION', 'SETTLEMENT'].includes(args[1]) ||
           !['funded', 'empty'].includes(args[2])
-        : args.length !== 2 || args[0] !== '--resume'
+        : sender
+          ? args.length !== 2 && args.length !== 3
+          : args.length !== 2 || args[0] !== '--resume'
     )
       throw Error('INVALID_ARGS');
     const id = create ? randomUUID() : args[1];
@@ -217,9 +269,11 @@ if (import.meta.main) {
     service = exchangeWorker(url, id, client, aws.scope, args[3] === '--full');
     if (create) await service.start(args[1], args[2] === 'empty');
     console.log(JSON.stringify({ syntheticBatch: id }));
+    if (sender || args[0] === '--create-synthetic')
+      await service.send(sender ? args[2] : undefined);
     const signal = new AbortController();
     for (const name of ['SIGTERM', 'SIGINT']) process.once(name, () => signal.abort());
-    while (!signal.signal.aborted) {
+    while (!sender && !signal.signal.aborted) {
       await service.tick();
       await pause(3000, undefined, { signal: signal.signal }).catch(() => {});
     }

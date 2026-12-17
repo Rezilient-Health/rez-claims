@@ -110,6 +110,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           });
       });
     },
+    async source(key: string) {
+      if (!exchangeId || !key.startsWith('rez-claims-demo/exchange/inbound/' + exchangeId + '/'))
+        throw Error('EXCHANGE_DISABLED');
+      return db.demo_objects.findFirst({ where: { batch_id: exchangeId, object_key: key } });
+    },
     async exchangeTick() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
       await db.local_batches.update({

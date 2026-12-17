@@ -62,13 +62,34 @@ for (const extended of [false, true])
         store.command({ action: 'start', trigger: 'SETTLEMENT', empty: true, id }),
         /BATCH_CONFLICT/,
       );
+      const sender = service();
+      try {
+        await worker.tick();
+        assert.equal(client.keys.size, 0);
+        await sender.send('possible-duplicate');
+        await worker.tick();
+        assert.equal((await current()).claims.length, 0);
+        await sender.send('professional');
+      } finally {
+        await sender.close();
+      }
       await assert.rejects(worker.tick(), /INTAKE_STOPPED/);
       assert.equal((await current()).claims.length, 0);
-      assert.equal(client.keys.size, 2);
+      assert.equal(client.keys.size, 3);
       await worker.close();
       worker = service();
       client.fault = undefined;
       await store.command({ action: 'retry', id });
+      await worker.tick();
+      assert.equal((await current()).claims.length, 2);
+      assert.equal((await current()).ready, false);
+      const secondSender = service();
+      try {
+        await secondSender.send();
+        await secondSender.send();
+      } finally {
+        await secondSender.close();
+      }
       await worker.tick();
       const batch = await current();
       assert.equal(batch.ready, true);
