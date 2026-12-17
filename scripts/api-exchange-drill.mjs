@@ -8,9 +8,8 @@ import { template, scenarios, assess, paymentRegister } from '@rez-claims/contra
 import { createLocalClaims, fixture } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
-import { sftpLab } from './sftp-lab.mjs';
+import { sftpLab, mockBank } from '@rez-claims/integrations';
 import { operatorLab } from './operator-lab.mjs';
-import { mockBank } from './mock-bank.mjs';
 import { InboundReceiptPoller, submitReserved } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';

@@ -58,3 +58,7 @@ Each disposable exchange uses a temporary JWT issuer and an in-memory session re
 | Observer | Cannot start a batch |
 
 The operator rehearsal leaves the default browser sandbox and Demo unchanged. User sign-in, identity lifecycle, persistent session storage and actor-level audit attribution still require implementation and review.
+
+## Test an unsaved route
+
+An admin or local sandbox operator can open **Operations → Settings**, select a route and choose **Test synthetic route**. The API validates the full profile and runs one isolated check using the selected path and transport. SFTP uses ephemeral keys and a loopback server. The bank uses a fictional account and a local API. The S3 and HTTP adapters use in-memory receivers. The check does not resolve the configured host, access credentials, save the draft, activate a destination or verify partner readiness. The UI clears the result when the draft changes.

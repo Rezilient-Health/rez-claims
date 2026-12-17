@@ -128,7 +128,11 @@ try {
   assert.ok(await button('Save profile').isDisabled());
   await p.getByLabel('Directory', { exact: true }).fill('rez-claims-demo/demo/inbound/');
   assert.ok(await button('Save profile').isEnabled());
+  await button('Test synthetic route').click();
+  await p.getByText(/Verified temporary SSH keys/).waitFor();
   await p.getByRole('button', { name: /ACH instructions/ }).click();
+  await button('Test synthetic route').click();
+  await p.getByText(/Confirmed a simulated/).waitFor();
   assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
   await button('Reset changes').click();
   for (const width of [1280, 390]) {

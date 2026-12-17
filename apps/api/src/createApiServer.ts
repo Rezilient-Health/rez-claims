@@ -1,9 +1,12 @@
+import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
   createFrameworkStatus,
   IntakeResponse,
   Operator,
+  Connections,
+  routes,
   OpsCommand,
   Overview,
   allowed,
@@ -38,6 +41,7 @@ export function createApiServer(
   },
   access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
 ) {
+  let testing = false;
   const lab = access === 'sandbox' ? localSessions() : null;
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -78,6 +82,38 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
+      if (request.method === 'POST' && request.url === '/api/route-check') {
+        if (
+          !allowed(role, 'configure') ||
+          request.headers['x-synthetic-run'] !== '1' ||
+          request.headers['content-type'] !== 'application/json'
+        )
+          return send(403, { error: 'permission_denied' });
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 16384) return send(413, { error: 'too_large' });
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          return send(400, { error: 'invalid_profile' });
+        }
+        const flow = routes.find((r) => r === parsed?.flow);
+        const profile = Connections.safeParse(parsed?.profiles);
+        if (!flow || !profile.success) return send(400, { error: 'invalid_profile' });
+        if (testing) return send(409, { error: 'busy' });
+        testing = true;
+        try {
+          const steps = await routeProbe(flow, profile.data[flow]);
+          return send(200, { steps, at: new Date().toISOString() });
+        } catch {
+          return send(503, { error: 'probe_failed' });
+        } finally {
+          testing = false;
+        }
+      }
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET')
           return send(200, Overview.parse({ ...(await local.overview()), role }));

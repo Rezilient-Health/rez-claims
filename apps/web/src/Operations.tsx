@@ -909,6 +909,7 @@ function Profile({
         </label>
       </div>
       <ConnectionsEditor
+        disabled={disabled}
         profiles={draft.connections}
         update={(connections) => set({ ...draft, connections })}
       />

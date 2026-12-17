@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.6 simulated employee sign-in · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.9 connector checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.5 employee roles and partner boundaries |
-| Current item | E1.6 simulated employee sign-in |
+| Previous item | E1.6 simulated employee sign-in |
+| Current item | E2.9 connector checks |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/employee-session / 0fb77a7 |
+| Branch / base | feat/route-checks / d6e28c1 |
 | Scope / paths | Local synthetic only. Web, API, shared packages, tests and handoff. Preserve Demo. |
-| Next concrete step | Review E1.6 simulated employee sign-in |
-| Next item in phase | E2.9 connector checks |
-| Next queued package | E2.9 connector checks |
+| Next concrete step | Review E2.9 connector checks |
+| Next item in phase | H2.4 processing controls |
+| Next queued package | H2.4 processing controls |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.6 evidence below. |
+| Verification | See dated E2.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -343,3 +343,7 @@ Codex implemented Richard’s employee and SFTP direction under E1/E2 and B3/F2.
 ### December 17, 2026 — E1.6 simulated employee sign-in — awaiting_review
 
 Codex implemented E1.6 simulated employee sign-in for the local synthetic workspace. API tests and mobile employee browser test passed with sign-out, revoked cookies, restricted role, Demo access and sandbox reset. No Okta credentials or persistent identity. No live access or approvals granted.
+
+### December 17, 2026 — E2.9 connector checks — awaiting_review
+
+Codex implemented E2.9 connector checks for the local synthetic workspace. All 11 API tests passed, including every supported flow and transport combination. Operations browser and both isolated exchange rehearsals passed. S3 and HTTP receivers are in memory. SFTP and bank servers bind only loopback. No live access or approvals granted.
