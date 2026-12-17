@@ -39,8 +39,9 @@ test('health/status are available while claim routes remain unavailable', async 
 test('older synthetic runs use a single opaque cursor', async (t) => {
   const calls: (string | undefined)[] = [];
   const server = createApiServer(undefined, undefined, {
-    list: async (before) => {
-      calls.push(before);
+    worklist: async () => ({ total: 0, items: [] }),
+    list: async (before, batch) => {
+      calls.push(before ?? batch);
       return [];
     },
     command: async () => {},
@@ -57,5 +58,10 @@ test('older synthetic runs use a single opaque cursor', async (t) => {
   assert.equal((await fetch(path + id)).status, 200);
   for (const invalid of ['', 'invalid', id + '&before=' + id])
     assert.equal((await fetch(path + invalid)).status, 400);
-  assert.deepEqual(calls, [id]);
+  assert.equal((await fetch(path.replace('before', 'batch') + id)).status, 200);
+  assert.deepEqual(calls, [id, id]);
+  const work = path.split('/api/')[0] + '/api/local-work';
+  assert.equal((await fetch(work + '?kind=HELD&hours=24&page=1')).status, 200);
+  for (const bad of ['page=-1', 'hours=1.5', 'kind=FAKE', 'kind=HELD&kind=HELD', 'extra=1'])
+    assert.equal((await fetch(work + '?' + bad)).status, 400);
 });

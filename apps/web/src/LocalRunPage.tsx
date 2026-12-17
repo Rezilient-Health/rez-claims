@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { LocalRuns, scenarios, type LocalCommand } from '@rez-claims/contracts';
+import {
+  WorkPage,
+  workKinds,
+  LocalRuns,
+  scenarios,
+  type LocalCommand,
+} from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import { Icon } from './Icon.js';
 import './localRun.css';
@@ -36,10 +42,24 @@ const readable = (text: string) =>
 const key = ['local-runs'];
 export function LocalRunPage() {
   const client = useQueryClient();
+  const [target, setTarget] = useState('');
+  const [showWork, show] = useState(false);
+  const [work, setWork] = useState({ kind: 'ALL', hours: '0', page: '0' });
+  const worklist = useQuery({
+    queryKey: [...key, 'work', work],
+    enabled: showWork,
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const res = await fetch('/api/local-work?' + new URLSearchParams(work));
+      if (!res.ok) throw new Error();
+      return WorkPage.parse(await res.json());
+    },
+  });
   const [empty, setEmpty] = useState(false);
   const [pages, setPages] = useState<string[]>([]);
   const before = pages.at(-1);
   function browse(next: string[]) {
+    setTarget('');
     setPages(next);
     setRun('');
     select('');
@@ -52,9 +72,11 @@ export function LocalRunPage() {
   const [selected, select] = useState('');
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
   const query = useQuery({
-    queryKey: [...key, before],
+    queryKey: [...key, before, target],
     queryFn: async () => {
-      const response = await fetch('/api/local-runs' + (before ? '?before=' + before : ''));
+      const response = await fetch(
+        '/api/local-runs' + (target ? '?batch=' + target : before ? '?before=' + before : ''),
+      );
       if (!response.ok) throw new Error();
       return LocalRuns.parse(await response.json());
     },
@@ -73,6 +95,7 @@ export function LocalRunPage() {
     },
     onSuccess: (_, command) => {
       if (command.action === 'start') {
+        setTarget('');
         setPages([]);
         setRun(command.id);
         filter(defaults);
@@ -135,7 +158,103 @@ export function LocalRunPage() {
         Each run creates 14 synthetic submissions in the local worker. You play the reviewer,
         approver and bank roles. No money or files leave this environment.
       </p>
+      <section className="panel worklist">
+        <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
+          {showWork ? 'Hide worklist' : 'Open worklist'} · All runs
+        </button>
+        {showWork && (
+          <>
+            <div className="run-controls">
+              <label>
+                Needs attention
+                <select
+                  value={work.kind}
+                  onChange={(e) => setWork({ ...work, page: '0', kind: e.target.value })}
+                >
+                  {['ALL', ...workKinds].map((k) => (
+                    <option key={k} value={k}>
+                      {readable(k)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Age since intake
+                <select
+                  value={work.hours}
+                  onChange={(e) => setWork({ ...work, page: '0', hours: e.target.value })}
+                >
+                  {['0', '1', '24', '48', '72'].map((h) => (
+                    <option key={h} value={h}>
+                      {h === '0' ? 'Any age' : h + '+ hours'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {worklist.isError ? (
+              <p role="alert">
+                Worklist unavailable.{' '}
+                <button className="link" onClick={() => worklist.refetch()}>
+                  Retry
+                </button>
+              </p>
+            ) : worklist.data ? (
+              <>
+                <small>{worklist.data.total} matching items · Oldest first</small>
+                {worklist.data.items.map((item) => (
+                  <button
+                    className="work-item"
+                    disabled={mutation.isPending}
+                    key={item.claim ?? item.batch}
+                    onClick={() => {
+                      browse([]);
+                      setTarget(item.batch);
+                      setRun(item.batch);
+                      select(item.claim ?? '');
+                      show(false);
+                    }}
+                  >
+                    <span>
+                      <b>{item.scenario ? readable(item.scenario) : 'Stopped run'}</b>
+                      <small>
+                        Run {item.batch.slice(0, 6)} · {new Date(item.since).toLocaleString()}
+                      </small>
+                    </span>
+                    <span>{item.flags.map(readable).join(' · ')}</span>
+                    <strong>Open →</strong>
+                  </button>
+                ))}
+                {!worklist.data.items.length && <p>No items on this page.</p>}
+                <div className="run-actions">
+                  {[-1, 1].map((n) => (
+                    <button
+                      key={n}
+                      className="link"
+                      disabled={
+                        n < 0
+                          ? work.page === '0'
+                          : (Number(work.page) + 1) * 10 >= worklist.data!.total
+                      }
+                      onClick={() => setWork({ ...work, page: String(Number(work.page) + n) })}
+                    >
+                      {n < 0 ? 'Previous' : 'Next'} page
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p role="status">Loading worklist…</p>
+            )}
+          </>
+        )}
+      </section>
       <section className="panel run-controls">
+        {target && (
+          <button className="link" onClick={() => browse([])}>
+            All runs
+          </button>
+        )}
         {before && (
           <button
             disabled={mutation.isPending}

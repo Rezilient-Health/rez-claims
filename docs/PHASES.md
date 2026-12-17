@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.1 local operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.1 isolated S3 test · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -107,7 +107,7 @@ Local B3.1–B3.3 coverage includes stable-file polling, archive verification, r
 - [ ] **B3.2** — Copy original bytes to immutable archive and verify SHA-256 before parsing.
 - [ ] **B3.3** — Prove repeated delivery, duplicate-content receipts, archive failure and restart safety.
 
-Acceptance evidence: Local poller and injected S3 tests passed. Live access, Object Lock and folder verification pending Richard and infrastructure.
+Acceptance evidence: [Isolated S3 round trip](S3_READINESS.md) passed for generated files only. Runtime permissions, separate archive, Object Lock and partner directories remain blocked.
 
 ### B4 — 999, TA1 generation and X12 validation
 

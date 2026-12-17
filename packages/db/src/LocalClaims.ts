@@ -3,6 +3,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   LocalRuns,
+  WorkPage,
+  WorkFilter,
   LocalReview,
   Roster,
   parseCanonicalClaim,
@@ -73,10 +75,43 @@ export function createLocalClaims(url: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
-    async list(before?: string) {
+    async worklist(input: WorkFilter) {
+      const { kind, hours, page } = WorkFilter.parse(input);
+      // Return just enough to locate the issue. Never select submissions or document payloads.
+      const [result] = await db.$queryRaw<{ total: number; items: unknown }[]>`
+ WITH work AS (
+ SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
+ UNION ALL
+ SELECT c.batch_id,c.id,c.scenario,first_event.at,
+ array_remove(ARRAY[
+ CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.failed_at IS NOT NULL) THEN 'PUBLICATION_FAILED' END,
+ CASE WHEN 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'PRICING_EXHAUSTED' END,
+ CASE WHEN c.remit_state='REJECTED' THEN 'RESPONSE_REJECTED' END,
+ CASE WHEN c.payment_state='INITIATED' AND EXISTS (SELECT FROM local_events e WHERE e.claim_id=c.id AND e.action='BANK_MISMATCH') THEN 'BANK_MISMATCH' END,
+ CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
+ CASE WHEN c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
+ CASE WHEN c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
+ CASE WHEN c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ ],NULL)
+ FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
+ JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
+ ), filtered AS (
+ SELECT * FROM work WHERE cardinality(flags)>0 AND (${kind}='ALL' OR ${kind}=ANY(flags))
+ AND since <= CURRENT_TIMESTAMP - ${Number(hours)}::int * interval '1 hour'
+ ), slice AS (
+ SELECT * FROM filtered ORDER BY since,batch,claim LIMIT 10 OFFSET ${Number(page) * 10}
+ )
+ SELECT (SELECT count(*)::int FROM filtered) AS total,
+ COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'scenario',scenario,'flags',flags,
+ 'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim),'[]'::json) AS items FROM slice`;
+      return WorkPage.parse(result);
+    },
+    async list(before?: string, batchId?: string) {
       const batches = await db.local_batches.findMany({
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+        ...(batchId ? { where: { id: batchId } } : {}),
         take: 10,
         include: {
           claims: {
