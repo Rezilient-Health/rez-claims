@@ -17,3 +17,4 @@ export * from './operations.js';
 export * from './connections.js';
 export * from './rateCsv.js';
 export * from './settlements.js';
+export * from './syntheticRouting.js';

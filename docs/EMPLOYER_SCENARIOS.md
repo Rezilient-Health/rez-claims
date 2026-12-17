@@ -2,6 +2,14 @@
 
 Jamie raised these scenarios on December 17, 2026. They are proposed acceptance tests for a synthetic pilot. They do not authorize new pricing, identity merges, benefit decisions or access. Track implementation separately from this plan.
 
+## C2.6 synthetic results
+
+Run `npm test -w @rez-claims/domain` for the [six routing tests](../packages/domain/tests/syntheticRouting.test.ts). The independent dry run covers ID-01 through ID-04 and GR-01 through GR-03 at the rule level. A family number returned two active records for each of the first two labeled people. A verified individual discriminator selected the expected person in all three labeled cases. This small fixture does not measure real-world accuracy or resolve whether MPI is required.
+
+Three claims in one simulated batch used three different synthetic contract versions across two employers and two systems. The existing line calculator used the selected rate in each case. Missing identity evidence, overlapping routes and mixed funding accounts prevented a usable route. The experiment assumes trusted group, issuer, system, location and individual identifiers. Confirm their sources before connecting it to intake.
+
+The dry run does not persist identities, activate groups, update payments or produce audit events. The setup test exercises missing field and role checks only. Production readiness, real roster accuracy, persistent replay effects and onboarding audit history are still open.
+
 ## What we can test today
 
 The local fixture namespace links repeated person tokens across runs. A malformed claim without a token remains unlinked. The current eligibility check uses a synthetic employer and payer. The worker picks one schedule per batch. Reports summarize operations by receipt date and source. These checks do not establish that eligibility identifies a person uniquely, that two systems can share an employer, or that external reports are ready.

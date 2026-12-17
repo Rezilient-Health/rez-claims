@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.5 employer group and reporting test plan · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.6 eligibility matching and mixed-group synthetic fixtures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.5 Codex CLI investigation guides |
-| Current item | H1.5 employer group and reporting test plan |
+| Previous item | H1.5 employer group and reporting test plan |
+| Current item | C2.6 eligibility matching and mixed-group synthetic fixtures |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | docs/employer-group-scenarios / bf243de |
-| Scope / paths | Documentation only. Jamie’s internal meeting scenarios and planned synthetic checks. Organization ownership remains open. |
-| Next concrete step | Start with dependent IDs, reused eligibility numbers and mixed-system routing |
-| Next item in phase | C2.6 eligibility matching and mixed-group synthetic fixtures |
-| Next queued package | C2.6 eligibility matching and mixed-group synthetic fixtures |
+| Branch / base | feat/synthetic-group-routing / c1ef28c |
+| Scope / paths | Contracts, domain and tests only. No change to local or partner claim processing. C2.5 remains open. |
+| Next concrete step | Confirm the roster discriminator, group, system and location inputs before wiring routing into intake |
+| Next item in phase | C2.7 review routing evidence and roster requirements before intake integration |
+| Next queued package | C2.7 review routing evidence and roster requirements before intake integration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.5 evidence below. |
+| Verification | See dated C2.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -391,3 +391,7 @@ Codex CLI regenerated all nine fictional D4 guides. Reviewed generated text, ran
 ### December 17, 2026 — H1.5 employer group and reporting test plan — awaiting_review
 
 Codex mapped the internal meeting to 13 synthetic acceptance cases in docs/EMPLOYER_SCENARIOS.md. Reviewed local pricing, synthetic identity and current reporting scope. Verified unique scenario IDs, phase entries and git diff --check. Documentation only. These cases are planned, not executed. No changes to privacy, ownership, benefits or payment policy.
+
+### December 17, 2026 — C2.6 eligibility matching and mixed-group synthetic fixtures — awaiting_review
+
+Codex added synthetic contracts, an isolated routing function and six domain tests for ID-01–04 and GR-01–03. npm run check passed all 69 tests. git diff --check passed. No app routing, permissions, MPI, persistent onboarding, financial or demo changes. See EMPLOYER_SCENARIOS.md for evidence and remaining checks.
