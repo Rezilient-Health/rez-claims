@@ -91,3 +91,10 @@ model fee_schedule_entries {
   percent_bps Int?
   @@id([schedule_id,entry_id])
 }
+
+model roster_snapshots {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_hash String @unique @db.Char(64)
+  loaded_at DateTime @default(now()) @db.Timestamptz(3)
+  records Json @db.JsonB
+}

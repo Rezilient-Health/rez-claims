@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.3 schedule verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.3 snapshot verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.2 structured proposal import |
-| Current item | C1.3 schedule verification |
+| Previous item | C2.2 synthetic roster import |
+| Current item | C2.3 snapshot verification |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/c1-schedule-model` / `749d9f6` |
-| Scope / paths | packages/contracts, packages/db, synthetic tests. No activation or pricing decisions. |
-| Next concrete step | Obtain human sign-off before using any real schedule |
-| Next item in phase | C2.1 synthetic roster contracts |
-| Next queued package | C2.1 synthetic roster contracts |
+| Branch / base | `feat/c2-snapshot-loader` / `fd91d7f` |
+| Scope / paths | packages/contracts and packages/db, synthetic CSV only |
+| Next concrete step | Review pilot source mapping with roster owners |
+| Next item in phase | D1.1 independent eligibility rules |
+| Next queued package | D1.1 independent eligibility rules |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated C1.3 evidence below. |
+| Verification | See the dated C2.3 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -118,3 +118,7 @@ Applied migration 20261216000200 to claims_integration_test. Both database tests
 ### December 16, 2026 — C1.3 schedule verification — awaiting_review
 
 Codex implemented C1.1–C1.2 in contracts and db on feat/c1-schedule-model from 749d9f6, handoff §§6 and 9. Three isolated PostgreSQL tests passed after migration 20261216000300 via npm run test:integration -w @rez-claims/db. Replay, version conflicts, date boundaries, invalid ranges, integer amounts and proposed schedule exclusion verified. Signed fixture exists only during the test. No approval route, approved rates or pricing logic. C1.3 still requires human rate sign-off. Next C2.1.
+
+### December 16, 2026 — C2.3 snapshot verification — awaiting_review
+
+Codex implemented C2.1–C2.3 against synthetic member, employer and provider CSV files on feat/c2-snapshot-loader from fd91d7f (handoff §§2, 6 and 16). Migration 20261216000400 and four isolated PostgreSQL tests passed. Fixed headers, SYN- IDs, Y/N flags and non-overlapping inclusive ISO periods are a provisional test profile. Names and birth dates excluded. Validated records share an immutable-by-API JSONB snapshot with a source digest and one audit row per bundle. Concurrent replay, changed snapshots and atomic rejection tested. No production import or NPI check-digit validation. Next D1.1.

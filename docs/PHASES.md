@@ -1,6 +1,6 @@
 # Phase plan
 
-**C1.3 schedule verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.3 snapshot verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -145,15 +145,15 @@ Acceptance evidence: Schedule migration and isolated PostgreSQL tests passed. Pr
 
 ### C2 — Roster, employer and provider loaders
 
-Status: `not_started` · Estimate: 8 days · Class: Y · Owner: unassigned
+Status: `awaiting_review` · Estimate: 8 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: A2; decision 7; source owners. Source: §§2, 6, 16.
 
-- [ ] **C2.1** — Define validated CSV snapshots and external member/employer/provider IDs.
-- [ ] **C2.2** — Load dated eligibility, engagement, Raleigh status, active employers and provider lists.
-- [ ] **C2.3** — Test replay, rejected rows and source snapshot provenance with synthetic data.
+- [x] **C2.1** — Define validated CSV snapshots and external member/employer/provider IDs.
+- [x] **C2.2** — Load dated eligibility, engagement, Raleigh status, active employers and provider lists.
+- [x] **C2.3** — Test replay, rejected rows and source snapshot provenance with synthetic data.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Synthetic CSV bundle and isolated database replay tests passed. Confirm live source format, fields and overlap rules with roster owners.
 
 ## Phase D — Pricing and decisions
 
