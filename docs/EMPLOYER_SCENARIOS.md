@@ -138,3 +138,9 @@ To find discrepancies across runs, open **Local claims → Run tools → Open wo
 Reset examples, then add the default $500 subscriber service dated February 1, 2026. In the standard example the added service assigns $420 to the member. The March subscriber service falls from $520 to $200 because the February service used the remaining individual deductible. Across both services the member total increases $100 and the plan total increases $400. The high deductible example assigns all $500 to the member.
 
 The latest change lists the event first and then any other services whose deductible or coinsurance changed. Reverse the new event to undo both allocations. Replaying an event leaves the split unchanged. Missing opening evidence hides the comparison. These results use the same fictional opening balances for both calculations. No cost share is posted to a claim or sent to a member.
+
+### Comparing services on the same day
+
+Choose **Reset examples** and **Try same-day services** in Operations → Benefits. Both services now fall on March 10. The standard example has $700 of family deductible left. Subscriber first allocates $400 to the subscriber deductible and $300 to the dependent. Dependent first allocates the full $700 to the dependent. At 20% coinsurance the subscriber share changes from $520 to $200 and the dependent share changes from $440 to $760. Combined responsibility stays at $960. In the high deductible example each member owes the entire fictional $1,000 allowance under either ordering.
+
+Only the comparison changes processing order. Event history, replay checks, reversals and the main results keep their original order. With three or more services on one day, the comparison shows the opposite order only. The benefit administrator still needs to confirm how simultaneous claims are ordered.

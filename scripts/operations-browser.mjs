@@ -479,6 +479,17 @@ try {
   const high = p.getByRole('region', { name: 'High deductible example' });
   await standard.getByText('Member $960.00', { exact: true }).waitFor();
   await high.getByText('Member $2,000.00', { exact: true }).waitFor();
+  await button('Try same-day services').click();
+  const sameDay = standard.getByRole('region', { name: 'Same-day comparison' });
+  await sameDay.getByText('$520.00 → $200.00', { exact: true }).waitFor();
+  await sameDay.getByText('$440.00 → $760.00', { exact: true }).waitFor();
+  await standard.getByText('Member $960.00', { exact: true }).waitFor();
+  await checkPhonePanel(p, standard);
+  await button('Replay SYN-2').click();
+  assert.equal(await sameDay.locator('.op-line').count(), 2);
+  await button('Reverse SYN-2').click();
+  assert.equal(await sameDay.count(), 0);
+  await button('Reset examples').click();
   const baseHigh = await high.innerText();
   await p.getByLabel('High deductible HSA indicator').selectOption('Absent');
   assert.equal(await high.innerText(), baseHigh);

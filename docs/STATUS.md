@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.6 show the impact of late services and reversals on synthetic benefit splits · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.7 compare simultaneous service ordering in the synthetic benefit lab · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.21 verify sandbox volume and recipient failure handling before confirmation |
-| Current item | D2.6 show the impact of late services and reversals on synthetic benefit splits |
+| Previous item | D2.6 show the impact of late services and reversals on synthetic benefit splits |
+| Current item | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/benefit-event-impact / 607950c |
-| Scope / paths | PL-01 and PL-02. Domain benefit lab, mobile Operations and synthetic tests. G1.13 still requires a configured Stripe test account. |
-| Next concrete step | Compare same-day ordering under both fictional plans |
-| Next item in phase | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
-| Next queued package | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
+| Branch / base | feat/same-day-benefits / 3c6f508 |
+| Scope / paths | PL-02. Add a same-day ordering comparison to Operations Benefits and synthetic tests. No production rule changes. |
+| Next concrete step | Exercise a missing opening balance for one year across rollover |
+| Next item in phase | D2.8 rehearse missing opening balances for a single benefit year |
+| Next queued package | D2.8 rehearse missing opening balances for a single benefit year |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D2.6 evidence below. |
+| Verification | See dated D2.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -731,3 +731,7 @@ RP-1750. Codex added storage identity and access checks for the local Stripe reh
 ### December 17, 2026 — D2.6 show the impact of late services and reversals on synthetic benefit splits — awaiting_review
 
 PL-01 and PL-02. Codex added before and after allocations in Operations → Benefits for newly entered, reversed and recalculated services, including a replay explanation. No change to access, pricing, billing or claim records. All 131 workspace tests passed. The first concurrent browser checks timed out loading Operations and staging claims. Separate reruns passed mobile touch actions at 320, 390 and 430 pixels and the full isolated Operations and Demo workflow. Approved plan examples, accumulator responsibility and G1.13 provider access remain open.
+
+### December 17, 2026 — D2.7 compare simultaneous service ordering in the synthetic benefit lab — awaiting_review
+
+PL-02. Codex added a same-day sample and opposite-order comparison to Operations → Benefits. Input validation, reversal handling and the main split retain original entry order. All 132 workspace tests and the isolated Operations and Demo workflow passed. Chromium touch checks verified the same-day split, replay, missing evidence and reversal at 320, 390 and 430 CSS pixels. No production ordering policy, pricing changes, new access or actual billing. Approval and G1.13 provider credentials remain external.

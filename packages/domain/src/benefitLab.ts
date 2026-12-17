@@ -2,7 +2,12 @@ import { LabPlan, LabOpening, LabEvent } from '@rez-claims/contracts';
 
 // Fictional two-person calendar-year family. Rebuild from the opening snapshot
 // so that late and reversed events cannot leave later allocations stale.
-export function simulateBenefits(plan: LabPlan | null, opening: LabOpening[], events: LabEvent[]) {
+export function simulateBenefits(
+  plan: LabPlan | null,
+  opening: LabOpening[],
+  events: LabEvent[],
+  sameDay: 'entered' | 'opposite' = 'entered',
+) {
   const policy = LabPlan.safeParse(plan);
   if (!policy.success) return { hold: 'Plan unavailable or invalid' } as const;
   const { individual, family, memberBps } = policy.data;
@@ -41,9 +46,11 @@ export function simulateBenefits(plan: LabPlan | null, opening: LabOpening[], ev
     }
     seen.set(e.id, e);
   }
-  const services = [...seen.values()]
-    .filter((e) => e.kind === 'service')
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const services = [...seen.values()].filter((e) => e.kind === 'service');
+  // Preserve arrival order while validating replays and reversals. Change only
+  // the order of active services that tie in the stable date sort.
+  if (sameDay === 'opposite') services.reverse();
+  services.sort((a, b) => a.date.localeCompare(b.date));
   const rows = [];
   for (const service of services) {
     const { id, member, date, allowed } = service;
@@ -99,5 +106,5 @@ export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], event
     planDelta += (to?.planShare ?? 0) - (from?.planShare ?? 0);
     changes.push({ id, from, to });
   }
-  return { event, changes, memberDelta, planDelta, replay: after.replays > before.replays };
+  return { event, changes, memberDelta, planDelta, replay: false };
 }

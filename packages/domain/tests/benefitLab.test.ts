@@ -126,3 +126,23 @@ test('PL-02 late service redistributes responsibility without moving next-year b
   assert.equal(benefitImpact(plan, [], events), undefined);
   assert.equal(benefitImpact(plan, opening, [first, { ...first, allowed: 50 }]), undefined);
 });
+
+test('PL-02 opposite same-day order changes the split but preserves service years and replay identity', () => {
+  const next = { ...first, id: 'SYN-NEXT', date: '2027-01-01' };
+  const events = [next, first, second, first];
+  const result = simulateBenefits(plan, opening, events, 'opposite');
+  assert.equal(result.replays, 1);
+  assert.deepEqual(
+    result.rows?.map((r) => [r.id, r.deductible, r.responsibility]),
+    [
+      ['SYN-B', 7000, 7600],
+      ['SYN-A', 0, 2000],
+      ['SYN-NEXT', 10000, 10000],
+    ],
+  );
+  assert.deepEqual(
+    simulateBenefits(plan, opening, [...events, reverse], 'opposite'),
+    simulateBenefits(plan, opening, [...events, reverse]),
+  );
+  assert.equal(simulateBenefits(plan, opening, [reverse, first], 'opposite').rows, undefined);
+});

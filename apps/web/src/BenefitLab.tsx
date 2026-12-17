@@ -27,6 +27,13 @@ function PlanCard({
 }) {
   const result = simulateBenefits(plan, opening, events);
   const impact = events.length > samples.length ? benefitImpact(plan, opening, events) : undefined;
+  const ties =
+    result.rows?.filter((r, _, rows) =>
+      rows.some((other) => other.id !== r.id && r.date === other.date),
+    ) ?? [];
+  const opposite = ties.length
+    ? simulateBenefits(plan, opening, events, 'opposite').rows
+    : undefined;
   const total = result.rows?.reduce((sum, row) => sum + row.responsibility, 0) ?? 0;
   const amount = result.rows?.reduce((sum, row) => sum + row.allowed, 0) ?? 0;
   return (
@@ -77,6 +84,30 @@ function PlanCard({
                   ))}
                 </>
               )}
+            </section>
+          )}
+          {opposite && (
+            <section aria-label="Same-day comparison">
+              <h3>Same-day services</h3>
+              <p>
+                Member share in entry order → opposite order. The example below keeps entry order.
+              </p>
+              {ties.map((row) => {
+                const alternative = opposite.find((other) => other.id === row.id)!;
+                return (
+                  <div className="op-line" key={row.id}>
+                    <strong>
+                      {row.id} · {row.member} · {row.date}
+                    </strong>
+                    <span>
+                      {money(row.responsibility)} → {money(alternative.responsibility)}
+                    </span>
+                    <small>
+                      Deductible {money(row.deductible)} → {money(alternative.deductible)}
+                    </small>
+                  </div>
+                );
+              })}
             </section>
           )}
           {result.rows.map((r) => (
@@ -141,6 +172,24 @@ export function BenefitLab() {
       <section className="panel">
         <div className="tools">
           <h2>Benefit comparison</h2>
+          <button
+            className="link"
+            disabled={events !== samples}
+            onClick={() => {
+              update([
+                samples[0]!,
+                {
+                  kind: 'service',
+                  id: 'SYN-2',
+                  member: 'Dependent',
+                  date: '2026-03-10',
+                  allowed: 100000,
+                },
+              ]);
+            }}
+          >
+            Try same-day services
+          </button>
           <button
             className="link"
             onClick={() => {
