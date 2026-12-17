@@ -41,10 +41,28 @@ export const LocalReview = z.object({
   roster: z.uuid(),
   schedule: z.uuid(),
   eligible: z.boolean(),
+  evidence: z
+    .array(
+      z.object({
+        date: z.string(),
+        covered: z.boolean(),
+        engaged: z.boolean(),
+        raleigh: z.boolean(),
+        employerActive: z.boolean(),
+        providerListed: z.boolean(),
+      }),
+    )
+    .optional(),
   lines: z.array(
     z.object({
       code: z.string(),
       units: z.string(),
+      serviceDate: z.string().optional(),
+      modifiers: z.array(z.string()).optional(),
+      entryId: z.string().nullable().optional(),
+      basis: z.string().nullable().optional(),
+      rate: z.int().nullable().optional(),
+      hold: z.string().nullable().optional(),
       billed: z.int().nonnegative(),
       paid: z.int().nonnegative().nullable(),
       adjustment: z.int().nonnegative().nullable(),

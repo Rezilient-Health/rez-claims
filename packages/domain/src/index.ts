@@ -13,4 +13,4 @@ export { syntheticAdvisor } from './advice.js';
 export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';
 export { checkFunding } from './funding.js';
-export { priceLocal } from './localPricing.js';
+export { priceLocal, localLine } from './localPricing.js';

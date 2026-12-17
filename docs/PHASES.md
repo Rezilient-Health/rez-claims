@@ -1,6 +1,6 @@
 # Phase plan
 
-**H1.1 integrated synthetic run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.3 fixture holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -177,7 +177,7 @@ Acceptance evidence: Local eligibility policy tested. B5 synthetic integration p
 
 ### D2 — Pricing engine with range resolution
 
-Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 10 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: C1, B2; decisions 2–4; Q4. Source: §9.
 
@@ -185,7 +185,7 @@ Prerequisites: C1, B2; decisions 2–4; Q4. Source: §9.
 - [ ] **D2.2** — Implement approved deterministic cents/basis-point pricing and lesser-of handling.
 - [ ] **D2.3** — Compare independent expected prices to the cent; verify ambiguous/missing codes and disabled inpatient methods hold.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Local-only fixture rates support exact matches, numeric suffix ranges and basis points. Signed schedule, independent QA and Q4 remain open.
 
 ### D3 — Exception checks, disposition, adjustments
 

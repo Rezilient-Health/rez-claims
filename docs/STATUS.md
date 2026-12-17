@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.1 integrated synthetic run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.3 fixture holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B5.3 accepted-only queue and replay verification |
-| Current item | H1.1 integrated synthetic run |
+| Previous item | D2.1 candidate matching |
+| Current item | D2.3 fixture holds |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/local-claims-integration` / `b3e532f` |
-| Scope / paths | Local worker, database, review UI, API, synthetic pricing and bank, CI, docs |
-| Next concrete step | Review Local claims. Confirm test folders, licensed guides and partner examples. |
-| Next item in phase | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
-| Next queued package | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
+| Branch / base | `feat/d2-local-candidates` / `8dd385f` |
+| Scope / paths | Synthetic pricing and evidence only. No signed contract assumptions. |
+| Next concrete step | Obtain signed terms and unit rules for production |
+| Next item in phase | H1.2 recovery hardening |
+| Next queued package | H1.2 recovery hardening |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated H1.1 evidence below. |
+| Verification | See the dated D2.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -182,3 +182,7 @@ Codex extended npm run local:smoke on feat/h2-local-operations to exercise the r
 ### December 16, 2026 — H1.1 integrated synthetic run — awaiting_review
 
 Richard agreed to Q1 accepted-only queueing, Q3 independent statuses, configurable synthetic 835 timing at initiation, fixture rates and AI off. Codex implemented the local integration on feat/local-claims-integration from b3e532f across A2, B5, D1/D5, E, F, G and H1. See LOCAL_RUNS.md. Migration 20261216000600 applied. npm run check passed 41 tests, the isolated database suite passed five, and both trigger-mode runs passed all 14 synthetic scenarios including replay and concurrent approvals. Compose and local:health passed. Chromium exercised the $125 professional case through reconciliation, verified persisted history, mobile width and unchanged Demo history. Live S3, licensed mappings, production identities, policy and financial approvals remain gated. Next H1.3 after fixture and pricing acceptance.
+
+### December 16, 2026 — D2.3 fixture holds — awaiting_review
+
+Codex added local synthetic range precedence, integer basis points, explicit inpatient and unsupported-setting holds, rate and coverage evidence per §9. All 16 domain tests passed on feat/d2-local-candidates. No fractional units, FLAT policy or signed rates. Next H1.2.
