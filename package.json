@@ -31,7 +31,8 @@
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres",
     "db:generate": "npm run generate -w @rez-claims/db",
-    "local:health": "node scripts/local-health.mjs"
+    "local:health": "node scripts/local-health.mjs",
+    "test:exchange": "node scripts/api-exchange-drill.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

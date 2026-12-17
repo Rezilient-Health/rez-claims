@@ -32,3 +32,9 @@ The flow directions describe who supplies the data. An inbound file may be pulle
 ## Remaining decisions
 
 FinThrive and infrastructure supply the hosting model, approved directories, test identifiers and authentication details. Finance supplies the bank, funding model, signers, settlement evidence and return rules. Security approves identity, secrets, retention and audit requirements. The UI options are candidates for these decisions. The synthetic profile cannot enable live ACH, authorize a payment, issue credentials or activate a production route.
+
+## Local API rehearsal
+
+After the workspace build and local Postgres startup, run `npm run test:exchange`. This creates a fresh database, temporary archive, random bearer token and loopback HTTP service. It uses the synthetic route templates, independent of saved settings. The worker polls 14 generated JSON fixtures, verifies each archive before parsing, prices and publishes responses. The test drives simulated review and payment commands for a professional claim. After restart, the receiver drops the connection after saving the 835. The worker reads back the stored bytes before confirming publication. A separate inbound route supplies the synthetic 999, which is archived before acknowledgment. The test checks settlement and reconciliation and removes its own database and files.
+
+This exercises the synthetic API contract only. Partner TLS, OAuth, SFTP, licensed X12 and live routes remain open.

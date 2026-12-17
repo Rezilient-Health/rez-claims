@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.8 escalation resolution and Demo queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.4 synthetic API exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.7 guided claim review |
-| Current item | E2.8 escalation resolution and Demo queue |
+| Previous item | E2.8 escalation resolution and Demo queue |
+| Current item | B3.4 synthetic API exchange |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/escalation-review` / `ad752ec` |
-| Scope / paths | Web escalation controls, Demo navigation, tests and documentation. Preserve held claim gates. |
-| Next concrete step | Review a specialist return in Operations and reopen a sample escalation in Demo |
-| Next item in phase | H1.3 partner acceptance pending B2 and F3 inputs |
-| Next queued package | H1.3 partner acceptance pending B2 and F3 inputs |
+| Branch / base | `feat/synthetic-api-exchange` / `bb82da5` |
+| Scope / paths | Synthetic only. Integrations, worker, scripts and tests. No live credentials or changes to Demo. |
+| Next concrete step | Review the isolated API rehearsal |
+| Next item in phase | G1.4 simulated bank connector |
+| Next queued package | G1.4 simulated bank connector |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated E2.8 evidence below. |
+| Verification | See dated B3.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -319,3 +319,7 @@ Codex connected Review queue and Activity to the Operations read model and added
 ### December 17, 2026 — E2.8 escalation resolution and Demo queue — awaiting_review
 
 Codex implemented Richard’s queue and escalation request in the web client. Operations shows the request, assigned team, follow-up notes and resolution using existing review commands. A return leaves any original hold and approval controls intact. Demo starts in Review queue and opens the selected walkthrough. No changes to permissions, payment release or partner access. Web build, npm run test:browser and node scripts/operations-browser.mjs passed with desktop and mobile coverage. The additional WM-10479 reopen case passed in an isolated preview store. The workspace build passed. Four API tests could not bind localhost in the sandbox. Automatic approval timed out for rerunning npm run check and the expanded browser script with the additional reopen case. Rerun both with localhost access. GitHub fetch and PR status requests timed out. Review locally and publish the branch when GitHub connectivity returns. No acceptance granted.
+
+### December 17, 2026 — B3.4 synthetic API exchange — awaiting_review
+
+Codex added a loopback adapter and disposable worker test for B3 and F2. All ten integration package tests, npm run test:exchange and the Operations drill passed. Verified 14 generated submissions, archived responses, restart, lost confirmation and reconciliation. The earlier E2.8 npm run check, extended Operations browser suite and local health rerun passed. No live settings, partner validation or release permissions changed.
