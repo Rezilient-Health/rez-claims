@@ -1306,22 +1306,57 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       return WorkPage.parse(result);
     },
     async list(before?: string, batchId?: string, withCoverage = false) {
-      const batches = await db.local_batches.findMany({
-        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-        ...(before ? { cursor: { id: before }, skip: 1 } : {}),
-        ...(batchId ? { where: { id: batchId } } : {}),
-        take: 10,
-        include: {
-          objects: true,
-          claims: {
-            include: {
-              updates: { orderBy: { revision: 'asc' } },
-              events: { orderBy: { revision: 'asc' } },
-              documents: { orderBy: { kind: 'asc' } },
-            },
-          },
+      const batches = await db.$transaction(
+        async (tx) => {
+          const runs = await tx.local_batches.findMany({
+            orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+            ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+            ...(batchId ? { where: { id: batchId } } : {}),
+            take: 10,
+          });
+          // Read related collections serially on this single PostgreSQL connection.
+          // One repeatable snapshot keeps trace checks and displayed history in sync.
+          const batch_id = { in: runs.map((r) => r.id) };
+          const objects = await tx.demo_objects.findMany({
+            where: { batch_id },
+            orderBy: { object_key: 'asc' },
+          });
+          const manifests = await tx.local_reservation_groups.findMany({
+            where: { batch_id },
+            select: { batch_id: true },
+          });
+          const claims = await tx.local_claims.findMany({ where: { batch_id } });
+          const where = { claim_id: { in: claims.map((c) => c.id) } };
+          const updates = await tx.local_review_actions.findMany({
+            where,
+            orderBy: { revision: 'asc' },
+          });
+          const events = await tx.local_events.findMany({ where, orderBy: { revision: 'asc' } });
+          const documents = await tx.local_documents.findMany({ where, orderBy: { kind: 'asc' } });
+          const result = [];
+          for (const run of runs) {
+            const rows = claims
+              .filter((c) => c.batch_id === run.id)
+              .map((c) => ({
+                ...c,
+                updates: updates.filter((u) => u.claim_id === c.id),
+                events: events.filter((e) => e.claim_id === c.id),
+                documents: documents.filter((d) => d.claim_id === c.id),
+              }));
+            const grouped =
+              manifests.some((g) => g.batch_id === run.id) ||
+              rows.some((c) => c.events.some((e) => e.action === 'RESERVE' && e.evidence_ref));
+            result.push({
+              ...run,
+              objects: objects.filter((o) => o.batch_id === run.id),
+              claims: rows,
+              groups: grouped ? await reservationGroups(tx, run.id) : [],
+            });
+          }
+          return result;
         },
-      });
+        { isolationLevel: 'RepeatableRead' },
+      );
       const label = withCoverage
         ? coverageProjection(
             await db.local_employer_history.findMany({
@@ -1359,6 +1394,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       return LocalRuns.parse(
         batches.map((b) => ({
           id: b.id,
+          reservationGroups: b.groups,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
           referenceVersion: b.reference_version,

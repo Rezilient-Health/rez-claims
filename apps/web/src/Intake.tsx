@@ -195,7 +195,13 @@ export function Intake() {
 
 type Receipt = IntakeResponse['receipts'][number];
 
-export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void }) {
+export function FileDetail({
+  row,
+  dismiss,
+}: {
+  row: Receipt | Pick<Receipt, 'id'>;
+  dismiss: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -227,10 +233,14 @@ export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void
       </button>
       <h2 id="file-heading">Received file</h2>
       <code>{row.id}</code>
-      <p>
-        {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
-      </p>
-      {row.duplicateOf && <p>Duplicate of {row.duplicateOf} · Showing the original claim.</p>}
+      {'receivedAt' in row && (
+        <p>
+          {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
+        </p>
+      )}
+      {'duplicateOf' in row && row.duplicateOf && (
+        <p>Duplicate of {row.duplicateOf} · Showing the original claim.</p>
+      )}
       {query.isPending && <p role="status">Checking receipt…</p>}
       {(query.isError || file === null) && (
         <p>

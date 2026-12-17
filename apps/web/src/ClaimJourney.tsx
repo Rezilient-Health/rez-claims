@@ -1,3 +1,4 @@
+import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
 import { label, notes, human } from './ReviewReason.js';
 import { money } from './demoModel.js';
@@ -9,11 +10,13 @@ export function journey(c: Claim, b: Batch) {
     held = c.claim === 'HELD';
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
-  const finished = c.payment === 'RECONCILED' && !returned;
+  const blocked = traceBlocked(b, c.id);
+  const finished = !blocked && c.payment === 'RECONCILED' && !returned;
   const reserved = settled || ['INITIATED', 'RESERVED'].includes(c.payment);
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
   const paused =
+    blocked ||
     c.escalated ||
     held ||
     rejected ||
@@ -41,6 +44,11 @@ export function journey(c: Claim, b: Batch) {
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {
+    if (blocked)
+      return [
+        'Finance review required',
+        'Payment actions are paused. Ask Finance to verify this batch against the original approval.',
+      ];
     if (returned)
       return [
         'Payment returned',

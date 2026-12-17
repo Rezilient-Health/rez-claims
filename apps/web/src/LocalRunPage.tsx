@@ -1,3 +1,4 @@
+import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { checkCommandAccess } from './commandAccess.js';
 import { Investigation } from './Investigation.js';
@@ -739,11 +740,16 @@ export function LocalRunPage() {
                       require a corrected confirmation.
                     </aside>
                   )}
+                  {traceBlocked(batch, c.id) && (
+                    <Link to={'/operations?tab=Payments&run=' + batch.id}>
+                      Review batch evidence
+                    </Link>
+                  )}
                   <div className="run-actions">
                     {allowed(role, 'settle') && c.payment === 'INITIATED' && !mismatch && (
                       <button
                         className="link"
-                        disabled={mutation.isPending || query.isError}
+                        disabled={traceBlocked(batch, c.id) || mutation.isPending || query.isError}
                         onClick={() =>
                           mutation.mutate({
                             action: 'settle',
@@ -775,7 +781,9 @@ export function LocalRunPage() {
                                 <button
                                   key={response}
                                   className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
-                                  disabled={mutation.isPending || query.isError}
+                                  disabled={
+                                    traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                                  }
                                   onClick={() => {
                                     if (
                                       response !== '999_ACCEPTED' &&
@@ -807,7 +815,9 @@ export function LocalRunPage() {
                         <button
                           className="run-button"
                           key={action}
-                          disabled={mutation.isPending || query.isError}
+                          disabled={
+                            traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                          }
                           onClick={() =>
                             mutation.mutate(
                               action === 'settle'

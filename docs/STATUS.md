@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.8 verify mixed-claim reservations against their shared batch trace · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.9 expose batch reconciliation and receipt links in Operations Payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.7 verify separation of preparer and payment approver for simulated reservations |
-| Current item | G1.8 verify mixed-claim reservations against their shared batch trace |
+| Previous item | G1.8 verify mixed-claim reservations against their shared batch trace |
+| Current item | G1.9 expose batch reconciliation and receipt links in Operations Payments |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/group-trace / c36c278 |
-| Scope / paths | Synthetic reservation manifest, migration, PostgreSQL adapter and failure drills. Preserve historical events and individual reservations. |
-| Next concrete step | Show the approved amount, grouped claims and missing evidence in Payments |
-| Next item in phase | G1.9 expose batch reconciliation and receipt links in Operations Payments |
-| Next queued package | G1.9 expose batch reconciliation and receipt links in Operations Payments |
+| Branch / base | feat/group-reconciliation / 294fbb7 |
+| Scope / paths | Selected local run contract, Payments detail, claim receipt links and mobile evidence checks. |
+| Next concrete step | Route affected claims to Finance from the operational worklist |
+| Next item in phase | G1.10 surface group trace exceptions in the operational worklist |
+| Next queued package | G1.10 surface group trace exceptions in the operational worklist |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.8 evidence below. |
+| Verification | See dated G1.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -503,3 +503,7 @@ Codex implemented §12 checks on synthetic reviewer and finance IDs in approval,
 ### December 17, 2026 — G1.8 verify mixed-claim reservations against their shared batch trace — awaiting_review
 
 Codex implemented an append-only approval snapshot for local grouped reservations under §12. Every claim and amount is compared before payout, remittance, return and registered reports. Applied the additive migration to the local preview after 109 workspace and six PostgreSQL tests passed. operations-drill verified sibling amount changes, detached and foreign traces, missing approvals and concurrent reservations. test:remittance passed both triggers. test:restore restored a grouped reservation, verified ledger net and published one 835. Legacy grouped runs without a snapshot require review. This is internal evidence only.
+
+### December 17, 2026 — G1.9 expose batch reconciliation and receipt links in Operations Payments — awaiting_review
+
+Codex implemented Operations payment evidence and 837 access with a repeatable snapshot. The server checks all claims in the group. A one-cent sibling discrepancy disabled initiation during the mobile registered-report-browser drill. Serial reads cleared a driver warning. operations-drill, recovery and registered-report-browser passed under --throw-deprecation. npm run check passed 109 tests. operations-browser initially saw a settlement conflict while the worker published the 835. It passed Demo and desktop/mobile Operations after waiting for the publication revision. Stale updates remain blocked. No live payment approval.

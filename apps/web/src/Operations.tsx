@@ -1,3 +1,4 @@
+import { ReservationGroups, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
 import { checkCommandAccess } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
@@ -111,6 +112,10 @@ export function Operations() {
         body: JSON.stringify(input),
       });
       checkCommandAccess(res.status);
+      if (res.status === 409 && input.action === 'settle')
+        throw Error(
+          'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',
+        );
       if (!res.ok) throw Error('Unable to apply this change. Check the run and available funds.');
     },
     onSuccess: (_, input) => {
@@ -777,7 +782,10 @@ export function Operations() {
                           {x.scenario} · {money(x.review?.total ?? 0)}
                         </Link>
                         <span>
-                          {reservationEvidence(x.payment, x.review?.total ?? null, x.events).label}{' '}
+                          {traceBlocked(batch, x.id)
+                            ? 'Check batch evidence'
+                            : reservationEvidence(x.payment, x.review?.total ?? null, x.events)
+                                .label}{' '}
                           · {trace && 'Batch ' + short(trace) + ' · '}
                           {returned ? 'RETURNED' : x.payment} · {x.remit}
                         </span>
@@ -787,6 +795,7 @@ export function Operations() {
                             <button
                               className="link"
                               disabled={
+                                traceBlocked(batch, x.id) ||
                                 !can('return_payment') ||
                                 !!info?.revoked.includes('payment_approver')
                               }
@@ -813,6 +822,7 @@ export function Operations() {
               </>
             )}
           </section>
+          {batch && <ReservationGroups batch={batch} key={batch.id} />}
           {batch && !batch.s3Demo && batch.ready && !info?.replay && !detail.isError && (
             <FundingReview key={batch.id} batch={batch} />
           )}

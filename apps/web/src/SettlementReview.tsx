@@ -1,3 +1,4 @@
+import { traceBlocked } from './ReservationGroups.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -111,7 +112,7 @@ export function SettlementReview({
                 {c && r.status === 'Matched' && (
                   <button
                     className="run-button"
-                    disabled={disabled}
+                    disabled={disabled || traceBlocked(batch, c.id)}
                     onClick={() => {
                       if (
                         confirm(
@@ -148,7 +149,7 @@ export function SettlementReview({
               <span>Bank confirmed · 835 acknowledged</span>
               <button
                 className="run-button"
-                disabled={disabled}
+                disabled={disabled || traceBlocked(batch, r.trace)}
                 onClick={() =>
                   send({
                     action: 'reconcile',

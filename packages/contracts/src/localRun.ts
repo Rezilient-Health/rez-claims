@@ -159,9 +159,19 @@ export const CoverageLabel = z.union([
     'Outside local comparison',
   ]),
 ]);
+const ReservationGroup = z.strictObject({
+  trace: z.uuid(),
+  total: z.int().positive().nullable(),
+  verified: z.boolean(),
+  items: z.array(
+    z.strictObject({ id: z.uuid(), amount: z.int().positive(), version: z.int().nonnegative() }),
+  ),
+  observed: z.array(z.uuid()),
+});
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
+    reservationGroups: z.array(ReservationGroup).optional(),
     createdAt: z.string(),
     s3Demo: z.boolean(),
     referenceVersion: z.string().nullable(),

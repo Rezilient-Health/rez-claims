@@ -228,6 +228,9 @@ try {
   await p.getByText('Organization unassigned · MPI not linked').waitFor();
   await button('Initiate simulated payout').click();
   await button('Simulate settlement').waitFor();
+  // An initiation-triggered 835 publication advances the claim revision.
+  if (original[0].trigger === 'INITIATION')
+    await button('Simulate matching 999').waitFor({ timeout: 45000 });
   await p.goto(root + '/operations?tab=Payments&run=' + run);
   await button('Generate sample statement').click();
   await p.getByText('Matched', { exact: true }).waitFor();

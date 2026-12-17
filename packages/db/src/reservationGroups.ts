@@ -15,7 +15,7 @@ export async function recordGroup(
 type Result = {
   trace: string;
   total: number | null;
-  members: string[];
+  items: Member[];
   observed: string[];
   verified: boolean;
 };
@@ -30,8 +30,8 @@ export async function reservationGroups(tx: Prisma.TransactionClient, batch: str
    WHERE c.batch_id=${batch}::uuid AND e.action='RESERVE' AND e.evidence_ref IS NOT NULL
  )
  SELECT t.trace, g.total,
-   ARRAY(SELECT item->>'id' FROM jsonb_array_elements(g.items) item ORDER BY 1) AS members,
-   ARRAY(SELECT claim_id::text FROM local_events WHERE action='RESERVE' AND evidence_ref=t.trace ORDER BY 1) AS observed,
+   COALESCE(g.items,'[]'::jsonb) AS items,
+   ARRAY(SELECT claim_id::text FROM local_events e JOIN local_claims c ON c.id=e.claim_id WHERE c.batch_id=${batch}::uuid AND action='RESERVE' AND evidence_ref=t.trace ORDER BY 1) AS observed,
    COALESCE(
      g.trace IS NOT NULL AND
      (SELECT count(*) FROM audit_events WHERE entity='local_operations' AND entity_id=t.trace
@@ -58,7 +58,9 @@ export async function verifyGroup(tx: Prisma.TransactionClient, batch: string, c
   const groups = await reservationGroups(tx, batch);
   if (
     groups.some(
-      (g) => !g.verified && (!claim || g.members.includes(claim) || g.observed.includes(claim)),
+      (g) =>
+        !g.verified &&
+        (!claim || g.items.some((i) => i.id === claim) || g.observed.includes(claim)),
     )
   )
     throw Error('INVALID_GROUP_TRACE');

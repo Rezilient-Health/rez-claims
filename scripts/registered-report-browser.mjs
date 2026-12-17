@@ -1,3 +1,4 @@
+import { createReceiptStore } from '@rez-claims/db';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -66,7 +67,8 @@ await sandbox((lab) =>
         'finance',
       );
     }
-    const server = createApiServer(undefined, undefined, store);
+    const receipts = createReceiptStore(lab.url);
+    const server = createApiServer(undefined, receipts, store);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const api = 'http://127.0.0.1:' + server.address().port;
@@ -123,6 +125,43 @@ await sandbox((lab) =>
       await funding.getByLabel('Funding scenario').selectOption('Missing payee');
       await funding.getByText('Finance · Missing payee').waitFor();
       await funding.getByText('1 awaiting reservation · 0 proposed batches').waitFor();
+      await store.operate({
+        action: 'group',
+        batch,
+        total: 55000,
+        items: ['facility', 'multi-line'].map((name) => ({
+          id: sample(name).id,
+          version: sample(name).version + 1,
+        })),
+      });
+      await page.goto(payments + batch);
+      const checks = page.getByRole('region', { name: 'Reservation checks' });
+      await checks.getByText('Batch verified').click();
+      await checks.getByText('$550.00 approved').waitFor();
+      await checks.getByText('Reserved $400.00').waitFor();
+      const facility = checks.locator('.op-line').filter({ hasText: 'Facility' });
+      await facility.getByRole('button', { name: 'View 837' }).click();
+      await page
+        .getByRole('dialog')
+        .getByText(/Local run · JSON with 837/)
+        .waitFor();
+      await page.getByRole('dialog').getByText(sample('facility').receipt).waitFor();
+      await page.getByRole('dialog').getByText('Close').click();
+      const changeReserve = (amount) =>
+        lab.db.query("UPDATE local_events SET amount=$1 WHERE claim_id=$2 AND action='RESERVE'", [
+          amount,
+          sample('multi-line').id,
+        ]);
+      await changeReserve(14999);
+      await page.reload();
+      await checks.getByText('Finance review required').waitFor();
+      await checks.getByText('Reserved $149.99').waitFor();
+      await checks.getByText('Approved $150.00').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await facility.getByRole('link').click();
+      await page.getByRole('link', { name: 'Review batch evidence' }).waitFor();
+      assert.ok(await page.getByRole('button', { name: 'Initiate simulated payout' }).isDisabled());
+      await changeReserve(15000);
       await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
       const panel = page.getByRole('region', { name: 'Registered group payments' });
       await panel.getByLabel('Payment report run').selectOption(batch);
@@ -204,6 +243,7 @@ await sandbox((lab) =>
       await browser.close();
       server.close();
       server.closeAllConnections();
+      await receipts.close();
     }
   }),
 );
