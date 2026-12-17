@@ -148,3 +148,39 @@ test('shared sandbox attempt survives restart and prevents concurrent test trans
   assert.equal((await restored.run('finance', 'check'))?.receipt, 'tr_delayed');
   assert.equal(posts, 1);
 });
+
+test('replaced sandbox storage cannot enable or submit a test transfer', async (t) => {
+  const { mkdtempSync, mkdirSync, renameSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'payment-storage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, 'attempts');
+  let posts = 0;
+  const provider = {
+    reference: crypto.randomUUID(),
+    recipient: 'Rezilient demo',
+    bank: {
+      async availableCents() {
+        return 100;
+      },
+      async lookup() {
+        return null;
+      },
+      async submit() {
+        posts++;
+        throw Error('unexpected');
+      },
+    },
+  };
+  const a = paymentRehearsal(provider, Date.now, dir);
+  const b = paymentRehearsal(provider, Date.now, dir);
+  const proof = await a.run('finance', 'check');
+  assert.equal(proof?.state, 'ready');
+  renameSync(dir, join(root, 'original'));
+  assert.equal((await b.run('finance', 'check'))?.state, 'unavailable');
+  mkdirSync(dir);
+  assert.equal((await b.run('finance', 'check'))?.state, 'unavailable');
+  assert.equal((await a.run('finance', 'confirm', proof?.confirmation ?? ''))?.state, 'unknown');
+  assert.equal(posts, 0);
+});

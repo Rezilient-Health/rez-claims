@@ -25,6 +25,8 @@ const transfer = {
 function fixture(
   overrides: {
     email?: string;
+    capability?: string;
+    account?: string;
     live?: boolean;
     amount?: number;
     record?: unknown;
@@ -43,9 +45,9 @@ function fixture(
     if (url.pathname === '/v1/accounts/' + config.account)
       return Response.json({
         object: 'account',
-        id: config.account,
+        id: overrides.account ?? config.account,
         email: overrides.email ?? config.email,
-        capabilities: { transfers: 'active' },
+        capabilities: { transfers: overrides.capability ?? 'active' },
       });
     if (url.pathname === '/v1/balance')
       return Response.json({
@@ -84,7 +86,14 @@ test('Stripe sandbox rejects live keys, recipient drift, low funds and incorrect
     { reference: 'new' },
   ])
     assert.throws(() => stripeSandbox({ ...config, ...change }));
-  for (const issue of [{ email: 'other@rezilienthealth.com' }, { live: true }, { amount: 99 }]) {
+  for (const issue of [
+    { email: 'other@rezilienthealth.com' },
+    { email: '' },
+    { account: 'acct_unexpected' },
+    { capability: 'inactive' },
+    { live: true },
+    { amount: 99 },
+  ]) {
     const f = fixture(issue);
     await assert.rejects(submitReserved(f.bank, request));
     assert.equal(f.posts(), 0);

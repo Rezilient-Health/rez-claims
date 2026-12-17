@@ -1,4 +1,4 @@
-import { mkdirSync, lstatSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, lstatSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { TestPayment, Operator } from '@rez-claims/contracts';
@@ -17,6 +17,14 @@ export function paymentRehearsal(
       ? join(attemptDirectory, provider.reference + '.attempt')
       : undefined;
   if (marker && attemptDirectory) mkdirSync(attemptDirectory, { recursive: true, mode: 0o700 });
+  const original = marker && attemptDirectory ? lstatSync(attemptDirectory) : undefined;
+  function verifyStorage() {
+    if (!original || !attemptDirectory) return;
+    const current = lstatSync(attemptDirectory);
+    if (!current.isDirectory() || original.dev !== current.dev || original.ino !== current.ino)
+      throw Error('TEST_STORAGE_CHANGED');
+    accessSync(attemptDirectory, constants.W_OK | constants.X_OK);
+  }
   const attempted = () => Boolean(marker && lstatSync(marker, { throwIfNoEntry: false }));
 
   let mock: Awaited<ReturnType<typeof mockBank>> | undefined;
@@ -70,6 +78,7 @@ export function paymentRehearsal(
           if (existing?.state === 'ACCEPTED') return update('accepted', existing.bankReference);
           if (existing || attempted() || state.state === 'unknown' || state.state === 'accepted')
             return update('unknown');
+          verifyStorage();
           if ((await bank.availableCents()) < 100) return update('shortfall');
           expires = now() + 120000;
           return update('ready');
@@ -82,6 +91,7 @@ export function paymentRehearsal(
                 lookup: (p) => bank.lookup(p),
                 availableCents: () => bank.availableCents(),
                 submit: async (p) => {
+                  verifyStorage();
                   writeFileSync(marker, '', { flag: 'wx', mode: 0o600, flush: true });
                   return bank.submit(p);
                 },

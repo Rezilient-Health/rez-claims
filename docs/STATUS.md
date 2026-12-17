@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.20 verify payment authorization recovery on mobile after a lost response · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.21 verify sandbox volume and recipient failure handling before confirmation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.19 protect uncertain sandbox transfer attempts across API restarts |
-| Current item | H2.20 verify payment authorization recovery on mobile after a lost response |
+| Previous item | H2.20 verify payment authorization recovery on mobile after a lost response |
+| Current item | H2.21 verify sandbox volume and recipient failure handling before confirmation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/mobile-payment-recovery / c8aa264 |
-| Scope / paths | RP-1750. Mobile test-only delayed receipt and restart in scripts/payment-rehearsal-browser.mjs. |
-| Next concrete step | Verify sandbox volume and recipient failures before confirmation |
-| Next item in phase | H2.21 verify sandbox volume and recipient failure handling before confirmation |
-| Next queued package | H2.21 verify sandbox volume and recipient failure handling before confirmation |
+| Branch / base | test/payment-sandbox-failures / 349e8e0 |
+| Scope / paths | RP-1750. Payment rehearsal volume guard and simulated recipient validation. |
+| Next concrete step | Verify the optional Stripe sandbox with an authorized test account when available |
+| Next item in phase | G1.13 verify an authorized Stripe Connect sandbox account and transfer reference |
+| Next queued package | G1.13 verify an authorized Stripe Connect sandbox account and transfer reference |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.20 evidence below. |
+| Verification | See dated H2.21 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -723,3 +723,7 @@ RP-1750. Codex added an exclusive per-reference attempt marker on the API review
 ### December 17, 2026 — H2.20 verify payment authorization recovery on mobile after a lost response — awaiting_review
 
 RP-1750. Codex exercised local cancel, confirm and reset, a Finance-only simulated provider, insufficient funds, lost transfer reply, API restart, delayed receipt and redaction in Chromium. Payment panel checks passed at 320, 390 and 430 CSS pixels. One simulated transfer only. No physical device or connected account validation. Jira draft pending review.
+
+### December 17, 2026 — H2.21 verify sandbox volume and recipient failure handling before confirmation — awaiting_review
+
+RP-1750. Codex added storage identity and access checks for the local Stripe rehearsal and verified replacement during confirmation sends nothing. Adapter checks rejected inactive transfers, wrong account, missing or mismatched email, live balance and shortfall. All 130 workspace tests and mobile payment browser tests passed. The independent Demo passed 18 actions and both files at 320, 390 and 430 CSS pixels. The optional provider exercise requires an authorized test connected account, test credentials and a funded sandbox. No real transfer, partner call or role change. Jira draft pending review.
