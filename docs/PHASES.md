@@ -1,6 +1,6 @@
 # Phase plan
 
-**B5.2 duplicate signals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.3 synthetic advisory checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -197,15 +197,15 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### D4 — Claude integration, decision log, mode flag
 
-Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: D2; decision 8 for live use; model verification. Source: §10.
 
-- [ ] **D4.1** — Implement validated candidate mapping, cross-check and reviewer-note boundaries.
+- [x] **D4.1** — Implement validated candidate mapping, cross-check and reviewer-note boundaries.
 - [ ] **D4.2** — Add off/synthetic_only/live modes, timeouts, retries, token/budget controls and safe decision logs.
 - [ ] **D4.3** — Prove invalid candidate/output and low confidence hold; test minimum input and pilot sampling.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Synthetic-only injected adapter and metadata audit tests passed. Runtime AI remains off. External approval, model validation, persistent decision log and pilot sampling pending.
 
 ### D5 — Auto-finalize, result outbox, balancing gate
 

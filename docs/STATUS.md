@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B5.2 duplicate signals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.3 synthetic advisory checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B5.1 canonical preflight |
-| Current item | B5.2 duplicate signals |
+| Previous item | D4.1 candidate and output validation |
+| Current item | D4.3 synthetic advisory checks |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/b5-intake-preflight` / `58f772d` |
-| Scope / paths | packages/domain. No external acknowledgment or pricing routing. |
-| Next concrete step | Confirm duplicate matching against partner fixtures and approval rules |
-| Next item in phase | B5.3 awaits Q1. Independent D4 output validation next. |
-| Next queued package | B5.3 awaits Q1. Independent D4 output validation next. |
+| Branch / base | `feat/d4-advisory-controls` / `1670600` |
+| Scope / paths | packages/contracts and packages/domain. No external AI clients or activation. |
+| Next concrete step | Keep runtime off pending compliance and model review |
+| Next item in phase | D5.2 independent review gate |
+| Next queued package | D5.2 independent review gate |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated B5.2 evidence below. |
+| Verification | See the dated D4.3 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -150,3 +150,7 @@ Codex added canonical contracts to packages/contracts on feat/b2-canonical-claim
 ### December 16, 2026 — B5.2 duplicate signals — awaiting_review
 
 Codex added domain preflight checks on feat/b5-intake-preflight from 58f772d per §§7–8. Six domain tests passed via npm test -w @rez-claims/domain. Checks required fields, date and claim shape, CI, configured payer, exact line totals, NPI checksum, exact duplicates and possible duplicates against supplied history. Duplicate comparison uses distinct service dates and sorted service tuples with multiplicity. It does not imply provider registration. No 277CA codes, acceptance or database routing. Continue D4 validation.
+
+### December 16, 2026 — D4.3 synthetic advisory checks — awaiting_review
+
+Codex added strict synthetic DTOs, candidate validation, timeout, retry, token cap and metadata-only audit callback under contracts/domain on feat/d4-advisory-controls from 1670600 per §10. Nine domain tests passed. Off and live modes never call the injected adapter. No model client, external AI, identifiers, autonomous actions or monetary output fields. Persistent audit, sampling and approval remain gated. Continue D5.2.
