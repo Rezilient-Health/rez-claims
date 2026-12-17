@@ -247,3 +247,13 @@ model local_settings {
  version Int
  settings Json
 }
+
+model local_intake {
+ id Int @id
+ revision Int @default(0)
+ minutes Int @default(15)
+ remaining Int @default(0)
+ next_at DateTime? @db.Timestamptz(3)
+ heartbeat DateTime? @db.Timestamptz(3)
+ last_batch String? @db.Uuid
+}

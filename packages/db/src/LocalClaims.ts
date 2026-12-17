@@ -7,6 +7,7 @@ import {
   allowed,
   type Operator,
   defaults,
+  Settings,
   type OpsCommand,
   Alerts,
   AlertSettings,
@@ -498,9 +499,89 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             : undefined,
     );
   }
+  async function startBatch(tx: Tx, command: Extract<LocalCommand, { action: 'start' }>) {
+    if (command.replayOf) {
+      if (exchangeId) throw Error('LOCAL_ONLY');
+      await tx.local_claims.findFirstOrThrow({
+        where: { id: command.replayOf, claim_state: { in: ['HELD', 'REJECTED'] } },
+      });
+    }
+    const [created] = await tx.local_batches.createManyAndReturn({
+      data: [
+        {
+          id: command.id,
+          replay_of: command.replayOf ?? null,
+          s3_demo: !!exchangeId,
+          extended_demo: extended,
+          reference_version: command.referenceVersion ?? null,
+          opening_cents: command.empty ? 0 : 500000,
+          trigger_at: command.trigger,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (!created) return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
+    if (command.replayOf)
+      await tx.audit_events.create({
+        data: {
+          actor: 'local operator',
+          entity: 'local_batch',
+          entity_id: created.id,
+          action: 'REPLAY_STARTED',
+        },
+      });
+    await tx.local_roles.createMany({
+      data: [
+        { batch_id: created.id, actor_id: preparer, role: 'reviewer' },
+        { batch_id: created.id, actor_id: approver, role: 'payment_approver' },
+      ],
+    });
+    return created;
+  }
   return {
+    async scheduledTick() {
+      if (exchangeId) return;
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM local_intake WHERE id=1 FOR UPDATE`;
+        const row = await tx.local_intake.findUniqueOrThrow({ where: { id: 1 } });
+        const now = new Date();
+        const due = row.next_at && row.next_at <= now;
+        if (!due && row.heartbeat && +now - +row.heartbeat < 15000) return;
+        await tx.local_intake.update({ where: { id: 1 }, data: { heartbeat: now } });
+        if (!due || (await tx.local_batches.count({ where: { s3_demo: false, ready: false } })))
+          return;
+        const settings = Settings.parse(
+          (await tx.local_settings.findUnique({ where: { id: 1 } }))?.settings ?? defaults,
+        );
+        const id = randomUUID();
+        await startBatch(tx, {
+          id,
+          action: 'start',
+          trigger: settings.trigger,
+          empty: settings.empty,
+        });
+        await tx.local_intake.update({
+          where: { id: 1 },
+          data: {
+            last_batch: id,
+            revision: { increment: 1 },
+            remaining: { decrement: 1 },
+            next_at: row.remaining === 1 ? null : new Date(+now + row.minutes * 60000),
+          },
+        });
+        await tx.audit_events.create({
+          data: {
+            actor: 'worker',
+            entity: 'local_batch',
+            entity_id: id,
+            action: 'SCHEDULED_BATCH_STARTED',
+          },
+        });
+        return id;
+      });
+    },
     async overview() {
-      const [config, batches, events, updates] = await db.$transaction(
+      const [config, batches, events, updates, processing] = await db.$transaction(
         [
           db.local_settings.findUnique({ where: { id: 1 } }),
           db.local_batches.findMany({
@@ -546,10 +627,17 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             take: 100,
             select: { claim_id: true, at: true, action: true },
           }),
+          db.local_intake.findUniqueOrThrow({ where: { id: 1 } }),
         ],
         { isolationLevel: 'RepeatableRead' },
       );
       return Overview.parse({
+        processing: {
+          ...processing,
+          next: processing.next_at?.toISOString() ?? null,
+          heartbeat: processing.heartbeat?.toISOString() ?? null,
+          last: processing.last_batch,
+        },
         role: 'sandbox',
         activity: [...events, ...updates.map((u) => ({ ...u, actor: 'Reviewer' }))]
           .sort((a, b) => b.at.getTime() - a.at.getTime())
@@ -611,6 +699,19 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx.audit_events.create({
               data: { entity: 'local_operations', entity_id: id, actor, action },
             });
+          if (input.action === 'schedule') {
+            await tx.local_intake.update({
+              where: { id: 1, revision: input.revision },
+              data: {
+                minutes: input.minutes,
+                remaining: input.remaining,
+                revision: { increment: 1 },
+                next_at: input.remaining ? new Date(Date.now() + input.minutes * 60000) : null,
+              },
+            });
+            await audit(randomUUID(), input.remaining ? 'SCHEDULE_SET' : 'SCHEDULE_STOPPED');
+            return;
+          }
           if (input.action === 'configure') {
             if (input.version === 0)
               await tx.local_settings.create({
@@ -1211,45 +1312,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       }
       if (command.action === 'start') {
         if (exchangeId && command.id !== exchangeId) throw Error('WRONG_RUN');
-        const row = await db.$transaction(async (tx) => {
-          if (command.replayOf) {
-            if (exchangeId) throw Error('LOCAL_ONLY');
-            await tx.local_claims.findFirstOrThrow({
-              where: { id: command.replayOf, claim_state: { in: ['HELD', 'REJECTED'] } },
-            });
-          }
-          const [created] = await tx.local_batches.createManyAndReturn({
-            data: [
-              {
-                id: command.id,
-                replay_of: command.replayOf ?? null,
-                s3_demo: !!exchangeId,
-                extended_demo: extended,
-                reference_version: command.referenceVersion ?? null,
-                opening_cents: command.empty ? 0 : 500000,
-                trigger_at: command.trigger,
-              },
-            ],
-            skipDuplicates: true,
-          });
-          if (!created) return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
-          if (command.replayOf)
-            await tx.audit_events.create({
-              data: {
-                actor: 'local operator',
-                entity: 'local_batch',
-                entity_id: created.id,
-                action: 'REPLAY_STARTED',
-              },
-            });
-          await tx.local_roles.createMany({
-            data: [
-              { batch_id: created.id, actor_id: preparer, role: 'reviewer' },
-              { batch_id: created.id, actor_id: approver, role: 'payment_approver' },
-            ],
-          });
-          return created;
-        });
+        const row = await db.$transaction((tx) => startBatch(tx, command));
         if (
           row.replay_of !== (command.replayOf ?? null) ||
           row.reference_version !== (command.referenceVersion ?? null) ||

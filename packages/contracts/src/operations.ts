@@ -38,6 +38,7 @@ export function allowed(role: Operator, action: string) {
             'retry_exchange',
             'reference',
             'configure',
+            'schedule',
             'access',
           ].includes(action)
         ? 'admin'
@@ -75,6 +76,12 @@ export const defaults = Settings.parse({
 });
 export const OpsCommand = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('schedule'),
+    revision: z.int().nonnegative(),
+    minutes: z.int().min(1).max(1440),
+    remaining: z.int().min(0).max(10),
+  }),
+  z.strictObject({
     action: z.literal('configure'),
     version: z.int().nonnegative(),
     settings: Settings,
@@ -103,6 +110,16 @@ export const OpsCommand = z.discriminatedUnion('action', [
 ]);
 export type OpsCommand = z.infer<typeof OpsCommand>;
 export const Overview = z.object({
+  processing: z
+    .object({
+      revision: z.int(),
+      minutes: z.int(),
+      remaining: z.int(),
+      next: z.string().nullable(),
+      heartbeat: z.string().nullable(),
+      last: z.uuid().nullable(),
+    })
+    .optional(),
   role: Operator,
   version: z.int(),
   settings: Settings,

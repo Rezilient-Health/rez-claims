@@ -83,7 +83,9 @@ export function Operations() {
   });
   const mutation = useMutation({
     mutationFn: async (input: Action) => {
-      const route = ['configure', 'access', 'group', 'return_payment'].includes(input.action)
+      const route = ['schedule', 'configure', 'access', 'group', 'return_payment'].includes(
+        input.action,
+      )
         ? 'operations'
         : 'local-runs';
       const res = await fetch('/api/' + route, {
@@ -265,6 +267,7 @@ export function Operations() {
               </Link>
             ))}
           </div>
+          {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
             <section className="panel">
               <h2>Daily receipts · UTC</h2>
@@ -931,6 +934,100 @@ function Profile({
           Reset changes
         </button>
       </div>
+    </section>
+  );
+}
+
+function Processing({
+  data,
+  send,
+  disabled,
+}: {
+  data: Overview;
+  send: (input: Action) => void;
+  disabled: boolean;
+}) {
+  const p = data.processing!;
+  const [minutes, setMinutes] = useState(p.minutes);
+  const [count, setCount] = useState(1);
+  const stopped = data.runs.filter((b) => b.problem && !b.s3);
+  const waiting = data.runs.filter((b) => !b.s3 && !b.ready && !b.problem);
+  const stale = !p.heartbeat || Date.now() - Date.parse(p.heartbeat) > 60000;
+  const save = (remaining: number) =>
+    send({ action: 'schedule', revision: p.revision, remaining, minutes });
+  return (
+    <section className="panel">
+      <div className="tools">
+        <h2>Intake worker</h2>
+        <strong>
+          {!p.heartbeat ? 'Awaiting first poll' : stale ? 'Check worker' : 'Polling'} ·{' '}
+          {p.heartbeat ? stamp(p.heartbeat) : 'No heartbeat'}
+        </strong>
+      </div>
+      <div className="op-line">
+        <span>
+          {waiting.length} processing · {stopped.length} stopped
+        </span>
+        {p.last && (
+          <Link className="link" to={path('Tests', p.last)}>
+            Last scheduled run
+          </Link>
+        )}
+      </div>
+      {stopped.map((b) => (
+        <div className="op-line" key={b.id}>
+          <span>
+            {short(b.id)} · {human(b.problem!)} · Schedule waiting
+          </span>
+          <button
+            className="link"
+            disabled={disabled}
+            onClick={() => send({ action: 'retry', id: b.id })}
+          >
+            Retry run
+          </button>
+        </div>
+      ))}
+      <details>
+        <summary>
+          Scheduled test intake ·{' '}
+          {p.next ? p.remaining + ' remaining · Next ' + stamp(p.next) : 'Off'}
+        </summary>
+        <p>
+          Each run creates 14 synthetic claims using the saved funding and remittance defaults. Runs
+          wait for unfinished intake. Reviews and payments remain manual.
+        </p>
+        <div className="op-fields">
+          <label>
+            Every
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+              {[1, 5, 15, 30, 60, 1440].map((n) => (
+                <option key={n} value={n}>
+                  {n} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Number of runs
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+              {[1, 2, 3, 5, 10].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="tools">
+          <button className="run-button" disabled={disabled || stale} onClick={() => save(count)}>
+            {p.next ? 'Replace schedule' : 'Schedule test intake'}
+          </button>
+          {p.next && (
+            <button className="link" disabled={disabled} onClick={() => save(0)}>
+              Stop schedule
+            </button>
+          )}
+        </div>
+      </details>
     </section>
   );
 }

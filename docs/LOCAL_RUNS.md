@@ -67,3 +67,9 @@ From the main **Review queue**, select **Escalated**, then **Review escalation**
 In the unrestricted local workspace, open **Sandbox** in the top bar. Choose one employee role and **Simulate sign-in**. The API holds a 30-minute session in memory. Switching roles and signing out invalidate the previous session. Expired or unknown session cookies require a new selection. **Return to sandbox** explicitly restores the unrestricted local view. Demo presentations remain available when signed out. File intake requires workspace access.
 
 This control is for synthetic training only. A fresh browser starts unrestricted. A fixed server role or an injected identity verifier disables role switching. Production sign-in still needs an approved issuer, employee group mapping, MFA, provisioning, session policy and identity audit.
+
+## Scheduled test intake
+
+Open **Operations → Overview → Scheduled test intake**. An admin can schedule one to ten synthetic batches with the first due after the chosen interval. Each run uses the saved funding and remittance defaults at dispatch. Stopping cancels future runs only. Scheduling starts disabled and does not approve claims or initiate payments.
+
+A successful worker heartbeat is recorded at most every 15 seconds. Check the worker after 60 seconds without an update. A pending or stopped local batch defers the schedule. Address stopped runs with **Retry run** after fixing the underlying cause. A database lock protects dispatch and a missed interval resumes with one run. There is no burst of missed runs.
