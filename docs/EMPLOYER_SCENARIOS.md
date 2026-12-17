@@ -77,7 +77,11 @@ Employer rows aggregate by site and system. People and encounter counts are dist
 
 ## Registered group payment checks
 
-In Operations → Reports, an administrator or sandbox user can choose one completed local run and select a registered employer. The selected employer limits matched group rows and the CSV. The full run summary and unresolved counts remain on screen for reconciliation. The sample audience preview uses a separate set of fictional claims.
+In Operations → Reports, an administrator or sandbox user can choose one completed local run and select a registered employer. The selected employer limits matched group rows and the CSV. Choose all groups to see the full run summary and unresolved coverage counts for reconciliation. The sample audience preview uses a separate set of fictional claims.
+
+Expand **Break down by system and location** to see each matched plan split by synthetic site. The location comes from the routing exercise profile because the generated 837 lacks verified site evidence. Never derive a location from billing NPI alone. A site counts only when every service date has exactly one route for that employer, plan, system and location. Missing or conflicting evidence stays in **Unverified site** under the matched plan. Missing or conflicting coverage remains outside all employers. Changes in site attribution invalidate a previously displayed download version. No route changes the original approved amount, pricing, payee or identity ownership.
+
+The report verifies that site claims, lines and financial totals add back to each plan. Distinct people can appear in multiple rows. Use the plan and employer totals for deduplicated counts. A generated fixture with two systems and plans under one employer exercises this in the mobile walkthrough.
 
 The API rebuilds the download using current enrollment history and the recorded service dates. Every included claim needs one matching recorded approval amount. A missing approval amount on a legacy run prevents a verified export. Settlement and return events must reconcile to the journal. The report records billed less approved in cents. This difference is not evidence of benchmark savings. There is no approved benchmark for these runs.
 

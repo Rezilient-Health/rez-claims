@@ -36,6 +36,11 @@ export const RegisteredDownload = RegisteredQuery.safeExtend({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
 }).refine((q) => !q.baseline || !!q.version);
+const siteRow = z.strictObject({
+  site: z.strictObject({ system: key, location: key }).nullable(),
+  totals,
+});
+const planRow = z.strictObject({ group: key, plan: key, totals, sites: z.array(siteRow).min(1) });
 export const RegisteredReport = z
   .strictObject({
     batch: z.uuid(),
@@ -43,7 +48,7 @@ export const RegisteredReport = z
     excluded: cents,
     ledgerNet: cents,
     employers: z.array(z.strictObject({ group: key, totals })),
-    groups: z.array(z.strictObject({ group: key, plan: key, totals })),
+    groups: z.array(planRow),
     unresolved: z.array(
       z.strictObject({
         reason: z.enum([
@@ -58,6 +63,16 @@ export const RegisteredReport = z
   })
   .refine((r) => {
     const additive = ['claims', 'lines', 'billed', 'approved', 'settled', 'returned'] as const;
+    for (const plan of r.groups) {
+      const { sites, totals: parent } = plan;
+      if (
+        new Set(sites.map((row) => JSON.stringify(row.site))).size !== sites.length ||
+        sites.some((row) => !row.totals.people || row.totals.people > parent.people) ||
+        sites.reduce((n, row) => n + row.totals.people, 0) < parent.people ||
+        additive.some((k) => sites.reduce((n, row) => n + row.totals[k], 0) !== parent[k])
+      )
+        return false;
+    }
     const employers = new Map(r.employers.map((row) => [row.group, row.totals]));
     if (
       employers.size !== r.employers.length ||

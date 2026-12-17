@@ -145,7 +145,7 @@ test('comparison downloads verify both runs and recheck employee access on every
       excluded: 0,
       ledgerNet: totals.net,
       employers: [{ group: 'SYN-A', totals }],
-      groups: [{ group: 'SYN-A', plan: 'SYN-PLAN', totals }],
+      groups: [{ group: 'SYN-A', plan: 'SYN-PLAN', totals, sites: [{ site: null, totals }] }],
       unresolved: [],
     };
   };

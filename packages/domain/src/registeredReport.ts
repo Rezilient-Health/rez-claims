@@ -2,6 +2,7 @@ import { RegisteredReport, type EmployerChange } from '@rez-claims/contracts';
 
 type Claim = {
   personId: string | null;
+  site?: { system: string; location: string } | null;
   dates: string[];
   billed: number;
   approved: number;
@@ -61,6 +62,7 @@ export function registeredReport(
   ledger: { settled: number; returned: number },
 ) {
   const assign = coverageLookup(history);
+  const routes = history.filter((r) => r.action === 'add_route');
   const buckets = new Map<string, { key: Attribution; rows: Entry[] }>();
   const all: Entry[] = [];
   for (const c of claims) {
@@ -99,7 +101,38 @@ export function registeredReport(
     const totals = sum(rows);
     if ('reason' in key) unresolved.push({ ...key, totals });
     else {
-      groups.push({ ...key, totals });
+      // A site is reportable only if every line has exactly one matching route.
+      const sites = new Map<string, { site: NonNullable<Claim['site']> | null; rows: Entry[] }>();
+      for (const row of rows) {
+        const candidate = row.site;
+        const site =
+          candidate &&
+          row.dates.every(
+            (date) =>
+              routes.filter(
+                (r) =>
+                  r.group === key.group &&
+                  r.plan === key.plan &&
+                  r.system === candidate.system &&
+                  r.location === candidate.location &&
+                  r.start <= date &&
+                  date <= r.end,
+              ).length === 1,
+          )
+            ? candidate
+            : null;
+        const id = JSON.stringify(site ? [site.system, site.location] : null);
+        if (!sites.has(id)) sites.set(id, { site, rows: [] });
+        sites.get(id)!.rows.push(row);
+      }
+      groups.push({
+        ...key,
+        totals,
+        sites: [...sites.values()].map((bucket) => ({
+          site: bucket.site,
+          totals: sum(bucket.rows),
+        })),
+      });
       const entries = employers.get(key.group) ?? [];
       entries.push(...rows);
       employers.set(key.group, entries);

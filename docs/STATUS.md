@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.12 rehearse payment authorization and Stripe Connect test transfers · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.18 verify employer report attribution for multiple plan and system combinations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.17 verify narrow phone layouts for detailed carrier and employer reports |
-| Current item | G1.12 rehearse payment authorization and Stripe Connect test transfers |
+| Previous item | G1.12 rehearse payment authorization and Stripe Connect test transfers |
+| Current item | G3.18 verify employer report attribution for multiple plan and system combinations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/stripe-test-transfer / 9017c01 |
-| Scope / paths | RP-1750. Local finance rehearsal, Stripe test adapter, Operations Payments, synthetic API and mobile tests. G3.18 deferred after inspection at user request. No live funds or claim state changes. |
-| Next concrete step | Reconcile plan, system and location subtotals to employer and bank evidence with synthetic sites only |
-| Next item in phase | G3.18 verify employer report attribution for multiple plan and system combinations |
-| Next queued package | G3.18 verify employer report attribution for multiple plan and system combinations |
+| Branch / base | feat/registered-site-totals / 9762c6b |
+| Scope / paths | Synthetic site attribution and plan verification against employer history, domain, local DB, API and mobile report tests. |
+| Next concrete step | Add site-level CSVs and comparisons with the same group and report version checks |
+| Next item in phase | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
+| Next queued package | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.12 evidence below. |
+| Verification | See dated G3.18 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -687,3 +687,7 @@ RP-1756. Pre-build phone measurements found a 17px download control and 38px dro
 ### December 17, 2026 — G1.12 rehearse payment authorization and Stripe Connect test transfers — awaiting_review
 
 RP-1750. Codex built a single-use two-minute payment confirmation with a default local fake bank and optional Finance-only Stripe Connect sandbox. npm run check passed 126 tests. scripts/payment-rehearsal-browser.mjs passed local and mocked Stripe modes including lost responses, shortfall, cancellation, role restrictions and secret redaction. scripts/phone-demo.mjs passed 18 actions and both documents at 320/390/430px. Compose configuration validated and preview verified local. No real provider access, external mail, transfers, 835 or claim changes. See docs/PAYMENT_REHEARSAL.md. Actual sandbox credentials, test account and human verification remain external. G3.18 resumes next. Jira draft pending.
+
+### December 17, 2026 — G3.18 verify employer report attribution for multiple plan and system combinations — awaiting_review
+
+RP-1756. Added a synthetic system and site breakdown to registered plan totals. npm run check passed 127 tests. scripts/registered-report-browser.mjs passed against isolated PostgreSQL with $400 and $150 outstanding across two systems and plans, plus invalidation on route-only changes. The initial container restart failed because the image lacked a package subpath export. Used the public domain entry point, verified 320px report preview and four healthy services, then reran checks including scripts/payment-rehearsal-browser.mjs and scripts/phone-demo.mjs. No real location authority or payment changes. Jira draft pending.

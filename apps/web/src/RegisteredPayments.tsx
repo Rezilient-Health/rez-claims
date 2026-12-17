@@ -144,6 +144,33 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           {matched?.map((g) => (
             <Summary key={g.group + ' ' + g.plan} name={g.group + ' · ' + g.plan} t={g.totals} />
           ))}
+          {!!matched?.length && (
+            <details className="report-help">
+              <summary>Break down by system and location</summary>
+              <p>
+                Sites come from synthetic profiles. Each service date must match one registered
+                route. Unverified sites stay in plan totals. People can appear at more than one
+                site.
+              </p>
+              {matched.map((plan) => (
+                <section
+                  key={plan.group + ' ' + plan.plan}
+                  aria-label={plan.group + ' ' + plan.plan + ' sites'}
+                >
+                  <h3>
+                    {plan.group} · {plan.plan} sites
+                  </h3>
+                  {plan.sites.map(({ site, totals }) => (
+                    <Summary
+                      key={JSON.stringify(site)}
+                      name={site ? site.system + ' · ' + site.location : 'Unverified site'}
+                      t={totals}
+                    />
+                  ))}
+                </section>
+              ))}
+            </details>
+          )}
           {!group &&
             report.unresolved.map((u) => (
               <Summary key={u.reason} name={'Unresolved · ' + u.reason} t={u.totals} />

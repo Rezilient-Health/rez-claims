@@ -49,6 +49,11 @@ const profiles = scenarios.map((scenario, index) => {
     },
   };
 });
+// Only synthetic local batches have these scenario profiles. No NPI-to-site inference.
+export function fixtureSite(scenario: string) {
+  const route = profiles.find((p) => p.scenario === scenario)?.route;
+  return route ? { system: route.system, location: route.location } : null;
+}
 const enrollments = profiles
   .filter((p) => !['possible-duplicate', 'exact-duplicate', 'ineligible'].includes(p.scenario))
   .map((p) => p.record);

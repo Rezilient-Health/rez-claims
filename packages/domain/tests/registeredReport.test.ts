@@ -154,3 +154,68 @@ test('report contract reconciles every bucket without summing unique people acro
     assert.equal(RegisteredReport.safeParse({ ...r, ...change }).success, false);
   assert.equal(registeredReport(batch, [], [], { settled: 0, returned: 0 }).totals.claims, 0);
 });
+
+test('site amounts reconcile across systems, renewals and returns without double counting a member', () => {
+  const north = { system: 'SYN-X', location: 'SYN-NORTH' };
+  const south = { system: 'SYN-Y', location: 'SYN-SOUTH' };
+  const route = {
+    action: 'add_route' as const,
+    group: term.group,
+    plan: 'SYN-X',
+    revision: 1,
+    contract: 'SYN-C',
+    funding: 'SYN-F',
+    schedule: 'SYN-S',
+    start: '2026-01-01',
+    end: '2026-12-31',
+    ...north,
+  };
+  const returned = {
+    ...claim,
+    site: south,
+    events: [...claim.events, { action: 'PAYMENT_RETURNED', amount: 6000 }],
+  };
+  const r = registeredReport(
+    batch,
+    [{ ...claim, site: north }, returned, { ...claim, site: north, dates: ['2027-01-01'] }],
+    [
+      term,
+      route,
+      { ...route, ...south },
+      { ...term, plan: 'SYN-Y', start: '2027-01-01', end: '2027-12-31' },
+      { ...route, plan: 'SYN-Y', start: '2027-01-01', end: '2027-12-31' },
+    ],
+    { settled: 18000, returned: 6000 },
+  );
+  assert.equal(r.employers[0]!.totals.people, 1);
+  assert.equal(r.employers[0]!.totals.net, 12000);
+  assert.equal(r.groups.length, 2);
+  const [a, b] = r.groups;
+  assert.equal(a!.totals.people, 1);
+  assert.deepEqual(
+    a!.sites.map((s) => [s.site, s.totals.net, s.totals.returned]),
+    [
+      [north, 6000, 0],
+      [south, 0, 6000],
+    ],
+  );
+  assert.equal(b!.sites[0]!.totals.net, 6000);
+  for (const sites of [
+    [],
+    a!.sites.slice(1),
+    [a!.sites[0], a!.sites[0]],
+    a!.sites.map((row) => ({ ...row, site: north })),
+  ]) {
+    assert.equal(RegisteredReport.safeParse({ ...r, groups: [{ ...a, sites }, b] }).success, false);
+  }
+  for (const extra of [
+    [],
+    [route, route],
+    [{ ...route, end: '2026-06-30' }],
+    [{ ...route, group: 'SYN-B' }],
+    [{ ...route, location: 'SYN-OTHER' }],
+  ]) {
+    const report = registeredReport(batch, [{ ...claim, site: north }], [term, ...extra], ledger);
+    assert.deepEqual(report.groups[0]!.sites, [{ site: null, totals: report.totals }]);
+  }
+});

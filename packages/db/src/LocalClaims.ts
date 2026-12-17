@@ -56,6 +56,7 @@ import {
   syntheticApprover as approver,
   coverageLookup,
   registeredReport,
+  fixtureSite,
   scheduleCoverage,
   recordedPricing,
   checkEmployerChange,
@@ -182,6 +183,13 @@ async function paymentSnapshot(tx: Tx, batch: string) {
   const history = await tx.local_employer_history.findMany({
     where: { person_id: { in: rows.flatMap((c) => (c.person_id ? [c.person_id] : [])) } },
   });
+  const routes = await tx.local_employer_history.findMany({
+    where: {
+      group_code: { in: [...new Set(history.map((row) => row.group_code))] },
+      person_id: null,
+    },
+    select: { change: true },
+  });
   const journal = await tx.local_events.groupBy({
     by: ['action'],
     where: { claim: { batch_id: batch }, action: { in: ['SETTLE', 'PAYMENT_RETURNED'] } },
@@ -202,6 +210,7 @@ async function paymentSnapshot(tx: Tx, batch: string) {
         throw Error('INVALID_RESULT');
       return {
         personId: row.person_id,
+        site: fixtureSite(row.scenario),
         dates: claim.lines.map((line) => line.serviceDate),
         billed: claim.billedCents,
         approved: LocalReview.parse(row.review).total ?? 0,
@@ -209,7 +218,7 @@ async function paymentSnapshot(tx: Tx, batch: string) {
         events: row.events,
       };
     }),
-    history.map((e) => EmployerChange.parse(e.change)),
+    [...history, ...routes].map((e) => EmployerChange.parse(e.change)),
     { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
   );
   await verifyGroup(tx, batch);

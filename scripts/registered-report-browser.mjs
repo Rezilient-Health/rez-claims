@@ -782,8 +782,6 @@ await browserSandbox((lab) =>
       console.log(
         'Mobile cross-tab role change, pending CSV cancellation, sign-out and clean report recovery passed.',
       );
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
-      await page.close();
       assert.equal((await fetch(a)).status, 404);
       assert.equal((await fetch(b)).status, 200);
       const changed = await store.registeredReport(batch);
@@ -793,6 +791,75 @@ await browserSandbox((lab) =>
         changed.unresolved.find((r) => r.reason === 'Overlapping coverage').totals.returned,
         12500,
       );
+      assert.equal(changed.groups[0].sites[0].site, null);
+      const sitePanel = panel
+        .locator('details')
+        .filter({ hasText: 'Break down by system and location' });
+      await panel.getByLabel('Registered employer filter').selectOption('SYN-B');
+      await sitePanel.locator('summary').tap();
+      await sitePanel.getByText('Unverified site', { exact: true }).waitFor();
+      const oldVersion = (await fetch(api + '/api/registered-report?batch=' + batch)).headers.get(
+        'X-Report-Version',
+      );
+      const route = {
+        action: 'add_route',
+        group: 'SYN-B',
+        plan: 'SYN-B-PLAN',
+        system: 'SYN-Y',
+        location: 'SYN-SOUTH',
+        contract: 'SYN-C',
+        funding: 'SYN-F',
+        schedule: 'SYN-S',
+        ...period,
+      };
+      await store.operate({ ...route, revision: 3 });
+      assert.equal((await fetch(b + '&version=' + oldVersion)).status, 412);
+      await store.operate({
+        ...route,
+        plan: 'SYN-SECOND',
+        system: 'SYN-X',
+        location: 'SYN-NORTH',
+        revision: 4,
+      });
+      await store.operate({
+        action: 'add_coverage',
+        group: 'SYN-B',
+        plan: 'SYN-SECOND',
+        personId: sample('multi-line').personId,
+        individual: 'SYN-SECOND',
+        eligibilityId: 'SYN-SECOND',
+        revision: 5,
+        ...period,
+      });
+      await panel.getByRole('button', { name: 'Refresh payment report' }).tap();
+      await sitePanel.getByText('SYN-Y · SYN-SOUTH').waitFor();
+      await sitePanel.getByText('SYN-X · SYN-NORTH').waitFor();
+      assert.doesNotMatch(
+        await sitePanel
+          .locator('section')
+          .allInnerTexts()
+          .then((rows) => rows.join(' ')),
+        /SYN-A|Unverified site|SYN-IND/,
+      );
+      await checkPhonePanel(page, panel);
+      const multi = await store.registeredReport(batch);
+      assert.equal(multi.excluded, 1);
+      assert.equal(multi.employers.length, 1);
+      assert.equal(multi.employers[0].totals.outstanding, 55000);
+      assert.equal(multi.employers[0].totals.claims, 2);
+      assert.equal(multi.employers[0].totals.lines, 3);
+      assert.deepEqual(
+        multi.groups.map((g) => [g.plan, g.sites[0].site.system, g.totals.outstanding]).sort(),
+        [
+          ['SYN-B-PLAN', 'SYN-Y', 40000],
+          ['SYN-SECOND', 'SYN-X', 15000],
+        ],
+      );
+      console.log(
+        'Two registered plans and systems reconcile to employer totals. Route-only changes invalidate stale downloads.',
+      );
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await page.close();
       await lab.db.query(
         "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='APPROVE'",
         [sample('facility').id],
