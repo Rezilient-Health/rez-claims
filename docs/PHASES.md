@@ -1,8 +1,8 @@
 # Phase plan
 
-**DEMO-03 · 837 and 835 views awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-**Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
+**Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
@@ -55,13 +55,13 @@ Acceptance evidence: [A1 build/test/container evidence](A1_FOUNDATIONS_EVIDENCE.
 
 Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
-The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Q1/Q3 remain open for queue and claim state design. Source: §§6, 8, 13–14.
+The [local worker and receipt API](LOCAL_DEVELOPMENT.md) use the first A2.1 migration. Concurrent receipt replay and audit writes passed against isolated PostgreSQL. Queue primitives and transactional control allocation passed isolated PostgreSQL tests. Q1/Q3 still block orchestration and claim state design. Source: §§6, 8, 13–14.
 
 - [ ] **A2.1** — Model core tables and reviewed forward migrations, idempotency keys and status history.
-- [ ] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
-- [ ] **A2.3** — Prove constraints, concurrent claims, rollback, retries and audit writes against isolated PostgreSQL.
+- [x] **A2.2** — Implement SKIP LOCKED queue, retry/backoff, stale-lock recovery, dead letters and transactional control sequences.
+- [x] **A2.3** — Prove constraints, concurrent claims, rollback, retries and audit writes against isolated PostgreSQL.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Isolated concurrency, rollback, recovery and dead-letter tests passed. A2.1 claim schema, deployment scheduling and integration remain open pending Q1/Q3.
 
 ## Phase B — 837 intake and acknowledgments
 
@@ -69,31 +69,31 @@ Status: `in_progress` · Estimate: 25 person-days · Gate: Gate B/C: parse all f
 
 ### B1 — x12 core: tokenizer, envelope, control checks
 
-Status: `not_started` · Estimate: 4 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: A1; licensed guides and synthetic samples. Source: §7.
 
-- [ ] **B1.1** — Derive separators from fixed-width ISA and tokenize without hardcoded delimiters.
+- [x] **B1.1** — Derive separators from fixed-width ISA and tokenize without hardcoded delimiters.
 - [ ] **B1.2** — Validate envelopes, counts, control pairs and supported versions from licensed guides.
-- [ ] **B1.3** — Verify valid, malformed, alternate-delimiter and reused-control scenarios.
+- [x] **B1.3** — Verify valid, malformed, alternate-delimiter and reused-control scenarios.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Structural tests passed against abstract fixtures. Version allowlist has no default. B1.2 guide verification pending.
 
 ### B2 — 837P/I parsers and canonical mapping
 
-Status: `not_started` · Estimate: 8 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: B1; canonical contracts. Source: §§6–8.
 
-- [ ] **B2.1** — Define canonical Zod claim contracts and source provenance.
+- [x] **B2.1** — Define canonical Zod claim contracts and source provenance.
 - [ ] **B2.2** — Map professional and institutional parties, lines, codes, units, dates and bill types.
 - [ ] **B2.3** — Golden-test both formats against synthetic samples and reject unsupported input.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Professional and institutional contract tests passed. Partner loop mappings and golden comparisons pending guides and samples.
 
 ### B3 — S3 intake, archive, receipts, stable-file detection
 
-Status: `in_progress` · Estimate: 5 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 5 days · Class: Y · Owner: Codex (AI), human review pending
 
 Local B3.1–B3.3 coverage includes stable-file polling, archive verification, retry and duplicate receipts. S3 integration still needs decision 9 and infrastructure resources. Source: §§3, 8, 13.
 
@@ -101,7 +101,7 @@ Local B3.1–B3.3 coverage includes stable-file polling, archive verification, r
 - [ ] **B3.2** — Copy original bytes to immutable archive and verify SHA-256 before parsing.
 - [ ] **B3.3** — Prove repeated delivery, duplicate-content receipts, archive failure and restart safety.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Local poller and injected S3 tests passed. Live access, Object Lock and folder verification pending Richard and infrastructure.
 
 ### B4 — 999, TA1 generation and X12 validation
 
@@ -117,59 +117,59 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### B5 — Intake edits, duplicate check, 277CA
 
-Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2, B2, B4; Q1 resolved; guides. Source: §§7–8.
 
-- [ ] **B5.1** — Validate required fields, payer, NPI check digit, totals, dates, CI indicator and claim types.
+- [x] **B5.1** — Validate required fields, payer, NPI check digit, totals, dates, CI indicator and claim types.
 - [ ] **B5.2** — Reject exact duplicates; flag potential duplicates; build guide-backed 277CA.
 - [ ] **B5.3** — Prove only intake-accepted claims reach pricing and retries preserve claim/job identity.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Canonical tests passed with configured synthetic payer, charge checks and [CMS NPI check digit](https://www.cms.gov/regulations-and-guidance/administrative-simplification/nationalprovidentstand/downloads/npicheckdigit.pdf). B5.2 and B5.3 require guide codes, duplicate persistence and Q1.
 
 ## Phase C — Reference data
 
-Status: `not_started` · Estimate: 15 person-days · Gate: Gate B/C shared with Phase B; source provenance and approved schedule controls retained.
+Status: `in_progress` · Estimate: 15 person-days · Gate: Gate B/C shared with Phase B; source provenance and approved schedule controls retained.
 
 ### C1 — Fee schedule model, loader, versioning
 
-Status: `not_started` · Estimate: 7 days · Class: P · Owner: unassigned
+Status: `awaiting_review` · Estimate: 7 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2; working schedule; decision 2 for production. Source: §§6, 9.
 
-- [ ] **C1.1** — Model dated schedule versions, ranges, modifiers, setting and pricing basis.
-- [ ] **C1.2** — Load structured schedules with provenance, validation and explicit signed/proposed state.
+- [x] **C1.1** — Model dated schedule versions, ranges, modifiers, setting and pricing basis.
+- [x] **C1.2** — Load structured schedules with provenance, validation and explicit signed/proposed state.
 - [ ] **C1.3** — Verify effective dating and production exclusion of proposed rates; obtain human rate sign-off.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Schedule migration and isolated PostgreSQL tests passed. Proposed import only. C1.3 human rate sign-off remains open.
 
 ### C2 — Roster, employer and provider loaders
 
-Status: `not_started` · Estimate: 8 days · Class: Y · Owner: unassigned
+Status: `awaiting_review` · Estimate: 8 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: A2; decision 7; source owners. Source: §§2, 6, 16.
 
-- [ ] **C2.1** — Define validated CSV snapshots and external member/employer/provider IDs.
-- [ ] **C2.2** — Load dated eligibility, engagement, Raleigh status, active employers and provider lists.
-- [ ] **C2.3** — Test replay, rejected rows and source snapshot provenance with synthetic data.
+- [x] **C2.1** — Define validated CSV snapshots and external member/employer/provider IDs.
+- [x] **C2.2** — Load dated eligibility, engagement, Raleigh status, active employers and provider lists.
+- [x] **C2.3** — Test replay, rejected rows and source snapshot provenance with synthetic data.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Synthetic CSV bundle and isolated database replay tests passed. Confirm live source format, fields and overlap rules with roster owners.
 
 ## Phase D — Pricing and decisions
 
-Status: `not_started` · Estimate: 36 person-days · Gate: Gate D/E: independent price comparison matches to the cent; held claims reach the review UI with evidence.
+Status: `in_progress` · Estimate: 36 person-days · Gate: Gate D/E: independent price comparison matches to the cent; held claims reach the review UI with evidence.
 
 ### D1 — Eligibility and provider checks
 
-Status: `not_started` · Estimate: 6 days · Class: P · Owner: unassigned
+Status: `awaiting_review` · Estimate: 6 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: B5, C2. Source: §§2, 8.
 
-- [ ] **D1.1** — Check engagement, Raleigh and employer eligibility on service dates.
-- [ ] **D1.2** — Validate billing NPI against effective provider lists and retain evidence.
-- [ ] **D1.3** — Verify missing member, ineligible date and unknown provider produce review holds.
+- [x] **D1.1** — Check engagement, Raleigh and employer eligibility on service dates.
+- [x] **D1.2** — Validate billing NPI against effective provider lists and retain evidence.
+- [x] **D1.3** — Verify missing member, ineligible date and unknown provider produce review holds.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Local eligibility policy tested. B5 integration and production source verification pending.
 
 ### D2 — Pricing engine with range resolution
 
@@ -197,19 +197,19 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### D4 — Claude integration, decision log, mode flag
 
-Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: D2; decision 8 for live use; model verification. Source: §10.
 
-- [ ] **D4.1** — Implement validated candidate mapping, cross-check and reviewer-note boundaries.
+- [x] **D4.1** — Implement validated candidate mapping, cross-check and reviewer-note boundaries.
 - [ ] **D4.2** — Add off/synthetic_only/live modes, timeouts, retries, token/budget controls and safe decision logs.
 - [ ] **D4.3** — Prove invalid candidate/output and low confidence hold; test minimum input and pilot sampling.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Synthetic-only injected adapter and metadata audit tests passed. Runtime AI remains off. External approval, model validation, persistent decision log and pilot sampling pending.
 
 ### D5 — Auto-finalize, result outbox, balancing gate
 
-Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2, D1, D2; D3/D4 for full acceptance; Q3. Source: §§6, 10, 12.
 
@@ -217,15 +217,15 @@ Prerequisites: A2, D1, D2; D3/D4 for full acceptance; Q3. Source: §§6, 10, 12.
 - [ ] **D5.2** — Enforce rule/balance/high-confidence checks and review-all behavior when AI is off.
 - [ ] **D5.3** — Test hold isolation, concurrent retries and line/claim/run invariants; obtain balancing-rule approval.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Review-all policy tested with supplied holds, clean and unbalanced claims. No release or status transitions.
 
 ## Phase E — Manual review
 
-Status: `not_started` · Estimate: 10 person-days · Gate: Gate D/E shared with Phase D; backend authorization and reviewer action history verified.
+Status: `in_progress` · Estimate: 10 person-days · Gate: Gate D/E shared with Phase D; backend authorization and reviewer action history verified.
 
 ### E1 — Review API
 
-Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
 
@@ -233,7 +233,7 @@ Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
 - [ ] **E1.2** — Implement approve-as-priced, reasoned override, approved denial and duplicate resolution.
 - [ ] **E1.3** — Prove backend authorization, concurrent decisions, audit/review history and repricing/balance validation.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Injected role, employer and reviewer request checks passed. No live issuer, persisted grants or review mutations.
 
 ### E2 — Review UI
 
@@ -251,11 +251,11 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase F — 835 remittance
 
-Status: `not_started` · Estimate: 18 person-days · Gate: Gate F: balanced professional and facility 835 files delivered to outbound and accepted by WakeMed in test.
+Status: `in_progress` · Estimate: 18 person-days · Gate: Gate F: balanced professional and facility 835 files delivered to outbound and accepted by WakeMed in test.
 
 ### F1 — 835 builder and invariants
 
-Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: B1, A2, D5; guides; decisions 1/6; Q2/Q3. Source: §§7, 12.
 
@@ -263,11 +263,11 @@ Prerequisites: B1, A2, D5; guides; decisions 1/6; Q2/Q3. Source: §§7, 12.
 - [ ] **F1.2** — Enforce line, claim, run and segment-count invariants including approved adjustments.
 - [ ] **F1.3** — Golden-test professional/facility, denied and confirmed zero-pay cases with independent totals.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Domain and preview balance checks passed including 1,000 generated runs. Approved adjustments and guide-specific cases pending.
 
 ### F2 — Delivery to S3, response handler
 
-Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 6 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: F1, B3; decisions 1/5/9; Q2. Source: §§12–13.
 
@@ -275,7 +275,7 @@ Prerequisites: F1, B3; decisions 1/5/9; Q2. Source: §§12–13.
 - [ ] **F2.2** — Correlate 999/TA1 responses with control IDs and persist delivery/ack states.
 - [ ] **F2.3** — Test retries, missing/mismatched responses and partner acceptance evidence.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Synthetic delivery journal and normalized response tests passed. No release trigger, live credentials, real X12 parsing or partner evidence.
 
 ### F3 — Manual test 835 and facility test cases
 
@@ -291,11 +291,11 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase G — Payment and reconciliation
 
-Status: `not_started` · Estimate: 21 person-days · Gate: Gate G: approved payment, ledger entries and reconciliation against bank references.
+Status: `in_progress` · Estimate: 21 person-days · Gate: Gate G: approved payment, ledger entries and reconciliation against bank references.
 
 ### G1 — Payment runs, funding check, approval
 
-Status: `not_started` · Estimate: 8 days · Class: N · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: N · Owner: Codex (AI), human review pending
 
 Prerequisites: D5, F1; decisions 1/11; Q2/Q3; finance owner. Source: §12.
 
@@ -303,7 +303,7 @@ Prerequisites: D5, F1; decisions 1/11; Q2/Q3; finance owner. Source: §12.
 - [ ] **G1.2** — Prepare funding checks, AWAITING_FUNDS behavior and distinct preparer/approver workflow.
 - [ ] **G1.3** — Demonstrate manual approval and no unauthorized or partial release; record human acceptance.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Read-only role and funding tests passed. No posting or release authority.
 
 ### G2 — Ledger and posting rules
 
@@ -331,23 +331,23 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase H — Production acceptance
 
-Status: `not_started` · Estimate: 20 person-days · Gate: Gate H: WakeMed sign-off, pilot complete, runbook tested and Sam go-live decision.
+Status: `in_progress` · Estimate: 20 person-days · Gate: Gate H: WakeMed sign-off, pilot complete, runbook tested and Sam go-live decision.
 
 ### H1 — End-to-end WakeMed test support, QA hardening
 
-Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 10 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: B–G evidence; partner test readiness. Source: §§14, 18.
 
 - [ ] **H1.1** — Run all 14 documented partner scenarios using synthetic data and independent expected prices.
-- [ ] **H1.2** — Exercise replay, mid-job crash, duplicate delivery, dead letters and recovery.
+- [x] **H1.2** — Exercise replay, mid-job crash, duplicate delivery, dead letters and recovery.
 - [ ] **H1.3** — Record professional/facility remittance acceptance and close release-blocking defects.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Local verification and 14-case inventory](LOCAL_EVIDENCE.md). Partner sign-off pending.
 
 ### H2 — Runbook, monitoring, pilot
 
-Status: `not_started` · Estimate: 10 days · Class: P · Owner: unassigned
+Status: `awaiting_review` · Estimate: 10 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: H1; security/infrastructure approvals; named operators. Source: §§13, 18.
 
@@ -355,7 +355,7 @@ Prerequisites: H1; security/infrastructure approvals; named operators. Source: �
 - [ ] **H2.2** — Exercise runbook and employee pilot with approved access and retention controls.
 - [ ] **H2.3** — Record WakeMed sign-off, Alex funding/reconciliation evidence and Sam go-live decision.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Draft operations runbook](OPERATIONS.md) and local health check exercised. Named operators, alert channels, thresholds and pilot sign-off pending.
 
 ## Excluded from launch
 

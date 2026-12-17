@@ -1,0 +1,30 @@
+# Local operations and pilot escalation draft
+
+This runbook covers synthetic local development. Pilot operators, retention, thresholds, access and escalation channels need approval before use with partner traffic. The Demo has independent history. Completing a Demo step cannot resolve an operational alert.
+
+## Local readiness
+
+1. Start Compose and build the workspace per [local development](LOCAL_DEVELOPMENT.md).
+2. Run `npm run local:health`. The check reads Compose health, synthetic-only API configuration, intake totals and database counts. It prints no file keys, claim data, URLs or identifiers.
+3. Exit 0 means checks passed. Exit 1 names an unavailable check. Exit 2 flags a dead letter, unconfirmed publication or rejected response for review. Counts for running jobs and pending responses have no approved aging threshold yet. A healthy result does not establish external connectivity or prove every response is timely.
+4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
+5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
+
+## Alert routing for review
+
+These are proposed responsibilities. No on-call assignment, notification delivery or release authority has been configured.
+
+| Signal | Initial owner | Investigation and recovery |
+| --- | --- | --- |
+| Poll failed, archive mismatch or missing 999 for receipt | Engineering and exchange operator | Pause affected processing. Preserve original bytes and receipt evidence. Confirm source revision, archive checksum and prior acknowledgment history. Verify access and queue state before any replay. Live 999 aging requires the agreed partner deadline. |
+| Stale lease or dead letter | Engineering | Check age, attempts, audit actions and prior effects. Use the tested lease recovery policy only after expiry. Never reset attempts, assign a fresh identity to bypass deduplication or repeat an uncertain external effect. Escalate exhausted jobs for explicit disposition. |
+| Unconfirmed outbound or missing, rejected or mismatched response | Exchange operator and partner contact | Compare recorded controls and delivery status with authorized partner evidence. Do not resend on a timeout alone. A write-only bucket cannot confirm an existing object's contents. Resolve mismatches before clearing alerts. |
+| Aging claim or unresolved eligibility | Claims reviewer | Review dated roster evidence, source version, duplicates and holds. Escalate missing inputs to the roster or contract owner. Disposition requires an authorized reviewer. |
+| Funding shortfall or repeated payment request | Finance | Hold the whole run. Verify employer and payee scope, existing reservations and the authorized balance. Recheck after replenishment with a distinct approver. Do not partially release. |
+| Reconciliation break or return | Finance and engineering | Compare bank confirmation, unique payment trace, settled amount and 835 total. Preserve ledger history. A technical acknowledgment cannot establish bank settlement. Escalate discrepancies for approved correction. |
+
+Only local worker poll failures, service readiness and journal counts are observable here. Live alert thresholds, scheduler, notification routing, authenticated corrections and runbook drills remain pending. Record times, opaque incident references and resolution evidence in approved systems. Keep patient and claim data out of logs and chat.
+
+## Before partner testing
+
+Follow [S3 readiness](S3_READINESS.md), [open decisions](DECISIONS.md) and [the 14-case inventory](LOCAL_EVIDENCE.md). Richard and infrastructure must confirm exact test resources and permissions. Confirm guides, test IDs and sample approval before exchanging files. Human sign-offs remain required for security, retention, fee schedules, balancing, denials, funds release, WakeMed acceptance and go-live.

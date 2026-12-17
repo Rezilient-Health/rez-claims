@@ -34,3 +34,84 @@ model audit_events {
 
   @@index([entity, entity_id, at])
 }
+
+model claim_jobs {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotency_key String    @unique @db.Char(64)
+  status          String    @default("READY")
+  attempts        Int       @default(0)
+  max_attempts    Int
+  next_attempt_at DateTime  @default(now()) @db.Timestamptz(3)
+  locked_at       DateTime? @db.Timestamptz(3)
+  locked_by       String?   @db.Uuid
+  lease           String?   @db.Uuid
+  last_error      String?
+  dead_letter     dead_letters?
+
+  @@index([status, next_attempt_at, id])
+  @@index([status, locked_at])
+}
+
+model dead_letters {
+  job_id     String    @id @db.Uuid
+  job        claim_jobs @relation(fields: [job_id], references: [id], onDelete: Restrict)
+  created_at DateTime  @default(now()) @db.Timestamptz(3)
+  alerted_at DateTime? @db.Timestamptz(3)
+}
+
+model control_number_sequences {
+  scope      String @id
+  last_value BigInt
+}
+
+model fee_schedules {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version String @unique
+  status String
+  effective_from DateTime @db.Date
+  effective_through DateTime @db.Date
+  signed_by String?
+  source_doc_ref String
+  source_sha256 String @db.Char(64)
+  import_hash String @db.Char(64)
+  entries fee_schedule_entries[]
+}
+
+model fee_schedule_entries {
+  schedule_id String @db.Uuid
+  schedule fee_schedules @relation(fields: [schedule_id], references: [id], onDelete: Restrict)
+  entry_id String
+  setting String
+  code_system String
+  code_start String
+  code_end String
+  modifiers String[]
+  basis String
+  rate_cents Int?
+  percent_bps Int?
+  @@id([schedule_id,entry_id])
+}
+
+model roster_snapshots {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_hash String @unique @db.Char(64)
+  loaded_at DateTime @default(now()) @db.Timestamptz(3)
+  records Json @db.JsonB
+}
+
+model outbound_files {
+ id String @id @db.Uuid
+ kind String
+ object_key String @unique
+ sha256 String @db.Char(64)
+ size Int
+ interchange String @unique
+ group_control String
+ transaction_control String
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ delivered_at DateTime? @db.Timestamptz(3)
+ ack_state String @default("PENDING")
+ ack_kind String?
+ ack_at DateTime? @db.Timestamptz(3)
+ @@index([ack_state,delivered_at])
+}

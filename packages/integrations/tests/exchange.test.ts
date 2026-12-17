@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createHash } from 'node:crypto';
+import {
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  type S3Client,
+} from '@aws-sdk/client-s3';
+import { S3ExchangeAdapter } from '@rez-claims/integrations';
+import { InboundReceiptPoller } from '@rez-claims/domain';
+
+type Command = GetObjectCommand | ListObjectsV2Command | PutObjectCommand;
+const layout = {
+  exchangeBucket: 'synthetic-exchange',
+  archiveBucket: 'synthetic-archive',
+  inboundPrefix: 'test/in/',
+  outboundPrefix: 'test/out/',
+  archivePrefix: 'original/',
+  maxBytes: 100,
+};
+const client = (send: (cmd: Command) => unknown) =>
+  ({ send: async (cmd: Command) => send(cmd) }) as unknown as Pick<S3Client, 'send'>;
+const bytes = Buffer.from('sample');
+const body = (value: Buffer) => ({
+  ContentLength: value.length,
+  Body: { transformToByteArray: async () => value },
+});
+const entry = { Key: 'test/in/sub/test', Size: 6, LastModified: new Date(0), ETag: 'version1' };
+
+test('poll all pages, pin reads and verify archive on replay and same-size replacement', async () => {
+  let version = 'version1';
+  const copies = new Map<string, Buffer>();
+  const stored = new Set<string>();
+  let corrupt = false;
+  const s3 = client((cmd) => {
+    const input = cmd.input;
+    if (cmd instanceof ListObjectsV2Command) {
+      assert.equal(cmd.input.Prefix, layout.inboundPrefix);
+      return cmd.input.ContinuationToken === 'two'
+        ? { Contents: [{ ...entry, ETag: version }] }
+        : {
+            Contents: [{ Key: 'test/in/', Size: 0 }],
+            IsTruncated: true,
+            NextContinuationToken: 'two',
+          };
+    }
+    if (cmd instanceof GetObjectCommand) {
+      if (input.Bucket === layout.exchangeBucket) {
+        assert.equal(cmd.input.IfMatch, version);
+        assert.equal(cmd.input.Key, entry.Key);
+        return body(version === 'version1' ? bytes : Buffer.from('second'));
+      }
+      return body(corrupt ? Buffer.from('broken') : copies.get(cmd.input.Key!)!);
+    }
+    if (cmd instanceof PutObjectCommand) {
+      assert.equal(input.Bucket, layout.archiveBucket);
+      assert.equal(cmd.input.IfNoneMatch, '*');
+      const key = cmd.input.Key!;
+      assert.ok(key.startsWith(layout.archivePrefix));
+      if (copies.has(key)) throw { $metadata: { httpStatusCode: 412 } };
+      copies.set(key, Buffer.from(cmd.input.Body as Buffer));
+      return {};
+    }
+    throw new Error();
+  });
+  const exchange = new S3ExchangeAdapter(s3, layout);
+  const receipts = {
+    async record(row: { sha256: string }) {
+      stored.add(row.sha256);
+    },
+  };
+  const poll = new InboundReceiptPoller(exchange, receipts);
+  corrupt = true;
+  assert.equal((await poll.poll(Date.now())).failed, 1);
+  assert.equal(stored.size, 0);
+  corrupt = false;
+  assert.equal((await poll.poll(Date.now())).recorded, 1);
+  assert.equal((await poll.poll(Date.now())).recorded, 0);
+  version = 'version2';
+  assert.equal((await poll.poll(Date.now())).recorded, 1);
+  const restart = new InboundReceiptPoller(new S3ExchangeAdapter(s3, layout), receipts);
+  assert.equal((await restart.poll(Date.now())).recorded, 1);
+  assert.equal(stored.size, 2);
+  assert.equal(copies.size, 2);
+});
+test('write-only outbound requires confirmed checksum and never reads on collision', async () => {
+  const calls: string[] = [];
+  const exchange = new S3ExchangeAdapter(
+    client((cmd) => {
+      calls.push(cmd.constructor.name);
+      assert.ok(cmd instanceof PutObjectCommand);
+      assert.equal(cmd.input.Bucket, layout.exchangeBucket);
+      assert.equal(cmd.input.Key, 'test/out/example.txt');
+      assert.equal(cmd.input.IfNoneMatch, '*');
+      if (calls.length === 1) return { ChecksumSHA256: cmd.input.ChecksumSHA256 };
+      if (calls.length === 2) throw new Error('private detail');
+      if (calls.length === 3) throw { $metadata: { httpStatusCode: 412 } };
+      return { ChecksumSHA256: 'wrong' };
+    }),
+    layout,
+  );
+  const result = await exchange.publishOutbound('example.txt', bytes);
+  assert.equal(result.sha256, createHash('sha256').update(bytes).digest('hex'));
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(exchange.publishOutbound('example.txt', bytes), {
+      message: 'OUTBOUND_UNCONFIRMED',
+    });
+  assert.deepEqual(calls, Array(4).fill('PutObjectCommand'));
+});
+test('reject overlapping layouts, escaped paths, unlisted reads and broken pagination', async () => {
+  const s3 = client(() => ({ IsTruncated: true, NextContinuationToken: 'repeat' }));
+  for (const override of [
+    { inboundPrefix: '' },
+    { archiveBucket: layout.exchangeBucket },
+    { outboundPrefix: 'test/' },
+    { archivePrefix: '../' },
+  ])
+    assert.throws(
+      () => new S3ExchangeAdapter(s3, { ...layout, ...override }),
+      /INVALID_EXCHANGE_LAYOUT/,
+    );
+  const exchange = new S3ExchangeAdapter(s3, layout);
+  await assert.rejects(exchange.listInbound(), /EXCHANGE_LIST_FAILED/);
+  await assert.rejects(exchange.readInbound('unknown'), /EXCHANGE_READ_FAILED/);
+  await assert.rejects(exchange.publishOutbound('../path', bytes), /INVALID_OUTBOUND_KEY/);
+  await assert.rejects(exchange.archive('bad', bytes), /INVALID_ARCHIVE_KEY/);
+  const bad = new S3ExchangeAdapter(
+    client(() => ({ Contents: [{ ...entry, Key: 'test/out/leak' }] })),
+    layout,
+  );
+  await assert.rejects(bad.listInbound(), { message: 'EXCHANGE_LIST_FAILED' });
+});

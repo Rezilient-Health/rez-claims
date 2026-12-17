@@ -21,10 +21,11 @@
     "dev:worker": "npm run db:generate && npm run build --workspace @rez-claims/worker && node --env-file=.env apps/worker/dist/main.js",
     "dev:web": "npm run dev --workspace @rez-claims/web",
     "local:setup": "node scripts/setup-local.mjs",
-    "local:smoke": "npm run build --workspace @rez-claims/integrations && node scripts/local-smoke.mjs",
+    "local:smoke": "npm run build --workspace @rez-claims/integrations --workspace @rez-claims/x12 && node scripts/local-smoke.mjs",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres",
-    "db:generate": "npm run generate -w @rez-claims/db"
+    "db:generate": "npm run generate -w @rez-claims/db",
+    "local:health": "node scripts/local-health.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

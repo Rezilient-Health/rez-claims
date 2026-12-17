@@ -1,0 +1,54 @@
+# Synthetic verification and remaining partner work
+
+December 16, 2026. Local development only. [Phase plan](PHASES.md) and [open decisions](DECISIONS.md) govern acceptance.
+
+## What runs
+
+The running API and web app serve the original review queue and Demo. The API checks fixture balances on approval and remittance. The local worker watches synthetic inbound files, verifies copies and records receipts. It stops before parsing. The remaining libraries are exercised by tests. They have no production endpoints, live payment effects or automated delivery.
+
+## Reproduce the checks
+
+Use the pinned Node and npm versions in [local development](LOCAL_DEVELOPMENT.md). Run `npm run check` and `npm run local:smoke`. The first builds all workspaces and tests contracts, domain policies, injected S3 behavior, envelopes, API and worker. The second verifies the archived copy before structural inspection, confirms an empty outbound folder and publishes a separate synthetic probe in a temporary directory.
+
+The following isolated test database is reserved exclusively for this suite. Do not run multiple suites against it concurrently. Start the Compose PostgreSQL service with `npm run db:up`. On first use create the disposable database with `docker compose exec -T postgres createdb -U claims_local claims_integration_test`. Run the following after the workspace build.
+
+```sh
+DATABASE_URL=postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test npm run test:integration -w @rez-claims/db
+```
+
+The test guard restricts migration to the isolated local database. The database suite exercises the following paths.
+
+- [Receipts](../packages/db/tests/receipt.postgres.test.ts) record each distinct delivery exactly once under contention.
+- [Jobs](../packages/db/tests/jobs.postgres.test.ts) skip locked rows. A child exits during completion. A rolled-back increment, stale worker rejection, retry delays, dead letter and audit rows are checked.
+- [Rates](../packages/db/tests/schedules.postgres.test.ts) retain source references, reject version collisions and exclude proposals. Only a disposable fixture simulates a signed row.
+- [Rosters](../packages/db/tests/roster.postgres.test.ts) validate and replay a dated three-file bundle as one snapshot. No names or birth dates are needed in this test profile.
+- [Delivery](../packages/db/tests/delivery.postgres.test.ts) interrupts publication before confirmation, retries from a fresh database connection and checks one local file, matching controls, missing responses and conflicting replies. The payload is plain synthetic text.
+
+## Partner scenario inventory
+
+These 14 cases are tracked against handoff §14. No row represents a completed partner test. Licensed guides, approved professional and institutional samples, the reference professional 835, an agreed facility example, configured partner identifiers and independent expected amounts remain outstanding. No source transaction files were present in fixtures.
+
+| Scenario | Local evidence | Remaining acceptance evidence |
+| --- | --- | --- |
+| Clean professional | Canonical contract, preflight and review gate | Partner loop mapping, approved price and accepted 835 |
+| Clean facility | Institutional contract with revenue code | Approved bill types, expected payment and facility 835 |
+| Multi-line | Totals and generated balance checks | Independent per-line reference amounts |
+| Multi-unit | Exact decimal text retained | Approved unit precision and rounding |
+| Modifier variant | Schedule modifier validation | Approved precedence and expected selection |
+| Unlisted code | Supplied hold survives review | Verified schedule lookup |
+| Exact duplicate | Local field comparison | Persisted intake and guide-backed 277CA |
+| Potential duplicate | Reordered services produce a hold | Reviewed resolution with audit |
+| Unknown NPI | Provider roster hold | Partner provider roster approval |
+| Ineligible member | Dated evidence and hold | Approved roster source and dates |
+| Billed below allowed | Decision 2 remains open | Signed lesser-of rule and reference example |
+| Zero-pay | Payment preflight excludes zero | WakeMed reporting decision and golden 835 |
+| Bad ISA | Width and separator failures | Guide-backed quarantine and TA1 |
+| Reused control | Byte replay distinguished from control reuse | Persistent correlation and agreed rejection response |
+
+## Independent gates
+
+- B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). No live request was made in this work.
+- A2, D5 and E1 need Q1 and Q3 resolution for the affected orchestration. The queue primitives are independently testable. Token verification and role lookup are injected interfaces. They are disconnected from the synthetic Demo.
+- D2 and D3 need Q4, approved schedules and denial rules. D4 accepts synthetic test adapters only. Runtime AI remains off. D5 always routes clean local examples to manual review.
+- G1–G3 require finance authorization, explicit release timing, posting and reversal rules, and bank-reference procedures. A successful preflight grants no authority to transfer funds.
+- H1–H2 require independent QA, approved security controls and human sign-off. No phase gate is marked accepted by these checks.

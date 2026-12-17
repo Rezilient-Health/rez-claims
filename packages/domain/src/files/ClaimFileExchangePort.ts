@@ -2,6 +2,7 @@ export interface InboundObject {
   key: string;
   size: number;
   modifiedAt: Date;
+  revision?: string;
 }
 export interface StoredObject {
   key: string;

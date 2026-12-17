@@ -1,3 +1,4 @@
+import { assertBalanced } from '@rez-claims/domain';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PreviewQueue, ReviewEvent, type Claim, type Command } from '@rez-claims/contracts';
@@ -180,6 +181,24 @@ export function createPreview(directory: string) {
     if (!claim || event.revision !== claim.history.length) return false;
     const destination = flow(claim)[event.action];
     if (!destination && !available(claim).includes(event.action)) return false;
+    if (event.action === 'Approve claim' || event.action === 'Send remittance') {
+      const paid = claim.pricedLines.reduce((sum, l) => sum + l.allowed, 0);
+      assertBalanced({
+        amount: paid,
+        claims: [
+          {
+            id: claim.id,
+            paid,
+            billed: claim.lines.reduce((sum, l) => sum + l.billed, 0),
+            lines: claim.pricedLines.map((l) => ({
+              billed: l.billed,
+              paid: l.allowed,
+              adjustments: [l.adjustment],
+            })),
+          },
+        ],
+      });
+    }
     if (persist) {
       writeFileSync(file + '.tmp', JSON.stringify([...events, event]), {
         mode: 0o600,

@@ -1,0 +1,129 @@
+import { createHash } from 'node:crypto';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient, type Prisma } from './generated/prisma/client.js';
+
+type Tx = Prisma.TransactionClient;
+type Lease = { id: string; lease: string };
+type Job = Lease & { idempotency_key: string; attempts: number; max_attempts: number };
+type Policy = { maxAttempts: number; backoffMs: number; maxDelayMs: number; staleMs: number };
+
+export function jobKey(receiptId: string, transactionControl: string, claimReference: string) {
+  const parts = [receiptId, transactionControl, claimReference];
+  if (parts.some((v) => !v.trim())) throw new Error('INVALID_JOB_KEY');
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
+
+function audit(tx: Tx, id: string, action: string) {
+  return tx.audit_events.create({
+    data: { actor: 'system', entity: 'claim_job', entity_id: id, action },
+  });
+}
+
+// Allocate inside the transaction that persists the corresponding outbound record.
+export async function nextControl(tx: Tx, scope: string, limit: bigint) {
+  if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(scope) || limit < 1n || limit > 9223372036854775807n)
+    throw new Error('INVALID_CONTROL_SCOPE_OR_LIMIT');
+  const [row] = await tx.$queryRaw<{ last_value: bigint }[]>`
+    INSERT INTO control_number_sequences(scope,last_value) VALUES (${scope},1)
+    ON CONFLICT(scope) DO UPDATE SET last_value=control_number_sequences.last_value+1
+    WHERE control_number_sequences.last_value < ${limit} RETURNING last_value`;
+  if (!row) throw new Error('CONTROL_EXHAUSTED');
+  return row.last_value;
+}
+
+export function createJobStore(url: string, policy: Policy) {
+  const { maxAttempts, backoffMs, maxDelayMs, staleMs } = policy;
+  if (
+    ![maxAttempts, backoffMs, maxDelayMs, staleMs].every(
+      (n) => Number.isSafeInteger(n) && n > 0 && n <= 2147483647,
+    ) ||
+    maxAttempts > 30 ||
+    maxDelayMs < backoffMs
+  )
+    throw new Error('INVALID_JOB_POLICY');
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const unlock = { locked_at: null, locked_by: null, lease: null };
+  async function retry(tx: Tx, job: Job, reason: 'LEASE_EXPIRED' | 'TRANSIENT') {
+    const dead = job.attempts === job.max_attempts;
+    const delay = Math.min(maxDelayMs, backoffMs * 2 ** (job.attempts - 1));
+    await tx.$executeRaw`UPDATE claim_jobs SET status=${dead ? 'DEAD' : 'READY'},last_error=${reason},
+      locked_at=NULL,locked_by=NULL,lease=NULL,
+      next_attempt_at=clock_timestamp()+${delay} * interval '1 millisecond'
+      WHERE id=${job.id}::uuid`;
+    if (dead) await tx.dead_letters.create({ data: { job_id: job.id } });
+    await audit(
+      tx,
+      job.id,
+      dead ? 'JOB_DEAD' : reason === 'LEASE_EXPIRED' ? 'JOB_RECOVERED' : 'JOB_RETRY',
+    );
+    return dead ? 'DEAD' : 'READY';
+  }
+  return {
+    async enqueue(key: string) {
+      if (!/^[a-f0-9]{64}$/.test(key)) throw new Error('INVALID_JOB_KEY');
+      return db.$transaction(async (tx) => {
+        const [created] = await tx.claim_jobs.createManyAndReturn({
+          data: [{ idempotency_key: key, max_attempts: maxAttempts }],
+          skipDuplicates: true,
+        });
+        if (!created)
+          return (await tx.claim_jobs.findUniqueOrThrow({ where: { idempotency_key: key } })).id;
+        await audit(tx, created.id, 'JOB_QUEUED');
+        return created.id;
+      });
+    },
+    async take(worker: string) {
+      return db.$transaction(async (tx) => {
+        const [job] = await tx.$queryRaw<Job[]>`
+          UPDATE claim_jobs SET status='RUNNING', attempts=attempts+1,locked_by=${worker}::uuid,
+            locked_at=clock_timestamp(),lease=gen_random_uuid()
+          WHERE id=(SELECT id FROM claim_jobs WHERE status='READY' AND next_attempt_at<=now()
+            ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
+          RETURNING id,lease,idempotency_key,attempts,max_attempts`;
+        if (job) await audit(tx, job.id, 'JOB_STARTED');
+        return job;
+      });
+    },
+    // Database effects only. The lease check and completion share a transaction with the effects.
+    async complete<T>(job: Lease, persist: (tx: Tx) => Promise<T>) {
+      return db.$transaction(async (tx) => {
+        const result = await tx.claim_jobs.updateMany({
+          where: { id: job.id, lease: job.lease, status: 'RUNNING' },
+          data: { ...unlock, status: 'DONE', last_error: null },
+        });
+        if (!result.count) throw new Error('STALE_LEASE');
+        const output = await persist(tx);
+        await audit(tx, job.id, 'JOB_DONE');
+        return output;
+      });
+    },
+    async fail(job: Lease) {
+      return db.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Job[]>`SELECT * FROM claim_jobs WHERE id=${job.id}::uuid
+          AND lease=${job.lease}::uuid AND status='RUNNING' FOR UPDATE`;
+        if (!locked) throw new Error('STALE_LEASE');
+        return retry(tx, locked, 'TRANSIENT');
+      });
+    },
+    async recoverOne() {
+      return db.$transaction(async (tx) => {
+        const [job] = await tx.$queryRaw<Job[]>`SELECT * FROM claim_jobs WHERE status='RUNNING'
+          AND locked_at<=now()-${staleMs} * interval '1 millisecond'
+          ORDER BY locked_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`;
+        return job ? retry(tx, job, 'LEASE_EXPIRED') : null;
+      });
+    },
+    pendingAlerts: () =>
+      db.dead_letters.findMany({
+        where: { alerted_at: null },
+        orderBy: { created_at: 'asc' },
+        take: 100,
+      }),
+    markAlerted: (id: string) =>
+      db.dead_letters.updateMany({
+        where: { job_id: id, alerted_at: null },
+        data: { alerted_at: new Date() },
+      }),
+    close: () => db.$disconnect(),
+  };
+}

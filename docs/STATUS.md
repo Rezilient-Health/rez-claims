@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**DEMO-03 · 837 and 835 views awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.1 local readiness review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 16, 2026 (America/Denver). A2.1 and B3 remain paused during demo review. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | DEMO-02 landing page and navigation |
-| Current item | DEMO-03 read-only 837 and 835 review |
-| Current status | `awaiting_review` — Richard to review the 837 and 835 views |
+| Previous item | H2.1 local archive rehearsal |
+| Current item | H2.1 local readiness review |
+| Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/demo-claim-lifecycle` / `d45200a` |
-| Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | Review the standard and held claims, funding shortfall and 835 timing before resuming A2.1 |
-| Next item in phase | A2.1 remaining schema then A2.2 queue |
-| Next queued package | A2.2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
+| Branch / base | `feat/h2-local-operations` / `008efaa` |
+| Scope / paths | Local worker and operational checks, documentation and CI. Draft PR #5 against the Demo branch. |
+| Next concrete step | Confirm S3 test folders for B3.3 and F2.3. Resolve Q1–Q4 and supply guides and samples. |
+| Next item in phase | H2.2 pilot after partner, security and finance approval |
+| Next queued package | H2.2 pilot after partner, security and finance approval |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | 19 tests passed via npm run check. Compose and Chromium verified the walkthrough, mobile widths and unchanged file intake. |
+| Verification | See the dated H2.1 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -108,3 +108,73 @@ Codex restored the original Review queue and Activity routes and moved local rec
 ### December 16, 2026 — DEMO-03 — awaiting_review
 
 After DEMO-02, Codex added read-only 837 and 835 review actions and links for individual runs in Pipeline, ClaimFlow and demoModel. This extends the synthetic intake and remittance walkthrough without changing APIs, roles or storage. Original X12 files remain unavailable. All 19 tests passed with `npm run check`. Compose rebuilt web. Chromium at 1280px and 390px verified 837P, 837I, the same 835 trace and amount from Payments and Outbound, direct links after refresh and unchanged preview records. Review these views with Richard before resuming A2.1 after Q1/Q3 resolution.
+
+### December 16, 2026 — A2.1–A2.3 independent database operations — awaiting_review
+
+Richard authorized continuing across phases with local synthetic data pending S3 folder access. After DEMO-03, Codex added the queue migration, JobStore and PostgreSQL tests on feat/a2-queue-foundation from 40f6ebe (handoff §§6, 8, 13–14). No worker routing, financial effects or permissions changed.
+
+Applied migration 20261216000200 to claims_integration_test. Both database tests passed via npm run test:integration -w @rez-claims/db after generating and building. Verified duplicate enqueue, locked-row skipping, concurrent claims, backoff, stale lease fencing, recovery, atomic completion, rollback, concurrent control allocation, exhaustion, dead letters, pending alerts and audit rows. The store exposes recovery and pending alert operations. Scheduling, delivery and claim linkage remain pending. Q1/Q3 still block orchestration and claim states. Next independent work is C1.1. Human review remains open.
+
+### December 16, 2026 — C1.3 schedule verification — awaiting_review
+
+Codex implemented C1.1–C1.2 in contracts and db on feat/c1-schedule-model from 749d9f6, handoff §§6 and 9. Three isolated PostgreSQL tests passed after migration 20261216000300 via npm run test:integration -w @rez-claims/db. Replay, version conflicts, date boundaries, invalid ranges, integer amounts and proposed schedule exclusion verified. Signed fixture exists only during the test. No approval route, approved rates or pricing logic. C1.3 still requires human rate sign-off. Next C2.1.
+
+### December 16, 2026 — C2.3 snapshot verification — awaiting_review
+
+Codex implemented C2.1–C2.3 against synthetic member, employer and provider CSV files on feat/c2-snapshot-loader from fd91d7f (handoff §§2, 6 and 16). Migration 20261216000400 and four isolated PostgreSQL tests passed. Fixed headers, SYN- IDs, Y/N flags and non-overlapping inclusive ISO periods are a provisional test profile. Names and birth dates excluded. Validated records share an immutable-by-API JSONB snapshot with a source digest and one audit row per bundle. Concurrent replay, changed snapshots and atomic rejection tested. No production import or NPI check-digit validation. Next D1.1.
+
+### December 16, 2026 — D1.3 eligibility holds — awaiting_review
+
+Codex added date-specific coverage, engagement, Raleigh, employer and provider checks to packages/domain on feat/d1-eligibility from 077bf67. Two domain tests passed via npm test -w @rez-claims/domain. Tested inclusive boundary dates, multiple dates, missing member, expired provider, inactive or mismatched employer, invalid dates and missing coverage. Returns evidence pinned to a snapshot and review holds, without denial or payment effects. B5 integration and real source mapping await guides and source owners. D2 blocked by Q4. Continue B3 local storage coverage.
+
+### December 16, 2026 — B3.3 offline exchange checks — blocked
+
+Codex added the injected S3 adapter and revision detection in packages/integrations and packages/domain on feat/b3-object-exchange from 82e69f8. Eight integration-package tests passed via npm test -w @rez-claims/integrations. Verified read-only inbound, separate archive rehash, conditional writes, write-only outbound and opaque failures per §§8 and 13. No AWS calls or runtime changes. Live B3 verification awaits Richard and infrastructure per S3_READINESS.md. Continue independent F2 local delivery storage.
+
+### December 16, 2026 — F2.3 local replay tests — awaiting_review
+
+Codex added a synthetic-only journal and transport probe in packages/db and packages/domain on feat/f2-delivery-journal from 11b7a2a. Five PostgreSQL tests passed after migration 20261216000500. Verified a local file survives an interrupted confirmation, concurrent retries produce one file and normalized 999/TA1 results are correlated, replay-safe and conflict-checked. No actual X12 or external delivery. F2 integration waits on F1, Q2 and partner permissions. Continue independent F1.2 checks.
+
+### December 16, 2026 — F1.2 arithmetic verification — awaiting_review
+
+Codex added assertBalanced and Demo API approval/remittance checks in packages/domain and apps/api on feat/f1-balance-invariants from e6d3691 per §7. npm test -w @rez-claims/domain -w @rez-claims/api passed 11 tests including 1,000 seeded multi-line multi-claim runs and one-cent perturbations. No provider-level adjustments, release authorization or guide-backed 835 generation. Human sign-off pending. Continue B1 structural work.
+
+### December 16, 2026 — B1.3 structural verification — awaiting_review
+
+Codex implemented pure tokenization and envelope checks in packages/x12 on feat/b1-envelope-checks from e8fe585 per §7. Three tests passed via npm test -w @rez-claims/x12 including alternate separators, control and count failures, ordering and replay classification. See package README for the separator reference. Abstract fixture profile only. No live acceptance, licensed mappings or partner transactions. B1.2 requires guides. Continue B2.1.
+
+### December 16, 2026 — B2.1 canonical contracts — awaiting_review
+
+Codex added canonical contracts to packages/contracts on feat/b2-canonical-claim from 1553609 per §§6–8. Five contract tests passed via npm test -w @rez-claims/contracts. The boundary preserves opaque receipt, digest, envelope and segment provenance, exact unit strings, cents and service dates. Test structures are synthetic. Mapping actual partner loops and golden outputs requires approved samples and guides. No intake routing. Continue B5.1.
+
+### December 16, 2026 — B5.2 duplicate signals — awaiting_review
+
+Codex added domain preflight checks on feat/b5-intake-preflight from 58f772d per §§7–8. Six domain tests passed via npm test -w @rez-claims/domain. Checks required fields, date and claim shape, CI, configured payer, exact line totals, NPI checksum, exact duplicates and possible duplicates against supplied history. Duplicate comparison uses distinct service dates and sorted service tuples with multiplicity. It does not imply provider registration. No 277CA codes, acceptance or database routing. Continue D4 validation.
+
+### December 16, 2026 — D4.3 synthetic advisory checks — awaiting_review
+
+Codex added strict synthetic DTOs, candidate validation, timeout, retry, token cap and metadata-only audit callback under contracts/domain on feat/d4-advisory-controls from 1670600 per §10. Nine domain tests passed. Off and live modes never call the injected adapter. No model client, external AI, identifiers, autonomous actions or monetary output fields. Persistent audit, sampling and approval remain gated. Continue D5.2.
+
+### December 16, 2026 — D5.2 review-all safeguards — awaiting_review
+
+Codex combined canonical intake, eligibility, supplied pricing holds and balancing in the domain reviewGate on feat/d5-review-gate from 6051dca per §§6, 10 and 12. Ten domain tests passed including clean review, invalid amounts and multiple simultaneous holds. This pure local policy has no release or denial path. No database transitions pending Q3. Continue E1.1 backend policy.
+
+### December 16, 2026 — E1.1 scoped role preflight — awaiting_review
+
+Codex added review request, filter and role contracts and preflight in packages/contracts and domain on feat/e1-review-policy from 9ea721c per §11. Twelve domain tests passed. Requires an injected bearer verifier plus independently scoped actor, role and employer data. No admin bypass. Unapproved denial and override remain blocked. No mutation endpoint or token verifier configured and the synthetic Demo still uses a local reviewer. Continue G1.2 isolated safeguards.
+
+### December 16, 2026 — G1.2 funding preflight — awaiting_review
+
+Codex added read-only funding checks in packages/domain on feat/g1-funding-preflight from dad617f per §12. Fourteen domain tests passed. Tested separation of duties, employer scope, full funding, mixed batches, duplicate claims and shortfalls. No approval, account mutation or transfer. G1.1 and G2 rules remain with finance, followed by G3 bank operations. Continue H1.2.
+
+### December 16, 2026 — H1.2 local recovery — awaiting_review
+
+Codex added a real subprocess exit during job completion and the local evidence matrix on feat/h1-local-recovery from 994a3de per §14. npm run check passed 41 tests. Five PostgreSQL tests passed including process exit and one-file send recovery. npm run local:smoke and full Compose rebuild passed. Chromium verified landing page, Demo navigation and both 837/835 summaries at 1280px and 390px without mutating preview history. See LOCAL_EVIDENCE.md. Continue H2.1 runbook.
+
+### December 16, 2026 — H2.1 local readiness review — awaiting_review
+
+Codex added local poll health and read-only service and journal checks plus OPERATIONS.md on feat/h2-local-operations from 008efaa per §§13–14. npm run check passed 41 tests and all five isolated PostgreSQL tests passed. Docker rebuilt all services and npm run local:health verified healthy synthetic mode with two receipts, one duplicate and no unresolved journal rows. No AWS, partner, payment, model or pilot access. H2.1 still requires named operational owners. H2.2 is pending approvals. Resume B3.3 once Richard and infrastructure confirm test resources. Other independent inputs are in LOCAL_EVIDENCE.md and DECISIONS.md.
+
+### December 16, 2026 — H2.1 local readiness review — awaiting_review
+
+Codex extended npm run local:smoke on feat/h2-local-operations to exercise the receipt poller, verify archived bytes before synthetic envelope inspection, prove no automatic send and separately publish an explicit transport probe in a disposable directory. Passed locally. See PR #5, LOCAL_EVIDENCE.md, OPERATIONS.md and S3_READINESS.md for the remaining gates. No worker parsing or external publication enabled.
