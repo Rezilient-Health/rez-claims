@@ -37,11 +37,8 @@ export function Intake() {
     setSearch(term);
   }
   return (
-    <main className="intake">
-      <div className="eyebrow">
-        WakeMed <span>/</span> Local exchange
-      </div>
-      <h1>File intake</h1>
+    <section className="intake">
+      <h2>File intake</h2>
       <p>Track synthetic files archived from the local inbound folder. Live S3 intake is off.</p>
       {query.isError && (
         <div role="alert" className="panel empty">
@@ -178,6 +175,6 @@ export function Intake() {
           </section>
         </>
       )}
-    </main>
+    </section>
   );
 }

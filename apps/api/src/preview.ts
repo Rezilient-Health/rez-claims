@@ -30,6 +30,16 @@ function samples(): Claim[] {
     const [reason, evidence] = scenarios[[0, 4, 1, 2, 4, 3, 4, 0, 1, 4][i % 10]!]!;
     const facility = i % 3 === 1;
     const day = 16 - Math.floor(i / 4);
+    const lines = [
+      {
+        label: facility ? 'Facility visit' : 'Office visit',
+        billed: (facility ? 112000 : 18500) + i * 750,
+      },
+      {
+        label: i % 2 ? 'Diagnostic imaging' : 'Laboratory services',
+        billed: i % 2 ? 38500 : 8250,
+      },
+    ];
     return {
       id: 'WM-' + (10482 - i),
       member: 'MB-' + (8730 - i * 13),
@@ -44,16 +54,16 @@ function samples(): Claim[] {
       type: facility ? 'Institutional' : 'Professional',
       serviceDate: '2026-12-0' + (day - 8),
       received: '2026-12-' + day,
-      lines: [
-        {
-          label: facility ? 'Facility visit' : 'Office visit',
-          billed: (facility ? 112000 : 18500) + i * 750,
-        },
-        {
-          label: i % 2 ? 'Diagnostic imaging' : 'Laboratory services',
-          billed: i % 2 ? 38500 : 8250,
-        },
-      ],
+      lines,
+      stage: 'receipt',
+      run: 1,
+      resolved: false,
+      flowActions: [],
+      // Illustrative fixture values only. No fee schedule or production pricing is used.
+      pricedLines: lines.map((line, index) => {
+        const allowed = index === 0 ? (facility ? 84000 : 13500) : i % 2 ? 22000 : 5750;
+        return { ...line, allowed, adjustment: line.billed - allowed };
+      }),
       reason,
       evidence,
       history: [],
@@ -72,6 +82,7 @@ function samples(): Claim[] {
 
 // A single local preview process owns this file. No production claim or payment transitions.
 function available(claim: Claim): Claim['actions'] {
+  if (claim.stage !== 'receipt') return [];
   switch (claim.status) {
     case 'Pending':
       return ['Start review', 'Escalate'];
@@ -83,6 +94,82 @@ function available(claim: Claim): Claim['actions'] {
   }
 }
 
+// Each entry describes an illustrative demo transition, with no external side effects.
+type Transitions = Partial<Record<Command['action'], Claim['stage']>>;
+const transitions: Record<Claim['stage'], Transitions> = {
+  receipt: { 'Archive file': 'gateway' },
+  gateway: { 'Accept interchange': 'intake', 'Reject interchange': 'quarantine' },
+  intake: { 'Accept claim': 'eligibility', 'Reject exact duplicate': 'rejected' },
+  eligibility: { 'Check eligibility': 'pricing' },
+  pricing: { 'Price claim': 'review' },
+  review: { 'Approve claim': 'approved', 'Escalate review': 'held' },
+  held: { 'Resolve hold': 'review' },
+  approved: { 'Prepare payment run': 'funding' },
+  funding: { 'Confirm funding': 'approval', 'Report shortfall': 'shortfall' },
+  shortfall: { 'Restore funding': 'funding' },
+  approval: { 'Approve payment': 'initiation' },
+  initiation: { 'Record initiation': 'remittance' },
+  remittance: { 'Send remittance': 'acknowledgment' },
+  acknowledgment: { 'Match 999': 'settlement' },
+  settlement: { 'Confirm settlement': 'reconciliation' },
+  reconciliation: { 'Reconcile payment': 'complete' },
+  complete: {},
+  quarantine: { 'Resubmit correction': 'receipt' },
+  rejected: { 'Resubmit correction': 'receipt' },
+};
+
+function flow(claim: Claim): Transitions {
+  if (claim.stage === 'receipt') return transitions.receipt;
+  let next = transitions[claim.stage];
+  if (claim.stage === 'held' && claim.history.at(-1)?.action !== 'Escalate review') {
+    next = { 'Resolve hold': 'pricing' };
+  } else if (!claim.resolved) {
+    if (
+      claim.stage === 'eligibility' &&
+      ['Eligibility gap', 'Provider unmatched'].includes(claim.reason)
+    ) {
+      next = { 'Check eligibility': 'held' };
+    } else if (claim.stage === 'pricing' && claim.reason === 'Rate missing') {
+      next = { 'Price claim': 'held' };
+    } else if (claim.stage === 'review' && claim.reason !== 'Manual review') {
+      next = { 'Resolve hold': 'review', 'Escalate review': 'held' };
+    }
+  }
+  // Keep an approved reservation visible until the simulated payment reconciles.
+  if (
+    ['initiation', 'remittance', 'acknowledgment', 'settlement', 'reconciliation'].includes(
+      claim.stage,
+    )
+  )
+    return next;
+  return { ...next, 'Restart demo': 'receipt' };
+}
+
+function advance(claim: Claim, action: Command['action'], destination: Claim['stage'] | undefined) {
+  if (!destination) {
+    claim.status =
+      action === 'Mark reviewed' ? 'Reviewed' : action === 'Escalate' ? 'Escalated' : 'In review';
+    return;
+  }
+  claim.stage = destination;
+  if (destination === 'receipt') {
+    claim.run++;
+    claim.resolved = false;
+    claim.status = 'Pending';
+  } else if (action === 'Archive file') {
+    claim.status = 'Pending';
+  } else if (action === 'Resolve hold') {
+    claim.resolved = true;
+    claim.status = destination === 'pricing' ? 'Pending' : 'In review';
+  } else if (destination === 'review') {
+    claim.status = 'In review';
+  } else if (destination === 'held' || destination === 'quarantine' || destination === 'rejected') {
+    claim.status = 'Escalated';
+  } else if (destination === 'approved') {
+    claim.status = 'Reviewed';
+  }
+}
+
 export function createPreview(directory: string) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const file = join(directory, 'review-history.json');
@@ -90,12 +177,9 @@ export function createPreview(directory: string) {
   const events: Claim['history'][number][] = [];
   function apply(event: Claim['history'][number], persist: boolean) {
     const claim = claims.find((row) => row.id === event.id);
-    if (
-      !claim ||
-      event.revision !== claim.history.length ||
-      !available(claim).includes(event.action)
-    )
-      return false;
+    if (!claim || event.revision !== claim.history.length) return false;
+    const destination = flow(claim)[event.action];
+    if (!destination && !available(claim).includes(event.action)) return false;
     if (persist) {
       writeFileSync(file + '.tmp', JSON.stringify([...events, event]), {
         mode: 0o600,
@@ -105,12 +189,7 @@ export function createPreview(directory: string) {
     }
     events.push(event);
     claim.history.push(event);
-    claim.status =
-      event.action === 'Mark reviewed'
-        ? 'Reviewed'
-        : event.action === 'Escalate'
-          ? 'Escalated'
-          : 'In review';
+    advance(claim, event.action, destination);
     return true;
   }
   let saved: string;
@@ -124,7 +203,10 @@ export function createPreview(directory: string) {
     if (!apply(event, false)) throw new Error('INVALID_PREVIEW_HISTORY');
   }
   return {
-    list: () => PreviewQueue.parse(claims.map((c) => ({ ...c, actions: available(c) }))),
+    list: () =>
+      PreviewQueue.parse(
+        claims.map((c) => ({ ...c, actions: available(c), flowActions: Object.keys(flow(c)) })),
+      ),
     update: (command: Command) => apply({ ...command, at: new Date().toISOString() }, true),
   };
 }

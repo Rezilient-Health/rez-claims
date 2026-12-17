@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useMatch } from 'react-router-dom';
+import { BrowserRouter, NavLink, Outlet, Route, Routes, useMatch } from 'react-router-dom';
 import { Demo } from './Demo.js';
 import { Intake } from './Intake.js';
 import { Icon } from './Icon.js';
@@ -8,8 +8,51 @@ import './style.css';
 
 const client = new QueryClient();
 
+function DemoLayout() {
+  const flow = useMatch('/demo/flow');
+  return (
+    <main>
+      <div className="eyebrow">
+        WakeMed <span>/</span> Synthetic data
+      </div>
+      <h1>Demo</h1>
+      <nav className="demo-tabs" aria-label="Demo pages">
+        <NavLink end className={({ isActive }) => (isActive || flow ? 'active' : '')} to="/demo">
+          <Icon name="file" />
+          Pipeline
+        </NavLink>
+        <NavLink to="/demo/intake">
+          <Icon name="file" />
+          File intake
+        </NavLink>
+        <NavLink to="/demo/queue">
+          <Icon name="queue" />
+          Review queue
+        </NavLink>
+        <NavLink to="/demo/activity">
+          <Icon name="history" />
+          Activity
+        </NavLink>
+      </nav>
+      <Outlet />
+    </main>
+  );
+}
+
+function ReviewHome() {
+  const activity = useMatch('/activity');
+  return (
+    <main>
+      <div className="eyebrow">
+        WakeMed <span>/</span> Raleigh, NC
+      </div>
+      <h1>{activity ? 'Review activity' : 'Review queue'}</h1>
+      <Demo />
+    </main>
+  );
+}
+
 function Workspace() {
-  const demo = useMatch('/demo/*');
   return (
     <>
       <header>
@@ -20,33 +63,41 @@ function Workspace() {
           </div>
           <nav aria-label="Main">
             <NavLink to="/">
-              <Icon name="file" />
-              File intake
+              <Icon name="queue" />
+              Review queue
+            </NavLink>
+            <NavLink to="/activity">
+              <Icon name="history" />
+              Activity
             </NavLink>
             <NavLink to="/demo">
-              <Icon name="queue" />
+              <Icon name="file" />
               Demo
             </NavLink>
           </nav>
-          <div className="mode">{demo ? 'Synthetic data' : 'Local only'}</div>
-          {demo && (
-            <div className="avatar" title="Local reviewer">
-              LR
-            </div>
-          )}
+          <div className="mode">Synthetic data</div>
+
+          <div className="avatar" title="Local reviewer">
+            LR
+          </div>
         </div>
       </header>
       <Routes>
-        <Route path="/" element={<Intake />} />
-        <Route path="/demo" element={<Demo />} />
-        <Route path="/demo/activity" element={<Demo />} />
-        <Route path="/activity" element={<Navigate to="/demo/activity" replace />} />
+        <Route path="/" element={<ReviewHome />} />
+        <Route path="/activity" element={<ReviewHome />} />
+        <Route path="/demo" element={<DemoLayout />}>
+          <Route index element={<Demo />} />
+          <Route path="intake" element={<Intake />} />
+          <Route path="flow" element={<Demo />} />
+          <Route path="queue" element={<Demo />} />
+          <Route path="activity" element={<Demo />} />
+        </Route>
         <Route
           path="*"
           element={
             <main>
               <h1>Page not found</h1>
-              <NavLink to="/">Back to file intake</NavLink>
+              <NavLink to="/">Back to review queue</NavLink>
             </main>
           }
         />

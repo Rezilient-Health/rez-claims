@@ -1,0 +1,84 @@
+import type { Claim, DemoStage } from '@rez-claims/contracts';
+
+export const money = (cents: number) =>
+  '$' +
+  Math.trunc(cents / 100).toLocaleString('en-US') +
+  '.' +
+  String(cents % 100).padStart(2, '0');
+export const trace = (c: Claim, run = c.run) => 'DEMO-' + c.id + '-' + run;
+export function totals(c: Claim) {
+  return c.pricedLines.reduce(
+    (sum, l) => ({
+      billed: sum.billed + l.billed,
+      allowed: sum.allowed + l.allowed,
+      adjustment: sum.adjustment + l.adjustment,
+    }),
+    { billed: 0, allowed: 0, adjustment: 0 },
+  );
+}
+
+const labels: Record<DemoStage, string> = {
+  receipt: '837 received',
+  gateway: 'Technical validation',
+  intake: 'Claim intake',
+  eligibility: 'Eligibility & provider',
+  pricing: 'Line pricing',
+  review: 'Manual review',
+  held: 'Escalated',
+  quarantine: 'Quarantined',
+  rejected: 'Intake rejected',
+  approved: 'Claim approved',
+  funding: 'Funding check',
+  shortfall: 'Awaiting funds',
+  approval: 'Payment approval',
+  initiation: 'Ready to pay',
+  remittance: '835 ready',
+  acknowledgment: 'Awaiting 999',
+  settlement: 'Awaiting settlement',
+  reconciliation: 'Settled',
+  complete: 'Reconciled',
+};
+export const stageLabel = (stage: DemoStage) => labels[stage];
+const paymentLabels: Partial<Record<DemoStage, string>> = {
+  funding: 'Funding check',
+  shortfall: 'Awaiting funds',
+  approval: 'Awaiting approval',
+  initiation: 'Reserved',
+  remittance: 'Initiated',
+  acknowledgment: 'Initiated',
+  settlement: 'Initiated',
+  reconciliation: 'Settled',
+  complete: 'Reconciled',
+};
+export const paymentStatus = (c: Claim) => paymentLabels[c.stage] ?? null;
+type Document = { kind: 'TA1' | '999' | '277CA' | '835'; status: string; run: number; at: string };
+export function documents(c: Claim) {
+  let run = 1;
+  const result: Document[] = [];
+  for (const { action, at } of c.history) {
+    if (action === 'Restart demo' || action === 'Resubmit correction') run++;
+    if (action === 'Reject interchange') result.push({ kind: 'TA1', status: 'Rejected', run, at });
+    if (action === 'Accept interchange') result.push({ kind: '999', status: 'Accepted', run, at });
+    if (action === 'Accept claim' || action === 'Reject exact duplicate')
+      result.push({
+        kind: '277CA',
+        status: action === 'Accept claim' ? 'Accepted' : 'Rejected',
+        run,
+        at,
+      });
+    if (action === 'Send remittance') result.push({ kind: '835', status: 'Sent', run, at });
+    if (action === 'Match 999') {
+      const remit = result.at(-1);
+      if (remit?.kind === '835' && remit.run === run) remit.status = 'Acknowledged';
+    }
+  }
+  return result;
+}
+
+export function reviewKey(claim: Claim, kind = '837', run = claim.run) {
+  return [claim.id, run, kind].join('-');
+}
+export function reviewUrl(claim: Claim, kind = '837') {
+  const view = kind === '837' ? 'received' : 'outbound';
+  return '/demo?' + new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) });
+}

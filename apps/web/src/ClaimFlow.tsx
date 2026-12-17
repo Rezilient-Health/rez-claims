@@ -1,0 +1,420 @@
+import { Link } from 'react-router-dom';
+import type { Action, Claim, Command, DemoStage } from '@rez-claims/contracts';
+import { DemoBank } from './DemoBank.js';
+import {
+  reviewUrl,
+  documents,
+  money,
+  paymentStatus,
+  stageLabel,
+  totals,
+  trace,
+} from './demoModel.js';
+import { Icon } from './Icon.js';
+import './flow.css';
+
+const steps = [
+  'Receive 837',
+  'Validate file',
+  'Accept claim',
+  'Verify coverage',
+  'Price services',
+  'Review claim',
+  'Prepare payment',
+  'Check funds',
+  'Approve payment',
+  'Initiate payout',
+  'Send 835',
+  'Match response',
+  'Settle funds',
+  'Reconcile',
+];
+const stepIndex: Record<DemoStage, number> = {
+  receipt: 0,
+  gateway: 1,
+  quarantine: 1,
+  intake: 2,
+  rejected: 2,
+  eligibility: 3,
+  pricing: 4,
+  held: 5,
+  review: 5,
+  approved: 6,
+  funding: 7,
+  shortfall: 7,
+  approval: 8,
+  initiation: 9,
+  remittance: 10,
+  acknowledgment: 11,
+  settlement: 12,
+  reconciliation: 13,
+  complete: 14,
+};
+const resolutions: Record<string, string> = {
+  'Potential duplicate':
+    'The specialist compared the prior submission and confirmed a separate encounter.',
+  'Rate missing': 'The contract specialist supplied the missing sample schedule entry.',
+  'Eligibility gap': 'An updated roster confirms coverage on the service date.',
+  'Provider unmatched': 'The specialist verified the provider against an updated WakeMed roster.',
+  'Manual review': 'A second reviewer verified the service lines and cleared the question.',
+};
+function describe(c: Claim): [string, string, string] {
+  const amount = money(totals(c).allowed);
+  const resolution = resolutions[c.reason]!;
+  switch (c.stage) {
+    case 'receipt':
+      return [
+        'EDI gateway',
+        'FinThrive delivered a WakeMed ' +
+          (c.type === 'Professional' ? '837P' : '837I') +
+          ' claim. The original submission is waiting to be archived.',
+        'Preserve the original bytes and verify the copy before checking the envelope.',
+      ];
+    case 'gateway':
+      return [
+        'EDI gateway',
+        'The simulated archive copy is verified. The envelope and transaction checks determine whether the file can enter claim intake.',
+        'Accept to return a 999, or simulate an interchange failure to return a TA1 and quarantine the file.',
+      ];
+    case 'quarantine':
+      return [
+        'Submitter',
+        'A TA1 reports the interchange error. The file is quarantined. No claim entered pricing.',
+        'Resubmit a corrected 837 as a new delivery. The original rejection stays in Outbound.',
+      ];
+    case 'intake':
+      return [
+        'Claim intake',
+        'The 999 accepted the transaction set. Check required fields, identifiers, totals and exact duplicates for this individual claim.',
+        'Return the claim result in a 277CA. An exact duplicate stops here. A possible duplicate goes to review.',
+      ];
+    case 'rejected':
+      return [
+        'Submitter',
+        'The 277CA reports an exact duplicate. This submission cannot produce a payment or an 835.',
+        'Correct the submission and return to the start of intake.',
+      ];
+    case 'eligibility':
+      return [
+        'Eligibility team',
+        'The 277CA accepted the claim. Now check engagement, Raleigh location, active employer coverage and the billing provider on the service date.',
+        ['Eligibility gap', 'Provider unmatched'].includes(c.reason)
+          ? 'This example will stop for a specialist to verify missing evidence.'
+          : 'A successful match sends both service lines to pricing.',
+      ];
+    case 'pricing':
+      return [
+        'Pricing service',
+        c.resolved
+          ? resolution
+          : 'Member, employer and provider checks passed. The service date selects the sample schedule.',
+        c.reason === 'Rate missing' && !c.resolved
+          ? 'The missing entry will stop pricing and send the claim to a specialist.'
+          : 'Calculate the sample allowed amounts and contractual adjustments, then send the claim to a reviewer.',
+      ];
+    case 'held':
+      return [
+        'Claims specialist',
+        c.reason + ' · ' + c.evidence + ' Payment and remittance are blocked.',
+        'Sample finding · ' +
+          resolution +
+          (c.history.at(-1)?.action === 'Escalate review'
+            ? ' Resolve to return to the reviewer for a separate approval.'
+            : ' Resolve to resume pricing before reviewer approval.'),
+      ];
+    case 'review':
+      return [
+        'Claims reviewer',
+        c.resolved
+          ? resolution + ' The hold is cleared. The claim still requires approval.'
+          : c.evidence,
+        c.flowActions.includes('Approve claim')
+          ? 'Approve the balanced amount or escalate for a second opinion. Approval alone does not release funds.'
+          : 'Escalate to a specialist, or clear the hold with this finding. ' + resolution,
+      ];
+    case 'approved':
+      return [
+        'Payment preparer',
+        'The reviewer approved ' + amount + '. The finalized result is ready for a payment run.',
+        'Group this claim by employer and payee, then assign a trace shared by the bank and the 835.',
+      ];
+    case 'funding':
+      return [
+        'Payment preparer',
+        'The run is prepared. Compare the employer’s available balance with the full payout.',
+        'Confirm sufficient funds or simulate a shortfall. Only a funded run can go to the approver.',
+      ];
+    case 'shortfall':
+      return [
+        'Employer funding team',
+        'Demo Bank reports insufficient funds. The full run is waiting. No partial payment or 835 is released.',
+        'Simulate replenishment, then repeat the funding check before approval.',
+      ];
+    case 'approval':
+      return [
+        'Payment approver',
+        'The funding check passed. You are now acting as the second person in the demo, separate from the preparer.',
+        'Approve the run to reserve ' + amount + ' for WakeMed.',
+      ];
+    case 'initiation':
+      return [
+        'Demo Bank',
+        'The approver reserved ' + amount + '. WakeMed has not received the funds yet.',
+        'Initiate the simulated payout. The same trace will appear on the 835 remittance.',
+      ];
+    case 'remittance':
+      return [
+        'Remittance service',
+        'Demo Bank accepted the payment instruction. Line and claim totals balance. This example sends the 835 at initiation.',
+        'Send the simulated remittance to FinThrive for WakeMed and wait for its technical acknowledgment.',
+      ];
+    case 'acknowledgment':
+      return [
+        'EDI gateway',
+        'The 835 is in Outbound. A simulated 999 has arrived for this delivery.',
+        'Match the control reference to the 835. Bank settlement is still outstanding.',
+      ];
+    case 'settlement':
+      return [
+        'Demo Bank',
+        'The 999 acknowledges the 835. Funds remain reserved until the bank confirms the transfer.',
+        'Simulate settlement to credit WakeMed and record a bank reference.',
+      ];
+    case 'reconciliation':
+      return [
+        'Finance reviewer',
+        'Demo Bank confirmed the payout. Compare the settled amount, payment trace and 835 total.',
+        'Reconcile the matching records to close the claim.',
+      ];
+    case 'complete':
+      return [
+        'Finance reviewer',
+        'WakeMed received ' +
+          amount +
+          ' in the simulation. The 835 was acknowledged and the bank payment matches the remittance.',
+        'Inspect the payment or outbound documents, or restart the walkthrough with a new run.',
+      ];
+  }
+}
+const buttonText: Partial<Record<Action, string>> = {
+  'Accept interchange': 'Accept & return 999',
+  'Reject interchange': 'Reject with TA1',
+  'Accept claim': 'Accept & return 277CA',
+  'Check eligibility': 'Verify member & provider',
+  'Record initiation': 'Pay WakeMed via Demo Bank',
+  'Confirm settlement': 'Simulate bank settlement',
+  'Send remittance': 'Send simulated 835',
+  'Match 999': 'Match 999 response',
+  'Report shortfall': 'Simulate shortfall',
+  'Approve payment': 'Approve & reserve funds',
+  'Restore funding': 'Replenish account',
+  'Resubmit correction': 'Submit corrected 837',
+};
+export function ClaimFlow({
+  claims,
+  id,
+  choose,
+  run,
+  busy,
+  error,
+}: {
+  claims: Claim[];
+  id: string | null;
+  choose: (id: string) => void;
+  run: (command: Command) => void;
+  busy: boolean;
+  error?: string;
+}) {
+  const c =
+    claims.find((row) => row.id === id) ??
+    claims.find((row) => row.reason === 'Manual review') ??
+    claims[0]!;
+  const [owner, summary, next] = describe(c);
+  const action = c.history.at(-1)?.action;
+  const index =
+    c.stage === 'held'
+      ? action === 'Check eligibility'
+        ? 3
+        : action === 'Price claim'
+          ? 4
+          : 5
+      : stepIndex[c.stage];
+  const held = ['held', 'shortfall', 'quarantine', 'rejected'].includes(c.stage);
+  const submit = (action: Action) => run({ id: c.id, revision: c.history.length, action });
+  const total = totals(c);
+  const priced = index >= 5;
+  const docs = documents(c).filter((d) => d.run === c.run);
+  const remit = index >= 10;
+  const payment = paymentStatus(c);
+  const stage =
+    c.stage === 'complete'
+      ? 'Complete'
+      : held
+        ? 'On hold'
+        : 'Step ' + (index + 1) + ' of ' + steps.length;
+  return (
+    <>
+      <div className="flow-picker">
+        <Link className="link" to="/demo">
+          <Icon name="back" />
+          Pipeline
+        </Link>
+        <select
+          aria-label="Choose demo claim"
+          value={c.id}
+          disabled={busy}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {claims.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.id} · {row.reason === 'Manual review' ? 'Standard claim' : row.reason}
+            </option>
+          ))}
+        </select>
+        {c.flowActions.includes('Restart demo') && (
+          <button
+            disabled={busy}
+            className="link"
+            onClick={() => {
+              if (
+                window.confirm(
+                  'Start a fresh demo run? Previous actions and documents stay in history.',
+                )
+              )
+                submit('Restart demo');
+            }}
+          >
+            Restart demo
+          </button>
+        )}
+      </div>
+      <div className="flow-layout">
+        <section className="panel flow-steps">
+          <h2>Claim flow</h2>
+          <ol>
+            {steps.map((label, i) => (
+              <li
+                key={label}
+                aria-current={index === i ? 'step' : undefined}
+                className={index > i ? 'done' : index === i ? 'current' : ''}
+              >
+                <span>{index > i ? '✓' : i + 1}</span>
+                {label}
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section className="panel flow-detail">
+          <div className="row">
+            <span className="eyebrow">
+              {c.id} · Run {c.run}
+            </span>
+            <span className={'badge ' + (held ? 'tone0' : index === 14 ? 'tone3' : 'tone1')}>
+              {stage}
+            </span>
+          </div>
+          <div aria-live="polite">
+            <h2>{stageLabel(c.stage)}</h2>
+            <strong>{owner}</strong>
+            <p>{summary}</p>
+          </div>
+          <div className={'next-step ' + (held ? 'caution' : '')}>
+            <strong>What happens next</strong>
+            <p>{next}</p>
+            {error && <p role="alert">{error}</p>}
+            <div className="actions">
+              {c.flowActions
+                .filter((a) => a !== 'Restart demo')
+                .map((a) => (
+                  <button key={a} disabled={busy} onClick={() => submit(a)}>
+                    {buttonText[a] ?? a}
+                  </button>
+                ))}
+              {c.stage === 'complete' && (
+                <Link className="link" to={'/demo?view=payments&claim=' + c.id}>
+                  View payments
+                </Link>
+              )}
+            </div>
+          </div>
+          {payment && <DemoBank claim={c} />}
+          <h3>
+            {remit
+              ? '835 remittance summary'
+              : priced
+                ? 'Pricing breakdown'
+                : 'Incoming ' + (c.type === 'Professional' ? '837P' : '837I')}
+          </h3>
+          <p>
+            {c.facility} · {c.member} · {c.employer} · Service {c.serviceDate}
+          </p>
+          <Link className="link" to={reviewUrl(c)}>
+            Review 837
+          </Link>
+          <div className="flow-lines">
+            <div>
+              <strong>Service</strong>
+              <strong>Billed</strong>
+              {priced && (
+                <>
+                  <strong>Adjusted</strong>
+                  <strong>{remit ? 'Paid' : 'Allowed'}</strong>
+                </>
+              )}
+            </div>
+            {c.pricedLines.map((l) => (
+              <div key={l.label}>
+                <span>{l.label}</span>
+                <span>{money(l.billed)}</span>
+                {priced && (
+                  <>
+                    <span>{money(l.adjustment)}</span>
+                    <span>{money(l.allowed)}</span>
+                  </>
+                )}
+              </div>
+            ))}
+            <div>
+              <strong>Total</strong>
+              <strong>{money(total.billed)}</strong>
+              {priced && (
+                <>
+                  <strong>{money(total.adjustment)}</strong>
+                  <strong>{money(total.allowed)}</strong>
+                </>
+              )}
+            </div>
+          </div>
+          {priced && (
+            <p className="hint">
+              Illustrative amounts · {money(total.billed)} billed = {money(total.allowed)} payable +{' '}
+              {money(total.adjustment)} adjusted. No member responsibility in this example.
+            </p>
+          )}
+          {remit && (
+            <aside>
+              CLP01 · {c.id} <br />
+              TRN · {trace(c)} <br />
+              BPR02 · {money(total.allowed)} <br />
+              Delivery · 835-{c.id}-{c.run}
+            </aside>
+          )}
+          {!!docs.length && (
+            <>
+              <h3>Outbound this run</h3>
+              {docs.map((d) => (
+                <div className="row line" key={d.kind}>
+                  <Link className="link" to={reviewUrl(c, d.kind)}>
+                    {d.kind === '835' ? 'Review 835' : d.kind}
+                  </Link>
+                  {d.status}
+                </div>
+              ))}
+            </>
+          )}
+          <small>Simulated workflow only · No external transmissions or transfers</small>
+        </section>
+      </div>
+    </>
+  );
+}

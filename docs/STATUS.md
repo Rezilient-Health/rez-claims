@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**Local file intake and Demo · ready for review** · [Intake](http://127.0.0.1:4311/) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**DEMO-03 · 837 and 835 views awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 16, 2026 (America/Denver). A2.1 and B3 are in progress. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 16, 2026 (America/Denver). A2.1 and B3 remain paused during demo review. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2 synthetic review workflow and header verification |
-| Current item | A2.1 receipts and audit with parallel B3 local worker and Demo navigation |
-| Current status | `awaiting_review` — local receipt flow and Demo separation verified |
+| Previous item | DEMO-02 landing page and navigation |
+| Current item | DEMO-03 read-only 837 and 835 review |
+| Current status | `awaiting_review` — Richard to review the 837 and 835 views |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/a2-intake-workspace` / `51711b2` |
+| Branch / base | `feat/demo-claim-lifecycle` / `d45200a` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | Review receipt migration and resolve Q1/Q3 for the remaining A2 schema |
+| Next concrete step | Review the standard and held claims, funding shortfall and 835 timing before resuming A2.1 |
 | Next item in phase | A2.1 remaining schema then A2.2 queue |
 | Next queued package | A2.2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | 15 application tests, isolated PostgreSQL concurrency test, Compose migration, duplicate transport exercise and Chromium checks passed. |
+| Verification | 19 tests passed via npm run check. Compose and Chromium verified the walkthrough, mobile widths and unchanged file intake. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -94,3 +94,17 @@ Richard requested parallel implementation while preserving the presentation work
 The local application build and 15 tests passed. The isolated PostgreSQL test verified concurrent receipt and audit behavior. Compose applied the local migration. Two synthetic transport files produced one original and one linked duplicate. Chromium verified the receipt link, Demo queue, existing Activity, direct reload and legacy route on desktop and mobile. The home page made no demo request. Demo history stays in its existing volume.
 
 Only synthetic local transport is active. S3 access, X12 parsing, claim acceptance, remittance and payment workflows remain outside this slice. See [local instructions](LOCAL_DEVELOPMENT.md).
+
+### December 16, 2026 — DEMO-01 — awaiting_review
+
+- Following the A2.1 receipt and B3 archive slice, Codex implemented the [synthetic walkthrough](REVIEW_PREVIEW.md) for Richard’s review on `feat/demo-claim-lifecycle` from `9e055f3`. Scope covers the preview contract, API and tests, Demo web routes and tracking docs. Source scope includes the handoff's intake, E2, F and G workflows.
+- `npm run check` passed 19 tests. Compose rebuilt API and web. Chromium verified the 837 drawer, escalation and resolution, $50 funding gap, $192.50 reservation and payout, 835 trace and 999 match, settlement, reconciliation, refresh and 390px widths. The intake API response stayed unchanged. The local volume retains reconciled WM-10468 and escalated WM-10470.
+- One local user simulates all roles. No live claims, financial approvals or external transfers. Q2 remains open for 835 timing. Review DEMO-01 before returning to A2.1 remaining schema and A2.2 queue after Q1/Q3 resolution.
+
+### December 16, 2026 — DEMO-02 — awaiting_review
+
+Codex restored the original Review queue and Activity routes and moved local receipts to Demo → File intake at Richard’s request. This web-only navigation change follows DEMO-01. The preview history, intake API and role boundaries are unchanged. All 19 tests passed with `npm run check`. Compose rebuilt the web service. Chromium verified navigation and direct intake reload at 1280px and 390px, including separate requests for preview and intake. Next, review the demo before resuming A2.1 after Q1/Q3 resolution.
+
+### December 16, 2026 — DEMO-03 — awaiting_review
+
+After DEMO-02, Codex added read-only 837 and 835 review actions and links for individual runs in Pipeline, ClaimFlow and demoModel. This extends the synthetic intake and remittance walkthrough without changing APIs, roles or storage. Original X12 files remain unavailable. All 19 tests passed with `npm run check`. Compose rebuilt web. Chromium at 1280px and 390px verified 837P, 837I, the same 835 trace and amount from Payments and Outbound, direct links after refresh and unchanged preview records. Review these views with Richard before resuming A2.1 after Q1/Q3 resolution.

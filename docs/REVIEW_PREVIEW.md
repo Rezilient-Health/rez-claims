@@ -1,15 +1,26 @@
-# WakeMed review preview
+# WakeMed claim walkthrough
 
-Open [the local workspace](http://127.0.0.1:4311/demo) after [starting Compose](LOCAL_DEVELOPMENT.md). Select **Demo → Review queue**. The queue contains 24 invented claims. All billed amounts and evidence are illustrative.
+[Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo → Pipeline](http://127.0.0.1:4311/demo). Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
-1. Search for **WM-10481**. Open the claim, inspect the billed lines and select **Mark reviewed**. If previously reviewed, use **Reopen** first.
-2. Open **Demo → Activity** and select an action to return to its claim. Refresh to verify the history remains.
-3. Open **WM-10482**. The potential duplicate can be escalated. The API prevents completing unresolved exceptions.
+## Review an 837 or 835
 
-Status cards filter the queue. Search matches claims, member IDs, employers and facilities. Employer and reason filters combine with search. Reset clears all filters.
+From **Received claims**, use **Review 837** to see the professional or institutional claim, member and facility, claim reference, service date and submitted charges. After sending the remittance, choose **Review 835** on its **Outbound** row or the matching **Payments** row. Compare the payment trace, adjustments, payment total and 999 acknowledgment. The walkthrough also links directly to the documents for its run.
 
-## Boundaries
+These views are read-only summaries from synthetic records. They contain no original X12 files. Closing the drawer returns to the current list without advancing the claim.
 
-The local API validates fixed commands and checks the review revision before saving. Each change replaces the local event file atomically. Docker stores it in the review_data volume. Host development uses the separate ignored .local/review directory. Removing Compose volumes clears history. Browser smoke checks leave sample activity visible.
+## Follow a claim
 
-This single-process preview shares one local reviewer across sessions. It has no authenticated identities or production audit trail. Sample statuses are independent of claim disposition. No X12 files, signed rates, actual eligibility, AI recommendations, payment approvals or remittances are involved. Production review remains tracked by E1 and E2.
+1. Open [WM-10481](http://127.0.0.1:4311/demo/flow?claim=WM-10481) for a standard claim. Archive the submission, accept the file to return a 999 and accept the claim to return a 277CA. Rejecting the interchange or an exact duplicate stops processing until a corrected submission arrives.
+2. Verify the member and provider, then price the services. [WM-10480](http://127.0.0.1:4311/demo/flow?claim=WM-10480) pauses at coverage verification. **Resolve hold** applies the displayed sample finding and returns the claim to pricing. An escalation during manual review returns to review after resolution. Both paths require explicit claim approval.
+3. Approve the claim and prepare a payment run. [Payments](http://127.0.0.1:4311/demo?view=payments) shows the employer, payment trace and current state. Each run has its own fictional $5,000 account. **Simulate shortfall** leaves the account $50 short and blocks release. Replenish it and repeat the check.
+4. Confirm funding and switch to the simulated approver role. **Approve & reserve funds** reduces the available balance. **Pay WakeMed via Demo Bank** initiates the transfer. The amount remains reserved until simulated settlement.
+5. Send the 835 and inspect it in [Outbound](http://127.0.0.1:4311/demo?view=outbound). Check the claim reference, billed lines, adjustments, payment total and shared trace. Match the incoming 999 to acknowledge delivery. The bank still owes the transfer.
+6. Simulate settlement to move the reservation into **Paid to WakeMed**. Reconcile the bank reference, trace and remittance amount to close the run. Restarting creates another run and retains earlier documents, reconciled payments and [Activity](http://127.0.0.1:4311/demo/activity). Complete any reserved payout before restarting.
+
+[Review queue](http://127.0.0.1:4311/demo/queue) retains the original sample review statuses and filters. The walkthrough begins at receipt even for an existing queue example. Archiving starts the walkthrough and replaces the sample review status. Open the claim from the queue to continue.
+
+## Limits
+
+This single-process preview shares one local reviewer across sessions. The API validates actions and revisions and atomically replaces a local event file in the Docker `review_data` volume or host `.local/review` directory. Removing that volume clears history. The intake database is separate.
+
+Amounts, evidence, bank balances and role changes are illustrative. The demo uses one claim per run and sends the remittance at initiation for illustration. [Q2](DECISIONS.md) remains open. No authenticated separation of duties, live eligibility, approved schedule, production audit, actual X12 exchange or bank connection is involved.
