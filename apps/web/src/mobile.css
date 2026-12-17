@@ -361,3 +361,10 @@
     min-height: 44px;
   }
 }
+
+@media (max-width: 740px) {
+  .ops .op-fields :is(select, input:not([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

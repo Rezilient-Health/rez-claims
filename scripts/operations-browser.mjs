@@ -326,6 +326,30 @@ try {
   await p.getByLabel('Selected employer').selectOption(groupCode);
   await p.getByText('Coverage added', { exact: true }).waitFor();
   assert.equal(await p.getByText('Coverage added', { exact: true }).count(), 1);
+  const enrollment = p.getByRole('region', { name: 'Enrollment history' });
+  const memberId = original[0].claims.find((c) => c.id === claimId).personId;
+  await enrollment.getByLabel('Enrollment member').selectOption(memberId);
+  await enrollment.getByLabel('First service date').fill('2026-12-31');
+  await enrollment.getByLabel('Second service date').fill('2027-01-01');
+  const attribution = enrollment.getByRole('status');
+  await attribution.getByText('Combined claim · No coverage').waitFor();
+  const laterGroup = groupCode + '-NEXT';
+  if (!(await field.isVisible())) await p.getByText('Register a group', { exact: true }).click();
+  await field.fill(laterGroup);
+  await button('Register employer').click();
+  await p.getByRole('heading', { name: 'Group history · ' + laterGroup }).waitFor();
+  for (const action of ['Add route', 'Add coverage']) {
+    const form = p.locator('form').filter({ has: button(action) });
+    await form.getByLabel('Effective from').fill('2027-01-01');
+    await form.getByLabel('Effective through').fill('2027-12-31');
+    if (action === 'Add coverage') await form.getByLabel('Claims person').selectOption(memberId);
+    await button(action).click();
+  }
+  await attribution.getByText('Combined claim · Group or plan changed').waitFor();
+  await attribution.getByText(groupCode + ' · SYN-BASIC', { exact: true }).waitFor();
+  await attribution.getByText(laterGroup + ' · SYN-BASIC', { exact: true }).waitFor();
+  await checkPhonePanel(p, enrollment);
+  await p.getByLabel('Selected employer').selectOption(groupCode);
   // Wait for the worker's asynchronous 835 before checking read-only routing.
   const deadline = Date.now() + 60000;
   let beforeRoute = await snapshotRun();

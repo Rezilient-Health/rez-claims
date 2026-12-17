@@ -1,3 +1,4 @@
+import { EnrollmentHistory } from './EnrollmentHistory.js';
 import { RegisteredRoute } from './RegisteredRoute.js';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -195,6 +196,7 @@ export function Employers({
           </section>
         </div>
       )}
+      {people.length > 0 && <EnrollmentHistory people={people} history={history} />}
       {plans.length > 0 && (
         <RegisteredRoute
           key={'comparison-' + group}

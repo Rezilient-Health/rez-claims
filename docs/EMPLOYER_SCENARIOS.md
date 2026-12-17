@@ -156,3 +156,9 @@ Select **Available** under Opening balances. The supplied fictional zero balance
 In Benefits, reset the examples and open **Adjust opening balances**. Change the 2026 subscriber credit from $600 to $800. With the same services, the standard example assigns $360 to the subscriber for SYN-1, down from $520. Total member responsibility falls $160 and the plan share increases $160. The high deductible example still allocates both allowances in full to the members.
 
 A $1,000.01 subscriber credit exceeds the standard example's individual deductible. Only that plan stops. A blank credit stops both examples for an available year. Marking a year missing disables its inputs and keeps the affected services on hold. **Restore sample credits** restores only the opening values, preserving the service history and missing-year selection. **Reset examples** restores the entire exercise. These changes stay in the browser and have no effect on claims or payment records.
+
+### Checking a group transfer
+
+In Operations → Employers, use **Enrollment history** to select a synthetic claims person. The list follows the person across registered groups even when the group editor is showing a different employer. Each entry shows the plan, dates, eligibility ID and individual ID. The existing administrator and sandbox permissions apply.
+
+For a transfer on January 1, enter December 31 and January 1 as service dates. Each line should show the group active that day. When the groups differ, the combined claim shows **Group or plan changed** and stays outside either employer's attributed totals. An uncovered date shows **No coverage**. Concurrent active terms show **Overlapping coverage**. Only entered dates are checked. This read-only comparison uses the registered reporting rules and leaves eligibility, identity ownership, MPI linkage and funding unchanged.

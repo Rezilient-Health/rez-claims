@@ -227,3 +227,17 @@ test('first service cohorts keep a multi-line claim together across adjacent per
   assert.equal(firstServiceInPeriod(dates, { from: '2026-01-01', through: '2026-06-29' }), false);
   assert.throws(() => firstServiceInPeriod([], { from: '2026-01-01', through: '2026-12-31' }));
 });
+
+test('GR-02 late claims retain the prior employer and cross-transfer lines stay unresolved', () => {
+  const prior = { ...term, end: '2026-06-30' };
+  const next = { ...term, group: 'SYN-B', start: '2026-07-01' };
+  const lookup = coverageLookup([next, prior]);
+  assert.deepEqual(lookup({ personId, dates: ['2026-07-01'] }), { group: 'SYN-B', plan: 'SYN-X' });
+  assert.deepEqual(lookup({ personId, dates: ['2026-06-30'] }), { group: 'SYN-A', plan: 'SYN-X' });
+  const dates = ['2026-07-01', '2026-06-30'];
+  assert.deepEqual(lookup({ personId, dates }), { reason: 'Group or plan changed' });
+  const report = registeredReport(batch, [{ ...claim, dates }], [next, prior], ledger);
+  assert.equal(report.groups.length, 0);
+  assert.equal(report.unresolved[0]!.reason, 'Group or plan changed');
+  assert.equal(report.unresolved[0]!.totals.net, 6000);
+});

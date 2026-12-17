@@ -316,3 +316,6 @@ export function fundingCheck(
           : 'All proposed batches covered';
   return { accounts, status };
 }
+
+// Use the same service-date attribution as registered reports in the browser.
+export { coverageLookup } from './registeredReport.js';
