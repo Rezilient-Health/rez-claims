@@ -42,3 +42,16 @@ This exercises the synthetic API contract only. Partner TLS, OAuth, SFTP, licens
 The same rehearsal runs a second loopback service for a fictional USD bank account. A reserved claim supplies the client reference and amount. The simulated bank accepts one instruction and drops the response. The connector looks up the reference and validates the currency, amount and status. An unknown outcome stops the operation. The test drives settlement separately, reconciles the bank reference and replays a post-settlement return. The payment register must show the original amount outstanding again. This mock keeps state only for the test and cannot submit ACH.
 
 The rehearsal repeats over SFTP using a fresh Ed25519 host and client key pair per run. The test verifies the server fingerprint and client signature, rejects incorrect keys and uses an in-memory server restricted to the generated exchange directories. Outbound files upload to temporary names, then rename and verify by readback. The test rejects conflicting content and accepts an identical replay. This test requires no system SSH daemon, existing files or user keys.
+
+### Operator identity during the rehearsal
+
+Each disposable exchange uses a temporary JWT issuer and an in-memory session registry. The server verifies the signature, issuer, audience, token age, expiration and active session. The session supplies the role. Header overrides and the unrestricted sandbox role cannot grant access. The drill checks invalid, expired and revoked sessions, then exercises the following actions through the API.
+
+| Operator | Actions |
+| --- | --- |
+| Admin | Start the batch and record the archived acknowledgment |
+| Reviewer | Escalate, return and approve the claim after the escalation closes |
+| Finance | Reserve, initiate, settle, reconcile and record the return |
+| Observer | Cannot start a batch |
+
+The operator rehearsal leaves the default browser sandbox and Demo unchanged. User sign-in, identity lifecycle, persistent session storage and actor-level audit attribution still require implementation and review.

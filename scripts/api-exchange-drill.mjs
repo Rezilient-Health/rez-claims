@@ -9,6 +9,7 @@ import { createLocalClaims, fixture } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { sftpLab } from './sftp-lab.mjs';
+import { operatorLab } from './operator-lab.mjs';
 import { mockBank } from './mock-bank.mjs';
 import { InboundReceiptPoller, submitReserved } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
@@ -89,16 +90,25 @@ for (const transport of ['HTTPS', 'SFTP'])
     }
     const lab = ssh?.exchange ?? { port: server.address().port, token, paths };
     const store = createLocalClaims(url);
-    let worker, bank;
+    let worker, bank, operators;
     try {
+      operators = await operatorLab(store);
       worker = await localRuns(url, root, lab);
       const get = async () => (await store.list(undefined, id))[0];
       const claim = async () => (await get()).claims.find((c) => c.scenario === 'professional');
       const move = async (action, options = {}) => {
         const c = await claim();
-        await store.command({ id: c.id, version: c.version, action, ...options });
+        const role = ['approve', 'review_update'].includes(action)
+          ? 'reviewer'
+          : action === 'acknowledge'
+            ? 'admin'
+            : 'finance';
+        const command = { id: c.id, version: c.version, action, ...options };
+        if (action === 'reserve') await operators.denied('reviewer', command);
+        if (action === 'approve') await operators.denied('finance', command);
+        await operators.run(role, command);
       };
-      await store.command({ action: 'start', id, trigger: 'INITIATION' });
+      await operators.run('admin', { action: 'start', id, trigger: 'INITIATION' });
       await worker.tick();
       await worker.tick();
       const run = await get();
@@ -112,6 +122,17 @@ for (const transport of ['HTTPS', 'SFTP'])
       }
       for (const c of run.claims)
         for (const d of c.documents) assert.ok(sent.has(paths.outbound + d.id + '.json'));
+      await move('review_update', {
+        operation: 'ESCALATE',
+        owner: 'PRICING',
+        note: 'Verify the synthetic rate.',
+      });
+      await assert.rejects(move('approve'), /command_conflict/);
+      await move('review_update', {
+        operation: 'RETURN',
+        owner: 'REVIEWER',
+        note: 'Rate matches the test schedule.',
+      });
       await move('approve');
       await move('reserve');
       bank = await mockBank();
@@ -163,7 +184,7 @@ for (const transport of ['HTTPS', 'SFTP'])
       } finally {
         await receipts.close();
       }
-      await assert.rejects(move('reconcile'));
+      await assert.rejects(move('reconcile'), /command_conflict/);
       bank.settle(instruction.clientReference);
       const settled = await bank.client.lookup(instruction);
       assert.equal(settled.state, 'SETTLED');
@@ -186,8 +207,8 @@ for (const transport of ['HTTPS', 'SFTP'])
         version: (await claim()).version,
         reference: returned.returnReference,
       };
-      await store.operate(reversal);
-      await store.operate(reversal);
+      await operators.run('finance', reversal, 'operations');
+      await operators.run('finance', reversal, 'operations');
       const register = paymentRegister(await get());
       assert.equal(register.paid, 0);
       assert.equal(register.outstanding, 12500);
@@ -199,6 +220,7 @@ for (const transport of ['HTTPS', 'SFTP'])
           ' synthetic exchange passed including 14 scenarios, verified archives, restart, one 835, acknowledgment, bank timeout, reconciliation and post-settlement return.',
       );
     } finally {
+      operators?.close();
       bank?.close();
       ssh?.close();
       if (!ssh) server.close();

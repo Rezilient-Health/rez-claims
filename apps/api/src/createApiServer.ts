@@ -35,7 +35,7 @@ export function createApiServer(
     list(before?: string, batchId?: string): Promise<LocalRuns>;
     command(command: LocalCommand): Promise<void>;
   },
-  role: Operator = 'sandbox',
+  access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
 ) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -46,6 +46,19 @@ export function createApiServer(
       response.end(JSON.stringify(data));
     };
     try {
+      if (request.method === 'GET' && request.url === '/healthz')
+        return send(200, { status: 'ok' });
+      let role: Operator;
+      if (typeof access === 'function') {
+        const resolved = Operator.safeParse(
+          await access(request.headers.authorization).catch(() => null),
+        );
+        if (!resolved.success || resolved.data === 'sandbox') {
+          response.setHeader('WWW-Authenticate', 'Bearer');
+          return send(401, { error: 'unauthorized' });
+        }
+        role = resolved.data;
+      } else role = access;
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET')
           return send(200, Overview.parse({ ...(await local.overview()), role }));
@@ -75,8 +88,6 @@ export function createApiServer(
           return send(200, { ok: true });
         }
       }
-      if (request.method === 'GET' && request.url === '/healthz')
-        return send(200, { status: 'ok' });
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
       if (request.method === 'GET' && request.url?.startsWith('/api/intake/')) {

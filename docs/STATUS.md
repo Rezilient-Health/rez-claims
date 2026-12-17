@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.5 isolated SFTP exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.4 synthetic authenticated sessions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.4 simulated bank connector |
-| Current item | B3.5 isolated SFTP exchange |
+| Previous item | B3.5 isolated SFTP exchange |
+| Current item | E1.4 synthetic authenticated sessions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/synthetic-sftp / cc83a5b |
-| Scope / paths | Synthetic SFTP fixture and adapter tests. Isolated loopback only. |
-| Next concrete step | Review both end-to-end transport tests |
-| Next item in phase | E1.4 synthetic authenticated sessions |
-| Next queued package | E1.4 synthetic authenticated sessions |
+| Branch / base | feat/synthetic-sessions / fece573 |
+| Scope / paths | API authorization boundary and synthetic test issuer. Preserve independent Demo and default local mode. |
+| Next concrete step | Review the authenticated rehearsal and identify operator sign-in requirements |
+| Next item in phase | E1.5 operator sign-in and session UI |
+| Next queued package | E1.5 operator sign-in and session UI |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.5 evidence below. |
+| Verification | See dated E1.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -331,3 +331,7 @@ Codex implemented a synthetic bank port, loopback adapter and mock bank under G1
 ### December 17, 2026 — B3.5 isolated SFTP exchange — awaiting_review
 
 Codex added SSH key authentication and host pinning to the isolated SFTP test for B3/F2. npm run check passed 56 tests. npm run test:exchange, npm run test:browser and node scripts/operations-browser.mjs passed. Wrong key and pin, replay, conflict, archive, delivery and return checks passed. SSH is a test dependency only. No network destinations from Settings are active.
+
+### December 17, 2026 — E1.4 synthetic authenticated sessions — awaiting_review
+
+Codex added optional per-request authentication to the API for E1 and a disposable JWT issuer to the test harness. npm run check passed 56 tests. Both npm run test:exchange transports passed with denied cross-role actions and blocked approval during escalation. The Operations drill passed with a pg concurrent query deprecation warning. No production authentication, persistent identity or actor attribution is claimed. The default local service and Demo retain existing roles. Review the rehearsal before connecting external systems.

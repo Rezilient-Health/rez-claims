@@ -1,6 +1,6 @@
 # rez-claims
 
-**B3.5 isolated SFTP exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E1.4 synthetic authenticated sessions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.4 simulated bank connector | B3.5 isolated SFTP exchange · awaiting_review | Review both end-to-end transport tests | E1.4 synthetic authenticated sessions |
+| B3.5 isolated SFTP exchange | E1.4 synthetic authenticated sessions · awaiting_review | Review the authenticated rehearsal and identify operator sign-in requirements | E1.5 operator sign-in and session UI |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -19,6 +19,8 @@ The main **Review queue** opens the same submissions as **Operations → Claims*
 In **Local claims → Run tools**, preview synthetic rates and rosters, start a run, assign or escalate reviews, inspect alerts and export the payment register. The [verification guide](docs/LOCAL_EVIDENCE.md) covers browser testing, recovery and a local load exercise with 1,008 claims.
 
 Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a funding hold, replenishment, payment, 835 review and reconciliation. The [Demo](docs/REVIEW_PREVIEW.md) uses a separate dataset.
+
+[Automated exchange rehearsal](docs/INTEGRATIONS.md#local-api-rehearsal) · After building the workspace and starting local PostgreSQL, run `npm run test:exchange`. It tests 14 cases each over loopback HTTP and SFTP, including operator permissions, escalation, simulated payment, 835 delivery, acknowledgment, reconciliation and return. It uses temporary databases and generated files only.
 
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 
