@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.4 provisional claims identity · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D5.4 claims automation map · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C1.5 private workbook staging | C2.4 provisional claims identity · awaiting_review | Review the local identity panel and proposed schedule exceptions | C2.5 organization onboarding and MPI policy (deferred) |
+| C2.4 provisional claims identity | D5.4 claims automation map · awaiting_review | Review proposed automation gates and collect independent fee schedule examples | C2.5 organization onboarding and MPI policy (deferred) |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -27,6 +27,8 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 
 ## Planned solution
+
+[How the fee schedule works and what can be automated](docs/CLAIMS_AUTOMATION.md)
 
 Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 

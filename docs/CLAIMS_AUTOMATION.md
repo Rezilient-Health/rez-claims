@@ -1,0 +1,69 @@
+# From a received claim to a paid claim
+
+**Current status** · Local synthetic processing only. AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
+
+## Where the schedule fits
+
+The 837 tells us what the provider billed. The contract establishes how to calculate the allowed amount. The eligibility roster and provider list establish whether the claim can proceed. A price alone never authorizes a payment.
+
+```mermaid
+flowchart TD
+  W[Proposed workbooks] --> V[Validate rules and compare independent test cases]
+  V --> S[Human signs off on dated contract version]
+  A[FinThrive drops 837] --> B[Archive, verify, parse and check duplicates]
+  B -->|Invalid| J[Record rejection and issue applicable response]
+  B -->|Accepted| C[Identify person and check coverage and provider]
+  C -->|Verified| D[Select rule by service date, setting and codes]
+  S --> D
+  D --> E[Price and balance lines and claim]
+  C -->|Unresolved| H[Role queue with reason and evidence]
+  D -->|Missing or ambiguous rule| H
+  E -->|Exception| H
+  H -->|Correction recorded| C
+  E -->|Clean| F[Reviewer today or approved automatic path later]
+  F -->|Approved positive amount| P[Prepare payment batch and check funds]
+  P --> G[Human approval and release]
+  G --> K[Bank initiation and settlement tracking]
+  K -->|At approved milestone| R[Generate and verify 835 for pickup]
+  F -->|Approved zero pay or denial| R
+  K --> L[Reconcile ledger and bank statement]
+  L -->|Return or mismatch| M[Finance investigation]
+```
+
+The diagram describes the target. Technical acknowledgments and claim acceptance are distinct from approval to pay. Generate applicable TA1, 999 and 277CA responses according to the agreed partner profile. A rejected intake does not enter pricing. Keep payment, remittance and claim status separate so a bank return is visible even after delivery of an 835.
+
+## Turn proposed terms into executable rules
+
+1. Preserve workbook provenance and version history. Resolve effective dates, covered providers, contract scope, setting and rate units. Never infer effective dates from filenames or choose the latest upload by default.
+2. **Professional (837P)**. Match the procedure, modifiers and approved place-of-service mapping to the facility or non-facility column. An 837P can require a facility rate. Define separate handling for anesthesia conversion factors and drug pricing. Never read a text placeholder as a dollar rate.
+3. **Institutional (837I)**. Distinguish outpatient 13x and inpatient 11x under this project profile. Map revenue and procedure codes, case groups, service priority and exceptions. A per-visit or per-case amount must not be multiplied by the number of lines. Define the grouping and allocation rule first. Percentage of Medicare also needs an approved benchmark. Inpatient pricing stays on hold until its methodology is confirmed.
+4. Validate overlaps, Excel errors, missing methods, percentage formats, sub-cent precision, rounding order, fractional units, billed-below-allowed handling and any patient responsibility. Compare with independently prepared expected results before human approval. Test proposed terms in isolation with generated claims. Never fall back to synthetic rates for real claims.
+5. At runtime select the signed version effective on the service date. Within the approved rule set, prefer an exact match over a range, then the narrowest applicable range. Hold on a tie, missing rule or unsupported method. Save the version, source entry, match reason, inputs, calculation and adjustment for reviewer inspection. Retain the original decision when repricing.
+
+**Illustrative synthetic case.** Two units at $60 each against $200 billed yield $120 allowed and an $80 adjustment under a simple per-unit rule with no cost sharing. The $120 is a proposed payable amount until approval. If the provider billed $100 instead, the current engine holds for contract clarification. If coverage fails, the amount cannot proceed even with a perfect code match.
+
+## Automation map
+
+These are proposed responsibilities for production. The role descriptions indicate who should resolve an exception, subject to final permission mapping.
+
+| Stage | Rules and background jobs | Optional AI assistance | Human checkpoint |
+| --- | --- | --- | --- |
+| Reference data | Validate imports, compare versions, identify missing or overlapping rules and run regression cases | Summarize changes and identify text requiring interpretation | Contract owner approves interpretations, dates, versions and activation |
+| File intake | Poll, archive, verify, detect repeated files, validate envelopes, issue agreed responses and retry safely | None needed | Operations investigates persistent failures or unexpected formats |
+| Person and eligibility | Link unambiguous person identifiers under approved rules, check roster dates and provider identifiers | Summarize missing evidence | Eligibility team resolves conflicts. Organization ownership, onboarding and MPI rules remain open |
+| Duplicates | Detect exact repeats and flag possible duplicates | Explain differences between candidates | Reviewer determines correction versus duplicate when uncertain |
+| Pricing | Select the rule, compute amounts, record evidence and check balances | Rank only candidates supplied by rules and flag discrepancies | Pricing specialist resolves unclear terms. Never allow an AI-suggested candidate to clear a hold |
+| Review and escalation | Route by reason and role, track age, notify, record actions and rerun checks after correction | Draft a concise explanation and suggested next step | Assigned reviewer records resolution, reasoned override or approved denial |
+| Clean claim completion | Evaluate every gate and record the decision once | Optional independent check of supplied evidence under the approved policy | Review all today. Pilot automation requires human policy approval and sampled review |
+| Payment | Group eligible claims, check available funds, balance totals, prepare instructions, track submission and settlement | None needed | Authorized people approve and release. Finance resolves shortfalls, uncertain bank results and returns |
+| Remittance | Generate, validate, publish once and track receipt at the approved trigger | None needed | Operations resolves rejection or missing acknowledgment. Initiation versus settlement remains open |
+| Reconciliation and reporting | Match bank and ledger records, flag discrepancies, publish queue age and audit reports | Summarize trends without changing records | Finance investigates unmatched items and approves corrections |
+
+**AI boundary.** Under the current plan, AI off means review all. A future automatic path requires all deterministic checks, balanced amounts, no holds and a valid high-confidence agreement. Disagreement, low confidence, timeout or invalid output returns the claim to review. AI never supplies a rate, calculates money, merges people, makes a denial or releases funds. Keep live use disabled pending privacy, retention and BAA decisions. Use minimal approved inputs and audit model and prompt versions and outcomes.
+
+**Suggested pilot.** Run approved test cases with human review unchanged. Record which claims would have qualified for automatic completion. Compare proposed versus independently expected line amounts and reviewer decisions. Track unmatched rules, holds by reason, overrides, payment discrepancies and returns. Report clean claims divided by accepted claims separately from payment releases. No automation percentage can be inferred from the synthetic scenarios.
+
+## Evidence and dependencies
+
+- [Pricing implementation](../packages/domain/src/localPricing.ts) supports synthetic professional and outpatient whole-unit per-unit and percentage-of-charge calculations. [Review gate](../packages/domain/src/reviewGate.ts) checks eligibility and balancing. [Local worker persistence](../packages/db/src/LocalClaims.ts) selects the batch schedule and records review or hold.
+- [Build handoff §§9–12](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md) specify the intended gates. Real processing also needs partner guides and acceptance testing, authorized exchange paths, approved identity and reference data, access controls, bank connectivity and production sign-off.

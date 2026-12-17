@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.4 provisional claims identity · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D5.4 claims automation map · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.5 private workbook staging |
-| Current item | C2.4 provisional claims identity |
+| Previous item | C2.4 provisional claims identity |
+| Current item | D5.4 claims automation map |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-identity / d2a1fdf |
-| Scope / paths | Local PostgreSQL intake, contracts, reviewer detail, tests and docs. Organization and MPI assignments deferred. |
-| Next concrete step | Review the local identity panel and proposed schedule exceptions |
+| Branch / base | docs/claims-automation-map / 7f296a4 |
+| Scope / paths | Documentation only. Review current pricing, hold routing and production dependencies in docs/CLAIMS_AUTOMATION.md. |
+| Next concrete step | Review proposed automation gates and collect independent fee schedule examples |
 | Next item in phase | C2.5 organization onboarding and MPI policy (deferred) |
 | Next queued package | C2.5 organization onboarding and MPI policy (deferred) |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.4 evidence below. |
+| Verification | See dated D5.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -375,3 +375,7 @@ Codex implemented local staging and browser review only. Python synthetic test a
 ### December 17, 2026 — C2.4 provisional claims identity — awaiting_review
 
 Codex updated synthetic intake, local PostgreSQL migration, contracts, Operations detail and tests. No new role permissions, MPI calls or external data. Backfill linked 490 decoded submissions to 12 synthetic people, leaving 36 undecoded submissions unlinked. npm run check (61 tests), operations drill, repeated 210-claim load, exchange, schedule, desktop/mobile browser and offline workbook review passed. A load run during Docker build stopped at 2/14 in one batch. Two subsequent full runs passed. Cause unconfirmed. Local health shows reconciliation overdue on a simulated run. Follow up on the load interruption under resource contention. Richard deferred ownership and onboarding. See DECISIONS.md.
+
+### December 17, 2026 — D5.4 claims automation map — awaiting_review
+
+Codex mapped handoff §§9–12 to localPricing, reviewGate and LocalClaims in docs/CLAIMS_AUTOMATION.md. Verified document paths and git diff --check. Documentation only. No changes to pricing, role permissions, AI mode or live integrations. Contract, ownership and automation sign-off remain open.
