@@ -18,6 +18,7 @@
     "test": "npm run test --workspaces --if-present && node --test scripts/synthetic-exchange.test.mjs",
     "s3:evidence": "node scripts/exchange-evidence.mjs",
     "s3:worker": "node scripts/exchange-worker.mjs",
+    "test:restore":"node scripts/recovery.mjs",
     "test:load":"node scripts/contention.mjs",
     "s3:demo": "node scripts/synthetic-exchange.mjs",
     "check": "npm run build && npm test",

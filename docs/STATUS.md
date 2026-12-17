@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.2 load and contention · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.2 isolated restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.1 split receiver |
-| Current item | H1.2 load and contention |
+| Previous item | H1.2 contention |
+| Current item | H2.2 isolated restore |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/synthetic-contention` / `13569d5` |
-| Scope / paths | Disposable local PostgreSQL only. Race reviews, approvals and payments. |
+| Branch / base | `feat/synthetic-recovery` / `d68740d` |
+| Scope / paths | Restore new synthetic database and archived files to a second disposable instance |
 | Next concrete step | Review synthetic evidence. Production approvals remain open. |
-| Next item in phase | H2.2 restore |
-| Next queued package | H2.2 restore |
+| Next item in phase | E1.2 reviewer workflow |
+| Next queued package | E1.2 reviewer workflow |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated H1.2 evidence below. |
+| Verification | See the dated H2.2 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -273,3 +273,7 @@ Codex · Separate sender and receiver with paginated discovery, generated-versio
 ### December 16, 2026 — H1.2 load and contention — awaiting_review
 
 Codex · npm run test:load -- 15 verified 210 submissions, 165 pricing jobs and 15 settlements. Four simultaneous attempts per transition, 180 stale rejections and zero dead letters. Disposable DB only. No throughput guarantee.
+
+### December 16, 2026 — H2.2 isolated restore — awaiting_review
+
+Codex · 1,008 generated claims, 792 priced and 72 simulated settlements, 864 stale attempts rejected. npm run test:restore restored 14 receipts and 11 jobs with file hashes intact and resumed one 835. No live backup or approved recovery target.
