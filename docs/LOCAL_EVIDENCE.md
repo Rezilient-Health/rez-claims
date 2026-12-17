@@ -133,3 +133,7 @@ The local restore drill removes a settled claim's pending 835 and resets its sta
 ### Restoring mixed 835 timing · December 17
 
 One disposable backup contains two generated runs. Each has a professional 835 awaiting a gateway reply and a rejected facility 835. The initiation run has a TA1 rejection and zero paid. The settlement run has a 999 rejection and $525 paid. After restore, the drill rejects cross-run matches, conflicting replies and premature reconciliation. Replaying each pending acceptance twice records one event without changing paid amounts or archived files.
+
+### Concurrent enrollment saves · December 17
+
+Run `node scripts/employer-history.mjs` with the built workspace and local PostgreSQL. Two distinct enrollment requests use the same employer revision while a third uses another group. One competing change and the independent change must succeed. A stale retry, overlapping member coverage and a term beyond the route must leave both history and audit records unchanged. Resubmitting the other enrollment with the current revision must produce a seventh linked audit event. This drill checks the simulated administrator role and does not validate real employee authentication.

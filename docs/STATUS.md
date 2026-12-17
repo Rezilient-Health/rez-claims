@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.16 allow continuous member coverage across adjacent compatible plan routes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.15 identify enrollment and route gaps across a selected onboarding period |
-| Current item | C2.16 allow continuous member coverage across adjacent compatible plan routes |
+| Previous item | C2.16 allow continuous member coverage across adjacent compatible plan routes |
+| Current item | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/enrollment-route-continuity / 6aba894 |
-| Scope / paths | GR-02. Synthetic enrollment validation, domain and browser checks. No change to payment routing, active contracts, MPI or authority. C2.5, D2.4 and G1.13 remain external. |
-| Next concrete step | Challenge simultaneous enrollment changes and verify the saved history |
-| Next item in phase | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact |
-| Next queued package | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact |
+| Branch / base | test/enrollment-history-races / 76d2c4d |
+| Scope / paths | GR-03. Isolated synthetic API and database checks for concurrency, stale writes and audit linkage. C2.5, D2.4 and G1.13 remain open. |
+| Next concrete step | Verify stored enrollment and audit evidence before deriving labels and report totals |
+| Next item in phase | C2.18 verify stored employer history and audit evidence before using registered enrollment |
+| Next queued package | C2.18 verify stored employer history and audit evidence before using registered enrollment |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.16 evidence below. |
+| Verification | See dated C2.17 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -763,3 +763,7 @@ GR-02 and GR-03. Codex added inclusive service-period checks, dated change point
 ### December 17, 2026 — C2.16 allow continuous member coverage across adjacent compatible plan routes — awaiting_review
 
 GR-02. Codex enabled enrollment across contiguous synthetic routes for one employer, plan, system and site. A gap shows the first unsupported date. All 139 workspace tests and the disposable PostgreSQL Operations and Demo regression passed. Both browser and direct API rejected an uncovered July 1 before one term was accepted after the gap was filled. Local API refreshed with healthy services and verified preview report. No production policy change. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact — awaiting_review
+
+GR-03. Codex added a disposable PostgreSQL API race drill to validate.yml. It passed two competing writes, independent group progress, stale, duplicate and invalid submissions, a current revision retry, seven exact audit links and unchanged recorded claims. The hosted workflow was not run. No role or production change. C2.5, D2.4 and G1.13 remain external.

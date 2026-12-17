@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createApiServer } from '@rez-claims/api';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+
+await browserSandbox((lab) =>
+  stage(lab, 1, async ({ store, ids: [batch] }) => {
+    const [before] = await store.list(undefined, batch);
+    const server = createApiServer(undefined, undefined, store, 'admin');
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const root = 'http://127.0.0.1:' + server.address().port + '/api/';
+      const post = async (body) => {
+        const res = await fetch(root + 'operations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+          body: JSON.stringify(body),
+        });
+        await res.arrayBuffer();
+        return res.status;
+      };
+      const group = 'SYN-A',
+        other = 'SYN-B';
+      const base = {
+        action: 'register_employer',
+        group,
+        revision: 0,
+        issuer: 'SYN-I',
+        roster: 'SYN-R',
+      };
+      const route = {
+        action: 'add_route',
+        group,
+        revision: 1,
+        system: 'SYN-X',
+        location: 'SYN-N',
+        schedule: 'SYN-V1',
+        contract: 'SYN-C',
+        funding: 'SYN-F',
+        plan: 'SYN-P',
+        start: '2026-01-01',
+        end: '2026-12-31',
+      };
+      for (const event of [base, route]) {
+        assert.deepEqual(
+          await Promise.all([post(event), post({ ...event, group: other })]),
+          [200, 200],
+        );
+      }
+      const terms = ['professional', 'facility', 'multi-line'].map((scenario, i) => ({
+        action: 'add_coverage',
+        group: i === 2 ? other : group,
+        revision: 2,
+        plan: route.plan,
+        start: route.start,
+        end: route.end,
+        eligibilityId: 'SYN-FAMILY',
+        individual: 'SYN-' + i,
+        personId: before.claims.find((c) => c.scenario === scenario).personId,
+      }));
+      const statuses = await Promise.all(terms.map(post));
+      assert.deepEqual(statuses.slice(0, 2).sort(), [200, 409]);
+      assert.equal(statuses[2], 200);
+      const winner = terms[statuses.indexOf(200)],
+        loser = terms[statuses.indexOf(409)];
+      const read = async () => {
+        const response = await fetch(root + 'employers');
+        assert.equal(response.status, 200);
+        return (await response.json()).history;
+      };
+      const expected = [
+        base,
+        route,
+        winner,
+        { ...base, group: other },
+        { ...route, group: other },
+        terms[2],
+      ];
+      const saved = await read();
+      assert.deepEqual(
+        saved.map((r) => r.change),
+        expected,
+      );
+      const verifyAudit = async (history) => {
+        const { rows } = await lab.db.query(
+          "SELECT entity_id,actor,action FROM audit_events WHERE entity='local_operations' AND action IN ('REGISTER_EMPLOYER','ADD_ROUTE','ADD_COVERAGE') ORDER BY entity_id",
+        );
+        assert.deepEqual(
+          rows,
+          history
+            .map((e) => ({
+              entity_id: e.id,
+              actor: 'simulated admin',
+              action: e.change.action.toUpperCase(),
+            }))
+            .sort((a, b) => a.entity_id.localeCompare(b.entity_id)),
+        );
+        const links = await lab.db.query(
+          'SELECT id,group_code,revision,person_id FROM local_employer_history ORDER BY group_code,revision',
+        );
+        assert.deepEqual(
+          links.rows,
+          history.map((e) => ({
+            id: e.id,
+            group_code: e.change.group,
+            revision: e.change.revision,
+            person_id: e.change.personId ?? null,
+          })),
+        );
+      };
+      await verifyAudit(saved);
+      assert.equal(await post(loser), 409);
+      assert.equal(await post({ ...winner, revision: 3 }), 409);
+      assert.equal(await post({ ...loser, revision: 3, end: '2027-01-01' }), 409);
+      assert.deepEqual(await read(), saved);
+      await verifyAudit(saved);
+      const retry = { ...loser, revision: 3 };
+      assert.equal(await post(retry), 200);
+      const final = await read();
+      expected.splice(3, 0, retry);
+      assert.deepEqual(
+        final.map((e) => e.change),
+        expected,
+      );
+      assert.deepEqual(
+        final.filter((e) => e.change.group === other),
+        saved.filter((e) => e.change.group === other),
+      );
+      await verifyAudit(final);
+      assert.deepEqual((await store.list(undefined, batch))[0], before);
+      console.log(
+        'Concurrent enrollments, independent groups, rejected writes, retry, seven exact audit links and original run passed.',
+      );
+    } finally {
+      server.close();
+      server.closeAllConnections();
+    }
+  }),
+);

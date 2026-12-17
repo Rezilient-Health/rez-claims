@@ -39,6 +39,7 @@ jobs:
       - run: npm run test:roster-integrity
       - run: node scripts/bank-reference-drill.mjs
       - run: node scripts/operations-drill.mjs
+      - run: node scripts/employer-history.mjs
       - run: node scripts/line-proposal-drill.mjs
       - run: node scripts/schedule-drill.mjs
       - run: npm run test:exchange
