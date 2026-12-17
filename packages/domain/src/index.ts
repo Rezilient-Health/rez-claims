@@ -8,3 +8,4 @@ export { InboundReceiptPoller } from './files/InboundReceiptPoller.js';
 export { checkEligibility } from './eligibility.js';
 export { publishSyntheticProbe } from './files/localDelivery.js';
 export { assertBalanced } from './balance.js';
+export { intakeChecks, validNpiChecksum } from './intake.js';

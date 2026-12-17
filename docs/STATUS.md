@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.1 canonical contracts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B5.2 duplicate signals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B1.3 structural checks |
-| Current item | B2.1 canonical contracts |
+| Previous item | B5.1 canonical preflight |
+| Current item | B5.2 duplicate signals |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/b2-canonical-claim` / `1553609` |
-| Scope / paths | packages/contracts and tests. No guide-based loop inference. |
-| Next concrete step | Obtain licensed mapping guidance and 837P/I samples |
-| Next item in phase | B2.2 pending. B5 independent preflight next. |
-| Next queued package | B2.2 pending. B5 independent preflight next. |
+| Branch / base | `feat/b5-intake-preflight` / `58f772d` |
+| Scope / paths | packages/domain. No external acknowledgment or pricing routing. |
+| Next concrete step | Confirm duplicate matching against partner fixtures and approval rules |
+| Next item in phase | B5.3 awaits Q1. Independent D4 output validation next. |
+| Next queued package | B5.3 awaits Q1. Independent D4 output validation next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated B2.1 evidence below. |
+| Verification | See the dated B5.2 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -146,3 +146,7 @@ Codex implemented pure tokenization and envelope checks in packages/x12 on feat/
 ### December 16, 2026 — B2.1 canonical contracts — awaiting_review
 
 Codex added canonical contracts to packages/contracts on feat/b2-canonical-claim from 1553609 per §§6–8. Five contract tests passed via npm test -w @rez-claims/contracts. The boundary preserves opaque receipt, digest, envelope and segment provenance, exact unit strings, cents and service dates. Test structures are synthetic. Mapping actual partner loops and golden outputs requires approved samples and guides. No intake routing. Continue B5.1.
+
+### December 16, 2026 — B5.2 duplicate signals — awaiting_review
+
+Codex added domain preflight checks on feat/b5-intake-preflight from 58f772d per §§7–8. Six domain tests passed via npm test -w @rez-claims/domain. Checks required fields, date and claim shape, CI, configured payer, exact line totals, NPI checksum, exact duplicates and possible duplicates against supplied history. Duplicate comparison uses distinct service dates and sorted service tuples with multiplicity. It does not imply provider registration. No 277CA codes, acceptance or database routing. Continue D4 validation.

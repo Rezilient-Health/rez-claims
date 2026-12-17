@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.1 canonical contracts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B5.2 duplicate signals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -117,15 +117,15 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### B5 — Intake edits, duplicate check, 277CA
 
-Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2, B2, B4; Q1 resolved; guides. Source: §§7–8.
 
-- [ ] **B5.1** — Validate required fields, payer, NPI check digit, totals, dates, CI indicator and claim types.
+- [x] **B5.1** — Validate required fields, payer, NPI check digit, totals, dates, CI indicator and claim types.
 - [ ] **B5.2** — Reject exact duplicates; flag potential duplicates; build guide-backed 277CA.
 - [ ] **B5.3** — Prove only intake-accepted claims reach pricing and retries preserve claim/job identity.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Canonical tests passed with configured synthetic payer, charge checks and [CMS NPI check digit](https://www.cms.gov/regulations-and-guidance/administrative-simplification/nationalprovidentstand/downloads/npicheckdigit.pdf). B5.2 and B5.3 require guide codes, duplicate persistence and Q1.
 
 ## Phase C — Reference data
 
