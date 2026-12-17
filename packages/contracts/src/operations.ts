@@ -1,0 +1,165 @@
+import { z } from 'zod';
+import { scenarios, type LocalRuns } from './localRun.js';
+export const Operator = z.enum(['sandbox', 'reviewer', 'finance', 'admin', 'observer']);
+export type Operator = z.infer<typeof Operator>;
+export function allowed(role: Operator, action: string) {
+  const permission = ['approve', 'resolve', 'review_update'].includes(action)
+    ? 'reviewer'
+    : [
+          'reserve',
+          'initiate',
+          'settle',
+          'reconcile',
+          'replenish',
+          'group',
+          'return_payment',
+        ].includes(action)
+      ? 'finance'
+      : [
+            'start',
+            'retry',
+            'acknowledge',
+            'retry_exchange',
+            'reference',
+            'configure',
+            'access',
+          ].includes(action)
+        ? 'admin'
+        : null;
+  return !!permission && (role === 'sandbox' || role === permission);
+}
+export const Settings = z.strictObject({
+  partner: z.string().regex(/^SYN-[A-Z0-9-]{1,20}$/),
+  environment: z.enum(['local', 'test-preview']),
+  inbound: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/inbound\/$/),
+  outbound: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/outbound\/$/),
+  archive: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/raw\/$/),
+  interval: z.int().min(5).max(300),
+  trigger: z.enum(['INITIATION', 'SETTLEMENT']),
+  empty: z.boolean(),
+});
+export const defaults = Settings.parse({
+  partner: 'SYN-TEST',
+  environment: 'local',
+  inbound: 'rez-claims-demo/exchange/inbound/',
+  outbound: 'rez-claims-demo/exchange/outbound/',
+  archive: 'rez-claims-demo/archive/raw/',
+  interval: 15,
+  trigger: 'INITIATION',
+  empty: false,
+});
+export const OpsCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('configure'),
+    version: z.int().nonnegative(),
+    settings: Settings,
+  }),
+  z.strictObject({
+    action: z.literal('access'),
+    batch: z.uuid(),
+    role: z.enum(['reviewer', 'payment_approver']),
+    revoked: z.boolean(),
+  }),
+  z.strictObject({
+    action: z.literal('group'),
+    batch: z.uuid(),
+    total: z.int().positive(),
+    items: z
+      .array(z.strictObject({ id: z.uuid(), version: z.int().nonnegative() }))
+      .min(1)
+      .max(14),
+  }),
+  z.strictObject({
+    action: z.literal('return_payment'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    reference: z.uuid(),
+  }),
+]);
+export type OpsCommand = z.infer<typeof OpsCommand>;
+export const Overview = z.object({
+  role: Operator,
+  version: z.int(),
+  settings: Settings,
+  runs: z.array(
+    z.object({
+      id: z.uuid(),
+      at: z.string(),
+      s3: z.boolean(),
+      ready: z.boolean(),
+      problem: z.string().nullable(),
+      replay: z.uuid().nullable(),
+      revoked: z.array(z.string()),
+    }),
+  ),
+  rows: z.array(
+    z.object({
+      id: z.uuid(),
+      batch: z.uuid(),
+      receipt: z.uuid(),
+      scenario: z.enum(scenarios),
+      at: z.string(),
+      reference: z.string(),
+      member: z.string(),
+      owner: z.string().nullable(),
+      escalated: z.boolean(),
+      claim: z.string(),
+      payment: z.string(),
+      remit: z.string(),
+      reasons: z.array(z.string()),
+      amount: z.int().nullable(),
+      bank: z.array(z.string()),
+      returned: z.boolean(),
+      docs: z.array(z.object({ id: z.uuid(), kind: z.string(), state: z.string() })),
+    }),
+  ),
+});
+export type Overview = z.infer<typeof Overview>;
+export type CaseRow = Overview['rows'][number];
+export function exception(c: CaseRow) {
+  if (c.returned) return 'Bank return';
+  if (c.docs.some((d) => d.state === 'Failed')) return 'Delivery failed';
+  if (c.remit === 'REJECTED') return 'Gateway rejected';
+  if (c.escalated) return 'Escalated';
+  if (c.payment === 'AWAITING_FUNDS') return 'Funding wait';
+  if (c.payment === 'INITIATED' && c.bank.length) return 'Bank mismatch';
+  return c.reasons.join(', ') || (['HELD', 'REJECTED'].includes(c.claim) ? c.claim : '');
+}
+const expected: Record<(typeof scenarios)[number], number | string> = {
+  professional: 12500,
+  facility: 40000,
+  'multi-line': 15000,
+  'multi-unit': 25000,
+  modifier: 15000,
+  unlisted: 'CODE_NOT_ON_SCHEDULE',
+  'possible-duplicate': 'POTENTIAL_DUPLICATE',
+  'unknown-provider': 'PROVIDER_NOT_ON_LIST',
+  ineligible: 'NOT_ELIGIBLE_ON_DOS',
+  'below-rate': 'BILLED_LESS_THAN_ALLOWED',
+  'zero-pay': 'ZERO_PAY_REVIEW',
+  'bad-isa': 'INVALID_ISA',
+  'reused-control': 'REUSED_CONTROL',
+  'exact-duplicate': 'EXACT_DUPLICATE',
+};
+export function assess(run: LocalRuns[number]) {
+  return scenarios.map((scenario) => {
+    const c = run.claims.find((c) => c.scenario === scenario);
+    const target = expected[scenario];
+    const rejected = ['bad-isa', 'reused-control', 'exact-duplicate'].includes(scenario);
+    const valid =
+      typeof target === 'number'
+        ? c?.claim === 'REVIEW' && c.review?.eligible && c.review.total === target
+        : c?.claim === (rejected ? 'REJECTED' : 'HELD') && c.reasons.includes(target);
+    const kinds = ['bad-isa', 'reused-control'].includes(scenario) ? ['TA1'] : ['999', '277CA'];
+    const status = run.problem
+      ? 'Failed'
+      : !run.ready
+        ? 'Pending'
+        : !c || !valid || c.documents.some((d) => d.failed)
+          ? 'Failed'
+          : kinds.every((kind) => c.documents.some((d) => d.kind === kind && d.sent && d.sha256))
+            ? 'Passed'
+            : 'Pending';
+    return { scenario, target, status, c };
+  });
+}

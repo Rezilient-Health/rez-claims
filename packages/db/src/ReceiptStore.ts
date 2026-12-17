@@ -65,7 +65,7 @@ export function createReceiptStore(url: string) {
         where: { receipt_id: original },
         select: {
           batch_id: true,
-          batch: { select: { s3_demo: true } },
+          batch: { select: { s3_demo: true, replay_of: true } },
           scenario: true,
           canonical: true,
           claim_state: true,
@@ -76,7 +76,15 @@ export function createReceiptStore(url: string) {
       const scenario = scenarios.find((s) => s === row.scenario);
       if (!scenario) throw Error('UNKNOWN_FIXTURE');
       // Only regenerate known synthetic inputs. Never fetch an archive path or an S3 key.
-      const json = fixture(row.batch_id, scenario).toString();
+      const correction = row.batch.replay_of
+        ? (
+            await db.local_claims.findUniqueOrThrow({
+              where: { id: row.batch.replay_of },
+              select: { scenario: true },
+            })
+          ).scenario
+        : undefined;
+      const json = fixture(row.batch_id, scenario, correction).toString();
       const text: string = row.batch.s3_demo ? JSON.parse(json).envelope : json;
       if (
         BigInt(Buffer.byteLength(text)) !== receipt.size ||

@@ -1,0 +1,120 @@
+import { createReceiptStore } from '@rez-claims/db';
+import { sandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { assess, defaults, paymentRegister, Settings } from '@rez-claims/contracts';
+import { createApiServer } from '@rez-claims/api';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+await sandbox((lab) =>
+  stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
+    const get = async () => (await store.list(undefined, batch))[0];
+    const run = await get();
+    assert.ok(assess(run).every((x) => x.status === 'Passed'));
+    assert.equal((await store.overview()).rows.length, 14);
+    const config = { action: 'configure', version: 0, settings: defaults };
+    const server = createApiServer(undefined, undefined, store, 'reviewer');
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      for (const [route, payload] of [
+        ['operations', config],
+        ['local-runs', { id: randomUUID(), action: 'start', trigger: 'SETTLEMENT' }],
+      ]) {
+        const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + route, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-synthetic-run': '1',
+            'x-role': 'admin',
+          },
+          body: JSON.stringify(payload),
+        });
+        assert.equal(res.status, 403);
+      }
+    } finally {
+      server.close();
+    }
+    assert.equal(Settings.safeParse({ ...defaults, inbound: 'production/' }).success, false);
+    await store.operate(config);
+    await assert.rejects(store.operate(config));
+    const cases = run.claims.filter((c) => ['professional', 'facility'].includes(c.scenario));
+    for (const c of cases) await store.command({ action: 'approve', id: c.id, version: c.version });
+    const input = {
+      action: 'group',
+      batch,
+      total: 52500,
+      items: cases.map((c) => ({ id: c.id, version: c.version + 1 })),
+    };
+    const access = { action: 'access', batch, role: 'payment_approver', revoked: true };
+    await store.operate(access);
+    await assert.rejects(store.operate(input));
+    await store.operate({ ...access, revoked: false });
+    await assert.rejects(store.operate({ ...input, total: 1 }));
+    await lab.db.query('UPDATE local_batches SET opening_cents=0 WHERE id=$1', [batch]);
+    await assert.rejects(store.operate(input));
+    assert.equal(paymentRegister(await get()).reserved, 0);
+    await lab.db.query('UPDATE local_batches SET opening_cents=500000 WHERE id=$1', [batch]);
+    const results = await Promise.allSettled([store.operate(input), store.operate(input)]);
+    assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1);
+    assert.equal(paymentRegister(await get()).reserved, 52500);
+    const c = cases.find((x) => x.scenario === 'professional');
+    await store.command({ action: 'initiate', id: c.id, version: c.version + 2 });
+    await store.command({
+      action: 'settle',
+      id: c.id,
+      version: c.version + 3,
+      confirmedCents: 12500,
+      bankReference: randomUUID(),
+    });
+    const ret = {
+      action: 'return_payment',
+      id: c.id,
+      version: c.version + 4,
+      reference: randomUUID(),
+    };
+    await store.operate(ret);
+    await store.operate(ret);
+    await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
+    assert.equal(paymentRegister(await get()).paid, 0);
+    assert.equal((await store.overview()).rows.filter((c) => c.returned).length, 1);
+    const id = randomUUID(),
+      replayOf = run.claims.find((c) => c.claim === 'HELD').id;
+    await store.command({ action: 'start', id, replayOf, trigger: 'SETTLEMENT' });
+    for (let i = 0; i < 4 && (await store.pending()).length; i++) await worker.tick();
+    assert.equal((await store.overview()).runs.find((r) => r.id === id).replay, replayOf);
+    assert.ok((await get()).claims.some((c) => c.id === replayOf && c.claim === 'HELD'));
+    const receipts = createReceiptStore(lab.url);
+    try {
+      for (const scenario of ['bad-isa', 'reused-control']) {
+        const source = run.claims.find((c) => c.scenario === scenario);
+        const fresh = randomUUID();
+        await store.command({
+          action: 'start',
+          trigger: 'SETTLEMENT',
+          id: fresh,
+          replayOf: source.id,
+        });
+        for (let n = 0; n < 4 && (await store.pending()).length; n++) await worker.tick();
+        const result = (await store.list(undefined, fresh))[0].claims.find(
+          (c) => c.scenario === scenario,
+        );
+        assert.equal(result.claim, 'REVIEW');
+        assert.notEqual(source.receipt, result.receipt);
+        assert.ok((await receipts.detail(result.receipt)).claim);
+        assert.equal((await receipts.detail(source.receipt)).state, 'REJECTED');
+      }
+    } finally {
+      await receipts.close();
+    }
+    assert.ok(
+      (await store.worklist({ kind: 'BANK_RETURN', hours: '0', page: '0' })).items.some(
+        (x) => x.claim === c.id,
+      ),
+    );
+    assert.ok((await store.alerts({})).rows.some((x) => x.kind === 'Bank return'));
+    console.log(
+      '14 cases, access, settings, rollback, concurrent reservation, return and linked replay passed',
+    );
+  }),
+);

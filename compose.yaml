@@ -50,6 +50,7 @@ services:
     build: .
     environment:
       DATABASE_URL: *local-db
+      CLAIMS_LOCAL_ROLE: ${CLAIMS_LOCAL_ROLE:-sandbox}
       CLAIMS_ENV: local
       CLAIMS_DATA_MODE: synthetic
       CLAIMS_STORAGE: local

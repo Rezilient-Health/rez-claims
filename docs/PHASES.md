@@ -1,12 +1,14 @@
 # Phase plan
 
-**E2.4 received file viewer · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.5 operations workspace · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
 ## Local integration outside production gates
+
+- [x] **E2.5** — Add [Operations](OPERATIONS_WORKSPACE.md) with dashboard, cross-run search, file evidence, exception replay, payment groups and returns, run permissions, baseline tests and settings. Synthetic checks cover E1/E2, G1–G3 and H1–H2. The original human approvals remain open.
 
 [Local claims](LOCAL_RUNS.md) exercises A2 receipt and state persistence, B5 accepted-only jobs, synthetic whole-unit pricing, D5 manual review, E1/E2 local actions, F2 JSON publication and a G1–G3 simulated payout. H1.1 has local coverage for all 14 cases. Independent reference prices, licensed mappings and human approvals remain outstanding.
 

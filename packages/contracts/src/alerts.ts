@@ -27,6 +27,7 @@ export const Alerts = z.object({
           'Response failed',
           'Funding wait',
           'Bank mismatch',
+          'Bank return',
           'Response rejected',
           'Reconciliation overdue',
         ]),

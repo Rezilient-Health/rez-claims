@@ -1,6 +1,6 @@
 import { createPreview } from './preview.js';
 import { createReceiptStore, createLocalClaims } from '@rez-claims/db';
-import { parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
+import { Operator, parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
 import { createApiServer } from './createApiServer.js';
 
 try {
@@ -9,7 +9,12 @@ try {
   const preview = createPreview('.local/review');
   const intake = url ? createReceiptStore(url) : undefined;
   const local = url ? createLocalClaims(url) : undefined;
-  const server = createApiServer(preview, intake, local);
+  const server = createApiServer(
+    preview,
+    intake,
+    local,
+    Operator.parse(process.env.CLAIMS_LOCAL_ROLE ?? 'sandbox'),
+  );
   server.once('close', () => {
     void local?.close().catch(() => {
       process.exitCode = 1;

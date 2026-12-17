@@ -6,10 +6,12 @@ export function paymentRegister(batch: LocalRuns[number]) {
       const event = (name: string) => c.events.find((e) => e.action === name);
       const amt = event('APPROVE')?.amount ?? c.review?.total ?? 0;
       const settlement = event('SETTLE');
+      const returned = event('PAYMENT_RETURNED');
       const reserve = event('RESERVE');
       const initiated = event('INITIATE');
       const doc = c.documents.find((d) => d.kind === '835');
       const issues: string[] = [];
+      if (returned) issues.push('Returned');
       if (!amt || !event('APPROVE') || amt !== c.review?.total) issues.push('Approval');
       if (
         [reserve, initiated, settlement].some((e) => e && e.amount !== amt) ||
@@ -41,11 +43,12 @@ export function paymentRegister(batch: LocalRuns[number]) {
         scenario: c.scenario,
         trace: c.id,
         approvedCents: amt,
-        outstandingCents: settlement ? 0 : amt,
+        outstandingCents: settlement && !returned ? 0 : amt,
         reservedCents: settlement ? 0 : (reserve?.amount ?? 0),
-        paidCents: settlement?.amount ?? 0,
-        unmatchedCents: matched ? 0 : (settlement?.amount ?? 0),
-        payment: c.payment,
+        paidCents: returned ? 0 : (settlement?.amount ?? 0),
+        returnedCents: returned?.amount ?? 0,
+        unmatchedCents: matched || returned ? 0 : (settlement?.amount ?? 0),
+        payment: returned ? 'RETURNED' : c.payment,
         remittance: c.remit,
         reference: settlement?.bank_reference ?? '',
         settledAt: settlement?.at ?? '',

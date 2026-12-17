@@ -1,9 +1,11 @@
 import { scenarios, type Scenario } from '@rez-claims/contracts';
 // Explicit fixture format. The companion fields stand in for licensed loop mappings.
-export function fixture(batch: string, scenario: Scenario) {
+export function fixture(batch: string, scenario: Scenario, correction?: string) {
   const i = scenarios.indexOf(scenario);
   const duplicate = scenario === 'exact-duplicate' || scenario === 'possible-duplicate';
-  const control = String(scenario === 'reused-control' ? 1 : i + 1).padStart(9, '0');
+  const control = String(
+    scenario === 'reused-control' && correction !== scenario ? 1 : i + 1,
+  ).padStart(9, '0');
   const reference = 'SYN-' + batch + '-' + (scenario === 'exact-duplicate' ? 0 : i);
   const isa = [
     'ISA',
@@ -46,7 +48,7 @@ export function fixture(batch: string, scenario: Scenario) {
   }));
   const billedCents = lines.reduce((s, l) => s + l.billedCents, 0);
   const envelope = [
-    scenario === 'bad-isa' ? isa.slice(1) : isa,
+    scenario === 'bad-isa' && correction !== scenario ? isa.slice(1) : isa,
     'GS******9**FIXTURE',
     'ST*837*01*FIXTURE',
     'CLM*' + reference + '*' + billedCents,

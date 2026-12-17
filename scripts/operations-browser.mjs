@@ -1,0 +1,120 @@
+import { chromium } from 'playwright';
+import { createPreview } from '@rez-claims/api';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+const root = 'http://127.0.0.1:4311';
+const browser = await chromium.launch();
+const folder = await mkdtemp(join(tmpdir(), 'claims-presentation-'));
+try {
+  const demo = createPreview(folder);
+  const p = await browser.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.setDefaultTimeout(18000);
+  const snapshot = async () => (await p.request.get(root + '/api/preview')).json();
+  const before = process.env.CI ? await snapshot() : null;
+  let intercepted = 0;
+  await p.route('**/api/preview', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const command = request.postDataJSON();
+      assert.equal(command.id, 'WM-10481');
+      assert.equal(command.revision, intercepted++);
+      assert.ok(demo.update(command));
+    }
+    await route.fulfill({ json: demo.list() });
+  });
+  const button = (name) => p.getByRole('button', { name, exact: true });
+  const tab = (name) =>
+    p
+      .getByRole('navigation', { name: 'Operations' })
+      .getByRole('link', { name, exact: true })
+      .click();
+  const check = async () =>
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p.url());
+  await p.goto(root + '/demo/flow?claim=WM-10481');
+  for (const action of [
+    'Archive file',
+    'Accept & return 999',
+    'Accept & return 277CA',
+    'Verify member & provider',
+    'Price claim',
+    'Escalate review',
+    'Resolve hold',
+    'Approve claim',
+    'Prepare payment run',
+    'Simulate shortfall',
+    'Replenish account',
+    'Confirm funding',
+    'Approve & reserve funds',
+    'Pay WakeMed via Demo Bank',
+    'Send simulated 835',
+    'Match 999 response',
+    'Simulate bank settlement',
+    'Reconcile payment',
+  ])
+    await button(action).click();
+  await p.getByRole('link', { name: 'View payments' }).waitFor();
+  assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
+  console.log(
+    'Full presentation with hold, resolution, shortfall, simulated bank, 835, 999 and reconciliation passed',
+  );
+  await p.goto(root + '/operations');
+  await tab('Tests');
+  await button('Run 14 scenarios').click();
+  await p.waitForURL(/run=[0-9a-f-]{36}/);
+  const run = new URL(p.url()).searchParams.get('run');
+  await p.getByText('14 of 14 passed', { exact: true }).waitFor({ timeout: 65000 });
+  await p.getByRole('link', { name: 'professional', exact: true }).click();
+  await button('View 837').click();
+  await p.getByText('Service lines', { exact: true }).waitFor();
+  await button('Close').click();
+  await p.getByRole('link', { name: 'Open claim', exact: true }).click();
+  const claimId = new URL(p.url()).searchParams.get('claim');
+  await button('Approve as priced').click();
+  await button('Reserve funds').waitFor();
+  await p.goto(root + '/operations?tab=Payments&run=' + run);
+  p.once('dialog', (d) => d.accept());
+  await button('Approve and reserve batch').click();
+  await p
+    .getByText(/Batch .*RESERVED/)
+    .first()
+    .waitFor();
+  await tab('Files');
+  await p.getByLabel('Search across runs').fill(claimId);
+  await p
+    .getByRole('button', { name: /professional ·/ })
+    .first()
+    .click();
+  await p.getByText('Archive and outbound files', { exact: true }).waitFor();
+  await p.locator('summary').filter({ hasText: '277CA' }).first().click();
+  await p.locator('.op-detail pre:visible').first().waitFor();
+  for (const width of [1280, 390]) {
+    await p.setViewportSize({ width, height: 850 });
+    for (const name of [
+      'Overview',
+      'Claims',
+      'Files',
+      'Exceptions',
+      'Payments',
+      'Access',
+      'Tests',
+      'Settings',
+    ]) {
+      await tab(name);
+      await p.locator('.ops .panel').first().waitFor();
+      await check();
+    }
+  }
+  assert.deepEqual(errors, []);
+  assert.equal(intercepted, 18);
+  if (before) assert.deepEqual(await snapshot(), before);
+  console.log(
+    'Console, receipt, claim link, batch, files and all Operations tabs passed on desktop and mobile.',
+  );
+} finally {
+  await browser.close();
+  await rm(folder, { recursive: true, force: true });
+}

@@ -1,3 +1,4 @@
+import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -78,6 +79,7 @@ function Workspace() {
               <Icon name="history" />
               Activity
             </NavLink>
+            <NavLink to="/operations">Operations</NavLink>
             <NavLink to="/demo">
               <Icon name="file" />
               Demo
@@ -92,6 +94,7 @@ function Workspace() {
       </header>
       <Routes>
         <Route path="/" element={<ReviewHome />} />
+        <Route path="/operations" element={<Operations />} />
         <Route path="/runs" element={<LocalRunPage />} />
         <Route path="/activity" element={<ReviewHome />} />
         <Route path="/demo" element={<DemoLayout />}>
