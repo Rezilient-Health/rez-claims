@@ -33,6 +33,8 @@ import {
 import {
   previewLineProposal,
   reservationEvidence,
+  syntheticPreparer as preparer,
+  syntheticApprover as approver,
   coverageLookup,
   registeredReport,
   checkEmployerChange,
@@ -90,8 +92,6 @@ async function history(tx: Tx, batch: string, exclude?: string) {
 async function lock(tx: Tx, batch: string) {
   await tx.$queryRaw`SELECT id FROM local_batches WHERE id=${batch}::uuid FOR UPDATE`;
 }
-const preparer = '00000000-0000-4000-8000-000000000001';
-const approver = '00000000-0000-4000-8000-000000000002';
 // Fixed synthetic actors. This adapter never verifies production credentials.
 function simulation(tx: Tx, id: string) {
   return {
@@ -449,7 +449,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         'Bearer synthetic',
         {
           ...group,
-          preparedBy: preparer,
+          preparedBy: c.events.find((e) => e.action === 'APPROVE')!.actor_id!,
           totalCents: amount,
           claims: [{ ...group, id, held: false, dueCents: amount }],
         },
@@ -882,7 +882,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           if (!run) return null;
           const rows = await tx.local_claims.findMany({
             where: { batch_id: batch, claim_state: 'APPROVED' },
-            include: { events: { select: { action: true, amount: true } } },
+            include: {
+              events: { select: { action: true, amount: true, actor_id: true, consumed_at: true } },
+            },
             orderBy: { id: 'asc' },
           });
           const history = await tx.local_employer_history.findMany({
@@ -899,6 +901,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             batch,
             rows.map((row) => {
               const claim = parseCanonicalClaim(row.canonical);
+              if (
+                !reservationEvidence(
+                  row.payment_state,
+                  LocalReview.parse(row.review).total,
+                  row.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+                ).valid
+              )
+                throw Error('INVALID_RESULT');
               return {
                 personId: row.person_id,
                 dates: claim.lines.map((line) => line.serviceDate),
@@ -1010,7 +1020,18 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             const previous = c.events.find((e) => e.action === 'PAYMENT_RETURNED');
             if (previous?.evidence_ref === input.reference) return;
             const amount = c.events.find((e) => e.action === 'SETTLE')?.amount;
-            if (previous || !amount || input.version !== c.version) throw Error('INVALID_RETURN');
+            if (
+              previous ||
+              !amount ||
+              input.version !== c.version ||
+              amount !== LocalReview.parse(c.review).total ||
+              !reservationEvidence(
+                c.payment_state,
+                amount,
+                c.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+              ).valid
+            )
+              throw Error('INVALID_RETURN');
             await tx.local_claims.update({
               where: { id: c.id, version: c.version },
               data: { version: { increment: 1 } },

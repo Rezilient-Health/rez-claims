@@ -1,4 +1,11 @@
-type Posting = { action: string; amount: number | null; consumedAt: string | Date | null };
+export const syntheticPreparer = '00000000-0000-4000-8000-000000000001';
+export const syntheticApprover = '00000000-0000-4000-8000-000000000002';
+type Posting = {
+  actor_id: string | null;
+  action: string;
+  amount: number | null;
+  consumedAt: string | Date | null;
+};
 
 // Each approval is the durable result. Only a successful reservation consumes it.
 export function reservationEvidence(
@@ -14,6 +21,7 @@ export function reservationEvidence(
   if (
     !approval ||
     approvals.length !== 1 ||
+    approval.actor_id !== syntheticPreparer ||
     !total ||
     total < 0 ||
     (approval.amount !== null && approval.amount !== total)
@@ -27,7 +35,12 @@ export function reservationEvidence(
       label: payment === 'NONE' ? 'Ready for reservation' : 'Waiting for funds',
     };
   }
-  if (!approval.consumedAt || reservations.length !== 1 || reserved?.amount !== total)
+  if (
+    !approval.consumedAt ||
+    reservations.length !== 1 ||
+    reserved?.actor_id !== syntheticApprover ||
+    reserved?.amount !== total
+  )
     return { valid: false, label: 'Reservation needs review' };
   return { valid: true, label: 'Reservation matched' };
 }

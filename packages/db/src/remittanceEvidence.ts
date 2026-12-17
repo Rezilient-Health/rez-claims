@@ -11,7 +11,12 @@ type Claim = {
   canonical: unknown;
   review: unknown;
   batch: { trigger_at: string };
-  events: { action: string; amount: number | null; consumed_at: Date | null }[];
+  events: {
+    actor_id: string | null;
+    action: string;
+    amount: number | null;
+    consumed_at: Date | null;
+  }[];
 };
 
 export function verifyRemittance(

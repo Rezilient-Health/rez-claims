@@ -96,3 +96,9 @@ The mixed employer fixture assigns SYN-A two payees sharing SYN-FA. SYN-B uses S
 Production approval batches, authoritative payee mappings, funding sources, trace linkage and separation of preparer and approver require finance review under section 12 of the build handoff.
 
 Enter a hypothetical dollar balance for each employer account. Two payees on the same account compete for the same dollars. Surplus on another account cannot cover a shortfall. One cent short keeps the entire proposal waiting. The inputs stay in the current view until cleared or the run changes. They never replenish the simulated bank.
+
+### Payment evidence
+
+The local simulation assigns separate fixture identities to the reviewer preparing an approval and the finance operator reserving funds. Reservations check the saved approval actor. Payout, return, registered financial reports and 835 verification also check the saved reservation actor when a reservation exists. Missing or unexpected actor evidence requires review. Existing records are never rewritten to fill in identities.
+
+Sandbox role switching can simulate both steps in one browser. This verifies event consistency only. Production separation of duties still requires distinct authenticated employees and approved permissions.

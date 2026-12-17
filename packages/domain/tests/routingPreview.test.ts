@@ -1,3 +1,4 @@
+import { syntheticPreparer } from '@rez-claims/domain/reservation-evidence';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -116,7 +117,7 @@ const approvals = rows.slice(0, 4).map((r, i) => ({
   claim: 'APPROVED',
   payment: i ? 'NONE' : 'AWAITING_FUNDS',
   review: { ...r.review, total: 100 + i },
-  events: [{ action: 'APPROVE', amount: 100 + i, consumedAt: null }],
+  events: [{ action: 'APPROVE', actor_id: syntheticPreparer, amount: 100 + i, consumedAt: null }],
 }));
 test('funding preview separates employers sharing a payee and payees sharing an account', () => {
   const before = structuredClone(approvals);

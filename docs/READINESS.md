@@ -23,7 +23,7 @@ This is a code and evidence review through e1c76df. Each row names the local evi
 | F1 | balance.ts and synthetic document lifecycle | Guide-backed 835 with independently verified controls, denial and zero-pay cases |
 | F2 | delivery.postgres.test and api-exchange-drill | Confirm release trigger, destination and partner acknowledgments |
 | F3 | [Scenario inventory](LOCAL_EVIDENCE.md) and sample staging | [Synthetic review packet](REMITTANCE_REVIEW.md) covers both cases. Real 835 needs approved samples and pricing |
-| G1 | funding.ts and operations-drill test reservation rollback | Finance approves grouping, trace and release policy |
+| G1 | [Funding simulation](EMPLOYER_SCENARIOS.md#funding-simulation) compares payees and account balances. operations-drill and remittance-packet test recorded actors and rollback | Finance approves grouping, trace and release policy |
 | G2 | LocalClaims events and contention.mjs | Independent posting expectations and authorized reversal policy |
 | G3 | SettlementReview and simulated return in exchange drill | Bank contract, reference format and finance reconciliation review |
 | H1 | [Scenario matrix](EMPLOYER_SCENARIOS.md), reporting tests and independent Demo | Verify partner scenarios separately from the 14 generated baseline cases |

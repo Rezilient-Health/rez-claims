@@ -73,6 +73,16 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         const file = join(root, 'rehearsal', 'outbound', intent.id + '.json');
         const [pending] = (await store.unsent()).filter((d) => d.id === intent.id);
         assert.ok(pending);
+        const history = (await get()).events;
+        const actor = (action) => history.find((e) => e.action === action).actor_id;
+        const changeActor = (id) =>
+          db.query("UPDATE local_events SET actor_id=$1 WHERE claim_id=$2 AND action='RESERVE'", [
+            id,
+            initial.id,
+          ]);
+        await changeActor(actor('APPROVE'));
+        await assert.rejects(store.verifyOutbound(pending), /INVALID_REMITTANCE/);
+        await changeActor(actor('RESERVE'));
         for (const changed of [
           { amount: paid + 1 },
           { trace: randomUUID() },

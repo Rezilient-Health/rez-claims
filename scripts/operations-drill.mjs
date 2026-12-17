@@ -233,6 +233,27 @@ await sandbox((lab) =>
       ).length;
     assert.equal(await consumed(), 0);
     const corrupt = cases[1].id;
+    const swap = async (claim, action, actor) =>
+      lab.db.query('UPDATE local_events SET actor_id=$1 WHERE claim_id=$2 AND action=$3', [
+        actor,
+        claim,
+        action,
+      ]);
+    const reviewerId = (await get()).claims
+      .find((x) => x.id === corrupt)
+      .events.find((e) => e.action === 'APPROVE').actor_id;
+    const financeId = (
+      await lab.db.query(
+        "SELECT actor_id FROM local_roles WHERE batch_id=$1 AND role='payment_approver'",
+        [batch],
+      )
+    ).rows[0].actor_id;
+    assert.notEqual(reviewerId, financeId);
+    await swap(corrupt, 'APPROVE', financeId);
+    await assert.rejects(store.operate(input), /INVALID_RESULT/);
+    assert.equal(await consumed(), 0);
+    assert.equal(paymentRegister(await get()).reserved, 0);
+    await swap(corrupt, 'APPROVE', reviewerId);
     await lab.db.query(
       "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='APPROVE'",
       [corrupt],
@@ -259,6 +280,10 @@ await sandbox((lab) =>
     assert.equal(await consumed(), 2);
     const c = cases.find((x) => x.scenario === 'professional');
     const initiate = { action: 'initiate', id: c.id, version: c.version + 2 };
+    await swap(c.id, 'RESERVE', reviewerId);
+    await assert.rejects(store.command(initiate), /INVALID_RESULT/);
+    await assert.rejects(store.registeredReport(batch), /INVALID_RESULT/);
+    await swap(c.id, 'RESERVE', financeId);
     await lab.db.query(
       "UPDATE local_events SET amount=amount+1 WHERE claim_id=$1 AND action='RESERVE'",
       [c.id],
@@ -302,6 +327,10 @@ await sandbox((lab) =>
       version: c.version + 4,
       reference: randomUUID(),
     };
+    await swap(c.id, 'RESERVE', reviewerId);
+    await assert.rejects(store.operate(ret), /INVALID_RETURN/);
+    assert.equal(paymentRegister(await get()).paid, 12500);
+    await swap(c.id, 'RESERVE', financeId);
     await store.operate(ret);
     await store.operate(ret);
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));

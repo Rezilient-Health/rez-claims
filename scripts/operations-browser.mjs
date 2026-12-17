@@ -232,7 +232,16 @@ try {
   await button('Generate sample statement').click();
   await p.getByText('Matched', { exact: true }).waitFor();
   p.once('dialog', (d) => d.accept());
-  await button('Record settlement').click();
+  const [settlement] = await Promise.all([
+    p.waitForResponse(
+      (r) =>
+        r.url() === root + '/api/local-runs' &&
+        r.request().method() === 'POST' &&
+        r.request().postDataJSON().action === 'settle',
+    ),
+    button('Record settlement').click(),
+  ]);
+  assert.ok(settlement.ok(), 'Settlement request failed with HTTP ' + settlement.status());
   await p.getByText('Already posted', { exact: true }).waitFor();
   await tab('Exceptions');
   await p.getByRole('button', { name: /^Reviewer ·/ }).click();

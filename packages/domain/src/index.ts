@@ -19,5 +19,9 @@ export { syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
 export { checkEmployerChange } from './employerHistory.js';
 export { sampleReport, projectReport } from './reportLab.js';
 export { registeredReport, coverageLookup } from './registeredReport.js';
-export { reservationEvidence } from './reservationEvidence.js';
+export {
+  reservationEvidence,
+  syntheticPreparer,
+  syntheticApprover,
+} from './reservationEvidence.js';
 export { previewLineProposal } from './lineProposal.js';

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.6 simulate independent balances and shortfalls by funding source · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.7 verify separation of preparer and payment approver for simulated reservations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.5 review funding boundaries for mixed employer batches |
-| Current item | G1.6 simulate independent balances and shortfalls by funding source |
+| Previous item | G1.6 simulate independent balances and shortfalls by funding source |
+| Current item | G1.7 verify separation of preparer and payment approver for simulated reservations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/funding-shortfalls / 5865927 |
-| Scope / paths | Read-only account balance inputs in FundingReview, domain checks and mobile browser drill. No ledger changes. |
-| Next concrete step | Check recorded preparer and approver evidence before simulation advances |
-| Next item in phase | G1.7 verify separation of preparer and payment approver for simulated reservations |
-| Next queued package | G1.7 verify separation of preparer and payment approver for simulated reservations |
+| Branch / base | feat/reservation-actors / 19c4c3e |
+| Scope / paths | Synthetic actor evidence at UI, domain and database payment boundaries. No change to live access. |
+| Next concrete step | Verify that one local reservation trace covers exactly the approved claims and amount |
+| Next item in phase | G1.8 verify mixed-claim reservations against their shared batch trace |
+| Next queued package | G1.8 verify mixed-claim reservations against their shared batch trace |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.6 evidence below. |
+| Verification | See dated G1.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -495,3 +495,7 @@ Codex implemented a read-only funding comparison in Operations → Payments unde
 ### December 17, 2026 — G1.6 simulate independent balances and shortfalls by funding source — awaiting_review
 
 Codex implemented account-level funding simulation under §12 with dollar inputs, cents validation and no cross-employer transfers. npm run check passed 108 tests. node scripts/registered-report-browser.mjs verified the one-cent gap, surplus isolation, invalid precision, exact coverage, exception handling, clearing and no database writes to claims. These values are hypothetical only.
+
+### December 17, 2026 — G1.7 verify separation of preparer and payment approver for simulated reservations — awaiting_review
+
+Codex implemented §12 checks on synthetic reviewer and finance IDs in approval, reservation, payment, report, return and 835 paths. npm run check passed 109 tests. operations-drill and test:remittance rejected altered actors with rollback and verified both triggers for 837P and 837I. registered-report-browser passed. operations-browser timed out waiting for Already posted once, then passed Demo and Operations with an added HTTP settlement assertion. No live identity verification. Older runs without actor evidence require review.
