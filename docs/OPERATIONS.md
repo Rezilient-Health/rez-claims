@@ -18,7 +18,7 @@ The event `local_archive_preflight_failed` means the worker stopped before polli
 
 ### Retained local outbound files
 
-The local folder rehearsal retains published files. Startup compares each journaled document's payload digest with the recorded hash and the retained bytes. A pending document may have no file yet or an identical file from an interrupted delivery. A sent document must have a matching file. The event `local_publication_preflight_failed` means processing stopped. Preserve the database and folders, compare their backup timestamps and restore a consistent snapshot. Do not reset the sent flag or generate a replacement payment. Run `node scripts/delivery-backlog.mjs` to reproduce the check with disposable fixtures.
+The local folder rehearsal retains published files. Startup compares each journaled document's payload digest with the recorded hash and the retained bytes. A pending document may have no file yet or an identical file from an interrupted delivery. A sent document must have a matching file and exactly one worker publication event. A pending document must have no success event. A prior success on a pending document blocks the retry before transport and again when committing the confirmation. Preserve conflicting audit history for investigation. The event `local_publication_preflight_failed` means processing stopped. Preserve the database and folders, compare their backup timestamps and restore a consistent snapshot. Do not reset the sent flag or generate a replacement payment. Run `node scripts/delivery-backlog.mjs` to reproduce the check with disposable fixtures.
 
 This check only reads known document keys. It does not enumerate unrelated files or assume remote HTTP, SFTP or S3 destinations retain files after pickup.
 

@@ -160,6 +160,16 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       sha256: string | null;
     },
   ) {
+    // A publication and its audit event commit together. Conflicting evidence
+    // must never cause a second transport call or a second success record.
+    if (
+      !exchangeId &&
+      (await tx.audit_events.findFirst({
+        where: { entity: 'local_document', entity_id: doc.id, action: 'LOCAL_PUBLICATION' },
+        select: { id: true },
+      }))
+    )
+      throw Error('PUBLICATION_AUDIT_MISMATCH');
     if (doc.kind !== '835') return;
     const claim = await tx.local_claims.findFirstOrThrow({
       where: {

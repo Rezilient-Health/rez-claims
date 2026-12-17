@@ -146,7 +146,34 @@ await sandbox((lab) =>
     await blocked();
     await lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [last.sha256, last.id]);
     assert.deepEqual(await stamps(), before);
+    // Inject inconsistent history in this disposable journal only.
+    const audit = "entity='local_document' AND action='LOCAL_PUBLICATION'";
+    const copy = await lab.db.query(
+      `INSERT INTO audit_events(actor,entity,entity_id,action)
+        SELECT actor,entity,entity_id,action FROM audit_events WHERE ${audit} AND entity_id=$1 RETURNING id`,
+      [last.id],
+    );
+    assert.equal(copy.rowCount, 1);
+    await blocked();
+    await lab.db.query('DELETE FROM audit_events WHERE id=$1', [copy.rows[0].id]);
+    await lab.db.query(
+      `UPDATE audit_events SET actor='unexpected' WHERE ${audit} AND entity_id=$1`,
+      [last.id],
+    );
+    await blocked();
+    await lab.db.query(`UPDATE audit_events SET actor='worker' WHERE ${audit} AND entity_id=$1`, [
+      last.id,
+    ]);
+    await lab.db.query(`DELETE FROM audit_events WHERE ${audit} AND entity_id=$1`, [rows[0].id]);
+    await blocked();
     await lab.db.query('UPDATE local_documents SET sent_at=NULL,sha256=NULL');
+    await blocked();
+    const pending = (await store.unsent()).find((d) => d.id === last.id);
+    await assert.rejects(store.verifyOutbound(pending), /PUBLICATION_AUDIT_MISMATCH/);
+    await assert.rejects(store.sent(last.id, last.sha256), /PUBLICATION_AUDIT_MISMATCH/);
+    assert.equal((await store.unsent()).length, rows.length);
+    // Model a snapshot taken before the atomic journal and audit commit.
+    await lab.db.query(`DELETE FROM audit_events WHERE ${audit}`);
     await rename(path, held);
     await rename(other, path);
     await blocked();
@@ -167,6 +194,10 @@ await sandbox((lab) =>
       rows,
     );
     assert.deepEqual(await stamps(), before);
+    const replayed = await lab.db.query(
+      `SELECT count(*)::int n,count(DISTINCT entity_id)::int unique_ids FROM audit_events WHERE ${audit}`,
+    );
+    assert.deepEqual(replayed.rows, [{ n: rows.length, unique_ids: rows.length }]);
     console.log(
       'Recovered ' +
         rows.length +

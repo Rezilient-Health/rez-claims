@@ -96,16 +96,28 @@ export function createReceiptStore(url: string) {
           sha256: string | null;
           sent_at: Date | null;
           payload: Prisma.JsonValue;
-        }[] = await db.local_documents.findMany({
-          where: { claim: { batch: { s3_demo: false } }, ...(after ? { id: { gt: after } } : {}) },
-          orderBy: { id: 'asc' },
-          take: 100,
-          select: { id: true, sha256: true, sent_at: true, payload: true },
-        });
+          publications: number;
+          worker: boolean | null;
+        }[] = await db.$queryRaw`
+          SELECT d.id,d.sha256,d.sent_at,d.payload,a.publications,a.worker
+          FROM local_documents d
+          JOIN local_claims c ON c.id=d.claim_id
+          JOIN local_batches b ON b.id=c.batch_id
+          CROSS JOIN LATERAL (
+            SELECT count(*)::int publications,bool_and(actor='worker') worker
+            FROM audit_events WHERE entity='local_document' AND entity_id=d.id AND action='LOCAL_PUBLICATION'
+          ) a
+          WHERE NOT b.s3_demo AND (${after ?? null}::uuid IS NULL OR d.id>${after ?? null}::uuid)
+          ORDER BY d.id LIMIT 100`;
         for (const row of rows) {
           const digest = createHash('sha256').update(JSON.stringify(row.payload)).digest('hex');
           const sent = row.sent_at !== null;
-          if (row.sha256 !== (sent ? digest : null)) throw Error('LOCAL_PUBLICATION_MISMATCH');
+          if (
+            row.publications !== (sent ? 1 : 0) ||
+            (sent && !row.worker) ||
+            row.sha256 !== (sent ? digest : null)
+          )
+            throw Error('LOCAL_PUBLICATION_MISMATCH');
           yield { id: row.id, digest, sent };
           after = row.id;
         }

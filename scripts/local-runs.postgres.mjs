@@ -381,6 +381,11 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       [c.id],
     );
     const otherDoc = done.documents.find((d) => d.kind === '999');
+    // Simulate loss of the entire atomic confirmation in this disposable fixture.
+    await db.query(
+      "DELETE FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action='LOCAL_PUBLICATION'",
+      [otherDoc.id],
+    );
     const conflict = join(out, otherDoc.id + '.json');
     await rename(conflict, join(root, 'original'));
     await writeFile(conflict, 'conflict');
