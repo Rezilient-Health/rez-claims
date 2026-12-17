@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.21 verify sandbox volume and recipient failure handling before confirmation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.6 show the impact of late services and reversals on synthetic benefit splits · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.20 verify payment authorization recovery on mobile after a lost response |
-| Current item | H2.21 verify sandbox volume and recipient failure handling before confirmation |
+| Previous item | H2.21 verify sandbox volume and recipient failure handling before confirmation |
+| Current item | D2.6 show the impact of late services and reversals on synthetic benefit splits |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/payment-sandbox-failures / 349e8e0 |
-| Scope / paths | RP-1750. Payment rehearsal volume guard and simulated recipient validation. |
-| Next concrete step | Verify the optional Stripe sandbox with an authorized test account when available |
-| Next item in phase | G1.13 verify an authorized Stripe Connect sandbox account and transfer reference |
-| Next queued package | G1.13 verify an authorized Stripe Connect sandbox account and transfer reference |
+| Branch / base | feat/benefit-event-impact / 607950c |
+| Scope / paths | PL-01 and PL-02. Domain benefit lab, mobile Operations and synthetic tests. G1.13 still requires a configured Stripe test account. |
+| Next concrete step | Compare same-day ordering under both fictional plans |
+| Next item in phase | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
+| Next queued package | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.21 evidence below. |
+| Verification | See dated D2.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -727,3 +727,7 @@ RP-1750. Codex exercised local cancel, confirm and reset, a Finance-only simulat
 ### December 17, 2026 — H2.21 verify sandbox volume and recipient failure handling before confirmation — awaiting_review
 
 RP-1750. Codex added storage identity and access checks for the local Stripe rehearsal and verified replacement during confirmation sends nothing. Adapter checks rejected inactive transfers, wrong account, missing or mismatched email, live balance and shortfall. All 130 workspace tests and mobile payment browser tests passed. The independent Demo passed 18 actions and both files at 320, 390 and 430 CSS pixels. The optional provider exercise requires an authorized test connected account, test credentials and a funded sandbox. No real transfer, partner call or role change. Jira draft pending review.
+
+### December 17, 2026 — D2.6 show the impact of late services and reversals on synthetic benefit splits — awaiting_review
+
+PL-01 and PL-02. Codex added before and after allocations in Operations → Benefits for newly entered, reversed and recalculated services, including a replay explanation. No change to access, pricing, billing or claim records. All 131 workspace tests passed. The first concurrent browser checks timed out loading Operations and staging claims. Separate reruns passed mobile touch actions at 320, 390 and 430 pixels and the full isolated Operations and Demo workflow. Approved plan examples, accumulator responsibility and G1.13 provider access remain open.

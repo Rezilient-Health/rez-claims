@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LabEvent, LabPlan, LabOpening } from '@rez-claims/contracts';
-import { simulateBenefits } from '@rez-claims/domain/benefit-lab';
+import { benefitImpact, simulateBenefits } from '@rez-claims/domain/benefit-lab';
 
 const plan: LabPlan = { individual: 10000, family: 15000, memberBps: 2000, hsa: false };
 const opening: LabOpening[] = [
@@ -93,4 +93,36 @@ test('invalid, conflicting or missing evidence never returns a partial split', (
   assert.ok(
     simulateBenefits(plan, [{ year: 2026, Subscriber: 10000, Dependent: 9999 }], [first]).hold,
   );
+});
+
+test('PL-02 late service redistributes responsibility without moving next-year balances', () => {
+  const late = { ...first, id: 'SYN-LATE', date: '2026-02-01', allowed: 5000 };
+  const next = { ...first, id: 'SYN-NEXT', date: '2027-01-01' };
+  const events = [first, second, next, late];
+  const delta = benefitImpact(plan, opening, events)!;
+  assert.deepEqual(
+    delta.changes.map((c) => [c.id, c.from?.responsibility, c.to?.responsibility]),
+    [
+      ['SYN-LATE', undefined, 4200],
+      ['SYN-A', 5200, 2000],
+    ],
+  );
+  assert.deepEqual([delta.memberDelta, delta.planDelta], [1000, 4000]);
+  const undo = benefitImpact(plan, opening, [
+    ...events,
+    { kind: 'reverse', id: 'SYN-UNDO', target: late.id },
+  ])!;
+  assert.deepEqual([undo.memberDelta, undo.planDelta], [-1000, -4000]);
+  assert.deepEqual(
+    undo.changes.map((c) => [c.id, c.from?.responsibility, c.to?.responsibility]),
+    [
+      ['SYN-LATE', 4200, undefined],
+      ['SYN-A', 2000, 5200],
+    ],
+  );
+  const replay = benefitImpact(plan, opening, [...events, late])!;
+  assert.equal(replay.replay, true);
+  assert.deepEqual(replay.changes, []);
+  assert.equal(benefitImpact(plan, [], events), undefined);
+  assert.equal(benefitImpact(plan, opening, [first, { ...first, allowed: 50 }]), undefined);
 });

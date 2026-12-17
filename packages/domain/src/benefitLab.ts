@@ -73,3 +73,31 @@ export function simulateBenefits(plan: LabPlan | null, opening: LabOpening[], ev
   }
   return { rows, replays, reversed: [...reversed], balances: [...balances.values()] };
 }
+
+// Recompute both sides with identical plan inputs. Compare by service ID because
+// late events can change the ordering and reversals remove a service entirely.
+export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], events: LabEvent[]) {
+  const event = events.at(-1);
+  if (!event) return;
+  const before = simulateBenefits(plan, opening, events.slice(0, -1));
+  const after = simulateBenefits(plan, opening, events);
+  if (!before.rows || !after.rows) return;
+  const prior = new Map(before.rows.map((row) => [row.id, row]));
+  const current = new Map(after.rows.map((row) => [row.id, row]));
+  const changes = [];
+  let memberDelta = 0,
+    planDelta = 0;
+  const affected = event.kind === 'reverse' ? event.target : event.id;
+  if (after.replays > before.replays)
+    return { event, changes: [], memberDelta, planDelta, replay: true };
+  for (const id of new Set([affected, ...prior.keys(), ...current.keys()])) {
+    const from = prior.get(id);
+    const to = current.get(id);
+    if (from && to && from.deductible === to.deductible && from.coinsurance === to.coinsurance)
+      continue;
+    memberDelta += (to?.responsibility ?? 0) - (from?.responsibility ?? 0);
+    planDelta += (to?.planShare ?? 0) - (from?.planShare ?? 0);
+    changes.push({ id, from, to });
+  }
+  return { event, changes, memberDelta, planDelta, replay: after.replays > before.replays };
+}

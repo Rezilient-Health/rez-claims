@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LabEvent, type LabOpening, type LabPlan } from '@rez-claims/contracts';
-import { simulateBenefits } from '@rez-claims/domain/benefit-lab';
+import { simulateBenefits, benefitImpact } from '@rez-claims/domain/benefit-lab';
 import { money } from './demoModel.js';
 
 const standard: LabPlan = { individual: 100000, family: 150000, memberBps: 2000, hsa: false };
@@ -13,6 +13,7 @@ const samples: LabEvent[] = [
   { kind: 'service', id: 'SYN-1', member: 'Subscriber', date: '2026-03-10', allowed: 100000 },
   { kind: 'service', id: 'SYN-2', member: 'Dependent', date: '2026-04-10', allowed: 100000 },
 ];
+const signed = (cents: number) => (cents < 0 ? '−' : cents > 0 ? '+' : '') + money(Math.abs(cents));
 function PlanCard({
   title,
   plan,
@@ -25,6 +26,7 @@ function PlanCard({
   events: LabEvent[];
 }) {
   const result = simulateBenefits(plan, opening, events);
+  const impact = events.length > samples.length ? benefitImpact(plan, opening, events) : undefined;
   const total = result.rows?.reduce((sum, row) => sum + row.responsibility, 0) ?? 0;
   const amount = result.rows?.reduce((sum, row) => sum + row.allowed, 0) ?? 0;
   return (
@@ -45,6 +47,38 @@ function PlanCard({
             <strong>Plan {money(amount - total)}</strong>
             <span>Allowed {money(amount)}</span>
           </div>
+          {impact && (
+            <section aria-label="Latest benefit change" aria-live="polite">
+              <h3>Latest change · {impact.event.id}</h3>
+              {impact.replay ? (
+                <p>Replay ignored. Member and plan amounts are unchanged.</p>
+              ) : (
+                <>
+                  <p>
+                    Member {signed(impact.memberDelta)} · Plan {signed(impact.planDelta)}
+                  </p>
+                  {impact.changes.map(({ id, from, to }) => (
+                    <div className="op-line" key={id}>
+                      <strong>
+                        {id} · {to?.member ?? from?.member} ·{' '}
+                        {!from ? 'Added' : !to ? 'Reversed' : 'Recalculated'}
+                      </strong>
+                      <span>
+                        Member {money(from?.responsibility ?? 0)} → {money(to?.responsibility ?? 0)}
+                      </span>
+                      <span>
+                        Plan {money(from?.planShare ?? 0)} → {money(to?.planShare ?? 0)}
+                      </span>
+                      <small>
+                        Deductible {money(from?.deductible ?? 0)} → {money(to?.deductible ?? 0)} ·
+                        Coinsurance {money(from?.coinsurance ?? 0)} → {money(to?.coinsurance ?? 0)}
+                      </small>
+                    </div>
+                  ))}
+                </>
+              )}
+            </section>
+          )}
           {result.rows.map((r) => (
             <div className="op-line" key={r.id}>
               <strong>

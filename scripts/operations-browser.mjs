@@ -482,7 +482,21 @@ try {
   const baseHigh = await high.innerText();
   await p.getByLabel('High deductible HSA indicator').selectOption('Absent');
   assert.equal(await high.innerText(), baseHigh);
+  const impact = standard.getByRole('region', { name: 'Latest benefit change' });
+  await button('Add sample service').click();
+  await impact.getByText('Member +$100.00 · Plan +$400.00').waitFor();
+  await impact.getByText('Member $520.00 → $200.00').waitFor();
+  await impact.getByText('SYN-1 · Subscriber · Recalculated').waitFor();
+  await high.getByText('Member +$500.00 · Plan $0.00').waitFor();
+  await checkPhonePanel(p, standard);
+  await button('Reverse SYN-3').click();
+  await impact.getByText('Member −$100.00 · Plan −$400.00').waitFor();
+  await impact.getByText('Member $200.00 → $520.00').waitFor();
+  await checkPhonePanel(p, standard);
+  await button('Reset examples').click();
+  assert.equal(await impact.count(), 0);
   await button('Replay SYN-1').click();
+  await impact.getByText(/Replay ignored/).waitFor();
   await standard.getByText(/Replays ignored · 1/).waitFor();
   await button('Reverse SYN-1').click();
   await standard.getByText('Member $760.00', { exact: true }).waitFor();
@@ -492,6 +506,7 @@ try {
   await p.getByLabel('Opening balances').selectOption('Missing');
   await standard.getByRole('alert').waitFor();
   assert.equal(await standard.locator('progress').count(), 0);
+  assert.equal(await impact.count(), 0);
   await button('Reset examples').click();
   await standard.getByText('Member $960.00', { exact: true }).waitFor();
   for (const width of [1280, ...phoneWidths]) {
