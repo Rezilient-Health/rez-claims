@@ -12,7 +12,7 @@ Richard agreed to archive and validate before queueing, with one pricing job onl
 
 ## Employee and partner boundaries · December 17, 2026
 
-Richard specified role-based escalation ownership and Rezilient-hosted SFTP drop and pickup as the only external organization access. Okta is the likely employee identity provider pending configuration and security review. See the [connector map](CONNECTOR_MAP.md). Partner access excludes the employee UI, APIs and S3. The fee schedule and scenario transcript are pending. These decisions leave the production storage, pricing and release gates open.
+Richard specified role-based escalation ownership and Rezilient-hosted SFTP drop and pickup as the only external organization access. Okta is the likely employee identity provider pending configuration and security review. See the [connector map](CONNECTOR_MAP.md). Partner access excludes the employee UI, APIs and S3. Proposed workbooks are staged privately. Signed terms and the scenario transcript are pending. These decisions leave the production storage, pricing and release gates open.
 
 ## Source decisions
 
@@ -84,3 +84,7 @@ Source conflict resolved / remaining constraints:
 ## Employer and plan scenarios · December 17, 2026
 
 [Jamie’s synthetic test matrix](EMPLOYER_SCENARIOS.md) records open decisions on identity sources, group and system routing, plan responsibility, accumulator ownership and report audiences. These are planning inputs. Existing ownership, pricing, access and data boundaries remain unchanged.
+
+## Rate precision experiment · December 17, 2026
+
+All numeric professional rate pairs in the staged proposals have sub-cent precision. C1.6 displays half-up comparisons at the unit and line level. The contract owner must determine precision, rounding order, units, service grouping, signed versions and effective dates before activation. Q4 remains open.

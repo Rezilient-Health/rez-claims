@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./schedule-preview": {
+      "types": "./dist/schedulePreview.d.ts",
+      "import": "./dist/schedulePreview.js"
+    },
     "./routing-preview": {
       "types": "./dist/routingPreview.d.ts",
       "import": "./dist/routingPreview.js"

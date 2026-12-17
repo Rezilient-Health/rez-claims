@@ -194,7 +194,14 @@ try {
   await p.getByLabel('Selected employer').selectOption(groupCode);
   await p.getByText('Coverage added', { exact: true }).waitFor();
   assert.equal(await p.getByText('Coverage added', { exact: true }).count(), 1);
-  const beforeRoute = await snapshotRun();
+  // Wait for the worker's asynchronous 835 before checking read-only routing.
+  const deadline = Date.now() + 60000;
+  let beforeRoute = await snapshotRun();
+  while (beforeRoute[0].claims.find((c) => c.id === claimId)?.remit !== 'SENT') {
+    assert.ok(Date.now() < deadline, 'Expected synthetic 835 publication before comparison');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    beforeRoute = await snapshotRun();
+  }
   await p.getByLabel('Select run', { exact: true }).selectOption(run);
   await p.getByLabel('Recorded submission').selectOption(claimId);
   await p.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
@@ -230,6 +237,13 @@ try {
         sources: ['0'.repeat(64), '1'.repeat(64)],
         rows: [
           {
+            section: 'Professional',
+            sheet: 'Sample',
+            row: 2,
+            fields: ['00123', 'TC', 'Synthetic service', '10.005', '15.25'],
+            flags: ['Rounding policy needed'],
+          },
+          {
             section: 'ASP',
             sheet: 'ASP',
             row: 8,
@@ -240,9 +254,21 @@ try {
       }),
     ),
   });
+  await button('Test row 2').click();
+  const simulator = p.getByRole('region', { name: 'Private rate simulator' });
+  await simulator.getByLabel('Sample units').fill('3');
+  await simulator.getByText('$30.03', { exact: true }).waitFor();
+  await simulator.getByText('$30.02', { exact: true }).waitFor();
+  await simulator.getByLabel('Rate column').selectOption('Facility');
+  assert.equal(await simulator.getByText('$45.75', { exact: true }).count(), 2);
+  await simulator.getByLabel('Procedure modifier').fill('');
+  await simulator.getByText(/No fallback rate/).waitFor();
   await p.getByLabel('Filter schedule').selectOption('Excel error');
   await p.getByText(/Synthetic error/).waitFor();
+  await button('Test row 8').click();
+  await simulator.getByText(/Review required.*Excel error/).waitFor();
   await button('Clear schedule').click();
+  assert.equal(await simulator.count(), 0);
   assert.equal(await p.getByText(/Synthetic error/).count(), 0);
   await p.getByLabel('Find a record').fill('VISIT');
   assert.equal(await p.locator('.ops tbody tr').count(), 2);

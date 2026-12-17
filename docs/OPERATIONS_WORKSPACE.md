@@ -83,3 +83,11 @@ The history and audit entry commit together. Stale revisions, invalid dates and 
 In Employers, after adding a route and enrollment, choose the group and use **Check a recorded claim**. Select a local run, a submission and a system/location pair. The location is a test input because the synthetic 837 does not establish it. The comparison uses the existing person UUID, each line's service date and the selected group's history. It shows the recorded schedule alongside proposed plan, contract, schedule and funding references.
 
 A service date outside coverage goes to Benefits review in the comparison. Missing routes go to Pricing. Changes of funding account within one claim go to Finance. The whole proposal is withheld on any conflict. Rejected, unlinked or queued claims are skipped. This does not prove member matching accuracy or activate any financial or review action.
+
+### Private rate simulator
+
+Under **Reference data → Proposed fee schedules**, open a staged review file. Select **Test row** on a professional service or enter a five-character code and an exact modifier. Select the facility or non-facility column explicitly. Enter fictional charges and whole units. For instance, a synthetic source value of 10.005 and three units produces 30.03 rounded per unit and 30.02 rounded on the whole line. Both use half-up rounding for comparison. Neither is an approved pricing rule.
+
+The simulator uses exact integer ratios and integer cents. Results include the workbook hash prefix, sheet, row, method and exception evidence. No automatic modifier fallback is allowed. For outpatient fixed amounts, select one visit or one case manually. The simulator cannot classify service bundles, establish effective dates, resolve inpatient or drug terms, or select a benchmark or percentage basis. It flags unsupported methods, ambiguous matches, missing fields, zero amounts and charges below the example allowance.
+
+The selected row and inputs stay in browser memory. **Clear schedule** removes the source and its example. Do not supply real claims. The simulation has no pricing, payment, model or database write path.

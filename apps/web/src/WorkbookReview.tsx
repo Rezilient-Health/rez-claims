@@ -1,22 +1,7 @@
-import { useState } from 'react';
-import { z } from 'zod';
+import { useState, useRef } from 'react';
+import { ScheduleReview, type ScheduleRow } from '@rez-claims/contracts';
+import { ScheduleSimulator } from './ScheduleSimulator.js';
 
-const report = z.object({
-  format: z.literal('schedule-review-v1'),
-  sources: z.array(z.string().regex(/^[a-f0-9]{64}$/)).length(2),
-  rows: z
-    .array(
-      z.object({
-        section: z.enum(['Professional', 'ASP', 'IP', 'OP', 'Notes']),
-        sheet: z.string(),
-        row: z.int().positive(),
-        fields: z.array(z.string()).max(6),
-        flags: z.array(z.string()),
-      }),
-    )
-    .max(30000),
-});
-type Rows = z.infer<typeof report>['rows'];
 const headings = {
   Professional: ['Code', 'Modifier', 'Description', 'Non-facility', 'Facility'],
   ASP: ['Code', 'Description', 'Rate'],
@@ -26,7 +11,10 @@ const headings = {
 };
 
 export function WorkbookReview() {
-  const [rows, setRows] = useState<Rows>([]);
+  const [report, load] = useState<ScheduleReview>();
+  const rows = report?.rows ?? [];
+  const [selected, pick] = useState<{ row: ScheduleRow; key: number }>();
+  const simulator = useRef<HTMLDivElement>(null);
   const [query, search] = useState('');
   const [filter, select] = useState('');
   const [error, fail] = useState(false);
@@ -43,7 +31,7 @@ export function WorkbookReview() {
         Choose a staged schedule-review JSON file. It stays in this tab and cannot change pricing.
         Percentage values are stored as fractions.
       </p>
-      {rows.length === 0 ? (
+      {!report ? (
         <input
           aria-label="Open private schedule"
           type="file"
@@ -54,7 +42,7 @@ export function WorkbookReview() {
             e.currentTarget.value = '';
             try {
               if (file.size > 10000000) throw Error();
-              setRows(report.parse(JSON.parse(await file.text())).rows);
+              load(ScheduleReview.parse(JSON.parse(await file.text())));
               fail(false);
             } catch {
               fail(true);
@@ -88,7 +76,8 @@ export function WorkbookReview() {
             </select>
             <button
               onClick={() => {
-                setRows([]);
+                load(undefined);
+                pick(undefined);
                 select('');
                 search('');
                 go(0);
@@ -97,6 +86,9 @@ export function WorkbookReview() {
               Clear schedule
             </button>
           </div>
+          <div ref={simulator}>
+            <ScheduleSimulator key={selected?.key} report={report} selected={selected?.row} />
+          </div>
           <p>{matches.length.toLocaleString()} matching rows</p>
           {matches.slice(page, page + 15).map((r) => (
             <article key={r.sheet + '-' + r.row}>
@@ -104,6 +96,17 @@ export function WorkbookReview() {
                 {r.section} · {r.sheet} · Row {r.row}
               </strong>{' '}
               {r.flags.join(' · ')}
+              {r.section !== 'Notes' && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    pick({ row: r, key: (selected?.key ?? 0) + 1 });
+                    simulator.current?.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  Test row {r.row}
+                </button>
+              )}
               <p>
                 {r.fields
                   .map(

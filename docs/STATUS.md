@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.10 compare registered group routes against selected synthetic claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.6 private proposed schedule simulation and exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.8 synthetic group onboarding and enrollment history |
-| Current item | C2.10 compare registered group routes against selected synthetic claims |
+| Previous item | C2.10 compare registered group routes against selected synthetic claims |
+| Current item | C1.6 private proposed schedule simulation and exceptions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/registered-route-check / efac1f8 |
-| Scope / paths | Synthetic domain, Operations employer comparison, tests and documentation. No changes to claims. |
-| Next concrete step | Extend private workbook review with a test-only schedule matcher and evidence for unsupported rates |
-| Next item in phase | C1.6 private proposed schedule simulation and exceptions |
-| Next queued package | C1.6 private proposed schedule simulation and exceptions |
+| Branch / base | feat/private-schedule-simulator / fd936ce |
+| Scope / paths | Private workbook viewer, domain simulator and regression tests. No real claims, published rates or active pricing changes. |
+| Next concrete step | Add browser-only comparison for two staged files and independent synthetic expectations |
+| Next item in phase | C1.7 compare private schedule versions using independent synthetic expectations |
+| Next queued package | C1.7 compare private schedule versions using independent synthetic expectations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.10 evidence below. |
+| Verification | See dated C1.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -407,3 +407,7 @@ Codex added synthetic employer setup and dated coverage in Operations, contracts
 ### December 17, 2026 — C2.10 compare registered group routes against selected synthetic claims — awaiting_review
 
 Codex linked dated synthetic enrollment history to a read-only comparison in Operations → Employers. Verified plan changes across service dates, funding conflicts, rejected claims and group isolation. npm run check passed 72 tests. operations-browser.mjs confirmed matched and missing coverage, unchanged run and full Demo. No changes to permissions, payment, pricing, identity or escalation state. System and location remain explicit simulated inputs.
+
+### December 17, 2026 — C1.6 private proposed schedule simulation and exceptions — awaiting_review
+
+Codex added private proposal simulation (handoff §9, Q4). npm run check passed 76 tests. operations-browser.mjs passed after waiting for asynchronous 835 publication before comparing unchanged claims. Full workbook offline mobile test passed. Independent Python decimal check of 8,634 professional cells at three test units matched both half-up calculations including 20 nonnumeric holds. No committed source rates, pricing approval, role or payment changes.
