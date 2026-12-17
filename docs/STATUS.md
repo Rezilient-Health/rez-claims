@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.1 local operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.1 worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,15 +8,15 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.3 local grant tests |
-| Current item | H2.1 local operations |
+| Previous item | H2.1 local health |
+| Current item | H2.1 worklist |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/claims-local-handoff` / `5ee67b6` |
-| Scope / paths | Operator guide, remaining decisions and QA |
-| Next concrete step | Richard and infrastructure to confirm test exchange and archive locations |
-| Next item in phase | B3.1 verify test access when confirmed. H2.2 awaits pilot approvals. |
-| Next queued package | B3.1 verify test access when confirmed. H2.2 awaits pilot approvals. |
+| Branch / base | `feat/local-operations-queue` / `a52bb18` |
+| Scope / paths | Local API, database, web, operations and tests. Synthetic inputs only. |
+| Next concrete step | Review alert ownership and thresholds |
+| Next item in phase | B3.1 separate synthetic exchange |
+| Next queued package | B3.1 separate synthetic exchange |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | See the dated H2.1 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
@@ -241,3 +241,7 @@ Codex added scoped stored synthetic grants and recorded reviewer identity, disti
 ### December 16, 2026 — H2.1 local operations — awaiting_review
 
 Codex verified npm run check (46 tests), six isolated PostgreSQL tests and both 14-case journeys. Docker rebuild, npm run local:smoke and local:health passed. Chromium exercised filtering, zero opening balance, correction, acknowledgment, reconciliation and reload. Demo data stayed unchanged. Navigation and document checks passed at 1280 and 390 pixels. No live exchange, AI or payment. See external inputs above before resuming.
+
+### December 16, 2026 — H2.1 worklist — awaiting_review
+
+Codex added cross-run issue filters and exact run selection. Workspace check, six isolated database tests and both timing journeys passed. Chromium verified mobile navigation through the second page of holds. No alert delivery or production SLA configured.

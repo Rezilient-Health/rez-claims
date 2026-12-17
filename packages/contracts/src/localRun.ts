@@ -157,3 +157,46 @@ export const LocalRuns = z.array(
   }),
 );
 export type LocalRuns = z.infer<typeof LocalRuns>;
+
+export const workKinds = [
+  'RUN_STOPPED',
+  'PUBLICATION_FAILED',
+  'PRICING_EXHAUSTED',
+  'RESPONSE_REJECTED',
+  'BANK_MISMATCH',
+  'AWAITING_FUNDS',
+  'RESPONSE_PENDING',
+  'RECONCILE',
+  'HELD',
+  'REVIEW',
+  'RESERVE',
+  'INITIATE',
+  'CONFIRM_SETTLEMENT',
+] as const;
+export const WorkFilter = z.strictObject({
+  kind: z.enum(['ALL', ...workKinds]).default('ALL'),
+  hours: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,4})$/)
+    .default('0'),
+  page: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,5})$/)
+    .default('0'),
+});
+export type WorkFilter = z.infer<typeof WorkFilter>;
+export const WorkPage = z.object({
+  total: z.int().nonnegative(),
+  items: z
+    .array(
+      z.object({
+        batch: z.uuid(),
+        claim: z.uuid().nullable(),
+        scenario: z.enum(scenarios).nullable(),
+        since: z.iso.datetime(),
+        flags: z.array(z.enum(workKinds)).nonempty(),
+      }),
+    )
+    .max(10),
+});
+export type WorkPage = z.infer<typeof WorkPage>;

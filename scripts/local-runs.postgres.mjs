@@ -48,6 +48,10 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
         await rm(root, { recursive: true, force: true });
       }
     });
+    const work = async (kind = 'ALL', hours = '0', page = '0') =>
+      store.worklist({ kind, hours, page });
+    const flagged = async (kind, claim = null) =>
+      (await work(kind)).items.some((i) => i.batch === id && i.claim === claim);
     const get = async () => (await store.list()).find((r) => r.id === id);
     const start = { action: 'start', id, empty: trigger === 'SETTLEMENT', trigger };
     await store.command(start);
@@ -58,6 +62,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     // Corrupt a generated input before the stable poll. No archive or claim can be accepted.
     await writeFile(source, 'unexpected fixture');
     await worker.tick();
+    assert.ok(await flagged('RUN_STOPPED'));
     assert.equal((await get()).problem, 'ARCHIVE_FAILED');
     assert.equal((await get()).claims.length, 0);
     await writeFile(source, saved);
@@ -65,6 +70,18 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await worker.tick();
     await worker.tick();
     const batch = await get();
+    assert.ok(!(await flagged('RUN_STOPPED')));
+    const first = await work(),
+      second = await work('ALL', '0', '1');
+    assert.equal(first.total, 11);
+    assert.equal(first.items.length, 10);
+    assert.equal(second.items.length, 1);
+    assert.equal(new Set([...first.items, ...second.items].map((r) => r.claim)).size, 11);
+    assert.equal((await work('HELD')).total, 6);
+    assert.equal((await work('REVIEW', '24')).total, 0);
+    assert.equal((await store.list(undefined, id))[0].id, id);
+    assert.deepEqual(await store.list(undefined, randomUUID()), []);
+    assert.ok(!JSON.stringify(first).includes('receipt'));
     assert.equal(batch.ready, true);
     assert.equal(batch.claims.length, 14);
     assert.equal(
@@ -205,6 +222,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     if (start.empty) {
       await move('reserve');
       const waiting = await getCase('professional');
+      assert.ok(await flagged('AWAITING_FUNDS', waiting.id));
       assert.equal(waiting.payment, 'AWAITING_FUNDS');
       assert.equal(waiting.remit, 'NONE');
       await assert.rejects(move('initiate'));
@@ -228,6 +246,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await store.command(mismatch);
     await store.command(mismatch);
     const pending = await getCase('professional');
+    assert.ok(await flagged('BANK_MISMATCH', pending.id));
     assert.equal(pending.payment, 'INITIATED');
     assert.equal(pending.events.at(-1).action, 'BANK_MISMATCH');
     await assert.rejects(move('reconcile'));
@@ -263,7 +282,10 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await assert.rejects(move('reconcile'));
       await move('settle');
     }
+    assert.ok(await flagged('RECONCILE', c.id));
     await move('reconcile');
+    assert.ok(!(await flagged('RECONCILE', c.id)));
+    assert.ok(!(await flagged('BANK_MISMATCH', c.id)));
     await worker.tick();
     const done = await getCase('professional');
     assert.equal(done.documents.find((d) => d.kind === '835').summary.amount, 12500);
@@ -292,6 +314,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       /UNMATCHED_RESPONSE/,
     );
     await store.command(reject);
+    assert.ok(await flagged('RESPONSE_REJECTED', rejectedClaim.id));
     assert.equal((await getCase('multi-unit')).remit, 'REJECTED');
     await assert.rejects(move('reconcile', 'multi-unit'));
     // Simulate losing a publication confirmation and finding different bytes at its destination.
