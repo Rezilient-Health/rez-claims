@@ -299,8 +299,17 @@ await sandbox((lab) =>
       await dialog.getByText(/Ask Operations to compare the 837 receipt/).waitFor();
       await dialog.getByRole('link', { name: /Open claim history/ }).click();
       await ackWarning.waitFor();
+      await page.getByText('999 · File verification failed').waitFor();
+      await page.locator('summary').filter({ hasText: 'Files and history' }).click();
+      const responses = page.getByRole('region', { name: 'Intake responses' });
+      await responses.getByText(/Response content is hidden/).waitFor();
+      assert.equal(await responses.getByText(/File syntax accepted/).count(), 0);
       await changeAck(originalAck.sha256);
       await approve.waitFor();
+      await responses.locator('summary').filter({ hasText: 'File syntax accepted' }).click();
+      await responses.getByText(/The 277CA reports the claim decision/).waitFor();
+      await responses.getByText(originalAck.sha256).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const setRate = (amount) =>
         lab.db.query(
           "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1'",
@@ -339,6 +348,22 @@ await sandbox((lab) =>
       await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
       await setRate(2500);
       assert.deepEqual((await store.list(undefined, batch))[0].claims, beforeDates);
+      for (const [scenario, summary, reason] of [
+        ['exact-duplicate', 'Claim rejected', 'Duplicate'],
+        ['reused-control', 'Interchange rejected', 'Control number reused'],
+      ]) {
+        await page.goto(
+          'http://127.0.0.1:4311/runs?batch=' + batch + '&claim=' + sample(scenario).id,
+        );
+        await page.locator('summary').filter({ hasText: 'Files and history' }).click();
+        await responses.locator('summary').filter({ hasText: summary }).click();
+        await responses.getByText(reason, { exact: true }).waitFor();
+        assert.equal(
+          await responses.locator('summary').count(),
+          scenario === 'exact-duplicate' ? 2 : 1,
+        );
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
       await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
       const holds = page.getByRole('region', { name: 'Hold reasons' });
       await holds.getByText(/5 of 13 documented reasons/).waitFor();

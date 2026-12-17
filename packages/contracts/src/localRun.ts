@@ -175,6 +175,12 @@ export const ReferenceIssue = z.enum([
 ]);
 export type ReferenceIssue = z.infer<typeof ReferenceIssue>;
 
+export const AcknowledgmentProblem = z.strictObject({
+  kind: z.enum(['Intake', 'TA1', '999', '277CA']),
+  reason: z.enum(['INTAKE', 'MISSING', 'UNEXPECTED', 'RECEIPT', 'CONTENT', 'DIGEST', 'DELIVERY']),
+});
+export type AcknowledgmentProblem = z.infer<typeof AcknowledgmentProblem>;
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
@@ -241,6 +247,7 @@ export const LocalRuns = z.array(
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
         acknowledgmentIssue: z.boolean().optional(),
+        acknowledgmentProblems: z.array(AcknowledgmentProblem).optional(),
         reasons: z.array(z.string()),
         review: LocalReview.nullable(),
         documents: z.array(

@@ -79,7 +79,7 @@ async function referenceChecks(tx: Tx, batch?: string) {
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  CROSS JOIN LATERAL (SELECT
- c.id=ANY(${[...affected]}::uuid[]) AS bad_ack,
+ c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
  CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
@@ -1567,6 +1567,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                 ...c,
                 ...issues(run.reference_version, c.review),
                 acknowledgmentIssue: ackIssues.has(c.id),
+                acknowledgmentProblems: ackIssues.get(c.id),
                 updates: updates.filter((u) => u.claim_id === c.id),
                 events: events.filter((e) => e.claim_id === c.id),
                 documents: documents.filter((d) => d.claim_id === c.id),
@@ -1661,7 +1662,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             claim: c.claim_state,
             payment: c.payment_state,
             remit: c.remit_state,
-            ...(c.acknowledgmentIssue ? { acknowledgmentIssue: true } : {}),
+            ...(c.acknowledgmentIssue
+              ? { acknowledgmentIssue: true, acknowledgmentProblems: c.acknowledgmentProblems }
+              : {}),
             ...(c.referenceIssues ? { referenceIssues: c.referenceIssues } : {}),
             reasons: c.reasons,
             review: c.review,

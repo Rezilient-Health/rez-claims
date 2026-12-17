@@ -282,7 +282,13 @@ try {
     .click();
   await p.getByText('Archive and outbound files', { exact: true }).waitFor();
   await p.locator('summary').filter({ hasText: '277CA' }).first().click();
-  await p.locator('.op-detail pre:visible').first().waitFor();
+  const intakeResponses = p.getByRole('region', { name: 'Intake responses' });
+  await intakeResponses
+    .getByText('The claim entered processing. Payment still requires approval.')
+    .waitFor();
+  await intakeResponses.locator('details[open]').getByText('SHA-256', { exact: true }).waitFor();
+  assert.equal(await intakeResponses.locator('pre').count(), 0);
+  await check();
   await tab('Claims');
   for (const [code, title, phrase] of [
     ['EXACT_DUPLICATE', 'Duplicate', 'exact duplicate'],

@@ -1,3 +1,4 @@
+import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
@@ -150,22 +151,24 @@ export function Operations() {
   const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
-  const issues = rows.filter(exception);
+  const issues = rows.filter((row) => row.acknowledgmentIssue || exception(row));
   const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
   const days = Array.from({ length: 7 }, (_, i) =>
     new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
-    r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
-      ? 'Finance'
-      : r.escalated
-        ? human(r.owner ?? 'Reviewer')
-        : r.remit === 'REJECTED' ||
-            r.docs.some((d) => d.state === 'Failed') ||
-            r.claim === 'REJECTED'
-          ? 'Admin'
-          : 'Reviewer';
+    r.acknowledgmentIssue
+      ? 'Admin'
+      : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+        ? 'Finance'
+        : r.escalated
+          ? human(r.owner ?? 'Reviewer')
+          : r.remit === 'REJECTED' ||
+              r.docs.some((d) => d.state === 'Failed') ||
+              r.claim === 'REJECTED'
+            ? 'Admin'
+            : 'Reviewer';
   const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
@@ -419,7 +422,7 @@ export function Operations() {
               <p>
                 {focus.reference || focus.receipt} · {focus.member} · {focus.owner ?? 'Unassigned'}{' '}
                 ·{' '}
-                {exception(focus) ? (
+                {focus.acknowledgmentIssue || exception(focus) ? (
                   <ReviewBadge row={focus} open={() => showNote(focus)} />
                 ) : (
                   human(focus.claim)
@@ -485,44 +488,61 @@ export function Operations() {
                       <p>
                         Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
                       </p>
-                      {c.documents.map((d) => (
-                        <details key={d.id}>
-                          <summary>
-                            {d.kind} ·{' '}
-                            {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'}{' '}
-                            {d.response}
-                          </summary>
-                          <p>
-                            {d.id} · {d.sentAt && stamp(d.sentAt)}
-                          </p>
-                          <p>{d.sha256}</p>
-                          {c.acknowledgmentIssue ? (
+                      <AcknowledgmentWarnings claim={c} />
+                      <IntakeResponses
+                        claim={c}
+                        s3={batch.s3Demo}
+                        disabled={!can('retry_exchange')}
+                        retry={(d) =>
+                          send({
+                            action: 'retry_exchange',
+                            documentId: d.id,
+                            failedAt: d.failedAt!,
+                            id: c.id,
+                            version: c.version,
+                          })
+                        }
+                      />
+                      {c.documents
+                        .filter((d) => d.kind === '835')
+                        .map((d) => (
+                          <details key={d.id}>
+                            <summary>
+                              {d.kind} ·{' '}
+                              {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'}{' '}
+                              {d.response}
+                            </summary>
                             <p>
-                              Response details paused until Operations verifies the intake
-                              acknowledgments.
+                              {d.id} · {d.sentAt && stamp(d.sentAt)}
                             </p>
-                          ) : (
-                            <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
-                          )}
-                          {batch.s3Demo && d.failedAt && (
-                            <button
-                              className="run-button"
-                              disabled={!can('retry_exchange')}
-                              onClick={() =>
-                                send({
-                                  action: 'retry_exchange',
-                                  documentId: d.id,
-                                  failedAt: d.failedAt!,
-                                  id: c.id,
-                                  version: c.version,
-                                })
-                              }
-                            >
-                              Retry exchange
-                            </button>
-                          )}
-                        </details>
-                      ))}
+                            <p>{d.sha256}</p>
+                            {c.acknowledgmentIssue ? (
+                              <p>
+                                Response details paused until Operations verifies the intake
+                                acknowledgments.
+                              </p>
+                            ) : (
+                              <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
+                            )}
+                            {batch.s3Demo && d.failedAt && (
+                              <button
+                                className="run-button"
+                                disabled={!can('retry_exchange')}
+                                onClick={() =>
+                                  send({
+                                    action: 'retry_exchange',
+                                    documentId: d.id,
+                                    failedAt: d.failedAt!,
+                                    id: c.id,
+                                    version: c.version,
+                                  })
+                                }
+                              >
+                                Retry exchange
+                              </button>
+                            )}
+                          </details>
+                        ))}
                       {batch.s3Demo && (
                         <details>
                           <summary>Run object verification</summary>

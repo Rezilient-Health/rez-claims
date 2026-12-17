@@ -1,3 +1,4 @@
+import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
@@ -717,6 +718,7 @@ export function LocalRunPage() {
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
                   <strong>{journey(c, batch).finished ? 'Complete' : 'What happens next'}</strong>
                   <p>{journey(c, batch).next}</p>
+                  <AcknowledgmentWarnings claim={c} />
                   <Escalation
                     canResolve={ownsEscalation(role, c.owner)}
                     claim={c}
@@ -1107,69 +1109,80 @@ export function LocalRunPage() {
                   ) : (
                     <p>Unable to decode the 837 envelope.</p>
                   )}
-                  <h3>{batch.s3Demo ? 'S3 outbound · synthetic summaries' : 'Local outbound'}</h3>
-                  {c.acknowledgmentIssue && (
-                    <p>
-                      Response details paused until Operations verifies the intake acknowledgments.
-                    </p>
-                  )}
-                  {c.documents.map((d) => (
-                    <div key={d.id} className="row line">
-                      <div>
-                        {d.kind}
-                        {batch.s3Demo ? '-' : ' · '}
-                        {d.id}.json
-                        {d.summary && (
-                          <details>
-                            <summary>Review 835 · {money(d.summary.amount)}</summary>
-                            <p>
-                              Claim {d.summary.claim} · Trace {d.summary.trace}
-                            </p>
-                            {d.summary.lines.map((l, i) => (
-                              <p key={i}>
-                                {l.code} · Billed {money(l.billed)} · Adjusted{' '}
-                                {money(l.adjustment!)} · Paid {money(l.paid!)}
+                  <IntakeResponses
+                    claim={c}
+                    s3={batch.s3Demo}
+                    disabled={
+                      !allowed(role, 'retry_exchange') || mutation.isPending || query.isError
+                    }
+                    retry={(d) =>
+                      mutation.mutate({
+                        action: 'retry_exchange',
+                        id: c.id,
+                        version: c.version,
+                        documentId: d.id,
+                        failedAt: d.failedAt!,
+                      })
+                    }
+                  />
+                  {c.documents
+                    .filter((d) => d.kind === '835')
+                    .map((d) => (
+                      <div key={d.id} className="row line">
+                        <div>
+                          <strong>835 · Remittance</strong>
+                          {d.summary && (
+                            <details>
+                              <summary>Review 835 · {money(d.summary.amount)}</summary>
+                              <small>Document · {d.id}</small>
+                              <p>
+                                Claim {d.summary.claim} · Trace {d.summary.trace}
                               </p>
-                            ))}
-                            <small>
-                              {d.sentAt
-                                ? 'Published ' + new Date(d.sentAt).toLocaleString()
-                                : 'Pending publication'}
-                            </small>
-                          </details>
-                        )}
-                        {batch.s3Demo && d.failedAt && (
-                          <button
-                            className="link"
-                            disabled={mutation.isPending || query.isError}
-                            onClick={() =>
-                              mutation.mutate({
-                                action: 'retry_exchange',
-                                id: c.id,
-                                version: c.version,
-                                documentId: d.id,
-                                failedAt: d.failedAt!,
-                              })
-                            }
-                          >
-                            {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
-                          </button>
-                        )}
-                        {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
-                      </div>
-                      <span>
-                        {d.sent
-                          ? batch.s3Demo
-                            ? 'Pickup verified'
-                            : 'Published'
-                          : d.failed
+                              {d.summary.lines.map((l, i) => (
+                                <p key={i}>
+                                  {l.code} · Billed {money(l.billed)} · Adjusted{' '}
+                                  {money(l.adjustment!)} · Paid {money(l.paid!)}
+                                </p>
+                              ))}
+                              <small>
+                                {d.sentAt
+                                  ? 'Published ' + new Date(d.sentAt).toLocaleString()
+                                  : 'Pending publication'}
+                              </small>
+                            </details>
+                          )}
+                          {batch.s3Demo && d.failedAt && (
+                            <button
+                              className="link"
+                              disabled={mutation.isPending || query.isError}
+                              onClick={() =>
+                                mutation.mutate({
+                                  action: 'retry_exchange',
+                                  id: c.id,
+                                  version: c.version,
+                                  documentId: d.id,
+                                  failedAt: d.failedAt!,
+                                })
+                              }
+                            >
+                              {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
+                            </button>
+                          )}
+                          {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
+                        </div>
+                        <span>
+                          {d.sent
                             ? batch.s3Demo
-                              ? 'Pickup failed · check worker'
-                              : 'Publication failed · retry pending'
-                            : 'Awaiting worker'}
-                      </span>
-                    </div>
-                  ))}
+                              ? 'Pickup verified'
+                              : 'Published'
+                            : d.failed
+                              ? batch.s3Demo
+                                ? 'Pickup failed · check worker'
+                                : 'Publication failed · retry pending'
+                              : 'Awaiting worker'}
+                        </span>
+                      </div>
+                    ))}
                   <h3>History</h3>
                   {c.events.map((e) => (
                     <div className="row line" key={e.action}>

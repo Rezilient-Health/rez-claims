@@ -233,3 +233,20 @@ In **Review queue**, select **Check acknowledgments** to see why Operations need
 Use **Run tools → Open worklist → Needs attention → Check acknowledgments** to see affected claims across runs. Operational alerts also show a mismatch immediately. Ordinary pending deliveries do not trigger this warning. A missing member of the response set, inconsistent outcome, altered digest or conflicting publication history does. The recorded hold, escalation and payment history stay intact.
 
 Approval, settlement, 835 actions and reservations involving an affected claim pause while the evidence is inconsistent. Review team remains available for notes and escalation. Compare against verified originals and the publication journal with Operations before retrying. Refresh after recovery. Clearing the warning never releases funds.
+
+### Reading the response history
+
+Open **Files and history → Intake responses** on a claim or **Archive and outbound files** in Operations. Each row separates the decision from the delivery state. For example, a published 277CA can report a rejected claim. Expand a response to see the reason, recorded time, identifiers and file digest. A 999 about file syntax does not confirm payment or the resolution of a claim review.
+
+If a warning identifies an affected response, use the following checks before retrying.
+
+| Warning | What to compare |
+| --- | --- |
+| Intake records disagree | Match the original receipt to the first claim event. |
+| Missing or unexpected response | Check the response set for the saved interchange outcome. |
+| Receipt mismatch | Confirm the response refers to this specific 837 receipt. |
+| Outcome mismatch | Compare the acknowledgment with the intake decision, including rejection reasons. |
+| File verification failed | Compare the original published bytes with the recorded digest. |
+| Delivery history mismatch | Confirm one worker publication, the right exchange and the recorded delivery state. |
+
+Intake responses are synthetic. Partner X12 validation and acceptance remain open.

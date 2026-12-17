@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.6 surface inconsistent acknowledgment records in the reviewer worklist and recovery guidance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.5 verify published local acknowledgment evidence before claim approval and payment |
-| Current item | F2.6 surface inconsistent acknowledgment records in the reviewer worklist and recovery guidance |
+| Previous item | F2.6 surface inconsistent acknowledgment records in the reviewer worklist and recovery guidance |
+| Current item | F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/acknowledgment-worklist / 0bb3441 |
-| Scope / paths | Shared acknowledgment verification, worklist and alerts, reviewer and payment UI, synthetic faults and mobile tests. No live actions. |
-| Next concrete step | Show delivery evidence and recovery guidance by acknowledgment in claim history |
-| Next item in phase | F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history |
-| Next queued package | F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history |
+| Branch / base | feat/reviewer-acknowledgment-history / 8f8a435 |
+| Scope / paths | LocalRuns contract, bounded acknowledgment diagnostics, shared reviewer response panel in Operations and claim history, database and browser tests. Synthetic only. |
+| Next concrete step | Verify recorded 835 replies and explain remittance follow-up |
+| Next item in phase | F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies |
+| Next queued package | F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.6 evidence below. |
+| Verification | See dated F2.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -615,3 +615,7 @@ Codex verified acknowledgment hashes, complete pairs and worker success history 
 ### December 17, 2026 — F2.6 surface inconsistent acknowledgment records in the reviewer worklist and recovery guidance — awaiting_review
 
 Codex added acknowledgment warnings on Review queue, claim detail, worklist, alerts and payment controls for RP-1743. Ordinary pending responses and original intake reasons remain separate. Malformed summaries are withheld so a mislabeled file cannot prevent the run from loading. npm run check passed 121 tests and temporary PostgreSQL passed 10 integration cases. acknowledgment-drill, operations-drill, registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed. Mobile checks exercised the worklist, landing queue, blocked group reservation and recovery. Independent Demo passed. Synthetic JSON only. No live effect, Jira note pending.
+
+### December 17, 2026 — F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history — awaiting_review
+
+Codex added reviewer-facing TA1, 999 and 277CA rows and document-level discrepancy guidance in Local claims and Operations for RP-1743. No raw response content is shown on mismatch. npm run check passed 121 tests and temporary PostgreSQL passed 10 integration cases. acknowledgment-drill, operations-drill, registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed. Browser tests verified duplicate and envelope outcomes, warning recovery and expanded evidence on mobile plus desktop Operations and independent Demo. Technical fields are available on expansion. No production acceptance. Jira draft pending.

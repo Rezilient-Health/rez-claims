@@ -109,19 +109,22 @@ await sandbox((lab) =>
         action,
         ...(action === 'settle' ? { confirmedCents: 12500, bankReference: randomUUID() } : {}),
       };
-      const reject = async () => {
+      const reject = async (reason) => {
         await assert.rejects(store.command(request), /INVALID_ACKNOWLEDGMENT/);
         await verifyMismatch(ack.claim_id);
-        assert.equal((await current()).acknowledgmentIssue, true);
+        const claim = await current();
+        assert.equal(claim.acknowledgmentIssue, true);
+        assert.deepEqual(claim.acknowledgmentProblems, [{ kind: '277CA', reason }]);
+        assert.ok(claim.documents.every((d) => !d.acknowledgment && !d.summary));
       };
       if (action === 'approve') {
         // A missing member of the pair once passed the all-sent test.
         await lab.db.query("UPDATE local_documents SET kind='835' WHERE id=$1", [ack.id]);
-        await reject();
+        await reject('MISSING');
         await lab.db.query("UPDATE local_documents SET kind='277CA' WHERE id=$1", [ack.id]);
       }
       await changeHash('0'.repeat(64));
-      await reject();
+      await reject('DIGEST');
       if (action === 'reserve') {
         const batch = (await store.list())[0];
         await assert.rejects(
@@ -137,10 +140,10 @@ await sandbox((lab) =>
       }
       await changeHash(ack.sha256);
       await actor('unexpected');
-      await reject();
+      await reject('DELIVERY');
       await actor('worker');
       await update(ack.id, { ...ack.payload, receipt: randomUUID() });
-      await reject();
+      await reject('RECEIPT');
       await update(ack.id, ack.payload);
       assert.equal((await mismatches()).total, 0);
       assert.deepEqual(await current(), before);

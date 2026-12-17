@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { parseCanonicalClaim } from '@rez-claims/contracts';
+import { type AcknowledgmentProblem, parseCanonicalClaim } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
 
 type Response = { id: string; kind: string; payload: unknown };
@@ -40,7 +40,7 @@ export async function verifyAcknowledgments(
   });
   if (!row) throw Error('INVALID_ACKNOWLEDGMENT');
   const source = row.canonical ? parseCanonicalClaim(row.canonical).source : null;
-  if (!matchesIntake(row, source, pending)) throw Error('INVALID_ACKNOWLEDGMENT');
+  if (intakeProblems(row, source, pending).length) throw Error('INVALID_ACKNOWLEDGMENT');
   if (pending) return;
   // Decisions require evidence for both acknowledgments, including a unique
   // publication by the worker. An unsent or incomplete set cannot qualify.
@@ -52,7 +52,7 @@ export async function verifyAcknowledgments(
     },
     select: { entity_id: true, actor: true, action: true },
   });
-  if (!matchesPublication(row.documents, audits, !!exchangeId, false))
+  if (publicationProblems(row.documents, audits, !!exchangeId, false).length)
     throw Error('INVALID_ACKNOWLEDGMENT');
 }
 
@@ -70,11 +70,19 @@ type Intake = {
   events: { actor: string; action: string }[];
   documents: Document[];
 };
-function matchesIntake(row: Intake, source: { receiptId: string } | null, pending?: Response) {
+function responseKind(kind: string): AcknowledgmentProblem['kind'] {
+  return kind === 'TA1' || kind === '999' || kind === '277CA' ? kind : 'Intake';
+}
+function intakeProblems(
+  row: Intake,
+  source: { receiptId: string } | null,
+  pending?: Response,
+): AcknowledgmentProblem[] {
+  const issues: AcknowledgmentProblem[] = [];
   const accepted = row.job_id !== null;
   const errors = accepted ? [] : row.reasons;
   const envelope = errors.includes('INVALID_ISA') || errors.includes('REUSED_CONTROL');
-  const expected = envelope ? ['TA1'] : ['999', '277CA'];
+  const expected: AcknowledgmentProblem['kind'][] = envelope ? ['TA1'] : ['999', '277CA'];
   const initial = row.events[0];
   if (
     initial?.actor !== 'worker' ||
@@ -84,7 +92,6 @@ function matchesIntake(row: Intake, source: { receiptId: string } | null, pendin
     (envelope && errors.length !== 1) ||
     (source === null) !== errors.includes('INVALID_ISA') ||
     (source && source.receiptId !== row.receipt_id) ||
-    row.documents.length !== expected.length ||
     (pending &&
       !row.documents.some(
         (d) =>
@@ -93,11 +100,18 @@ function matchesIntake(row: Intake, source: { receiptId: string } | null, pendin
           isDeepStrictEqual(d.payload, pending.payload),
       ))
   )
-    return false;
+    return [{ kind: 'Intake', reason: 'INTAKE' }];
+  for (const doc of row.documents) {
+    const kind = responseKind(doc.kind);
+    if (!expected.includes(kind)) issues.push({ kind, reason: 'UNEXPECTED' });
+  }
   for (const kind of expected) {
     const doc = row.documents.find((d) => d.kind === kind);
+    if (!doc) {
+      issues.push({ kind, reason: 'MISSING' });
+      continue;
+    }
     if (
-      !doc ||
       !isDeepStrictEqual(doc.payload, {
         kind,
         synthetic: true,
@@ -106,35 +120,49 @@ function matchesIntake(row: Intake, source: { receiptId: string } | null, pendin
         errors: kind === '999' ? [] : errors,
       })
     )
-      return false;
+      issues.push({
+        kind,
+        reason:
+          doc.payload &&
+          typeof doc.payload === 'object' &&
+          'receipt' in doc.payload &&
+          doc.payload.receipt !== row.receipt_id
+            ? 'RECEIPT'
+            : 'CONTENT',
+      });
   }
-
-  return true;
+  return issues;
 }
-function matchesPublication(
+function publicationProblems(
   documents: Document[],
   audits: Audit[],
   s3: boolean,
   allowPending: boolean,
 ) {
   const action = s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION';
-  return documents.every((d) => {
+  const issues: AcknowledgmentProblem[] = [];
+  for (const d of documents) {
     const records = audits.filter((a) => a.entity_id === d.id);
-    if (!d.sent_at) return allowPending && !records.length && d.sha256 === null;
-    return (
-      !d.failed_at &&
-      d.sha256 === createHash('sha256').update(JSON.stringify(d.payload)).digest('hex') &&
-      records.length === 1 &&
-      records[0]?.actor === 'worker' &&
-      records[0].action === action
-    );
-  });
+    if (!d.sent_at && allowPending && !records.length && d.sha256 === null) continue;
+    const kind = responseKind(d.kind);
+    if (
+      !d.sent_at ||
+      d.failed_at ||
+      records.length !== 1 ||
+      records[0]?.actor !== 'worker' ||
+      records[0]?.action !== action
+    )
+      issues.push({ kind, reason: 'DELIVERY' });
+    else if (d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
+      issues.push({ kind, reason: 'DIGEST' });
+  }
+  return issues;
 }
 
 // Scan only the intake acknowledgment fields. Keep the 837, 835 and audit details
 // out of the queue response. An ordinary pending delivery is not a discrepancy.
 export async function acknowledgmentIssues(tx: Prisma.TransactionClient, batches?: string[]) {
-  const issues = new Set<string>();
+  const issues = new Map<string, AcknowledgmentProblem[]>();
   if (batches?.length === 0) return issues;
   const scope = batches
     ? Prisma.sql`AND c.batch_id IN (${Prisma.join(batches.map((id) => Prisma.sql`${id}::uuid`))})`
@@ -163,11 +191,11 @@ export async function acknowledgmentIssues(tx: Prisma.TransactionClient, batches
       WHERE (${after}::uuid IS NULL OR c.id>${after}::uuid) ${scope}
       ORDER BY c.id LIMIT 250`;
     for (const row of rows) {
-      if (
-        !matchesIntake(row, row.source) ||
-        !matchesPublication(row.documents, row.audits, row.s3_demo, true)
-      )
-        issues.add(row.id);
+      const problems = intakeProblems(row, row.source);
+      for (const issue of publicationProblems(row.documents, row.audits, row.s3_demo, true)) {
+        if (!problems.some((p) => p.kind === issue.kind)) problems.push(issue);
+      }
+      if (problems.length) issues.set(row.id, problems);
       after = row.id;
     }
     if (rows.length < 250) return issues;
