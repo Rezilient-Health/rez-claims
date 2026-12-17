@@ -1,3 +1,4 @@
+import { WorkbookReview } from './WorkbookReview.js';
 import { Reports, Audit } from './Reporting.js';
 import { SettlementReview } from './SettlementReview.js';
 import { ReferenceAdmin } from './ReferenceAdmin.js';
@@ -822,6 +823,7 @@ export function Operations() {
         ) : (
           <p role="alert">Audit access requires an admin or observer role.</p>
         ))}
+      {tab === 'Reference data' && allowed(role, 'reference') && <WorkbookReview />}
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin

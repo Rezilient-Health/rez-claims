@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.4 reporting and audit · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.5 private workbook staging · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.4 payment and exception operations |
-| Current item | H1.4 reporting and audit |
+| Previous item | H1.4 reporting and audit |
+| Current item | C1.5 private workbook staging |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/reporting / 9dce1a1 |
-| Scope / paths | Local synthetic only. Web, API, shared packages, tests and handoff. Preserve Demo. |
-| Next concrete step | Review H1.4 reporting and audit |
-| Next item in phase | H1.3 partner acceptance pending partner and business inputs |
-| Next queued package | H1.3 partner acceptance pending partner and business inputs |
+| Branch / base | feat/schedule-staging / 2710af8 |
+| Scope / paths | Review-only local workbook importer, tests and structural handoff. No rates committed or activated. |
+| Next concrete step | Review flagged methods, units and rounding before any pricing work |
+| Next item in phase | C2.4 provisional claims identity |
+| Next queued package | C2.4 provisional claims identity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.4 evidence below. |
+| Verification | See dated C1.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -367,3 +367,7 @@ Codex implemented G3.4 payment and exception operations for the local synthetic 
 ### December 17, 2026 — H1.4 reporting and audit — awaiting_review
 
 Codex implemented H1.4 reporting and audit for the local synthetic workspace. All 61 workspace tests, browser flows, HTTP/SFTP exchange, operations drill, smoke and local health passed. Verified returned and outstanding totals, audit pagination and role restrictions. After reproducing a generated-key parsing issue, 150 SFTP probes passed with fixture validation. See LOCAL_EVIDENCE.md for the pg deprecation warning and test limits. Next inputs include the schedule and scenario transcript, employee identity policy, partner guides, SFTP provisioning and bank sandbox. No live access or approvals granted.
+
+### December 17, 2026 — C1.5 private workbook staging — awaiting_review
+
+Codex implemented local staging and browser review only. Python synthetic test and web typecheck passed. Two private workbooks staged with 4,317 professional, 886 ASP, 73 facility and 46 note rows. No activation. See DECISIONS.md for human review.
