@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
-import { fundingModes, previewFunding, type FundingMode } from '@rez-claims/domain/routing-preview';
+import {
+  fundingCheck,
+  fundingModes,
+  previewFunding,
+  type FundingMode,
+} from '@rez-claims/domain/routing-preview';
 import { money } from './demoModel.js';
 import { human } from './ReviewReason.js';
 
 export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
   const [mode, select] = useState<FundingMode>('Mixed employers');
   const review = previewFunding(batch.claims, mode);
+  const [balances, setBalances] = useState(new Map<string, string>());
+  const check = fundingCheck(review, balances);
   const link = (item: { id: string; scenario: string }) => (
     <Link to={'/runs?batch=' + batch.id + '&claim=' + item.id}>
       {human(item.scenario.toUpperCase().replaceAll('-', '_'))}
@@ -38,9 +45,10 @@ export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
         <>
           <div className="op-line" role="status">
             <strong>
-              {review.pending} awaiting reservation · {review.groups.length} proposed batches
+              {review.pending} awaiting reservation · {review.groups.length} proposed{' '}
+              {review.groups.length === 1 ? 'batch' : 'batches'}
             </strong>
-            <span>{review.exceptions.length} need review</span>
+            <span>Needs review · {review.exceptions.length}</span>
           </div>
           {review.exceptions.length > 0 && (
             <p>Resolve every exception before considering the whole run. No partial release.</p>
@@ -53,6 +61,48 @@ export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
               </strong>
             </div>
           ))}
+          {check.accounts.length > 0 && (
+            <>
+              <h3>Account balances</h3>
+              <p>
+                Enter a test balance in dollars for each account. Payees on the same account share
+                its balance. Unresolved claims are excluded from demand.
+              </p>
+              {check.accounts.map((a) => (
+                <div className="op-line" key={a.key}>
+                  <label>
+                    {a.group} / {a.funding}
+                    <br />
+                    <input
+                      aria-label={'Available dollars for ' + a.group + ' ' + a.funding}
+                      inputMode="decimal"
+                      placeholder="Available ($)"
+                      value={balances.get(a.key) ?? ''}
+                      aria-invalid={a.invalid}
+                      onChange={(e) => setBalances(new Map(balances).set(a.key, e.target.value))}
+                    />
+                  </label>
+                  <span>Required {money(a.required)}</span>
+                  <strong className={a.gap || a.invalid ? 'routing-held' : ''}>
+                    {a.invalid
+                      ? 'Enter dollars with up to two decimal places'
+                      : a.gap === null
+                        ? 'Balance needed'
+                        : a.gap
+                          ? 'Short by ' + money(a.gap)
+                          : 'Remaining ' + money(a.available! - a.required)}
+                  </strong>
+                </div>
+              ))}
+              <div className="op-line" role="status">
+                <strong>{check.status}</strong>
+                <button className="link" onClick={() => setBalances(new Map())}>
+                  Clear test balances
+                </button>
+              </div>
+              <h3>Proposed batches</h3>
+            </>
+          )}
           {review.groups.map((g) => (
             <details className="routing-row" key={[g.group, g.funding, g.payee].join('/')}>
               <summary>

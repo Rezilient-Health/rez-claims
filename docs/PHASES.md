@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.5 review funding boundaries for mixed employer batches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.6 simulate independent balances and shortfalls by funding source · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **G1.6** — Compare combined demand with separate synthetic balances by employer and account.
+- [ ] **G1.7** — Verify distinct recorded actors before and after reservation.
+- [x] **G1.6** — Compare combined demand with separate synthetic balances by employer and account.
 - [x] **G1.5** — Review mixed employer funding boundaries using synthetic routing only.
 - [x] **H1.11** — Reject inconsistent employer report totals and duplicate rows.
 - [x] **H1.10** — Compare group and unresolved totals across local runs without double counting repeated cohorts.

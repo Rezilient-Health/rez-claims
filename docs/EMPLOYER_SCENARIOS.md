@@ -94,3 +94,5 @@ In Operations → Payments, select a completed local run with approvals awaiting
 The mixed employer fixture assigns SYN-A two payees sharing SYN-FA. SYN-B uses SYN-FB and shares one payee with SYN-A. Each proposed batch has a single employer, funding account and payee. Expand a batch to see amounts and open its claims. Try a missing location route, conflicting identity or missing payee to see affected approvals leave the proposal. Existing reservations, settlements and returns are outside the comparison.
 
 Production approval batches, authoritative payee mappings, funding sources, trace linkage and separation of preparer and approver require finance review under section 12 of the build handoff.
+
+Enter a hypothetical dollar balance for each employer account. Two payees on the same account compete for the same dollars. Surplus on another account cannot cover a shortfall. One cent short keeps the entire proposal waiting. The inputs stay in the current view until cleared or the run changes. They never replenish the simulated bank.

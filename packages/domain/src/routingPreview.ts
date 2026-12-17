@@ -279,3 +279,35 @@ export function previewFunding(rows: readonly Candidate[], mode: FundingMode) {
   }
   return { groups: [...groups.values()], exceptions, pending: pending.length };
 }
+
+export function fundingCheck(
+  review: ReturnType<typeof previewFunding>,
+  balances: ReadonlyMap<string, string>,
+) {
+  const demand = new Map<string, { group: string; funding: string; required: number }>();
+  for (const { group, funding, total } of review.groups) {
+    const key = JSON.stringify([group, funding]);
+    const required = (demand.get(key)?.required ?? 0) + total;
+    if (!Number.isSafeInteger(required)) throw Error('UNSAFE_FUNDING_TOTAL');
+    demand.set(key, { group, funding, required });
+  }
+  const accounts = Array.from(demand, ([key, row]) => {
+    const raw = balances.get(key)?.trim() ?? '';
+    const match = /^(\d{1,13})(?:\.(\d{1,2}))?$/.exec(raw);
+    const available = match
+      ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+      : null;
+    const gap = available === null ? null : Math.max(0, row.required - available);
+    return { ...row, key, available, gap, invalid: !!raw && !match };
+  });
+  const status = review.exceptions.length
+    ? 'Resolve claim exceptions'
+    : !accounts.length
+      ? 'No pending approvals'
+      : accounts.some((a) => a.gap === null)
+        ? 'Check all account balances'
+        : accounts.some((a) => a.gap)
+          ? 'Funding shortfall · entire run waits'
+          : 'All proposed batches covered';
+  return { accounts, status };
+}

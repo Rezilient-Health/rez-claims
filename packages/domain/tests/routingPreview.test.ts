@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  fundingCheck,
   registeredRoute,
   previewRouting,
   previewFunding,
@@ -164,4 +165,29 @@ test('only verified unpaid approvals enter the proposal, with no fallback payee 
     ).pending,
     0,
   );
+});
+test('multiple payees share one balance and surplus cannot cross employers', () => {
+  const review = previewFunding(approvals, 'Mixed employers');
+  const inputs = new Map<string, string>();
+  const result = () => fundingCheck(review, inputs);
+  const [a, b] = result().accounts;
+  assert.ok(a && b);
+  assert.equal(a.required, 304);
+  assert.equal(b.required, 102);
+  inputs.set(b.key, '5000');
+  for (const raw of ['', '-1', '1e3', '0.011', 'Infinity', '10000000000000']) {
+    inputs.set(a.key, raw);
+    assert.equal(result().status, 'Check all account balances');
+  }
+  inputs.set(a.key, '3.03');
+  assert.equal(result().accounts[0]!.gap, 1);
+  assert.equal(result().status, 'Funding shortfall · entire run waits');
+  inputs.set(a.key, '3.04');
+  assert.equal(result().status, 'All proposed batches covered');
+  assert.equal(
+    fundingCheck(previewFunding(approvals, 'Missing payee'), inputs).status,
+    'Resolve claim exceptions',
+  );
+  inputs.clear();
+  assert.equal(result().status, 'Check all account balances');
 });

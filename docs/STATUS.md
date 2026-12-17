@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.5 review funding boundaries for mixed employer batches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.6 simulate independent balances and shortfalls by funding source · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.11 verify reconciliation against inconsistent report totals |
-| Current item | G1.5 review funding boundaries for mixed employer batches |
+| Previous item | G1.5 review funding boundaries for mixed employer batches |
+| Current item | G1.6 simulate independent balances and shortfalls by funding source |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/funding-review / 6e42779 |
-| Scope / paths | Shadow funding review in domain, routing comparison UI and browser tests. No active grouping or release policy. |
-| Next concrete step | Check combined payee demand against each simulated account |
-| Next item in phase | G1.6 simulate independent balances and shortfalls by funding source |
-| Next queued package | G1.6 simulate independent balances and shortfalls by funding source |
+| Branch / base | feat/funding-shortfalls / 5865927 |
+| Scope / paths | Read-only account balance inputs in FundingReview, domain checks and mobile browser drill. No ledger changes. |
+| Next concrete step | Check recorded preparer and approver evidence before simulation advances |
+| Next item in phase | G1.7 verify separation of preparer and payment approver for simulated reservations |
+| Next queued package | G1.7 verify separation of preparer and payment approver for simulated reservations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.5 evidence below. |
+| Verification | See dated G1.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -491,3 +491,7 @@ Codex added shared contract validation for H1. Report reads and CSV generation r
 ### December 17, 2026 — G1.5 review funding boundaries for mixed employer batches — awaiting_review
 
 Codex implemented a read-only funding comparison in Operations → Payments under handoff §12. A single local run supplies pending approvals, synthetic mappings supply group, account and payee. npm run check passed 107 tests and node scripts/registered-report-browser.mjs verified mobile mixed groups, missing routes and payees, and unchanged PostgreSQL run data. No new payment authority. Production grouping and TRNs await Finance.
+
+### December 17, 2026 — G1.6 simulate independent balances and shortfalls by funding source — awaiting_review
+
+Codex implemented account-level funding simulation under §12 with dollar inputs, cents validation and no cross-employer transfers. npm run check passed 108 tests. node scripts/registered-report-browser.mjs verified the one-cent gap, surplus isolation, invalid precision, exact coverage, exception handling, clearing and no database writes to claims. These values are hypothetical only.
