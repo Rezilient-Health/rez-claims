@@ -52,11 +52,8 @@ export async function priceBatch(
 ) {
   const input = await claims.reference(batch);
   const draft = localProposal(input);
-  const snapshot = await rosters.read(
-    await rosters.load(input?.roster ?? referenceTemplate.roster),
-  );
-  if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
-  await claims.process(batch, worker, snapshot, await schedules.importProposal(draft));
+  const rosterId = await rosters.load(input?.roster ?? referenceTemplate.roster);
+  await claims.process(batch, worker, rosterId, await schedules.importProposal(draft));
 }
 export async function localRuns(
   url: string,

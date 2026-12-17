@@ -3,6 +3,7 @@ import {
   localProposal,
   matchesProposal,
   verifiedSchedule,
+  verifiedRoster,
 } from './localReference.js';
 import {
   blockedReservations,
@@ -37,7 +38,6 @@ import {
   WorkPage,
   WorkFilter,
   LocalReview,
-  Roster,
   parseCanonicalClaim,
   scenarios,
   LocalCommand,
@@ -153,9 +153,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     verifyRemittance(doc, { ...claim, events }, false);
     const review = LocalReview.parse(claim.review);
     const { schedule, reference } = await verifiedSchedule(tx, claim.batch_id, review.schedule);
+    const roster = await verifiedRoster(tx, reference, review.roster);
+    const canonical = parseCanonicalClaim(claim.canonical);
+    const fresh = priceLocal(canonical, [], roster, schedule);
     if (
-      recordedPricing(reference, schedule.id, parseCanonicalClaim(claim.canonical), review) !==
-      'Matched'
+      fresh.holds.length ||
+      !review.eligible ||
+      JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review)
     )
       throw Error('REPRICE_REQUIRED');
     await verifyGroup(tx, claim.batch_id, claim.id);
@@ -329,16 +333,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       throw new Error('BLOCKED');
     const canonical = parseCanonicalClaim(c.canonical);
     // Rebuild the decision from the pinned synthetic inputs, including on payout.
-    const source = await tx.roster_snapshots.findUniqueOrThrow({
-      where: { id: review.roster },
-    });
-    const { schedule } = await verifiedSchedule(tx, batch_id, review.schedule);
-    const fresh = priceLocal(
-      canonical,
-      [],
-      { id: source.id, sourceHash: source.source_hash, records: Roster.parse(source.records) },
-      schedule,
-    );
+    const { schedule, reference } = await verifiedSchedule(tx, batch_id, review.schedule);
+    const roster = await verifiedRoster(tx, reference, review.roster);
+    const fresh = priceLocal(canonical, [], roster, schedule);
     const signature = (r: LocalReview) =>
       JSON.stringify([
         r.total,
@@ -1726,13 +1723,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           });
       });
     },
-    async process(
-      batch: string,
-      worker: string,
-      snapshot: Parameters<typeof priceLocal>[2],
-      scheduleId: string,
-    ) {
-      const { schedule } = await verifiedSchedule(db, batch, scheduleId);
+    async process(batch: string, worker: string, rosterId: string, scheduleId: string) {
+      const { schedule, reference } = await verifiedSchedule(db, batch, scheduleId);
+      const snapshot = await verifiedRoster(db, reference, rosterId);
       const rows = await db.local_claims.findMany({
         where: { batch_id: batch, claim_state: 'QUEUED' },
       });

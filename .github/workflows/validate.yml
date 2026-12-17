@@ -35,6 +35,7 @@ jobs:
       - run: node scripts/reference-drill.mjs
       - run: npm run test:draft-pricing
       - run: npm run test:schedule-integrity
+      - run: npm run test:roster-integrity
       - run: node scripts/operations-drill.mjs
       - run: node scripts/line-proposal-drill.mjs
       - run: node scripts/schedule-drill.mjs

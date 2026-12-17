@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { Reference, referenceTemplate, Schedule } from '@rez-claims/contracts';
+import { Reference, referenceTemplate, Schedule, parseRoster, Roster } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -81,4 +81,21 @@ export async function verifiedSchedule(
   });
   if (!row || !matchesProposal(row, expected)) throw Error('SCHEDULE_CHANGED');
   return { schedule: row, reference: saved ?? Reference.parse(referenceTemplate) };
+}
+
+export async function verifiedRoster(
+  tx: Prisma.TransactionClient,
+  reference: Reference,
+  id: string,
+) {
+  const row = await tx.roster_snapshots.findUnique({ where: { id } });
+  const parsed = Roster.safeParse(row?.records);
+  if (
+    !row ||
+    row.source_hash !== digest(reference.roster) ||
+    !parsed.success ||
+    !isDeepStrictEqual(parsed.data, parseRoster(reference.roster))
+  )
+    throw Error('ROSTER_CHANGED');
+  return { id, sourceHash: row.source_hash, records: parsed.data };
 }
