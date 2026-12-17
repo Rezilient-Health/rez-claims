@@ -1,5 +1,7 @@
 # Phase plan
 
+**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](REVIEW_PREVIEW.md)
+
 **Implementation: authorized December 16, 2026 — A1 preview restored, awaiting review. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
@@ -226,6 +228,8 @@ Prerequisites: A2, D3, D5; decision 11; Q3. Source: §11.
 Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
 
 ### E2 — Review UI
+
+The [synthetic preview](REVIEW_PREVIEW.md) covers queue navigation, sample evidence and local actions. The checklist below tracks production integration with E1 and remains open.
 
 Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
 

@@ -43,6 +43,8 @@ services:
       CLAIMS_LOCAL_ROOT: /app/.local/exchange
       CLAIMS_API_HOST: 0.0.0.0
       CLAIMS_API_PORT: "4310"
+    volumes:
+      - review_data:/app/.local/review
     ports:
       - "127.0.0.1:4310:4310"
     healthcheck:
@@ -63,5 +65,6 @@ services:
     volumes:
       - exchange_data:/app/.local/exchange
 volumes:
+  review_data:
   postgres_data:
   exchange_data:

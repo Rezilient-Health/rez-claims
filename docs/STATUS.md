@@ -1,5 +1,7 @@
 # Current work and conversation handoff
 
+**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](REVIEW_PREVIEW.md)
+
 Updated: December 16, 2026 (America/Denver). Program status: **awaiting_review** for A1. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
@@ -7,16 +9,16 @@ Richard authorized starting the app/framework in this conversation on December 1
 | Field | Current value |
 | --- | --- |
 | Previous item | A1.3 preview restored and verified in Chromium |
-| Current item | A1 — review of completed foundations ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) |
+| Current item | E2 synthetic preview — queue, details and local activity |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/a1-foundations` / `a08bd82` |
+| Branch / base | `feat/e2-review-preview` / `f25a692` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | Richard reviews PR #1; resolve Q1 queue boundary and Q3 separate remittance/payment state design before A2.1 |
-| Next item in phase | A2.1 after design questions Q1/Q3 are resolved |
+| Next concrete step | Try WM-10481 and compare the available actions with WM-10482 |
+| Next item in phase | E2.1 production queue after E1 authorization and evidence contracts |
 | Next queued package | A2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
 | Blockers | No A1 design blocker. AWS test SSO expired; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | Build, 8 tests, synthetic smoke, PostgreSQL and non-root containers passed; [A1 evidence](A1_FOUNDATIONS_EVIDENCE.md); hosted implementation CI passed; current-head checks linked from PR #1 |
+| Verification | Preview build and nine tests passed. Chromium verified filters, paging, activity after API restart, reopening and narrow-screen details. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -72,3 +74,7 @@ Required human approvals / outstanding risks:
 ### December 16, 2026 — A1.3 preview restored
 
 Codex (AI) on feat/a1-foundations from 51e88d7. Both ports refused connections with Docker stopped and the host web process gone. Added a detached Compose web service, API restart policy, preview proxy, CI probes and local instructions. Compose startup passed and Chromium rendered the connected synthetic status through port 4311. Docker Desktop must stay running. A1 remains under review in PR #1. Next step is review and Q1/Q3 resolution before A2.1.
+
+### December 16, 2026 — E2 synthetic preview awaiting review
+
+Codex (AI) built a local review workflow over A1.3 on feat/e2-review-preview. Web, API, contracts and Compose volume support synthetic reviews. The build and nine tests passed. Chromium verified the queue and a review persisted through an API restart. The next step is feedback on the sample workflow. E2.1 production integration depends on E1, with A2 queue and state questions still open. No production package was accepted.

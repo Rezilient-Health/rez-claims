@@ -34,7 +34,7 @@ npm run dev:worker
 npm run dev:web
 ```
 
-Open **http://127.0.0.1:4311**. The web dev server proxies `/api` to port 4310. The API exposes `GET /healthz` (process liveness only) and `GET /api/status` (foundation capabilities); all claim/payment routes return 404. The worker initializes its local adapter and waits for shutdown; polling is deliberately not implemented until B3. Ctrl-C stops each process.
+Open **http://127.0.0.1:4311**. The web dev server proxies `/api` to port 4310. The synthetic review queue uses `GET /api/preview` and `POST /api/preview`. See [review preview](REVIEW_PREVIEW.md). The API exposes `GET /healthz` (process liveness only) and `GET /api/status` (foundation capabilities); all claim/payment routes return 404. The worker initializes its local adapter and waits for shutdown; polling is deliberately not implemented until B3. Ctrl-C stops each process.
 
 `CLAIMS_ENV` must explicitly be `local`, `test` or `ci`; data mode must be `synthetic`, storage `local`, and AI `off`. Unsupported/missing settings fail startup with an opaque error. No cloud credentials are needed. The API binds loopback by default; Compose explicitly binds inside the container while exposing only host loopback.
 
