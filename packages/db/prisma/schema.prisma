@@ -149,6 +149,7 @@ model local_claims {
  @@unique([batch_id,scenario])
 }
 model local_events {
+ bank_reference String? @unique @db.Uuid
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  claim_id String @db.Uuid
  claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)

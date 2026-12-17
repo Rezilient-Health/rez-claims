@@ -18,6 +18,13 @@ export const scenarios = [
 export type Scenario = (typeof scenarios)[number];
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('settle'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    bankReference: z.uuid(),
+    confirmedCents: z.int().min(0).max(2147483647),
+  }),
+  z.strictObject({
     action: z.literal('acknowledge'),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -32,15 +39,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
   }),
   z.strictObject({
-    action: z.enum([
-      'resolve',
-      'approve',
-      'reserve',
-      'replenish',
-      'initiate',
-      'settle',
-      'reconcile',
-    ]),
+    action: z.enum(['resolve', 'approve', 'reserve', 'replenish', 'initiate', 'reconcile']),
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),
@@ -113,6 +112,7 @@ export const LocalRuns = z.array(
           z.object({
             action: z.string(),
             actor: z.string(),
+            bank_reference: z.uuid().nullable(),
             amount: z.int().nullable(),
             at: z.string(),
           }),

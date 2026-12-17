@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.3 shortfall tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.3 local confirmation tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.2 funding wait |
-| Current item | G1.3 shortfall tests |
+| Previous item | G3.2 simulated mismatch |
+| Current item | G3.3 local confirmation tests |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/g1-synthetic-funding` / `19969ed` |
-| Scope / paths | Local simulation only. Keep financial approvals external. |
-| Next concrete step | Confirm funding policy with finance |
-| Next item in phase | G2 needs finance rules. G3 simulated confirmations next. |
-| Next queued package | G2 needs finance rules. G3 simulated confirmations next. |
+| Branch / base | `feat/g3-bank-confirmation` / `ce94e04` |
+| Scope / paths | Local claims and simulated bank only |
+| Next concrete step | Confirm bank feed and return rules |
+| Next item in phase | E1 server validation |
+| Next queued package | E1 server validation |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated G1.3 evidence below. |
+| Verification | See the dated G3.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -198,3 +198,7 @@ Codex added local 835 document IDs and SHA-256 checks, immutable response decisi
 ### December 16, 2026 — G1.3 shortfall tests — awaiting_review
 
 Codex added a zero balance preset, durable funding wait and one top-up under batch lock. Worker build, web typecheck, five database tests and both journeys passed. No bank integration.
+
+### December 16, 2026 — G3.3 local confirmation tests — awaiting_review
+
+Codex added unique synthetic bank references, immutable confirmations and correction flow. Five database tests and both 14-case journeys passed. Finance sign-off remains open.

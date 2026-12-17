@@ -53,7 +53,8 @@ try {
   'publicationFailures',(SELECT count(*) FROM local_documents WHERE failed_at IS NOT NULL),
   'localResponseRejected',(SELECT count(*) FROM local_claims WHERE remit_state='REJECTED'),
   'localResponsePending',(SELECT count(*) FROM local_claims WHERE remit_state='SENT'),
-  'awaitingFunds',(SELECT count(*) FROM local_claims WHERE payment_state='AWAITING_FUNDS'),
+  'bankMismatches',(SELECT count(*) FROM local_claims c JOIN local_events e ON e.claim_id=c.id WHERE e.action='BANK_MISMATCH' AND c.payment_state='INITIATED'),
+ 'awaitingFunds',(SELECT count(*) FROM local_claims WHERE payment_state='AWAITING_FUNDS'),
   'localOnHold',(SELECT count(*) FROM local_claims WHERE claim_state='HELD'),
   'jobsRunning',(SELECT count(*) FROM claim_jobs WHERE status='RUNNING'),
   'jobsReady',(SELECT count(*) FROM claim_jobs WHERE status='READY'),
@@ -67,6 +68,7 @@ try {
   );
   if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
   const review =
+    counts.bankMismatches > 0 ||
     counts.awaitingFunds > 0 ||
     counts.blockedBatches > 0 ||
     counts.publicationFailures > 0 ||

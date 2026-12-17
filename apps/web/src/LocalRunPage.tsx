@@ -72,6 +72,7 @@ export function LocalRunPage() {
     (a, b) => scenarios.indexOf(a.scenario) - scenarios.indexOf(b.scenario),
   );
   const c = rows.find((r) => r.id === selected) ?? rows[0];
+  const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
   const payments = rows.filter((r) => r.events.some((e) => e.action === 'RESERVE'));
   const paid = payments
     .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
@@ -283,7 +284,30 @@ export function LocalRunPage() {
                   investigation.
                 </aside>
               )}
+              {mismatch && (
+                <aside>
+                  Bank amount differs from the approved payment. Settlement and reconciliation
+                  require a corrected confirmation.
+                </aside>
+              )}
               <div className="run-actions">
+                {c.payment === 'INITIATED' && !mismatch && (
+                  <button
+                    className="link"
+                    disabled={mutation.isPending || query.isError}
+                    onClick={() =>
+                      mutation.mutate({
+                        action: 'settle',
+                        id: c.id,
+                        version: c.version,
+                        bankReference: crypto.randomUUID(),
+                        confirmedCents: c.review!.total! - 1,
+                      })
+                    }
+                  >
+                    Simulate one cent short
+                  </button>
+                )}
                 {c.remit === 'SENT' &&
                   c.documents
                     .filter((d) => d.kind === '835' && d.sent)
@@ -325,9 +349,21 @@ export function LocalRunPage() {
                     className="run-button"
                     key={action}
                     disabled={mutation.isPending || query.isError}
-                    onClick={() => mutation.mutate({ id: c.id, version: c.version, action })}
+                    onClick={() =>
+                      mutation.mutate(
+                        action === 'settle'
+                          ? {
+                              action,
+                              id: c.id,
+                              version: c.version,
+                              bankReference: crypto.randomUUID(),
+                              confirmedCents: c.review!.total!,
+                            }
+                          : { id: c.id, version: c.version, action },
+                      )
+                    }
                   >
-                    {label}
+                    {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
                   </button>
                 ))}
               </div>
@@ -354,6 +390,7 @@ export function LocalRunPage() {
                   <span>
                     {readable(e.action)} {e.amount !== null && money(e.amount)}
                     <small>{e.actor}</small>
+                    {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
                   </span>
                   <span>{new Date(e.at).toLocaleTimeString()}</span>
                 </div>

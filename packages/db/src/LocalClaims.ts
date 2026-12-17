@@ -27,9 +27,17 @@ async function event(
   action: string,
   actor = 'worker',
   amount?: number,
+  bank_reference?: string,
 ) {
   await tx.local_events.create({
-    data: { claim_id: id, revision, action, actor, amount: amount ?? null },
+    data: {
+      claim_id: id,
+      revision,
+      action,
+      actor,
+      bank_reference: bank_reference ?? null,
+      amount: amount ?? null,
+    },
   });
   await tx.audit_events.create({ data: { entity: 'local_claim', entity_id: id, actor, action } });
 }
@@ -330,6 +338,15 @@ export function createLocalClaims(url: string) {
           events: await tx.local_events.findMany({ where: { claim_id: id } }),
           documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
         };
+        if (command.action === 'settle') {
+          const prior = await tx.local_events.findUnique({
+            where: { bank_reference: command.bankReference },
+          });
+          if (prior) {
+            if (prior.claim_id === id && prior.amount === command.confirmedCents) return;
+            throw new Error('REFERENCE_CONFLICT');
+          }
+        }
         if (command.action === 'acknowledge') {
           const d = c.documents.find(
             (d) => d.id === command.documentId && d.kind === '835' && d.sent_at,
@@ -458,10 +475,14 @@ export function createLocalClaims(url: string) {
           actor = 'local bank';
           payment = 'INITIATED';
           posting = amount;
-        } else if (action === 'settle' && payment === 'INITIATED') {
+        } else if (command.action === 'settle' && payment === 'INITIATED') {
           actor = 'local bank';
-          payment = 'SETTLED';
-          posting = amount;
+          posting = command.confirmedCents;
+          if (posting !== amount) {
+            if (c.events.some((e) => e.action === 'BANK_MISMATCH'))
+              throw new Error('CORRECTION_REQUIRED');
+            label = 'BANK_MISMATCH';
+          } else payment = 'SETTLED';
         } else if (command.action === 'acknowledge' && remit === 'SENT') {
           const [kind, result] = command.response.split('_');
           await tx.local_documents.update({
@@ -484,7 +505,7 @@ export function createLocalClaims(url: string) {
         } else throw new Error('INVALID_TRANSITION');
         if (
           (action === 'initiate' && c.batch.trigger_at === 'INITIATION') ||
-          (action === 'settle' && c.batch.trigger_at === 'SETTLEMENT')
+          (label === 'SETTLE' && c.batch.trigger_at === 'SETTLEMENT')
         ) {
           remit = 'READY';
           const documentId = randomUUID();
@@ -515,7 +536,15 @@ export function createLocalClaims(url: string) {
             version: { increment: 1 },
           },
         });
-        await event(tx, id, c.version + 1, label, actor, posting);
+        await event(
+          tx,
+          id,
+          c.version + 1,
+          label,
+          actor,
+          posting,
+          command.action === 'settle' ? command.bankReference : undefined,
+        );
       });
     },
     async close() {

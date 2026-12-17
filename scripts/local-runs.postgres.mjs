@@ -123,9 +123,27 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await assert.rejects(store.command({ action: 'approve', id: row.id, version: row.version }));
       assert.ok(!row.documents.some((d) => d.kind === '835'));
     }
+    const reference = randomUUID();
     const move = async (action, scenario = 'professional') => {
       const c = await getCase(scenario);
-      await store.command({ action, id: c.id, version: c.version });
+      const request = { action, id: c.id, version: c.version };
+      if (action === 'settle') {
+        const confirmation = {
+          ...request,
+          confirmedCents: c.review.total,
+          bankReference: reference,
+        };
+        if (scenario !== 'professional') {
+          await assert.rejects(store.command(confirmation), /REFERENCE_CONFLICT/);
+          confirmation.bankReference = randomUUID();
+        }
+        await store.command(confirmation);
+        await store.command(confirmation);
+        await assert.rejects(
+          store.command({ ...confirmation, confirmedCents: 0 }),
+          /REFERENCE_CONFLICT/,
+        );
+      } else await store.command(request);
     };
     await move('resolve', 'possible-duplicate');
     assert.equal((await getCase('possible-duplicate')).claim, 'REVIEW');
@@ -147,6 +165,20 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     }
     await move('reserve');
     await move('initiate');
+    const initiated = await getCase('professional');
+    const mismatch = {
+      action: 'settle',
+      id: initiated.id,
+      version: initiated.version,
+      bankReference: randomUUID(),
+      confirmedCents: 12499,
+    };
+    await store.command(mismatch);
+    await store.command(mismatch);
+    const pending = await getCase('professional');
+    assert.equal(pending.payment, 'INITIATED');
+    assert.equal(pending.events.at(-1).action, 'BANK_MISMATCH');
+    await assert.rejects(move('reconcile'));
     assert.equal(
       (await getCase('professional')).remit,
       trigger === 'INITIATION' ? 'READY' : 'NONE',
