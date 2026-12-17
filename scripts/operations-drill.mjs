@@ -17,6 +17,13 @@ await sandbox((lab) =>
   stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
     const get = async () => (await store.list(undefined, batch))[0];
     const run = await get();
+    const identity = (scenario) => run.claims.find((c) => c.scenario === scenario).personId;
+    assert.equal(identity('bad-isa'), null);
+    assert.ok(identity('professional'));
+    assert.notEqual(identity('professional'), identity('facility'));
+    for (const scenario of ['exact-duplicate', 'possible-duplicate'])
+      assert.equal(identity(scenario), identity('professional'));
+    assert.equal(run.claims.filter((c) => c.personId).length, 13);
     assert.ok(assess(run).every((x) => x.status === 'Passed'));
     assert.equal((await store.overview()).rows.length, 14);
     const config = { action: 'configure', version: 0, settings: defaults };
@@ -139,6 +146,8 @@ await sandbox((lab) =>
           (c) => c.scenario === scenario,
         );
         assert.equal(result.claim, 'REVIEW');
+        assert.ok(result.personId);
+        if (source.personId) assert.equal(result.personId, source.personId);
         assert.notEqual(source.receipt, result.receipt);
         assert.ok((await receipts.detail(result.receipt)).claim);
         assert.equal((await receipts.detail(source.receipt)).state, 'REJECTED');

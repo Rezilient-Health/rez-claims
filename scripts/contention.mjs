@@ -16,12 +16,15 @@ export async function stage(lab, count, task) {
     const rows = [];
     for (const id of ids) {
       const [batch] = await store.list(undefined, id);
+      assert.equal(batch.problem, null, 'Synthetic run failed: ' + batch.problem);
       assert.equal(batch.claims.length, 14);
       assert.equal(batch.claims.filter((c) => c.claim === 'HELD').length, 6);
       assert.equal(batch.claims.filter((c) => c.claim === 'REJECTED').length, 3);
       assert.ok(batch.claims.every((c) => c.documents.every((d) => d.sent)));
       rows.push(batch.claims.find((c) => c.scenario === 'professional'));
     }
+    assert.ok(rows[0].personId);
+    assert.equal(new Set(rows.map((row) => row.personId)).size, 1);
     return await task({ store, worker, rows, ids });
   } finally {
     await worker.close();
