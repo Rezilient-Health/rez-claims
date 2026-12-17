@@ -1,10 +1,17 @@
 import { createServer } from 'node:http';
-import { createFrameworkStatus, IntakeResponse, ReviewCommand } from '@rez-claims/contracts';
+import {
+  createFrameworkStatus,
+  IntakeResponse,
+  LocalCommand,
+  LocalRuns,
+  ReviewCommand,
+} from '@rez-claims/contracts';
 import type { createPreview } from './preview.js';
 
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: { list(): Promise<IntakeResponse['receipts']> },
+  local?: { list(): Promise<LocalRuns>; command(command: LocalCommand): Promise<void> },
 ) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -25,6 +32,35 @@ export function createApiServer(
           return send(200, IntakeResponse.parse({ receipts: await intake.list() }));
         } catch {
           return send(503, { error: 'intake_unavailable' });
+        }
+      }
+      if (local && request.url === '/api/local-runs') {
+        if (request.method === 'GET') return send(200, LocalRuns.parse(await local.list()));
+        if (request.method === 'POST') {
+          if (
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1'
+          )
+            return send(403, { error: 'synthetic_only' });
+          let body = '';
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 512) return send(413, { error: 'too_large' });
+          }
+          let value: unknown;
+          try {
+            value = JSON.parse(body);
+          } catch {
+            return send(400, { error: 'invalid_request' });
+          }
+          const input = LocalCommand.safeParse(value);
+          if (!input.success) return send(400, { error: 'invalid_request' });
+          try {
+            await local.command(input.data);
+          } catch {
+            return send(409, { error: 'command_conflict' });
+          }
+          return send(200, { ok: true });
         }
       }
       if (preview && request.url === '/api/preview') {

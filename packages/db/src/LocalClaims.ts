@@ -1,0 +1,399 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient, type Prisma } from './generated/prisma/client.js';
+import {
+  LocalRuns,
+  LocalReview,
+  parseCanonicalClaim,
+  scenarios,
+  type LocalCommand,
+  type Scenario,
+  type CanonicalClaim,
+} from '@rez-claims/contracts';
+import {
+  intakeChecks,
+  priceLocal,
+  reviewPreflight,
+  checkFunding,
+  assertBalanced,
+} from '@rez-claims/domain';
+import { createJobStore, enqueueInTransaction, jobKey } from './JobStore.js';
+type Tx = Prisma.TransactionClient;
+const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60000 };
+async function event(
+  tx: Tx,
+  id: string,
+  revision: number,
+  action: string,
+  actor = 'worker',
+  amount?: number,
+) {
+  await tx.local_events.create({
+    data: { claim_id: id, revision, action, actor, amount: amount ?? null },
+  });
+  await tx.audit_events.create({ data: { entity: 'local_claim', entity_id: id, actor, action } });
+}
+async function history(tx: Tx, batch: string, exclude?: string) {
+  const rows = await tx.local_claims.findMany({
+    where: { batch_id: batch, job_id: { not: null }, ...(exclude ? { id: { not: exclude } } : {}) },
+  });
+  return rows.map((r) => parseCanonicalClaim(r.canonical));
+}
+async function lock(tx: Tx, batch: string) {
+  await tx.$queryRaw`SELECT id FROM local_batches WHERE id=${batch}::uuid FOR UPDATE`;
+}
+const preparer = '00000000-0000-4000-8000-000000000001';
+const approver = '00000000-0000-4000-8000-000000000002';
+// Fixed synthetic actors. This adapter never verifies production credentials.
+function simulation(id: string, role: string, employerId: string) {
+  return {
+    async verifyBearer() {
+      return id;
+    },
+    async grant() {
+      return { actorId: id, employerId, role };
+    },
+  };
+}
+export function createLocalClaims(url: string) {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const jobs = createJobStore(url, policy);
+  return {
+    async list() {
+      const batches = await db.local_batches.findMany({
+        orderBy: { created_at: 'desc' },
+        take: 10,
+        include: {
+          claims: {
+            include: {
+              events: { orderBy: { revision: 'asc' } },
+              documents: { orderBy: { kind: 'asc' } },
+            },
+          },
+        },
+      });
+      return LocalRuns.parse(
+        batches.map((b) => ({
+          id: b.id,
+          createdAt: b.created_at.toISOString(),
+          trigger: b.trigger_at,
+          ready: b.ready,
+          claims: b.claims.map((c) => ({
+            id: c.id,
+            scenario: c.scenario,
+            receipt: c.receipt_id,
+            version: c.version,
+            claim: c.claim_state,
+            payment: c.payment_state,
+            remit: c.remit_state,
+            reasons: c.reasons,
+            review: c.review,
+            events: c.events.map((e) => ({ ...e, at: e.at.toISOString() })),
+            documents: c.documents.map((d) => ({ ...d, sent: !!d.sent_at })),
+          })),
+        })),
+      );
+    },
+    pending: () =>
+      db.local_batches.findMany({
+        where: { ready: false },
+        orderBy: { created_at: 'asc' },
+        take: 1,
+      }),
+    async receive(
+      batch: string,
+      scenario: Scenario,
+      sha256: string,
+      decode: (id: string) => CanonicalClaim | null,
+    ) {
+      return db.$transaction(async (tx) => {
+        await lock(tx, batch);
+        const receipt = await tx.inbound_files.findFirstOrThrow({
+          where: { sha256, duplicate_of: null },
+        });
+        if (await tx.local_claims.findUnique({ where: { receipt_id: receipt.receipt_id } })) return;
+        const claim = decode(receipt.receipt_id);
+        const prior = await history(tx, batch);
+        const envelopeError = !claim
+          ? 'INVALID_ISA'
+          : prior.some((p) => p.source.interchange === claim.source.interchange)
+            ? 'REUSED_CONTROL'
+            : null;
+        const checks =
+          claim && !envelopeError
+            ? intakeChecks(claim, 'SYN-P', prior)
+            : { errors: [envelopeError!], holds: [] };
+        const accepted = claim && checks.errors.length === 0;
+        const job = accepted
+          ? await enqueueInTransaction(
+              tx,
+              jobKey(receipt.receipt_id, claim.source.transaction, claim.claimReference),
+              policy.maxAttempts,
+            )
+          : null;
+        const row = await tx.local_claims.create({
+          data: {
+            batch_id: batch,
+            scenario,
+            receipt_id: receipt.receipt_id,
+            job_id: job,
+            ...(claim ? { canonical: claim } : {}),
+            reasons: accepted ? checks.holds : checks.errors,
+            claim_state: accepted ? 'QUEUED' : 'REJECTED',
+          },
+        });
+        await event(tx, row.id, 0, accepted ? 'ACCEPTED_AND_QUEUED' : 'INTAKE_REJECTED');
+        const docs = envelopeError ? ['TA1'] : ['999', '277CA'];
+        for (const kind of docs)
+          await tx.local_documents.create({
+            data: {
+              claim_id: row.id,
+              kind,
+              payload: {
+                kind,
+                synthetic: true,
+                receipt: receipt.receipt_id,
+                accepted: kind === '999' || !!accepted,
+                errors: kind === '999' ? [] : checks.errors,
+              },
+            },
+          });
+      });
+    },
+    async process(
+      batch: string,
+      worker: string,
+      snapshot: Parameters<typeof priceLocal>[2],
+      scheduleId: string,
+    ) {
+      const schedule = await db.fee_schedules.findFirstOrThrow({
+        where: { id: scheduleId, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+        include: { entries: true },
+      });
+      const rows = await db.local_claims.findMany({
+        where: { batch_id: batch, claim_state: 'QUEUED' },
+      });
+      for (const row of rows) {
+        await jobs.recoverOne(row.job_id!);
+        const lease = await jobs.take(worker, row.job_id!);
+        if (!lease) continue;
+        try {
+          await jobs.complete(lease, async (tx) => {
+            const claim = parseCanonicalClaim(row.canonical);
+            // The intake decision precedes later submissions. Never re-flag the original.
+            const result = priceLocal(claim, [], snapshot, schedule);
+            const reasons = [...new Set([...row.reasons, ...result.holds])];
+            await tx.local_claims.update({
+              where: { id: row.id },
+              data: {
+                version: 1,
+                review: result.review,
+                reasons,
+                claim_state: reasons.length ? 'HELD' : 'REVIEW',
+              },
+            });
+            await event(tx, row.id, 1, reasons.length ? 'REVIEW_HELD' : 'REVIEW_REQUIRED');
+          });
+        } catch {
+          await jobs.fail(lease);
+        }
+      }
+      const completed = await db.local_claims.count({
+        where: { batch_id: batch, claim_state: { not: 'QUEUED' } },
+      });
+      if (completed === scenarios.length)
+        await db.local_batches.update({ where: { id: batch }, data: { ready: true } });
+    },
+    unsent: () =>
+      db.local_documents.findMany({ where: { sent_at: null }, orderBy: { kind: 'desc' } }),
+    async sent(id: string, sha256: string) {
+      return db.$transaction(async (tx) => {
+        const doc = await tx.local_documents.findUniqueOrThrow({ where: { id } });
+        const changed = await tx.local_documents.updateMany({
+          where: { id, sent_at: null },
+          data: { sent_at: new Date(), sha256 },
+        });
+        if (!changed.count) return;
+        await tx.audit_events.create({
+          data: {
+            entity: 'local_document',
+            entity_id: id,
+            actor: 'worker',
+            action: 'LOCAL_PUBLICATION',
+          },
+        });
+        if (doc.kind === '835') {
+          const row = await tx.local_claims.update({
+            where: { id: doc.claim_id, remit_state: 'READY' },
+            data: { remit_state: 'SENT', version: { increment: 1 } },
+          });
+          await event(tx, row.id, row.version, 'REMITTANCE_SENT');
+        }
+      });
+    },
+    async command(command: LocalCommand) {
+      if (command.action === 'start') {
+        const row = await db.local_batches.upsert({
+          where: { id: command.id },
+          create: { id: command.id, trigger_at: command.trigger },
+          update: {},
+        });
+        if (row.trigger_at !== command.trigger) throw new Error('BATCH_CONFLICT');
+        return;
+      }
+      await db.$transaction(async (tx) => {
+        const id = command.id;
+        const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
+        await lock(tx, batch_id);
+        const c = {
+          ...(await tx.local_claims.findUniqueOrThrow({ where: { id } })),
+          batch: await tx.local_batches.findUniqueOrThrow({ where: { id: batch_id } }),
+          events: await tx.local_events.findMany({ where: { claim_id: id } }),
+          documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
+        };
+        if (!c.batch.ready || command.version !== c.version || !c.review) throw new Error('STALE');
+        const review = LocalReview.parse(c.review);
+        const amount = review.total;
+        if (!amount || c.documents.some((d) => d.kind !== '835' && !d.sent_at))
+          throw new Error('BLOCKED');
+        const canonical = parseCanonicalClaim(c.canonical);
+        assertBalanced({
+          amount,
+          claims: [
+            {
+              id,
+              paid: amount,
+              billed: canonical.billedCents,
+              lines: review.lines.map((l) => ({
+                billed: l.billed,
+                paid: l.paid!,
+                adjustments: [l.adjustment!],
+              })),
+            },
+          ],
+        });
+        let { payment_state: payment, claim_state: state, remit_state: remit, reasons } = c;
+        let actor = 'simulated reviewer',
+          posting: number | undefined;
+        const action = command.action;
+        if (
+          (action === 'resolve' &&
+            state === 'HELD' &&
+            reasons.length === 1 &&
+            reasons[0] === 'POTENTIAL_DUPLICATE') ||
+          (action === 'approve' && state === 'REVIEW')
+        ) {
+          const request =
+            action === 'resolve'
+              ? {
+                  action: 'resolve_duplicate',
+                  reason: 'Synthetic distinct encounter',
+                  evidenceRef: c.receipt_id,
+                }
+              : { action: 'approve_as_priced' };
+          await reviewPreflight(
+            simulation(preparer, 'reviewer', batch_id),
+            'Bearer synthetic',
+            {
+              id,
+              revision: c.version,
+              employerId: batch_id,
+              open: true,
+              holds: reasons,
+              priced: true,
+              balanced: true,
+            },
+            { taskId: id, revision: c.version, ...request },
+          );
+          state = action === 'resolve' ? 'REVIEW' : 'APPROVED';
+          reasons = [];
+        } else if (action === 'reserve' && state === 'APPROVED' && payment === 'NONE') {
+          const group = {
+            employerId: batch_id,
+            accountId: batch_id,
+            batchId: batch_id,
+            payeeId: 'SYN-WAKEMED',
+          };
+          const spent = await tx.local_events.aggregate({
+            where: { claim: { batch_id }, action: 'RESERVE' },
+            _sum: { amount: true },
+          });
+          const funds = await checkFunding(
+            simulation(approver, 'payment_approver', batch_id),
+            'Bearer synthetic',
+            {
+              ...group,
+              preparedBy: preparer,
+              totalCents: amount,
+              claims: [{ ...group, id, held: false, dueCents: amount }],
+            },
+            {
+              employerId: batch_id,
+              id: batch_id,
+              availableCents: 500000 - (spent._sum.amount ?? 0),
+            },
+          );
+          if (funds.result !== 'FUNDS_AVAILABLE') throw new Error('SHORTFALL');
+          actor = 'simulated approver';
+          payment = 'RESERVED';
+          posting = amount;
+        } else if (action === 'initiate' && payment === 'RESERVED') {
+          actor = 'local bank';
+          payment = 'INITIATED';
+          posting = amount;
+        } else if (action === 'settle' && payment === 'INITIATED') {
+          actor = 'local bank';
+          payment = 'SETTLED';
+          posting = amount;
+        } else if (action === 'acknowledge' && remit === 'SENT') {
+          actor = 'synthetic gateway';
+          remit = 'ACKNOWLEDGED';
+        } else if (action === 'reconcile' && payment === 'SETTLED' && remit === 'ACKNOWLEDGED') {
+          const doc = c.documents.find((d) => d.kind === '835' && d.sent_at);
+          const payload = doc?.payload as { amount: number; trace: string } | undefined;
+          if (
+            payload?.amount !== amount ||
+            payload.trace !== id ||
+            c.events.find((e) => e.action === 'SETTLE')?.amount !== amount
+          )
+            throw new Error('MISMATCH');
+          actor = 'simulated finance';
+          payment = 'RECONCILED';
+        } else throw new Error('INVALID_TRANSITION');
+        if (
+          (action === 'initiate' && c.batch.trigger_at === 'INITIATION') ||
+          (action === 'settle' && c.batch.trigger_at === 'SETTLEMENT')
+        ) {
+          remit = 'READY';
+          await tx.local_documents.create({
+            data: {
+              kind: '835',
+              claim_id: id,
+              payload: {
+                synthetic: true,
+                kind: '835',
+                trace: id,
+                claim: canonical.claimReference,
+                amount,
+                lines: review.lines,
+              },
+            },
+          });
+        }
+        await tx.local_claims.update({
+          where: { id, version: c.version },
+          data: {
+            claim_state: state,
+            payment_state: payment,
+            remit_state: remit,
+            reasons,
+            version: { increment: 1 },
+          },
+        });
+        await event(tx, id, c.version + 1, action.toUpperCase(), actor, posting);
+      });
+    },
+    async close() {
+      await Promise.all([jobs.close(), db.$disconnect()]);
+    },
+  };
+}

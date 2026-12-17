@@ -1,5 +1,5 @@
 import { createPreview } from './preview.js';
-import { createReceiptStore } from '@rez-claims/db';
+import { createReceiptStore, createLocalClaims } from '@rez-claims/db';
 import { parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
 import { createApiServer } from './createApiServer.js';
 
@@ -8,8 +8,12 @@ try {
   const url = parseLocalDatabaseUrl(process.env.DATABASE_URL);
   const preview = createPreview('.local/review');
   const intake = url ? createReceiptStore(url) : undefined;
-  const server = createApiServer(preview, intake);
+  const local = url ? createLocalClaims(url) : undefined;
+  const server = createApiServer(preview, intake, local);
   server.once('close', () => {
+    void local?.close().catch(() => {
+      process.exitCode = 1;
+    });
     void intake?.close().catch(() => {
       console.error('{"event":"intake_close_failed"}');
       process.exitCode = 1;

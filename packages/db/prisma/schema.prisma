@@ -10,6 +10,7 @@ datasource db {
 }
 
 model inbound_files {
+  local_claim local_claims?
   receipt_id  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   source_hash String   @db.Char(64)
   sha256      String   @db.Char(64)
@@ -36,6 +37,7 @@ model audit_events {
 }
 
 model claim_jobs {
+  local_claim local_claims?
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   idempotency_key String    @unique @db.Char(64)
   status          String    @default("READY")
@@ -114,4 +116,54 @@ model outbound_files {
  ack_kind String?
  ack_at DateTime? @db.Timestamptz(3)
  @@index([ack_state,delivered_at])
+}
+
+model local_batches {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ trigger_at String
+ ready Boolean @default(false)
+ claims local_claims[]
+}
+model local_claims {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ batch_id String @db.Uuid
+ batch local_batches @relation(fields:[batch_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ scenario String
+ receipt_id String @unique @db.Uuid
+ receipt inbound_files @relation(fields:[receipt_id],references:[receipt_id],onDelete:NoAction,onUpdate:NoAction)
+ job_id String? @unique @db.Uuid
+ job claim_jobs? @relation(fields:[job_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ canonical Json?
+ review Json?
+ claim_state String
+ payment_state String @default("NONE")
+ remit_state String @default("NONE")
+ reasons String[]
+ version Int @default(0)
+ events local_events[]
+ documents local_documents[]
+ @@unique([batch_id,scenario])
+}
+model local_events {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ action String
+ actor String
+ at DateTime @default(now()) @db.Timestamptz(3)
+ revision Int
+ amount Int?
+ @@unique([claim_id,revision])
+ @@unique([claim_id,action])
+}
+model local_documents {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ kind String
+ payload Json
+ sent_at DateTime? @db.Timestamptz(3)
+ sha256 String? @db.Char(64)
+ @@unique([claim_id,kind])
 }

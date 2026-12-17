@@ -1,0 +1,274 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { LocalRuns, scenarios, type LocalCommand } from '@rez-claims/contracts';
+import { money } from './demoModel.js';
+import { Icon } from './Icon.js';
+import './localRun.css';
+
+type Row = LocalRuns[number]['claims'][number];
+type Step = Exclude<LocalCommand['action'], 'start'>;
+function options(c: Row): [Step, string][] {
+  if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
+  if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
+    return [['resolve', 'Confirm separate encounter']];
+  if (c.claim === 'REVIEW') return [['approve', 'Approve as priced']];
+  if (c.claim !== 'APPROVED') return [];
+  if (c.payment === 'NONE') return [['reserve', 'Reserve funds']];
+  if (c.payment === 'RESERVED') return [['initiate', 'Initiate simulated payout']];
+  const steps: [Step, string][] = [];
+  if (c.remit === 'SENT') steps.push(['acknowledge', 'Simulate matching 999']);
+  if (c.payment === 'INITIATED') steps.push(['settle', 'Simulate settlement']);
+  if (c.payment === 'SETTLED' && c.remit === 'ACKNOWLEDGED')
+    steps.push(['reconcile', 'Reconcile payment']);
+  return steps;
+}
+const readable = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll('_', ' ')
+    .replaceAll('-', ' ')
+    .replace(/^./, (s) => s.toUpperCase());
+const key = ['local-runs'];
+export function LocalRunPage() {
+  const client = useQueryClient();
+  const [run, setRun] = useState('');
+  const [selected, select] = useState('');
+  const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const response = await fetch('/api/local-runs');
+      if (!response.ok) throw new Error();
+      return LocalRuns.parse(await response.json());
+    },
+    refetchInterval: 3000,
+    retry: 1,
+  });
+  const mutation = useMutation({
+    mutationFn: async (command: LocalCommand) => {
+      const res = await fetch('/api/local-runs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(command),
+      });
+      if (!res.ok) throw new Error();
+    },
+    onSuccess: (_, command) => {
+      if (command.action === 'start') {
+        setRun(command.id);
+        select('');
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+  const batch = query.data?.find((r) => r.id === run) ?? query.data?.[0];
+  const rows = [...(batch?.claims ?? [])].sort(
+    (a, b) => scenarios.indexOf(a.scenario) - scenarios.indexOf(b.scenario),
+  );
+  const c = rows.find((r) => r.id === selected) ?? rows[0];
+  const payments = rows.filter((r) => r.events.some((e) => e.action === 'RESERVE'));
+  const paid = payments
+    .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
+    .reduce((sum, r) => sum + r.review!.total!, 0);
+  const used = payments.reduce((sum, r) => sum + r.review!.total!, 0);
+  return (
+    <main className="runs">
+      <Link className="link" to="/">
+        <Icon name="back" /> Review queue
+      </Link>
+      <h1>Local claims</h1>
+      <p>
+        Each run creates 14 synthetic submissions in the local worker. You play the reviewer,
+        approver and bank roles. No money or files leave this environment.
+      </p>
+      <section className="panel run-controls">
+        {batch && (
+          <label>
+            Run
+            <select
+              value={batch.id}
+              onChange={(e) => {
+                setRun(e.target.value);
+                select('');
+                mutation.reset();
+              }}
+            >
+              {query.data?.map((b) => (
+                <option value={b.id} key={b.id}>
+                  {new Date(b.createdAt).toLocaleString()} · {b.id.slice(0, 6)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          New run · send 835
+          <select
+            value={trigger}
+            onChange={(e) => change(e.target.value === 'SETTLEMENT' ? 'SETTLEMENT' : 'INITIATION')}
+          >
+            <option value="INITIATION">At initiation</option>
+            <option value="SETTLEMENT">At settlement</option>
+          </select>
+        </label>
+        <button
+          className="run-button"
+          disabled={!query.data || query.isError || mutation.isPending || batch?.ready === false}
+          onClick={() => mutation.mutate({ action: 'start', id: crypto.randomUUID(), trigger })}
+        >
+          Start local run
+        </button>
+      </section>
+      {query.isPending && <p role="status">Loading local claims…</p>}
+      {query.isError && (
+        <p role="alert">
+          Local database unavailable.{' '}
+          <button className="link" onClick={() => query.refetch()}>
+            Retry
+          </button>
+        </p>
+      )}
+      {mutation.isError && (
+        <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
+      )}
+      {batch && !batch.ready && (
+        <p role="status">
+          Worker processing · {rows.length} of 14 receipts linked. Waiting for validation and
+          pricing.
+        </p>
+      )}
+      {batch && batch.ready && c && (
+        <>
+          <div className="run-bank">
+            <div>
+              Local bank<b>Simulated</b>
+            </div>
+            <div>
+              Available<b>{money(500000 - used)}</b>
+            </div>
+            <div>
+              Reserved<b>{money(used - paid)}</b>
+            </div>
+            <div>
+              Paid<b>{money(paid)}</b>
+            </div>
+            <div>
+              835 timing<b>{readable(batch.trigger)}</b>
+            </div>
+          </div>
+          <div className="run-layout">
+            <section className="panel run-list">
+              <h2>Submissions · {rows.length}</h2>
+              {rows.map((r) => (
+                <button
+                  key={r.id}
+                  aria-pressed={c.id === r.id}
+                  onClick={() => {
+                    select(r.id);
+                    mutation.reset();
+                  }}
+                >
+                  <span>{readable(r.scenario)}</span>
+                  <small>{readable(r.payment !== 'NONE' ? r.payment : r.claim)}</small>
+                </button>
+              ))}
+            </section>
+            <section className="panel run-detail">
+              <h2>{readable(c.scenario)}</h2>
+              <small>Receipt · {c.receipt}</small>
+              <div className="run-states">
+                {[
+                  ['Claim', c.claim],
+                  ['Payment', c.payment],
+                  ['Remittance', c.remit],
+                ].map(([label, state]) => (
+                  <div key={label}>
+                    {label}
+                    <b>{readable(state!)}</b>
+                  </div>
+                ))}
+              </div>
+              {c.reasons.length > 0 && (
+                <aside>
+                  {c.reasons.map((r) => (
+                    <div key={r}>{readable(r)}</div>
+                  ))}
+                  <p>
+                    {c.claim === 'REJECTED'
+                      ? 'Stopped before the pricing queue.'
+                      : 'Payment is blocked pending review.'}
+                  </p>
+                </aside>
+              )}
+              {c.review && (
+                <>
+                  <h3>Pricing and eligibility</h3>
+                  <p>
+                    {c.review.eligible
+                      ? 'Member and provider verified'
+                      : 'Coverage or provider check failed'}{' '}
+                    · Synthetic rates
+                  </p>
+                  <div className="run-lines">
+                    <b>Service</b>
+                    <b>Billed</b>
+                    <b>Adjusted</b>
+                    <b>Payable</b>
+                    {c.review.lines.map((l, i) => (
+                      <div className="run-line" key={i}>
+                        <span>
+                          {l.code} × {l.units}
+                        </span>
+                        <span>{money(l.billed)}</span>
+                        <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
+                        <span>{l.paid === null ? '—' : money(l.paid)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <small>
+                    Roster · {c.review.roster.slice(0, 8)} · Schedule ·{' '}
+                    {c.review.schedule.slice(0, 8)}
+                  </small>
+                  {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
+                </>
+              )}
+              <div className="run-actions">
+                {options(c).map(([action, label]) => (
+                  <button
+                    className="run-button"
+                    key={action}
+                    disabled={mutation.isPending || query.isError}
+                    onClick={() => mutation.mutate({ id: c.id, version: c.version, action })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>}
+              <h3>Local outbound</h3>
+              {c.documents.map((d) => (
+                <div key={d.id} className="row line">
+                  <span>
+                    {d.kind} · {d.id}.json
+                  </span>
+                  <span>{d.sent ? 'Published' : 'Awaiting worker'}</span>
+                </div>
+              ))}
+              <h3>History</h3>
+              {c.events.map((e) => (
+                <div className="row line" key={e.action}>
+                  <span>
+                    {readable(e.action)} {e.amount !== null && money(e.amount)}
+                    <small>{e.actor}</small>
+                  </span>
+                  <span>{new Date(e.at).toLocaleTimeString()}</span>
+                </div>
+              ))}
+            </section>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

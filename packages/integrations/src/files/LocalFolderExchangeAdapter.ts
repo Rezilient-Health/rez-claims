@@ -78,6 +78,18 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     catch { throw new Error('LOCAL_READ_FAILED'); }
   }
 
+  async readVerifiedArchive(digest:string):Promise<Buffer|null>{
+    if(!/^[a-f0-9]{64}$/.test(digest))throw new Error('INVALID_ARCHIVE_DIGEST');
+    try{
+      const copy=await this.readFile(await this.path('archive',digest+'.bin'));
+      if(hash(copy)!==digest)throw new Error();
+      return copy;
+    }catch(error){
+      if(isCode(error,'ENOENT'))return null;
+      throw new Error('ARCHIVE_READ_FAILED');
+    }
+  }
+
   archive(key: string, bytes: Uint8Array): Promise<StoredObject> {
     return this.store('archive', key, bytes);
   }

@@ -1,3 +1,4 @@
+import { localRuns } from './localRuns.js';
 import { writeFile } from 'node:fs/promises';
 import { parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
@@ -14,18 +15,17 @@ try {
     process.once(signal, () => shutdown.abort());
   }
   if (url) {
+    const laboratory = await localRuns(url, config.root);
     const receipts = createReceiptStore(url);
     try {
       console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":true}');
-      await runIntake(
-        new InboundReceiptPoller(files, receipts),
-        shutdown.signal,
-        config.root === '/app/.local/exchange'
-          ? () => writeFile('/app/.local/poll-ok', '', { mode: 0o600 })
-          : undefined,
-      );
+      await runIntake(new InboundReceiptPoller(files, receipts), shutdown.signal, async () => {
+        await laboratory.tick();
+        if (config.root === '/app/.local/exchange')
+          await writeFile('/app/.local/poll-ok', '', { mode: 0o600 });
+      });
     } finally {
-      await receipts.close();
+      await Promise.all([receipts.close(), laboratory.close()]);
     }
   } else {
     console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":false}');

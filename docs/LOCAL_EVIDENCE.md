@@ -4,7 +4,7 @@ December 16, 2026. Local development only. [Phase plan](PHASES.md) and [open dec
 
 ## What runs
 
-The running API and web app serve the original review queue and Demo. The API checks fixture balances on approval and remittance. The local worker watches synthetic inbound files, verifies copies and records receipts. It stops before parsing. The remaining libraries are exercised by tests. They have no production endpoints, live payment effects or automated delivery.
+The running API and web app serve the original review queue and Demo. The API checks fixture balances on approval and remittance. The local worker watches synthetic inbound files, verifies copies and records receipts. Ordinary inbound processing stops before parsing. [Local runs](LOCAL_RUNS.md) exercise the integrated synthetic path with separate generated files and no external effects.
 
 ## Reproduce the checks
 
@@ -48,7 +48,7 @@ These 14 cases are tracked against handoff §14. No row represents a completed p
 ## Independent gates
 
 - B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). No live request was made in this work.
-- A2, D5 and E1 need Q1 and Q3 resolution for the affected orchestration. The queue primitives are independently testable. Token verification and role lookup are injected interfaces. They are disconnected from the synthetic Demo.
+- A2, D5 and E1 now use the agreed local queue boundary and independent state dimensions. The queue primitives are independently testable. Token verification and role lookup are injected interfaces. They are disconnected from the synthetic Demo.
 - D2 and D3 need Q4, approved schedules and denial rules. D4 accepts synthetic test adapters only. Runtime AI remains off. D5 always routes clean local examples to manual review.
 - G1–G3 require finance authorization, explicit release timing, posting and reversal rules, and bank-reference procedures. A successful preflight grants no authority to transfer funds.
 - H1–H2 require independent QA, approved security controls and human sign-off. No phase gate is marked accepted by these checks.
