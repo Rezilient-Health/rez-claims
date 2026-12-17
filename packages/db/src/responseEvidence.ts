@@ -29,7 +29,40 @@ export function expectedReply(
   return { sha256, keys, size: Buffer.byteLength(content) };
 }
 
+// Limit the amount of claim and remittance evidence held at once. Only
+// identifiers of affected claims are returned to the queue queries.
 export async function responseIssues(
+  tx: Prisma.TransactionClient,
+  scope?: { batches: string[] } | { claim: string },
+) {
+  if (scope && 'claim' in scope) return checkResponses(tx, scope);
+  const batches =
+    scope?.batches ??
+    (
+      await tx.local_batches.findMany({
+        where: {
+          claims: {
+            some: {
+              OR: [
+                { remit_state: { not: 'NONE' } },
+                { documents: { some: { kind: '835' } } },
+                { events: { some: { action: 'REMITTANCE_SENT' } } },
+              ],
+            },
+          },
+        },
+        select: { id: true },
+      })
+    ).map((b) => b.id);
+  const result = new Set<string>();
+  for (let start = 0; start < batches.length; start += 10) {
+    const issues = await checkResponses(tx, { batches: batches.slice(start, start + 10) });
+    for (const id of issues) result.add(id);
+  }
+  return result;
+}
+
+async function checkResponses(
   tx: Prisma.TransactionClient,
   scope: { batches: string[] } | { claim: string },
 ) {
@@ -81,6 +114,11 @@ export async function responseIssues(
     const valid = () => {
       if (!d || c.documents.length !== 1) return false;
       const audits = records.filter((a) => a.entity_id === d.id);
+      try {
+        verifyRemittance(d, c, !!d.sent_at);
+      } catch {
+        return false;
+      }
       if (!d.sent_at)
         return (
           c.remit_state === 'READY' &&
@@ -101,11 +139,6 @@ export async function responseIssues(
         audits[0].action !== (s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION')
       )
         return false;
-      try {
-        verifyRemittance(d, c, true);
-      } catch {
-        return false;
-      }
       const response = d.response_kind ? d.response_kind + '_' + d.response_result : null;
       const requested = s3 ? (response ?? d.requested_response) : null;
       if (d.requested_response && !s3) return false;

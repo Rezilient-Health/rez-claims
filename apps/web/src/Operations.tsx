@@ -152,14 +152,16 @@ export function Operations() {
   const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
-  const issues = rows.filter((row) => row.acknowledgmentIssue || exception(row));
+  const issues = rows.filter(
+    (row) => row.responseIssue || row.acknowledgmentIssue || exception(row),
+  );
   const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
   const days = Array.from({ length: 7 }, (_, i) =>
     new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
-    r.acknowledgmentIssue
+    r.responseIssue || r.acknowledgmentIssue
       ? 'Admin'
       : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
         ? 'Finance'
@@ -423,7 +425,7 @@ export function Operations() {
               <p>
                 {focus.reference || focus.receipt} · {focus.member} · {focus.owner ?? 'Unassigned'}{' '}
                 ·{' '}
-                {focus.acknowledgmentIssue || exception(focus) ? (
+                {focus.responseIssue || focus.acknowledgmentIssue || exception(focus) ? (
                   <ReviewBadge row={focus} open={() => showNote(focus)} />
                 ) : (
                   human(focus.claim)
@@ -833,6 +835,7 @@ export function Operations() {
                           {x.scenario} · {money(x.review?.total ?? 0)}
                         </Link>
                         <span>
+                          {x.responseIssue && <strong>Check 835 response · </strong>}
                           {x.acknowledgmentIssue && <strong>Check acknowledgments · </strong>}
                           {traceBlocked(batch, x.id)
                             ? 'Check batch evidence'

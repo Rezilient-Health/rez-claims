@@ -36,6 +36,11 @@ export function suggestedRoles(reasons: readonly string[]) {
   return [...options];
 }
 export const notes: Record<string, Note> = {
+  REMITTANCE_MISMATCH: [
+    'Check 835 response',
+    'The remittance file, delivery record or gateway reply could not be verified.',
+    'Ask Operations to match the 835 to its delivery and gateway history. Keep reconciliation paused and do not repeat the payment.',
+  ],
   ACKNOWLEDGMENT_MISMATCH: [
     'Check acknowledgments',
     'An intake response is missing or conflicts with the receipt, claim outcome or delivery history.',
@@ -218,6 +223,7 @@ export const notes: Record<string, Note> = {
   ],
 };
 const red = new Set([
+  'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',
   'ROSTER_MISMATCH',
   'SCHEDULE_MISMATCH',
@@ -243,6 +249,7 @@ export function reasons(row: CaseRow) {
   const primary = exception(row);
   return [
     ...new Set([
+      ...(row.responseIssue ? ['REMITTANCE_MISMATCH'] : []),
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),
       ...(primary && primary !== row.reasons.join(', ') ? [primary] : []),
@@ -251,7 +258,12 @@ export function reasons(row: CaseRow) {
   ];
 }
 export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
-  if (row.escalated && !row.acknowledgmentIssue && !row.referenceIssues?.length)
+  if (
+    row.escalated &&
+    !row.responseIssue &&
+    !row.acknowledgmentIssue &&
+    !row.referenceIssues?.length
+  )
     return (
       <Link
         className="review-badge escalation-link"

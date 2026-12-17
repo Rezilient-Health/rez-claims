@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history |
-| Current item | F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies |
+| Previous item | F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies |
+| Current item | F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-response-evidence / ccf143f |
-| Scope / paths | Remittance evidence, LocalClaims, API and reviewer guidance. Disposable 835 reply, exchange and recovery tests. No new payment policies or external writes. |
-| Next concrete step | Surface inconsistent 835 replies in the reviewer queue, alerts and worklist |
-| Next item in phase | F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist |
-| Next queued package | F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist |
+| Branch / base | feat/remittance-response-worklist / 6cc4605 |
+| Scope / paths | Operations and worklist reply projection, alerts and role-appropriate guidance, local 835 fault and browser drills. No external actions. |
+| Next concrete step | Remove the initial queue timestamp rounding edge before continuing payment register verification |
+| Next item in phase | A2.4 ensure newly queued claims are immediately eligible at database timestamp precision |
+| Next queued package | A2.4 ensure newly queued claims are immediately eligible at database timestamp precision |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.8 evidence below. |
+| Verification | See dated F2.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -623,3 +623,7 @@ Codex added reviewer-facing TA1, 999 and 277CA rows and document-level discrepan
 ### December 17, 2026 — F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies — awaiting_review
 
 Codex added 835 receipt, publication, gateway actor, event order, timing and simulated object checks for RP-1747. Reply and remittance status now appear together in both claim views. Separate queries removed an overlapping PostgreSQL connection warning. npm run check passed 121 tests and temporary PostgreSQL passed 10 integration cases including lost exchange evidence. remittance-packet, operations-drill and acknowledgment-drill passed with deprecations treated as errors. registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed. Synthetic professional and facility cases covered both triggers. The independent Demo passed. Live acceptance and Jira note pending.
+
+### December 17, 2026 — F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist — awaiting_review
+
+Codex added remittance warnings and queue filters for RP-1747. Worklist and alerts suppress ordinary reconciliation prompts for conflicting replies. npm run check passed 121 tests. First temporary PostgreSQL run missed an immediate job lease. A second clean run passed 10 integration cases and five repeated queue runs. The next item addresses a verified 0.5 ms rounding exposure. remittance-packet, operations-drill, acknowledgment-drill, registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed with synthetic data. Independent Demo passed. Jira note pending.

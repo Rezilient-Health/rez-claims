@@ -258,3 +258,7 @@ Intake responses are synthetic. Partner X12 validation and acceptance remain ope
 **Verification required** pauses response matching and reconciliation. Compare the remittance document, receipt, payment trace, publication record, order of events and gateway reply. A reply timestamp before the recorded publication is inconsistent. In the S3 simulation, verify the original request and the recorded size, digest and verification state of each inbound, processing and archive copy. These checks use local evidence and do not contact the bucket.
 
 Once the evidence is restored, refresh the claim. Confirm bank settlement separately and reconcile only when both records agree. Test both publication timings with `npm run test:remittance`. Use the isolated exchange integration suite for missing archive evidence.
+
+### Finding disputed remittances
+
+Use **Check 835 response** in Review queue or **Run tools → Open worklist** to locate conflicting evidence. The matching operational alert is **Remittance mismatch**. The queue suppresses the normal reply and reconciliation prompts until the records agree. This is separate from a verified rejection or a reply that is still pending. A disputed response does not reverse an existing bank settlement or authorize another payout.

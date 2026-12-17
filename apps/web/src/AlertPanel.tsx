@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings } from '@rez-claims/contracts';
 const recovery: Partial<Record<Alerts['rows'][number]['kind'], string>> = {
+  'Remittance mismatch': 'Ask Operations to confirm the 835 and gateway reply.',
   'Acknowledgment mismatch': 'Ask Operations to compare the 837 receipt and intake responses.',
   'Reference mismatch': 'Ask the import owner to verify the original version.',
   'Schedule mismatch': 'Ask Pricing to verify the original rates.',
@@ -116,7 +117,10 @@ export function AlertPanel({
               >
                 <b>{row.kind}</b>
                 <span>
-                  Run {row.batch.slice(0, 6)} · {recovery[row.kind] && 'Claim received '}
+                  Run {row.batch.slice(0, 6)} ·{' '}
+                  {row.kind === 'Remittance mismatch'
+                    ? 'Delivery or receipt '
+                    : recovery[row.kind] && 'Claim received '}
                   {new Date(row.since).toLocaleString()}
                   {recovery[row.kind] && <small>{recovery[row.kind]}</small>}
                 </span>

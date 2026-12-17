@@ -552,6 +552,16 @@ await sandbox((lab) =>
       await replyPanel.getByText(/Verification required/).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Reconcile payment' }).count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      await page.getByRole('button', { name: /Open worklist/ }).click();
+      await page.getByLabel('Needs attention').selectOption('REMITTANCE_MISMATCH');
+      await page.locator('.worklist .work-item').filter({ hasText: 'Check 835 response' }).click();
+      await replyPanel.getByText(/Verification required/).waitFor();
+      await page.goto('http://127.0.0.1:4311/?search=' + id + '&reason=REMITTANCE_MISMATCH');
+      await page.getByRole('button', { name: /Check 835 response/ }).click();
+      await dialog.getByText(/Keep reconciliation paused/).waitFor();
+      await dialog.getByRole('link', { name: /Open claim history/ }).click();
+      await replyPanel.getByText(/Verification required/).waitFor();
       await changeActor('synthetic gateway');
       await page.reload();
       await page.getByRole('button', { name: 'Reconcile payment' }).waitFor();

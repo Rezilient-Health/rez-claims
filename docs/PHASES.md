@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **F2.9** — Include inconsistent remittance responses in alerts and reviewer worklist.
+- [ ] **A2.4** — Ensure newly queued claims are immediately eligible at database timestamp precision.
+- [x] **F2.9** — Include inconsistent remittance responses in alerts and reviewer worklist.
 - [x] **F2.8** — Verify response correlation and expose follow-up for pending or disputed 835 replies.
 - [x] **F2.7** — Show acknowledgment delivery evidence and recovery steps per document in claim history.
 - [x] **F2.6** — Surface acknowledgment mismatches in worklist and explain recovery.

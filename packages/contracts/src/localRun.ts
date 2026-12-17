@@ -306,6 +306,7 @@ export type LocalRuns = z.infer<typeof LocalRuns>;
 export const workKinds = [
   ...ReferenceIssue.options,
   'ACKNOWLEDGMENT_MISMATCH',
+  'REMITTANCE_MISMATCH',
   'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',

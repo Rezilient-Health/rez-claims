@@ -69,7 +69,7 @@ import { createJobStore, enqueueInTransaction, jobKey } from './JobStore.js';
 type Tx = Prisma.TransactionClient;
 
 // Both alert and worklist queries use c for the claim and b for the original run.
-async function referenceChecks(tx: Tx, batch?: string) {
+async function queueChecks(tx: Tx, batch?: string) {
   const versions = await tx.$queryRaw<
     { version: string | null }[]
   >`SELECT DISTINCT reference_version AS version FROM local_batches WHERE ready AND (${batch ?? null}::uuid IS NULL OR id=${batch ?? null}::uuid)`;
@@ -77,10 +77,12 @@ async function referenceChecks(tx: Tx, batch?: string) {
     tx,
     versions.map((v) => v.version),
   );
+  const replies = await responseIssues(tx, batch ? { batches: [batch] } : undefined);
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  CROSS JOIN LATERAL (SELECT
  c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
+ c.id=ANY(${[...replies]}::uuid[]) AS bad_reply,
  CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
@@ -767,6 +769,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         enrollment,
         issues,
         ackIssues,
+        replyIssues,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -855,7 +858,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx,
             result[1].map((b) => b.reference_version),
           );
-          return [...result, issues, await acknowledgmentIssues(tx)] as const;
+          return [
+            ...result,
+            issues,
+            await acknowledgmentIssues(tx),
+            await responseIssues(tx),
+          ] as const;
         },
         { isolationLevel: 'RepeatableRead' },
       );
@@ -933,6 +941,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               payment: c.payment_state,
               remit: c.remit_state,
               ...issues(b.reference_version, c.review),
+              ...(replyIssues.has(c.id) ? { responseIssue: true } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
@@ -1406,14 +1415,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       const settings = AlertSettings.parse(input);
       return db.$transaction(
         async (tx) => {
-          const checks = await referenceChecks(tx, settings.batch);
+          const checks = await queueChecks(tx, settings.batch);
           const [result] = await tx.$queryRaw<{ total: number; rows: unknown }[]>`
  WITH blocked AS MATERIALIZED (${blockedReservations}), cutoff AS (
  SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1436,10 +1445,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
  ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
  ('Dead letter',CASE WHEN job_state='DEAD' THEN received END),
- ('Response overdue',CASE WHEN c.remit_state='SENT' AND sent_at<response_due THEN sent_at END),
+ ('Response overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND sent_at<response_due THEN sent_at END),
  ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
  WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
  ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Remittance mismatch',CASE WHEN bad_reply THEN COALESCE(sent_at,received) END),
  ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
  ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
  ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
@@ -1449,7 +1459,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ('Reconciliation overdue',CASE WHEN NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), issues AS (
  SELECT * FROM all_issues WHERE ${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid
@@ -1462,16 +1472,17 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     },
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);
-      // Return just enough to locate the issue. Never select submissions or document payloads.
+      // Keep submissions, document payloads and individual audit records out of the result.
       return db.$transaction(
         async (tx) => {
-          const checks = await referenceChecks(tx);
+          const checks = await queueChecks(tx);
           const [result] = await tx.$queryRaw<{ total: number; items: unknown }[]>`
  WITH blocked AS MATERIALIZED (${blockedReservations}), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,COALESCE(first_event.at,b.created_at),
  array_remove(ARRAY[
+ CASE WHEN issue.bad_reply THEN 'REMITTANCE_MISMATCH' END,
  CASE WHEN issue.bad_ack THEN 'ACKNOWLEDGMENT_MISMATCH' END,
  issue.problem,
  CASE WHEN issue.bad_schedule THEN 'SCHEDULE_MISMATCH' END,
@@ -1485,11 +1496,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  CASE WHEN c.remit_state='REJECTED' THEN 'RESPONSE_REJECTED' END,
  CASE WHEN c.payment_state='INITIATED' AND EXISTS (SELECT FROM local_events e WHERE e.claim_id=c.id AND e.action='BANK_MISMATCH') THEN 'BANK_MISMATCH' END,
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
- CASE WHEN c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
+ CASE WHEN NOT issue.bad_reply AND c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
- WHEN NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ WHEN NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  LEFT JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0

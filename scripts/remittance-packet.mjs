@@ -128,6 +128,27 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
           [code, '1', billed, adjusted, paid],
         );
         if (trigger === 'INITIATION') await settle();
+        const verifyQueue = async (flagged) => {
+          const page = await store.worklist({ kind: 'REMITTANCE_MISMATCH' });
+          assert.equal(page.total, flagged ? 1 : 0);
+          const alerts = await store.alerts({ batch: id });
+          assert.equal(
+            alerts.rows.some((a) => a.claim === initial.id && a.kind === 'Remittance mismatch'),
+            flagged,
+          );
+          assert.equal(
+            !!(await store.overview()).rows.find((c) => c.id === initial.id).responseIssue,
+            flagged,
+          );
+          if (flagged) {
+            assert.equal(page.items[0].claim, initial.id);
+            assert.ok(
+              !page.items[0].flags.some((f) => ['RECONCILE', 'RESPONSE_PENDING'].includes(f)),
+            );
+            assert.doesNotMatch(JSON.stringify(page), /payload|receipt|sha256|trace|amount/);
+          }
+        };
+        await verifyQueue(false);
         const reply = { documentId: doc.id, response: '999_ACCEPTED' };
         const setPublication = (actor) =>
           db.query(
@@ -136,6 +157,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
           );
         assert.equal((await setPublication('unexpected')).rowCount, 1);
         assert.equal((await get()).responseIssue, true);
+        await verifyQueue(true);
         await assert.rejects(move('acknowledge', reply), /RESPONSE_EVIDENCE_MISMATCH/);
         await setPublication('worker');
         await move('acknowledge', reply);
@@ -156,10 +178,12 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         ]) {
           assert.equal((await change(wrong)).rowCount, 1);
           assert.equal((await get()).responseIssue, true);
+          await verifyQueue(true);
           await assert.rejects(move('acknowledge', reply), /RESPONSE_EVIDENCE_MISMATCH/);
           await assert.rejects(move('reconcile'), /RESPONSE_EVIDENCE_MISMATCH/);
           await change(correct);
           assert.deepEqual(await get(), recorded);
+          await verifyQueue(false);
         }
         await replace(altered);
         await assert.rejects(move('reconcile'), /INVALID_REMITTANCE/);

@@ -84,7 +84,7 @@ function options(c: Row, funded: boolean): [Step, string][] {
   return steps;
 }
 const readable = (text: string) =>
-  text === 'ACKNOWLEDGMENT_MISMATCH'
+  text === 'REMITTANCE_MISMATCH' || text === 'ACKNOWLEDGMENT_MISMATCH'
     ? reasonLabel(text)
     : text
         .toLowerCase()
@@ -356,6 +356,7 @@ export function LocalRunPage() {
                   </select>
                 </label>
               </div>
+              {work.kind === 'REMITTANCE_MISMATCH' && <p>{notes.REMITTANCE_MISMATCH![2]}</p>}
               {work.kind === 'ACKNOWLEDGMENT_MISMATCH' && (
                 <p>{notes.ACKNOWLEDGMENT_MISMATCH![2]}</p>
               )}

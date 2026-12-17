@@ -162,6 +162,7 @@ export const Overview = z.object({
       payment: z.string(),
       remit: z.string(),
       referenceIssues: z.array(ReferenceIssue).optional(),
+      responseIssue: z.boolean().optional(),
       acknowledgmentIssue: z.boolean().optional(),
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
