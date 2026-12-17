@@ -61,3 +61,16 @@ Use **Employer coverage** on the main review queue or under **Submissions** in L
 | Outside local comparison | S3 rehearsals and replay runs are excluded from registered payment comparisons. |
 
 These labels are a current comparison and may change as registrations are added. The original run keeps its pinned roster, price and funding. The filter never assigns identity ownership or grants access to an employer. For this local exercise, sandbox, admin, reviewer and benefits see the derived label. Pricing, finance and observer do not receive it. The employer directory and registered payment report remain admin and sandbox only. Confirm production permissions separately.
+
+## Audience-specific CSV checks
+
+Open Operations → Reports → Audience preview. Each preview and CSV request uses the same group, site, audience, date basis and inclusive period. The download endpoint rechecks the current session and generates a fresh report. It rejects duplicate filters, unknown fields and invalid dates. An empty scope has no download. The filename records the selected filters. CSV amounts are integer cents.
+
+| Local role | Employer summary | Carrier detail |
+| --- | --- | --- |
+| Admin or sandbox | SYN-A and SYN-B | SYN-A and SYN-B |
+| Observer | SYN-A | No access |
+| Finance | No access | SYN-A |
+| Reviewer, Benefits or Pricing | No access | No access |
+
+Employer rows aggregate by site and system. People and encounter counts are distinct within each row, so use the on-screen overall counts for a person who attended multiple sites. Missing benchmark values leave savings blank. Carrier rows include fictional claim, encounter and person identifiers. Payment dates select the original payment cohort. Later returns affect that cohort only through the selected end date. These test grants do not provision external logins or authorize delivery to an employer or carrier.

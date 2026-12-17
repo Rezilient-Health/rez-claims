@@ -1,3 +1,4 @@
+import { reportCsv } from './reportCsv.js';
 import { sampleReport } from '@rez-claims/domain';
 import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
@@ -111,13 +112,29 @@ export function createApiServer(
           return send(409, { error: 'unverified_totals' });
         }
       }
-      if (request.method === 'GET' && request.url?.split('?')[0] === '/api/sample-report') {
-        const params = new URLSearchParams(request.url.split('?')[1]);
+      const path = request.url?.split('?', 1)[0];
+      if (
+        request.method === 'GET' &&
+        (path === '/api/sample-report' || path === '/api/sample-report.csv')
+      ) {
+        const params = new URLSearchParams(request.url?.slice(path.length));
         const parsed = ReportRequest.safeParse(Object.fromEntries(params));
         if (!parsed.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_report' });
         if (!mayPreviewReport(role, parsed.data)) return send(403, { error: 'permission_denied' });
-        return send(200, sampleReport(parsed.data));
+        const q = parsed.data;
+        const report = sampleReport(q);
+        if (path === '/api/sample-report.csv') {
+          if (!report.totals.claims) return send(404, { error: 'empty_report' });
+          const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
+            '-',
+          );
+          response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+          response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
+          response.end(reportCsv(report, q));
+          return;
+        }
+        return send(200, report);
       }
       if (local?.audit && request.method === 'GET' && request.url?.split('?')[0] === '/api/audit') {
         if (!['admin', 'observer', 'sandbox'].includes(role))

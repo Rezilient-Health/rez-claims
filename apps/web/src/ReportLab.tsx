@@ -9,47 +9,6 @@ import {
 import { money } from './demoModel.js';
 
 const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
-function download(report: ReportResult, q: ReportRequest) {
-  const header = ['group', 'basis', 'from', 'through', 'siteFilter', 'site', 'system'];
-  const identity = ['person', 'encounter', 'claim', 'service', 'payment', 'returnDate'] as const;
-  const financial = [
-    'lines',
-    'billed',
-    'allowed',
-    'member',
-    'liability',
-    'gross',
-    'returned',
-    'net',
-  ] as const;
-  const counts = ['people', 'encounters', 'claims', 'discount', 'savings'] as const;
-  const prefix = [report.group, q.basis, q.from, q.through, q.site];
-  const rows =
-    report.audience === 'carrier'
-      ? [
-          [...header, ...identity, ...financial],
-          ...report.detail.map((r) => [
-            ...prefix,
-            r.site,
-            r.system,
-            ...identity.map((k) => r[k]),
-            ...financial.map((k) => r[k]),
-          ]),
-        ]
-      : [
-          [...header, ...counts, ...financial],
-          ...report.bySite.map((r) => [
-            ...prefix,
-            r.site,
-            r.system,
-            ...counts.map((k) => r.totals[k]),
-            ...financial.map((k) => r.totals[k]),
-          ]),
-        ];
-  return (
-    'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map((r) => r.join(',')).join('\r\n'))
-  );
-}
 export function ReportLab({ role }: { role: Operator }) {
   const [q, set] = useState<ReportRequest>({
     group: 'SYN-A',
@@ -81,7 +40,7 @@ export function ReportLab({ role }: { role: Operator }) {
       <div className="tools">
         <h2>Audience preview</h2>
         {data && t && t.claims > 0 && (
-          <a download={'synthetic-' + q.group + '-' + q.audience + '.csv'} href={download(data, q)}>
+          <a href={'/api/sample-report.csv?' + new URLSearchParams(q)}>
             Download {q.audience} sample CSV
           </a>
         )}

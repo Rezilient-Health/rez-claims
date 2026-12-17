@@ -36,3 +36,145 @@ test('YZ-01 report access is scoped server-side even on direct requests', async 
     }
   }
 });
+
+test('CSV repeats role and group checks at download time even after role change or logout', async () => {
+  const server = createApiServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const host = server.address();
+    assert.ok(host && typeof host !== 'string');
+    const root = 'http://127.0.0.1:' + host.port + '/api/';
+    let cookie = '';
+    const switchRole = async (role: string) => {
+      const response = await fetch(root + 'session', {
+        method: 'POST',
+        headers: { cookie, 'x-synthetic-run': '1', 'x-synthetic-operator': role },
+      });
+      assert.equal(response.status, 200);
+      cookie = response.headers.get('set-cookie')!.split(';')[0]!;
+    };
+    const get = (audience: string, group = 'SYN-A', suffix = '') =>
+      fetch(
+        root +
+          'sample-report.csv?from=2026-01-01&through=2026-12-31&basis=service&site=all&group=' +
+          group +
+          '&audience=' +
+          audience +
+          suffix,
+        { headers: { cookie, 'x-role': 'admin' } },
+      );
+    for (const role of [
+      'admin',
+      'observer',
+      'finance',
+      'pricing',
+      'benefits',
+      'reviewer',
+      'logout',
+    ]) {
+      await switchRole(role);
+      for (const audience of ['carrier', 'employer']) {
+        for (const group of ['SYN-A', 'SYN-B']) {
+          const response = await get(audience, group);
+          const permit =
+            role === 'admin' ||
+            (group === 'SYN-A' &&
+              (audience === 'carrier' ? role === 'finance' : role === 'observer'));
+          assert.equal(response.status, role === 'logout' ? 401 : permit ? 200 : 403);
+          assert.equal(response.headers.get('cache-control'), 'no-store');
+          const text = await response.text();
+          if (!permit) {
+            assert.equal(response.headers.get('content-disposition'), null);
+            assert.doesNotMatch(text, /SYN-|person|encounter/);
+            continue;
+          }
+          assert.match(response.headers.get('content-type')!, /^text\/csv/);
+          assert.match(response.headers.get('content-disposition')!, /^attachment;/);
+          if (audience === 'employer')
+            assert.doesNotMatch(text, /SYN-[PEC]\d|,person,|,encounter,|,claim,/);
+          else if (group === 'SYN-A') {
+            assert.match(text, /SYN-P1/);
+            assert.doesNotMatch(text, /SYN-P3/);
+          } else {
+            assert.match(text, /SYN-P3/);
+            assert.doesNotMatch(text, /SYN-P[12]/);
+          }
+        }
+      }
+    }
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test('download scope matches the inclusive period, site and ledger, including reversals', async () => {
+  const server = createApiServer(undefined, undefined, undefined, 'admin');
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const host = server.address();
+    assert.ok(host && typeof host !== 'string');
+    const root = 'http://127.0.0.1:' + host.port + '/api/sample-report';
+    const base = {
+      from: '2026-01-01',
+      through: '2026-02-15',
+      group: 'SYN-A',
+      site: 'north',
+      basis: 'service',
+      audience: 'employer',
+    };
+    for (const audience of ['employer', 'carrier']) {
+      for (const [basis, from, through, site, net, count] of [
+        ['service', '2026-01-02', '2026-01-02', 'north', 0, 2],
+        ['service', '2026-01-01', '2026-02-14', 'north', 13000, 2],
+        ['service', '2026-01-01', '2026-02-15', 'north', 3000, 2],
+        ['payment', '2026-02-10', '2026-02-10', 'all', 3000, 1],
+        ['service', '2026-02-01', '2026-02-28', 'south', 0, 1],
+      ] as const) {
+        const query = '?' + new URLSearchParams({ ...base, audience, basis, from, through, site });
+        const response = await fetch(root + '.csv' + query);
+        assert.equal(response.status, 200);
+        const [header, ...lines] = (await response.text()).trim().split('\r\n');
+        const fields = header!.split(',');
+        const rows = lines.map((l) =>
+          Object.fromEntries(l.split(',').map((v, i) => [fields[i]!, v])),
+        );
+        const preview = await (await fetch(root + query)).json();
+        assert.equal(preview.ledgerNet, net);
+        assert.equal(
+          rows.reduce((sum, r) => sum + Number(r.net), 0),
+          net,
+        );
+        assert.equal(
+          rows.reduce((sum, r) => sum + (audience === 'carrier' ? 1 : Number(r.claims)), 0),
+          count,
+        );
+        for (const row of rows) {
+          assert.deepEqual(
+            [row.group, row.basis, row.from, row.through, row.siteFilter],
+            ['SYN-A', basis, from, through, site],
+          );
+          if (site !== 'all') assert.equal(row.site, 'SYN-' + site.toUpperCase());
+          if (audience === 'carrier') {
+            const date = row[basis]!;
+            assert.ok(date >= from && date <= through);
+            assert.ok(!row.returnDate || row.returnDate <= through);
+          }
+        }
+      }
+    }
+    for (const suffix of ['&group=SYN-B', '&from=2026-02-15', '&person=SYN-P1', '?extra=true']) {
+      assert.equal((await fetch(root + '.csv?' + new URLSearchParams(base) + suffix)).status, 400);
+    }
+    const empty = await fetch(
+      root + '.csv?' + new URLSearchParams({ ...base, from: '2026-02-10' }),
+    );
+    assert.equal(empty.status, 404);
+    assert.equal(empty.headers.get('content-disposition'), null);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

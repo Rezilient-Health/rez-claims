@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.11 filter the review queue using verified employer coverage and surface ambiguous matches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.8 check reporting exports against employer and carrier scope boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.9 scope local fixture polling to the current batch | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches · awaiting_review | Check export and API scope for each report audience and service or payment period | H1.8 check reporting exports against employer and carrier scope boundaries |
+| E2.11 filter the review queue using verified employer coverage and surface ambiguous matches | H1.8 check reporting exports against employer and carrier scope boundaries · awaiting_review | Validate posted approval and payment evidence, report billed differences and restrict registered downloads by group | H1.9 registered employer performance and savings report readiness |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.11 filter the review queue using verified employer coverage and surface ambiguous matches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.8 check reporting exports against employer and carrier scope boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **H1.8** — Check report API and export scope by audience, period and group.
+- [x] **H1.8** — Check report API and export scope by audience, period and group.
 - [x] **E2.11** — Show dated group matches and unresolved coverage in the internal review queue and local claims.
 - [x] **H2.9** — Avoid scanning historical synthetic files and rerun both browser suites.
 - [x] **D5.6** — Verify the approval outbox, rollback, replay and recovery after restore.
