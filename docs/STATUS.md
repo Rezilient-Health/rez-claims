@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](REVIEW_PREVIEW.md)
+**Local file intake and Demo · ready for review** · [Intake](http://127.0.0.1:4311/) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 16, 2026 (America/Denver). Program status: **awaiting_review** for A1. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 16, 2026 (America/Denver). A2.1 and B3 are in progress. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | A1.3 preview restored and verified in Chromium |
-| Current item | E2 synthetic preview — queue, details and local activity |
-| Current status | `awaiting_review` |
+| Previous item | E2 synthetic review workflow and header verification |
+| Current item | A2.1 receipts and audit with parallel B3 local worker and Demo navigation |
+| Current status | `awaiting_review` — local receipt flow and Demo separation verified |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/e2-review-preview` / `f25a692` |
+| Branch / base | `feat/a2-intake-workspace` / `51711b2` |
 | Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | Try WM-10481 and compare the available actions with WM-10482 |
-| Next item in phase | E2.1 production queue after E1 authorization and evidence contracts |
-| Next queued package | A2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
-| Blockers | No A1 design blocker. AWS test SSO expired; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | Preview build and nine tests passed. Chromium verified filters, paging, activity after API restart, reopening and narrow-screen details. |
+| Next concrete step | Review receipt migration and resolve Q1/Q3 for the remaining A2 schema |
+| Next item in phase | A2.1 remaining schema then A2.2 queue |
+| Next queued package | A2.2 after Q1/Q3 resolution; F3 requires guides, samples and schedule |
+| Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
+| Verification | 15 application tests, isolated PostgreSQL concurrency test, Compose migration, duplicate transport exercise and Chromium checks passed. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -78,3 +78,19 @@ Codex (AI) on feat/a1-foundations from 51e88d7. Both ports refused connections w
 ### December 16, 2026 — E2 synthetic preview awaiting review
 
 Codex (AI) built a local review workflow over A1.3 on feat/e2-review-preview. Web, API, contracts and Compose volume support synthetic reviews. The build and nine tests passed. Chromium verified the queue and a review persisted through an API restart. The next step is feedback on the sample workflow. E2.1 production integration depends on E1, with A2 queue and state questions still open. No production package was accepted.
+
+### December 16, 2026 — E2 preview header
+
+Codex updated the web header on feat/e2-review-preview from e86b2fe. The SVG matches rez-code/rez-platform/apps/web/public/logoWhite.svg byte for byte. The Compose web build passed and Chromium showed the queue and logo at 320, 390, 710 and 1200 pixels. Next review the preview, then integrate E2.1 with E1.
+
+### December 16, 2026 — E2 preview colors
+
+Codex updated the web stylesheet from 9c495ef on feat/e2-review-preview. Compose rebuilt successfully. Chromium confirmed Platform navy, action blue and pale blue in the queue and drawer at 390 and 1200 pixels. Next review the preview, then integrate E2.1 with E1.
+
+### December 16, 2026 — A2.1 receipts, local B3 intake and Demo separation
+
+Richard requested parallel implementation while preserving the presentation workflow. Codex and parallel agents worked from 51711b2 on feat/a2-intake-workspace across web, contracts, API, domain, worker, db, containers, CI and documentation. Previous item was the synthetic E2 preview. This slice is ready for review. Next review the migration and address Q1/Q3 before implementing affected claim state and queue logic. A2.2 remains queued.
+
+The local application build and 15 tests passed. The isolated PostgreSQL test verified concurrent receipt and audit behavior. Compose applied the local migration. Two synthetic transport files produced one original and one linked duplicate. Chromium verified the receipt link, Demo queue, existing Activity, direct reload and legacy route on desktop and mobile. The home page made no demo request. Demo history stays in its existing volume.
+
+Only synthetic local transport is active. S3 access, X12 parsing, claim acceptance, remittance and payment workflows remain outside this slice. See [local instructions](LOCAL_DEVELOPMENT.md).

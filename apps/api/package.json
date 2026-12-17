@@ -15,6 +15,7 @@
     "test": "tsc -b tests && node --test tests/dist/*.test.js"
   },
   "dependencies": {
-    "@rez-claims/contracts": "0.1.0"
+    "@rez-claims/contracts": "0.1.0",
+    "@rez-claims/db": "0.1.0"
   }
 }

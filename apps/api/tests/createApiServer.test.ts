@@ -11,6 +11,7 @@ test('health/status are available while claim routes remain unavailable', async 
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}`;
+  assert.equal((await fetch(base + '/api/intake')).status, 503);
   assert.deepEqual(await (await fetch(`${base}/healthz`)).json(), { status: 'ok' });
   const status = await fetch(`${base}/api/status`);
   assert.equal(status.headers.get('cache-control'), 'no-store');

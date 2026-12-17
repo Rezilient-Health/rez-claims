@@ -1,7 +1,5 @@
-# apps/api
+# api
 
-Node HTTP review/payment API, backend authorization and explicit composition.
+GET /api/intake returns local PostgreSQL receipt metadata. The synthetic Demo uses a separate file store at /api/preview.
 
-Status: A1 foundation implemented; claims functionality remains planned. See the [phase plan](../../docs/PHASES.md).
-
-See [local development](../../docs/LOCAL_DEVELOPMENT.md) for setup and current limits.
+See [local development](../../docs/LOCAL_DEVELOPMENT.md) and the [phase plan](../../docs/PHASES.md).

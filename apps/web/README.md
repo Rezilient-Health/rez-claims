@@ -1,7 +1,5 @@
-# apps/web
+# web
 
-React review queue and payment approval UI.
+File intake opens at /. Demo contains the synthetic review queue at /demo and activity at /demo/activity.
 
-Status: A1 foundation implemented; claims functionality remains planned. See the [phase plan](../../docs/PHASES.md).
-
-See [local development](../../docs/LOCAL_DEVELOPMENT.md) for setup and current limits.
+See [local development](../../docs/LOCAL_DEVELOPMENT.md) and the [phase plan](../../docs/PHASES.md).
