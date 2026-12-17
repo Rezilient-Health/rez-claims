@@ -1,0 +1,36 @@
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
+import { createApiServer, createPreview } from '@rez-claims/api';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
+import { sandbox } from './lab-db.mjs';
+
+// Serve the built web preview with a fresh, local-only API and database.
+await sandbox(async ({ url, root }) => {
+  const store = createLocalClaims(url);
+  const intake = createReceiptStore(url);
+  const worker = await localRuns(url, root);
+  const server = createApiServer(createPreview(root), intake, store);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  let running = true;
+  const loop = (async () => {
+    while (running) {
+      await worker.tick();
+      await delay(250);
+    }
+  })();
+  try {
+    process.env.CLAIMS_DRILL_PORT = String(server.address().port);
+    await import('./operations-browser.mjs');
+  } finally {
+    running = false;
+    server.close();
+    server.closeAllConnections();
+    try {
+      await loop;
+    } finally {
+      await Promise.all([worker.close(), store.close(), intake.close()]);
+    }
+  }
+});

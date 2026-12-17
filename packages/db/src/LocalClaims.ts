@@ -43,6 +43,7 @@ import {
   syntheticApprover as approver,
   coverageLookup,
   registeredReport,
+  scheduleCoverage,
   checkEmployerChange,
   intakeChecks,
   priceLocal,
@@ -903,6 +904,59 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           }),
         ),
       });
+    },
+    async scheduleCoverage(batch: string) {
+      return db.$transaction(
+        async (tx) => {
+          const run = await tx.local_batches.findFirst({
+            where: { id: batch, ready: true, s3_demo: false },
+            select: { id: true },
+          });
+          if (!run) return null;
+          const rows = await tx.local_claims.findMany({
+            where: { batch_id: batch },
+            select: { id: true, scenario: true, claim_state: true, canonical: true },
+            orderBy: { scenario: 'asc' },
+          });
+          const claims = rows
+            .filter((c) => c.claim_state !== 'REJECTED')
+            .map((c) => ({
+              id: c.id,
+              scenario: c.scenario,
+              dates: parseCanonicalClaim(c.canonical).lines.map((l) => l.serviceDate),
+            }));
+          const dates = claims.flatMap((c) => c.dates).sort();
+          const versions = dates.length
+            ? await tx.fee_schedules.findMany({
+                where: {
+                  status: { in: ['PROPOSED', 'SIGNED'] },
+                  effective_from: { lte: new Date(dates.at(-1)!) },
+                  effective_through: { gte: new Date(dates[0]!) },
+                },
+                select: {
+                  id: true,
+                  status: true,
+                  signed_by: true,
+                  effective_from: true,
+                  effective_through: true,
+                },
+              })
+            : [];
+          return scheduleCoverage(
+            batch,
+            rows.length - claims.length,
+            claims,
+            versions.map((v) => ({
+              id: v.id,
+              status: v.status === 'SIGNED' ? 'SIGNED' : 'PROPOSED',
+              signedBy: v.signed_by,
+              effectiveFrom: v.effective_from.toISOString().slice(0, 10),
+              effectiveThrough: v.effective_through.toISOString().slice(0, 10),
+            })),
+          );
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async registeredReport(batch: string) {
       return db.$transaction(

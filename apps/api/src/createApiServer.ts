@@ -4,6 +4,8 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
+  ScheduleBatch,
+  ScheduleCoverage,
   RegisteredDownload,
   RegisteredReport,
   ReportRequest,
@@ -40,6 +42,7 @@ export function createApiServer(
   },
   local?: {
     audit?(input: AuditFilter): Promise<AuditPage>;
+    scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
     registeredReport?(batch: string): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
@@ -100,6 +103,25 @@ export function createApiServer(
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
+      if (
+        local?.scheduleCoverage &&
+        request.method === 'GET' &&
+        path === '/api/schedule-coverage'
+      ) {
+        response.setHeader('Cache-Control', 'no-store');
+        if (!allowed(role, 'reference')) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const parsed = ScheduleBatch.safeParse(Object.fromEntries(params));
+        if (params.size !== 1 || !parsed.success) return send(400, { error: 'invalid_batch' });
+        try {
+          const report = await local.scheduleCoverage(parsed.data.batch);
+          if (!report) return send(404, { error: 'batch_unavailable' });
+          if (report.batch !== parsed.data.batch) throw Error('BATCH_MISMATCH');
+          return send(200, ScheduleCoverage.parse(report));
+        } catch {
+          return send(409, { error: 'coverage_unavailable' });
+        }
+      }
       const csv = (name: string, contents: string) => {
         response.setHeader('Content-Type', 'text/csv; charset=utf-8');
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');

@@ -75,6 +75,28 @@ await sandbox((lab) =>
     const base = api + '/api/registered-report.csv?batch=' + batch;
     const browser = await chromium.launch();
     try {
+      const beforeDates = (await store.list(undefined, batch))[0].claims;
+      const datesUrl = api + '/api/schedule-coverage?batch=' + batch;
+      const initial = await (await fetch(datesUrl)).json();
+      assert.equal(initial.claims.length, 11);
+      assert.equal(initial.rejected, 3);
+      assert.ok(
+        initial.claims.every((c) => c.days.every((d) => d.unsigned === 1 && !d.signed.length)),
+      );
+      assert.equal((await fetch(datesUrl + '&batch=' + baseline)).status, 400);
+      assert.equal((await fetch(datesUrl.replace(batch, randomUUID()))).status, 404);
+      assert.deepEqual(Object.keys(initial).sort(), ['batch', 'claims', 'rejected']);
+      for (const claim of initial.claims) {
+        assert.deepEqual(Object.keys(claim).sort(), ['days', 'id', 'scenario']);
+        for (const day of claim.days)
+          assert.deepEqual(Object.keys(day).sort(), [
+            'date',
+            'invalid',
+            'lines',
+            'signed',
+            'unsigned',
+          ]);
+      }
       const report = await store.registeredReport(batch);
       assert.equal(report.totals.approved, 67500);
       assert.equal(report.ledgerNet, 12500);
@@ -95,6 +117,35 @@ await sandbox((lab) =>
         const response = await route.fetch({ url: api + original.pathname + original.search });
         await route.fulfill({ response });
       });
+      await page.goto('http://127.0.0.1:4311/operations?tab=Reference%20data&run=' + batch);
+      const dates = page.getByRole('region', { name: 'Schedule dates' });
+      await dates.getByText(/11 of 11 accepted claims need date review/).waitFor();
+      await dates.getByText('Professional', { exact: true }).click();
+      await dates
+        .locator('details[open]')
+        .getByText(/1 proposed/)
+        .first()
+        .waitFor();
+      assert.equal(
+        await dates.getByRole('link').getAttribute('href'),
+        '/runs?batch=' + batch + '&claim=' + id,
+      );
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      // Temporary catalog metadata in the disposable database only.
+      for (const n of [1, 2]) {
+        await lab.db.query(
+          `INSERT INTO fee_schedules(version,status,effective_from,effective_through,signed_by,source_doc_ref,source_sha256,import_hash)
+        SELECT $1,'SIGNED',effective_from,effective_through,'test-fixture',source_doc_ref,source_sha256,import_hash FROM fee_schedules WHERE version='SYN-LOCAL-V1'`,
+          ['SYN-DATES-' + n],
+        );
+        await dates.getByRole('button', { name: 'Refresh dates' }).click();
+        await dates
+          .locator('summary')
+          .getByText(n === 1 ? 'One signed version' : 'Overlapping versions')
+          .first()
+          .waitFor();
+      }
+      assert.deepEqual((await store.list(undefined, batch))[0].claims, beforeDates);
       await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
       const holds = page.getByRole('region', { name: 'Hold reasons' });
       await holds.getByText(/5 of 13 documented reasons/).waitFor();
@@ -292,6 +343,14 @@ await sandbox((lab) =>
         method: 'POST',
         headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'reviewer' },
       });
+      assert.equal(
+        (
+          await fetch(datesUrl, {
+            headers: { cookie: switchRole.headers.get('set-cookie').split(';')[0] },
+          })
+        ).status,
+        403,
+      );
       assert.equal(
         (
           await fetch(b, {

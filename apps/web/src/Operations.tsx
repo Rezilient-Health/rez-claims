@@ -1,3 +1,4 @@
+import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
@@ -858,7 +859,15 @@ export function Operations() {
         ) : (
           <p role="alert">Audit access requires an admin or observer role.</p>
         ))}
-      {tab === 'Reference data' && allowed(role, 'reference') && <WorkbookReview />}
+      {tab === 'Reference data' && allowed(role, 'reference') && (
+        <>
+          <ScheduleDates
+            batch={info?.ready && !info.s3 ? info.id : undefined}
+            selection={selection}
+          />
+          <WorkbookReview />
+        </>
+      )}
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin

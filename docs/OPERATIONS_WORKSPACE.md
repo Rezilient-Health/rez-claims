@@ -171,3 +171,15 @@ The hold guide suggests Benefits for eligibility and roster questions and Pricin
 **Review team** shows the destination and the simulated role that recorded each new action. A transfer keeps the escalation open until the receiving specialist returns it. A return closes the investigation and preserves any original hold. Earlier entries without recorded roles remain unattributed. The simulation shares a local reviewer grant across these review roles. Production employee identity and permissions still require confirmation.
 
 In **Local claims → Run tools → Operational alerts**, choose **Selected run** to check the current run without paging through older alerts. The count and pages use the same scope. Switching runs returns to **All runs**. The choice is temporary and does not acknowledge or remove alerts.
+
+## Check service dates against schedules
+
+In **Operations → Reference data → Schedule dates**, administrators and sandbox users can select a completed local run. Expand a claim for each distinct service date, its line count and the signed schedule references. **Open claim** returns to the original review. Use **Refresh dates** after the catalog changes.
+
+- **Unsigned only** means proposals cover the date. **Coverage gap** means no current version covers it.
+- **Missing signer** flags a signed record with an empty signer. **Overlapping versions** means several signed versions cover a date. **Spans versions** means different dates have different single matches.
+- **One signed version** means the same signed record covers every service date. The check includes both endpoints, skips superseded schedules and excludes intake rejections from the accepted count.
+
+The report compares dates across the local catalog. It cannot establish which employer, provider system, location or plan a contract covers. It does not validate rate entries, record a signature or change claim pricing. The synthetic worker still uses the run's fixture proposal. Contract sign-off and routing evidence remain open.
+
+For a browser rehearsal with a disposable database, build the workspace, start the local web preview on port 4311 and local PostgreSQL on port 54329, then run `node scripts/isolated-operations.mjs`. It runs the Demo and Operations browser checks with a temporary API, worker and synthetic files. Use `node scripts/registered-report-browser.mjs` for the separate mobile schedule and access checks.

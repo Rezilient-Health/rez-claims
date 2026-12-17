@@ -6,14 +6,28 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 const root = 'http://127.0.0.1:4311';
 const browser = await chromium.launch();
+const api = process.env.CLAIMS_DRILL_PORT
+  ? 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT)
+  : root;
+async function newPage(options) {
+  const page = await browser.newPage(options);
+  if (api !== root)
+    await page.route('**/api/**', async (route) => {
+      const url = new URL(route.request().url());
+      await route.fulfill({
+        response: await route.fetch({ url: api + url.pathname + url.search }),
+      });
+    });
+  return page;
+}
 const folder = await mkdtemp(join(tmpdir(), 'claims-presentation-'));
 try {
   const demo = createPreview(folder);
-  const p = await browser.newPage();
+  const p = await newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.setDefaultTimeout(18000);
-  const snapshot = async () => (await p.request.get(root + '/api/preview')).json();
+  const snapshot = async () => (await p.request.get(api + '/api/preview')).json();
   const before = process.env.CI ? await snapshot() : null;
   let intercepted = 0;
   await p.route('**/api/preview', async (route) => {
@@ -102,9 +116,9 @@ try {
   const comparison = p.getByRole('region', { name: 'Routing comparison' });
   await comparison.getByText('1 current · 3 proposed schedules').waitFor();
   const snapshotRun = async () =>
-    (await p.request.get(root + '/api/local-runs?batch=' + run)).json();
+    (await p.request.get(api + '/api/local-runs?batch=' + run)).json();
   const original = await snapshotRun();
-  const stopped = await browser.newPage();
+  const stopped = await newPage();
   try {
     await stopped.setViewportSize({ width: 390, height: 850 });
     await stopped.route('**/api/local-runs?batch=' + run, (route) =>
@@ -128,7 +142,7 @@ try {
     await stopped.close();
   }
 
-  const queue = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const queue = await newPage({ viewport: { width: 390, height: 844 } });
   try {
     const invalid = original[0].claims.find((c) => c.scenario === 'bad-isa');
     await queue.goto(root + '/?search=' + invalid.receipt);
@@ -191,7 +205,7 @@ try {
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });
   const setAccess = async (revoked) => {
-    const response = await p.request.post(root + '/api/operations', {
+    const response = await p.request.post(api + '/api/operations', {
       headers: { 'x-synthetic-run': '1' },
       data: { action: 'access', batch: run, role: 'reviewer', revoked },
     });
@@ -226,7 +240,16 @@ try {
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
   await p.getByText(/^Claims identity ·/).click();
   await p.getByText('Organization unassigned · MPI not linked').waitFor();
-  await button('Initiate simulated payout').click();
+  const [initiation] = await Promise.all([
+    p.waitForResponse(
+      (r) =>
+        r.url() === root + '/api/local-runs' &&
+        r.request().method() === 'POST' &&
+        r.request().postDataJSON().action === 'initiate',
+    ),
+    button('Initiate simulated payout').click(),
+  ]);
+  assert.equal(initiation.status(), 200, 'Synthetic payout initiation failed');
   await button('Simulate settlement').waitFor();
   // An initiation-triggered 835 publication advances the claim revision.
   if (original[0].trigger === 'INITIATION')
@@ -421,10 +444,28 @@ try {
   assert.ok(await button('Save profile').isDisabled());
   await p.getByLabel('Directory', { exact: true }).fill('rez-claims-demo/demo/inbound/');
   assert.ok(await button('Save profile').isEnabled());
-  await button('Test synthetic route').click();
+  assert.equal(
+    (
+      await Promise.all([
+        p.waitForResponse((r) => r.url() === root + '/api/route-check'),
+        button('Test synthetic route').click(),
+      ])
+    )[0].status(),
+    200,
+    'Synthetic route check failed',
+  );
   await p.getByText(/Verified temporary SSH keys/).waitFor();
   await p.getByRole('button', { name: /ACH instructions/ }).click();
-  await button('Test synthetic route').click();
+  assert.equal(
+    (
+      await Promise.all([
+        p.waitForResponse((r) => r.url() === root + '/api/route-check'),
+        button('Test synthetic route').click(),
+      ])
+    )[0].status(),
+    200,
+    'Synthetic route check failed',
+  );
   await p.getByText(/Confirmed a simulated/).waitFor();
   assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
   await button('Reset changes').click();
