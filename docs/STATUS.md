@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.8 check effective signed schedules against claim dates without activating rates · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.9 compare proposed schedule dates with selected claim batches before sign-off · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D3.6 verify all documented hold paths with independent synthetic scenarios |
-| Current item | C1.8 check effective signed schedules against claim dates without activating rates |
+| Previous item | C1.8 check effective signed schedules against claim dates without activating rates |
+| Current item | C1.9 compare proposed schedule dates with selected claim batches before sign-off |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/schedule-coverage / 5bc07ea |
-| Scope / paths | Read-only schedule checks in contracts, domain, db, API and Reference data with synthetic tests. No changes to active pricing. |
-| Next concrete step | Compare each draft effective period with selected service dates and show affected claims before saving |
-| Next item in phase | C1.9 compare proposed schedule dates with selected claim batches before sign-off |
-| Next queued package | C1.9 compare proposed schedule dates with selected claim batches before sign-off |
+| Branch / base | feat/draft-date-impact / c76a353 |
+| Scope / paths | Read-only source and draft period comparison in reference editor. Web, domain, tests and guide. No changes to pricing or approval. |
+| Next concrete step | Compare synthetic draft and source allowances on selected service lines with missing and ambiguous matches held |
+| Next item in phase | C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines |
+| Next queued package | C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C1.8 evidence below. |
+| Verification | See dated C1.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -539,3 +539,7 @@ Codex implemented the §8 synthetic hold checks in contracts, domain, local API 
 ### December 17, 2026 — C1.8 check effective signed schedules against claim dates without activating rates — awaiting_review
 
 Codex added date-only schedule review under Operations Reference data. Admin and sandbox only. Contracts, domain, db, API, web, operations guide and browser scripts updated. npm run check passed 115 tests. scripts/registered-report-browser.mjs verified 11 accepted and 3 rejected, proposal, one signed fixture, overlapping fixtures, role denial and unchanged claim snapshots in disposable PostgreSQL. Shared operations-browser initially timed out at settlement and later the synthetic SFTP display. Subsequent initiation and settlement passed and direct shared SFTP and bank checks returned 200. Cause unconfirmed. scripts/isolated-operations.mjs passed the full Demo and desktop/mobile Operations. No contract scope inferred. Human approval C1.3 remains open.
+
+### December 17, 2026 — C1.9 compare proposed schedule dates with selected claim batches before sign-off — awaiting_review
+
+Codex added date impact to the admin and sandbox reference editor, domain period comparison, operations guide and tests. npm run check passed 116 tests. scripts/registered-report-browser.mjs showed 11 claims and 12 lines leaving the period, recovery at the inclusive boundary and invalid date suppression. scripts/isolated-operations.mjs passed desktop, mobile and Demo. Fixed an in-flight request teardown race, removed the verified abandoned disposable run database and verified a clean rerun. Comparison uses source and draft dates only. No pricing changes, writes or approvals from the comparison.

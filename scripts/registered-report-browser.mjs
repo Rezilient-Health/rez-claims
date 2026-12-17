@@ -131,6 +131,21 @@ await sandbox((lab) =>
         '/runs?batch=' + batch + '&claim=' + id,
       );
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const impact = page.getByRole('region', { name: 'Draft date impact' });
+      await impact.getByText(/0 of 11 accepted claims change/).waitFor();
+      const startDate = page.getByLabel('Effective from', { exact: true });
+      await startDate.fill('2026-04-11');
+      await impact.getByText(/11 of 11 accepted claims change.*Moving out · 12/).waitFor();
+      await impact
+        .locator('summary')
+        .filter({ hasText: /Multi line/i })
+        .click();
+      await impact.getByText(/2 lines · Now outside/).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await startDate.fill('2027-01-01');
+      await impact.waitFor({ state: 'detached' });
+      await startDate.fill('2026-04-10');
+      await impact.getByText(/0 of 11 accepted claims change/).waitFor();
       // Temporary catalog metadata in the disposable database only.
       for (const n of [1, 2]) {
         await lab.db.query(

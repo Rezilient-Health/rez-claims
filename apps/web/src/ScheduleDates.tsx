@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { ScheduleCoverage } from '@rez-claims/contracts';
+import { comparePeriods } from '@rez-claims/domain/schedule-preview';
+import { ScheduleCoverage, type Reference } from '@rez-claims/contracts';
 import { Link } from 'react-router-dom';
 import { human } from './ReviewReason.js';
 
@@ -22,17 +23,7 @@ export function ScheduleDates({
   batch: string | undefined;
   selection: React.ReactNode;
 }) {
-  const query = useQuery({
-    queryKey: ['schedule-coverage', batch],
-    enabled: !!batch,
-    queryFn: async () => {
-      const response = await fetch('/api/schedule-coverage?batch=' + batch, { cache: 'no-store' });
-      if (!response.ok) throw Error('unavailable');
-      const result = ScheduleCoverage.parse(await response.json());
-      if (result.batch !== batch) throw Error('wrong batch');
-      return result;
-    },
-  });
+  const query = useScheduleDates(batch);
   const report = query.data;
   return (
     <section className="panel" aria-label="Schedule dates">
@@ -89,6 +80,67 @@ export function ScheduleDates({
           Refresh dates
         </button>
       )}
+    </section>
+  );
+}
+
+function useScheduleDates(batch: string | undefined) {
+  return useQuery({
+    queryKey: ['schedule-coverage', batch],
+    enabled: !!batch,
+    queryFn: async () => {
+      const response = await fetch('/api/schedule-coverage?batch=' + batch, { cache: 'no-store' });
+      if (!response.ok) throw Error('unavailable');
+      const result = ScheduleCoverage.parse(await response.json());
+      if (result.batch !== batch) throw Error('wrong batch');
+      return result;
+    },
+  });
+}
+export function DraftDates({
+  batch,
+  source,
+  draft,
+}: {
+  batch: string | undefined;
+  source: Reference;
+  draft: Reference;
+}) {
+  const query = useScheduleDates(batch);
+  if (!batch) return <p>Select a completed local run to compare draft dates.</p>;
+  if (query.isError)
+    return <p role="alert">Draft comparison unavailable. Refresh schedule dates.</p>;
+  if (!query.data) return <p>Checking draft dates…</p>;
+  const { totals, affected } = comparePeriods(source, draft, query.data.claims);
+  return (
+    <section aria-label="Draft date impact">
+      <h3>Draft date impact</h3>
+      <p>
+        Run {batch.slice(0, 8)} · {source.effectiveFrom} to {source.effectiveThrough} →{' '}
+        {draft.effectiveFrom} to {draft.effectiveThrough}
+      </p>
+      <p role="status">
+        {affected.length} of {query.data.claims.length} accepted claims change. Service lines moving
+        into the period · {totals.added}. Moving out · {totals.removed}.
+      </p>
+      <p>
+        {totals.inside} lines remain inside both periods and {totals.outside} remain outside. This
+        comparison checks dates only.
+      </p>
+      {affected.map((c) => (
+        <details key={c.id} className="routing-row">
+          <summary>
+            <strong>{human(c.scenario.toUpperCase().replaceAll('-', '_'))}</strong>
+            <span>View changes</span>
+          </summary>
+          {c.changes.map((change) => (
+            <p key={change.date}>
+              {change.date} · {change.lines} {change.lines === 1 ? 'line' : 'lines'} ·{' '}
+              {change.added ? 'Now inside' : 'Now outside'}
+            </p>
+          ))}
+        </details>
+      ))}
     </section>
   );
 }

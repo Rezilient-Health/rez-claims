@@ -7,6 +7,7 @@ import { sandbox } from './lab-db.mjs';
 
 // Serve the built web preview with a fresh, local-only API and database.
 await sandbox(async ({ url, root }) => {
+  console.log('Temporary Operations database', new URL(url).pathname.slice(1));
   const store = createLocalClaims(url);
   const intake = createReceiptStore(url);
   const worker = await localRuns(url, root);

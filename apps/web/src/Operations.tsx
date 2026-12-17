@@ -871,6 +871,7 @@ export function Operations() {
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin
+            batch={info?.ready && !info.s3 ? info.id : undefined}
             catalog={versions.data}
             admin={allowed(role, 'reference')}
             start={(version) =>

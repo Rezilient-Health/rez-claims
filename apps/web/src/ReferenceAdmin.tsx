@@ -1,3 +1,4 @@
+import { DraftDates } from './ScheduleDates.js';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -20,10 +21,12 @@ const titles = {
 };
 const file = (r: Reference, k: Kind) => (k === 'rates' ? rateCsv(r) : r.roster[k]);
 export function ReferenceAdmin({
+  batch,
   catalog,
   admin,
   start,
 }: {
+  batch: string | undefined;
   catalog: Reference[];
   admin: boolean;
   start: (version: string) => void;
@@ -301,6 +304,9 @@ export function ReferenceAdmin({
               />
             </label>
           </fieldset>
+          {parsed.success && !error && !uploading && (
+            <DraftDates batch={batch} source={base} draft={parsed.data} />
+          )}
           {error && <p role="alert">{error} The draft was not changed.</p>}
           {!parsed.success && <p role="alert">Check version ID and effective dates.</p>}
           <div className="op-line">

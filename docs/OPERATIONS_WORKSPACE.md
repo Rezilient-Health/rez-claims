@@ -183,3 +183,7 @@ In **Operations → Reference data → Schedule dates**, administrators and sand
 The report compares dates across the local catalog. It cannot establish which employer, provider system, location or plan a contract covers. It does not validate rate entries, record a signature or change claim pricing. The synthetic worker still uses the run's fixture proposal. Contract sign-off and routing evidence remain open.
 
 For a browser rehearsal with a disposable database, build the workspace, start the local web preview on port 4311 and local PostgreSQL on port 54329, then run `node scripts/isolated-operations.mjs`. It runs the Demo and Operations browser checks with a temporary API, worker and synthetic files. Use `node scripts/registered-report-browser.mjs` for the separate mobile schedule and access checks.
+
+### Preview a draft period
+
+Select a completed local run under **Schedule dates**. In **Reference library**, choose a source version. Under **Prepare a version**, change the effective dates to see **Draft date impact** before saving. The comparison uses the source period you chose, which can differ from the schedule used to price the run. It counts a claim once even when dates move in both directions. Expand a claim to inspect the dates and service line counts. Units do not multiply the line count. Invalid drafts hide the comparison. Editing the dates does not update stored claims or approve a schedule.

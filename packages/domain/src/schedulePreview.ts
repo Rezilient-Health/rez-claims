@@ -1,4 +1,4 @@
-import type { ScheduleRow } from '@rez-claims/contracts';
+import type { Reference, ScheduleCoverage, ScheduleRow } from '@rez-claims/contracts';
 
 // Browser-only proposal experiments. No claim, payment, or production price output.
 export type SampleLine = {
@@ -177,4 +177,23 @@ export function checkExpected(value: string, example: ReturnType<typeof simulate
   if (unit) return 'Matches only when rounding each unit first.';
   if (line) return 'Matches only when rounding the line total.';
   return 'Expected amount differs from the example.';
+}
+
+type Period = Pick<Reference, 'effectiveFrom' | 'effectiveThrough'>;
+// Inputs are validated by Reference and ScheduleCoverage. Count lines rather
+// than units and retain both directions when one claim has several dates.
+export function comparePeriods(source: Period, draft: Period, claims: ScheduleCoverage['claims']) {
+  const covers = (p: Period, date: string) => p.effectiveFrom <= date && date <= p.effectiveThrough;
+  const totals = { added: 0, removed: 0, inside: 0, outside: 0 };
+  const affected = claims.flatMap((c) => {
+    const changes = c.days.flatMap((d) => {
+      const before = covers(source, d.date),
+        after = covers(draft, d.date);
+      const kind = before ? (after ? 'inside' : 'removed') : after ? 'added' : 'outside';
+      totals[kind] += d.lines;
+      return before === after ? [] : [{ date: d.date, lines: d.lines, added: after }];
+    });
+    return changes.length ? [{ id: c.id, scenario: c.scenario, changes }] : [];
+  });
+  return { totals, affected };
 }

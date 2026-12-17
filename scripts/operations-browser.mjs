@@ -139,6 +139,7 @@ try {
     await stopped.getByText(/2 of 14 submissions linked/).waitFor();
     assert.ok(await stopped.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally {
+    await stopped.unrouteAll({ behavior: 'wait' });
     await stopped.close();
   }
 
@@ -159,6 +160,7 @@ try {
     await queue.getByLabel('Employer coverage').selectOption('Missing identity');
     await queue.getByText('Submissions · 1', { exact: true }).waitFor();
   } finally {
+    await queue.unrouteAll({ behavior: 'wait' });
     await queue.close();
   }
   const mode = comparison.getByLabel('Routing scenario');
@@ -518,6 +520,9 @@ try {
     'Console, receipt, claim link, batch, files and all Operations tabs passed on desktop and mobile.',
   );
 } finally {
+  // Finish any in-flight polling requests before disposing the request context.
+  for (const page of browser.contexts().flatMap((context) => context.pages()))
+    await page.unrouteAll({ behavior: 'wait' });
   await browser.close();
   await rm(folder, { recursive: true, force: true });
 }

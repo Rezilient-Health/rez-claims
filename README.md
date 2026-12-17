@@ -1,6 +1,6 @@
 # rez-claims
 
-**C1.8 check effective signed schedules against claim dates without activating rates · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C1.9 compare proposed schedule dates with selected claim batches before sign-off · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D3.6 verify all documented hold paths with independent synthetic scenarios | C1.8 check effective signed schedules against claim dates without activating rates · awaiting_review | Compare each draft effective period with selected service dates and show affected claims before saving | C1.9 compare proposed schedule dates with selected claim batches before sign-off |
+| C1.8 check effective signed schedules against claim dates without activating rates | C1.9 compare proposed schedule dates with selected claim batches before sign-off · awaiting_review | Compare synthetic draft and source allowances on selected service lines with missing and ambiguous matches held | C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
