@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.17 verify narrow phone layouts for detailed carrier and employer reports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G1.12 rehearse payment authorization and Stripe Connect test transfers · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,13 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.16 test employer and carrier report permissions across mobile session changes | G3.17 verify narrow phone layouts for detailed carrier and employer reports · awaiting_review | Verify multiple plans and provider systems in one employer report against synthetic payment records | G3.18 verify employer report attribution for multiple plan and system combinations |
+| G3.17 verify narrow phone layouts for detailed carrier and employer reports | G1.12 rehearse payment authorization and Stripe Connect test transfers · awaiting_review | Reconcile plan, system and location subtotals to employer and bank evidence with synthetic sites only | G3.18 verify employer report attribution for multiple plan and system combinations |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 [Demo investigation guidance](docs/CLAIMS_AUTOMATION.md#show-investigation-guidance) is on by default. Open **Details** on a Demo escalation to see the Codex CLI guide and its on/off switch. Live inference and automatic decisions remain off.
+
+Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
 
 On a phone, use the section picker under **Operations**. Queue and payment rows show labeled fields. In **Demo**, open **View steps** to see the full claim sequence.
 

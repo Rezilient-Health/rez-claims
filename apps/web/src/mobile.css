@@ -262,3 +262,16 @@
     width: 100%;
   }
 }
+
+.ops .payment-rehearsal .op-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 8px;
+}
+.ops .payment-rehearsal .tools {
+  flex-wrap: wrap;
+}
+.ops .payment-rehearsal button {
+  min-height: 44px;
+}

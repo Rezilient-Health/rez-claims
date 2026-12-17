@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      CLAIMS_STRIPE_REHEARSAL: test
+    secrets:
+      - stripe_rehearsal
+secrets:
+  stripe_rehearsal:
+    file: ${CLAIMS_STRIPE_TEST_FILE:?Set an absolute path outside the repository}

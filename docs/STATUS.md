@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.17 verify narrow phone layouts for detailed carrier and employer reports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.12 rehearse payment authorization and Stripe Connect test transfers · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.16 test employer and carrier report permissions across mobile session changes |
-| Current item | G3.17 verify narrow phone layouts for detailed carrier and employer reports |
+| Previous item | G3.17 verify narrow phone layouts for detailed carrier and employer reports |
+| Current item | G1.12 rehearse payment authorization and Stripe Connect test transfers |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/mobile-report-layout / abe40bd |
-| Scope / paths | Mobile audience report data and date controls in scripts/report-browser, phone-layout and web mobile styles. |
-| Next concrete step | Verify multiple plans and provider systems in one employer report against synthetic payment records |
+| Branch / base | feat/stripe-test-transfer / 9017c01 |
+| Scope / paths | RP-1750. Local finance rehearsal, Stripe test adapter, Operations Payments, synthetic API and mobile tests. G3.18 deferred after inspection at user request. No live funds or claim state changes. |
+| Next concrete step | Reconcile plan, system and location subtotals to employer and bank evidence with synthetic sites only |
 | Next item in phase | G3.18 verify employer report attribution for multiple plan and system combinations |
 | Next queued package | G3.18 verify employer report attribution for multiple plan and system combinations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.17 evidence below. |
+| Verification | See dated G1.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -683,3 +683,7 @@ RP-1756. Shared CSV download control validates filename and media type and cance
 ### December 17, 2026 — G3.17 verify narrow phone layouts for detailed carrier and employer reports — awaiting_review
 
 RP-1756. Pre-build phone measurements found a 17px download control and 38px dropdowns. Raised audience report controls to 44px minimum and stacked the fields. npm run check passed 122 tests. scripts/report-browser.mjs verified the rebuilt employer and carrier panels at 320, 390 and 430px, including visible fields, touch height and overflow. scripts/phone-demo.mjs passed all 18 actions and both documents at those widths. Physical phone testing remains open. Jira draft pending.
+
+### December 17, 2026 — G1.12 rehearse payment authorization and Stripe Connect test transfers — awaiting_review
+
+RP-1750. Codex built a single-use two-minute payment confirmation with a default local fake bank and optional Finance-only Stripe Connect sandbox. npm run check passed 126 tests. scripts/payment-rehearsal-browser.mjs passed local and mocked Stripe modes including lost responses, shortfall, cancellation, role restrictions and secret redaction. scripts/phone-demo.mjs passed 18 actions and both documents at 320/390/430px. Compose configuration validated and preview verified local. No real provider access, external mail, transfers, 835 or claim changes. See docs/PAYMENT_REHEARSAL.md. Actual sandbox credentials, test account and human verification remain external. G3.18 resumes next. Jira draft pending.

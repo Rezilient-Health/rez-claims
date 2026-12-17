@@ -25,3 +25,4 @@ export * from './reportLab.js';
 export * from './registeredReport.js';
 export * from './holdChecks.js';
 export * from './scheduleCoverage.js';
+export { TestPayment } from './paymentRehearsal.js';

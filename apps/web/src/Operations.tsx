@@ -1,3 +1,4 @@
+import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
@@ -783,6 +784,7 @@ export function Operations() {
       )}
       {tab === 'Payments' && (
         <>
+          {allowed(role, 'group') && <PaymentRehearsal finance={role === 'finance'} />}
           <section className="panel">
             <div className="tools">
               <h2>Payment batches</h2>

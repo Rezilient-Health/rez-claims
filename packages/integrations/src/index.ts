@@ -5,3 +5,4 @@ export { SyntheticBank } from './SyntheticBank.js';
 export { sftpLab } from './sftp-lab.mjs';
 export { mockBank } from './mock-bank.mjs';
 export { routeProbe } from './routeProbe.mjs';
+export { stripeSandbox } from './StripeSandbox.js';

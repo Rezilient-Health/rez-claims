@@ -1,3 +1,4 @@
+import { paymentRehearsal } from './paymentRehearsal.js';
 import { createHash } from 'node:crypto';
 import { registeredCsv, reportCsv } from './reportCsv.js';
 import { sampleReport, runHoldChecks } from '@rez-claims/domain';
@@ -89,10 +90,11 @@ export function createApiServer(
     command(command: LocalCommand, role: Operator): Promise<void>;
   },
   access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
+  rehearsal = paymentRehearsal(),
 ) {
   let testing = false;
   const lab = access === 'sandbox' ? localSessions() : null;
-  return createServer(async (request, response) => {
+  const api = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -128,6 +130,24 @@ export function createApiServer(
         }
         role = resolved.data;
       } else role = access;
+      if (request.url === '/api/payment-rehearsal' && lab) {
+        if (role !== 'finance' && role !== 'sandbox')
+          return send(403, { error: 'permission_denied' });
+        let action = 'status';
+        if (request.method === 'POST' && request.headers['x-synthetic-run'] === '1') {
+          const next = request.headers['x-rehearsal-action'];
+          if (typeof next !== 'string' || !['check', 'confirm', 'reset', 'cancel'].includes(next))
+            return send(400, { error: 'invalid_action' });
+          action = next;
+        } else if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
+        const proof = request.headers['x-rehearsal-confirmation'];
+        const result = await rehearsal.run(
+          role,
+          action,
+          typeof proof === 'string' ? proof : undefined,
+        );
+        return result ? send(200, result) : send(409, { error: 'rehearsal_unavailable' });
+      }
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
       if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
@@ -453,4 +473,6 @@ export function createApiServer(
       send(500, { error: 'preview_unavailable' });
     }
   });
+  api.once('close', rehearsal.close);
+  return api;
 }
