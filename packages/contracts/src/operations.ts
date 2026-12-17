@@ -1,3 +1,4 @@
+import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
 import { scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum(['sandbox', 'reviewer', 'finance', 'admin', 'observer']);
@@ -28,16 +29,25 @@ export function allowed(role: Operator, action: string) {
         : null;
   return !!permission && (role === 'sandbox' || role === permission);
 }
-export const Settings = z.strictObject({
+const baseSettings = z.strictObject({
   partner: z.string().regex(/^SYN-[A-Z0-9-]{1,20}$/),
   environment: z.enum(['local', 'test-preview']),
-  inbound: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/inbound\/$/),
-  outbound: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/outbound\/$/),
-  archive: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/raw\/$/),
   interval: z.int().min(5).max(300),
   trigger: z.enum(['INITIATION', 'SETTLEMENT']),
   empty: z.boolean(),
 });
+const legacySettings = baseSettings.extend({
+  inbound: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/inbound\/$/),
+  outbound: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/outbound\/$/),
+  archive: z.string().regex(/^rez-claims-demo\/[a-z0-9_-]+\/raw\/$/),
+});
+export const Settings = z.union([
+  baseSettings.extend({ connections: Connections }),
+  legacySettings.transform(({ inbound, outbound, archive, ...profile }) => ({
+    ...profile,
+    connections: initialRoutes({ inbound, outbound, archive }),
+  })),
+]);
 export const defaults = Settings.parse({
   partner: 'SYN-TEST',
   environment: 'local',

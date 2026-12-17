@@ -1,3 +1,5 @@
+import { ConnectionsEditor } from './Connections.js';
+import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,6 +49,7 @@ export function Operations() {
   const [status, filter] = useState('');
   const [page, turn] = useState(0);
   const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
+  const [note, showNote] = useState<CaseRow>();
   const [revision, change] = useState('');
   const client = useQueryClient();
   const index = useQuery({
@@ -134,7 +137,7 @@ export function Operations() {
     (r) =>
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
-        [r.claim, r.payment, r.remit, exception(r), ...r.docs.map((d) => d.kind)].includes(
+        [r.claim, r.payment, r.remit, ...reasons(r), ...r.docs.map((d) => d.kind)].includes(
           status,
         )) &&
       [
@@ -149,6 +152,7 @@ export function Operations() {
         r.payment,
         r.remit,
         exception(r),
+        ...reasons(r).map(label),
         ...r.bank,
         ...r.docs.map((d) => d.id),
       ]
@@ -244,6 +248,7 @@ export function Operations() {
       {(index.isError || detail.isError || receipts.isError) && (
         <p role="alert">Some records are unavailable. Refresh to retry.</p>
       )}
+      {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
       {file && <FileDetail row={file} dismiss={() => inspect(undefined)} />}
       {tab === 'Overview' && (
         <>
@@ -291,7 +296,7 @@ export function Operations() {
               {issues.slice(0, 4).map((r) => (
                 <Link className="op-line" key={r.id} to={path('Exceptions', r.batch, r.id)}>
                   {r.scenario}
-                  <span>{exception(r).replaceAll('_', ' ')}</span>
+                  <span>{reasons(r).map(label).join(' · ')}</span>
                 </Link>
               ))}
               {!issues.length && <p>No exceptions.</p>}
@@ -331,7 +336,12 @@ export function Operations() {
               </div>
               <p>
                 {focus.reference || focus.receipt} · {focus.member} · {focus.owner ?? 'Unassigned'}{' '}
-                · {exception(focus) || focus.claim}
+                ·{' '}
+                {exception(focus) ? (
+                  <ReviewBadge row={focus} open={() => showNote(focus)} />
+                ) : (
+                  human(focus.claim)
+                )}
               </p>
               {c && batch && (
                 <>
@@ -512,7 +522,7 @@ export function Operations() {
                       r.claim,
                       r.payment,
                       r.remit,
-                      exception(r),
+                      ...reasons(r),
                       ...r.docs.map((d) => d.kind),
                     ]),
                   ),
@@ -520,7 +530,9 @@ export function Operations() {
                   .filter(Boolean)
                   .sort()
                   .map((k) => (
-                    <option key={k}>{k}</option>
+                    <option key={k} value={k}>
+                      {label(k)}
+                    </option>
                   ))}
               </select>
             </div>
@@ -546,27 +558,27 @@ export function Operations() {
                             navigate({ tab, claim: r.id });
                           }}
                         >
-                          {r.scenario} · {short(r.id)}
+                          {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
                         </button>
                         <small>
                           {short(r.batch)} · {r.member}
                         </small>
                       </td>
                       <td>{stamp(r.at)}</td>
-                      <td>{tab === 'Files' ? preview(r) : r.claim}</td>
+                      <td>{tab === 'Files' ? preview(r) : human(r.claim)}</td>
                       <td>
                         {tab === 'Files' ? (
                           <button className="link" onClick={() => navigate({ tab, claim: r.id })}>
                             {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
                           </button>
                         ) : r.returned ? (
-                          'RETURNED'
+                          'Returned'
                         ) : (
-                          r.payment
+                          human(r.payment)
                         )}
                       </td>
                       <td>
-                        <Link to={review(r)}>{exception(r) || 'Review details'}</Link>
+                        <ReviewBadge row={r} open={() => showNote(r)} />
                       </td>
                     </tr>
                   ))}
@@ -822,7 +834,7 @@ function Profile({
         only. Live delivery, credentials and AI are disabled.
       </p>
       <div className="op-fields">
-        {(['partner', 'inbound', 'outbound', 'archive'] as const).map((k) => (
+        {(['partner'] as const).map((k) => (
           <label key={k}>
             {k}
             <input value={draft[k]} onChange={(e) => set({ ...draft, [k]: e.target.value })} />
@@ -871,6 +883,10 @@ function Profile({
           </select>
         </label>
       </div>
+      <ConnectionsEditor
+        profiles={draft.connections}
+        update={(connections) => set({ ...draft, connections })}
+      />
       {!valid.success && (
         <p role="alert">
           Check {valid.error.issues.map((x) => x.path.join('.')).join(', ')}. Use a SYN- identifier,

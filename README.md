@@ -1,16 +1,16 @@
 # rez-claims
 
-**E2.5 operations workspace · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.6 reviewer labels and integration profiles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
 **Local claims and Demo are available. Human gates remain open for all 24 work packages.**
 
-[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
+[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.4 received file viewer | E2.5 operations workspace · awaiting_review | Review Operations and obtain approved partner samples and expected amounts | H1.3 partner acceptance pending B2 and F3 inputs |
+| E2.5 operations workspace | E2.6 reviewer labels and integration profiles · awaiting_review | Review labels and choose sandbox providers and authentication options | H1.3 partner acceptance pending B2 and F3 inputs |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

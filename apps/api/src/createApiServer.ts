@@ -58,7 +58,7 @@ export function createApiServer(
           let body = '';
           for await (const chunk of request) {
             body += chunk;
-            if (body.length > 4096) return send(413, { error: 'too_large' });
+            if (body.length > 16384) return send(413, { error: 'too_large' });
           }
           let command;
           try {
