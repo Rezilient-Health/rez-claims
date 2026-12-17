@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.2 register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.1 adjustable alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.3 synthetic drafts |
-| Current item | G3.2 register |
+| Previous item | G3.2 register |
+| Current item | H2.1 adjustable alerts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/simulated-register` / `e48ae8d` |
-| Scope / paths | Reconcile synthetic settlements to events. Report obligations and reserved funds, no accounting policy. |
+| Branch / base | `feat/operational-alerts` / `f75970f` |
+| Scope / paths | Read-only alert feed, work links and local health. No external notifications. |
 | Next concrete step | Review synthetic evidence. Production approvals remain open. |
-| Next item in phase | H2.1 exception monitoring |
-| Next queued package | H2.1 exception monitoring |
+| Next item in phase | E2.3 browser CI |
+| Next queued package | E2.3 browser CI |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated G3.2 evidence below. |
+| Verification | See the dated H2.1 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -289,3 +289,7 @@ Codex · Reference JSON template, diff, import and run pinning added. npm run ty
 ### December 16, 2026 — G3.2 register — awaiting_review
 
 Codex · Added simulated run register with approved, outstanding, reserved, paid and unmatched amounts, filters, exception checks and CSV. All six DB tests and four journeys passed including funding waits, mismatches and negative responses. Accounting rules remain external.
+
+### December 16, 2026 — H2.1 adjustable alerts — awaiting_review
+
+Codex · Added adjustable age, delivery, reply and worker thresholds to alert API, UI and health CLI. Local test defaults only. Typecheck, six DB tests and both local and exchange journeys passed including aging and immediate alerts. No external delivery.

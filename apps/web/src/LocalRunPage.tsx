@@ -1,3 +1,4 @@
+import { AlertPanel } from './AlertPanel.js';
 import { Register } from './Register.js';
 import { References } from './References.js';
 import { useState } from 'react';
@@ -174,6 +175,15 @@ export function LocalRunPage() {
         through the test bucket. All review, bank and response actions are simulated. No money
         moves.
       </p>
+      <AlertPanel
+        open={(id, claim) => {
+          browse([]);
+          setTarget(id);
+          setRun(id);
+          select(claim ?? '');
+          show(false);
+        }}
+      />
       <section className="panel worklist">
         <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
           {showWork ? 'Hide worklist' : 'Open worklist'} · All runs

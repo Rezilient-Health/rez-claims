@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
+  Alerts,
+  AlertSettings,
   Reference,
   LocalRuns,
   exchangeScenarios,
@@ -194,6 +196,46 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         where: { object_key: key, batch_id: exchangeId, verified_at: null },
         data: { verified_at: new Date() },
       });
+    },
+    async alerts(input: AlertSettings) {
+      const settings = AlertSettings.parse(input);
+      const [result] = await db.$queryRaw<{ total: number; rows: unknown }[]>`
+ WITH cutoff AS (
+ SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
+ now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
+ now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
+ ), base AS (
+ SELECT c.*,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
+ (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='BANK_MISMATCH') AS mismatch,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
+ FROM local_claims c JOIN local_events e ON e.claim_id=c.id AND e.revision=0
+ LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
+ LEFT JOIN claim_jobs j ON j.id=c.job_id
+ ), issues AS (
+ SELECT b.id batch,NULL::uuid claim,CASE WHEN b.problem IS NOT NULL THEN 'Run stopped' ELSE 'Exchange offline' END kind,
+ COALESCE(b.exchange_tick,b.created_at) since FROM local_batches b CROSS JOIN cutoff
+ WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
+ SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
+ UNION ALL
+ SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
+ ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
+ ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
+ ('Dead letter',CASE WHEN job_state='DEAD' THEN received END),
+ ('Response overdue',CASE WHEN c.remit_state='SENT' AND sent_at<response_due THEN sent_at END),
+ ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
+ WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
+ ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
+ ('Bank mismatch',CASE WHEN payment_state='INITIATED' THEN mismatch END),
+ ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
+ ('Reconciliation overdue',CASE WHEN payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ) v(kind,since) WHERE v.since IS NOT NULL
+ ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
+ SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
+      return Alerts.parse(result);
     },
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);

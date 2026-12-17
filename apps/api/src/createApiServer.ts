@@ -3,6 +3,8 @@ import {
   createFrameworkStatus,
   IntakeResponse,
   LocalCommand,
+  AlertSettings,
+  Alerts,
   Reference,
   LocalRuns,
   WorkFilter,
@@ -15,6 +17,7 @@ export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: { list(): Promise<IntakeResponse['receipts']> },
   local?: {
+    alerts?(input: AlertSettings): Promise<Alerts>;
     references?(): Promise<Reference[]>;
     importReference?(input: unknown): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
@@ -42,6 +45,17 @@ export function createApiServer(
         } catch {
           return send(503, { error: 'intake_unavailable' });
         }
+      }
+      if (
+        local?.alerts &&
+        request.method === 'GET' &&
+        request.url?.split('?')[0] === '/api/local-alerts'
+      ) {
+        const params = new URLSearchParams(request.url.slice('/api/local-alerts'.length));
+        const input = AlertSettings.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_thresholds' });
+        return send(200, Alerts.parse(await local.alerts(input.data)));
       }
       if (local?.references && local.importReference && request.url === '/api/local-references') {
         if (request.method === 'GET') return send(200, await local.references());

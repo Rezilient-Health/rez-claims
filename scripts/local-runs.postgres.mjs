@@ -102,6 +102,15 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
         )
       ).rows;
     const original = await links();
+    const alertRow = (await get()).claims.find((c) => c.scenario === 'unlisted');
+    await db.query(
+      "UPDATE local_events SET at=now()-interval '10 minutes' WHERE claim_id=$1 AND revision=0",
+      [alertRow.id],
+    );
+    const alerts = await store.alerts({ review: '5' });
+    assert.ok(alerts.rows.some((i) => i.kind === 'Review overdue' && i.claim === alertRow.id));
+    assert.ok(!(await store.alerts({ review: '60' })).rows.some((i) => i.claim === alertRow.id));
+    await assert.rejects(store.alerts({ review: '0' }));
     const newer = Array.from({ length: 10 }, () => randomUUID());
     try {
       await db.query(
@@ -265,6 +274,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       const waiting = await getCase('professional');
       assert.ok(await flagged('AWAITING_FUNDS', waiting.id));
       assert.equal(paymentRegister(await get()).outstanding, 12500);
+      assert.ok((await store.alerts({})).rows.some((a) => a.kind === 'Funding wait'));
       assert.equal(waiting.payment, 'AWAITING_FUNDS');
       assert.equal(waiting.remit, 'NONE');
       await assert.rejects(move('initiate'));
@@ -291,6 +301,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.ok(await flagged('BANK_MISMATCH', pending.id));
     assert.equal(paymentRegister(await get()).reserved, 12500);
     assert.equal(paymentRegister(await get()).exceptions, 1);
+    assert.ok((await store.alerts({})).rows.some((a) => a.kind === 'Bank mismatch'));
     assert.equal(pending.payment, 'INITIATED');
     assert.equal(pending.events.at(-1).action, 'BANK_MISMATCH');
     await assert.rejects(move('reconcile'));
