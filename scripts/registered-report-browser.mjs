@@ -140,17 +140,19 @@ await browserSandbox((lab) =>
       assert.equal((await fetch(paired + '&version=' + version)).status, 400);
       assert.equal((await fetch(a + '&version=bad')).status, 400);
       assert.equal((await fetch(a + '&version=' + version)).status, 412);
-      const page = await browser.newPage({
+      const context = await browser.newContext({
         hasTouch: true,
         isMobile: true,
         viewport: { width: 390, height: 845 },
       });
+      const page = await context.newPage();
       // Keep the web bundle and route data requests to this drill's disposable API.
-      await page.route('**/api/**', async (route) => {
+      const localApi = async (route) => {
         const original = new URL(route.request().url());
         const response = await route.fetch({ url: api + original.pathname + original.search });
         await route.fulfill({ response });
-      });
+      };
+      await page.route('**/api/**', localApi);
       await page.goto('http://127.0.0.1:4311/operations?tab=Reference%20data&run=' + batch);
       const dates = page.getByRole('region', { name: 'Schedule dates' });
       await dates.getByText(/11 of 11 accepted claims need date review/).waitFor();
@@ -730,6 +732,56 @@ await browserSandbox((lab) =>
       await comparison.getByText('Outstanding +$400.00').waitFor();
       assert.equal(await panel.getByText(/SYN-A ·|Overlapping coverage/).count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      // Simulate an authorized file still in transit when a different tab changes role.
+      const second = await page.context().newPage();
+      await second.route('**/api/**', localApi);
+      await second.goto('http://127.0.0.1:4311/demo/queue');
+      const employee = second.getByRole('button', { name: 'Employee session' });
+      await employee.click();
+      await second.getByLabel('Employee role').selectOption('reviewer');
+      const held = Promise.withResolvers();
+      await page.route(
+        '**/api/registered-report.csv?*',
+        async (route) => {
+          try {
+            const url = new URL(route.request().url());
+            const response = await route.fetch({ url: api + url.pathname + url.search });
+            held.resolve({ route, response });
+          } catch (error) {
+            held.reject(error);
+          }
+        },
+        { times: 1 },
+      );
+      await download.tap();
+      const pendingFile = await held.promise;
+      assert.equal(pendingFile.response.status(), 200);
+      const trigger = page.locator('.employee-trigger');
+      await second.getByRole('button', { name: 'Simulate sign-in' }).click();
+      await trigger.getByText('Reviewer').waitFor({ timeout: 8000 });
+      await panel.waitFor({ state: 'detached' });
+      await pendingFile.route.fulfill({ response: pendingFile.response });
+      await page
+        .getByText(/· reviewer ·/)
+        .first()
+        .waitFor();
+      assert.equal(await panel.count(), 0);
+      assert.equal(filesSaved, 1);
+      await second.locator('.employee-trigger').getByText('Reviewer').waitFor();
+      await employee.click();
+      await second.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('heading', { name: 'Sign in to Operations' }).waitFor({ timeout: 8000 });
+      await second.getByRole('navigation', { name: 'Demo pages' }).waitFor();
+      await second.locator('.employee-trigger').getByText('Sign in').waitFor();
+      await employee.click();
+      await second.getByRole('button', { name: 'Return to sandbox' }).click();
+      await panel.getByLabel('Payment report run').selectOption(batch, { timeout: 8000 });
+      assert.equal(await panel.getByLabel('Registered employer filter').inputValue(), '');
+      assert.equal(filesSaved, 1);
+      await second.close();
+      console.log(
+        'Mobile cross-tab role change, pending CSV cancellation, sign-out and clean report recovery passed.',
+      );
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.close();
       assert.equal((await fetch(a)).status, 404);

@@ -2,6 +2,7 @@ import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
+import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -76,6 +77,11 @@ function ReviewHome() {
   );
 }
 
+function ScopedWorkspace({ children }: { children: ReactNode }) {
+  const [queries] = useState(() => new QueryClient());
+  return <QueryClientProvider client={queries}>{children}</QueryClientProvider>;
+}
+
 function Workspace() {
   const session = useEmployeeSession();
   const demo = useMatch('/demo/*');
@@ -103,7 +109,7 @@ function Workspace() {
               Demo
             </NavLink>
           </nav>
-          {session.data && <EmployeeSession session={session.data} />}
+          {session.data && <EmployeeSession key={session.data.role} session={session.data} />}
         </div>
       </header>
       {!publicDemo && session.isError ? (
@@ -118,29 +124,37 @@ function Workspace() {
       ) : !publicDemo && session.data && !session.data.role ? (
         <EmployeeSession inline session={session.data} />
       ) : (
-        <Routes>
-          <Route path="/" element={<ReviewHome />} />
-          <Route path="/operations" element={<Operations />} />
-          <Route path="/runs" element={<LocalRunPage />} />
-          <Route path="/activity" element={<ReviewHome />} />
-          <Route path="/demo" element={<DemoLayout />}>
-            <Route index element={<DemoStart />} />
-            <Route path="pipeline" element={<Demo />} />
-            <Route path="intake" element={<Intake />} />
-            <Route path="flow" element={<Demo />} />
-            <Route path="queue" element={<Demo />} />
-            <Route path="activity" element={<Demo />} />
-          </Route>
-          <Route
-            path="*"
-            element={
-              <main>
-                <h1>Page not found</h1>
-                <NavLink to="/">Back to review queue</NavLink>
-              </main>
-            }
-          />
-        </Routes>
+        <ScopedWorkspace
+          key={
+            publicDemo
+              ? 'demo'
+              : JSON.stringify([session.data?.mode, session.data?.role, session.data?.expiresAt])
+          }
+        >
+          <Routes>
+            <Route path="/" element={<ReviewHome />} />
+            <Route path="/operations" element={<Operations />} />
+            <Route path="/runs" element={<LocalRunPage />} />
+            <Route path="/activity" element={<ReviewHome />} />
+            <Route path="/demo" element={<DemoLayout />}>
+              <Route index element={<DemoStart />} />
+              <Route path="pipeline" element={<Demo />} />
+              <Route path="intake" element={<Intake />} />
+              <Route path="flow" element={<Demo />} />
+              <Route path="queue" element={<Demo />} />
+              <Route path="activity" element={<Demo />} />
+            </Route>
+            <Route
+              path="*"
+              element={
+                <main>
+                  <h1>Page not found</h1>
+                  <NavLink to="/">Back to review queue</NavLink>
+                </main>
+              }
+            />
+          </Routes>
+        </ScopedWorkspace>
       )}
     </>
   );

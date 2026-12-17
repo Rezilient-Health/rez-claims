@@ -1,27 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
 type Session = { mode: 'simulation' | 'managed'; role: Operator | null; expiresAt: number | null };
+const sessionChannel = 'rez-claims-session';
 export function useEmployeeSession() {
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: ['employee-session'],
     retry: 1,
     refetchInterval: 15000,
-    queryFn: async (): Promise<Session> => {
-      const res = await fetch('/api/session');
+    queryFn: async ({ signal }): Promise<Session> => {
+      const res = await fetch('/api/session', { signal, cache: 'no-store' });
       if (!res.ok) throw Error('Session unavailable');
       return res.json();
     },
   });
   const expiry = query.data?.expiresAt;
-  const refetch = query.refetch;
   useEffect(() => {
-    if (!expiry) return;
-    const timer = setTimeout(() => void refetch(), Math.max(0, expiry - Date.now() + 100));
-    return () => clearTimeout(timer);
-  }, [expiry, refetch]);
+    // Send no identity or role between tabs. Drop protected views until the API confirms access.
+    const reset = () => void client.resetQueries({ queryKey: ['employee-session'] });
+    const channel =
+      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(sessionChannel);
+    channel?.addEventListener('message', reset);
+    const timer = expiry ? setTimeout(reset, Math.max(0, expiry - Date.now() + 100)) : undefined;
+    return () => {
+      clearTimeout(timer);
+      channel?.close();
+    };
+  }, [client, expiry]);
   return query;
 }
 export function EmployeeSession({
@@ -45,6 +53,11 @@ export function EmployeeSession({
         headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': next },
       });
       if (!res.ok) throw Error();
+      if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel(sessionChannel);
+        channel.postMessage('changed');
+        channel.close();
+      }
       location.reload();
     } catch {
       fail(true);
