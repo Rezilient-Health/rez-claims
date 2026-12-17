@@ -1,3 +1,4 @@
+import { coverageLookup } from './registeredReport.js';
 import { reservationEvidence } from './reservationEvidence.js';
 import { type LocalRuns, scenarios } from '@rez-claims/contracts';
 import { syntheticRouter } from './syntheticRouting.js';
@@ -132,10 +133,20 @@ export function registeredRoute(
 ) {
   if (!row.personId || !row.submission?.lines.length || ['QUEUED', 'REJECTED'].includes(row.claim))
     return { status: 'skipped' as const };
+  const lookup = coverageLookup(history.map((e) => e.change));
+  const dates = row.submission.lines.map((line) => line.serviceDate);
+  const attribution = lookup({ personId: row.personId, dates });
   const entries = history.filter((e) => e.change.group === group);
   const registration = entries.find((e) => e.change.action === 'register_employer')?.change;
   if (registration?.action !== 'register_employer')
     return { status: 'held' as const, reason: 'GROUP_MISSING' };
+  if ('reason' in attribution && attribution.reason === 'Overlapping coverage') {
+    const date = dates.find((d) => {
+      const line = lookup({ personId: row.personId, dates: [d] });
+      return 'reason' in line && line.reason === 'Overlapping coverage';
+    });
+    return { status: 'held' as const, reason: 'OVERLAPPING_COVERAGE', date };
+  }
   const token = (uuid: string) => 'SYN-' + uuid.toUpperCase();
   const enrollments = entries.flatMap(({ change: e, id }) =>
     e.action === 'add_coverage'
@@ -163,6 +174,9 @@ export function registeredRoute(
   const person = token(row.personId);
   const lines = [];
   for (const { serviceDate: date } of row.submission.lines) {
+    const assignment = lookup({ personId: row.personId, dates: [date] });
+    if ('group' in assignment && assignment.group !== group)
+      return { status: 'held' as const, reason: 'DIFFERENT_EMPLOYER', date };
     const candidates = enrollments.filter(
       (e) => e.person === person && e.start <= date && date <= e.end,
     );
@@ -188,7 +202,7 @@ export function registeredRoute(
   }
   if (new Set(lines.map((line) => line.funding)).size !== 1)
     return { status: 'held' as const, reason: 'FUNDING_CHANGED' };
-  return { status: 'matched' as const, lines };
+  return { status: 'matched' as const, lines, attribution };
 }
 
 type Candidate = Omit<Row, 'review'> & {
@@ -318,4 +332,4 @@ export function fundingCheck(
 }
 
 // Use the same service-date attribution as registered reports in the browser.
-export { coverageLookup } from './registeredReport.js';
+export { coverageLookup };

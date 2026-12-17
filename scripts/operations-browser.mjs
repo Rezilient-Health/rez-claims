@@ -367,7 +367,45 @@ try {
     .selectOption(original[0].claims.find((c) => c.scenario === 'facility').id);
   await p.getByText('Benefits review · No active enrollment').waitFor();
   assert.equal(await p.getByText('Proposed schedule SYN-V1 · Funding SYN-FA').count(), 0);
+  await p.getByLabel('Selected employer').selectOption(laterGroup);
+  await p.getByLabel('Recorded submission').selectOption(claimId);
+  await p.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
+  await p.getByText('Benefits review · Different employer').waitFor();
   assert.deepEqual(await snapshotRun(), beforeRoute);
+  const routePanel = p
+    .locator('section.panel')
+    .filter({ has: p.getByRole('heading', { name: 'Check a recorded claim' }) });
+  await checkPhonePanel(p, routePanel);
+  assert.equal(await p.getByText(/Proposed schedule/).count(), 0);
+  for (const action of ['Add route', 'Add coverage']) {
+    const form = p.locator('form').filter({ has: button(action) });
+    await form.getByLabel('Effective from').fill('2026-01-01');
+    await form.getByLabel('Effective through').fill('2026-12-31');
+    if (action === 'Add coverage') await form.getByLabel('Claims person').selectOption(memberId);
+    await button(action).click();
+    await p
+      .getByText(action === 'Add route' ? 'Route added' : 'Coverage added', { exact: true })
+      .nth(1)
+      .waitFor();
+  }
+  await p.getByText('Benefits review · Overlapping coverage').waitFor();
+  await p.getByLabel('Selected employer').selectOption(groupCode);
+  await p.getByLabel('Recorded submission').selectOption(claimId);
+  await p.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
+  await p.getByText('Benefits review · Overlapping coverage').waitFor();
+  assert.equal(await p.getByText(/Proposed schedule/).count(), 0);
+  await checkPhonePanel(p, routePanel);
+  // The new coverage changes only the derived label for this person.
+  const expectedOverlap = structuredClone(beforeRoute);
+  for (const c of expectedOverlap[0].claims) {
+    if (c.personId === memberId && c.coverageLabel === groupCode)
+      c.coverageLabel = 'Overlapping coverage';
+  }
+  assert.equal(
+    expectedOverlap[0].claims.find((c) => c.id === claimId).coverageLabel,
+    'Overlapping coverage',
+  );
+  assert.deepEqual(await snapshotRun(), expectedOverlap);
   await p.setViewportSize({ width: 390, height: 844 });
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });

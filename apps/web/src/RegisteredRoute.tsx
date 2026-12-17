@@ -19,7 +19,7 @@ export function RegisteredRoute({
   const [siteId, chooseSite] = useState('');
   const sites = new Map(
     events.flatMap(({ change: c }) =>
-      c.action === 'add_route'
+      c.action === 'add_route' && c.group === group
         ? [[c.system + ' · ' + c.location, { system: c.system, location: c.location }] as const]
         : [],
     ),
@@ -67,17 +67,27 @@ export function RegisteredRoute({
             <span>Recorded schedule · {claim.review?.schedule ?? 'Unavailable'}</span>
           </div>
           {result.status === 'matched' ? (
-            result.lines.map((l, i) => (
-              <div className="op-line" key={i}>
-                <strong>Route matched · Line {i + 1}</strong>
-                <span>
-                  {l.date} · {l.plan} · {l.contract}
-                </span>
-                <span>
-                  Proposed schedule {l.schedule} · Funding {l.funding}
-                </span>
-              </div>
-            ))
+            <>
+              {'reason' in result.attribution && (
+                <p role="status">
+                  Benefits review · {result.attribution.reason}. Check enrollment history before
+                  assigning funding. The line matches below are for comparison only.
+                </p>
+              )}
+              {result.lines.map((l, i) => (
+                <div className="op-line" key={i}>
+                  <strong>Route matched · Line {i + 1}</strong>
+                  <span>
+                    {l.date} · {l.plan} · {l.contract}
+                  </span>
+                  {!('reason' in result.attribution) && (
+                    <span>
+                      Proposed schedule {l.schedule} · Funding {l.funding}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </>
           ) : result.status === 'held' ? (
             <div className="op-line">
               <strong>
@@ -89,6 +99,17 @@ export function RegisteredRoute({
                 review · {human(result.reason)}
               </strong>
               <span>{result.date}</span>
+              {result.reason === 'OVERLAPPING_COVERAGE' && (
+                <span>
+                  Check the competing enrollments for this service date in Enrollment history.
+                </span>
+              )}
+              {result.reason === 'DIFFERENT_EMPLOYER' && (
+                <span>
+                  Verify the employer in Enrollment history and select the group that covered this
+                  date.
+                </span>
+              )}
             </div>
           ) : (
             <p>Skipped. Select an accepted and processed claim with a linked claims identity.</p>

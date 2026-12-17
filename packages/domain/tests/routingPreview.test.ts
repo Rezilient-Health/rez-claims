@@ -98,6 +98,33 @@ test('registered routes use each dated enrollment and never borrow coverage from
     result.lines.map((l) => l.schedule),
     ['SYN-ONE', 'SYN-TWO'],
   );
+  assert.deepEqual(result.attribution, { reason: 'Group or plan changed' });
+  const previous = history[3]!;
+  assert.equal(previous.change.action, 'add_coverage');
+  const outside = {
+    ...previous,
+    id: crypto.randomUUID(),
+    change: { ...previous.change, group: 'SYN-OTHER' },
+  };
+  const overlapping = registeredRoute([...history, outside], group, location, claim);
+  assert.deepEqual(overlapping, {
+    status: 'held',
+    reason: 'OVERLAPPING_COVERAGE',
+    date: first.end,
+  });
+  const transferred = registeredRoute(
+    history.map((e) => (e === previous ? outside : e)),
+    group,
+    location,
+    claim,
+  );
+  assert.deepEqual(transferred, { status: 'held', reason: 'DIFFERENT_EMPLOYER', date: first.end });
+  const laterOnly = registeredRoute([...history, outside], group, location, {
+    ...claim,
+    submission: { lines: [{ serviceDate: second.start }] },
+  });
+  assert.equal(laterOnly.status, 'matched');
+  assert.deepEqual(laterOnly.attribution, { group, plan: second.plan });
   assert.equal(registeredRoute(history, 'SYN-B', location, claim).status, 'held');
   assert.equal(
     registeredRoute(history, group, location, { ...claim, claim: 'REJECTED' }).status,

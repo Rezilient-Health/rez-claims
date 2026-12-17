@@ -200,7 +200,7 @@ export function Employers({
       {plans.length > 0 && (
         <RegisteredRoute
           key={'comparison-' + group}
-          events={events}
+          events={history}
           group={group}
           batch={batch}
           selection={selection}
