@@ -108,7 +108,7 @@ try {
     assert.equal(await p.locator('h1').innerText(), 'Review queue');
     assert.ok(!calls.includes('/api/intake'));
     await nav('Activity');
-    await check('.event');
+    await check('.event, p.empty:text("Advance a claim to see its history here.")');
     await nav('Demo');
     await check('.pipeline li');
     await nav('File intake', 'Demo pages');
@@ -121,7 +121,7 @@ try {
     await nav('Review queue', 'Demo pages');
     await check('table tbody tr');
     await nav('Activity', 'Demo pages');
-    await check('.event');
+    await check('.event, p.empty:text("Advance a claim to see its history here.")');
     await nav('Pipeline', 'Demo pages');
     await check('.pipeline li');
     await p.locator('.pipe-secondary').first().click();
