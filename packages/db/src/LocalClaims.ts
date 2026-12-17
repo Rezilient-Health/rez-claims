@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
+  Reference,
   LocalRuns,
   exchangeScenarios,
   WorkPage,
@@ -77,6 +78,49 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
+    async references() {
+      return (
+        await db.local_references.findMany({ orderBy: { created_at: 'desc' }, take: 50 })
+      ).map((r) => Reference.parse(r.content));
+    },
+    async importReference(value: unknown) {
+      const content = Reference.parse(value);
+      const digest = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+      return db.$transaction(async (tx) => {
+        const [row] = await tx.local_references.createManyAndReturn({
+          data: [{ version: content.version, digest, content }],
+          skipDuplicates: true,
+        });
+        if (row)
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_reference',
+              entity_id: row.id,
+              actor: 'simulated reviewer',
+              action: 'DRAFT_IMPORTED',
+            },
+          });
+        else if (
+          (await tx.local_references.findUniqueOrThrow({ where: { version: content.version } }))
+            .digest !== digest
+        )
+          throw Error('VERSION_CONFLICT');
+      });
+    },
+    async reference(id: string) {
+      const batch = await db.local_batches.findUniqueOrThrow({
+        where: { id },
+        include: { reference: true },
+      });
+      if (!batch.reference) return null;
+      const value = Reference.parse(batch.reference.content);
+      if (
+        value.version !== batch.reference_version ||
+        createHash('sha256').update(JSON.stringify(value)).digest('hex') !== batch.reference.digest
+      )
+        throw Error('REFERENCE_CHANGED');
+      return value;
+    },
     async requested() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
       return db.local_documents.findMany({
@@ -208,6 +252,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           id: b.id,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
+          referenceVersion: b.reference_version,
           expectedClaims:
             b.s3_demo && !b.extended_demo ? exchangeScenarios.length : scenarios.length,
           exchangeTick: b.exchange_tick?.toISOString() ?? null,
@@ -357,7 +402,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       scheduleId: string,
     ) {
       const schedule = await db.fee_schedules.findFirstOrThrow({
-        where: { id: scheduleId, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+        where: {
+          id: scheduleId,
+          status: 'PROPOSED',
+          version:
+            (await db.local_batches.findUniqueOrThrow({ where: { id: batch } }))
+              .reference_version ?? 'SYN-LOCAL-V1',
+        },
         include: { entries: true },
       });
       const rows = await db.local_claims.findMany({
@@ -490,6 +541,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                 id: command.id,
                 s3_demo: !!exchangeId,
                 extended_demo: extended,
+                reference_version: command.referenceVersion ?? null,
                 opening_cents: command.empty ? 0 : 500000,
                 trigger_at: command.trigger,
               },
@@ -506,6 +558,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           return created;
         });
         if (
+          row.reference_version !== (command.referenceVersion ?? null) ||
           row.extended_demo !== extended ||
           row.s3_demo !== !!exchangeId ||
           row.trigger_at !== command.trigger ||
@@ -664,7 +717,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           where: { id: review.roster },
         });
         const schedule = await tx.fee_schedules.findFirstOrThrow({
-          where: { id: review.schedule, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+          where: {
+            id: review.schedule,
+            status: 'PROPOSED',
+            version: c.batch.reference_version ?? 'SYN-LOCAL-V1',
+          },
           include: { entries: true },
         });
         const fresh = priceLocal(

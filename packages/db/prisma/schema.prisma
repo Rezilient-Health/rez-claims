@@ -136,7 +136,17 @@ model demo_objects {
  size Int
  verified_at DateTime? @db.Timestamptz(3)
 }
+model local_references {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ version String @unique
+ content Json
+ digest String @unique @db.Char(64)
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ batches local_batches[]
+}
 model local_batches {
+ reference_version String?
+ reference local_references? @relation(fields:[reference_version],references:[version],onDelete:NoAction,onUpdate:NoAction)
  extended_demo Boolean @default(false)
  s3_demo Boolean @default(false)
  exchange_tick DateTime? @db.Timestamptz(3)

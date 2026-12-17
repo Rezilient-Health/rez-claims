@@ -1,3 +1,4 @@
+import { References } from './References.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -48,6 +49,7 @@ const readable = (text: string) =>
 const key = ['local-runs'];
 export function LocalRunPage() {
   const client = useQueryClient();
+  const [referenceVersion, setReference] = useState('');
   const [target, setTarget] = useState('');
   const [showWork, show] = useState(false);
   const [work, setWork] = useState({ kind: 'ALL', hours: '0', page: '0' });
@@ -262,6 +264,7 @@ export function LocalRunPage() {
           </>
         )}
       </section>
+      <References value={referenceVersion} choose={setReference} />
       <section className="panel run-controls">
         {target && (
           <button className="link" onClick={() => browse([])}>
@@ -342,7 +345,13 @@ export function LocalRunPage() {
             (batch?.ready === false && !batch.problem)
           }
           onClick={() =>
-            mutation.mutate({ action: 'start', id: crypto.randomUUID(), empty, trigger })
+            mutation.mutate({
+              action: 'start',
+              id: crypto.randomUUID(),
+              empty,
+              trigger,
+              ...(referenceVersion ? { referenceVersion } : {}),
+            })
           }
         >
           Start local run
@@ -359,6 +368,11 @@ export function LocalRunPage() {
       )}
       {mutation.isError && (
         <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
+      )}
+      {batch?.referenceVersion && (
+        <p>
+          Run pinned to synthetic version <b>{batch.referenceVersion}</b>
+        </p>
       )}
       {batch?.s3Demo && (
         <section className="panel run-detail">

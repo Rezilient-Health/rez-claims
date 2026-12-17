@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.2 reviewer workflow · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.3 synthetic reference management · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.2 recovery |
-| Current item | E1.2 reviewer workflow |
+| Previous item | E1.2 review |
+| Current item | C1.3 synthetic reference management |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/reviewer-workflow` / `cb0007b` |
-| Scope / paths | Versioned local review ownership, internal notes and escalation history. No live identities or dispositions. |
+| Branch / base | `feat/reference-lab` / `b5f4f7a` |
+| Scope / paths | Preview, diff and persist isolated synthetic schedule and roster drafts. No production approval. |
 | Next concrete step | Review synthetic evidence. Production approvals remain open. |
-| Next item in phase | C1.3 reference data |
-| Next queued package | C1.3 reference data |
+| Next item in phase | G3.2 finance |
+| Next queued package | G3.2 finance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated E1.2 evidence below. |
+| Verification | See the dated C1.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -281,3 +281,7 @@ Codex · 1,008 generated claims, 792 priced and 72 simulated settlements, 864 st
 ### December 16, 2026 — E1.2 reviewer workflow — awaiting_review
 
 Codex · Local team assignments, versioned notes and escalation history are scoped to simulated reviewer grants. Six isolated DB tests plus both local and exchange journeys passed including concurrent assignment and hold preservation. No override, denial or external note transmission.
+
+### December 16, 2026 — C1.3 synthetic reference management — awaiting_review
+
+Codex · Reference JSON template, diff, import and run pinning added. npm run typecheck and node scripts/reference-drill.mjs passed. Changed rate priced at $99, prior run stayed at $125, changed roster held facility. No activation on S3 or production.

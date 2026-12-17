@@ -61,6 +61,10 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('start'),
+    referenceVersion: z
+      .string()
+      .regex(/^SYN-LAB-[A-Z0-9_-]{1,30}$/)
+      .optional(),
     empty: z.boolean().optional(),
     id: z.uuid(),
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
@@ -111,6 +115,7 @@ export const LocalRuns = z.array(
     id: z.uuid(),
     createdAt: z.string(),
     s3Demo: z.boolean(),
+    referenceVersion: z.string().nullable(),
     expectedClaims: z.int().positive(),
     exchangeTick: z.string().nullable(),
     objects: z.array(z.object({ key: z.string(), verified: z.boolean(), sha256: z.string() })),

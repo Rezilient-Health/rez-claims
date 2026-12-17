@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
-import { parseCanonicalClaim, scenarios, type Scenario } from '@rez-claims/contracts';
+import {
+  referenceTemplate,
+  parseCanonicalClaim,
+  scenarios,
+  type Scenario,
+} from '@rez-claims/contracts';
 import {
   createLocalClaims,
   createReceiptStore,
@@ -14,33 +19,7 @@ import { inspectEnvelope } from '@rez-claims/x12';
 
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const worker = randomUUID();
-const period = '2026-01-01,2026-12-31';
-const bundle = {
-  members:
-    'member,employer,engaged,raleigh,start,end\n' +
-    scenarios
-      .map((s, i) => 'SYN-M' + i + ',SYN-E,' + (s === 'ineligible' ? 'N' : 'Y') + ',Y,' + period)
-      .join('\n'),
-  employers: 'employer,start,end\nSYN-E,' + period,
-  providers: 'provider,npi,start,end\nSYN-P,0000000006,' + period,
-};
-const entries = [
-  ['VISIT', 12500],
-  ['LAB', 2500],
-  ['SITE', 40000],
-  ['ZERO', 0],
-  ['VISIT', 15000],
-].map(([code, rate], i) => ({
-  id: 'SYN-' + i,
-  setting: code === 'SITE' ? 'OUTPATIENT' : 'PROFESSIONAL',
-  codeSystem: 'SYN',
-  codeStart: code,
-  codeEnd: code,
-  modifiers: i === 4 ? ['SYNM'] : [],
-  basis: 'PER_UNIT',
-  rateCents: rate,
-  percentBps: null,
-}));
+const { roster: bundle, entries } = referenceTemplate;
 const proposal = {
   version: 'SYN-LOCAL-V1',
   status: 'PROPOSED',
@@ -156,9 +135,20 @@ export async function priceBatch(
   rosters: ReturnType<typeof createRosterStore>,
   schedules: ReturnType<typeof createScheduleStore>,
 ) {
-  const snapshot = await rosters.read(await rosters.load(bundle));
+  const input = await claims.reference(batch);
+  const draft = input
+    ? {
+        ...proposal,
+        version: input.version,
+        entries: input.entries,
+        effectiveFrom: input.effectiveFrom,
+        effectiveThrough: input.effectiveThrough,
+        sourceSha256: digest(JSON.stringify(input.entries)),
+      }
+    : proposal;
+  const snapshot = await rosters.read(await rosters.load(input?.roster ?? bundle));
   if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
-  await claims.process(batch, worker, snapshot, await schedules.importProposal(proposal));
+  await claims.process(batch, worker, snapshot, await schedules.importProposal(draft));
 }
 export async function localRuns(url: string, root: string) {
   const directory = join(root, 'rehearsal');
