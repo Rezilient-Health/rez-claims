@@ -1,12 +1,14 @@
 # rez-claims
 
+**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
 **Status: A1 preview restored, awaiting review · 0/24 work packages accepted.**
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| A1.3 Compose preview verified | A1 — awaiting review ([PR #1](https://github.com/Rezilient-Health/rez-claims/pull/1)) | Review foundations and resolve A2 state design | A2.1 after Q1/Q3 resolution |
+| A1.3 Compose preview | E2 synthetic review preview | Try a review and inspect Activity | E2.1 production integration after E1 |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -85,7 +87,7 @@ Release timing, queue placement details and claim/payment state ordering require
 | B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Not started |
 | C | Reference data | C1–C2 | 15 days | Not started |
 | D | Pricing and decisions | D1–D5 | 36 days | Not started |
-| E | Manual review | E1–E2 | 10 days | Not started |
+| E | Manual review | E1–E2 | 10 days | Synthetic preview available |
 | F | 835 remittance | F1–F3 | 18 days | Not started |
 | G | Payment and reconciliation | G1–G3 | 21 days | Not started |
 | H | Production acceptance | H1–H2 | 20 days | Not started |
@@ -118,7 +120,7 @@ With Docker Desktop running, run this command from the repository root and open 
 docker compose --profile app up -d --build --wait web
 ```
 
-The preview and API run in the background. The page shows the synthetic environment status. For live editing, stop the preview with `docker compose --profile app stop web api` before starting the development servers.
+The preview and API run in the background. The page opens the synthetic review queue. For live editing, stop the preview with `docker compose --profile app stop web api` before starting the development servers.
 
 ### Develop locally
 

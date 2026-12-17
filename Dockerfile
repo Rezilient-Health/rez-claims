@@ -19,7 +19,7 @@ FROM node:24.22.1-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=dependencies --chown=node:node /app /app
-RUN mkdir -p /app/.local/exchange && chown -R node:node /app/.local
+RUN mkdir -p /app/.local/exchange /app/.local/review && chown -R node:node /app/.local
 USER node
 EXPOSE 4310
 CMD ["node", "apps/api/dist/server.js"]
