@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.3 review validation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D5.1 manual result outbox · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.2 synthetic review |
-| Current item | E1.3 review validation |
+| Previous item | E1.3 review proof |
+| Current item | D5.1 manual result outbox |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/e1-review-proof` / `3b1d640` |
-| Scope / paths | Local server and database workflow tests |
-| Next concrete step | Confirm production identity and role mapping |
-| Next item in phase | D5.1 manual approval outbox then E2 |
-| Next queued package | D5.1 manual approval outbox then E2 |
+| Branch / base | `feat/d5-local-result` / `5613aef` |
+| Scope / paths | Database and worker tests, manual only |
+| Next concrete step | Confirm balancing and auto-finalization rules |
+| Next item in phase | E2.1 queue |
+| Next queued package | E2.1 queue |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated E1.3 evidence below. |
+| Verification | See the dated D5.1 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -206,3 +206,7 @@ Codex added unique synthetic bank references, immutable confirmations and correc
 ### December 16, 2026 — E1.3 review validation — awaiting_review
 
 Codex rechecks eligibility, priced lines and totals against pinned synthetic source data. A balanced one-cent substitution failed with unchanged revision. Five database tests and both journeys passed. Local actors remain simulated.
+
+### December 16, 2026 — D5.1 manual result outbox — awaiting_review
+
+Codex reused unique approval events for pending results consumed atomically with reservations. Both timing journeys and five database tests passed, including concurrent approvals and pending results through shortfall. No automatic approval.

@@ -163,6 +163,14 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const results = await Promise.allSettled([store.command(command), store.command(command)]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     await assert.rejects(store.command({ ...start, empty: !start.empty }));
+    const result = async () =>
+      (
+        await db.query(
+          "SELECT amount,consumed_at FROM local_events WHERE claim_id=$1 AND action='APPROVE'",
+          [c.id],
+        )
+      ).rows;
+    assert.deepEqual(await result(), [{ amount: 12500, consumed_at: null }]);
     if (start.empty) {
       await move('reserve');
       const waiting = await getCase('professional');
@@ -170,10 +178,13 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       assert.equal(waiting.remit, 'NONE');
       await assert.rejects(move('initiate'));
       await assert.rejects(move('reserve'));
+      assert.equal((await result())[0].consumed_at, null);
       await move('replenish');
       await assert.rejects(move('replenish'));
     }
     await move('reserve');
+    assert.ok((await result())[0].consumed_at);
+    await assert.rejects(move('reserve'));
     await move('initiate');
     const initiated = await getCase('professional');
     const mismatch = {
