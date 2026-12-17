@@ -38,7 +38,8 @@ test('roster bundle replay, snapshot provenance and rejection without partial im
   });
   for (const members of [
     bundle.members + row,
-    bundle.members.replace('SYN-E', 'SYN-X'),
+    // A generated member can also start with SYN-E. Only change the employer column.
+    bundle.members.replace(',SYN-E,', ',SYN-X,'),
     bundle.members.replace('2026-01-01', '2026-02-30'),
     bundle.members.replace('Y,Y', 'yes,Y'),
     bundle.members + 'extra',

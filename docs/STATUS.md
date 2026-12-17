@@ -301,3 +301,5 @@ Codex added Chromium CI coverage. Local checks, browser, health and restore pass
 ### December 16, 2026 — E2.4 received file viewer — awaiting_review
 
 Codex verified row selection, keyboard reopen, parsed fields and digest-matched file text in Chromium at 1280 and 390 pixels. All four synthetic S3 claims resolved through the local API without AWS calls. API tests passed. File text is regenerated from a known fixture and verified against the receipt. No arbitrary archive access. Browser CI uses Ubuntu 24.04 and permits empty activity history.
+
+The clean CI install exposed two test assumptions. Browser assertions now create a separate completed synthetic remittance without changing Demo. The invalid employer test now targets the exact CSV field even when the generated member ID begins with SYN-E. All six local database integration tests passed.
