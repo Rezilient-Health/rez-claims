@@ -55,6 +55,20 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     } finally { await file.close(); }
   }
 
+  // The rehearsal writer knows its entire batch. Require every expected object
+  // and never enumerate or stat unrelated files in the shared fixture folder.
+  async listExpectedInbound(keys: readonly string[]): Promise<InboundObject[]> {
+    try {
+      const objects: InboundObject[] = [];
+      for (const key of new Set(keys)) {
+        const info = await lstat(await this.path('inbound', key));
+        if (!info.isFile() || info.isSymbolicLink()) throw new Error();
+        objects.push({ key, size: info.size, modifiedAt: info.mtime });
+      }
+      return objects.sort((a, b) => a.key.localeCompare(b.key));
+    } catch { throw new Error('LOCAL_LIST_FAILED'); }
+  }
+
   async listInbound(): Promise<InboundObject[]> {
     try {
       const directory = join(this.root, 'inbound');

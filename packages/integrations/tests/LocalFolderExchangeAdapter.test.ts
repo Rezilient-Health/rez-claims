@@ -72,3 +72,17 @@ test('snapshots caller bytes before asynchronous publication', async (t) => {
   await pending;
   assert.equal(await readFile(join(root, 'archive', 'snapshot.txt'), 'utf8'), 'ORIGINAL');
 });
+
+test('local rehearsal reads only its exact keys and fails closed on missing or unsafe inputs', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const inbound = join(root, 'inbound');
+  await writeFile(join(inbound, 'old batch.json'), 'old');
+  await writeFile(join(inbound, 'first.json'), 'one');
+  await writeFile(join(inbound, 'second.json'), 'two');
+  const found = await adapter.listExpectedInbound(['second.json', 'first.json', 'first.json']);
+  assert.deepEqual(found.map((f) => [f.key, f.size]), [['first.json', 3], ['second.json', 3]]);
+  await symlink(join(inbound, 'first.json'), join(inbound, 'link.json'));
+  for (const key of ['missing.json', '../input.json', 'link.json'])
+    await assert.rejects(adapter.listExpectedInbound(['first.json', key]), { message: 'LOCAL_LIST_FAILED' });
+  assert.equal(await readFile(join(inbound, 'old batch.json'), 'utf8'), 'old');
+});

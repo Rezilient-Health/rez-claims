@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.9 reasoned synthetic line override and balance checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.9 scope local fixture polling to the current batch · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.8 safe archive and worker failure diagnostics and recovery | E1.9 reasoned synthetic line override and balance checks · awaiting_review | Remove historical file scans and recheck the timed-out browser suite | H2.9 scope local fixture polling to the current batch |
+| E1.9 reasoned synthetic line override and balance checks | H2.9 scope local fixture polling to the current batch · awaiting_review | Compare group and plan coverage across service dates, preserving unresolved matches | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

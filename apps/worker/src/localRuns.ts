@@ -110,10 +110,12 @@ export async function localRuns(
   let current = '';
   const poller = new InboundReceiptPoller(
     {
-      listInbound: async () =>
-        (await files.listInbound()).filter((f) =>
-          scenarios.some((s) => f.key === current + '-' + s + '.json'),
-        ),
+      listInbound: async () => {
+        const keys = scenarios.map((scenario) => current + '-' + scenario + '.json');
+        if (!lab) return archive.listExpectedInbound(keys);
+        const expected = new Set(keys);
+        return (await files.listInbound()).filter((file) => expected.has(file.key));
+      },
       readInbound: (key) => files.readInbound(key),
       archive: (key, bytes) => files.archive(key, bytes),
     },

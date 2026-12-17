@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.9 reasoned synthetic line override and balance checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.9 scope local fixture polling to the current batch · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.8 safe archive and worker failure diagnostics and recovery |
-| Current item | E1.9 reasoned synthetic line override and balance checks |
+| Previous item | E1.9 reasoned synthetic line override and balance checks |
+| Current item | H2.9 scope local fixture polling to the current batch |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/line-proposals / 427de7a |
-| Scope / paths | Local reviewer proposal, Pricing escalation, balance preview, audit and tests. Active overrides and denials remain disabled. |
-| Next concrete step | Remove historical file scans and recheck the timed-out browser suite |
-| Next item in phase | H2.9 scope local fixture polling to the current batch |
-| Next queued package | H2.9 scope local fixture polling to the current batch |
+| Branch / base | perf/local-batch-poll / c7c4dc7 |
+| Scope / paths | Local folder adapter, synthetic worker and tests. Preserve all archived files and general intake behavior. |
+| Next concrete step | Compare group and plan coverage across service dates, preserving unresolved matches |
+| Next item in phase | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
+| Next queued package | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.9 evidence below. |
+| Verification | See dated H2.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -463,3 +463,7 @@ Codex added fixed intake stage names to the failure audit and run detail with re
 ### December 17, 2026 — E1.9 reasoned synthetic line override and balance checks — awaiting_review
 
 Codex added a nullable proposal to synthetic escalation history and applied migration 20261217000400 to local preview. Only a reviewer can request a change, with a reason, balanced preview and pinned repricing. Automatic overrides remain disabled under Q4. npm run check passed 99 tests. Signed line-proposal and operations drills passed including revocation, concurrency and the original 15000-cent 835. Operations browser passed mobile preview, specialist return and full Demo. Separate npm run test:browser timed out during intake. The new run subsequently completed all 14 claims. The fixture folder has 854 files and each local poll scans all entries. H2.9 will target that cost and repeat verification.
+
+### December 17, 2026 — H2.9 scope local fixture polling to the current batch — awaiting_review
+
+Codex scoped local generated intake to exact expected keys with directory, traversal, symlink and existence checks. Ordinary inbound, S3 and partner test listings remain unchanged. On fresh generated data the same 14 keys took 1 ms versus 41 ms across 854 entries in one local comparison. npm run check passed 100 tests. Both browser suites passed including mobile, independent Demo, Pricing return and remittance. Earlier timeout root cause remains unconfirmed.
