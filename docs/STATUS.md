@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.8 rehearse missing opening balances for a single benefit year · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.9 show how correcting a synthetic opening balance changes deductible allocation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D2.7 compare simultaneous service ordering in the synthetic benefit lab |
-| Current item | D2.8 rehearse missing opening balances for a single benefit year |
+| Previous item | D2.8 rehearse missing opening balances for a single benefit year |
+| Current item | D2.9 show how correcting a synthetic opening balance changes deductible allocation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/benefit-year-holds / d04f5e1 |
-| Scope / paths | PL-02. Operations Benefits and isolated scenario tests. D2.4 plan authority and G1.13 Stripe test access remain open. |
-| Next concrete step | Compare corrected accumulator credits with the original sample history |
-| Next item in phase | D2.9 show how correcting a synthetic opening balance changes deductible allocation |
-| Next queued package | D2.9 show how correcting a synthetic opening balance changes deductible allocation |
+| Branch / base | feat/benefit-credit-adjustment / 7ad3c0f |
+| Scope / paths | PL-01 and PL-02. Synthetic benefit lab only, preserving the original opening balances. D2.4 and G1.13 remain external. |
+| Next concrete step | Verify dated enrollment before and after a synthetic group transfer |
+| Next item in phase | C2.12 verify enrollment changes across group transfers without asserting identity ownership |
+| Next queued package | C2.12 verify enrollment changes across group transfers without asserting identity ownership |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D2.8 evidence below. |
+| Verification | See dated D2.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -739,3 +739,7 @@ PL-02. Codex added a same-day sample and opposite-order comparison to Operations
 ### December 17, 2026 — D2.8 rehearse missing opening balances for a single benefit year — awaiting_review
 
 PL-02. Codex added a two-year rollover example, selectable missing evidence and a per-year list of active services. Combined totals stay hidden until the opening evidence is restored or all affected services are reversed. All 133 workspace tests passed. The isolated Operations and Demo browser workflow passed, plus rollover touch tests at 320, 390 and 430 CSS pixels. Synthetic lab only. No new access, billing or production accumulator policy. G1.13 and D2.4 remain external.
+
+### December 17, 2026 — D2.9 show how correcting a synthetic opening balance changes deductible allocation — awaiting_review
+
+PL-01 and PL-02. Codex added editable opening credits per person and year with a comparison based on identical service histories. Each fictional plan checks its own limits. All 134 workspace tests and the isolated Operations and Demo workflows passed. Touch checks covered corrections, invalid credits, rollover and reset at 320, 390 and 430 CSS pixels. No real accumulator, billing, access or pricing changes. D2.4 and G1.13 still require external inputs.

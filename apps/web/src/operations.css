@@ -360,3 +360,10 @@
 .ops .schedule-warning {
   color: #864000;
 }
+
+.ops .benefit-credits :is(summary, input, button) {
+  min-height: 44px;
+}
+.ops .benefit-credits input[aria-invalid='true'] {
+  border-color: #a32035;
+}

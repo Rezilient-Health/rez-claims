@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LabEvent, LabPlan, LabOpening } from '@rez-claims/contracts';
-import { benefitImpact, simulateBenefits } from '@rez-claims/domain/benefit-lab';
+import { openingImpact, benefitImpact, simulateBenefits } from '@rez-claims/domain/benefit-lab';
 
 const plan: LabPlan = { individual: 10000, family: 15000, memberBps: 2000, hsa: false };
 const opening: LabOpening[] = [
@@ -176,4 +176,32 @@ test('PL-02 missing years identify only active unique services and never yield a
     undone.rows?.map((r) => r.id),
     ['SYN-B'],
   );
+});
+
+test('PL-02 credit correction compares identical service histories and holds conflicting inputs', () => {
+  const corrected = [{ ...opening[0]!, Subscriber: 8000 }, opening[1]!];
+  const next = { ...first, id: 'SYN-NEXT', date: '2027-01-01' };
+  const events = [first, second, next, first];
+  const result = openingImpact(plan, opening, corrected, events)!;
+  assert.deepEqual(
+    result.changes.map((c) => [
+      c.to.id,
+      c.from.deductible,
+      c.to.deductible,
+      c.from.responsibility,
+      c.to.responsibility,
+    ]),
+    [['SYN-A', 4000, 2000, 5200, 3600]],
+  );
+  assert.deepEqual([result.memberDelta, result.planDelta], [-1600, 1600]);
+  assert.equal(openingImpact(plan, opening, [corrected[0]!], events), undefined);
+  assert.equal(
+    openingImpact(plan, opening, [{ ...corrected[0]!, Subscriber: 10001 }], events),
+    undefined,
+  );
+  assert.equal(
+    openingImpact(plan, opening, corrected, [...events, reverse])!.changes[0]!.to.id,
+    second.id,
+  );
+  assert.equal(opening[0]!.Subscriber, 6000);
 });

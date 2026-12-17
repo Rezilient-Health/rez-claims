@@ -122,3 +122,25 @@ export function benefitImpact(plan: LabPlan | null, opening: LabOpening[], event
   }
   return { event, changes, memberDelta, planDelta, replay: false };
 }
+
+// Keep the event history fixed when isolating a correction to the opening credit.
+export function openingImpact(
+  plan: LabPlan,
+  original: LabOpening[],
+  corrected: LabOpening[],
+  events: LabEvent[],
+) {
+  const before = simulateBenefits(plan, original, events);
+  const after = simulateBenefits(plan, corrected, events);
+  if (!before.rows || !after.rows) return;
+  const prior = new Map(before.rows.map((row) => [row.id, row]));
+  const changes = [];
+  let memberDelta = 0;
+  for (const to of after.rows) {
+    const from = prior.get(to.id)!;
+    if (from.deductible === to.deductible && from.coinsurance === to.coinsurance) continue;
+    memberDelta += to.responsibility - from.responsibility;
+    changes.push({ from, to });
+  }
+  return { changes, memberDelta, planDelta: memberDelta === 0 ? 0 : -memberDelta };
+}

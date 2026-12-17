@@ -150,3 +150,9 @@ Only the comparison changes processing order. Event history, replay checks, reve
 In Operations → Benefits, reset the examples and choose **Try year rollover**. The January 1 service (SYN-3) lacks a 2027 opening balance. The example lists the affected service and withholds the combined calculation for both plans. Select **Missing 2026** to see SYN-1 and SYN-2 instead. **Missing both years** shows both groups. Replay does not add another affected service, and a reversal removes the original service from the list.
 
 Select **Available** under Opening balances. The supplied fictional zero balance for 2027 lets the $500 January allowance count toward the new deductible. The standard example shows $1,460 in combined member responsibility and the high deductible example shows $2,500. No opening balance is inferred from a previous year's closing amount.
+
+### Correcting an opening credit
+
+In Benefits, reset the examples and open **Adjust opening balances**. Change the 2026 subscriber credit from $600 to $800. With the same services, the standard example assigns $360 to the subscriber for SYN-1, down from $520. Total member responsibility falls $160 and the plan share increases $160. The high deductible example still allocates both allowances in full to the members.
+
+A $1,000.01 subscriber credit exceeds the standard example's individual deductible. Only that plan stops. A blank credit stops both examples for an available year. Marking a year missing disables its inputs and keeps the affected services on hold. **Restore sample credits** restores only the opening values, preserving the service history and missing-year selection. **Reset examples** restores the entire exercise. These changes stay in the browser and have no effect on claims or payment records.

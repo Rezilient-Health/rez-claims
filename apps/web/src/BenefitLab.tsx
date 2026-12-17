@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LabEvent, type LabOpening, type LabPlan } from '@rez-claims/contracts';
-import { simulateBenefits, benefitImpact } from '@rez-claims/domain/benefit-lab';
+import { openingImpact, simulateBenefits, benefitImpact } from '@rez-claims/domain/benefit-lab';
 import { money } from './demoModel.js';
 
 const standard: LabPlan = { individual: 100000, family: 150000, memberBps: 2000, hsa: false };
@@ -9,6 +9,10 @@ const initial: LabOpening[] = [
   { year: 2026, Subscriber: 60000, Dependent: 20000 },
   { year: 2027, Subscriber: 0, Dependent: 0 },
 ];
+function parseDollars(raw: string) {
+  const parts = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(raw);
+  return parts ? Number(parts[1]) * 100 + Number((parts[2] ?? '').padEnd(2, '0')) : Number.NaN;
+}
 const samples: LabEvent[] = [
   { kind: 'service', id: 'SYN-1', member: 'Subscriber', date: '2026-03-10', allowed: 100000 },
   { kind: 'service', id: 'SYN-2', member: 'Dependent', date: '2026-04-10', allowed: 100000 },
@@ -26,6 +30,12 @@ function PlanCard({
   events: LabEvent[];
 }) {
   const result = simulateBenefits(plan, opening, events);
+  const changed = opening.some((b) =>
+    initial.some(
+      (o) => b.year === o.year && (o.Subscriber !== b.Subscriber || o.Dependent !== b.Dependent),
+    ),
+  );
+  const correction = changed ? openingImpact(plan, initial, opening, events) : undefined;
   const impact = events.length > samples.length ? benefitImpact(plan, opening, events) : undefined;
   const ties =
     result.rows?.filter((r, _, rows) =>
@@ -68,6 +78,31 @@ function PlanCard({
             <strong>Plan {money(amount - total)}</strong>
             <span>Allowed {money(amount)}</span>
           </div>
+          {correction && (
+            <section aria-label="Opening balance comparison">
+              <h3>Change from sample balances</h3>
+              <p>
+                Member {signed(correction.memberDelta)} · Plan {signed(correction.planDelta)}
+              </p>
+              {!correction.changes.length && <p>Service amounts are unchanged.</p>}
+              {correction.changes.map(({ from, to }) => (
+                <div key={to.id} className="op-line">
+                  <strong>
+                    {to.id} · {to.member} · {to.date}
+                  </strong>
+                  <span>
+                    Deductible {money(from.deductible)} → {money(to.deductible)}
+                  </span>
+                  <span>
+                    Member {money(from.responsibility)} → {money(to.responsibility)}
+                  </span>
+                  <span>
+                    Plan {money(from.planShare)} → {money(to.planShare)}
+                  </span>
+                </div>
+              ))}
+            </section>
+          )}
           {impact && (
             <section aria-label="Latest benefit change" aria-live="polite">
               <h3>Latest change · {impact.event.id}</h3>
@@ -169,17 +204,23 @@ export function BenefitLab() {
   const [amount, charge] = useState('500.00');
   const [availability, setAvailability] = useState('Available');
   const [hsa, setHsa] = useState(true);
-  const opening = initial.filter(
-    (b) => availability !== 'Missing' && availability !== 'Missing ' + b.year,
-  );
+  const [credits, edit] = useState<Record<string, string>>({});
+  const credit = (year: LabOpening, member: 'Subscriber' | 'Dependent') =>
+    credits[year.year + member] ?? (year[member] / 100).toFixed(2);
+  const opening = initial
+    .filter((b) => availability !== 'Missing' && availability !== 'Missing ' + b.year)
+    .map((b) => ({
+      year: b.year,
+      Subscriber: parseDollars(credit(b, 'Subscriber')),
+      Dependent: parseDollars(credit(b, 'Dependent')),
+    }));
   const id = 'SYN-' + (events.length + 1);
-  const parts = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(amount);
   const parsed = LabEvent.safeParse({
     id,
     kind: 'service',
     member,
     date,
-    allowed: parts ? Number(parts[1]) * 100 + Number((parts[2] ?? '').padEnd(2, '0')) : 0,
+    allowed: parseDollars(amount),
   });
   const reversed = new Set(events.flatMap((e) => (e.kind === 'reverse' ? [e.target] : [])));
   const limit = events.length >= 100;
@@ -229,6 +270,7 @@ export function BenefitLab() {
             className="link"
             onClick={() => {
               update(samples);
+              edit({});
               choose('Subscriber');
               changeDate('2026-02-01');
               charge('500.00');
@@ -246,8 +288,8 @@ export function BenefitLab() {
         </p>
         <p>
           Sample openings for 2026 are $600 for the subscriber and $200 for the dependent. The 2027
-          example starts at zero only when its opening balance is available. Service date determines
-          the year. Same-day services follow entry order.
+          sample starts at zero. Service date determines the year. Same-day services follow entry
+          order.
         </p>
         <div className="op-fields">
           <label>
@@ -305,6 +347,43 @@ export function BenefitLab() {
             </select>
           </label>
         </div>
+        <details className="benefit-credits">
+          <summary>Adjust opening balances</summary>
+          <p>
+            Enter the deductible already met before these services. Each plan checks its individual
+            and family limits. Missing years stay unavailable until restored above.
+          </p>
+          <div className="op-fields">
+            {initial.flatMap((b) =>
+              (['Subscriber', 'Dependent'] as const).map((member) => {
+                const key = b.year + member;
+                const raw = credit(b, member);
+                const enabled = opening.some((row) => row.year === b.year);
+                const cents = parseDollars(raw);
+                const invalid = !Number.isSafeInteger(cents) || cents > 100000000;
+                return (
+                  <label key={key}>
+                    {b.year} {member} credit ($)
+                    <input
+                      autoComplete="off"
+                      inputMode="decimal"
+                      disabled={!enabled}
+                      aria-invalid={enabled && invalid}
+                      value={raw}
+                      onChange={(e) => edit({ ...credits, [key]: e.target.value })}
+                    />
+                    {enabled && invalid && (
+                      <small>Enter $0 to $1,000,000 with up to two decimal places.</small>
+                    )}
+                  </label>
+                );
+              }),
+            )}
+          </div>
+          <button className="link" onClick={() => edit({})}>
+            Restore sample credits
+          </button>
+        </details>
         {!parsed.success && (
           <p role="alert">
             Choose a date in 2026 or 2027 and a positive amount up to $1,000,000 with at most two
