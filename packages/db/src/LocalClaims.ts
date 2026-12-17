@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
+  EmployerDirectory,
+  EmployerChange,
   Overview,
   type AuditFilter,
   AuditPage,
@@ -27,6 +29,7 @@ import {
   type CanonicalClaim,
 } from '@rez-claims/contracts';
 import {
+  checkEmployerChange,
   intakeChecks,
   priceLocal,
   requireGrant,
@@ -744,6 +747,22 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         ),
       });
     },
+    async employers() {
+      const [people, history] = await db.$transaction([
+        db.local_claim_people.findMany({ orderBy: { person_token: 'asc' } }),
+        db.local_employer_history.findMany({
+          orderBy: [{ group_code: 'asc' }, { revision: 'asc' }],
+        }),
+      ]);
+      return EmployerDirectory.parse({
+        people: people.map((p) => ({ id: p.id, token: p.person_token })),
+        history: history.map((e) => ({
+          id: e.id,
+          at: e.created_at.toISOString(),
+          change: e.change,
+        })),
+      });
+    },
     async operate(input: OpsCommand) {
       await db.$transaction(
         async (tx) => {
@@ -751,6 +770,30 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             tx.audit_events.create({
               data: { entity: 'local_operations', entity_id: id, actor, action },
             });
+          if (
+            input.action === 'register_employer' ||
+            input.action === 'add_route' ||
+            input.action === 'add_coverage'
+          ) {
+            const previous = await tx.local_employer_history.findMany({
+              where: { group_code: input.group },
+              orderBy: { revision: 'asc' },
+            });
+            checkEmployerChange(
+              previous.map((e) => EmployerChange.parse(e.change)),
+              input,
+            );
+            const record = await tx.local_employer_history.create({
+              data: {
+                group_code: input.group,
+                revision: input.revision,
+                change: input,
+                person_id: input.action === 'add_coverage' ? input.personId : null,
+              },
+            });
+            await audit(record.id, input.action.toUpperCase());
+            return;
+          }
           if (input.action === 'schedule') {
             await tx.local_intake.update({
               where: { id: 1, revision: input.revision },

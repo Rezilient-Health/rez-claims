@@ -27,12 +27,25 @@ await sandbox((lab) =>
     assert.ok(assess(run).every((x) => x.status === 'Passed'));
     assert.equal((await store.overview()).rows.length, 14);
     const config = { action: 'configure', version: 0, settings: defaults };
+    const group = 'SYN-DEMO';
+    const registration = {
+      action: 'register_employer',
+      group,
+      revision: 0,
+      issuer: 'SYN-ISSUER',
+      roster: 'SYN-ROSTER',
+    };
     const server = createApiServer(undefined, undefined, store, 'reviewer');
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     try {
+      assert.equal(
+        (await fetch('http://127.0.0.1:' + server.address().port + '/api/employers')).status,
+        403,
+      );
       for (const [route, payload] of [
         ['operations', config],
+        ['operations', registration],
         ['local-runs', { id: randomUUID(), action: 'start', trigger: 'SETTLEMENT' }],
       ]) {
         const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + route, {
@@ -57,6 +70,83 @@ await sandbox((lab) =>
     await once(admin, 'listening');
     try {
       const endpoint = 'http://127.0.0.1:' + admin.address().port + '/api/operations';
+      const post = async (input) =>
+        (
+          await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+            body: JSON.stringify(input),
+          })
+        ).status;
+      const period = { start: '2026-01-01', end: '2026-12-31' };
+      const route = {
+        action: 'add_route',
+        group,
+        revision: 1,
+        plan: 'SYN-PLAN',
+        system: 'SYN-X',
+        location: 'SYN-NORTH',
+        contract: 'SYN-C',
+        funding: 'SYN-F',
+        schedule: 'SYN-V1',
+        ...period,
+      };
+      const coverage = {
+        action: 'add_coverage',
+        group,
+        revision: 2,
+        personId: identity('professional'),
+        plan: route.plan,
+        eligibilityId: 'SYN-FAM',
+        individual: 'SYN-1',
+        ...period,
+        end: '2026-06-30',
+      };
+      assert.equal(await post({ ...registration, group: 'invalid' }), 400);
+      assert.equal(await post(route), 409);
+      assert.equal(await post(registration), 200);
+      assert.equal(await post(registration), 409);
+      assert.equal(await post({ ...coverage, revision: 1 }), 409);
+      assert.deepEqual((await Promise.all([post(route), post(route)])).sort(), [200, 409]);
+      assert.equal(await post({ ...route, revision: 2 }), 409);
+      assert.equal(await post({ ...coverage, personId: randomUUID() }), 409);
+      assert.equal(await post(coverage), 200);
+      assert.equal(await post({ ...coverage, revision: 3, personId: identity('facility') }), 409);
+      assert.equal(
+        await post({
+          ...coverage,
+          revision: 3,
+          individual: 'SYN-2',
+          personId: identity('facility'),
+        }),
+        200,
+      );
+      assert.equal(
+        await post({ ...coverage, revision: 4, start: '2026-06-30', end: period.end }),
+        409,
+      );
+      assert.equal(
+        await post({
+          ...coverage,
+          revision: 4,
+          start: '2026-07-01',
+          end: period.end,
+          eligibilityId: 'SYN-RENEW',
+        }),
+        200,
+      );
+      const records = await (await fetch(new URL('/api/employers', endpoint))).json();
+      assert.equal(records.history.length, 5);
+      assert.deepEqual(records.history[2].change, coverage);
+      for (const entry of records.history) {
+        const log = await store.audit({ search: entry.id });
+        assert.equal(log.rows.length, 1);
+        assert.equal(log.rows[0].action, entry.change.action.toUpperCase());
+      }
+      assert.deepEqual(await get(), run);
+      console.log(
+        'Employer permissions, concurrent edits, dependent isolation, renewal, audit and baseline isolation passed',
+      );
       const settings = structuredClone(defaults);
       settings.connections.inbound = template('inbound', 'SFTP');
       settings.connections.inbound.path = 'rez-claims-demo/partner/inbound/';

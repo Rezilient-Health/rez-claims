@@ -173,6 +173,27 @@ try {
     assert.equal(await dialog.locator('code').first().innerText(), code);
     await button('Close').click();
   }
+  await tab('Employers');
+  const groupCode = 'SYN-LAB-' + run.slice(0, 8).toUpperCase();
+  const field = p.getByLabel('Group code', { exact: true });
+  await p.getByText('Register a group', { exact: true }).waitFor();
+  if (!(await field.isVisible())) await p.getByText('Register a group', { exact: true }).click();
+  await field.fill(groupCode);
+  await button('Register employer').click();
+  await p.getByRole('heading', { name: 'Group history · ' + groupCode }).waitFor();
+  await button('Add route').click();
+  await button('Add coverage').waitFor();
+  await button('Add coverage').click();
+  await p.getByText('Coverage added', { exact: true }).waitFor();
+  await button('Add coverage').click();
+  await p.getByText(/Save conflict/).waitFor();
+  await p.reload();
+  await p.getByLabel('Selected employer').selectOption(groupCode);
+  await p.getByText('Coverage added', { exact: true }).waitFor();
+  assert.equal(await p.getByText('Coverage added', { exact: true }).count(), 1);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await check();
+  await p.setViewportSize({ width: 1280, height: 800 });
   await tab('Reports');
   await p.getByRole('link', { name: 'Download daily CSV' }).waitFor();
   await p.getByLabel('Received from').fill('2099-01-01');

@@ -16,3 +16,4 @@ export { checkFunding } from './funding.js';
 export { priceLocal, localLine } from './localPricing.js';
 export { submitReserved, type BankPort, type Payout, type BankRecord } from './bank.js';
 export { syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
+export { checkEmployerChange } from './employerHistory.js';

@@ -1,3 +1,4 @@
+import { Employers } from './Employers.js';
 import { RoutingPreview } from './RoutingPreview.js';
 import { WorkbookReview } from './WorkbookReview.js';
 import { Reports, Audit } from './Reporting.js';
@@ -34,6 +35,7 @@ const tabs = [
   'Reports',
   'Audit',
   'Reference data',
+  'Employers',
   'Access',
   'Tests',
   'Settings',
@@ -236,7 +238,11 @@ export function Operations() {
       </div>
       <nav className="demo-tabs" aria-label="Operations">
         {tabs
-          .filter((t) => t !== 'Audit' || mayAudit)
+          .filter(
+            (t) =>
+              (t !== 'Audit' || mayAudit) &&
+              (t !== 'Employers' || allowed(role, 'register_employer')),
+          )
           .map((t) => (
             <Link
               key={t}
@@ -844,6 +850,12 @@ export function Operations() {
           <section className="panel">
             <p>{versions.isError ? 'Could not load reference data.' : 'Loading reference data…'}</p>
           </section>
+        ))}
+      {tab === 'Employers' &&
+        (allowed(role, 'register_employer') ? (
+          <Employers />
+        ) : (
+          <p role="alert">Employer setup requires administrator access.</p>
         ))}
       {tab === 'Access' && (
         <section className="panel">

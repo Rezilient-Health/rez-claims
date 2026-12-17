@@ -1,3 +1,4 @@
+import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
 import { scenarios, type LocalRuns } from './localRun.js';
@@ -37,6 +38,9 @@ export function allowed(role: Operator, action: string) {
             'acknowledge',
             'retry_exchange',
             'reference',
+            'register_employer',
+            'add_route',
+            'add_coverage',
             'configure',
             'schedule',
             'access',
@@ -75,6 +79,7 @@ export const defaults = Settings.parse({
   empty: false,
 });
 export const OpsCommand = z.discriminatedUnion('action', [
+  ...employerChanges,
   z.strictObject({
     action: z.literal('schedule'),
     revision: z.int().nonnegative(),

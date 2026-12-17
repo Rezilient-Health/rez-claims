@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.7 review routing evidence and roster requirements before intake integration · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.8 synthetic group onboarding and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.6 eligibility matching and mixed-group synthetic fixtures |
-| Current item | C2.7 review routing evidence and roster requirements before intake integration |
+| Previous item | C2.7 review routing evidence and roster requirements before intake integration |
+| Current item | C2.8 synthetic group onboarding and enrollment history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/routing-preview / bf085d6 |
-| Scope / paths | Domain preview, synthetic evidence, Operations tests and docs. Read-only comparison only. Ownership and external source mapping open. |
-| Next concrete step | Build an isolated synthetic group setup flow with enrollment history and audited changes |
-| Next item in phase | C2.8 synthetic group onboarding and enrollment history |
-| Next queued package | C2.8 synthetic group onboarding and enrollment history |
+| Branch / base | feat/synthetic-employers / cc25ab0 |
+| Scope / paths | Contracts, PostgreSQL, Operations, tests and docs. Administrative synthetic coverage only. No ownership or MPI assignments. |
+| Next concrete step | Add a read-only route check against the selected employer history and actual synthetic claim dates |
+| Next item in phase | C2.10 compare registered group routes against selected synthetic claims |
+| Next queued package | C2.10 compare registered group routes against selected synthetic claims |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.7 evidence below. |
+| Verification | See dated C2.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -399,3 +399,7 @@ Codex added synthetic contracts, an isolated routing function and six domain tes
 ### December 17, 2026 — C2.7 review routing evidence and roster requirements before intake integration — awaiting_review
 
 Codex added a read-only Operations comparison for the selected synthetic baseline run. The dry run models groups, plans, identities, contracts and funding. No access, active routing, financial or identity ownership changes. npm run check passed 71 tests. operations-browser.mjs passed including mobile layout, Benefits and Pricing filters, unchanged selected run and end-to-end Demo. Web preview uses a read-only dist mount. Confirm external identifiers separately under C2.9.
+
+### December 17, 2026 — C2.8 synthetic group onboarding and enrollment history — awaiting_review
+
+Codex added synthetic employer setup and dated coverage in Operations, contracts, API and PostgreSQL. Admin and sandbox only. Append-only history with transactional audit and unique revisions. npm run check (71), disposable operations-drill.mjs, operations-browser.mjs and employee-browser.mjs passed. Verified overlapping and concurrent edits, permissions, renewals and baseline isolation. The local preview uses /private/tmp/rez-employers-preview.yaml to mount matching builds. No MPI, ownership decision, active pricing or bank assignment. Synthetic reference codes and role-level simulated audit only.

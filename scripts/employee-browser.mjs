@@ -10,6 +10,9 @@ try {
   await page.getByLabel('Employee role').selectOption('pricing');
   await button('Simulate sign-in').click();
   await page.locator('.employee-trigger').getByText('Pricing').waitFor();
+  await page.goto(root + '/operations?tab=Employers');
+  await page.getByText(/Employer setup requires administrator access/).waitFor();
+  assert.equal((await page.request.get(root + '/api/employers')).status(), 403);
   await button('Employee session').click();
   await button('Sign out').click();
   await page.getByRole('heading', { name: 'Sign in to Operations' }).waitFor();

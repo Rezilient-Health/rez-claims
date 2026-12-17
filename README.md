@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.7 review routing evidence and roster requirements before intake integration · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.8 synthetic group onboarding and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.6 eligibility matching and mixed-group synthetic fixtures | C2.7 review routing evidence and roster requirements before intake integration · awaiting_review | Build an isolated synthetic group setup flow with enrollment history and audited changes | C2.8 synthetic group onboarding and enrollment history |
+| C2.7 review routing evidence and roster requirements before intake integration | C2.8 synthetic group onboarding and enrollment history · awaiting_review | Add a read-only route check against the selected employer history and actual synthetic claim dates | C2.10 compare registered group routes against selected synthetic claims |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -28,7 +28,7 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 
-[Compare synthetic routes](docs/OPERATIONS_WORKSPACE.md#compare-routing-without-changing-the-run) · [Employer groups, identity, benefits and reporting test plan](docs/EMPLOYER_SCENARIOS.md)
+[Set up synthetic employers](docs/OPERATIONS_WORKSPACE.md#synthetic-employers) · [Compare synthetic routes](docs/OPERATIONS_WORKSPACE.md#compare-routing-without-changing-the-run) · [Employer groups, identity, benefits and reporting test plan](docs/EMPLOYER_SCENARIOS.md)
 
 ## Planned solution
 

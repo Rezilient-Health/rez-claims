@@ -66,3 +66,14 @@ Open [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), run the
 | Funding | Synthetic routing directory | Confirm group accounts and authorization before using a route for payment |
 
 The browser compares a baseline local run only. Rejected, queued, unlinked and undecoded rows are skipped. The proposed role is a suggestion. Only the existing review workflow can change assignments. A matched route does not imply a verified provider or a payable claim. No rate recalculation, MPI lookup, new membership, or account movement occurs.
+
+### Synthetic employers
+
+Open [Operations → Employers](http://127.0.0.1:4311/operations?tab=Employers) as a simulated administrator or in the sandbox. Other roles cannot retrieve or change the directory. Use only generated SYN- codes. The roster, contract, schedule and funding labels are synthetic references. Saving them does not activate pricing or connect a bank.
+
+1. Register a unique group code, issuer and roster version.
+2. Add a plan route with the health system, location, contract, schedule, funding reference and effective dates. Separate locations can use distinct routes. Overlapping routes with the same plan, system and location are rejected.
+3. Choose an existing synthetic claims person and record coverage. If the directory has no people, run the 14 local cases first. Two dependents can share an eligibility ID with distinct individual IDs. Each term must fit within one dated route for the selected plan. For this experiment only, overlapping terms for one person within a group are blocked.
+4. Add a subsequent period to record renewal. Group history retains each entry. Search Operations → Audit using the history entry UUID to verify the corresponding action.
+
+The history and audit entry commit together. Stale revisions, invalid dates and unknown person IDs cannot add records. The simulated actor is role-level. No entry assigns identity ownership, links an MPI record, modifies the original claim, or updates the baseline routing comparison.
