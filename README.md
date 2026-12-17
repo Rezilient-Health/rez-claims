@@ -1,6 +1,6 @@
 # rez-claims
 
-**H1.11 verify reconciliation against inconsistent report totals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G1.5 review funding boundaries for mixed employer batches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H1.10 reconcile multi-group and unresolved reporting across synthetic runs | H1.11 verify reconciliation against inconsistent report totals · awaiting_review | Compare funding and employer boundaries in synthetic routing before any release decisions | G1.5 review funding boundaries for mixed employer batches |
+| H1.11 verify reconciliation against inconsistent report totals | G1.5 review funding boundaries for mixed employer batches · awaiting_review | Check combined payee demand against each simulated account | G1.6 simulate independent balances and shortfalls by funding source |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

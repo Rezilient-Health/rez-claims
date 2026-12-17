@@ -86,3 +86,11 @@ The CSV includes only matched group and plan totals. Replays and S3 rehearsals a
 Run `node scripts/registered-report-browser.mjs` with a built workspace, Chromium and the local preview running. It uses disposable PostgreSQL fixtures to check a two-employer run, unmatched and overlapping enrollment, a bank return, mismatched approvals, a role restriction and a mobile download. This is an internal synthetic comparison. External distribution and production group authority remain open.
 
 Choose a baseline in **Operations → Reports → Compare all groups** to compare two completed local runs. The change is the selected run minus the baseline. Group and plan rows appear even if they have approvals in only one run. Both runs use current enrollment history and refresh independently. Compare stable runs after enrollment or payment edits. Repeated test cohorts are never added together. Changing the primary run clears the comparison.
+
+## Funding simulation
+
+In Operations → Payments, select a completed local run with approvals awaiting reservation. The simulation treats that run's pending approvals as one comparison cohort. The original local bank still uses SYN-E. No proposed account, payee or hold changes the recorded claim, creates a TRN or authorizes payment.
+
+The mixed employer fixture assigns SYN-A two payees sharing SYN-FA. SYN-B uses SYN-FB and shares one payee with SYN-A. Each proposed batch has a single employer, funding account and payee. Expand a batch to see amounts and open its claims. Try a missing location route, conflicting identity or missing payee to see affected approvals leave the proposal. Existing reservations, settlements and returns are outside the comparison.
+
+Production approval batches, authoritative payee mappings, funding sources, trace linkage and separation of preparer and approver require finance review under section 12 of the build handoff.

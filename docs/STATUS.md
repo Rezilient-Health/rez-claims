@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.11 verify reconciliation against inconsistent report totals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.5 review funding boundaries for mixed employer batches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
-| Current item | H1.11 verify reconciliation against inconsistent report totals |
+| Previous item | H1.11 verify reconciliation against inconsistent report totals |
+| Current item | G1.5 review funding boundaries for mixed employer batches |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/registered-report-integrity / c474969 |
-| Scope / paths | Registered report API and UI schema validation, synthetic contract and browser checks. |
-| Next concrete step | Compare funding and employer boundaries in synthetic routing before any release decisions |
-| Next item in phase | G1.5 review funding boundaries for mixed employer batches |
-| Next queued package | G1.5 review funding boundaries for mixed employer batches |
+| Branch / base | feat/funding-review / 6e42779 |
+| Scope / paths | Shadow funding review in domain, routing comparison UI and browser tests. No active grouping or release policy. |
+| Next concrete step | Check combined payee demand against each simulated account |
+| Next item in phase | G1.6 simulate independent balances and shortfalls by funding source |
+| Next queued package | G1.6 simulate independent balances and shortfalls by funding source |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.11 evidence below. |
+| Verification | See dated G1.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -487,3 +487,7 @@ Codex added an internal comparison across separate synthetic runs under Operatio
 ### December 17, 2026 — H1.11 verify reconciliation against inconsistent report totals — awaiting_review
 
 Codex added shared contract validation for H1. Report reads and CSV generation reject duplicate group/plan rows, inconsistent counts, excluded claims, unbalanced cents and journal discrepancies. People can appear under multiple plans. npm run check passed all 105 tests with local loopback enabled after sandbox EPERM. Both registered-report-browser and report-browser passed against the refreshed local preview, including isolated PostgreSQL. No changes to authorization, active funding or external delivery. Finance review and production reporting approval remain open.
+
+### December 17, 2026 — G1.5 review funding boundaries for mixed employer batches — awaiting_review
+
+Codex implemented a read-only funding comparison in Operations → Payments under handoff §12. A single local run supplies pending approvals, synthetic mappings supply group, account and payee. npm run check passed 107 tests and node scripts/registered-report-browser.mjs verified mobile mixed groups, missing routes and payees, and unchanged PostgreSQL run data. No new payment authority. Production grouping and TRNs await Finance.

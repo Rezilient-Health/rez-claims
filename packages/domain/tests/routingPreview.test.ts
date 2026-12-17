@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { registeredRoute, previewRouting } from '@rez-claims/domain/routing-preview';
+import {
+  registeredRoute,
+  previewRouting,
+  previewFunding,
+} from '@rez-claims/domain/routing-preview';
 import { EmployerDirectory, scenarios } from '@rez-claims/contracts';
 
 const rows = scenarios.map((scenario, id) => ({
@@ -104,4 +108,60 @@ test('registered routes use each dated enrollment and never borrow coverage from
   assert.equal(conflict.status, 'held');
   assert.equal(conflict.reason, 'FUNDING_CHANGED');
   assert.ok(!('lines' in conflict));
+});
+
+const approvals = rows.slice(0, 4).map((r, i) => ({
+  ...r,
+  claim: 'APPROVED',
+  payment: i ? 'NONE' : 'AWAITING_FUNDS',
+  review: { ...r.review, total: 100 + i },
+  events: [{ action: 'APPROVE', amount: 100 + i, consumedAt: null }],
+}));
+test('funding preview separates employers sharing a payee and payees sharing an account', () => {
+  const before = structuredClone(approvals);
+  const r = previewFunding(approvals, 'Mixed employers');
+  assert.deepEqual(
+    r.groups.map((g) => [g.group, g.funding, g.payee, g.total]),
+    [
+      ['SYN-A', 'SYN-FA', 'SYN-P1', 203],
+      ['SYN-A', 'SYN-FA', 'SYN-P2', 101],
+      ['SYN-B', 'SYN-FB', 'SYN-P1', 102],
+    ],
+  );
+  assert.equal(r.exceptions.length, 0);
+  assert.deepEqual(approvals, before);
+});
+test('only verified unpaid approvals enter the proposal, with no fallback payee or identity', () => {
+  const a = approvals[0]!;
+  for (const mode of [
+    'Missing payee',
+    'Conflicting payees',
+    'Missing individual ID',
+    'Overlapping contracts',
+  ] as const) {
+    const r = previewFunding([a], mode);
+    assert.equal(r.groups.length, 0);
+    assert.equal(r.exceptions.length, 1);
+  }
+  for (const row of [
+    { ...a, review: null },
+    { ...a, events: [] },
+    { ...a, events: [{ ...a.events[0]!, amount: null }] },
+    { ...a, events: [{ ...a.events[0]!, consumedAt: '2026-01-01' }] },
+    { ...a, personId: null },
+  ]) {
+    assert.equal(previewFunding([row], 'Mixed employers').exceptions.length, 1);
+  }
+  assert.equal(previewFunding([a, a], 'Mixed employers').exceptions.length, 2);
+  assert.equal(
+    previewFunding(
+      [
+        { ...a, payment: 'RESERVED' },
+        { ...a, claim: 'HELD' },
+        { ...a, payment: 'SETTLED' },
+      ],
+      'Mixed employers',
+    ).pending,
+    0,
+  );
 });

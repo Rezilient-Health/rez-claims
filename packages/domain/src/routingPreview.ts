@@ -1,3 +1,4 @@
+import { reservationEvidence } from './reservationEvidence.js';
 import { type LocalRuns, scenarios } from '@rez-claims/contracts';
 import { syntheticRouter } from './syntheticRouting.js';
 
@@ -183,4 +184,98 @@ export function registeredRoute(
   if (new Set(lines.map((line) => line.funding)).size !== 1)
     return { status: 'held' as const, reason: 'FUNDING_CHANGED' };
   return { status: 'matched' as const, lines };
+}
+
+type Candidate = Omit<Row, 'review'> & {
+  payment: string;
+  review: { schedule: string; total: number | null } | null;
+  events: Parameters<typeof reservationEvidence>[2];
+};
+export const fundingModes = [...previewModes, 'Missing payee', 'Conflicting payees'] as const;
+export type FundingMode = (typeof fundingModes)[number];
+type Item = Pick<Row, 'id' | 'scenario'>;
+type ProposedGroup = {
+  group: string;
+  funding: string;
+  payee: string;
+  total: number;
+  items: (Item & { amount: number })[];
+};
+// An isolated fixture directory. A system identifier alone is never a payee.
+const payees = [
+  { group: 'SYN-A', system: 'SYN-X', location: 'SYN-NORTH', payee: 'SYN-P1' },
+  { group: 'SYN-A', system: 'SYN-Y', location: 'SYN-SOUTH', payee: 'SYN-P2' },
+  { group: 'SYN-B', system: 'SYN-X', location: 'SYN-NORTH', payee: 'SYN-P1' },
+];
+export function previewFunding(rows: readonly Candidate[], mode: FundingMode) {
+  const pending = rows.filter(
+    (r) => r.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(r.payment),
+  );
+  const groups = new Map<string, ProposedGroup>();
+  const exceptions: (Item & { owner: string; reason: string })[] = [];
+  const directory =
+    mode === 'Missing payee'
+      ? payees.slice(1)
+      : mode === 'Conflicting payees'
+        ? [...payees, { ...payees[0]!, payee: 'SYN-P3' }]
+        : payees;
+  const routes = previewRouting(
+    pending,
+    mode === 'Missing payee' || mode === 'Conflicting payees' ? 'Mixed employers' : mode,
+  );
+  const seen = new Set<string>(),
+    duplicates = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.id)) duplicates.add(row.id);
+    seen.add(row.id);
+  }
+  for (const [i, row] of pending.entries()) {
+    const route = routes[i]!;
+    const item = { id: row.id, scenario: row.scenario };
+    const amount = row.review?.total;
+    const hold = (owner: string, reason: string) => exceptions.push({ ...item, owner, reason });
+    if (duplicates.has(row.id)) {
+      hold('Finance', 'Duplicate claim reference');
+      continue;
+    }
+    if (
+      !amount ||
+      !Number.isSafeInteger(amount) ||
+      !reservationEvidence(row.payment, amount, row.events).valid ||
+      !row.events.some((e) => e.action === 'APPROVE' && e.amount === amount)
+    ) {
+      hold('Finance', 'Verify approval and reservation history');
+      continue;
+    }
+    if (route.status === 'skipped') {
+      hold('Benefits', 'Verify identity and service dates');
+      continue;
+    }
+    if (route.status === 'held') {
+      hold(route.owner, route.reason);
+      continue;
+    }
+    const matches = directory.filter(
+      (p) => p.group === route.group && p.system === route.system && p.location === route.location,
+    );
+    if (matches.length !== 1) {
+      hold('Finance', matches.length ? 'Conflicting payees' : 'Missing payee');
+      continue;
+    }
+    const payee = matches[0]!.payee;
+    const funding = route.lines[0]!.funding;
+    const key = JSON.stringify([route.group, funding, payee]);
+    const group: ProposedGroup = groups.get(key) ?? {
+      group: route.group,
+      funding,
+      payee,
+      total: 0,
+      items: [],
+    };
+    group.total += amount;
+    if (!Number.isSafeInteger(group.total)) throw Error('UNSAFE_FUNDING_TOTAL');
+    group.items.push({ ...item, amount });
+    groups.set(key, group);
+  }
+  return { groups: [...groups.values()], exceptions, pending: pending.length };
 }

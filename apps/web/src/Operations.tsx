@@ -4,6 +4,7 @@ import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
 import { Employers } from './Employers.js';
+import { FundingReview } from './FundingReview.js';
 import { RoutingPreview } from './RoutingPreview.js';
 import { WorkbookReview } from './WorkbookReview.js';
 import { Reports, Audit } from './Reporting.js';
@@ -812,6 +813,9 @@ export function Operations() {
               </>
             )}
           </section>
+          {batch && !batch.s3Demo && batch.ready && !info?.replay && !detail.isError && (
+            <FundingReview key={batch.id} batch={batch} />
+          )}
           {batch && (
             <SettlementReview
               key={batch.id}
