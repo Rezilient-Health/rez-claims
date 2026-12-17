@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.10 reconcile multi-group and unresolved reporting across synthetic runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.11 verify reconciliation against inconsistent report totals · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.9 registered employer performance and savings report readiness |
-| Current item | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
+| Previous item | H1.10 reconcile multi-group and unresolved reporting across synthetic runs |
+| Current item | H1.11 verify reconciliation against inconsistent report totals |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/compare-registered-runs / 66781e7 |
-| Scope / paths | H1 synthetic internal reporting, RegisteredPayments and browser drill. Preserve single-run downloads. |
-| Next concrete step | Check the selected and baseline run independently against the journal and group totals |
-| Next item in phase | H1.11 verify reconciliation against inconsistent report totals |
-| Next queued package | H1.11 verify reconciliation against inconsistent report totals |
+| Branch / base | feat/registered-report-integrity / c474969 |
+| Scope / paths | Registered report API and UI schema validation, synthetic contract and browser checks. |
+| Next concrete step | Compare funding and employer boundaries in synthetic routing before any release decisions |
+| Next item in phase | G1.5 review funding boundaries for mixed employer batches |
+| Next queued package | G1.5 review funding boundaries for mixed employer batches |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.10 evidence below. |
+| Verification | See dated H1.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -483,3 +483,7 @@ Codex implemented internal synthetic employer CSV filtering, approval reconcilia
 ### December 17, 2026 — H1.10 reconcile multi-group and unresolved reporting across synthetic runs — awaiting_review
 
 Codex added an internal comparison across separate synthetic runs under Operations → Reports. npm run build -w @rez-claims/web and node scripts/registered-report-browser.mjs passed after synchronizing the browser drill with the baseline refresh. Mobile checks cover both delta directions, unresolved claims, missing group rows and reset on run change. The two reads are independent snapshots. The CSV remains single-run and excludes unresolved claims.
+
+### December 17, 2026 — H1.11 verify reconciliation against inconsistent report totals — awaiting_review
+
+Codex added shared contract validation for H1. Report reads and CSV generation reject duplicate group/plan rows, inconsistent counts, excluded claims, unbalanced cents and journal discrepancies. People can appear under multiple plans. npm run check passed all 105 tests with local loopback enabled after sandbox EPERM. Both registered-report-browser and report-browser passed against the refreshed local preview, including isolated PostgreSQL. No changes to authorization, active funding or external delivery. Finance review and production reporting approval remain open.

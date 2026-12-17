@@ -1,35 +1,70 @@
 import { z } from 'zod';
 const cents = z.int().nonnegative();
-const totals = z.strictObject({
-  claims: cents,
-  people: cents,
-  lines: cents,
-  billed: cents,
-  approved: cents,
-  billedDifference: cents,
-  settled: cents,
-  returned: cents,
-  net: cents,
-  outstanding: cents,
-});
+const totals = z
+  .strictObject({
+    claims: cents,
+    people: cents,
+    lines: cents,
+    billed: cents,
+    approved: cents,
+    billedDifference: cents,
+    settled: cents,
+    returned: cents,
+    net: cents,
+    outstanding: cents,
+  })
+  .refine(
+    (t) =>
+      t.lines >= t.claims &&
+      t.people <= t.claims &&
+      (t.claims ? t.approved >= t.claims : !t.lines && !t.billed) &&
+      t.billed - t.approved === t.billedDifference &&
+      t.settled <= t.approved &&
+      t.settled - t.returned === t.net &&
+      t.approved - t.net === t.outstanding,
+    'Unbalanced payment totals',
+  );
 const key = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 export const RegisteredDownload = z.strictObject({ batch: z.uuid(), group: key.optional() });
-export const RegisteredReport = z.strictObject({
-  batch: z.uuid(),
-  totals,
-  excluded: cents,
-  ledgerNet: cents,
-  groups: z.array(z.strictObject({ group: key, plan: key, totals })),
-  unresolved: z.array(
-    z.strictObject({
-      reason: z.enum([
-        'Missing identity',
-        'No coverage',
-        'Overlapping coverage',
-        'Group or plan changed',
-      ]),
-      totals,
-    }),
-  ),
-});
+export const RegisteredReport = z
+  .strictObject({
+    batch: z.uuid(),
+    totals,
+    excluded: cents,
+    ledgerNet: cents,
+    groups: z.array(z.strictObject({ group: key, plan: key, totals })),
+    unresolved: z.array(
+      z.strictObject({
+        reason: z.enum([
+          'Missing identity',
+          'No coverage',
+          'Overlapping coverage',
+          'Group or plan changed',
+        ]),
+        totals,
+      }),
+    ),
+  })
+  .refine((r) => {
+    const rows = [...r.groups, ...r.unresolved];
+    if (
+      r.ledgerNet !== r.totals.net ||
+      new Set(r.groups.map((g) => g.group + ' ' + g.plan)).size !== r.groups.length ||
+      new Set(r.unresolved.map((u) => u.reason)).size !== r.unresolved.length ||
+      r.unresolved.reduce((n, u) => n + u.totals.claims, 0) !== r.excluded ||
+      rows.some((row) => !row.totals.claims || row.totals.people > r.totals.people) ||
+      r.groups.some((row) => !row.totals.people) ||
+      r.unresolved.some((row) =>
+        row.reason === 'Missing identity' ? row.totals.people !== 0 : !row.totals.people,
+      )
+    )
+      return false;
+    // A person can appear in several plans. Only claim and financial metrics are additive.
+    return (
+      rows.reduce((n, row) => n + row.totals.people, 0) >= r.totals.people &&
+      (['claims', 'lines', 'billed', 'approved', 'settled', 'returned'] as const).every(
+        (k) => rows.reduce((n, row) => n + row.totals[k], 0) === r.totals[k],
+      )
+    );
+  }, 'Unreconciled registered report');
 export type RegisteredReport = z.infer<typeof RegisteredReport>;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registeredReport, coverageLookup } from '@rez-claims/domain';
-import { EmployerChange } from '@rez-claims/contracts';
+import { EmployerChange, RegisteredReport } from '@rez-claims/contracts';
 
 const batch = crypto.randomUUID(),
   personId = crypto.randomUUID();
@@ -114,4 +114,32 @@ test('registered summaries distinguish billed differences from savings and requi
     () => registeredReport(batch, [{ ...claim, billed: 5999 }], [term], ledger),
     /UNVERIFIED_APPROVAL/,
   );
+});
+
+test('report contract reconciles every bucket without summing unique people across plans', () => {
+  const second = { ...term, plan: 'SYN-Y', start: '2027-01-01', end: '2027-12-31' };
+  const r = registeredReport(
+    batch,
+    [claim, { ...claim, dates: ['2027-01-01'] }, { ...claim, personId: null }],
+    [term, second],
+    { settled: 18000, returned: 0 },
+  );
+  assert.equal(r.totals.people, 1);
+  assert.equal(r.groups.length, 2);
+  const first = r.groups[0]!;
+  for (const change of [
+    { ledgerNet: 0 },
+    { excluded: 0 },
+    { unresolved: [] },
+    { groups: [first, first] },
+    { groups: [first] },
+    { unresolved: [...r.unresolved, ...r.unresolved] },
+    ...Object.keys(r.totals)
+      .map((k) => ({ totals: { ...r.totals, [k]: 0 } }))
+      .filter(({ totals }) => JSON.stringify(totals) !== JSON.stringify(r.totals)),
+    { groups: [{ ...first, totals: { ...first.totals, net: 0 } }, r.groups[1]] },
+    { totals: { ...r.totals, settled: 19000, returned: 1000 } },
+  ])
+    assert.equal(RegisteredReport.safeParse({ ...r, ...change }).success, false);
+  assert.equal(registeredReport(batch, [], [], { settled: 0, returned: 0 }).totals.claims, 0);
 });
