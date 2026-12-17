@@ -87,3 +87,9 @@ Open the stopped run from the worklist. The detail page shows the number of link
 An administrator can retry the same run once the issue is corrected. The synthetic sandbox also permits retries. The active warning clears on retry. The STOPPED_AT_ event remains in the audit history. Only fixed stage names are stored. Check for another failure and confirm the expected count before continuing review.
 
 Run `npm run test:restore` to rehearse both database restore and a worker interruption after two submissions. The second exercise introduces a temporary database constraint inside a new disposable database. It checks that a reviewer cannot retry, then verifies the administrator retry and unchanged original links.
+
+### Restore with a payment exception
+
+The third restore exercise captures a two-claim reservation with one deliberately detached trace, plus an independent settled claim. The restored worker must leave both affected 835s unpublished, report both claims under **Reservation mismatch** and continue the independent delivery. A restart must preserve the failure and avoid duplicate audit records. The test then reverses its own injected fault in the temporary database and checks all three original document IDs, file hashes and payment postings.
+
+Outside this drill, preserve the approval, trace, bank records and original bytes. Ask Finance and engineering to investigate. Do not rewrite event history or issue a replacement payment. Preflight checks run before publishing, and the database verifies the 835 again before recording delivery. If evidence changes between those steps, a file may already exist. Compare its digest and partner receipt before retrying.

@@ -178,3 +178,133 @@ await sandbox(async ({ url, root, db }) => {
     await store.close();
   }
 });
+
+// Restore a broken two-claim group alongside an independent pending 835.
+// Fault injection and reversal are confined to the disposable databases.
+await sandbox(async (source) => {
+  const { batch, grouped, independent, trace, docs } = await stage(
+    source,
+    1,
+    async ({ store, ids: [batch] }) => {
+      const [run] = await store.list(undefined, batch);
+      const scenario = (name) => run.claims.find((c) => c.scenario === name);
+      const grouped = [scenario('professional'), scenario('facility')];
+      const independent = scenario('multi-line');
+      const command = async (row, action, extra = {}) =>
+        store.command(
+          { id: row.id, version: row.version++, action, ...extra },
+          action === 'approve' ? 'reviewer' : 'finance',
+        );
+      for (const row of grouped) await command(row, 'approve');
+      await store.operate({
+        action: 'group',
+        batch,
+        total: 52500,
+        items: grouped.map((r) => ({ id: r.id, version: r.version++ })),
+      });
+      await command(independent, 'approve');
+      await command(independent, 'reserve');
+      for (const row of [...grouped, independent]) {
+        await command(row, 'initiate');
+        await command(row, 'settle', {
+          confirmedCents: row.review.total,
+          bankReference: randomUUID(),
+        });
+      }
+      const docs = (await store.unsent()).filter((d) => d.kind === '835');
+      assert.equal(docs.length, 3);
+      for (const doc of docs) await store.verifyOutbound(doc);
+      const trace = (await store.list(undefined, batch))[0].reservationGroups[0].trace;
+      await source.db.query(
+        "UPDATE local_events SET evidence_ref=NULL WHERE action='RESERVE' AND claim_id=$1",
+        [grouped[1].id],
+      );
+      return { batch, grouped, independent, trace, docs };
+    },
+  );
+  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  await sandbox(
+    async (target) => {
+      docker(
+        'pg_restore',
+        target.name,
+        ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+        dump,
+      );
+      await cp(source.root, target.root, { recursive: true });
+      const store = createLocalClaims(target.url);
+      let worker = await localRuns(target.url, target.root);
+      const file = (doc) => join(target.root, 'rehearsal', 'outbound', doc.id + '.json');
+      const docFor = (row) => docs.find((d) => d.claim_id === row.id);
+      const checks = () => store.worklist({ kind: 'RESERVATION_MISMATCH' });
+      const audit = async (doc, action) =>
+        (
+          await target.db.query(
+            "SELECT count(*)::int n FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action=$2",
+            [doc.id, action],
+          )
+        ).rows[0].n;
+      try {
+        assert.equal((await checks()).total, 2);
+        const first = docFor(grouped[0]);
+        await assert.rejects(
+          store.sent(first.id, hash(JSON.stringify(first.payload))),
+          /INVALID_GROUP_TRACE/,
+        );
+        await assert.rejects(store.registeredReport(batch), /INVALID_GROUP_TRACE/);
+        await worker.tick();
+        await worker.close();
+        worker = await localRuns(target.url, target.root);
+        await worker.tick();
+        const waiting = (await store.list(undefined, batch))[0];
+        assert.equal(waiting.reservationGroups[0].verified, false);
+        for (const row of grouped) {
+          const doc = docFor(row);
+          await assert.rejects(readFile(file(doc)), { code: 'ENOENT' });
+          assert.equal(await audit(doc, 'PUBLICATION_FAILED'), 1);
+          assert.equal(await audit(doc, 'LOCAL_PUBLICATION'), 0);
+          const claim = waiting.claims.find((c) => c.id === row.id);
+          assert.equal(claim.remit, 'READY');
+          assert.equal(claim.payment, 'SETTLED');
+          assert.ok(claim.documents.find((d) => d.id === doc.id).failed);
+        }
+        assert.equal(await audit(docFor(independent), 'LOCAL_PUBLICATION'), 1);
+        assert.deepEqual(
+          JSON.parse(await readFile(file(docFor(independent)))),
+          docFor(independent).payload,
+        );
+        // Undo only the deliberate fault from this drill using the known original trace.
+        const fixed = await target.db.query(
+          "UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESERVE' AND evidence_ref IS NULL",
+          [trace, grouped[1].id],
+        );
+        assert.equal(fixed.rowCount, 1);
+        assert.equal((await checks()).total, 0);
+        await worker.tick();
+        await worker.tick();
+        assert.equal((await store.unsent()).length, 0);
+        const recovered = (await store.list(undefined, batch))[0];
+        assert.equal(recovered.reservationGroups[0].verified, true);
+        for (const doc of docs) {
+          const c = recovered.claims.find((c) => c.id === doc.claim_id);
+          assert.equal(c.remit, 'SENT');
+          const saved = c.documents.find((d) => d.id === doc.id);
+          assert.ok(saved.sent && !saved.failed);
+          assert.equal(hash(await readFile(file(doc))), saved.sha256);
+          assert.equal(saved.sha256, hash(JSON.stringify(doc.payload)));
+          assert.equal(await audit(doc, 'LOCAL_PUBLICATION'), 1);
+          for (const action of ['RESERVE', 'INITIATE', 'SETTLE', 'REMITTANCE_SENT'])
+            assert.equal(c.events.filter((e) => e.action === action).length, 1);
+        }
+        assert.equal((await store.registeredReport(batch)).ledgerNet, 67500);
+        console.log(
+          'Restored broken trace held two 835s across restart. Independent delivery continued and all three published exactly once after fixture recovery.',
+        );
+      } finally {
+        await worker.close();
+        await store.close();
+      }
+    },
+    { migrate: false },
+  );
+});

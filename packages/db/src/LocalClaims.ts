@@ -120,6 +120,29 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     transactionOptions: { timeout: 15000 },
   });
   const jobs = createJobStore(url, policy);
+  async function checkOutbound(
+    tx: Tx,
+    doc: {
+      id: string;
+      claim_id: string;
+      kind: string;
+      payload: unknown;
+      sha256: string | null;
+    },
+  ) {
+    if (doc.kind !== '835') return;
+    const claim = await tx.local_claims.findFirstOrThrow({
+      where: {
+        id: doc.claim_id,
+        remit_state: 'READY',
+        batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) },
+      },
+      include: { batch: { select: { trigger_at: true } } },
+    });
+    const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
+    verifyRemittance(doc, { ...claim, events }, false);
+    await verifyGroup(tx, claim.batch_id, claim.id);
+  }
   async function applyClaim(
     tx: Tx,
     command: Exclude<LocalCommand, { action: 'retry' | 'start' }>,
@@ -1663,17 +1686,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       payload: unknown;
       sha256: string | null;
     }) {
-      if (doc.kind !== '835') return;
-      const claim = await db.local_claims.findFirstOrThrow({
-        where: {
-          id: doc.claim_id,
-          remit_state: 'READY',
-          batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) },
-        },
-        include: { batch: { select: { trigger_at: true } }, events: true },
-      });
-      verifyRemittance(doc, claim, false);
-      await verifyGroup(db, claim.batch_id, claim.id);
+      await checkOutbound(db, doc);
     },
     unsent: () =>
       db.local_documents.findMany({
@@ -1706,6 +1719,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           data: { sent_at: new Date(), sha256, failed_at: null },
         });
         if (!changed.count) return;
+        // Revalidate on the committing transaction. If evidence changed after
+        // preflight, roll back the sent flag and retain the original document ID.
+        await checkOutbound(tx, doc);
         await tx.audit_events.create({
           data: {
             entity: 'local_document',
