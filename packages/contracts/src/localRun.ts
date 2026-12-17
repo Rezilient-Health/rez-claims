@@ -27,11 +27,20 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('start'),
+    empty: z.boolean().optional(),
     id: z.uuid(),
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
   }),
   z.strictObject({
-    action: z.enum(['resolve', 'approve', 'reserve', 'initiate', 'settle', 'reconcile']),
+    action: z.enum([
+      'resolve',
+      'approve',
+      'reserve',
+      'replenish',
+      'initiate',
+      'settle',
+      'reconcile',
+    ]),
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),
@@ -77,6 +86,7 @@ export const LocalRuns = z.array(
     createdAt: z.string(),
     trigger: z.string(),
     ready: z.boolean(),
+    funded: z.boolean(),
     problem: z.string().nullable(),
     claims: z.array(
       z.object({

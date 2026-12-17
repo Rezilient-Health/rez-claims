@@ -49,7 +49,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       }
     });
     const get = async () => (await store.list()).find((r) => r.id === id);
-    const start = { action: 'start', id, trigger };
+    const start = { action: 'start', id, empty: trigger === 'SETTLEMENT', trigger };
     await store.command(start);
     await store.command(start);
     await worker.tick();
@@ -134,6 +134,17 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const command = { action: 'approve', id: c.id, version: c.version };
     const results = await Promise.allSettled([store.command(command), store.command(command)]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    await assert.rejects(store.command({ ...start, empty: !start.empty }));
+    if (start.empty) {
+      await move('reserve');
+      const waiting = await getCase('professional');
+      assert.equal(waiting.payment, 'AWAITING_FUNDS');
+      assert.equal(waiting.remit, 'NONE');
+      await assert.rejects(move('initiate'));
+      await assert.rejects(move('reserve'));
+      await move('replenish');
+      await assert.rejects(move('replenish'));
+    }
     await move('reserve');
     await move('initiate');
     assert.equal(

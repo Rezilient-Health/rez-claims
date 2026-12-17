@@ -119,6 +119,8 @@ model outbound_files {
 }
 
 model local_batches {
+ opening_cents Int @default(500000)
+ replenished_at DateTime? @db.Timestamptz(3)
  problem String?
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  created_at DateTime @default(now()) @db.Timestamptz(3)

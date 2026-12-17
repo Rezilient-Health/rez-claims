@@ -8,13 +8,17 @@ import './localRun.css';
 
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<LocalCommand['action'], 'start' | 'retry' | 'acknowledge'>;
-function options(c: Row): [Step, string][] {
+function options(c: Row, funded: boolean): [Step, string][] {
   if (c.documents.some((d) => !d.sent && d.kind !== '835')) return [];
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
     return [['resolve', 'Confirm separate encounter']];
   if (c.claim === 'REVIEW') return [['approve', 'Approve as priced']];
   if (c.claim !== 'APPROVED') return [];
   if (c.payment === 'NONE') return [['reserve', 'Reserve funds']];
+  if (c.payment === 'AWAITING_FUNDS')
+    return funded
+      ? [['reserve', 'Recheck and reserve']]
+      : [['replenish', 'Add $5,000 in simulated funds']];
   if (c.payment === 'RESERVED') return [['initiate', 'Initiate simulated payout']];
   const steps: [Step, string][] = [];
 
@@ -32,6 +36,7 @@ const readable = (text: string) =>
 const key = ['local-runs'];
 export function LocalRunPage() {
   const client = useQueryClient();
+  const [empty, setEmpty] = useState(false);
   const [run, setRun] = useState('');
   const [selected, select] = useState('');
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
@@ -112,6 +117,16 @@ export function LocalRunPage() {
             <option value="SETTLEMENT">At settlement</option>
           </select>
         </label>
+        <label>
+          New run · balance
+          <select
+            value={empty ? 'empty' : 'full'}
+            onChange={(e) => setEmpty(e.target.value === 'empty')}
+          >
+            <option value="full">$5,000</option>
+            <option value="empty">$0 · test shortfall</option>
+          </select>
+        </label>
         <button
           className="run-button"
           disabled={
@@ -120,7 +135,9 @@ export function LocalRunPage() {
             mutation.isPending ||
             (batch?.ready === false && !batch.problem)
           }
-          onClick={() => mutation.mutate({ action: 'start', id: crypto.randomUUID(), trigger })}
+          onClick={() =>
+            mutation.mutate({ action: 'start', id: crypto.randomUUID(), empty, trigger })
+          }
         >
           Start local run
         </button>
@@ -165,7 +182,7 @@ export function LocalRunPage() {
               Local bank<b>Simulated</b>
             </div>
             <div>
-              Available<b>{money(500000 - used)}</b>
+              Available<b>{money((batch.funded ? 500000 : 0) - used)}</b>
             </div>
             <div>
               Reserved<b>{money(used - paid)}</b>
@@ -253,6 +270,13 @@ export function LocalRunPage() {
                   {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
                 </>
               )}
+              {c.payment === 'AWAITING_FUNDS' && (
+                <aside>
+                  {batch.funded
+                    ? 'Funds added. Recheck the balance before payout.'
+                    : 'Insufficient funds. No money reserved or sent.'}
+                </aside>
+              )}
               {c.remit === 'REJECTED' && (
                 <aside>
                   Response rejected. Reconciliation is blocked. Preserve the published file for
@@ -296,7 +320,7 @@ export function LocalRunPage() {
                         )}
                       </div>
                     ))}
-                {options(c).map(([action, label]) => (
+                {options(c, batch.funded).map(([action, label]) => (
                   <button
                     className="run-button"
                     key={action}

@@ -78,6 +78,7 @@ export function createLocalClaims(url: string) {
           createdAt: b.created_at.toISOString(),
           trigger: b.trigger_at,
           ready: b.ready,
+          funded: !!(b.opening_cents || b.replenished_at),
           problem: b.problem,
           claims: b.claims.map((c) => ({
             id: c.id,
@@ -305,10 +306,18 @@ export function createLocalClaims(url: string) {
       if (command.action === 'start') {
         const row = await db.local_batches.upsert({
           where: { id: command.id },
-          create: { id: command.id, trigger_at: command.trigger },
+          create: {
+            id: command.id,
+            opening_cents: command.empty ? 0 : 500000,
+            trigger_at: command.trigger,
+          },
           update: {},
         });
-        if (row.trigger_at !== command.trigger) throw new Error('BATCH_CONFLICT');
+        if (
+          row.trigger_at !== command.trigger ||
+          row.opening_cents !== (command.empty ? 0 : 500000)
+        )
+          throw new Error('BATCH_CONFLICT');
         return;
       }
       await db.$transaction(async (tx) => {
@@ -360,6 +369,7 @@ export function createLocalClaims(url: string) {
         let actor = 'simulated reviewer',
           posting: number | undefined;
         const action = command.action;
+        let label = command.action === 'acknowledge' ? command.response : action.toUpperCase();
         if (
           (action === 'resolve' &&
             state === 'HELD' &&
@@ -391,7 +401,23 @@ export function createLocalClaims(url: string) {
           );
           state = action === 'resolve' ? 'REVIEW' : 'APPROVED';
           reasons = [];
-        } else if (action === 'reserve' && state === 'APPROVED' && payment === 'NONE') {
+        } else if (
+          action === 'replenish' &&
+          payment === 'AWAITING_FUNDS' &&
+          !c.batch.opening_cents &&
+          !c.batch.replenished_at
+        ) {
+          await tx.local_batches.update({
+            where: { id: batch_id },
+            data: { replenished_at: new Date() },
+          });
+          actor = 'local bank';
+          posting = 500000;
+        } else if (
+          action === 'reserve' &&
+          state === 'APPROVED' &&
+          ['NONE', 'AWAITING_FUNDS'].includes(payment)
+        ) {
           const group = {
             employerId: batch_id,
             accountId: batch_id,
@@ -414,13 +440,20 @@ export function createLocalClaims(url: string) {
             {
               employerId: batch_id,
               id: batch_id,
-              availableCents: 500000 - (spent._sum.amount ?? 0),
+              availableCents:
+                (c.batch.replenished_at ? 500000 : c.batch.opening_cents) -
+                (spent._sum.amount ?? 0),
             },
           );
-          if (funds.result !== 'FUNDS_AVAILABLE') throw new Error('SHORTFALL');
           actor = 'simulated approver';
-          payment = 'RESERVED';
-          posting = amount;
+          if (funds.result !== 'FUNDS_AVAILABLE') {
+            if (payment === 'AWAITING_FUNDS') throw new Error('SHORTFALL');
+            payment = 'AWAITING_FUNDS';
+            label = 'FUNDING_SHORTFALL';
+          } else {
+            payment = 'RESERVED';
+            posting = amount;
+          }
         } else if (action === 'initiate' && payment === 'RESERVED') {
           actor = 'local bank';
           payment = 'INITIATED';
@@ -482,14 +515,7 @@ export function createLocalClaims(url: string) {
             version: { increment: 1 },
           },
         });
-        await event(
-          tx,
-          id,
-          c.version + 1,
-          command.action === 'acknowledge' ? command.response : action.toUpperCase(),
-          actor,
-          posting,
-        );
+        await event(tx, id, c.version + 1, label, actor, posting);
       });
     },
     async close() {
