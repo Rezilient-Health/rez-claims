@@ -88,6 +88,31 @@ export function createReceiptStore(url: string) {
       }
     },
 
+    async *localPublicationEvidence() {
+      let after: string | undefined;
+      for (;;) {
+        const rows: {
+          id: string;
+          sha256: string | null;
+          sent_at: Date | null;
+          payload: Prisma.JsonValue;
+        }[] = await db.local_documents.findMany({
+          where: { claim: { batch: { s3_demo: false } }, ...(after ? { id: { gt: after } } : {}) },
+          orderBy: { id: 'asc' },
+          take: 100,
+          select: { id: true, sha256: true, sent_at: true, payload: true },
+        });
+        for (const row of rows) {
+          const digest = createHash('sha256').update(JSON.stringify(row.payload)).digest('hex');
+          const sent = row.sent_at !== null;
+          if (row.sha256 !== (sent ? digest : null)) throw Error('LOCAL_PUBLICATION_MISMATCH');
+          yield { id: row.id, digest, sent };
+          after = row.id;
+        }
+        if (rows.length < 100) return;
+      }
+    },
+
     async detail(id: string) {
       const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
       if (!receipt) return null;

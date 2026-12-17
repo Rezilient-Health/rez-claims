@@ -36,7 +36,9 @@ try {
   console.error(
     error instanceof Error && error.message === 'LOCAL_ARCHIVE_PREFLIGHT_FAILED'
       ? '{"event":"local_archive_preflight_failed"}'
-      : '{"event":"worker_startup_or_shutdown_failed"}',
+      : error instanceof Error && error.message === 'LOCAL_PUBLICATION_PREFLIGHT_FAILED'
+        ? '{"event":"local_publication_preflight_failed"}'
+        : '{"event":"worker_startup_or_shutdown_failed"}',
   );
   process.exitCode = 1;
 }

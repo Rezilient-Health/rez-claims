@@ -16,6 +16,12 @@ Keep the worker stopped and pause operator actions while restoring a matching da
 
 The event `local_archive_preflight_failed` means the worker stopped before polling, pricing or publishing. Keep the affected snapshot intact. Recover the matching originals from a verified backup, then restart the worker and check its heartbeat and pending publications. Never regenerate evidence from the claim preview or change a recorded digest to fit a file. The API runs separately and this startup check does not lock it. Confirm the receipt, payment and remittance audit history before resuming manual actions.
 
+### Retained local outbound files
+
+The local folder rehearsal retains published files. Startup compares each journaled document's payload digest with the recorded hash and the retained bytes. A pending document may have no file yet or an identical file from an interrupted delivery. A sent document must have a matching file. The event `local_publication_preflight_failed` means processing stopped. Preserve the database and folders, compare their backup timestamps and restore a consistent snapshot. Do not reset the sent flag or generate a replacement payment. Run `node scripts/delivery-backlog.mjs` to reproduce the check with disposable fixtures.
+
+This check only reads known document keys. It does not enumerate unrelated files or assume remote HTTP, SFTP or S3 destinations retain files after pickup.
+
 ## Alert routing for review
 
 These are proposed responsibilities. No on-call assignment, notification delivery or release authority has been configured.

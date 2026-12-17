@@ -85,8 +85,21 @@ export async function localRuns(
   }
   try {
     for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
+    // Remote transports have independent pickup semantics and no retained local copy.
+    if (!lab) {
+      for await (const doc of receipts.localPublicationEvidence()) {
+        const actual = await archive.outboundDigest(doc.id + '.json');
+        if (actual === null ? doc.sent : actual !== doc.digest)
+          throw Error('LOCAL_PUBLICATION_MISMATCH');
+      }
+    }
   } catch (error) {
     await receipts.close();
+    if (
+      error instanceof Error &&
+      ['LOCAL_PUBLICATION_MISMATCH', 'LOCAL_OUTBOUND_READ_FAILED'].includes(error.message)
+    )
+      throw Error('LOCAL_PUBLICATION_PREFLIGHT_FAILED');
     if (
       error instanceof Error &&
       ['ARCHIVE_READ_FAILED', 'INVALID_ARCHIVE_DIGEST', 'LOCAL_ARCHIVE_MISMATCH'].includes(

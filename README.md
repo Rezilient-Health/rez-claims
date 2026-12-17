@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.14 recheck original local 837 evidence before outbound publication · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.15 reconcile local outbound artifacts against the publication journal on restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.13 check backup archive hashes before restarting local processing | H2.14 recheck original local 837 evidence before outbound publication · awaiting_review | Compare restored local outbound files to recorded publication hashes | H2.15 reconcile local outbound artifacts against the publication journal on restore |
+| H2.14 recheck original local 837 evidence before outbound publication | H2.15 reconcile local outbound artifacts against the publication journal on restore · awaiting_review | Check for missing, duplicate or conflicting publication audit records | H2.16 verify restored publication audit entries against local document state |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

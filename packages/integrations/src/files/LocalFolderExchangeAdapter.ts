@@ -108,6 +108,17 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return this.store('archive', key, bytes);
   }
 
+  // Only query a journaled key. A missing file is valid before the first delivery.
+  async outboundDigest(key: string): Promise<string | null> {
+    try {
+      const path = await this.path('outbound', key);
+      return hash(await this.readFile(path));
+    } catch (error) {
+      if (isCode(error, 'ENOENT')) return null;
+      throw new Error('LOCAL_OUTBOUND_READ_FAILED');
+    }
+  }
+
   publishOutbound(key: string, bytes: Uint8Array): Promise<StoredObject> {
     return this.store('outbound', key, bytes);
   }

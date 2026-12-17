@@ -86,3 +86,15 @@ test('local rehearsal reads only its exact keys and fails closed on missing or u
     await assert.rejects(adapter.listExpectedInbound(['first.json', key]), { message: 'LOCAL_LIST_FAILED' });
   assert.equal(await readFile(join(inbound, 'old batch.json'), 'utf8'), 'old');
 });
+
+test('outbound verification reads a known key without writing or following links', async (t) => {
+  const { root, adapter } = await fixture(t);
+  assert.equal(await adapter.outboundDigest('missing.json'), null);
+  const stored = await adapter.publishOutbound('saved.json', Buffer.from('synthetic'));
+  assert.equal(await adapter.outboundDigest('saved.json'), stored.sha256);
+  await symlink(join(root, 'outbound', 'saved.json'), join(root, 'outbound', 'link.json'));
+  for (const key of ['link.json', '../saved.json']) {
+    await assert.rejects(adapter.outboundDigest(key), { message: 'LOCAL_OUTBOUND_READ_FAILED' });
+  }
+  assert.deepEqual((await readdir(join(root, 'outbound'))).sort(), ['link.json', 'saved.json']);
+});

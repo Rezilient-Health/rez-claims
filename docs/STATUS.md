@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.14 recheck original local 837 evidence before outbound publication · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.15 reconcile local outbound artifacts against the publication journal on restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.13 check backup archive hashes before restarting local processing |
-| Current item | H2.14 recheck original local 837 evidence before outbound publication |
+| Previous item | H2.14 recheck original local 837 evidence before outbound publication |
+| Current item | H2.15 reconcile local outbound artifacts against the publication journal on restore |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/check-archive-before-publication / 1646993 |
-| Scope / paths | Local worker and receipt store, delivery backlog and recovery drills, operations guide. Only generated local archives. |
-| Next concrete step | Compare restored local outbound files to recorded publication hashes |
-| Next item in phase | H2.15 reconcile local outbound artifacts against the publication journal on restore |
-| Next queued package | H2.15 reconcile local outbound artifacts against the publication journal on restore |
+| Branch / base | feat/local-outbound-restore / 2a52e7a |
+| Scope / paths | Worker startup, local folder adapter, local journal, disposable restore and delivery drills, operations guide. Local retained files only. External pickup excluded. |
+| Next concrete step | Check for missing, duplicate or conflicting publication audit records |
+| Next item in phase | H2.16 verify restored publication audit entries against local document state |
+| Next queued package | H2.16 verify restored publication audit entries against local document state |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.14 evidence below. |
+| Verification | See dated H2.15 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -595,3 +595,7 @@ Codex added startup checks for linked local rehearsal receipts, canonical source
 ### December 17, 2026 — H2.14 recheck original local 837 evidence before outbound publication — awaiting_review
 
 Codex added claim-scoped archive verification before every local publication. RP-1755. npm run check passed 120 tests. delivery-backlog held two responses without contacting transport, recovered all 52 once and verified 104 prior files across two pages. test:restore withheld a pending 835 after runtime archive loss then sent once. test:exchange verified HTTP and SFTP. operations-drill and isolated-operations passed including the independent Demo. No live activity. API remains separate. Jira note pending.
+
+### December 17, 2026 — H2.15 reconcile local outbound artifacts against the publication journal on restore — awaiting_review
+
+Codex added retained local outbound file verification at worker startup. RP-1755. npm run check passed 121 tests including unsafe paths. delivery-backlog caught missing, swapped and mismatched outputs, then the restarted worker recovered 104 matching files over two pages without replacing them. test:restore, test:remittance, test:exchange, operations-drill and isolated-operations passed with the independent Demo and desktop/mobile views. Local retained files only. No remote retention assumption. Jira note pending.

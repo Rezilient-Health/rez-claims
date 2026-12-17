@@ -109,7 +109,7 @@ await sandbox(async ({ url, root, db }) => {
 
 // Simulate restored database state lagging already published synthetic files.
 await sandbox((lab) =>
-  stage(lab, 4, async ({ store, worker }) => {
+  stage(lab, 4, async ({ store }) => {
     const output = join(lab.root, 'rehearsal', 'outbound');
     const { rows } = await lab.db.query('SELECT id,sha256 FROM local_documents ORDER BY id');
     assert.ok(rows.length > 100);
@@ -121,11 +121,46 @@ await sandbox((lab) =>
         }),
       );
     const before = await stamps();
+    // Exercise the second page of the journal before any replay.
+    const last = rows.at(-1);
+    const path = join(output, last.id + '.json');
+    const held = join(lab.root, 'held-response');
+    const blocked = () =>
+      assert.rejects(localRuns(lab.url, lab.root), {
+        message: 'LOCAL_PUBLICATION_PREFLIGHT_FAILED',
+      });
+    await rename(path, held);
+    await blocked();
+    await assert.rejects(stat(path), { code: 'ENOENT' });
+    const other = join(output, rows[0].id + '.json');
+    await rename(other, path);
+    await rename(held, other);
+    await blocked();
+    await rename(other, held);
+    await rename(path, other);
+    await rename(held, path);
+    await lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [
+      '0'.repeat(64),
+      last.id,
+    ]);
+    await blocked();
+    await lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [last.sha256, last.id]);
+    assert.deepEqual(await stamps(), before);
     await lab.db.query('UPDATE local_documents SET sent_at=NULL,sha256=NULL');
-    assert.equal((await store.localDeliveryPage()).length, 100);
-    await worker.tick();
-    assert.equal((await store.unsent()).length, rows.length - 100);
-    await worker.tick();
+    await rename(path, held);
+    await rename(other, path);
+    await blocked();
+    await rename(path, other);
+    await rename(held, path);
+    const restarted = await localRuns(lab.url, lab.root);
+    try {
+      assert.equal((await store.localDeliveryPage()).length, 100);
+      await restarted.tick();
+      assert.equal((await store.unsent()).length, rows.length - 100);
+      await restarted.tick();
+    } finally {
+      await restarted.close();
+    }
     assert.equal((await store.unsent()).length, 0);
     assert.deepEqual(
       (await lab.db.query('SELECT id,sha256 FROM local_documents ORDER BY id')).rows,
