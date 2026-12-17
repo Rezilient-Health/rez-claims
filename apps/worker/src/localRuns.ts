@@ -144,6 +144,7 @@ export async function localRuns(
   }
   return {
     async tick() {
+      if(!lab)await claims.scheduledTick();
       for (const b of await claims.pending()) {
         try {
           await prepare(b.id, b.replay_of ? await claims.replayScenario(b.replay_of) : undefined);

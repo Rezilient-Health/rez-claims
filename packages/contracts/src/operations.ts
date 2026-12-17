@@ -38,6 +38,7 @@ export function allowed(role: Operator, action: string) {
             'retry_exchange',
             'reference',
             'configure',
+            'schedule',
             'access',
           ].includes(action)
         ? 'admin'
@@ -75,6 +76,12 @@ export const defaults = Settings.parse({
 });
 export const OpsCommand = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('schedule'),
+    revision: z.int().nonnegative(),
+    minutes: z.int().min(1).max(1440),
+    remaining: z.int().min(0).max(10),
+  }),
+  z.strictObject({
     action: z.literal('configure'),
     version: z.int().nonnegative(),
     settings: Settings,
@@ -103,6 +110,16 @@ export const OpsCommand = z.discriminatedUnion('action', [
 ]);
 export type OpsCommand = z.infer<typeof OpsCommand>;
 export const Overview = z.object({
+  processing: z
+    .object({
+      revision: z.int(),
+      minutes: z.int(),
+      remaining: z.int(),
+      next: z.string().nullable(),
+      heartbeat: z.string().nullable(),
+      last: z.uuid().nullable(),
+    })
+    .optional(),
   role: Operator,
   version: z.int(),
   settings: Settings,
@@ -133,6 +150,8 @@ export const Overview = z.object({
       member: z.string(),
       owner: z.string().nullable(),
       escalated: z.boolean(),
+      approvedAt: z.string().nullable().optional(),
+      escalatedAt: z.string().nullable().optional(),
       claim: z.string(),
       payment: z.string(),
       remit: z.string(),
@@ -192,4 +211,50 @@ export function assess(run: LocalRuns[number]) {
             : 'Pending';
     return { scenario, target, status, c };
   });
+}
+
+export const AuditFilter = z.strictObject({
+  search: z.string().trim().max(80).default(''),
+  cursor: z.uuid().optional(),
+});
+export type AuditFilter = z.infer<typeof AuditFilter>;
+export const AuditPage = z.object({
+  rows: z.array(
+    z.object({
+      id: z.uuid(),
+      entity: z.string(),
+      entity_id: z.uuid(),
+      actor: z.string(),
+      action: z.string(),
+      at: z.string(),
+    }),
+  ),
+  next: z.uuid().nullable(),
+});
+export type AuditPage = z.infer<typeof AuditPage>;
+export function claimTotals(rows: CaseRow[]) {
+  const approved = rows.filter((r) => r.claim === 'APPROVED');
+  const sum = (items: CaseRow[], key: 'amount' | 'billed' = 'amount') =>
+    items.reduce((n, r) => n + (r[key] ?? 0), 0);
+  const paid = approved.filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment) && !r.returned);
+  const priced = approved.filter((r) => r.billed !== null && r.amount !== null);
+  const durations = approved.flatMap((r) =>
+    r.approvedAt ? [Math.max(0, Date.parse(r.approvedAt) - Date.parse(r.at))] : [],
+  );
+  return {
+    received: rows.length,
+    approved: approved.length,
+    held: rows.filter((r) => r.claim === 'HELD').length,
+    escalated: rows.filter((r) => r.escalated).length,
+    billed: sum(rows, 'billed'),
+    approvedCents: sum(approved),
+    paid: sum(paid),
+    outstanding: sum(approved) - sum(paid),
+    returned: sum(approved.filter((r) => r.returned)),
+    adjustment: sum(priced, 'billed') - sum(priced),
+    averageMinutes: durations.length
+      ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length / 60000)
+      : null,
+    acknowledged: rows.filter((r) => r.remit === 'ACKNOWLEDGED').length,
+  };
 }

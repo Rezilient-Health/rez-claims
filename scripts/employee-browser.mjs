@@ -1,0 +1,26 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
+  const root = 'http://127.0.0.1:4311';
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await page.goto(root);
+  await button('Employee session').click();
+  await page.getByLabel('Employee role').selectOption('pricing');
+  await button('Simulate sign-in').click();
+  await page.locator('.employee-trigger').getByText('Pricing').waitFor();
+  await button('Employee session').click();
+  await button('Sign out').click();
+  await page.getByRole('heading', { name: 'Sign in to Operations' }).waitFor();
+  assert.equal((await page.request.get(root + '/api/operations')).status(), 401);
+  await page.goto(root + '/demo');
+  await page.getByRole('navigation', { name: 'Demo pages' }).waitFor();
+  await page.goto(root + '/operations');
+  await button('Return to sandbox').click();
+  await page.getByRole('navigation', { name: 'Operations' }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log('Employee session, sign-out, Demo isolation and sandbox reset passed.');
+} finally {
+  await browser.close();
+}

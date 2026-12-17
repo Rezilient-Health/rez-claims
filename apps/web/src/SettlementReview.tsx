@@ -1,0 +1,178 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  matchSettlements,
+  paymentRegister,
+  settlementHeader,
+  type LocalCommand,
+  type LocalRuns,
+  type CaseRow,
+} from '@rez-claims/contracts';
+import { money } from './demoModel.js';
+
+export function SettlementReview({
+  batch,
+  rows,
+  send,
+  disabled,
+}: {
+  batch: LocalRuns[number];
+  rows: CaseRow[];
+  send: (cmd: LocalCommand) => void;
+  disabled: boolean;
+}) {
+  const [csv, set] = useState('');
+  const report = paymentRegister(batch);
+  const due = report.rows.filter((r) => r.payment === 'INITIATED');
+  const ready = report.rows.filter(
+    (r) => r.payment === 'SETTLED' && r.remittance === 'ACKNOWLEDGED' && !r.issues,
+  );
+  const exceptions = report.rows.filter((r) => r.issues);
+  const example = () =>
+    [
+      settlementHeader,
+      ...due.map((r) => [r.trace, crypto.randomUUID(), r.approvedCents].join(',')),
+    ].join('\n');
+  let error = '',
+    matches: ReturnType<typeof matchSettlements> = [];
+  try {
+    if (csv)
+      matches = matchSettlements(
+        csv,
+        report.rows,
+        rows.flatMap((r) => r.bank),
+      );
+  } catch (e) {
+    error = e instanceof Error ? e.message : 'Invalid statement';
+  }
+  return (
+    <section className="panel">
+      <div className="tools">
+        <h2>Settlement review</h2>
+        <strong>{money(report.unmatched)} settled and unreconciled</strong>
+      </div>
+      <p>
+        {due.length} awaiting bank confirmation · {ready.length} ready to reconcile ·{' '}
+        {exceptions.length} exceptions
+      </p>
+      {batch.s3Demo ? (
+        <p>Use the S3 rehearsal controls for this run.</p>
+      ) : (
+        <>
+          <div className="tools">
+            <button
+              className="link"
+              disabled={!due.length || disabled}
+              onClick={() => set(example())}
+            >
+              Generate sample statement
+            </button>
+            <label>
+              Import synthetic settlement CSV
+              <input
+                type="file"
+                accept=".csv"
+                disabled={disabled}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    set(file.size > 131072 ? 'oversize' : (await file.text()) || 'empty');
+                  } catch {
+                    set('unreadable');
+                  }
+                }}
+              />
+            </label>
+            {csv && (
+              <button className="link" onClick={() => set('')}>
+                Clear statement
+              </button>
+            )}
+          </div>
+          <p>
+            Use the header <code>{settlementHeader}</code>. Review each match before recording a
+            simulated settlement. Importing a file makes no ledger changes.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          {matches.map((r) => {
+            const c = batch.claims.find((claim) => claim.id === r.trace);
+            return (
+              <div className="op-line" key={r.row}>
+                <span>
+                  Row {r.row} · {r.trace.slice(0, 8)} · {money(r.amountCents)}{' '}
+                  {r.expected !== undefined && r.expected !== r.amountCents
+                    ? ' · Expected ' + money(r.expected)
+                    : ''}
+                  <small> · Bank {r.bankReference.slice(0, 8)}</small>
+                </span>
+                <b>{r.status}</b>
+                {c && r.status === 'Matched' && (
+                  <button
+                    className="run-button"
+                    disabled={disabled}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'Record ' + money(r.amountCents) + ' as settled on this synthetic claim?',
+                        )
+                      )
+                        send({
+                          action: 'settle',
+                          id: r.trace,
+                          version: c.version,
+                          bankReference: r.bankReference,
+                          confirmedCents: r.amountCents,
+                        });
+                    }}
+                  >
+                    Record settlement
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {due
+            .filter((r) => csv && !error && !matches.some((m) => m.trace === r.trace))
+            .map((r) => (
+              <div className="op-line" key={r.trace}>
+                Missing from statement · {r.trace.slice(0, 8)} · {money(r.approvedCents)}
+              </div>
+            ))}
+          {ready.map((r) => (
+            <div className="op-line" key={r.trace}>
+              <strong>
+                {r.scenario} · {money(r.approvedCents)}
+              </strong>
+              <span>Bank confirmed · 835 acknowledged</span>
+              <button
+                className="run-button"
+                disabled={disabled}
+                onClick={() =>
+                  send({
+                    action: 'reconcile',
+                    id: r.trace,
+                    version: batch.claims.find((c) => c.id === r.trace)!.version,
+                  })
+                }
+              >
+                Reconcile payment
+              </button>
+            </div>
+          ))}
+        </>
+      )}
+      {exceptions.map((r) => (
+        <Link
+          key={r.trace}
+          className="op-line"
+          to={'/runs?batch=' + batch.id + '&claim=' + r.trace}
+        >
+          {r.scenario} · {r.issues}
+          <strong>Review evidence ›</strong>
+        </Link>
+      ))}
+    </section>
+  );
+}

@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.4 reporting and audit · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,13 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E1.4 synthetic authenticated sessions | E1.5 employee roles and partner boundaries · awaiting_review | Review the connector map and confirm employee group mappings, partner directories and pricing inputs | E1.6 employee sign-in and session UI pending identity configuration |
+| G3.4 payment and exception operations | H1.4 reporting and audit · awaiting_review | Review H1.4 reporting and audit | H1.3 partner acceptance pending partner and business inputs |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
+
+In **Operations**, open [Reference data](http://127.0.0.1:4311/operations?tab=Reference%20data), [Payments](http://127.0.0.1:4311/operations?tab=Payments), [Reports](http://127.0.0.1:4311/operations?tab=Reports) or [Audit](http://127.0.0.1:4311/operations?tab=Audit). The top bar role button starts a simulated employee session. Overview shows the worker heartbeat and optional intake schedule. Settings tests isolated routes with generated data.
 
 In **Local claims → Run tools**, preview synthetic rates and rosters, start a run, assign or escalate reviews, inspect alerts and export the payment register. The [verification guide](docs/LOCAL_EVIDENCE.md) covers browser testing, recovery and a local load exercise with 1,008 claims.
 

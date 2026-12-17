@@ -16,13 +16,13 @@ Overview aggregates linked synthetic submissions across runs. UTC days use recei
 
 ## Permissions and settings
 
-The API reads `CLAIMS_LOCAL_ROLE` at startup. The default `sandbox` enables all synthetic actions. `reviewer` allows decisions and notes. `finance` allows reservations, payout, bank returns and reconciliation. `admin` controls runs, references, settings, simulated responses and grants. `observer` is read-only for operations. Access can revoke and restore the synthetic reviewer or payment approver on each run. Backend grants apply to Local claims and Operations. The independent presentation Demo is unaffected. This models role enforcement with fixed test identities. Authenticated staff sessions, production provisioning and actual payment approval require separate review.
+The API reads `CLAIMS_LOCAL_ROLE` at startup. The default `sandbox` enables all synthetic actions. Open the top bar role button to simulate a 30-minute employee session. `pricing` and `benefits` can act only on escalations owned by their specialist role. `reviewer` allows decisions and notes. `finance` allows reservations, payout, bank returns and reconciliation. `admin` controls runs, references, settings, simulated responses and grants. `observer` is read-only for operations. Access can revoke and restore the synthetic reviewer or payment approver on each run. Backend grants apply to Local claims and Operations. The independent presentation Demo is unaffected. This models role enforcement with fixed test identities. Authenticated staff sessions, production provisioning and actual payment approval require separate review.
 
 Settings saves a version-checked profile in PostgreSQL. Refresh frequency controls the global index. Funding and remittance defaults apply to newly launched console and replay runs. Partner identifiers and test paths are planning fields only. They cannot turn on an exchange or redirect the S3 worker. No production mode, credentials, PHI or live bank connections are supported.
 
 ## Verification
 
-After the standard build, run `node scripts/operations-drill.mjs` against local Docker PostgreSQL. It creates a disposable database using migration 19. Run `node scripts/operations-browser.mjs` against the rebuilt stack with Chromium installed. It adds a generated local run, approves and reserves one simulated payment and checks all eight tabs. The Demo journey uses a temporary preview store, including escalation, resolution, funding recovery, payout and reconciliation. Both scripts run in CI.
+After the standard build, run `node scripts/operations-drill.mjs` against local Docker PostgreSQL. It creates a disposable database using the current migrations. Run `node scripts/operations-browser.mjs` against the rebuilt stack with Chromium installed. It adds a generated local run, approves and reserves one simulated payment and checks all Operations tabs. The Demo journey uses a temporary preview store, including escalation, resolution, funding recovery, payout and reconciliation. Both scripts run in CI.
 
 These tests do not grant partner, pricing, security or finance acceptance. See [current dependencies](STATUS.md#external-inputs).
 
@@ -31,3 +31,11 @@ These tests do not grant partner, pricing, security or finance acceptance. See [
 In Claims, select the colored review badge to see what happened, the next step and the internal code. Red marks an exact duplicate or another blocking issue. Amber marks a possible duplicate or a review hold. A count indicates additional reasons. Search by the display label or the original code. Tests retains technical expectations. These notes explain recorded checks and do not change the claim decision.
 
 In Settings, use Integration routes to preview inbound and outbound connection profiles. See the [connection and bank roadmap](INTEGRATIONS.md) for the ten routes, credential boundaries and activation checklist.
+
+
+## Processing and reporting
+
+- **Overview** shows the intake worker heartbeat and bounded schedule. Scheduling is off until an admin chooses an interval and run count.
+- **Reference data** shows the versioned schedule and roster library. **Payments** previews test bank statements and reconciles matched settlements. See the [local run guide](LOCAL_RUNS.md) for templates and controls.
+- **Reports** groups current outcomes by UTC receipt day and source. Every generated submission and replay is counted. Returned payments reduce net settled and restore outstanding amounts. Approval time uses claims with an approval event. Billed less approved covers approved claims with known amounts and is not an estimate of realized savings.
+- **Audit** lets admins, observers and sandbox users search 50 events per page by action, simulated actor, entity or complete record ID. Identifiers open separately from the claim history. Events identify test roles and services. Employee attribution and production retention are pending.

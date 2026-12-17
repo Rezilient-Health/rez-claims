@@ -81,3 +81,13 @@ A separate AWS test used fresh generated keys for run `2c196edf-7c38-4328-94fa-2
 ## Inspect a receipt
 
 Open Demo → File intake. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.
+
+## December 17 operational rehearsal
+
+The seven local additions after E1.5 are tracked in [PHASES](PHASES.md). Use the [Operations guide](OPERATIONS_WORKSPACE.md) for the UI and [connector map](CONNECTOR_MAP.md) for external ownership.
+
+- `npm run check` passed 61 tests. The SFTP fixture now validates each generated key pair before starting the test server. A separate 150-probe loop succeeded after an intermittent key parsing failure.
+- `node scripts/schedule-drill.mjs` verified that two concurrent scheduler attempts dispatch one batch, unfinished intake defers the next batch, the count stops at zero and cancellation persists.
+- `node scripts/reference-drill.mjs` checked pinned rate versions, coverage holds and unchanged historical results. `node scripts/operations-drill.mjs` verified audit pagination and the effect of a returned payment on settlement totals. Prisma emitted a pg concurrent-query deprecation warning during the drill.
+- `npm run test:exchange` checked specialist ownership changes, the original escalation clock and audit restrictions over loopback HTTP and SFTP. `npm run test:browser`, `node scripts/operations-browser.mjs` and `node scripts/employee-browser.mjs` covered the independent Demo, staff role simulation and operational views.
+- Schedule creation is opt-in. Route checks use simulated recipients, statements are synthetic and reference inputs remain unsigned. No employee directory, real partner access, financial authorization or production acceptance is implied.

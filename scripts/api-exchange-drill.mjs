@@ -8,9 +8,8 @@ import { template, scenarios, assess, paymentRegister } from '@rez-claims/contra
 import { createLocalClaims, fixture } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
-import { sftpLab } from './sftp-lab.mjs';
+import { sftpLab, mockBank } from '@rez-claims/integrations';
 import { operatorLab } from './operator-lab.mjs';
-import { mockBank } from './mock-bank.mjs';
 import { InboundReceiptPoller, submitReserved } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
@@ -154,6 +153,29 @@ for (const transport of ['HTTPS', 'SFTP'])
       await move(
         'review_update',
         { operation: 'RETURN', owner: 'REVIEWER', note: 'Coverage confirmed.' },
+        'benefits',
+      );
+      await move('review_update', {
+        operation: 'ESCALATE',
+        owner: 'PRICING',
+        note: 'Check terms.',
+      });
+      const original = (await store.overview()).rows.find(
+        (row) => row.id === run.claims.find((c) => c.scenario === 'professional').id,
+      );
+      assert.ok(original.escalatedAt);
+      await move(
+        'review_update',
+        { operation: 'ASSIGN', owner: 'BENEFITS', note: 'Check benefits first.' },
+        'pricing',
+      );
+      const transferred = (await store.overview()).rows.find((row) => row.id === original.id);
+      assert.equal(transferred.escalatedAt, original.escalatedAt);
+      assert.equal(transferred.owner, 'BENEFITS');
+      await assert.rejects(move('approve'), /command_conflict/);
+      await move(
+        'review_update',
+        { operation: 'RETURN', owner: 'REVIEWER', note: 'Benefits verified.' },
         'benefits',
       );
       await move('approve');

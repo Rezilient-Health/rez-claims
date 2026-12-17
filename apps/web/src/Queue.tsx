@@ -67,12 +67,19 @@ export function Queue({ activity }: { activity: boolean }) {
   const search = params.get('search') ?? '',
     status = params.get('status') ?? '',
     reason = params.get('reason') ?? '';
+  const escalations = status === 'Escalated';
+  const owner = escalations ? (params.get('owner') ?? '') : '';
+  const wait = escalations ? (params.get('wait') ?? '') : '';
+  const age = (r: CaseRow) =>
+    Math.max(0, Math.floor((Date.now() - Date.parse(r.escalatedAt ?? r.at)) / 60000));
   const change = (values: Record<string, string>) =>
-    set({ search, status, reason, page: '0', ...values }, { replace: true });
+    set({ search, status, reason, owner, wait, page: '0', ...values }, { replace: true });
   const rows = all
     .filter(
       (r) =>
         (!status || names[group(r)] === status) &&
+        (!owner || r.owner === owner) &&
+        (!wait || age(r) >= Number(wait) * 60) &&
         (!reason || reasons(r).includes(reason)) &&
         [
           r.id,
@@ -88,7 +95,11 @@ export function Queue({ activity }: { activity: boolean }) {
           .toLowerCase()
           .includes(search.trim().toLowerCase()),
     )
-    .sort((a, b) => b.at.localeCompare(a.at));
+    .sort((a, b) =>
+      escalations
+        ? (a.escalatedAt ?? a.at).localeCompare(b.escalatedAt ?? b.at)
+        : b.at.localeCompare(a.at),
+    );
   const page = Math.min(
     Math.max(0, Number.parseInt(params.get('page') ?? '0') || 0),
     Math.max(0, Math.ceil(rows.length / 10) - 1),
@@ -102,7 +113,7 @@ export function Queue({ activity }: { activity: boolean }) {
             key={name}
             className={'card tone' + i}
             aria-pressed={status === name}
-            onClick={() => change({ status: status === name ? '' : name })}
+            onClick={() => change({ status: status === name ? '' : name, owner: '', wait: '' })}
           >
             <span className="tile">
               <Icon name={icons[i]!} />
@@ -114,7 +125,50 @@ export function Queue({ activity }: { activity: boolean }) {
           </button>
         ))}
       </div>
+      {['benefits', 'pricing'].includes(data.role) && (
+        <button
+          className="link"
+          onClick={() =>
+            change({
+              status: 'Escalated',
+              owner: data.role.toUpperCase(),
+              wait: '',
+              reason: '',
+              search: '',
+            })
+          }
+        >
+          My {human(data.role.toUpperCase())} escalations ·{' '}
+          {all.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
+        </button>
+      )}
       <section className="panel">
+        {escalations && (
+          <div className="tools">
+            <strong>Longest waiting first</strong>
+            <select
+              aria-label="Assigned role"
+              value={owner}
+              onChange={(e) => change({ owner: e.target.value })}
+            >
+              <option value="">All roles</option>
+              <option value="PRICING">Pricing</option>
+              <option value="BENEFITS">Benefits</option>
+            </select>
+            <select
+              aria-label="Escalation age"
+              value={wait}
+              onChange={(e) => change({ wait: e.target.value })}
+            >
+              <option value="">Any wait</option>
+              {[1, 24, 48, 72].map((n) => (
+                <option key={n} value={n}>
+                  {n}+ hours
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="tools">
           <h2>
             {status || 'All claims'} <em>{rows.length}</em>
@@ -170,6 +224,12 @@ export function Queue({ activity }: { activity: boolean }) {
                       {r.id.slice(0, 8).toUpperCase()}
                     </Link>
                     <small>{r.member}</small>
+                    {r.escalated && (
+                      <small>
+                        {human(r.owner ?? 'Unassigned')} ·{' '}
+                        {age(r) < 60 ? age(r) + ' min' : Math.floor(age(r) / 60) + ' hr'} waiting
+                      </small>
+                    )}
                   </td>
                   <td>{stamp(r.at)}</td>
                   <td>

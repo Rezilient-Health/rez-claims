@@ -91,6 +91,18 @@ function serve(s, dirs, onPublish) {
     s.status(id, code.OK);
   });
 }
+// Validate generated fixture material before starting a server. Never replace a supplied identity.
+function temporaryKey() {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pair = ssh.utils.generateKeyPairSync('ed25519');
+    const priv = ssh.utils.parseKey(pair.private);
+    const pub = ssh.utils.parseKey(pair.public);
+    if (priv instanceof Error || pub instanceof Error) continue;
+    if (priv.getPublicSSH().equals(pub.getPublicSSH())) return pair;
+  }
+  throw Error('SYNTHETIC_KEY_GENERATION_FAILED');
+}
+
 export async function sftpLab(paths, sources, responses, onPublish) {
   const time = Math.floor(Date.now() / 1000);
   const dirs = Object.entries(paths).map(([flow, path]) => ({
@@ -99,9 +111,9 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     write: ['outbound', 'remit'].includes(flow),
     rows: flow === 'response' ? responses : new Map(),
   }));
-  const host = ssh.utils.generateKeyPairSync('ed25519');
-  const user = ssh.utils.generateKeyPairSync('ed25519');
-  const partner = ssh.utils.generateKeyPairSync('ed25519');
+  const host = temporaryKey();
+  const user = temporaryKey();
+  const partner = temporaryKey();
   const keys = new Map([
     ['synthetic', ssh.utils.parseKey(user.public)],
     ['partner', ssh.utils.parseKey(partner.public)],
@@ -158,10 +170,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
   let outside, inside;
   try {
     await assert.rejects(connect('0'.repeat(64), user.private), /Host denied|verification failed/i);
-    await assert.rejects(
-      connect(pin, ssh.utils.generateKeyPairSync('ed25519').private),
-      /authentication methods failed/i,
-    );
+    await assert.rejects(connect(pin, temporaryKey().private), /authentication methods failed/i);
     await assert.rejects(
       connect(pin, partner.private, 'synthetic'),
       /authentication methods failed/i,

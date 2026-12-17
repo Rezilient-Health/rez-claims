@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.4 reporting and audit · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.4 synthetic authenticated sessions |
-| Current item | E1.5 employee roles and partner boundaries |
+| Previous item | G3.4 payment and exception operations |
+| Current item | H1.4 reporting and audit |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/role-routing / 6d3956b |
-| Scope / paths | Contracts, API, database policy, Operations, SFTP rehearsal and connector map. Okta provisional, generated files only. |
-| Next concrete step | Review the connector map and confirm employee group mappings, partner directories and pricing inputs |
-| Next item in phase | E1.6 employee sign-in and session UI pending identity configuration |
-| Next queued package | E1.6 employee sign-in and session UI pending identity configuration |
+| Branch / base | feat/reporting / 9dce1a1 |
+| Scope / paths | Local synthetic only. Web, API, shared packages, tests and handoff. Preserve Demo. |
+| Next concrete step | Review H1.4 reporting and audit |
+| Next item in phase | H1.3 partner acceptance pending partner and business inputs |
+| Next queued package | H1.3 partner acceptance pending partner and business inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.5 evidence below. |
+| Verification | See dated H1.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -339,3 +339,31 @@ Codex added optional per-request authentication to the API for E1 and a disposab
 ### December 17, 2026 — E1.5 employee roles and partner boundaries — awaiting_review
 
 Codex implemented Richard’s employee and SFTP direction under E1/E2 and B3/F2. See [connector map](CONNECTOR_MAP.md). Role checks use the stored owner under the batch lock. The mock partner uses a separate key and can drop new claims, collect remittances and upload responses. npm run check passed 56 tests. npm run test:exchange and both browser suites passed, including role restrictions, specialist returns and independent Demo. Local API preview uses a read-only compiled mount. Okta is provisional. No live account, partner route or rate activated. Await the fee schedule and scenario transcript before pricing changes.
+
+### December 17, 2026 — E1.6 simulated employee sign-in — awaiting_review
+
+Codex implemented E1.6 simulated employee sign-in for the local synthetic workspace. API tests and mobile employee browser test passed with sign-out, revoked cookies, restricted role, Demo access and sandbox reset. No Okta credentials or persistent identity. No live access or approvals granted.
+
+### December 17, 2026 — E2.9 connector checks — awaiting_review
+
+Codex implemented E2.9 connector checks for the local synthetic workspace. All 11 API tests passed, including every supported flow and transport combination. Operations browser and both isolated exchange rehearsals passed. S3 and HTTP receivers are in memory. SFTP and bank servers bind only loopback. No live access or approvals granted.
+
+### December 17, 2026 — H2.4 processing controls — awaiting_review
+
+Codex implemented H2.4 processing controls for the local synthetic workspace. Disposable PostgreSQL schedule drill passed for concurrent workers, backlog, limit and cancellation. Additive migration deployed only on local Postgres. API and worker healthy with scheduling off. The worker uses a read-only preview mount. No live access or approvals granted.
+
+### December 17, 2026 — E2.10 escalation operations — awaiting_review
+
+Codex implemented E2.10 escalation operations for the local synthetic workspace. Browser and dual transport tests passed. Pricing transferred a case to Benefits, the original request time remained intact, and unauthorized returns and premature approval were denied. No live access or approvals granted.
+
+### December 17, 2026 — C1.4 reference administration — awaiting_review
+
+Codex implemented C1.4 reference administration for the local synthetic workspace. Eight contract tests, reference database rehearsal and desktop/mobile browser checks passed. Historical prices remained pinned. Fee schedule, transcript and independent expected payments remain pending. No live access or approvals granted.
+
+### December 17, 2026 — G3.4 payment and exception operations — awaiting_review
+
+Codex implemented G3.4 payment and exception operations for the local synthetic workspace. Nine contract tests and Operations browser suite passed. Verified repeated, mismatched and unknown rows, confirmed a synthetic settlement and saw the prior posting after refresh. No real bank input supported. No live access or approvals granted.
+
+### December 17, 2026 — H1.4 reporting and audit — awaiting_review
+
+Codex implemented H1.4 reporting and audit for the local synthetic workspace. All 61 workspace tests, browser flows, HTTP/SFTP exchange, operations drill, smoke and local health passed. Verified returned and outstanding totals, audit pagination and role restrictions. After reproducing a generated-key parsing issue, 150 SFTP probes passed with fixture validation. See LOCAL_EVIDENCE.md for the pg deprecation warning and test limits. Next inputs include the schedule and scenario transcript, employee identity policy, partner guides, SFTP provisioning and bank sandbox. No live access or approvals granted.

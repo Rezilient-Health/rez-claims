@@ -93,6 +93,18 @@ try {
     .getByText(/Batch .*RESERVED/)
     .first()
     .waitFor();
+  await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await button('Initiate simulated payout').click();
+  await button('Simulate settlement').waitFor();
+  await p.goto(root + '/operations?tab=Payments&run=' + run);
+  await button('Generate sample statement').click();
+  await p.getByText('Matched', { exact: true }).waitFor();
+  p.once('dialog', (d) => d.accept());
+  await button('Record settlement').click();
+  await p.getByText('Already posted', { exact: true }).waitFor();
+  await tab('Exceptions');
+  await p.getByRole('button', { name: /^Reviewer ·/ }).click();
+  assert.equal(new URL(p.url()).searchParams.get('team'), 'Reviewer');
   await tab('Files');
   await p.getByLabel('Search across runs').fill(claimId);
   await p
@@ -121,6 +133,28 @@ try {
     assert.equal(await dialog.locator('code').first().innerText(), code);
     await button('Close').click();
   }
+  await tab('Reports');
+  await p.getByRole('link', { name: 'Download daily CSV' }).waitFor();
+  await p.getByLabel('Received from').fill('2099-01-01');
+  await p.getByText('No matching receipts.', { exact: true }).waitFor();
+  await tab('Audit');
+  await p.getByLabel('Search audit history').fill(claimId);
+  await button('Search events').click();
+  await p
+    .getByRole('link', { name: 'Claim ' + claimId.slice(0, 8) })
+    .first()
+    .waitFor();
+  await tab('Reference data');
+  await p.getByLabel('Find a record').fill('VISIT');
+  assert.equal(await p.locator('.ops tbody tr').count(), 2);
+  await p.getByRole('button', { name: /Members ·/ }).click();
+  await p.getByLabel('Find a record').fill('SYN-M0');
+  await p.getByLabel('Service date', { exact: true }).fill('2027-01-01');
+  await p.getByText('Outside period', { exact: true }).waitFor();
+  await p
+    .getByLabel('Import Members CSV')
+    .setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('invalid') });
+  await p.getByText(/draft was not changed/).waitFor();
   await tab('Settings');
   await p.getByRole('button', { name: /837 claims/ }).click();
   await p.getByLabel('Connection type').selectOption('SFTP');
@@ -128,7 +162,11 @@ try {
   assert.ok(await button('Save profile').isDisabled());
   await p.getByLabel('Directory', { exact: true }).fill('rez-claims-demo/demo/inbound/');
   assert.ok(await button('Save profile').isEnabled());
+  await button('Test synthetic route').click();
+  await p.getByText(/Verified temporary SSH keys/).waitFor();
   await p.getByRole('button', { name: /ACH instructions/ }).click();
+  await button('Test synthetic route').click();
+  await p.getByText(/Confirmed a simulated/).waitFor();
   assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
   await button('Reset changes').click();
   for (const width of [1280, 390]) {
@@ -139,6 +177,9 @@ try {
       'Files',
       'Exceptions',
       'Payments',
+      'Reports',
+      'Audit',
+      'Reference data',
       'Access',
       'Tests',
       'Settings',

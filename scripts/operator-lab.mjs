@@ -82,6 +82,16 @@ export async function operatorLab(store) {
     const roles = new Map();
     for (const role of ['admin', 'reviewer', 'finance', 'observer', 'pricing', 'benefits'])
       roles.set(role, (await issue(role)).jwt);
+    for (const [role, code] of [
+      ['reviewer', 403],
+      ['pricing', 403],
+      ['admin', 200],
+      ['observer', 200],
+    ]) {
+      const response = await request(roles.get(role), undefined, 'audit');
+      assert.equal(response.status, code);
+      await response.body.cancel();
+    }
     const denied = async (role, command) => {
       const res = await request(roles.get(role), command);
       assert.equal(res.status, 403);

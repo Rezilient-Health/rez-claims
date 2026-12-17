@@ -61,3 +61,31 @@ Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pr
 From the main **Review queue**, select **Escalated**, then **Review escalation** for the assigned team. Read the request and any follow-up notes. Check the service lines and evidence, then enter a synthetic **Specialist note**. Choose **Add note and keep escalated** if you need more information. Choose **Resolve and return to review** to send the finding to the reviewer. The reviewer sees the response on the claim and must handle any remaining hold before approval.
 
 **Payment register** shows approved claims in the selected run. Outstanding is the approved amount awaiting settlement, including reserved funds. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. The export contains the full run's approved rows, regardless of filters, in integer cents. This is a synthetic operational report. Finance must still supply posting and reversal rules.
+
+## Simulate employee access
+
+In the unrestricted local workspace, open **Sandbox** in the top bar. Choose one employee role and **Simulate sign-in**. The API holds a 30-minute session in memory. Switching roles and signing out invalidate the previous session. Expired or unknown session cookies require a new selection. **Return to sandbox** explicitly restores the unrestricted local view. Demo presentations remain available when signed out. File intake requires workspace access.
+
+This control is for synthetic training only. A fresh browser starts unrestricted. A fixed server role or an injected identity verifier disables role switching. Production sign-in still needs an approved issuer, employee group mapping, MFA, provisioning, session policy and identity audit.
+
+## Scheduled test intake
+
+Open **Operations → Overview → Scheduled test intake**. An admin can schedule one to ten synthetic batches with the first due after the chosen interval. Each run uses the saved funding and remittance defaults at dispatch. Stopping cancels future runs only. Scheduling starts disabled and does not approve claims or initiate payments.
+
+A successful worker heartbeat is recorded at most every 15 seconds. Check the worker after 60 seconds without an update. A pending or stopped local batch defers the schedule. Address stopped runs with **Retry run** after fixing the underlying cause. A database lock protects dispatch and a missed interval resumes with one run. There is no burst of missed runs.
+
+## Escalation handoff
+
+Select **Escalated** in the main queue. Filter by role or hours waiting. The oldest open requests appear first. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.
+
+## Reference data
+
+In **Operations → Reference data**, choose a base version. Inspect rates or search the member, employer and provider rosters for a service date. Download the selected CSV to see the exact synthetic headers. Administrators can import replacement CSVs, inspect changes, choose effective dates and save a new SYN-LAB- version. Use **Run saved version** to generate 14 cases with the pinned version.
+
+Rates use integer cents for per-unit amounts or basis points for percentages. The importer accepts simple unquoted synthetic CSV only. New source formats, contract interpretation, real identifiers and signed rates remain outside this local workflow.
+
+## Synthetic settlement review
+
+Open **Operations → Payments** and select a local batch. Initiate an approved and reserved test payment in the claim view. Generate a sample statement or upload a synthetic CSV using the exact header `trace,bankReference,amountCents`. Both references must be UUIDs. The trace is the claim ID. Enter positive integer cents. The preview rejects repeated, unknown, mismatched and previously posted instructions. Confirm an exact match to record settlement. Reconcile only after the 835 acknowledgment and settlement are present.
+
+Use **Operations → Exceptions** to filter by responsible team, inspect the evidence or open linked replay runs. Returned funds require review. No reissue is automated.

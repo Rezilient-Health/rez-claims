@@ -15,3 +15,5 @@ export * from './register.js';
 export * from './alerts.js';
 export * from './operations.js';
 export * from './connections.js';
+export * from './rateCsv.js';
+export * from './settlements.js';

@@ -1,3 +1,6 @@
+import { Reports, Audit } from './Reporting.js';
+import { SettlementReview } from './SettlementReview.js';
+import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { useState } from 'react';
@@ -26,6 +29,9 @@ const tabs = [
   'Files',
   'Exceptions',
   'Payments',
+  'Reports',
+  'Audit',
+  'Reference data',
   'Access',
   'Tests',
   'Settings',
@@ -78,12 +84,14 @@ export function Operations() {
   });
   const versions = useQuery({
     queryKey: ['local-references'],
-    enabled: !!focus,
+    enabled: !!focus || tab === 'Reference data',
     queryFn: async () => Reference.array().parse(await read('local-references')),
   });
   const mutation = useMutation({
     mutationFn: async (input: Action) => {
-      const route = ['configure', 'access', 'group', 'return_payment'].includes(input.action)
+      const route = ['schedule', 'configure', 'access', 'group', 'return_payment'].includes(
+        input.action,
+      )
         ? 'operations'
         : 'local-runs';
       const res = await fetch('/api/' + route, {
@@ -133,8 +141,20 @@ export function Operations() {
     new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
+  const workstream = (r: CaseRow) =>
+    r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+      ? 'Finance'
+      : r.escalated
+        ? human(r.owner ?? 'Reviewer')
+        : r.remit === 'REJECTED' ||
+            r.docs.some((d) => d.state === 'Failed') ||
+            r.claim === 'REJECTED'
+          ? 'Admin'
+          : 'Reviewer';
+  const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
+      (tab !== 'Exceptions' || !owner || workstream(r) === owner) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
         [r.claim, r.payment, r.remit, ...reasons(r), ...r.docs.map((d) => d.kind)].includes(
@@ -196,6 +216,7 @@ export function Operations() {
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
   const cases = batch ? assess(batch) : [];
   const target = info?.replay && rows.find((r) => r.id === info.replay);
+  const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
     ['Received today', String(volumes[0]), 'Claims'],
     ['Approved unpaid', sum(outstanding), 'Payments'],
@@ -212,22 +233,24 @@ export function Operations() {
         </Link>
       </div>
       <nav className="demo-tabs" aria-label="Operations">
-        {tabs.map((t) => (
-          <Link
-            key={t}
-            to={path(t)}
-            className={t === tab ? 'active' : ''}
-            onClick={() => {
-              turn(0);
-              filter('');
-              setQuery('');
-              change('');
-              mutation.reset();
-            }}
-          >
-            {t}
-          </Link>
-        ))}
+        {tabs
+          .filter((t) => t !== 'Audit' || mayAudit)
+          .map((t) => (
+            <Link
+              key={t}
+              to={path(t)}
+              className={t === tab ? 'active' : ''}
+              onClick={() => {
+                turn(0);
+                filter('');
+                setQuery('');
+                change('');
+                mutation.reset();
+              }}
+            >
+              {t}
+            </Link>
+          ))}
       </nav>
       <div className="op-line">
         <span>
@@ -265,6 +288,7 @@ export function Operations() {
               </Link>
             ))}
           </div>
+          {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
             <section className="panel">
               <h2>Daily receipts · UTC</h2>
@@ -320,6 +344,38 @@ export function Operations() {
       )}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>
+          {tab === 'Exceptions' && (
+            <section className="panel">
+              <div className="tools">
+                <h2>Route exceptions</h2>
+                <button
+                  className={!owner ? 'run-button' : 'link'}
+                  onClick={() => {
+                    turn(0);
+                    navigate({ tab });
+                  }}
+                >
+                  All teams
+                </button>
+                {['Reviewer', 'Benefits', 'Pricing', 'Admin', 'Finance'].map((team) => (
+                  <button
+                    key={team}
+                    className={owner === team ? 'run-button' : 'link'}
+                    onClick={() => {
+                      turn(0);
+                      navigate({ tab, team });
+                    }}
+                  >
+                    {team} · {issues.filter((r) => workstream(r) === team).length}
+                  </button>
+                ))}
+              </div>
+              <p>
+                Choose a team to review its exceptions. Reprocessing creates a separate linked run
+                and preserves the original submission.
+              </p>
+            </section>
+          )}
           {focus && (
             <section className="panel op-detail">
               <div className="tools">
@@ -345,6 +401,33 @@ export function Operations() {
               </p>
               {c && batch && (
                 <>
+                  {tab === 'Exceptions' && (
+                    <div className="op-line">
+                      <strong>Next team · {workstream(focus)}</strong>
+                      <Link
+                        className="link"
+                        to={
+                          workstream(focus) === 'Finance'
+                            ? path('Payments', focus.batch)
+                            : review(focus)
+                        }
+                      >
+                        {workstream(focus) === 'Finance'
+                          ? 'Review payment'
+                          : 'Review claim and evidence'}
+                      </Link>
+                      {info?.replay && (
+                        <Link to={path('Claims', '', info.replay)}>Original claim</Link>
+                      )}
+                      {runs
+                        .filter((r) => r.replay === focus.id)
+                        .map((r) => (
+                          <Link key={r.id} to={path('Tests', r.id)}>
+                            Replay {short(r.id)}
+                          </Link>
+                        ))}
+                    </div>
+                  )}
                   <div className="op-line">
                     Received {stamp(focus.at)}{' '}
                     <b>
@@ -708,6 +791,17 @@ export function Operations() {
               </>
             )}
           </section>
+          {batch && (
+            <SettlementReview
+              key={batch.id}
+              batch={batch}
+              rows={rows}
+              disabled={
+                !can('settle') || !!info?.revoked.includes('payment_approver') || detail.isError
+              }
+              send={send}
+            />
+          )}
           <section className="panel">
             <h2>Outstanding by run · {sum(outstanding)}</h2>
             {runs.map((r) => {
@@ -721,6 +815,33 @@ export function Operations() {
           </section>
         </>
       )}
+      {tab === 'Reports' && <Reports data={data} />}
+      {tab === 'Audit' &&
+        (mayAudit ? (
+          <Audit data={data} />
+        ) : (
+          <p role="alert">Audit access requires an admin or observer role.</p>
+        ))}
+      {tab === 'Reference data' &&
+        (versions.data ? (
+          <ReferenceAdmin
+            catalog={versions.data}
+            admin={allowed(role, 'reference')}
+            start={(version) =>
+              send({
+                action: 'start',
+                id: crypto.randomUUID(),
+                referenceVersion: version,
+                empty: settings.empty,
+                trigger: settings.trigger,
+              })
+            }
+          />
+        ) : (
+          <section className="panel">
+            <p>{versions.isError ? 'Could not load reference data.' : 'Loading reference data…'}</p>
+          </section>
+        ))}
       {tab === 'Access' && (
         <section className="panel">
           <div className="tools">
@@ -909,6 +1030,7 @@ function Profile({
         </label>
       </div>
       <ConnectionsEditor
+        disabled={disabled}
         profiles={draft.connections}
         update={(connections) => set({ ...draft, connections })}
       />
@@ -930,6 +1052,100 @@ function Profile({
           Reset changes
         </button>
       </div>
+    </section>
+  );
+}
+
+function Processing({
+  data,
+  send,
+  disabled,
+}: {
+  data: Overview;
+  send: (input: Action) => void;
+  disabled: boolean;
+}) {
+  const p = data.processing!;
+  const [minutes, setMinutes] = useState(p.minutes);
+  const [count, setCount] = useState(1);
+  const stopped = data.runs.filter((b) => b.problem && !b.s3);
+  const waiting = data.runs.filter((b) => !b.s3 && !b.ready && !b.problem);
+  const stale = !p.heartbeat || Date.now() - Date.parse(p.heartbeat) > 60000;
+  const save = (remaining: number) =>
+    send({ action: 'schedule', revision: p.revision, remaining, minutes });
+  return (
+    <section className="panel">
+      <div className="tools">
+        <h2>Intake worker</h2>
+        <strong>
+          {!p.heartbeat ? 'Awaiting first poll' : stale ? 'Check worker' : 'Polling'} ·{' '}
+          {p.heartbeat ? stamp(p.heartbeat) : 'No heartbeat'}
+        </strong>
+      </div>
+      <div className="op-line">
+        <span>
+          {waiting.length} processing · {stopped.length} stopped
+        </span>
+        {p.last && (
+          <Link className="link" to={path('Tests', p.last)}>
+            Last scheduled run
+          </Link>
+        )}
+      </div>
+      {stopped.map((b) => (
+        <div className="op-line" key={b.id}>
+          <span>
+            {short(b.id)} · {human(b.problem!)} · Schedule waiting
+          </span>
+          <button
+            className="link"
+            disabled={disabled}
+            onClick={() => send({ action: 'retry', id: b.id })}
+          >
+            Retry run
+          </button>
+        </div>
+      ))}
+      <details>
+        <summary>
+          Scheduled test intake ·{' '}
+          {p.next ? p.remaining + ' remaining · Next ' + stamp(p.next) : 'Off'}
+        </summary>
+        <p>
+          Each run creates 14 synthetic claims using the saved funding and remittance defaults. Runs
+          wait for unfinished intake. Reviews and payments remain manual.
+        </p>
+        <div className="op-fields">
+          <label>
+            Every
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+              {[1, 5, 15, 30, 60, 1440].map((n) => (
+                <option key={n} value={n}>
+                  {n} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Number of runs
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+              {[1, 2, 3, 5, 10].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="tools">
+          <button className="run-button" disabled={disabled || stale} onClick={() => save(count)}>
+            {p.next ? 'Replace schedule' : 'Schedule test intake'}
+          </button>
+          {p.next && (
+            <button className="link" disabled={disabled} onClick={() => save(0)}>
+              Stop schedule
+            </button>
+          )}
+        </div>
+      </details>
     </section>
   );
 }
