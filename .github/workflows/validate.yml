@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
@@ -21,10 +21,28 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose up -d --wait postgres
       - run: docker compose exec -T postgres psql -U claims_local -d claims_local -c 'SELECT 1;'
+      - run: docker compose exec -T postgres createdb -U claims_local claims_integration_test
+      - run: npm run test:integration -w @rez-claims/db
+        env:
+          DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - run: node --test scripts/local-runs.postgres.mjs
+        env:
+          DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - run: node --test scripts/exchange.postgres.mjs
+        env:
+          DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - run: npm run test:load -- 3
+      - run: node scripts/reference-drill.mjs
+      - run: npm run test:restore
       - run: docker compose --profile app up -d --build --wait
       - run: curl --fail http://127.0.0.1:4310/api/status
       - run: curl -fsS http://127.0.0.1:4311/ | grep -F 'Rezilient Claims'
       - run: curl -fsS http://127.0.0.1:4311/api/status | grep -F '"dataMode":"synthetic"'
+      - run: curl -fsS http://127.0.0.1:4311/demo/activity | grep -F 'Rezilient Claims'
+      - run: node scripts/intake-smoke.mjs
+      - run: npm run local:health
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
       - run: test "$(docker compose exec -T api id -u)" != 0
       - if: always()
         run: docker compose --profile app down --volumes

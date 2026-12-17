@@ -1,0 +1,93 @@
+import { z } from 'zod';
+import { scenarios } from './localRun.js';
+import { Schedule } from './schedule.js';
+import { CsvBundle, parseRoster } from './roster.js';
+const period = '2026-01-01,2026-12-31';
+const bundle = {
+  members:
+    'member,employer,engaged,raleigh,start,end\n' +
+    scenarios
+      .map((s, i) => 'SYN-M' + i + ',SYN-E,' + (s === 'ineligible' ? 'N' : 'Y') + ',Y,' + period)
+      .join('\n'),
+  employers: 'employer,start,end\nSYN-E,' + period,
+  providers: 'provider,npi,start,end\nSYN-P,0000000006,' + period,
+};
+const entries = [
+  ['VISIT', 12500],
+  ['LAB', 2500],
+  ['SITE', 40000],
+  ['ZERO', 0],
+  ['VISIT', 15000],
+].map(([code, rate], i) => ({
+  id: 'SYN-' + i,
+  setting: code === 'SITE' ? 'OUTPATIENT' : 'PROFESSIONAL',
+  codeSystem: 'SYN',
+  codeStart: code,
+  codeEnd: code,
+  modifiers: i === 4 ? ['SYNM'] : [],
+  basis: 'PER_UNIT',
+  rateCents: rate,
+  percentBps: null,
+}));
+
+export const referenceTemplate = {
+  version: 'SYN-LAB-1',
+  roster: bundle,
+  entries,
+  effectiveFrom: '2026-01-01',
+  effectiveThrough: '2026-12-31',
+};
+export const Reference = z
+  .strictObject({
+    version: z.string().regex(/^SYN-LAB-[A-Z0-9_-]{1,30}$/),
+    roster: CsvBundle,
+    entries: Schedule.shape.entries.max(300),
+    effectiveFrom: z.iso.date(),
+    effectiveThrough: z.iso.date(),
+  })
+  .superRefine((v, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (v.effectiveThrough < v.effectiveFrom) fail('Schedule dates are reversed');
+    if (new Set(v.entries.map((e) => e.id)).size !== v.entries.length) fail('Repeated rate ID');
+    if (
+      v.entries.some(
+        (e) =>
+          !e.id.startsWith('SYN-') ||
+          e.codeSystem !== 'SYN' ||
+          !['PER_UNIT', 'PERCENT_OF_CHARGES'].includes(e.basis) ||
+          (e.percentBps ?? 0) > 10000,
+      )
+    )
+      fail('Use SYN entries and supported rates');
+    try {
+      const records = parseRoster(v.roster);
+      if (records.providers.some((p) => p.npi !== '0000000006'))
+        fail('Use the synthetic provider number');
+    } catch {
+      fail('Check roster headers, synthetic IDs, periods and employer links');
+    }
+  });
+export type Reference = z.infer<typeof Reference>;
+export function referenceRows(input: Reference) {
+  const r = parseRoster(input.roster);
+  return Object.fromEntries([
+    ['Effective period', input.effectiveFrom + ' – ' + input.effectiveThrough],
+    ...input.entries.map((e) => [
+      'Rate ' + e.id,
+      [
+        e.setting,
+        e.codeStart,
+        e.codeEnd,
+        e.modifiers.join('+'),
+        e.basis,
+        e.rateCents ?? e.percentBps,
+      ].join(' · '),
+    ]),
+    ...r.members.map((m) => [
+      'Member ' + m.member + ' ' + m.start,
+      [m.employer, m.end, 'Engaged ' + m.engaged, 'Raleigh ' + m.raleigh].join(' · '),
+    ]),
+    ...r.employers.map((e) => ['Employer ' + e.employer + ' ' + e.start, e.end]),
+    ...r.providers.map((p) => ['Provider ' + p.provider + ' ' + p.npi + ' ' + p.start, p.end]),
+  ]) as Record<string, string>;
+}

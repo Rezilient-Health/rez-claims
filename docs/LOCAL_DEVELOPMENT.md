@@ -1,12 +1,21 @@
 # Local development
 
-A1 provides workspace tooling and process shells. It does not yet parse claims, price lines, authenticate reviewers, migrate a claims schema or release payments. All development data must be synthetic. S3 and Claude are not connected.
+## File intake and Demo
 
-## Open the preview
+Open [Local claims](http://127.0.0.1:4311/runs) for the [integrated synthetic walkthrough](LOCAL_RUNS.md).
 
-Start Docker Desktop and run `docker compose --profile app up -d --build --wait web` in the repository root. Open [the local preview](http://127.0.0.1:4311/) on this Mac. Compose starts the API and serves the compiled app through Vite preview on loopback. Both services run independently of the terminal and restart with Docker unless explicitly stopped. The preview requires no AWS login or database.
+Use [local verification](LOCAL_EVIDENCE.md) for isolated database and recovery tests. Run `npm run local:health` after startup and consult [the runbook](OPERATIONS.md) for failures.
 
-If the page is unreachable, check Docker Desktop and `docker compose --profile app ps`, then repeat the startup command. Use `docker compose --profile app stop web api` before switching to host development.
+Start Docker Desktop and run `docker compose --profile app up -d --build --wait` from the repository root. This starts PostgreSQL, applies the local receipt migration, and starts the worker, API and web app. Docker keeps the services running after the terminal closes. All local files must be synthetic.
+
+- [Review queue](http://127.0.0.1:4311/) and [Activity](http://127.0.0.1:4311/activity) share the same synthetic history as their Demo counterparts.
+- [Demo → File intake](http://127.0.0.1:4311/demo/intake) refreshes every ten seconds from `GET /api/intake`. It shows receipt IDs, arrival times, sizes and duplicate links. No filenames, hashes or claim contents reach the page.
+- [Demo](http://127.0.0.1:4311/demo) opens Pipeline with Received claims, Payments and Outbound. It also includes the review queue and [Activity](http://127.0.0.1:4311/demo/activity). The claim walkthrough reads and writes only `/api/preview` using the existing review_data volume. It works without PostgreSQL when running the web and API alone.
+- For a local intake exercise, after installing dependencies and building, run `node scripts/intake-smoke.mjs`. It writes two uniquely named synthetic text files with identical bytes to the worker volume. Both files and receipts remain available for inspection. Select **View original** on the duplicate to find the first receipt.
+
+The worker polls every five seconds. A file qualifies when its size matches the previous poll or it is older than 60 seconds. The worker verifies the archived bytes before committing a receipt and audit event. Reprocessing the same source and bytes adds no receipt. A different source with matching bytes points to the original. Failed files are retried. Ordinary intake stops before X12 parsing. Only generated rehearsal files enter the local workflow. S3, AI, reviewer authentication, pricing and payment release remain disconnected.
+
+If the page is unreachable, check Docker Desktop and `docker compose --profile app ps -a`. The one-time migration should exit successfully. Run the start command again to rebuild. Stop the container web, worker and API before switching to host processes.
 
 ## Start from a clean checkout
 
@@ -26,7 +35,9 @@ npm run local:smoke
 
 `local:setup` creates `.env` only if absent and creates `.local/exchange/{inbound,archive,outbound}`. It adds a clearly labeled synthetic text file, **not an X12 claim**. Existing files are preserved. Both `.env` and `.local` are ignored by Git. Do not place real claims in this local environment.
 
-Start the API, worker and web in separate terminals, from the repository root:
+For host intake, run `npm run db:up`, then `DATABASE_URL=postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_local npm run migrate -w @rez-claims/db`. Set the same DATABASE_URL in the ignored root .env. Without it the API reports intake unavailable, the worker stays idle and Demo remains usable.
+
+Start the API, worker and web in separate terminals from the repository root.
 
 ```sh
 npm run dev:api
@@ -34,7 +45,7 @@ npm run dev:worker
 npm run dev:web
 ```
 
-Open **http://127.0.0.1:4311**. The web dev server proxies `/api` to port 4310. The synthetic review queue uses `GET /api/preview` and `POST /api/preview`. See [review preview](REVIEW_PREVIEW.md). The API exposes `GET /healthz` (process liveness only) and `GET /api/status` (foundation capabilities); all claim/payment routes return 404. The worker initializes its local adapter and waits for shutdown; polling is deliberately not implemented until B3. Ctrl-C stops each process.
+Open **http://127.0.0.1:4311**. The web dev server proxies `/api` to port 4310. The synthetic review queue uses `GET /api/preview` and `POST /api/preview`. See [review preview](REVIEW_PREVIEW.md). The API exposes `GET /healthz` (process liveness only) and `GET /api/status` (foundation capabilities); the local synthetic workflow uses GET and POST /api/local-runs. The host worker reads .local/exchange/inbound when configured. Ctrl-C stops each process.
 
 `CLAIMS_ENV` must explicitly be `local`, `test` or `ci`; data mode must be `synthetic`, storage `local`, and AI `off`. Unsupported/missing settings fail startup with an opaque error. No cloud credentials are needed. The API binds loopback by default; Compose explicitly binds inside the container while exposing only host loopback.
 
@@ -47,7 +58,7 @@ npm run db:up
 docker compose exec -T postgres psql -U claims_local -d claims_local -c 'SELECT 1;'
 ```
 
-PostgreSQL 16 listens on **127.0.0.1:54329**. The checked-in `claims_local_only` password is deliberately a local-only development value. The database is empty: schema, Prisma wiring, migrations and persistence tests belong to A2. API/worker do not yet depend on it. Named volume `rez-claims-local_postgres_data` preserves local data across restarts.
+PostgreSQL 16 listens on **127.0.0.1:54329**. The checked-in `claims_local_only` password is deliberately a local-only development value. The initial migration creates inbound_files and audit_events. [Database tests](../packages/db/README.md) use a separate claims_integration_test database. Named volume `rez-claims-local_postgres_data` preserves local data across restarts.
 
 To run API and worker as non-root containers instead of host processes:
 
@@ -72,6 +83,6 @@ This stops the project's containers and preserves volumes. Add `--volumes` only 
 - `npm run local:smoke`: independent synthetic read/archive/replay/outbound check in a temporary directory.
 - `.github/workflows/validate.yml`: locked clean install, build/tests, synthetic smoke, PostgreSQL readiness, container build/start and non-root API check. No AWS secrets or deployments.
 
-The local adapter uses flat opaque filenames, rejects traversal and symbolic links, never modifies inbound files, and publishes complete output files without overwriting existing keys. Same-key/same-content replay succeeds; different content fails. Archive hashes are computed from the persisted bytes after publication. Only transport mechanics are implemented; receipt deduplication, stable-file policy and archive-before-parse orchestration remain B3.
+The local adapter uses flat opaque filenames, rejects traversal and symbolic links, never modifies inbound files, and publishes complete output files without overwriting existing keys. Same-key/same-content replay succeeds; different content fails. Archive hashes are computed from the persisted bytes after publication. S3 and partner-specific duplicate handling remain in B3.
 
 This adapter assumes a developer-owned directory, with no untrusted process changing directories concurrently. Local files are not immutable against the host owner and do not substitute for S3 Object Lock. Do not use this adapter for production or multi-host processing.

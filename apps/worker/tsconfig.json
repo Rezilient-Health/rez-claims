@@ -13,6 +13,15 @@
     },
     {
       "path": "../../packages/integrations"
+    },
+    {
+      "path": "../../packages/db"
+    },
+    {
+      "path": "../../packages/domain"
+    },
+    {
+      "path": "../../packages/x12"
     }
   ]
 }

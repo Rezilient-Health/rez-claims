@@ -1,4 +1,7 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { InboundReceiptPoller } from '@rez-claims/domain';
+import { inspectEnvelope } from '@rez-claims/x12';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -6,13 +9,59 @@ import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 const root = await mkdtemp(join(tmpdir(), 'rez-claims-smoke-'));
 try {
   const exchange = await LocalFolderExchangeAdapter.create(root);
-  const bytes = Buffer.from('SYNTHETIC TRANSPORT CHECK — NOT X12\n');
-  await writeFile(join(root, 'inbound', 'synthetic.txt'), bytes);
-  const inbound = await exchange.readInbound('synthetic.txt');
-  const archived = await exchange.archive('receipt-smoke.txt', inbound);
-  const replay = await exchange.archive('receipt-smoke.txt', inbound);
-  assert.deepEqual(archived, replay);
-  assert.deepEqual(await readFile(join(root, 'inbound', 'synthetic.txt')), bytes);
-  await exchange.publishOutbound('response-smoke.txt', Buffer.from('SYNTHETIC RESPONSE — NOT X12\n'));
-  console.info('PASS: synthetic read, byte-preserving archive, idempotent replay and outbound publication.');
-} finally { await rm(root, { recursive: true, force: true }); }
+  // Abstract envelope for structural testing only. No real claim or guide content.
+  const isa = [
+    'ISA',
+    '00',
+    ' '.repeat(10),
+    '00',
+    ' '.repeat(10),
+    'ZZ',
+    'SYN'.padEnd(15),
+    'ZZ',
+    'TEST'.padEnd(15),
+    '261216',
+    '1200',
+    '^',
+    '00501',
+    '000000001',
+    '0',
+    'T',
+    ':',
+  ].join('*');
+  const bytes = Buffer.from(
+    isa + '~GS******9**FIXTURE~ST*837*01*FIXTURE~CLM*EXAMPLE~SE*3*01~GE*1*9~IEA*1*000000001~',
+  );
+  const inbound = join(root, 'inbound', 'synthetic.txt');
+  await writeFile(inbound, bytes);
+  const stored = [];
+  const poller = new InboundReceiptPoller(exchange, {
+    async record(receipt) {
+      stored.push(receipt);
+    },
+  });
+  await poller.poll(Date.now());
+  await poller.poll(Date.now());
+  assert.equal(stored.length, 1);
+  const [receipt] = stored;
+  assert.equal(receipt.sha256, createHash('sha256').update(bytes).digest('hex'));
+  assert.deepEqual(await readFile(inbound), bytes);
+  const copy = await readFile(join(root, 'archive', receipt.archiveRef));
+  assert.equal(copy.length, receipt.size);
+  assert.equal(createHash('sha256').update(copy).digest('hex'), receipt.sha256);
+  assert.equal(inspectEnvelope(copy, { usage: 'T', versions: ['FIXTURE'] }).transactions, 1);
+  const replay = await exchange.archive(receipt.archiveRef, copy);
+  assert.equal(replay.sha256, receipt.sha256);
+  assert.deepEqual(await readdir(join(root, 'outbound')), []);
+  // Independent explicit probe. A parsed file never triggers the send.
+  await exchange.publishOutbound(
+    'response-smoke.txt',
+    Buffer.from('SYNTHETIC RESPONSE — NOT X12\n'),
+  );
+  assert.deepEqual(await readdir(join(root, 'outbound')), ['response-smoke.txt']);
+  console.info(
+    'Verified synthetic receipt, archive-only inspection, replay and separate local publication.',
+  );
+} finally {
+  await rm(root, { recursive: true, force: true });
+}

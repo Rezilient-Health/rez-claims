@@ -1,0 +1,50 @@
+import type { Claim } from '@rez-claims/contracts';
+import { money, paymentStatus, totals, trace } from './demoModel.js';
+import './flow.css';
+
+export function DemoBank({ claim: c }: { claim: Claim }) {
+  const amount = totals(c).allowed;
+  const settled = ['reconciliation', 'complete'].includes(c.stage);
+  const reserved = ['initiation', 'remittance', 'acknowledgment', 'settlement'].includes(c.stage);
+  const available = c.stage === 'shortfall' ? amount - 5000 : 500000;
+  return (
+    <div className="bank">
+      <div className="row">
+        <strong>Demo Bank</strong>
+        <span>{paymentStatus(c)}</span>
+      </div>
+      <p>{c.employer} · Employer FBO account</p>
+      <div className="bank-balances">
+        <div>
+          Available<b>{money(available - (settled || reserved ? amount : 0))}</b>
+        </div>
+        <div>
+          Reserved<b>{money(reserved ? amount : 0)}</b>
+        </div>
+        <div>
+          Paid to WakeMed<b>{money(settled ? amount : 0)}</b>
+        </div>
+      </div>
+      <div className="row">
+        <span>Payment to WakeMed</span>
+        <strong>{money(amount)}</strong>
+      </div>
+      <div className="row">
+        <span>Trace</span>
+        <code>{trace(c)}</code>
+      </div>
+      {settled && (
+        <div className="row">
+          <span>Bank reference</span>
+          <code>
+            SIM-{c.id}-{c.run}
+          </code>
+        </div>
+      )}
+      {c.stage === 'shortfall' && (
+        <strong>Short by {money(amount - available)} · Payment blocked</strong>
+      )}
+      <small>Simulated account for this run only. No money moves.</small>
+    </div>
+  );
+}

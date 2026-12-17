@@ -1,8 +1,35 @@
 import { createServer } from 'node:http';
-import { createFrameworkStatus, ReviewCommand } from '@rez-claims/contracts';
+import {
+  createFrameworkStatus,
+  IntakeResponse,
+  ReceiptId,
+  ReceivedFile,
+  LocalCommand,
+  AlertSettings,
+  Alerts,
+  Reference,
+  LocalRuns,
+  WorkFilter,
+  WorkPage,
+  ReviewCommand,
+} from '@rez-claims/contracts';
 import type { createPreview } from './preview.js';
 
-export function createApiServer(preview?: ReturnType<typeof createPreview>) {
+export function createApiServer(
+  preview?: ReturnType<typeof createPreview>,
+  intake?: {
+    detail?(id: string): Promise<ReceivedFile | null>;
+    list(): Promise<IntakeResponse['receipts']>;
+  },
+  local?: {
+    alerts?(input: AlertSettings): Promise<Alerts>;
+    references?(): Promise<Reference[]>;
+    importReference?(input: unknown): Promise<void>;
+    worklist(filter: WorkFilter): Promise<WorkPage>;
+    list(before?: string, batchId?: string): Promise<LocalRuns>;
+    command(command: LocalCommand): Promise<void>;
+  },
+) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.setHeader('Cache-Control', 'no-store');
@@ -16,6 +43,117 @@ export function createApiServer(preview?: ReturnType<typeof createPreview>) {
         return send(200, { status: 'ok' });
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
+      if (request.method === 'GET' && request.url?.startsWith('/api/intake/')) {
+        const id = ReceiptId.safeParse(request.url.slice('/api/intake/'.length));
+        if (!id.success) return send(404, { error: 'unknown_receipt' });
+        if (!intake?.detail) return send(503, { error: 'intake_unavailable' });
+        try {
+          const detail = await intake.detail(id.data);
+          return send(200, detail ? ReceivedFile.parse(detail) : null);
+        } catch {
+          return send(503, { error: 'verification_unavailable' });
+        }
+      }
+      if (request.method === 'GET' && request.url === '/api/intake') {
+        if (!intake) return send(503, { error: 'intake_unavailable' });
+        try {
+          return send(200, IntakeResponse.parse({ receipts: await intake.list() }));
+        } catch {
+          return send(503, { error: 'intake_unavailable' });
+        }
+      }
+      if (
+        local?.alerts &&
+        request.method === 'GET' &&
+        request.url?.split('?')[0] === '/api/local-alerts'
+      ) {
+        const params = new URLSearchParams(request.url.slice('/api/local-alerts'.length));
+        const input = AlertSettings.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_thresholds' });
+        return send(200, Alerts.parse(await local.alerts(input.data)));
+      }
+      if (local?.references && local.importReference && request.url === '/api/local-references') {
+        if (request.method === 'GET') return send(200, await local.references());
+        if (request.method === 'POST') {
+          if (
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1'
+          )
+            return send(403, { error: 'synthetic_only' });
+          const chunks: Buffer[] = [];
+          let length = 0;
+          for await (const chunk of request) {
+            length += chunk.length;
+            if (length > 131072) return send(413, { error: 'too_large' });
+            chunks.push(chunk);
+          }
+          let value;
+          try {
+            value = Reference.parse(JSON.parse(Buffer.concat(chunks).toString()));
+          } catch {
+            return send(400, { error: 'invalid_reference' });
+          }
+          try {
+            await local.importReference(value);
+          } catch {
+            return send(409, { error: 'reference_unavailable' });
+          }
+          return send(200, { ok: true });
+        }
+      }
+      if (local && request.method === 'GET' && request.url?.split('?')[0] === '/api/local-work') {
+        const params = new URLSearchParams(request.url.slice('/api/local-work'.length));
+        const filter = WorkFilter.safeParse(Object.fromEntries(params));
+        if (!filter.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_filter' });
+        return send(200, WorkPage.parse(await local.worklist(filter.data)));
+      }
+      if (local && request.method === 'GET' && request.url?.startsWith('/api/local-runs?')) {
+        const cursor =
+          /^\/api\/local-runs\?(before|batch)=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
+            request.url,
+          );
+        if (!cursor) return send(400, { error: 'invalid_cursor' });
+        return send(
+          200,
+          LocalRuns.parse(
+            await local.list(
+              cursor[1] === 'before' ? cursor[2] : undefined,
+              cursor[1] === 'batch' ? cursor[2] : undefined,
+            ),
+          ),
+        );
+      }
+      if (local && request.url === '/api/local-runs') {
+        if (request.method === 'GET') return send(200, LocalRuns.parse(await local.list()));
+        if (request.method === 'POST') {
+          if (
+            request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1'
+          )
+            return send(403, { error: 'synthetic_only' });
+          let body = '';
+          for await (const chunk of request) {
+            body += chunk;
+            if (body.length > 512) return send(413, { error: 'too_large' });
+          }
+          let value: unknown;
+          try {
+            value = JSON.parse(body);
+          } catch {
+            return send(400, { error: 'invalid_request' });
+          }
+          const input = LocalCommand.safeParse(value);
+          if (!input.success) return send(400, { error: 'invalid_request' });
+          try {
+            await local.command(input.data);
+          } catch {
+            return send(409, { error: 'command_conflict' });
+          }
+          return send(200, { ok: true });
+        }
+      }
       if (preview && request.url === '/api/preview') {
         if (request.method === 'GET') return send(200, preview.list());
         if (request.method === 'POST') {

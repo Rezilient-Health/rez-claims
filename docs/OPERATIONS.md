@@ -1,0 +1,64 @@
+# Local operations and pilot escalation draft
+
+This runbook covers synthetic local development. Pilot operators, retention, thresholds, access and escalation channels need approval before use with partner traffic. The Demo has independent history. Completing a Demo step cannot resolve an operational alert.
+
+## Local readiness
+
+1. Start Compose and build the workspace per [local development](LOCAL_DEVELOPMENT.md).
+2. Run `npm run local:health`. The check reads Compose health, synthetic-only API configuration, intake totals and database counts. It prints no file keys, claim data, URLs or identifiers.
+3. Exit 0 means checks passed. Exit 1 names an unavailable check. Exit 2 flags blocked batches, failed publications, unconfirmed outbound files, rejected responses, unrecovered bank mismatches, funding waits or dead letters. Counts for running jobs and pending responses have no approved aging threshold yet. A healthy result does not establish external connectivity or prove every response is timely.
+4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
+5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
+
+## Alert routing for review
+
+These are proposed responsibilities. No on-call assignment, notification delivery or release authority has been configured.
+
+| Signal | Initial owner | Investigation and recovery |
+| --- | --- | --- |
+| Poll failed, archive mismatch or missing 999 for receipt | Engineering and exchange operator | Pause affected processing. Preserve original bytes and receipt evidence. Confirm source revision, archive checksum and prior acknowledgment history. Verify access and queue state before any replay. Live 999 aging requires the agreed partner deadline. |
+| Stale lease or dead letter | Engineering | Check age, attempts, audit actions and prior effects. Use the tested lease recovery policy only after expiry. Never reset attempts, assign a fresh identity to bypass deduplication or repeat an uncertain external effect. Escalate exhausted jobs for explicit disposition. |
+| Unconfirmed outbound or missing, rejected or mismatched response | Exchange operator and partner contact | Compare recorded controls and delivery status with authorized partner evidence. Do not resend on a timeout alone. A write-only bucket cannot confirm an existing object's contents. Resolve mismatches before clearing alerts. |
+| Aging claim or unresolved eligibility | Claims reviewer | Review dated roster evidence, source version, duplicates and holds. Escalate missing inputs to the roster or contract owner. Disposition requires an authorized reviewer. |
+| Funding shortfall or repeated payment request | Finance | Hold the whole run. Verify employer and payee scope, existing reservations and the authorized balance. Recheck after replenishment with a distinct approver. Do not partially release. |
+| Reconciliation break or return | Finance and engineering | Compare bank confirmation, unique payment trace, settled amount and 835 total. Preserve ledger history. A technical acknowledgment cannot establish bank settlement. Escalate discrepancies for approved correction. |
+
+Only local worker poll failures, service readiness and journal counts are observable here. Live alert thresholds, scheduler, notification routing, authenticated corrections and runbook drills remain pending. Record times, opaque incident references and resolution evidence in approved systems. Keep patient and claim data out of logs and chat.
+
+## Before partner testing
+
+Follow [S3 readiness](S3_READINESS.md), [open decisions](DECISIONS.md) and [the 14-case inventory](LOCAL_EVIDENCE.md). Richard and infrastructure must confirm exact test resources and permissions. Confirm guides, test IDs and sample approval before exchanging files. Human sign-offs remain required for security, retention, fee schedules, balancing, denials, funds release, WakeMed acceptance and go-live.
+
+### S3 demo recovery
+
+See [the host worker recovery procedure](S3_READINESS.md#recovery-and-safety-limits). An offline demo worker leaves prior results readable. Check the run heartbeat if an action is waiting for S3. The local health check covers the Compose services, not the host worker. Response verification failures are counted separately and trigger review.
+
+### Local claims recovery
+
+The health summary includes blocked rehearsal batches, publication failures, claims on hold and pending synthetic responses. A blocked batch or publication failure sets exit code 2. A healthy heartbeat only establishes that the polling loop can run.
+
+If a rehearsal input differs from the generated fixture, the worker stops that batch and records a failure. Preserve the input and archive. Check storage and permissions, then select **Retry run** after resolving the cause. A conflicting local output stays untouched. The same document ID retries until its expected bytes can be verified. An exhausted pricing lease creates a dead letter and a visible hold. Do not reset the attempt count. Other claims can still reach review.
+
+Use [Local claims](LOCAL_RUNS.md) to find the affected run. Health counts include earlier pages. Check **Awaiting funds** for unresolved reservations, **Initiated** for bank discrepancies and **Rejected** for negative responses. A pending approval remains unconsumed until a successful reservation. Pending approvals, pending acknowledgments and normal review holds are informational until aging criteria are supplied. Correct the simulated funding or confirmation through the UI. A rejected response has no reset action. Preserve its history for disposition.
+
+Choose **Open worklist · All runs** in Local claims to find stopped batches, publication failures, holds, approvals, payments and responses. Filter by issue and age since intake. These filters are investigative aids and do not define an SLA. One row can carry multiple flags. Opening a row selects the exact run and claim. The list refreshes every ten seconds while open.
+
+## Test thresholds and alert ownership
+
+Expand **Operational alerts** under Local claims to change the three limits for the current browser. The feed refreshes every 15 seconds. The CLI accepts the same limits through environment variables. Values are whole minutes from 1 through 999999. The synthetic defaults are 1440 minutes for reviews, 60 for delivery, reply and reconciliation, and 5 for overdue jobs and S3 demo inactivity. These are test settings only.
+
+```sh
+CLAIMS_REVIEW_MINUTES=30 CLAIMS_RESPONSE_MINUTES=15 CLAIMS_WORKER_MINUTES=2 npm run local:health
+```
+
+Review age is measured from receipt. Response age starts at publication. Reconciliation age starts at the later of acceptance and settlement. A stopped S3 worker alerts only when work is waiting. Deliberate idle runs remain readable. A stopped run, failed publication or reply, negative response, bank mismatch, dead letter or funding wait triggers review immediately. CLI exit 2 includes overdue items. No external notification is sent.
+
+## Isolated drills
+
+With the local Compose database running, build the current workspace before using these commands. The scripts connect to the local test stack on loopback port 54329, create UUID-named drill databases and temporary file trees, and remove just those resources in cleanup. They do not restore over the working database. On interruption inspect the generated drill databases before cleanup.
+
+- `npm run test:load -- 15` exercises 210 submissions. The argument selects 1–100 batches of 14. Each batch includes four competing commands for each of approval, reservation, initiation and settlement. Look for zero dead letters and one remittance per batch.
+- `npm run test:restore` stops its generated workload after settlement, dumps PostgreSQL to memory and restores into a second database. It compares the corresponding file hashes, replays the confirmation and confirms that exactly one 835 publishes. It does not create a retained backup of the shared environment.
+- `node scripts/reference-drill.mjs` tests isolated proposal import, conflict handling and repricing with a new version.
+
+Production retention, encryption, backup scheduling, alert routing, recovery time and recovery point targets require operational sign-off.

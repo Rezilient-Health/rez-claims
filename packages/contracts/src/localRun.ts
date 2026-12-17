@@ -1,0 +1,257 @@
+import { z } from 'zod';
+export const scenarios = [
+  'professional',
+  'facility',
+  'multi-line',
+  'multi-unit',
+  'modifier',
+  'unlisted',
+  'exact-duplicate',
+  'possible-duplicate',
+  'unknown-provider',
+  'ineligible',
+  'below-rate',
+  'zero-pay',
+  'bad-isa',
+  'reused-control',
+] as const;
+export const exchangeScenarios = [
+  'professional',
+  'facility',
+  'possible-duplicate',
+  'unlisted',
+] as const;
+export type Scenario = (typeof scenarios)[number];
+export const reviewTeams = ['REVIEWER', 'BENEFITS', 'PRICING'] as const;
+export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('review_update'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    operation: z.enum(['ASSIGN', 'NOTE', 'ESCALATE', 'RETURN']),
+    owner: z.enum(reviewTeams),
+    note: z
+      .string()
+      .trim()
+      .min(3)
+      .max(240)
+      .regex(/^[a-zA-Z .,!?'-]+$/),
+  }),
+  z.strictObject({
+    action: z.literal('retry_exchange'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    documentId: z.uuid(),
+    failedAt: z.iso.datetime(),
+  }),
+  z.strictObject({
+    action: z.literal('settle'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    bankReference: z.uuid(),
+    confirmedCents: z.int().min(0).max(2147483647),
+  }),
+  z.strictObject({
+    action: z.literal('acknowledge'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    documentId: z.uuid(),
+    response: z.enum(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED']),
+  }),
+  z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
+  z.strictObject({
+    action: z.literal('start'),
+    referenceVersion: z
+      .string()
+      .regex(/^SYN-LAB-[A-Z0-9_-]{1,30}$/)
+      .optional(),
+    empty: z.boolean().optional(),
+    id: z.uuid(),
+    trigger: z.enum(['INITIATION', 'SETTLEMENT']),
+  }),
+  z.strictObject({
+    action: z.enum(['resolve', 'approve', 'reserve', 'replenish', 'initiate', 'reconcile']),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+  }),
+]);
+export type LocalCommand = z.infer<typeof LocalCommand>;
+export const LocalReview = z.object({
+  roster: z.uuid(),
+  schedule: z.uuid(),
+  eligible: z.boolean(),
+  evidence: z
+    .array(
+      z.object({
+        date: z.string(),
+        covered: z.boolean(),
+        engaged: z.boolean(),
+        raleigh: z.boolean(),
+        employerActive: z.boolean(),
+        providerListed: z.boolean(),
+      }),
+    )
+    .optional(),
+  lines: z.array(
+    z.object({
+      code: z.string(),
+      units: z.string(),
+      serviceDate: z.string().optional(),
+      modifiers: z.array(z.string()).optional(),
+      entryId: z.string().nullable().optional(),
+      basis: z.string().nullable().optional(),
+      rate: z.int().nullable().optional(),
+      hold: z.string().nullable().optional(),
+      billed: z.int().nonnegative(),
+      paid: z.int().nonnegative().nullable(),
+      adjustment: z.int().nonnegative().nullable(),
+    }),
+  ),
+  total: z.int().nonnegative().nullable(),
+});
+export type LocalReview = z.infer<typeof LocalReview>;
+export const LocalRuns = z.array(
+  z.object({
+    id: z.uuid(),
+    createdAt: z.string(),
+    s3Demo: z.boolean(),
+    referenceVersion: z.string().nullable(),
+    expectedClaims: z.int().positive(),
+    exchangeTick: z.string().nullable(),
+    objects: z.array(z.object({ key: z.string(), verified: z.boolean(), sha256: z.string() })),
+    trigger: z.string(),
+    ready: z.boolean(),
+    funded: z.boolean(),
+    problem: z.string().nullable(),
+    claims: z.array(
+      z.object({
+        id: z.uuid(),
+        receipt: z.uuid(),
+        owner: z.enum(reviewTeams).nullable(),
+        escalated: z.boolean(),
+        updates: z.array(
+          z.object({
+            at: z.string(),
+            revision: z.int(),
+            action: z.string(),
+            owner: z.enum(reviewTeams),
+            note: z.string(),
+            actor_id: z.uuid(),
+          }),
+        ),
+        submission: z
+          .object({
+            type: z.enum(['837P', '837I']),
+            claimReference: z.string(),
+            billedCents: z.int(),
+            source: z.object({
+              interchange: z.string(),
+              group: z.string(),
+              transaction: z.string(),
+              sha256: z.string(),
+            }),
+            lines: z.array(
+              z.object({
+                lineNo: z.int(),
+                serviceDate: z.string(),
+                code: z.string().nullable(),
+                revenueCode: z.string().nullable(),
+                units: z.string(),
+                modifiers: z.array(z.string()),
+                billedCents: z.int(),
+              }),
+            ),
+          })
+          .nullable(),
+        scenario: z.enum(scenarios),
+        version: z.int(),
+        claim: z.string(),
+        payment: z.string(),
+        remit: z.string(),
+        reasons: z.array(z.string()),
+        review: LocalReview.nullable(),
+        documents: z.array(
+          z.object({
+            kind: z.string(),
+            sha256: z.string().nullable(),
+            summary: z
+              .object({
+                amount: z.int(),
+                trace: z.uuid(),
+                claim: z.string(),
+                lines: LocalReview.shape.lines,
+              })
+              .nullable(),
+            response: z.string().nullable(),
+            requested: z.string().nullable(),
+            responseFailed: z.boolean(),
+            failedAt: z.iso.datetime().nullable(),
+            sentAt: z.string().nullable(),
+            sent: z.boolean(),
+            failed: z.boolean(),
+            id: z.uuid(),
+          }),
+        ),
+        events: z.array(
+          z.object({
+            action: z.string(),
+            actor: z.string(),
+            bank_reference: z.uuid().nullable(),
+            actor_id: z.uuid().nullable(),
+            resolution: z.string().nullable(),
+            evidence_ref: z.uuid().nullable(),
+            amount: z.int().nullable(),
+            at: z.string(),
+          }),
+        ),
+      }),
+    ),
+  }),
+);
+export type LocalRuns = z.infer<typeof LocalRuns>;
+
+export const workKinds = [
+  'ESCALATED',
+  'UNASSIGNED',
+  'RESPONSE_FAILED',
+  'RUN_STOPPED',
+  'PUBLICATION_FAILED',
+  'PRICING_EXHAUSTED',
+  'RESPONSE_REJECTED',
+  'BANK_MISMATCH',
+  'AWAITING_FUNDS',
+  'RESPONSE_PENDING',
+  'RECONCILE',
+  'HELD',
+  'REVIEW',
+  'RESERVE',
+  'INITIATE',
+  'CONFIRM_SETTLEMENT',
+] as const;
+export const WorkFilter = z.strictObject({
+  kind: z.enum(['ALL', ...workKinds]).default('ALL'),
+  hours: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,4})$/)
+    .default('0'),
+  page: z
+    .string()
+    .regex(/^(0|[1-9][0-9]{0,5})$/)
+    .default('0'),
+});
+export type WorkFilter = z.infer<typeof WorkFilter>;
+export const WorkPage = z.object({
+  total: z.int().nonnegative(),
+  items: z
+    .array(
+      z.object({
+        batch: z.uuid(),
+        claim: z.uuid().nullable(),
+        scenario: z.enum(scenarios).nullable(),
+        since: z.iso.datetime(),
+        flags: z.array(z.enum(workKinds)).nonempty(),
+      }),
+    )
+    .max(10),
+});
+export type WorkPage = z.infer<typeof WorkPage>;

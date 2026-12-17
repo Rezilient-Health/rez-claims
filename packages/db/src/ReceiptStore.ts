@@ -1,0 +1,114 @@
+import { createHash } from 'node:crypto';
+import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
+import { fixture } from './fixture.js';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client.js';
+
+type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveRef: string };
+
+export function createReceiptStore(url: string) {
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  return {
+    async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<void> {
+      const digest = /^[a-f0-9]{64}$/;
+      if (
+        !digest.test(sourceHash) ||
+        !digest.test(sha256) ||
+        archiveRef !== sha256 + '.bin' ||
+        !Number.isSafeInteger(size) ||
+        size < 0
+      )
+        throw new Error('INVALID_RECEIPT');
+
+      await db.$transaction(
+        async (tx) => {
+          // A digest-scoped lock serializes original selection even before the first row exists.
+          // READ COMMITTED gives the lookup a fresh snapshot after waiting on another delivery.
+          await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${sha256}, 0))`;
+          const original = await tx.inbound_files.findFirst({
+            where: { sha256, duplicate_of: null },
+            select: { receipt_id: true, size: true },
+          });
+          if (original && original.size !== BigInt(size)) throw new Error('RECEIPT_SIZE_MISMATCH');
+          const [receipt] = await tx.inbound_files.createManyAndReturn({
+            data: [
+              {
+                source_hash: sourceHash,
+                sha256,
+                size: BigInt(size),
+                archive_ref: archiveRef,
+                duplicate_of: original?.receipt_id ?? null,
+              },
+            ],
+            select: { receipt_id: true },
+            skipDuplicates: true,
+          });
+          if (!receipt) return;
+          await tx.audit_events.create({
+            data: {
+              actor: 'system',
+              entity: 'inbound_file',
+              entity_id: receipt.receipt_id,
+              action: original ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
+            },
+          });
+        },
+        { isolationLevel: 'ReadCommitted' },
+      );
+    },
+
+    async detail(id: string) {
+      const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
+      if (!receipt) return null;
+      const original = receipt.duplicate_of ?? id;
+      const row = await db.local_claims.findUnique({
+        where: { receipt_id: original },
+        select: {
+          batch_id: true,
+          batch: { select: { s3_demo: true } },
+          scenario: true,
+          canonical: true,
+          claim_state: true,
+          reasons: true,
+        },
+      });
+      if (!row) return null;
+      const scenario = scenarios.find((s) => s === row.scenario);
+      if (!scenario) throw Error('UNKNOWN_FIXTURE');
+      // Only regenerate known synthetic inputs. Never fetch an archive path or an S3 key.
+      const json = fixture(row.batch_id, scenario).toString();
+      const text: string = row.batch.s3_demo ? JSON.parse(json).envelope : json;
+      if (
+        BigInt(Buffer.byteLength(text)) !== receipt.size ||
+        createHash('sha256').update(text).digest('hex') !== receipt.sha256
+      )
+        throw Error('RECEIPT_MISMATCH');
+      const claim = row.canonical ? parseCanonicalClaim(row.canonical) : null;
+      if (claim && (claim.source.receiptId !== original || claim.source.sha256 !== receipt.sha256))
+        throw Error('CLAIM_MISMATCH');
+      return ReceivedFile.parse({
+        scenario,
+        format: row.batch.s3_demo ? '837' : 'JSON',
+        text,
+        state: row.claim_state,
+        reasons: row.reasons,
+        claim,
+      });
+    },
+
+    async list() {
+      const rows = await db.inbound_files.findMany({
+        orderBy: [{ received_at: 'desc' }, { receipt_id: 'desc' }],
+        select: { receipt_id: true, received_at: true, size: true, duplicate_of: true },
+      });
+      return rows.map((row) => ({
+        id: row.receipt_id,
+        receivedAt: row.received_at.toISOString(),
+        size: Number(row.size),
+        duplicateOf: row.duplicate_of,
+      }));
+    },
+
+    close: () => db.$disconnect(),
+  };
+}

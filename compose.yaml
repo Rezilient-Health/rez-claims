@@ -1,6 +1,7 @@
 name: rez-claims-local
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16.11-bookworm
     environment:
       POSTGRES_USER: claims_local
@@ -15,6 +16,18 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  migrate:
+    profiles: [app]
+    build:
+      context: .
+      target: build
+    user: node
+    command: [npm, run, migrate, -w, "@rez-claims/db"]
+    environment:
+      DATABASE_URL: &local-db postgresql://claims_local:claims_local_only@postgres:5432/claims_local
+    depends_on:
+      postgres:
+        condition: service_healthy
   web:
     profiles: [app]
     restart: unless-stopped
@@ -36,6 +49,7 @@ services:
     profiles: [app]
     build: .
     environment:
+      DATABASE_URL: *local-db
       CLAIMS_ENV: local
       CLAIMS_DATA_MODE: synthetic
       CLAIMS_STORAGE: local
@@ -53,10 +67,20 @@ services:
       timeout: 3s
       retries: 12
   worker:
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     profiles: [app]
     build: .
     command: [node, apps/worker/dist/main.js]
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now()-require('node:fs').statSync('/app/.local/poll-ok').mtimeMs < 30000 ? 0 : 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
     environment:
+      DATABASE_URL: *local-db
       CLAIMS_ENV: local
       CLAIMS_DATA_MODE: synthetic
       CLAIMS_STORAGE: local

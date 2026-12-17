@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { randomUUID, createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { cp, readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createLocalClaims } from '@rez-claims/db';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
+import { sandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+
+const hash = (data) => createHash('sha256').update(data).digest('hex');
+function docker(command, name, flags, input) {
+  assert.match(name, /^claims_drill_[a-f0-9]{32}$/);
+  return execFileSync(
+    'docker',
+    ['compose', 'exec', '-T', 'postgres', command, '-U', 'claims_local', '-d', name, ...flags],
+    { input, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] },
+  );
+}
+async function files(root) {
+  const result = {};
+  for (const key of (await readdir(root, { recursive: true, withFileTypes: true })).filter((f) =>
+    f.isFile(),
+  )) {
+    const path = join(key.parentPath, key.name);
+    result[path.slice(root.length)] = hash(await readFile(path));
+  }
+  return result;
+}
+await sandbox(async (source) => {
+  const { id, command, before } = await stage(source, 1, async ({ store, rows, ids }) => {
+    const row = rows[0];
+    for (const action of ['approve', 'reserve', 'initiate'])
+      await store.command({ action, id: row.id, version: row.version++ });
+    const command = {
+      action: 'settle',
+      id: row.id,
+      version: row.version,
+      bankReference: randomUUID(),
+      confirmedCents: 12500,
+    };
+    await store.command(command);
+    const [before] = await store.list(undefined, ids[0]);
+    assert.equal(before.claims.find((c) => c.id === row.id).remit, 'READY');
+    return { id: ids[0], command, before };
+  });
+  // Source is quiescent. Capture the database and the corresponding filesystem together.
+  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const fingerprint = hash(dump);
+  const manifest = await files(source.root);
+  assert.equal(Object.keys(manifest).filter((k) => k.includes('/archive/')).length, 14);
+  await sandbox(
+    async (target) => {
+      assert.equal(hash(dump), fingerprint);
+      docker(
+        'pg_restore',
+        target.name,
+        ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+        dump,
+      );
+      await cp(source.root, target.root, { recursive: true });
+      assert.deepEqual(await files(target.root), manifest);
+      const restored = createLocalClaims(target.url);
+      const worker = await localRuns(target.url, target.root);
+      try {
+        const current = async () => (await restored.list(undefined, id))[0];
+        const normalize = (batch) => ({
+          ...batch,
+          claims: batch.claims.slice().sort((a, b) => a.id.localeCompare(b.id)),
+        });
+        assert.deepEqual(normalize(await current()), normalize(before));
+        await restored.command(command);
+        await assert.rejects(restored.command({ ...command, bankReference: randomUUID() }));
+        await worker.tick();
+        await worker.tick();
+        const claim = (await current()).claims.find((c) => c.id === command.id);
+        assert.equal(claim.remit, 'SENT');
+        assert.equal(claim.events.filter((e) => e.action === 'SETTLE').length, 1);
+        assert.equal(claim.documents.filter((d) => d.kind === '835').length, 1);
+        assert.equal(
+          Object.keys(await files(target.root)).length,
+          Object.keys(manifest).length + 1,
+        );
+        const {
+          rows: [counts],
+        } = await target.db.query(
+          'SELECT (SELECT count(*)::int FROM inbound_files) receipts,(SELECT count(*)::int FROM claim_jobs) jobs',
+        );
+        assert.deepEqual(counts, { receipts: 14, jobs: 11 });
+        console.log(
+          'Restore verified: 14 receipts, 11 jobs, matching archived bytes, one settlement and one resumed 835.',
+        );
+      } finally {
+        await worker.close();
+        await restored.close();
+      }
+    },
+    { migrate: false },
+  );
+});

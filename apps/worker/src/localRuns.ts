@@ -1,0 +1,150 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { referenceTemplate, parseCanonicalClaim, scenarios } from '@rez-claims/contracts';
+import {
+  createLocalClaims,
+  createReceiptStore,
+  fixture,
+  createScheduleStore,
+  createRosterStore,
+} from '@rez-claims/db';
+import { InboundReceiptPoller } from '@rez-claims/domain';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { inspectEnvelope } from '@rez-claims/x12';
+
+const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
+const worker = randomUUID();
+const { roster: bundle, entries } = referenceTemplate;
+const proposal = {
+  version: 'SYN-LOCAL-V1',
+  status: 'PROPOSED',
+  signedBy: null,
+  sourceDocRef: 'SYN-FIXTURE',
+  sourceSha256: digest(JSON.stringify(entries)),
+  effectiveFrom: '2026-01-01',
+  effectiveThrough: '2026-12-31',
+  entries,
+};
+
+export { fixture };
+export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
+  const { envelope, companion } = JSON.parse(bytes.toString());
+  let segments: string[][];
+  try {
+    segments = inspectEnvelope(Buffer.from(envelope), {
+      usage: 'T',
+      versions: ['FIXTURE'],
+    }).segments;
+  } catch {
+    return null;
+  }
+  return parseCanonicalClaim({
+    ...companion,
+    claimReference: segments[3]![1],
+    billedCents: Number(segments[3]![2]),
+    source: {
+      receiptId,
+      sha256: digest(raw),
+      interchange: segments[0]![13],
+      group: segments[1]![6],
+      transaction: segments[2]![2],
+      version: 'FIXTURE',
+      claimSegment: 4,
+    },
+  });
+}
+export async function priceBatch(
+  claims: ReturnType<typeof createLocalClaims>,
+  batch: string,
+  rosters: ReturnType<typeof createRosterStore>,
+  schedules: ReturnType<typeof createScheduleStore>,
+) {
+  const input = await claims.reference(batch);
+  const draft = input
+    ? {
+        ...proposal,
+        version: input.version,
+        entries: input.entries,
+        effectiveFrom: input.effectiveFrom,
+        effectiveThrough: input.effectiveThrough,
+        sourceSha256: digest(JSON.stringify(input.entries)),
+      }
+    : proposal;
+  const snapshot = await rosters.read(await rosters.load(input?.roster ?? bundle));
+  if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
+  await claims.process(batch, worker, snapshot, await schedules.importProposal(draft));
+}
+export async function localRuns(url: string, root: string) {
+  const directory = join(root, 'rehearsal');
+  const files = await LocalFolderExchangeAdapter.create(directory);
+  const claims = createLocalClaims(url),
+    receipts = createReceiptStore(url),
+    schedules = createScheduleStore(url),
+    rosters = createRosterStore(url);
+  // Scope consecutive observations to the active batch, including after a restart.
+  let current = '';
+  const poller = new InboundReceiptPoller(
+    {
+      listInbound: async () =>
+        (await files.listInbound()).filter((f) =>
+          scenarios.some((s) => f.key === current + '-' + s + '.json'),
+        ),
+      readInbound: (key) => files.readInbound(key),
+      archive: (key, bytes) => files.archive(key, bytes),
+    },
+    receipts,
+  );
+  async function prepare(batch: string) {
+    current = batch;
+    for (const scenario of scenarios) {
+      const key = batch + '-' + scenario + '.json';
+      const data = fixture(batch, scenario);
+      try {
+        await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+        if (digest(await files.readInbound(key)) !== digest(data))
+          throw new Error('LOCAL_ARCHIVE_FAILED');
+      }
+    }
+    const status = await poller.poll(Date.now());
+    if (status.failed || status.verificationFailures) throw new Error('LOCAL_ARCHIVE_FAILED');
+    for (const scenario of scenarios) {
+      const sha = digest(fixture(batch, scenario));
+      const copy = await files.readVerifiedArchive(sha);
+      if (!copy) return; // Wait for the normal stable-file check.
+      await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
+    }
+    await priceBatch(claims, batch, rosters, schedules);
+  }
+  return {
+    async tick() {
+      for (const b of await claims.pending()) {
+        try {
+          await prepare(b.id);
+        } catch (error) {
+          await claims.block(
+            b.id,
+            error instanceof Error && error.message === 'LOCAL_ARCHIVE_FAILED'
+              ? 'ARCHIVE_FAILED'
+              : 'WORKER_FAILED',
+          );
+        }
+      }
+      for (const d of await claims.unsent()) {
+        try {
+          const bytes = Buffer.from(JSON.stringify(d.payload));
+          const result = await files.publishOutbound(d.id + '.json', bytes);
+          if (result.sha256 !== digest(bytes) || result.size !== bytes.length)
+            throw new Error('INVALID_LOCAL_DELIVERY');
+          await claims.sent(d.id, result.sha256);
+        } catch {
+          await claims.publicationFailed(d.id);
+        }
+      }
+    },
+    close: () =>
+      Promise.all([claims.close(), receipts.close(), schedules.close(), rosters.close()]),
+  };
+}

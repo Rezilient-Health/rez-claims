@@ -26,3 +26,19 @@ export function parseLocalConfiguration(env: NodeJS.ProcessEnv): LocalConfigurat
   if (!result.success) throw new Error('INVALID_LOCAL_CONFIGURATION');
   return result.data;
 }
+
+// Never send a driver an option such as ?host=... that can override the checked endpoint.
+export function parseLocalDatabaseUrl(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const url = URL.parse(value);
+  if (
+    !url ||
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    !['postgres', '127.0.0.1', '[::1]', 'localhost'].includes(url.hostname) ||
+    url.pathname !== '/claims_local' ||
+    url.search || url.hash || url.port === '0'
+  ) {
+    throw new Error('INVALID_LOCAL_DATABASE_URL');
+  }
+  return url.href;
+}

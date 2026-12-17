@@ -1,0 +1,70 @@
+import { createHash } from 'node:crypto';
+import type { ClaimFileExchangePort } from './ClaimFileExchangePort.js';
+import type { ReceiptStorePort } from './ReceiptStorePort.js';
+
+interface Observation {
+  size: number;
+  modified: number;
+  revision: string | undefined;
+  recorded: boolean;
+}
+
+function digest(value: string | Uint8Array) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+/** One sequential poll at a time. Durable replay protection belongs to the receipt store. */
+export class InboundReceiptPoller {
+  private previous = new Map<string, Observation>();
+
+  constructor(
+    private readonly files: Pick<ClaimFileExchangePort, 'listInbound' | 'readInbound' | 'archive'>,
+    private readonly receipts: ReceiptStorePort,
+  ) {}
+
+  async poll(now: number) {
+    const previous = this.previous;
+    // A missing object or failed listing breaks a sequence of consecutive observations.
+    this.previous = new Map();
+    const result = { recorded: 0, failed: 0, verificationFailures: 0 };
+    for (const { key, size, modifiedAt, revision } of await this.files.listInbound()) {
+      const sourceHash = digest(key);
+      const prior = previous.get(sourceHash);
+      const modified = modifiedAt.getTime();
+      if (
+        prior?.recorded &&
+        prior.size === size &&
+        prior.modified === modified &&
+        prior.revision === revision
+      ) {
+        this.previous.set(sourceHash, prior);
+        continue;
+      }
+      const current: Observation = { size, modified, revision, recorded: false };
+      this.previous.set(sourceHash, current);
+      if (prior?.size !== size && now - modified <= 60_000) continue;
+
+      try {
+        const bytes = await this.files.readInbound(key);
+        if (bytes.byteLength !== size) {
+          this.previous.delete(sourceHash);
+          continue;
+        }
+        const sha256 = digest(bytes);
+        const archiveRef = sha256 + '.bin';
+        const stored = await this.files.archive(archiveRef, bytes);
+        if (stored.sha256 !== sha256 || stored.size !== size || stored.key !== archiveRef) {
+          result.verificationFailures++;
+          continue;
+        }
+        await this.receipts.record({ sourceHash, sha256, size, archiveRef });
+        current.recorded = true;
+        result.recorded++;
+      } catch {
+        // The next poll retries failed files without blocking unrelated receipts.
+        result.failed++;
+      }
+    }
+    return result;
+  }
+}

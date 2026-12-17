@@ -1,6 +1,10 @@
 # Decisions, blockers and source questions
 
-All entries are **open** as of December 16, 2026. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
+Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
+
+## Local integration decisions · December 16, 2026
+
+Richard agreed to archive and validate before queueing, with one pricing job only for each accepted claim (Q1). Claim lifecycle, payment and remittance are independent dimensions (Q3). Use an initiation trigger for synthetic remittance by default, keep the trigger configurable and leave the production selection open (Q2). Use explicitly synthetic schedules and keep AI off. Q4 still gates FLAT, fractional units and contract rules. The local rehearsal uses whole-unit synthetic examples only. No partner codes, live S3 credentials, real approvals or go-live authorization were provided.
 
 ## Source decisions
 
@@ -24,7 +28,7 @@ Human approvals also remain outstanding for fee schedule sign-off, balancing rul
 
 ### Q1 — Queue placement and acceptance boundary
 
-The handoff §3 places intake/277CA before the PostgreSQL queue; §8 puts enqueueing in S1/I8 while describing one job per accepted claim. Deck slide 3 places I8 in the gateway; slide 4 says only intake-accepted claims queue for pricing. Clarify whether an earlier parsing job exists or I8 is logically after S2. The README depicts the common requirement that pricing jobs contain only intake-accepted claims. That depiction does not resolve transaction boundaries. Blocks affected A2/B5 orchestration design.
+The handoff §3 places intake/277CA before the PostgreSQL queue; §8 puts enqueueing in S1/I8 while describing one job per accepted claim. Deck slide 3 places I8 in the gateway; slide 4 says only intake-accepted claims queue for pricing. Clarify whether an earlier parsing job exists or I8 is logically after S2. The README depicts the common requirement that pricing jobs contain only intake-accepted claims. That depiction does not resolve transaction boundaries. Local boundary resolved above. Confirm the production mapping with the guide.
 
 ### Q2 — Remittance release timing
 
@@ -32,7 +36,7 @@ Handoff §12 allows ON_APPROVAL, ON_INITIATION or ON_SETTLEMENT, but decision 1 
 
 ### Q3 — Claim and payment state ordering
 
-Handoff §6 places REMITTED before PAYMENT_APPROVED/PAYMENT_INITIATED/SETTLED, while §12 permits 835 delivery at initiation or settlement. A single linear state chain cannot describe all these orders without clarification. Define separate remittance/payment state dimensions or approve another explicit state contract before A2/D5/E1/F1/G1 implement transitions. Zero-pay/denied branches must remain representable without payment. No state-model correction is silently applied to the preserved source.
+Handoff §6 places REMITTED before PAYMENT_APPROVED/PAYMENT_INITIATED/SETTLED, while §12 permits 835 delivery at initiation or settlement. A single linear state chain cannot describe all these orders without clarification. Define separate remittance/payment state dimensions or approve another explicit state contract before A2/D5/E1/F1/G1 implement transitions. Zero-pay/denied branches must remain representable without payment. Independent dimensions were selected above. Production transition approvals are still required.
 
 ### Q4 — Pricing bases and exact units
 
@@ -40,7 +44,7 @@ Handoff §6 lists FLAT as a pricing basis, but §9 does not define its formula. 
 
 ## S3 access readiness
 
-General S3 access does not yet establish access to FinThrive claim prefixes. The configured test SSO session is expired; no claim objects were accessed. See [S3 readiness](S3_READINESS.md) for evidence and scoped verification steps. This does not block local A1 development.
+General S3 access does not yet establish access to FinThrive claim prefixes. Test SSO was refreshed and a new isolated demo prefix passed a generated file round trip. No pre-existing objects were read. See [S3 readiness](S3_READINESS.md) for evidence and scoped verification steps. This does not block local A1 development.
 
 ## Inputs not supplied with this repository setup
 

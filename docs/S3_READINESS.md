@@ -1,13 +1,65 @@
 # S3 readiness
 
-Status as of December 16, 2026: **claims-prefix access unverified**. Richard confirms general S3 access but is unsure about claims folders. A1 runs on local synthetic files and does not depend on this access.
+## Verified isolated test exchange · December 16, 2026
 
-## Evidence collected
+Richard requested new directories and generated data only. The test profile was refreshed and the new prefix had zero keys before setup. The test bucket has public access blocking and versioning enabled. No bucket policies, existing files, notifications or partner resources were changed.
 
-- AWS CLI is installed and `test-sso`, `prod-sso` and `default` profiles are configured.
-- `aws sts get-caller-identity --profile test-sso` failed because the SSO session is expired/invalid. This is an authentication limitation, **not evidence of an S3 permission denial**.
-- A bounded search of local `rezilient-infrastructure` Terraform found WakeMed eligibility/report exchange references and a warehouse `claims_sftp` prefix. None establishes the FinThrive/WakeMed 837/835 exchange contract; no bucket/prefix was selected from those references.
-- No claim objects were listed or downloaded. No S3 writes or permission changes were made.
+```text
+s3://rezilient-mirth-connect-files-test/rez-claims-demo/
+  exchange/inbound/     Generated test 837 drop
+  exchange/outbound/    Transport receipt or generated response summaries
+  processing/           Per-run working copy and receipt manifest
+  archive/raw/          Original bytes named by SHA-256
+```
+
+The first exercise completed with run ID `f59e8910-5b4e-43ff-9513-6c8556536394`. The standalone command wrote and verified five versioned objects using a newly generated test envelope. It listed only its unique input key, ran the stable-file poller and verified the raw archive and working copy before structural parsing. The outbound JSON receipt confirms archive verification only.
+
+The default Compose worker and API have no AWS credentials. This one-shot test uses one test identity to play both sides. It does not ingest arbitrary files or route claims to pricing. The 837 uses ISA15 T and FIXTURE version markers. It is unsuitable for partner exchange. No 999, 277CA, 835 or payment is issued by this command.
+
+### Repeat with new objects
+
+After the workspace build, an authorized operator signed into the test account can run the following command. It creates five new objects per invocation. Normal builds and CI run offline simulations only.
+
+```sh
+aws sso login --profile test-sso
+npm run s3:demo -- --create-synthetic
+```
+
+The command accepts no input path. It uses create-only encrypted writes, pinned versions, ETags and checksums. It stops on a collision, changed input, missing version or failed verification. Preserve partial runs for investigation. Running the command again starts a different exercise. No automatic deletion or overwrite occurs.
+
+## Integrated test worker
+
+Use the [local development setup](LOCAL_DEVELOPMENT.md) and run `npm run build` on the host. Rebuild the Compose stack with `docker compose --profile app up -d --build --wait`. The separate host worker uses the test SSO profile and connects to the loopback claims database. The UI cannot create an S3 batch or select a bucket. The standard local worker skips S3 batches.
+
+Choose one command for a fresh run. Both commands write generated fixtures to the test bucket. Use the first for the four-case settlement flow with a funding shortfall. The second exercises all 14 scenarios at initiation, including intentional input errors.
+
+```sh
+npm run s3:worker -- --create-synthetic SETTLEMENT empty
+npm run s3:worker -- --create-synthetic INITIATION funded --full
+```
+
+1. Keep the command running. It prints a new run UUID and processes just that run. The brief scenario set has professional, facility, possible duplicate and unlisted submissions. The full set adds ten more. The run remembers its scenario set across restarts.
+2. Open [Local claims](http://127.0.0.1:4311/runs). Select the S3 demo by its six-character ID. Expand **Exchange evidence** to inspect paths, SHA-256 digests and verification state. The four-case run initially verifies 24 objects. The full set verifies 82. Each successful 835 and response round trip adds five.
+3. Review and approve a clean claim, then reserve funds. For an empty account, add simulated funds and recheck. Initiate a simulated payment. In settlement mode, confirm settlement before looking for the 835. In initiation mode, try a matching 999 before settlement and confirm reconciliation stays unavailable until the bank amount matches.
+4. After **Pickup verified**, choose a simulated response. The gateway request waits for a new inbound reply, raw archive and verified working copy. A rejection is final for that fixture. A verified matching reply and a matching settlement enable reconciliation. Follow [the exception walkthrough](LOCAL_RUNS.md) for additional scenarios.
+5. Use Ctrl-C to stop polling. To resume, use the exact UUID printed on creation or in the exchange evidence panel. No credentials are needed to download a report of stored local evidence.
+
+```sh
+npm run s3:worker -- --resume RUN_UUID
+npm run s3:evidence -- RUN_UUID
+```
+
+Replace the placeholder with the UUID. The evidence command only reads the loopback API. Exit 0 means recorded checks passed, 1 means unavailable and 2 indicates an issue or pending verification. Each row shows claim, payment and remittance state. Expected holds, intake rejections and unworked review items are visible and can coexist with passing checks. Reports omit raw envelopes, member identifiers, storage versions and credentials. A passing report addresses the recorded transaction evidence only.
+
+### Recovery and safety limits
+
+- Every input belongs to a freshly generated UUID. The worker checks exact keys, refuses replacement, and reads only versions recorded on its own successful writes. Intake requires verified archive bytes. A stored version can be rechecked after restart. A lost write response without a journal entry or a key collision cannot be assumed delivered. Stop and investigate. Do not adopt another object or clear the journal to bypass this.
+- On blocked intake check SSO, bucket access and database status. Select **Retry run**, then resume the host worker if it exited. Failed pickup and response verification require **Retry pickup** or **Retry response verification** after investigation. These actions are audited. No automatic publication after a failed S3 attempt. Keep only one worker per UUID.
+- Files are generated structural envelopes with test usage, FIXTURE versions, integer-cent fixture amounts and seeded companion fields. The 999, 277CA, TA1, 835 and inbound replies are JSON simulations. A single test identity plays both sides. These exercises do not establish partner conformance, separate IAM roles, retention, immutable storage or permission for live data. Never put outside files in these directories.
+
+## Partner exchange remains unverified
+
+General test access does not establish access to the eventual FinThrive exchange. The shared test bucket does not prove separate permissions, production retention or Object Lock. A separate archive bucket is still required for the intended deployment.
 
 ## Next verification
 
@@ -31,3 +83,15 @@ A successful listing establishes only ListBucket access for that request. A zero
 5. Record approved paths and non-secret configuration in the appropriate environment configuration. Never commit credential values, real claim filenames, payloads or raw AWS error responses that might disclose sensitive identifiers.
 
 Decision 9 remains open: layout, file naming, retention, archive provisioning and Object Lock. Access alone does not resolve those requirements.
+
+## Offline adapter evidence
+
+The default Compose worker constructs only the local exchange adapter. The S3 adapter requires an injected client, separate archive bucket, explicit distinct prefixes and a byte limit. Offline tests use synthetic SDK responses only. They verify pagination, conditional reads, archive readback, collision handling and write-only outbound delivery. A lost upload response or an existing outbound key is unconfirmed. Escalate for partner evidence before retrying an uncertain S3 send. Do not grant outbound read access for verification.
+
+Before enabling real test traffic, confirm archive verification permissions, Object Lock and retention, encryption, folder layout, upload limits, checksum behavior and recovery rules with infrastructure and the partner. Only the two explicit host commands above use AWS.
+
+## Separate sender and receiver
+
+Run `npm run s3:worker -- --listen SETTLEMENT empty` to allocate a fresh four-case receiver. Add `--full` for the full matrix. Copy the printed UUID to a second terminal and run `npm run s3:worker -- --send RUN_UUID professional` to deliver a single case. Omit the scenario to finish sending the set. Use `--resume RUN_UUID` to restart the receiver.
+
+The receiver lists only that UUID's inbound prefix. Both processes share the local database as an ownership registry. The sender records each created version. Unknown keys are never downloaded. Repeating a send before completion reuses recorded versions. Duplicate fixtures wait for the original. Review opens once the full set is priced. The original combined command remains available. The sender simulates a partner and cannot upload arbitrary input.

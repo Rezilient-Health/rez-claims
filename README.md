@@ -1,26 +1,34 @@
 # rez-claims
 
-**Synthetic review preview · awaiting review** — [Open the queue](http://127.0.0.1:4311/) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.4 received file viewer · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
-**Status: A1 preview restored, awaiting review · 0/24 work packages accepted.**
+**Local claims and Demo are available. Human gates remain open for all 24 work packages.**
+
+[Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| A1.3 Compose preview | E2 synthetic review preview | Try a review and inspect Activity | E2.1 production integration after E1 |
+| E2.3 browser automation | E2.4 received file viewer · awaiting_review | Review linked receipts and obtain approved samples and amounts | H1.3 partner acceptance pending B2 and F3 inputs |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
+In **Local claims**, preview synthetic rates and rosters, start a run, assign or escalate reviews, inspect alerts and export the payment register. The [verification guide](docs/LOCAL_EVIDENCE.md) covers browser testing, recovery and a local load exercise with 1,008 claims.
+
+Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a funding hold, replenishment, payment, 835 review and reconciliation. The [Demo](docs/REVIEW_PREVIEW.md) uses a separate dataset.
+
+[S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
+
 ## Planned solution
 
-The claims-processing components below remain planned; A1 supplies only local app shells and transport foundations. This diagram recreates the launch solution from the supplied deck; it excludes Phase 2 RH App integration. Arrows show data/control flow, not a fixed ordering between payment and remittance release.
+Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 
 ```mermaid
 flowchart TB
     IN["837P / 837I inbound exchange"]
     OUT["Outbound exchange: 999 / TA1 / 277CA / 835"]
-    subgraph CLAIMS["rez-claims — launch scope; all components planned"]
+    subgraph CLAIMS["rez-claims — planned launch flow"]
         subgraph WORKER["Worker — TypeScript pipeline and schedulers"]
             GATE["S1 · EDI gateway<br/>Poll, receipt, archive and verify SHA-256"]
             PARSE["X12 parse, validate and canonical mapping"]
@@ -77,20 +85,20 @@ flowchart TB
 
 The exchange is the existing S3 SFTP boundary used by FinThrive. The raw archive is a separate immutable S3 location. The repository will contain three deployables (`worker`, `api`, `web`), not one deployable per logical service. Rejected intake claims do not enter pricing; invalid transaction sets are quarantined. With AI off, every claim requires human review. Held claims receive neither an 835 nor payment; zero-pay claims receive an 835 only if WakeMed agrees. Bank confirmation alone advances settlement.
 
-Release timing, queue placement details and claim/payment state ordering require clarification before affected implementation; see [source questions Q1–Q4](docs/DECISIONS.md). The diagram does not choose an unresolved payment policy.
+Only accepted claims enter the pricing queue. Claim, payment and remittance states advance independently. Production release timing is still open. See [decisions](docs/DECISIONS.md).
 
 ## Delivery status
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
-| A | Foundations | A1–A2 | 15 days | A1 awaiting review; A2 not started |
-| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Not started |
-| C | Reference data | C1–C2 | 15 days | Not started |
-| D | Pricing and decisions | D1–D5 | 36 days | Not started |
-| E | Manual review | E1–E2 | 10 days | Synthetic preview available |
-| F | 835 remittance | F1–F3 | 18 days | Not started |
-| G | Payment and reconciliation | G1–G3 | 21 days | Not started |
-| H | Production acceptance | H1–H2 | 20 days | Not started |
+| A | Foundations | A1–A2 | 15 days | A1 awaiting review, A2 receipts and queue tested locally |
+| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Structural envelope, intake and [isolated S3 round trip](docs/S3_READINESS.md) |
+| C | Reference data | C1–C2 | 15 days | Synthetic loaders awaiting review |
+| D | Pricing and decisions | D1–D5 | 36 days | Eligibility and review-all safeguards tested |
+| E | Manual review | E1–E2 | 10 days | Synthetic UI and role preflight tested separately |
+| F | 835 remittance | F1–F3 | 18 days | Local balance and delivery tests |
+| G | Payment and reconciliation | G1–G3 | 21 days | Local funding preflight and Demo Bank simulation |
+| H | Production acceptance | H1–H2 | 20 days | Local recovery tests and draft runbook |
 
 Source targets: manual test 835 around **December 23, 2026**; WakeMed testing starts **January 19, 2027**; go-live target **March 1, 2027**. The **160 person-day** estimate depends on staffing and required approvals. These are planning targets, not verified commitments.
 
@@ -110,17 +118,17 @@ scripts/              Future loaders and test-835 tooling
 docs/                 Specification, phases, handoff, decisions and sources
 ```
 
-A1 adds workspace tooling, API/worker shells, a React status screen, Docker/PostgreSQL, CI and a synthetic local-folder adapter. Claims parsing, pricing, review, database schema and payment workflows remain planned.
+File intake shows verified local deliveries and duplicate links from PostgreSQL. The review queue and Pipeline share separate synthetic storage. Pipeline follows a claim from 837 receipt through exception resolution, Demo Bank payout, 835 acknowledgment and reconciliation. Production parsing, pricing and payments remain planned.
 
 ### Open the local preview
 
 With Docker Desktop running, run this command from the repository root and open [WakeMed claims](http://127.0.0.1:4311/) on the same computer.
 
 ```sh
-docker compose --profile app up -d --build --wait web
+docker compose --profile app up -d --build --wait
 ```
 
-The preview and API run in the background. The page opens the synthetic review queue. For live editing, stop the preview with `docker compose --profile app stop web api` before starting the development servers.
+The home page opens **Review queue**. Find local receipts under **Demo → File intake**. Select **Demo → Pipeline → Received claims** and choose **Review 837** or **Process claim**. Use **Review 835** in Payments or Outbound after sending the remittance. [Follow the walkthrough](docs/REVIEW_PREVIEW.md) or open [Payments](http://127.0.0.1:4311/demo?view=payments) and [Outbound](http://127.0.0.1:4311/demo?view=outbound). The local worker uses synthetic files only. For live editing, stop the preview with `docker compose --profile app stop web api worker` before starting the development servers.
 
 ### Develop locally
 

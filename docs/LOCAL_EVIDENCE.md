@@ -1,0 +1,83 @@
+# Synthetic verification and remaining partner work
+
+December 16, 2026. Local development only. [Phase plan](PHASES.md) and [open decisions](DECISIONS.md) govern acceptance.
+
+## What runs
+
+The running API and web app serve the original review queue and Demo. The API checks fixture balances on approval and remittance. The local worker watches synthetic inbound files, verifies copies and records receipts. Ordinary inbound processing stops before parsing. [Local runs](LOCAL_RUNS.md) exercise the integrated synthetic path with separate generated files and no external effects.
+
+## Reproduce the checks
+
+Use the pinned Node and npm versions in [local development](LOCAL_DEVELOPMENT.md). Run `npm run check` and `npm run local:smoke`. The first builds all workspaces and tests contracts, domain policies, injected S3 behavior, envelopes, API and worker. The second verifies the archived copy before structural inspection, confirms an empty outbound folder and publishes a separate synthetic probe in a temporary directory.
+
+The following isolated test database is reserved exclusively for this suite. Do not run multiple suites against it concurrently. Start the Compose PostgreSQL service with `npm run db:up`. On first use create the disposable database with `docker compose exec -T postgres createdb -U claims_local claims_integration_test`. Run the following after the workspace build.
+
+```sh
+DATABASE_URL=postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test npm run test:integration -w @rez-claims/db
+```
+
+The test guard restricts migration to the isolated local database. The database suite exercises the following paths.
+
+- [Receipts](../packages/db/tests/receipt.postgres.test.ts) record each distinct delivery exactly once under contention.
+- [Jobs](../packages/db/tests/jobs.postgres.test.ts) skip locked rows. A child exits during completion. A rolled-back increment, stale worker rejection, retry delays, dead letter and audit rows are checked.
+- [Rates](../packages/db/tests/schedules.postgres.test.ts) retain source references, reject version collisions and exclude proposals. Only a disposable fixture simulates a signed row.
+- [Rosters](../packages/db/tests/roster.postgres.test.ts) validate and replay a dated three-file bundle as one snapshot. No names or birth dates are needed in this test profile.
+- [Delivery](../packages/db/tests/delivery.postgres.test.ts) interrupts publication before confirmation, retries from a fresh database connection and checks one local file, matching controls, missing responses and conflicting replies. The payload is plain synthetic text.
+
+## Partner scenario inventory
+
+These 14 cases are tracked against handoff §14. No row represents a completed partner test. Licensed guides, approved professional and institutional samples, the reference professional 835, an agreed facility example, configured partner identifiers and independent expected amounts remain outstanding. No source transaction files were present in fixtures.
+
+| Scenario | Local evidence | Remaining acceptance evidence |
+| --- | --- | --- |
+| Clean professional | Canonical contract, preflight and review gate | Partner loop mapping, approved price and accepted 835 |
+| Clean facility | Institutional contract with revenue code | Approved bill types, expected payment and facility 835 |
+| Multi-line | Totals and generated balance checks | Independent per-line reference amounts |
+| Multi-unit | Exact decimal text retained | Approved unit precision and rounding |
+| Modifier variant | Schedule modifier validation | Approved precedence and expected selection |
+| Unlisted code | Supplied hold survives review | Verified schedule lookup |
+| Exact duplicate | Rejected before job creation | Guide-backed 277CA |
+| Potential duplicate | Held until reviewer records separate encounter and evidence | Business validation of resolution |
+| Unknown NPI | Provider roster hold | Partner provider roster approval |
+| Ineligible member | Dated evidence and hold | Approved roster source and dates |
+| Billed below allowed | Held on a rate above billed charges | Signed lesser-of rule and reference example |
+| Zero-pay | Payment preflight excludes zero | WakeMed reporting decision and golden 835 |
+| Bad ISA | Width and separator failures | Guide-backed quarantine and TA1 |
+| Reused control | Byte replay distinguished from control reuse | Persistent correlation and agreed rejection response |
+
+## Additional regression evidence
+
+The isolated worker suite checks both 835 release settings. Each run exercises all 14 submissions. It also covers a corrupted input, conflicting output, an exhausted lease, concurrent approvals, revoked grants, a balanced pricing substitution, one-time reservation, bank discrepancies and duplicate references, and conflicting or rejected responses. The settlement case starts unfunded. The synthetic summaries cannot establish interchange compliance.
+
+Offline advice tests use a stub. The decision store awaits the write of purpose, prompt version, usage, latency, outcome and digests. Raw output is excluded pending the retention decision. The weekly sampler takes an externally selected closed cohort of opaque IDs, count and independently generated seed. No pilot population, cadence job or live model is configured.
+
+## S3 demo evidence · December 16, 2026
+
+| Synthetic run | Trigger | Initial submissions | Verified objects | Reconciled |
+| --- | --- | --- | --- | --- |
+| `3fd8fb63-895b-4d92-b70e-84000237adcf` | Settlement | 4 | 34 | $525 across professional and facility |
+| `67b27ec9-d67a-41ab-bda1-c6fdce9d1089` | Initiation | 14 | 97 | $550 across multi-line, multi-unit and modifier |
+
+The four-case run started empty, recovered from a funding wait, corrected a one-cent discrepancy and resolved a possible duplicate back to review. The full run yielded three intake rejections, six holds and five reviews. Each run has remaining fixtures for further testing. Both reports had zero evidence issues. Chromium inspected the 390-pixel layout and the full run download. The legacy Demo data remained unchanged. Host workers stopped after the checks. [Resume instructions](S3_READINESS.md#integrated-test-worker).
+
+CI also runs `node --test scripts/exchange.postgres.mjs` against the isolated integration database with the injected test client. It covers archive corruption, failed publication, lost pickup, retries, a forged confirmation attempt, reply corruption, conflicting responses and both negative reply types. No AWS credentials are needed for CI.
+
+## Independent gates
+
+- B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). The standalone [test exchange](S3_READINESS.md) verified generated objects in an isolated prefix only.
+- A2, D5 and E1 now use the agreed local queue boundary and independent state dimensions. The queue primitives are independently testable. Token verification and role lookup are injected interfaces. They are disconnected from the synthetic Demo.
+- D2 and D3 need Q4, approved schedules and denial rules. D4 accepts synthetic test adapters only. Runtime AI remains off. D5 always routes clean local examples to manual review.
+- G1–G3 require finance authorization, explicit release timing, posting and reversal rules, and bank-reference procedures. A successful preflight grants no authority to transfer funds.
+- H1–H2 require independent QA, approved security controls and human sign-off. No phase gate is marked accepted by these checks.
+
+## Browser and operational checks
+
+Run `npm ci`, `npm run build`, `docker compose --profile app up -d --build --wait`, `npx playwright install chromium` and `npm run test:browser`. Chromium uses loopback only. Each invocation adds a synthetic reference version and run. It checks Demo at desktop and phone widths, then exercises local assignment, notes, escalation, return, a funding alert, correction, reconciliation and CSV export. No AWS credentials are needed.
+
+On December 16 the browser check passed locally. The reference drill preserved the original $125 result after importing a $99 rate. The isolated load run (`npm run test:load -- 72`) handled 1,008 claims, 792 priced claims and 72 settlements with 864 stale commands rejected and no dead letters. This measures one local exercise. The restore drill recovered 14 receipts and verified settlement replay and remittance recovery in disposable databases.
+
+A separate AWS test used fresh generated keys for run `2c196edf-7c38-4328-94fa-2a9b532e7388`. The receiver discovered the first delivery, stopped and resumed after the remaining deliveries. Four claims and 24 objects verified with zero reported issues. The receiver was stopped afterward. See [S3 readiness](S3_READINESS.md) for the isolated exchange procedure.
+
+## Inspect a receipt
+
+Open Demo → File intake. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.

@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model inbound_files {
+  local_claim local_claims?
+  receipt_id  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_hash String   @db.Char(64)
+  sha256      String   @db.Char(64)
+  size        BigInt
+  archive_ref String
+  received_at DateTime @default(now()) @db.Timestamptz(3)
+  duplicate_of String? @db.Uuid
+  original    inbound_files? @relation("duplicates", fields: [duplicate_of], references: [receipt_id], onDelete: Restrict)
+  duplicates  inbound_files[] @relation("duplicates")
+
+  @@unique([source_hash, sha256])
+  @@index([received_at, receipt_id])
+}
+
+model audit_events {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor     String
+  action    String
+  entity    String
+  entity_id String   @db.Uuid
+  at        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([entity, entity_id, at])
+}
+
+model claim_jobs {
+  local_claim local_claims?
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotency_key String    @unique @db.Char(64)
+  status          String    @default("READY")
+  attempts        Int       @default(0)
+  max_attempts    Int
+  next_attempt_at DateTime  @default(now()) @db.Timestamptz(3)
+  locked_at       DateTime? @db.Timestamptz(3)
+  locked_by       String?   @db.Uuid
+  lease           String?   @db.Uuid
+  last_error      String?
+  dead_letter     dead_letters?
+
+  @@index([status, next_attempt_at, id])
+  @@index([status, locked_at])
+}
+
+model dead_letters {
+  job_id     String    @id @db.Uuid
+  job        claim_jobs @relation(fields: [job_id], references: [id], onDelete: Restrict)
+  created_at DateTime  @default(now()) @db.Timestamptz(3)
+  alerted_at DateTime? @db.Timestamptz(3)
+}
+
+model control_number_sequences {
+  scope      String @id
+  last_value BigInt
+}
+
+model fee_schedules {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version String @unique
+  status String
+  effective_from DateTime @db.Date
+  effective_through DateTime @db.Date
+  signed_by String?
+  source_doc_ref String
+  source_sha256 String @db.Char(64)
+  import_hash String @db.Char(64)
+  entries fee_schedule_entries[]
+}
+
+model fee_schedule_entries {
+  schedule_id String @db.Uuid
+  schedule fee_schedules @relation(fields: [schedule_id], references: [id], onDelete: Restrict)
+  entry_id String
+  setting String
+  code_system String
+  code_start String
+  code_end String
+  modifiers String[]
+  basis String
+  rate_cents Int?
+  percent_bps Int?
+  @@id([schedule_id,entry_id])
+}
+
+model roster_snapshots {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_hash String @unique @db.Char(64)
+  loaded_at DateTime @default(now()) @db.Timestamptz(3)
+  records Json @db.JsonB
+}
+
+model outbound_files {
+ id String @id @db.Uuid
+ kind String
+ object_key String @unique
+ sha256 String @db.Char(64)
+ size Int
+ interchange String @unique
+ group_control String
+ transaction_control String
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ delivered_at DateTime? @db.Timestamptz(3)
+ ack_state String @default("PENDING")
+ ack_kind String?
+ ack_at DateTime? @db.Timestamptz(3)
+ @@index([ack_state,delivered_at])
+}
+
+model local_roles {
+ batch_id String @db.Uuid
+ batch local_batches @relation(fields:[batch_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ actor_id String @db.Uuid
+ role String
+ revoked Boolean @default(false)
+ @@id([batch_id,actor_id,role])
+}
+model demo_objects {
+ object_key String @id
+ batch_id String @db.Uuid
+ batch local_batches @relation(fields:[batch_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ version_id String
+ etag String
+ sha256 String @db.Char(64)
+ size Int
+ verified_at DateTime? @db.Timestamptz(3)
+}
+model local_references {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ version String @unique
+ content Json
+ digest String @unique @db.Char(64)
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ batches local_batches[]
+}
+model local_batches {
+ reference_version String?
+ reference local_references? @relation(fields:[reference_version],references:[version],onDelete:NoAction,onUpdate:NoAction)
+ extended_demo Boolean @default(false)
+ s3_demo Boolean @default(false)
+ exchange_tick DateTime? @db.Timestamptz(3)
+ objects demo_objects[]
+ roles local_roles[]
+ opening_cents Int @default(500000)
+ replenished_at DateTime? @db.Timestamptz(3)
+ problem String?
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ trigger_at String
+ ready Boolean @default(false)
+ claims local_claims[]
+}
+model local_review_actions {
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id], references:[id],onDelete:Cascade,onUpdate:NoAction)
+ revision Int
+ actor_id String @db.Uuid
+ at DateTime @default(now()) @db.Timestamptz(3)
+ action String
+ owner String
+ note String
+ @@id([claim_id,revision])
+}
+model local_claims {
+ owner String?
+ escalated Boolean @default(false)
+ updates local_review_actions[]
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ batch_id String @db.Uuid
+ batch local_batches @relation(fields:[batch_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ scenario String
+ receipt_id String @unique @db.Uuid
+ receipt inbound_files @relation(fields:[receipt_id],references:[receipt_id],onDelete:NoAction,onUpdate:NoAction)
+ job_id String? @unique @db.Uuid
+ job claim_jobs? @relation(fields:[job_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ canonical Json?
+ review Json?
+ claim_state String
+ payment_state String @default("NONE")
+ remit_state String @default("NONE")
+ reasons String[]
+ version Int @default(0)
+ events local_events[]
+ documents local_documents[]
+ @@unique([batch_id,scenario])
+}
+model local_events {
+ actor_id String? @db.Uuid
+ evidence_ref String? @db.Uuid
+ resolution String?
+ consumed_at DateTime? @db.Timestamptz(3)
+ bank_reference String? @unique @db.Uuid
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ action String
+ actor String
+ at DateTime @default(now()) @db.Timestamptz(3)
+ revision Int
+ amount Int?
+ @@unique([claim_id,revision])
+ @@unique([claim_id,action])
+}
+model local_documents {
+ requested_response String?
+ response_failed_at DateTime? @db.Timestamptz(3)
+ response_kind String?
+ response_result String?
+ responded_at DateTime? @db.Timestamptz(3)
+ failed_at DateTime? @db.Timestamptz(3)
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ kind String
+ payload Json
+ sent_at DateTime? @db.Timestamptz(3)
+ sha256 String? @db.Char(64)
+ @@unique([claim_id,kind])
+}
+
+model ai_decision_log {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ purpose String
+ prompt_version String
+ input_hash String @db.Char(64)
+ tokens Int
+ latency_ms Int
+ outcome String
+ output_hash String? @db.Char(64)
+}

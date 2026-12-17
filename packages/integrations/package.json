@@ -15,6 +15,7 @@
     "test": "tsc -b tests && node --test tests/dist/*.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1192.0",
     "@rez-claims/domain": "0.1.0"
   }
 }

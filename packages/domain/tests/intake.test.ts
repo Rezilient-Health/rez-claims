@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCanonicalClaim } from '@rez-claims/contracts';
+import { intakeChecks, validNpiChecksum } from '@rez-claims/domain';
+
+const line = {
+  lineNo: 1,
+  sourceSegment: 8,
+  codeSystem: 'TEST',
+  code: 'SYN',
+  modifiers: [],
+  revenueCode: null,
+  serviceDate: '2026-01-01',
+  billedCents: 1,
+  units: '1',
+};
+const sample = parseCanonicalClaim({
+  source: {
+    receiptId: '00000000-0000-4000-8000-000000000000',
+    sha256: 'a'.repeat(64),
+    interchange: 'I',
+    group: 'G',
+    transaction: 'T',
+    version: 'TEST',
+    claimSegment: 6,
+  },
+  type: '837P',
+  claimReference: 'SYN-A',
+  memberId: 'SYN-M',
+  billingNpi: '0000000006',
+  payerId: 'SYN-P',
+  filingIndicator: 'CI',
+  billType: null,
+  billedCents: 2,
+  lines: [line, { ...line, lineNo: 2, sourceSegment: 10, code: 'SYN2' }],
+});
+
+test('canonical preflight checks all charges and configuration without returning source values', () => {
+  assert.equal(validNpiChecksum('1234567893'), true);
+  assert.equal(validNpiChecksum('1234567894'), false);
+  assert.throws(() => intakeChecks(sample, '', []), /PAYER_CONFIGURATION/);
+  assert.deepEqual(intakeChecks(sample, 'SYN-P', []), { errors: [], holds: [] });
+  assert.deepEqual(
+    intakeChecks(
+      { ...sample, billedCents: 3, billingNpi: '0000000000', filingIndicator: 'TEST' },
+      'SYN-X',
+      [],
+    ).errors,
+    ['PAYER_MISMATCH', 'INVALID_FILING_INDICATOR', 'INVALID_NPI_CHECKSUM', 'CHARGE_MISMATCH'],
+  );
+  assert.deepEqual(intakeChecks({}, 'SYN-P', []).errors, ['INVALID_CLAIM']);
+});
+test('exact duplicates take precedence over possible duplicates across reordered lines', () => {
+  const changed = { ...sample, claimReference: 'SYN-NEW', lines: [...sample.lines].reverse() };
+  assert.deepEqual(intakeChecks(sample, 'SYN-P', [changed, sample]), {
+    errors: ['EXACT_DUPLICATE'],
+    holds: [],
+  });
+  assert.deepEqual(intakeChecks(changed, 'SYN-P', [sample]), {
+    errors: [],
+    holds: ['POTENTIAL_DUPLICATE'],
+  });
+  assert.deepEqual(
+    intakeChecks({ ...changed, memberId: 'SYN-OTHER' }, 'SYN-P', [sample]).holds,
+    [],
+  );
+  assert.deepEqual(
+    intakeChecks(
+      { ...changed, lines: changed.lines.map((l) => ({ ...l, code: 'OTHER' })) },
+      'SYN-P',
+      [sample],
+    ).holds,
+    [],
+  );
+});
+
+import { reviewGate } from '@rez-claims/domain';
+import { parseRoster } from '@rez-claims/contracts';
+
+test('intake errors stop early, typed evidence holds survive and clean claims still require review', () => {
+  const snapshot = {
+    id: 'snapshot',
+    sourceHash: 'a'.repeat(64),
+    records: parseRoster({
+      members: 'member,employer,engaged,raleigh,start,end\nSYN-M,SYN-E,Y,Y,2026-01-01,2026-12-31',
+      employers: 'employer,start,end\nSYN-E,2026-01-01,2026-12-31',
+      providers: 'provider,npi,start,end\nSYN-P,0000000006,2026-01-01,2026-12-31',
+    }),
+  };
+  const base = {
+    claim: sample,
+    expectedPayer: 'SYN-P',
+    prior: [],
+    snapshot,
+    employerId: 'SYN-E',
+    pricingHolds: [],
+  };
+  const amounts = {
+    id: sample.claimReference,
+    billed: 2,
+    paid: 2,
+    lines: sample.lines.map(() => ({ billed: 1, paid: 1, adjustments: [] })),
+  };
+  const clean = reviewGate({ ...base, amounts });
+  assert.equal(clean.route, 'MANUAL_REVIEW');
+  assert.deepEqual(clean.holds, []);
+  assert.equal(clean.eligibility?.snapshotId, snapshot.id);
+  assert.deepEqual(reviewGate({ ...base, prior: [sample] }).errors, ['EXACT_DUPLICATE']);
+  const held = reviewGate({
+    ...base,
+    employerId: 'SYN-OTHER',
+    prior: [{ ...sample, claimReference: 'SYN-X' }],
+    pricingHolds: ['CODE_NOT_ON_SCHEDULE'],
+  });
+  assert.deepEqual(held.holds, [
+    'POTENTIAL_DUPLICATE',
+    'NOT_ELIGIBLE_ON_DOS',
+    'CODE_NOT_ON_SCHEDULE',
+    'PRICING_REQUIRED',
+  ]);
+  for (const invalid of [
+    { ...amounts, id: 'other' },
+    { ...amounts, paid: 1 },
+  ]) {
+    assert.deepEqual(reviewGate({ ...base, amounts: invalid }).holds, ['BALANCE_ERROR']);
+  }
+});

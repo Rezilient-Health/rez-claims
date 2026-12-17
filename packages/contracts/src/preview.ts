@@ -1,7 +1,56 @@
 import { z } from 'zod';
 
 export const ReviewStatus = z.enum(['Pending', 'In review', 'Escalated', 'Reviewed']);
-export const ReviewAction = z.enum(['Start review', 'Escalate', 'Mark reviewed', 'Reopen']);
+export const DemoStage = z.enum([
+  'receipt',
+  'gateway',
+  'intake',
+  'eligibility',
+  'pricing',
+  'review',
+  'approved',
+  'funding',
+  'approval',
+  'initiation',
+  'remittance',
+  'acknowledgment',
+  'settlement',
+  'reconciliation',
+  'complete',
+  'quarantine',
+  'rejected',
+  'shortfall',
+  'held',
+]);
+export type DemoStage = z.infer<typeof DemoStage>;
+export const ReviewAction = z.enum([
+  'Start review',
+  'Escalate',
+  'Mark reviewed',
+  'Reopen',
+  'Archive file',
+  'Accept interchange',
+  'Reject interchange',
+  'Accept claim',
+  'Reject exact duplicate',
+  'Resubmit correction',
+  'Check eligibility',
+  'Price claim',
+  'Resolve hold',
+  'Escalate review',
+  'Approve claim',
+  'Prepare payment run',
+  'Confirm funding',
+  'Report shortfall',
+  'Restore funding',
+  'Approve payment',
+  'Record initiation',
+  'Send remittance',
+  'Match 999',
+  'Confirm settlement',
+  'Reconcile payment',
+  'Restart demo',
+]);
 export type Action = z.infer<typeof ReviewAction>;
 export const ReviewCommand = z.strictObject({
   id: z.string().regex(/^WM-\d{5}$/),
@@ -21,6 +70,18 @@ export const PreviewClaim = z.object({
   reason: z.string(),
   evidence: z.string(),
   lines: z.array(z.object({ label: z.string(), billed: z.int().positive() })),
+  stage: DemoStage,
+  flowActions: z.array(ReviewAction),
+  run: z.int().positive(),
+  resolved: z.boolean(),
+  pricedLines: z.array(
+    z.object({
+      label: z.string(),
+      billed: z.int().positive(),
+      allowed: z.int().nonnegative(),
+      adjustment: z.int().nonnegative(),
+    }),
+  ),
   status: ReviewStatus,
   actions: z.array(ReviewAction),
   history: z.array(ReviewEvent),
