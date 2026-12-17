@@ -11,3 +11,4 @@ export { assertBalanced } from './balance.js';
 export { intakeChecks, validNpiChecksum } from './intake.js';
 export { syntheticAdvisor } from './advice.js';
 export { reviewGate } from './reviewGate.js';
+export { requireGrant, reviewPreflight } from './reviewPolicy.js';

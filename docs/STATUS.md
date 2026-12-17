@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D5.2 review-all safeguards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.1 scoped role preflight · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.3 advisory safeguards |
-| Current item | D5.2 review-all safeguards |
+| Previous item | D5.2 combined review policy |
+| Current item | E1.1 scoped role preflight |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/d5-review-gate` / `6051dca` |
-| Scope / paths | packages/domain and tests. No auto-finalization or external effects. |
-| Next concrete step | Resolve Q3 before transactional finalization |
-| Next item in phase | D5.3 sign-off pending. E1.1 scoped policy next. |
-| Next queued package | D5.3 sign-off pending. E1.1 scoped policy next. |
+| Branch / base | `feat/e1-review-policy` / `9ea721c` |
+| Scope / paths | packages/contracts and domain tests. No deployed bearer token issuer or active mutation routes. |
+| Next concrete step | Confirm identity provider and role-table configuration before exposing API |
+| Next item in phase | E1.2 requires Q3 and approvals. Independent G1.2 checks next. |
+| Next queued package | E1.2 requires Q3 and approvals. Independent G1.2 checks next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated D5.2 evidence below. |
+| Verification | See the dated E1.1 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -158,3 +158,7 @@ Codex added strict synthetic DTOs, candidate validation, timeout, retry, token c
 ### December 16, 2026 — D5.2 review-all safeguards — awaiting_review
 
 Codex combined canonical intake, eligibility, supplied pricing holds and balancing in the domain reviewGate on feat/d5-review-gate from 6051dca per §§6, 10 and 12. Ten domain tests passed including clean review, invalid amounts and multiple simultaneous holds. This pure local policy has no release or denial path. No database transitions pending Q3. Continue E1.1 backend policy.
+
+### December 16, 2026 — E1.1 scoped role preflight — awaiting_review
+
+Codex added review request, filter and role contracts and preflight in packages/contracts and domain on feat/e1-review-policy from 9ea721c per §11. Twelve domain tests passed. Requires an injected bearer verifier plus independently scoped actor, role and employer data. No admin bypass. Unapproved denial and override remain blocked. No mutation endpoint or token verifier configured and the synthetic Demo still uses a local reviewer. Continue G1.2 isolated safeguards.
