@@ -154,6 +154,46 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await assert.rejects(store.command({ action: 'approve', id: row.id, version: row.version }));
       assert.ok(!row.documents.some((d) => d.kind === '835'));
     }
+    const update = async (scenario, operation, owner) => {
+      const { id, version } = await getCase(scenario);
+      return store.command({
+        action: 'review_update',
+        id,
+        version,
+        owner,
+        operation,
+        note: 'Synthetic evidence checked',
+      });
+    };
+    await update('unlisted', 'ESCALATE', 'PRICING');
+    await update('unlisted', 'NOTE', 'PRICING');
+    assert.ok((await work('ESCALATED')).items.some((r) => r.scenario === 'unlisted'));
+    await update('unlisted', 'RETURN', 'REVIEWER');
+    const retained = await getCase('unlisted');
+    assert.equal(retained.claim, 'HELD');
+    assert.equal(retained.updates.length, 3);
+    assert.ok(retained.reasons.includes('CODE_NOT_ON_SCHEDULE'));
+    const row = await getCase('professional');
+    const assign = {
+      action: 'review_update',
+      id: row.id,
+      version: row.version,
+      owner: 'REVIEWER',
+      operation: 'ASSIGN',
+      note: 'Synthetic case',
+    };
+    const race = await Promise.allSettled([store.command(assign), store.command(assign)]);
+    assert.equal(race.filter((x) => x.status === 'fulfilled').length, 1);
+    await update('professional', 'ESCALATE', 'BENEFITS');
+    await assert.rejects(
+      store.command({
+        action: 'approve',
+        id: row.id,
+        version: (await getCase('professional')).version,
+      }),
+      /ESCALATED/,
+    );
+    await update('professional', 'RETURN', 'REVIEWER');
     const reference = randomUUID();
     const move = async (action, scenario = 'professional') => {
       const c = await getCase(scenario);

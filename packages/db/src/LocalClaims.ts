@@ -17,6 +17,7 @@ import {
 import {
   intakeChecks,
   priceLocal,
+  requireGrant,
   reviewPreflight,
   checkFunding,
   assertBalanced,
@@ -159,6 +160,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,
  array_remove(ARRAY[
+ CASE WHEN c.escalated THEN 'ESCALATED' END,
+ CASE WHEN c.owner IS NULL AND c.claim_state IN ('HELD','REVIEW') THEN 'UNASSIGNED' END,
  CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.response_failed_at IS NOT NULL) THEN 'RESPONSE_FAILED' END,
  CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.failed_at IS NOT NULL) THEN 'PUBLICATION_FAILED' END,
  CASE WHEN 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'PRICING_EXHAUSTED' END,
@@ -193,6 +196,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           objects: true,
           claims: {
             include: {
+              updates: { orderBy: { revision: 'asc' } },
               events: { orderBy: { revision: 'asc' } },
               documents: { orderBy: { kind: 'asc' } },
             },
@@ -220,6 +224,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             id: c.id,
             scenario: c.scenario,
             receipt: c.receipt_id,
+            owner: c.owner,
+            escalated: c.escalated,
+            updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
             submission: c.canonical,
             version: c.version,
             claim: c.claim_state,
@@ -517,6 +524,57 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           events: await tx.local_events.findMany({ where: { claim_id: id } }),
           documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
         };
+        if (command.action === 'review_update') {
+          if (
+            !c.batch.ready ||
+            command.version !== c.version ||
+            !['HELD', 'REVIEW'].includes(c.claim_state)
+          )
+            throw Error('STALE');
+          const actor = await requireGrant(
+            simulation(tx, preparer),
+            'Bearer synthetic',
+            batch_id,
+            'reviewer',
+          );
+          const { operation, owner, note } = command;
+          if (
+            (operation === 'ESCALATE' && (c.escalated || owner === 'REVIEWER')) ||
+            (operation === 'RETURN' && (!c.escalated || owner !== 'REVIEWER')) ||
+            (operation === 'NOTE' && owner !== c.owner) ||
+            (operation === 'ASSIGN' && (owner === c.owner || c.escalated))
+          )
+            throw Error('INVALID_REVIEW_UPDATE');
+          const revision = c.version + 1;
+          await tx.local_claims.update({
+            where: { id, version: c.version },
+            data: {
+              version: revision,
+              owner,
+              escalated: operation === 'NOTE' ? c.escalated : operation === 'ESCALATE',
+            },
+          });
+          await tx.local_review_actions.create({
+            data: {
+              claim_id: id,
+              revision,
+              actor_id: actor.actorId,
+              owner,
+              action: operation,
+              note,
+            },
+          });
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_claim',
+              entity_id: id,
+              actor: 'simulated reviewer',
+              action: 'REVIEW_' + operation,
+            },
+          });
+          return;
+        }
+        if (c.escalated) throw Error('ESCALATED');
         if (command.action === 'retry_exchange') {
           if (!c.batch.s3_demo || !c.batch.ready || command.version !== c.version)
             throw Error('STALE');
