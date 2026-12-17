@@ -118,7 +118,19 @@ model outbound_files {
  @@index([ack_state,delivered_at])
 }
 
+model local_roles {
+ batch_id String @db.Uuid
+ batch local_batches @relation(fields:[batch_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ actor_id String @db.Uuid
+ role String
+ revoked Boolean @default(false)
+ @@id([batch_id,actor_id,role])
+}
 model local_batches {
+ roles local_roles[]
+ opening_cents Int @default(500000)
+ replenished_at DateTime? @db.Timestamptz(3)
+ problem String?
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  created_at DateTime @default(now()) @db.Timestamptz(3)
  trigger_at String
@@ -146,6 +158,11 @@ model local_claims {
  @@unique([batch_id,scenario])
 }
 model local_events {
+ actor_id String? @db.Uuid
+ evidence_ref String? @db.Uuid
+ resolution String?
+ consumed_at DateTime? @db.Timestamptz(3)
+ bank_reference String? @unique @db.Uuid
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  claim_id String @db.Uuid
  claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
@@ -158,6 +175,10 @@ model local_events {
  @@unique([claim_id,action])
 }
 model local_documents {
+ response_kind String?
+ response_result String?
+ responded_at DateTime? @db.Timestamptz(3)
+ failed_at DateTime? @db.Timestamptz(3)
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  claim_id String @db.Uuid
  claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
@@ -166,4 +187,16 @@ model local_documents {
  sent_at DateTime? @db.Timestamptz(3)
  sha256 String? @db.Char(64)
  @@unique([claim_id,kind])
+}
+
+model ai_decision_log {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ purpose String
+ prompt_version String
+ input_hash String @db.Char(64)
+ tokens Int
+ latency_ms Int
+ outcome String
+ output_hash String? @db.Char(64)
 }

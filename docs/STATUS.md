@@ -1,25 +1,36 @@
 # Current work and conversation handoff
 
-**H1.1 integrated synthetic run · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.1 isolated S3 test · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed an isolated transport test. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. S3 access exists generally; claim-folder access is not established.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B5.3 accepted-only queue and replay verification |
-| Current item | H1.1 integrated synthetic run |
+| Previous item | H2.1 local operations worklist |
+| Current item | B3.1 isolated S3 test |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/local-claims-integration` / `b3e532f` |
-| Scope / paths | Local worker, database, review UI, API, synthetic pricing and bank, CI, docs |
-| Next concrete step | Review Local claims. Confirm test folders, licensed guides and partner examples. |
-| Next item in phase | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
-| Next queued package | H1.3 partner acceptance after H1.1 independent pricing and partner fixtures |
-| Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated H1.1 evidence below. |
+| Branch / base | `feat/synthetic-s3-exchange` / `3703d17` |
+| Scope / paths | Standalone test script, new isolated test prefixes only. No existing S3 files or live partner paths. |
+| Next concrete step | Review the demo exchange and confirm dedicated partner test resources |
+| Next item in phase | B3.2 verify separate archive permissions and retention with infrastructure |
+| Next queued package | B3.2 verify separate archive permissions and retention with infrastructure |
+| Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
+| Verification | See the dated B3.1 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## External inputs
+
+| Needed from | What unlocks the next step |
+| --- | --- |
+| Richard and infrastructure | Confirm test account, region, exact inbound, outbound and archive locations, retention and access. Follow [S3 readiness](S3_READINESS.md) for B3 and F2. |
+| WakeMed and FinThrive | Supply licensed guides and code lists, companion identifiers, approved synthetic 837P, 837I and 835 examples, facility expectations and rejection rules for B1–B5 and F1–F3. |
+| Contract, roster and QA owners | Verify source snapshots, approved schedule, independent expected amounts, fractional units, inpatient and lesser-of rules, adjustments, overrides, denial reasons and zero-pay treatment for C–F. |
+| Alex, Sam and finance | Confirm grouping, release timing, bank confirmation format, posting and return rules, and review balanced examples for F–G. |
+| Engineering, security and compliance | Review migrations and role provisioning, issuer, token and access policy, retention, BAA and model controls for A2, D4, E1 and H2. AI remains off. |
+| QA and launch owners | Name operators, define alert thresholds, approve pilot access and record independent QA and partner sign-off for H1–H2. |
 
 ## Resume procedure
 
@@ -182,3 +193,59 @@ Codex extended npm run local:smoke on feat/h2-local-operations to exercise the r
 ### December 16, 2026 — H1.1 integrated synthetic run — awaiting_review
 
 Richard agreed to Q1 accepted-only queueing, Q3 independent statuses, configurable synthetic 835 timing at initiation, fixture rates and AI off. Codex implemented the local integration on feat/local-claims-integration from b3e532f across A2, B5, D1/D5, E, F, G and H1. See LOCAL_RUNS.md. Migration 20261216000600 applied. npm run check passed 41 tests, the isolated database suite passed five, and both trigger-mode runs passed all 14 synthetic scenarios including replay and concurrent approvals. Compose and local:health passed. Chromium exercised the $125 professional case through reconciliation, verified persisted history, mobile width and unchanged Demo history. Live S3, licensed mappings, production identities, policy and financial approvals remain gated. Next H1.3 after fixture and pricing acceptance.
+
+### December 16, 2026 — D2.3 fixture holds — awaiting_review
+
+Codex added local synthetic range precedence, integer basis points, explicit inpatient and unsupported-setting holds, rate and coverage evidence per §9. All 16 domain tests passed on feat/d2-local-candidates. No fractional units, FLAT policy or signed rates. Next H1.2.
+
+### December 16, 2026 — H1.2 recovery verification — awaiting_review
+
+Codex added blocked-run retry, isolated per-document publication, durable failed delivery visibility and exhausted pricing holds per §§8 and 13. Migration 007 applied. Five DB tests passed on rerun and both timing suites passed input collision, replay, output conflict and stale final lease checks. No live routing or deletion. Next F2.2.
+
+### December 16, 2026 — F2.3 local response tests — awaiting_review
+
+Codex added local 835 document IDs and SHA-256 checks, immutable response decisions, explicit 999 and TA1 rejection and operational counts. Five database tests and both trigger suites passed, including conflict, mismatched targets and retry checks. No X12 acceptance or real release. Next G1.2.
+
+### December 16, 2026 — G1.3 shortfall tests — awaiting_review
+
+Codex added a zero balance preset, durable funding wait and one top-up under batch lock. Worker build, web typecheck, five database tests and both journeys passed. No bank integration.
+
+### December 16, 2026 — G3.3 local confirmation tests — awaiting_review
+
+Codex added unique synthetic bank references, immutable confirmations and correction flow. Five database tests and both 14-case journeys passed. Finance sign-off remains open.
+
+### December 16, 2026 — E1.3 review validation — awaiting_review
+
+Codex rechecks eligibility, priced lines and totals against pinned synthetic source data. A balanced one-cent substitution failed with unchanged revision. Five database tests and both journeys passed. Local actors remain simulated.
+
+### December 16, 2026 — D5.1 manual result outbox — awaiting_review
+
+Codex reused unique approval events for pending results consumed atomically with reservations. Both timing journeys and five database tests passed, including concurrent approvals and pending results through shortfall. No automatic approval.
+
+### December 16, 2026 — E2.1 local review queue — awaiting_review
+
+Codex added search, age, employer and status filters with sanitized 837 and 835 views, eligibility, line rates, synthetic role labels and AI-off state. Both PostgreSQL journeys, five adapter tests and web typing passed. No real identities or overrides.
+
+### December 16, 2026 — D4.3 offline sampling — awaiting_review
+
+Codex added opt-in stub audit persistence and reproducible sampling from an externally selected closed cohort. No model calls. Output digest only pending retention policy. Workspace build and 45 tests, six database tests and both timing journeys passed.
+
+### December 16, 2026 — H2.1 recovery access — awaiting_review
+
+Codex added opaque cursor navigation for earlier runs and tested tie-breaking across ten concurrent timestamps. Workspace check passed with 46 tests. Six adapter tests and both journeys passed. Initial Chromium workflow passed including funding, mismatch correction, refresh and unchanged Demo. One Demo close timed out at five seconds and passed on a longer retry at both widths.
+
+### December 16, 2026 — E1.3 local grant tests — awaiting_review
+
+Codex added scoped stored synthetic grants and recorded reviewer identity, distinct encounter disposition and evidence receipt. Revoking either role prevented its action and retrying start did not restore it. Workspace build and 46 tests, six isolated PostgreSQL tests and both local workflows passed. Synthetic identities only.
+
+### December 16, 2026 — H2.1 local operations — awaiting_review
+
+Codex verified npm run check (46 tests), six isolated PostgreSQL tests and both 14-case journeys. Docker rebuild, npm run local:smoke and local:health passed. Chromium exercised filtering, zero opening balance, correction, acknowledgment, reconciliation and reload. Demo data stayed unchanged. Navigation and document checks passed at 1280 and 390 pixels. No live exchange, AI or payment. See external inputs above before resuming.
+
+### December 16, 2026 — H2.1 worklist — awaiting_review
+
+Codex added cross-run issue filters and exact run selection. Workspace check, six isolated database tests and both timing journeys passed. Chromium verified mobile navigation through the second page of holds. No alert delivery or production SLA configured.
+
+### December 16, 2026 — B3.1 isolated S3 test — awaiting_review
+
+Codex created new rez-claims-demo directories under the private test bucket and verified a generated test envelope, processing copy, archive, receipt manifest and pickup. No existing files used. npm run check passed including offline collision, changed-source and archive-corruption checks. See docs/S3_READINESS.md. The local worker remains disconnected from AWS and partner X12 remains gated.

@@ -44,7 +44,7 @@ Handoff §6 lists FLAT as a pricing basis, but §9 does not define its formula. 
 
 ## S3 access readiness
 
-General S3 access does not yet establish access to FinThrive claim prefixes. The configured test SSO session is expired; no claim objects were accessed. See [S3 readiness](S3_READINESS.md) for evidence and scoped verification steps. This does not block local A1 development.
+General S3 access does not yet establish access to FinThrive claim prefixes. Test SSO was refreshed and a new isolated demo prefix passed a generated file round trip. No pre-existing objects were read. See [S3 readiness](S3_READINESS.md) for evidence and scoped verification steps. This does not block local A1 development.
 
 ## Inputs not supplied with this repository setup
 

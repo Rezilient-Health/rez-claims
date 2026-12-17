@@ -1,8 +1,12 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   LocalRuns,
+  WorkPage,
+  WorkFilter,
   LocalReview,
+  Roster,
   parseCanonicalClaim,
   scenarios,
   type LocalCommand,
@@ -26,9 +30,19 @@ async function event(
   action: string,
   actor = 'worker',
   amount?: number,
+  bank_reference?: string,
+  identity?: { actor_id: string; evidence_ref?: string; resolution?: string },
 ) {
   await tx.local_events.create({
-    data: { claim_id: id, revision, action, actor, amount: amount ?? null },
+    data: {
+      ...identity,
+      claim_id: id,
+      revision,
+      action,
+      actor,
+      bank_reference: bank_reference ?? null,
+      amount: amount ?? null,
+    },
   });
   await tx.audit_events.create({ data: { entity: 'local_claim', entity_id: id, actor, action } });
 }
@@ -44,13 +58,16 @@ async function lock(tx: Tx, batch: string) {
 const preparer = '00000000-0000-4000-8000-000000000001';
 const approver = '00000000-0000-4000-8000-000000000002';
 // Fixed synthetic actors. This adapter never verifies production credentials.
-function simulation(id: string, role: string, employerId: string) {
+function simulation(tx: Tx, id: string) {
   return {
-    async verifyBearer() {
-      return id;
+    async verifyBearer(token: string) {
+      return token === 'synthetic' ? id : null;
     },
-    async grant() {
-      return { actorId: id, employerId, role };
+    async grant(actorId: string, employerId: string, role: string) {
+      const grants = await tx.$queryRaw<
+        { role: string }[]
+      >`SELECT role FROM local_roles WHERE batch_id=${employerId}::uuid AND actor_id=${actorId}::uuid AND role=${role} AND NOT revoked FOR SHARE`;
+      return grants.length === 1 ? { actorId, employerId, role } : null;
     },
   };
 }
@@ -58,9 +75,43 @@ export function createLocalClaims(url: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
-    async list() {
+    async worklist(input: WorkFilter) {
+      const { kind, hours, page } = WorkFilter.parse(input);
+      // Return just enough to locate the issue. Never select submissions or document payloads.
+      const [result] = await db.$queryRaw<{ total: number; items: unknown }[]>`
+ WITH work AS (
+ SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
+ UNION ALL
+ SELECT c.batch_id,c.id,c.scenario,first_event.at,
+ array_remove(ARRAY[
+ CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.failed_at IS NOT NULL) THEN 'PUBLICATION_FAILED' END,
+ CASE WHEN 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'PRICING_EXHAUSTED' END,
+ CASE WHEN c.remit_state='REJECTED' THEN 'RESPONSE_REJECTED' END,
+ CASE WHEN c.payment_state='INITIATED' AND EXISTS (SELECT FROM local_events e WHERE e.claim_id=c.id AND e.action='BANK_MISMATCH') THEN 'BANK_MISMATCH' END,
+ CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
+ CASE WHEN c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
+ CASE WHEN c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
+ CASE WHEN c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ ],NULL)
+ FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
+ JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
+ ), filtered AS (
+ SELECT * FROM work WHERE cardinality(flags)>0 AND (${kind}='ALL' OR ${kind}=ANY(flags))
+ AND since <= CURRENT_TIMESTAMP - ${Number(hours)}::int * interval '1 hour'
+ ), slice AS (
+ SELECT * FROM filtered ORDER BY since,batch,claim LIMIT 10 OFFSET ${Number(page) * 10}
+ )
+ SELECT (SELECT count(*)::int FROM filtered) AS total,
+ COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'scenario',scenario,'flags',flags,
+ 'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim),'[]'::json) AS items FROM slice`;
+      return WorkPage.parse(result);
+    },
+    async list(before?: string, batchId?: string) {
       const batches = await db.local_batches.findMany({
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+        ...(batchId ? { where: { id: batchId } } : {}),
         take: 10,
         include: {
           claims: {
@@ -77,10 +128,13 @@ export function createLocalClaims(url: string) {
           createdAt: b.created_at.toISOString(),
           trigger: b.trigger_at,
           ready: b.ready,
+          funded: !!(b.opening_cents || b.replenished_at),
+          problem: b.problem,
           claims: b.claims.map((c) => ({
             id: c.id,
             scenario: c.scenario,
             receipt: c.receipt_id,
+            submission: c.canonical,
             version: c.version,
             claim: c.claim_state,
             payment: c.payment_state,
@@ -88,17 +142,53 @@ export function createLocalClaims(url: string) {
             reasons: c.reasons,
             review: c.review,
             events: c.events.map((e) => ({ ...e, at: e.at.toISOString() })),
-            documents: c.documents.map((d) => ({ ...d, sent: !!d.sent_at })),
+            documents: c.documents.map((d) => ({
+              ...d,
+              summary: d.kind === '835' ? d.payload : null,
+              sent: !!d.sent_at,
+              sentAt: d.sent_at?.toISOString() ?? null,
+              response: d.response_kind ? d.response_kind + '_' + d.response_result : null,
+              failed: !!d.failed_at,
+            })),
           })),
         })),
       );
     },
     pending: () =>
       db.local_batches.findMany({
-        where: { ready: false },
+        where: { ready: false, problem: null },
         orderBy: { created_at: 'asc' },
         take: 1,
       }),
+    async block(id: string, problem: 'ARCHIVE_FAILED' | 'WORKER_FAILED') {
+      await db.$transaction(async (tx) => {
+        const result = await tx.local_batches.updateMany({
+          where: { id, ready: false, problem: null },
+          data: { problem },
+        });
+        if (result.count)
+          await tx.audit_events.create({
+            data: { entity: 'local_batch', entity_id: id, actor: 'worker', action: problem },
+          });
+      });
+    },
+    async publicationFailed(id: string) {
+      await db.$transaction(async (tx) => {
+        const result = await tx.local_documents.updateMany({
+          where: { id, sent_at: null, failed_at: null },
+          data: { failed_at: new Date() },
+        });
+        if (result.count)
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_document',
+              entity_id: id,
+              actor: 'worker',
+              action: 'PUBLICATION_FAILED',
+            },
+          });
+      });
+    },
     async receive(
       batch: string,
       scenario: Scenario,
@@ -197,11 +287,27 @@ export function createLocalClaims(url: string) {
           await jobs.fail(lease);
         }
       }
+      // A failed last attempt can commit before a process crash. Repair from the durable queue state on every pass.
+      await db.$transaction(async (tx) => {
+        const dead = await tx.local_claims.findMany({
+          where: { batch_id: batch, claim_state: 'QUEUED', job: { status: 'DEAD' } },
+        });
+        for (const c of dead) {
+          const updated = await tx.local_claims.updateMany({
+            where: { id: c.id, claim_state: 'QUEUED' },
+            data: { claim_state: 'HELD', version: { increment: 1 }, reasons: ['JOB_EXHAUSTED'] },
+          });
+          if (updated.count) await event(tx, c.id, c.version + 1, 'PRICING_EXHAUSTED');
+        }
+      });
       const completed = await db.local_claims.count({
         where: { batch_id: batch, claim_state: { not: 'QUEUED' } },
       });
       if (completed === scenarios.length)
-        await db.local_batches.update({ where: { id: batch }, data: { ready: true } });
+        await db.local_batches.update({
+          where: { id: batch },
+          data: { ready: true, problem: null },
+        });
     },
     unsent: () =>
       db.local_documents.findMany({ where: { sent_at: null }, orderBy: { kind: 'desc' } }),
@@ -210,7 +316,7 @@ export function createLocalClaims(url: string) {
         const doc = await tx.local_documents.findUniqueOrThrow({ where: { id } });
         const changed = await tx.local_documents.updateMany({
           where: { id, sent_at: null },
-          data: { sent_at: new Date(), sha256 },
+          data: { sent_at: new Date(), sha256, failed_at: null },
         });
         if (!changed.count) return;
         await tx.audit_events.create({
@@ -231,13 +337,50 @@ export function createLocalClaims(url: string) {
       });
     },
     async command(command: LocalCommand) {
-      if (command.action === 'start') {
-        const row = await db.local_batches.upsert({
-          where: { id: command.id },
-          create: { id: command.id, trigger_at: command.trigger },
-          update: {},
+      if (command.action === 'retry') {
+        await db.$transaction(async (tx) => {
+          const result = await tx.local_batches.updateMany({
+            where: { id: command.id, ready: false, problem: { not: null } },
+            data: { problem: null },
+          });
+          if (!result.count) throw new Error('NOT_BLOCKED');
+          await tx.audit_events.create({
+            data: {
+              entity: 'local_batch',
+              entity_id: command.id,
+              actor: 'local operator',
+              action: 'RETRY_REQUESTED',
+            },
+          });
         });
-        if (row.trigger_at !== command.trigger) throw new Error('BATCH_CONFLICT');
+        return;
+      }
+      if (command.action === 'start') {
+        const row = await db.$transaction(async (tx) => {
+          const [created] = await tx.local_batches.createManyAndReturn({
+            data: [
+              {
+                id: command.id,
+                opening_cents: command.empty ? 0 : 500000,
+                trigger_at: command.trigger,
+              },
+            ],
+            skipDuplicates: true,
+          });
+          if (!created) return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
+          await tx.local_roles.createMany({
+            data: [
+              { batch_id: created.id, actor_id: preparer, role: 'reviewer' },
+              { batch_id: created.id, actor_id: approver, role: 'payment_approver' },
+            ],
+          });
+          return created;
+        });
+        if (
+          row.trigger_at !== command.trigger ||
+          row.opening_cents !== (command.empty ? 0 : 500000)
+        )
+          throw new Error('BATCH_CONFLICT');
         return;
       }
       await db.$transaction(async (tx) => {
@@ -250,12 +393,63 @@ export function createLocalClaims(url: string) {
           events: await tx.local_events.findMany({ where: { claim_id: id } }),
           documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
         };
+        if (command.action === 'settle') {
+          const prior = await tx.local_events.findUnique({
+            where: { bank_reference: command.bankReference },
+          });
+          if (prior) {
+            if (prior.claim_id === id && prior.amount === command.confirmedCents) return;
+            throw new Error('REFERENCE_CONFLICT');
+          }
+        }
+        if (command.action === 'acknowledge') {
+          const d = c.documents.find(
+            (d) => d.id === command.documentId && d.kind === '835' && d.sent_at,
+          );
+          if (
+            !d ||
+            d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex')
+          )
+            throw new Error('UNMATCHED_RESPONSE');
+          if (d.response_kind) {
+            if (d.response_kind + '_' + d.response_result === command.response) return;
+            throw new Error('CONFLICTING_RESPONSE');
+          }
+        }
         if (!c.batch.ready || command.version !== c.version || !c.review) throw new Error('STALE');
         const review = LocalReview.parse(c.review);
         const amount = review.total;
         if (!amount || c.documents.some((d) => d.kind !== '835' && !d.sent_at))
           throw new Error('BLOCKED');
         const canonical = parseCanonicalClaim(c.canonical);
+        // Rebuild the decision from the pinned synthetic inputs, including on payout.
+        const source = await tx.roster_snapshots.findUniqueOrThrow({
+          where: { id: review.roster },
+        });
+        const schedule = await tx.fee_schedules.findFirstOrThrow({
+          where: { id: review.schedule, status: 'PROPOSED', version: 'SYN-LOCAL-V1' },
+          include: { entries: true },
+        });
+        const fresh = priceLocal(
+          canonical,
+          [],
+          { id: source.id, sourceHash: source.source_hash, records: Roster.parse(source.records) },
+          schedule,
+        );
+        const signature = (r: LocalReview) =>
+          JSON.stringify([
+            r.total,
+            r.eligible,
+            r.lines.map((l) => [l.code, l.units, l.billed, l.adjustment, l.paid]),
+          ]);
+        if (
+          canonical.source.receiptId !== c.receipt_id ||
+          fresh.holds.length ||
+          signature(review) !== signature(fresh.review) ||
+          (review.evidence &&
+            JSON.stringify(review) !== JSON.stringify(LocalReview.parse(fresh.review)))
+        )
+          throw new Error('REPRICE_REQUIRED');
         assertBalanced({
           amount,
           claims: [
@@ -275,6 +469,7 @@ export function createLocalClaims(url: string) {
         let actor = 'simulated reviewer',
           posting: number | undefined;
         const action = command.action;
+        let label = command.action === 'acknowledge' ? command.response : action.toUpperCase();
         if (
           (action === 'resolve' &&
             state === 'HELD' &&
@@ -291,7 +486,7 @@ export function createLocalClaims(url: string) {
                 }
               : { action: 'approve_as_priced' };
           await reviewPreflight(
-            simulation(preparer, 'reviewer', batch_id),
+            simulation(tx, preparer),
             'Bearer synthetic',
             {
               id,
@@ -304,9 +499,26 @@ export function createLocalClaims(url: string) {
             },
             { taskId: id, revision: c.version, ...request },
           );
+          if (action === 'approve') posting = amount;
           state = action === 'resolve' ? 'REVIEW' : 'APPROVED';
           reasons = [];
-        } else if (action === 'reserve' && state === 'APPROVED' && payment === 'NONE') {
+        } else if (
+          action === 'replenish' &&
+          payment === 'AWAITING_FUNDS' &&
+          !c.batch.opening_cents &&
+          !c.batch.replenished_at
+        ) {
+          await tx.local_batches.update({
+            where: { id: batch_id },
+            data: { replenished_at: new Date() },
+          });
+          actor = 'local bank';
+          posting = 500000;
+        } else if (
+          action === 'reserve' &&
+          state === 'APPROVED' &&
+          ['NONE', 'AWAITING_FUNDS'].includes(payment)
+        ) {
           const group = {
             employerId: batch_id,
             accountId: batch_id,
@@ -318,7 +530,7 @@ export function createLocalClaims(url: string) {
             _sum: { amount: true },
           });
           const funds = await checkFunding(
-            simulation(approver, 'payment_approver', batch_id),
+            simulation(tx, approver),
             'Bearer synthetic',
             {
               ...group,
@@ -329,24 +541,52 @@ export function createLocalClaims(url: string) {
             {
               employerId: batch_id,
               id: batch_id,
-              availableCents: 500000 - (spent._sum.amount ?? 0),
+              availableCents:
+                (c.batch.replenished_at ? 500000 : c.batch.opening_cents) -
+                (spent._sum.amount ?? 0),
             },
           );
-          if (funds.result !== 'FUNDS_AVAILABLE') throw new Error('SHORTFALL');
           actor = 'simulated approver';
-          payment = 'RESERVED';
-          posting = amount;
+          if (funds.result !== 'FUNDS_AVAILABLE') {
+            if (payment === 'AWAITING_FUNDS') throw new Error('SHORTFALL');
+            payment = 'AWAITING_FUNDS';
+            label = 'FUNDING_SHORTFALL';
+          } else {
+            // Legacy approvals have no stored amount. The fresh repricing gate above still applies.
+            const result = c.events.find((e) => e.action === 'APPROVE');
+            if (
+              !result ||
+              result.consumed_at ||
+              (result.amount !== null && result.amount !== amount)
+            )
+              throw new Error('INVALID_RESULT');
+            await tx.local_events.update({
+              where: { id: result.id, consumed_at: null },
+              data: { consumed_at: new Date() },
+            });
+            payment = 'RESERVED';
+            posting = amount;
+          }
         } else if (action === 'initiate' && payment === 'RESERVED') {
           actor = 'local bank';
           payment = 'INITIATED';
           posting = amount;
-        } else if (action === 'settle' && payment === 'INITIATED') {
+        } else if (command.action === 'settle' && payment === 'INITIATED') {
           actor = 'local bank';
-          payment = 'SETTLED';
-          posting = amount;
-        } else if (action === 'acknowledge' && remit === 'SENT') {
+          posting = command.confirmedCents;
+          if (posting !== amount) {
+            if (c.events.some((e) => e.action === 'BANK_MISMATCH'))
+              throw new Error('CORRECTION_REQUIRED');
+            label = 'BANK_MISMATCH';
+          } else payment = 'SETTLED';
+        } else if (command.action === 'acknowledge' && remit === 'SENT') {
+          const [kind, result] = command.response.split('_');
+          await tx.local_documents.update({
+            where: { id: command.documentId, response_kind: null },
+            data: { response_kind: kind!, response_result: result!, responded_at: new Date() },
+          });
           actor = 'synthetic gateway';
-          remit = 'ACKNOWLEDGED';
+          remit = command.response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED';
         } else if (action === 'reconcile' && payment === 'SETTLED' && remit === 'ACKNOWLEDGED') {
           const doc = c.documents.find((d) => d.kind === '835' && d.sent_at);
           const payload = doc?.payload as { amount: number; trace: string } | undefined;
@@ -361,16 +601,19 @@ export function createLocalClaims(url: string) {
         } else throw new Error('INVALID_TRANSITION');
         if (
           (action === 'initiate' && c.batch.trigger_at === 'INITIATION') ||
-          (action === 'settle' && c.batch.trigger_at === 'SETTLEMENT')
+          (label === 'SETTLE' && c.batch.trigger_at === 'SETTLEMENT')
         ) {
           remit = 'READY';
+          const documentId = randomUUID();
           await tx.local_documents.create({
             data: {
+              id: documentId,
               kind: '835',
               claim_id: id,
               payload: {
                 synthetic: true,
                 kind: '835',
+                documentId,
                 trace: id,
                 claim: canonical.claimReference,
                 amount,
@@ -389,7 +632,26 @@ export function createLocalClaims(url: string) {
             version: { increment: 1 },
           },
         });
-        await event(tx, id, c.version + 1, action.toUpperCase(), actor, posting);
+        await event(
+          tx,
+          id,
+          c.version + 1,
+          label,
+          actor,
+          posting,
+          command.action === 'settle' ? command.bankReference : undefined,
+          action === 'resolve'
+            ? {
+                actor_id: preparer,
+                evidence_ref: c.receipt_id,
+                resolution: 'DISTINCT_SYNTHETIC_ENCOUNTER',
+              }
+            : action === 'approve'
+              ? { actor_id: preparer }
+              : action === 'reserve'
+                ? { actor_id: approver }
+                : undefined,
+        );
       });
     },
     async close() {

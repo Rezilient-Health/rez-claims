@@ -157,8 +157,21 @@ export async function localRuns(url: string, root: string) {
     receipts = createReceiptStore(url),
     schedules = createScheduleStore(url),
     rosters = createRosterStore(url);
-  const poller = new InboundReceiptPoller(files, receipts);
+  // Scope consecutive observations to the active batch, including after a restart.
+  let current = '';
+  const poller = new InboundReceiptPoller(
+    {
+      listInbound: async () =>
+        (await files.listInbound()).filter((f) =>
+          scenarios.some((s) => f.key === current + '-' + s + '.json'),
+        ),
+      readInbound: (key) => files.readInbound(key),
+      archive: (key, bytes) => files.archive(key, bytes),
+    },
+    receipts,
+  );
   async function prepare(batch: string) {
+    current = batch;
     for (const scenario of scenarios) {
       const key = batch + '-' + scenario + '.json';
       const data = fixture(batch, scenario);
@@ -166,6 +179,8 @@ export async function localRuns(url: string, root: string) {
         await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+        if (digest(await files.readInbound(key)) !== digest(data))
+          throw new Error('LOCAL_ARCHIVE_FAILED');
       }
     }
     const status = await poller.poll(Date.now());
@@ -182,13 +197,28 @@ export async function localRuns(url: string, root: string) {
   }
   return {
     async tick() {
-      for (const b of await claims.pending()) await prepare(b.id);
+      for (const b of await claims.pending()) {
+        try {
+          await prepare(b.id);
+        } catch (error) {
+          await claims.block(
+            b.id,
+            error instanceof Error && error.message === 'LOCAL_ARCHIVE_FAILED'
+              ? 'ARCHIVE_FAILED'
+              : 'WORKER_FAILED',
+          );
+        }
+      }
       for (const d of await claims.unsent()) {
-        const bytes = Buffer.from(JSON.stringify(d.payload));
-        const result = await files.publishOutbound(d.id + '.json', bytes);
-        if (result.sha256 !== digest(bytes) || result.size !== bytes.length)
-          throw new Error('INVALID_LOCAL_DELIVERY');
-        await claims.sent(d.id, result.sha256);
+        try {
+          const bytes = Buffer.from(JSON.stringify(d.payload));
+          const result = await files.publishOutbound(d.id + '.json', bytes);
+          if (result.sha256 !== digest(bytes) || result.size !== bytes.length)
+            throw new Error('INVALID_LOCAL_DELIVERY');
+          await claims.sent(d.id, result.sha256);
+        } catch {
+          await claims.publicationFailed(d.id);
+        }
       }
     },
     close: () =>

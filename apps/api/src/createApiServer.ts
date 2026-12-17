@@ -4,6 +4,8 @@ import {
   IntakeResponse,
   LocalCommand,
   LocalRuns,
+  WorkFilter,
+  WorkPage,
   ReviewCommand,
 } from '@rez-claims/contracts';
 import type { createPreview } from './preview.js';
@@ -11,7 +13,11 @@ import type { createPreview } from './preview.js';
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: { list(): Promise<IntakeResponse['receipts']> },
-  local?: { list(): Promise<LocalRuns>; command(command: LocalCommand): Promise<void> },
+  local?: {
+    worklist(filter: WorkFilter): Promise<WorkPage>;
+    list(before?: string, batchId?: string): Promise<LocalRuns>;
+    command(command: LocalCommand): Promise<void>;
+  },
 ) {
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
@@ -33,6 +39,29 @@ export function createApiServer(
         } catch {
           return send(503, { error: 'intake_unavailable' });
         }
+      }
+      if (local && request.method === 'GET' && request.url?.split('?')[0] === '/api/local-work') {
+        const params = new URLSearchParams(request.url.slice('/api/local-work'.length));
+        const filter = WorkFilter.safeParse(Object.fromEntries(params));
+        if (!filter.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_filter' });
+        return send(200, WorkPage.parse(await local.worklist(filter.data)));
+      }
+      if (local && request.method === 'GET' && request.url?.startsWith('/api/local-runs?')) {
+        const cursor =
+          /^\/api\/local-runs\?(before|batch)=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
+            request.url,
+          );
+        if (!cursor) return send(400, { error: 'invalid_cursor' });
+        return send(
+          200,
+          LocalRuns.parse(
+            await local.list(
+              cursor[1] === 'before' ? cursor[2] : undefined,
+              cursor[1] === 'batch' ? cursor[2] : undefined,
+            ),
+          ),
+        );
       }
       if (local && request.url === '/api/local-runs') {
         if (request.method === 'GET') return send(200, LocalRuns.parse(await local.list()));

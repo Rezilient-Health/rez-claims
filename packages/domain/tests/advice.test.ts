@@ -55,3 +55,28 @@ test('timeouts abort and exhaust the shared budget before another request', asyn
   assert.ok((await run('synthetic_only', input)).hold);
   assert.equal(aborted, 2);
 });
+
+import { samplePilot } from '@rez-claims/domain';
+import { randomUUID } from 'node:crypto';
+test('closed cohort sample is reproducible independent of order and rejects invalid cohorts', () => {
+  const ids = Array.from({ length: 30 }, () => randomUUID());
+  const seed = Buffer.alloc(32, 1);
+  const chosen = samplePilot(ids, 5, seed);
+  assert.equal(new Set(chosen).size, 5);
+  assert.ok(chosen.every((id) => ids.includes(id as ReturnType<typeof randomUUID>)));
+  assert.deepEqual(chosen, samplePilot([...ids].reverse(), 5, seed));
+  assert.throws(() => samplePilot(['raw text'], 1, seed));
+  assert.throws(() => samplePilot([...ids, ...ids], 2, seed));
+  assert.throws(() => samplePilot(ids, 31, seed));
+  assert.throws(() => samplePilot(ids, 1, Buffer.alloc(0)));
+});
+test('audit must finish successfully before any advice is returned', async () => {
+  const run = syntheticAdvisor(
+    limits,
+    async () => ({ value, tokens: 1 }),
+    async () => {
+      throw new Error('AUDIT_FAILED');
+    },
+  );
+  await assert.rejects(run('synthetic_only', input), /AUDIT_FAILED/);
+});

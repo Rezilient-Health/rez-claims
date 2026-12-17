@@ -1,5 +1,5 @@
 import { AdviceInput, AdviceOutput } from '@rez-claims/contracts';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 type Limits = { timeoutMs: number; attempts: number; maxTokens: number; tokenBudget: number };
 type Adapter = (
@@ -7,7 +7,8 @@ type Adapter = (
   signal: AbortSignal,
   maxTokens: number,
 ) => Promise<{ value: unknown; tokens: number }>;
-type Audit = {
+export type Audit = {
+  outputHash: string | null;
   purpose: AdviceInput['purpose'];
   inputHash: string;
   promptVersion: string;
@@ -17,7 +18,7 @@ type Audit = {
 };
 
 // One shared budget per synthetic evaluation session. Timeout and invalid usage consume the reservation.
-export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: Audit) => void) {
+export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: Audit) => unknown) {
   const { timeoutMs, attempts, maxTokens, tokenBudget } = limits;
   if (
     ![timeoutMs, attempts, maxTokens, tokenBudget].every((n) => Number.isSafeInteger(n) && n > 0) ||
@@ -39,6 +40,7 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
       const started = Date.now();
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let outputHash: string | null = null;
       let tokens = maxTokens,
         outcome = 'UNAVAILABLE';
       try {
@@ -61,6 +63,7 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
         if (!check.success || check.data.purpose !== task.purpose)
           return { hold: 'AI_LOW_CONFIDENCE' } as const;
         const value = check.data;
+        outputHash = createHash('sha256').update(JSON.stringify(value)).digest('hex');
         if (value.purpose !== 'notes' && value.confidence !== 'high')
           return { hold: 'AI_LOW_CONFIDENCE' } as const;
         if (value.purpose === 'map' && (!value.entryId || !candidates.includes(value.entryId)))
@@ -75,7 +78,8 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
         // Transport failures retry within the reserved budget. Never propagate adapter errors.
       } finally {
         clearTimeout(timer);
-        audit({
+        await audit({
+          outputHash,
           purpose: task.purpose,
           inputHash,
           promptVersion: 'synthetic-v1',
@@ -87,4 +91,24 @@ export function syntheticAdvisor(limits: Limits, adapter: Adapter, audit: (row: 
     }
     return { hold: 'AI_LOW_CONFIDENCE' } as const;
   };
+}
+
+// Call with one closed week's eligible cohort and an independently drawn 32-byte seed.
+// Store the seed with the review plan to reproduce a sample without replacement.
+export function samplePilot(ids: readonly string[], count: number, seed: Buffer) {
+  if (
+    !Buffer.isBuffer(seed) ||
+    seed.length !== 32 ||
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    count > ids.length ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))
+  )
+    throw new Error('INVALID_SAMPLE');
+  return ids
+    .map((id) => ({ id, score: createHmac('sha256', seed).update(id).digest() }))
+    .sort((a, b) => Buffer.compare(a.score, b.score))
+    .slice(0, count)
+    .map((row) => row.id);
 }

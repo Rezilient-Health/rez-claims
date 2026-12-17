@@ -36,18 +36,24 @@ These 14 cases are tracked against handoff §14. No row represents a completed p
 | Multi-unit | Exact decimal text retained | Approved unit precision and rounding |
 | Modifier variant | Schedule modifier validation | Approved precedence and expected selection |
 | Unlisted code | Supplied hold survives review | Verified schedule lookup |
-| Exact duplicate | Local field comparison | Persisted intake and guide-backed 277CA |
-| Potential duplicate | Reordered services produce a hold | Reviewed resolution with audit |
+| Exact duplicate | Rejected before job creation | Guide-backed 277CA |
+| Potential duplicate | Held until reviewer records separate encounter and evidence | Business validation of resolution |
 | Unknown NPI | Provider roster hold | Partner provider roster approval |
 | Ineligible member | Dated evidence and hold | Approved roster source and dates |
-| Billed below allowed | Decision 2 remains open | Signed lesser-of rule and reference example |
+| Billed below allowed | Held on a rate above billed charges | Signed lesser-of rule and reference example |
 | Zero-pay | Payment preflight excludes zero | WakeMed reporting decision and golden 835 |
 | Bad ISA | Width and separator failures | Guide-backed quarantine and TA1 |
 | Reused control | Byte replay distinguished from control reuse | Persistent correlation and agreed rejection response |
 
+## Additional regression evidence
+
+The isolated worker suite checks both 835 release settings. Each run exercises all 14 submissions. It also covers a corrupted input, conflicting output, an exhausted lease, concurrent approvals, revoked grants, a balanced pricing substitution, one-time reservation, bank discrepancies and duplicate references, and conflicting or rejected responses. The settlement case starts unfunded. The synthetic summaries cannot establish interchange compliance.
+
+Offline advice tests use a stub. The decision store awaits the write of purpose, prompt version, usage, latency, outcome and digests. Raw output is excluded pending the retention decision. The weekly sampler takes an externally selected closed cohort of opaque IDs, count and independently generated seed. No pilot population, cadence job or live model is configured.
+
 ## Independent gates
 
-- B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). No live request was made in this work.
+- B1–B5 and F1–F3 need partner samples and guides. Live receive and send also need [S3 confirmation](S3_READINESS.md). The standalone [test exchange](S3_READINESS.md) verified generated objects in an isolated prefix only.
 - A2, D5 and E1 now use the agreed local queue boundary and independent state dimensions. The queue primitives are independently testable. Token verification and role lookup are injected interfaces. They are disconnected from the synthetic Demo.
 - D2 and D3 need Q4, approved schedules and denial rules. D4 accepts synthetic test adapters only. Runtime AI remains off. D5 always routes clean local examples to manual review.
 - G1–G3 require finance authorization, explicit release timing, posting and reversal rules, and bank-reference procedures. A successful preflight grants no authority to transfer funds.
