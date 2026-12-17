@@ -321,6 +321,26 @@ try {
   await p.getByText(/Confirmed a simulated/).waitFor();
   assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
   await button('Reset changes').click();
+  await tab('Benefits');
+  const standard = p.getByRole('region', { name: 'Standard example' });
+  const high = p.getByRole('region', { name: 'High deductible example' });
+  await standard.getByText('Member $960.00', { exact: true }).waitFor();
+  await high.getByText('Member $2,000.00', { exact: true }).waitFor();
+  const baseHigh = await high.innerText();
+  await p.getByLabel('High deductible HSA indicator').selectOption('Absent');
+  assert.equal(await high.innerText(), baseHigh);
+  await button('Replay SYN-1').click();
+  await standard.getByText(/Replays ignored · 1/).waitFor();
+  await button('Reverse SYN-1').click();
+  await standard.getByText('Member $760.00', { exact: true }).waitFor();
+  await p.getByLabel('Benefit service date').fill('2027-01-01');
+  await button('Add sample service').click();
+  await standard.getByText('Member $1,260.00', { exact: true }).waitFor();
+  await p.getByLabel('Opening balances').selectOption('Missing');
+  await standard.getByRole('alert').waitFor();
+  assert.equal(await standard.locator('progress').count(), 0);
+  await button('Reset examples').click();
+  await standard.getByText('Member $960.00', { exact: true }).waitFor();
   for (const width of [1280, 390]) {
     await p.setViewportSize({ width, height: 850 });
     for (const name of [
@@ -334,6 +354,8 @@ try {
       'Reference data',
       'Access',
       'Tests',
+      'Benefits',
+      'Employers',
       'Settings',
     ]) {
       await tab(name);

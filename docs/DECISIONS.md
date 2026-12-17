@@ -88,3 +88,7 @@ Source conflict resolved / remaining constraints:
 ## Rate precision experiment · December 17, 2026
 
 All numeric professional rate pairs in the staged proposals have sub-cent precision. C1.6 displays half-up comparisons at the unit and line level. The contract owner must determine precision, rounding order, units, service grouping, signed versions and effective dates before activation. Q4 remains open.
+
+## Benefit scenarios · December 17, 2026
+
+D2.5 provides isolated fictional PL-01 and PL-02 examples to explore the internal meeting scenarios. The launch exclusion for active benefit adjudication and accumulators remains in force. No contract, plan design, patient liability, HSA treatment or external balance authority is inferred. D2.4 remains open.

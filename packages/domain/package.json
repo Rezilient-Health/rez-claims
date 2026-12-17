@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./benefit-lab": {
+      "types": "./dist/benefitLab.d.ts",
+      "import": "./dist/benefitLab.js"
+    },
     "./schedule-preview": {
       "types": "./dist/schedulePreview.d.ts",
       "import": "./dist/schedulePreview.js"

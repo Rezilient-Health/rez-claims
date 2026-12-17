@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { LabEvent, LabPlan, LabOpening } from '@rez-claims/contracts';
+import { simulateBenefits } from '@rez-claims/domain/benefit-lab';
+
+const plan: LabPlan = { individual: 10000, family: 15000, memberBps: 2000, hsa: false };
+const opening: LabOpening[] = [
+  { year: 2026, Subscriber: 6000, Dependent: 2000 },
+  { year: 2027, Subscriber: 0, Dependent: 0 },
+];
+const first = {
+  kind: 'service',
+  id: 'SYN-A',
+  member: 'Subscriber',
+  date: '2026-03-10',
+  allowed: 10000,
+} as const;
+const second = { ...first, id: 'SYN-B', member: 'Dependent' } as const;
+const reverse = { kind: 'reverse', id: 'SYN-REV', target: 'SYN-A' } as const;
+test('PL-01 below, at and above the individual limit with exact cent rounding', () => {
+  for (const [allowed, deductible, coinsurance, planShare] of [
+    [3900, 3900, 0, 0],
+    [4000, 4000, 0, 0],
+    [10000, 4000, 1200, 4800],
+    [4003, 4000, 1, 2],
+  ] as const) {
+    const row = simulateBenefits(plan, opening, [{ ...first, allowed }]).rows![0]!;
+    assert.deepEqual(
+      [row.deductible, row.coinsurance, row.planShare],
+      [deductible, coinsurance, planShare],
+    );
+    assert.equal(row.responsibility + row.planShare, allowed);
+  }
+  assert.equal(
+    simulateBenefits({ ...plan, memberBps: 5000 }, opening, [{ ...first, allowed: 4001 }]).rows![0]!
+      .coinsurance,
+    1,
+  );
+});
+test('PL-01 alternate plan changes cost share, HSA flag alone does not', () => {
+  const base = simulateBenefits(plan, opening, [first]);
+  assert.deepEqual(simulateBenefits({ ...plan, hsa: true }, opening, [first]), base);
+  const alternate = simulateBenefits(
+    { ...plan, hsa: true, individual: 25000, family: 40000 },
+    opening,
+    [first],
+  );
+  assert.equal(alternate.rows![0]!.responsibility, 10000);
+  assert.equal(base.rows![0]!.responsibility, 5200);
+});
+test('PL-02 family cap, order for same-day claims, replay and reversal reallocation', () => {
+  const before = structuredClone(opening);
+  const initial = simulateBenefits(plan, opening, [first, second, first]);
+  assert.deepEqual(
+    initial.rows!.map((x) => x.deductible),
+    [4000, 3000],
+  );
+  assert.equal(initial.replays, 1);
+  assert.equal(initial.rows![1]!.familyRemaining, 0);
+  const changed = simulateBenefits(plan, opening, [first, second, reverse, reverse]);
+  assert.deepEqual(
+    changed.rows!.map((x) => [x.id, x.deductible, x.planShare]),
+    [['SYN-B', 7000, 2400]],
+  );
+  assert.equal(changed.replays, 1);
+  assert.deepEqual(changed.reversed, ['SYN-A']);
+  assert.deepEqual(opening, before);
+});
+test('PL-02 late submission uses service year and chronological order across rollover', () => {
+  const later = { ...first, id: 'SYN-NEXT', date: '2027-01-01' };
+  const result = simulateBenefits(plan, opening, [first, later, { ...second, date: '2026-02-01' }]);
+  assert.deepEqual(
+    result.rows!.map((r) => [r.id, r.deductible]),
+    [
+      ['SYN-B', 7000],
+      ['SYN-A', 0],
+      ['SYN-NEXT', 10000],
+    ],
+  );
+});
+test('invalid, conflicting or missing evidence never returns a partial split', () => {
+  for (const events of [
+    [reverse],
+    [first, reverse, { ...reverse, id: 'SYN-2' }],
+    [first, { ...first, allowed: 1 }],
+    [first, { ...second, date: '2026-02-29' }],
+    [first, { ...second, allowed: 1.1 }],
+  ] as LabEvent[][])
+    assert.equal(simulateBenefits(plan, opening, events).rows, undefined);
+  assert.ok(simulateBenefits(null, opening, [first]).hold);
+  assert.ok(simulateBenefits(plan, [], [first]).hold);
+  assert.ok(simulateBenefits(plan, [...opening, opening[0]!], [first]).hold);
+  assert.ok(
+    simulateBenefits(plan, [{ year: 2026, Subscriber: 10000, Dependent: 9999 }], [first]).hold,
+  );
+});

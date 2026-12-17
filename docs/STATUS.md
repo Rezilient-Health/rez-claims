@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.7 compare private schedule versions using independent synthetic expectations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.5 synthetic benefit scenarios · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.6 private proposed schedule simulation and exceptions |
-| Current item | C1.7 compare private schedule versions using independent synthetic expectations |
+| Previous item | C1.7 compare private schedule versions using independent synthetic expectations |
+| Current item | D2.5 synthetic benefit scenarios |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/private-version-comparison / 73a8bb7 |
-| Scope / paths | Browser, domain, synthetic tests, staging CLI and docs. Local comparison only. |
-| Next concrete step | Build the isolated benefit test harness without assuming production accumulator ownership |
-| Next item in phase | D2.4 synthetic benefit and accumulator scenarios pending approved examples |
-| Next queued package | D2.4 synthetic benefit and accumulator scenarios pending approved examples |
+| Branch / base | feat/benefit-sandbox / 0f6b729 |
+| Scope / paths | Browser-only synthetic experiment, contracts, domain, regression and operations guides. Approved examples and accumulator authority remain open under D2.4. |
+| Next concrete step | Implement scoped synthetic employer and carrier projections with reconciliation and export checks |
+| Next item in phase | H1.6 scoped employer and carrier reporting simulations |
+| Next queued package | H1.6 scoped employer and carrier reporting simulations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C1.7 evidence below. |
+| Verification | See dated D2.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -415,3 +415,7 @@ Codex added private proposal simulation (handoff §9, Q4). npm run check passed 
 ### December 17, 2026 — C1.7 compare private schedule versions using independent synthetic expectations — awaiting_review
 
 Codex added browser-only proposal comparison, staging labels and independent allowance checks. npm run check passed 78 tests. Operations browser, standalone Python staging regression and label traversal checks passed. Offline mobile same-file comparison showed zero differences and zero ambiguous keys. Only one private workbook pair is available. Changed-version behavior tested on fictional data. No real terms, new roles, approvals or financial writes.
+
+### December 17, 2026 — D2.5 synthetic benefit scenarios — awaiting_review
+
+Codex implemented fictional PL-01 and PL-02 comparisons in Operations → Benefits. npm run check passed 83 tests and operations-browser.mjs passed on desktop and mobile including the demo. No changes to financial processing, access or active coverage. In-memory deterministic ordering only. D2.4 retains external accumulator concurrency and approved business examples.

@@ -1,3 +1,4 @@
+import { BenefitLab } from './BenefitLab.js';
 import { Employers } from './Employers.js';
 import { RoutingPreview } from './RoutingPreview.js';
 import { WorkbookReview } from './WorkbookReview.js';
@@ -38,6 +39,7 @@ const tabs = [
   'Employers',
   'Access',
   'Tests',
+  'Benefits',
   'Settings',
 ];
 const stamp = (at: string) =>
@@ -973,6 +975,7 @@ export function Operations() {
       {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && (
         <RoutingPreview key={batch.id} batch={batch} />
       )}
+      {tab === 'Benefits' && <BenefitLab />}
       {tab === 'Settings' && (
         <Profile key={data.version} data={data} save={send} disabled={!can('configure')} />
       )}

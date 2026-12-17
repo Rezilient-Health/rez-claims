@@ -1,6 +1,6 @@
 # Phase plan
 
-**C1.7 compare private schedule versions using independent synthetic expectations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.5 synthetic benefit scenarios · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **D2.5** — Test synthetic plan differences, family balances, replay, reversals, rollover and late claims outside active pricing.
 - [x] **C1.7** — Compare proposed workbook versions and test expected synthetic results without activation.
 - [x] **C1.6** — Simulate proposed schedule matches privately and explain unmatched or unsupported methods without activating rates.
 - [x] **C2.10** — Compare saved employer routes with selected intake records using explicit simulation inputs.

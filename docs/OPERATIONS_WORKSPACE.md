@@ -99,3 +99,15 @@ Stage each trusted pair with a different label, for example `python3 scripts/sta
 Open the proposed version first, then expand **Compare with an earlier proposal** and select the other staged file. Matching uses professional code and modifier, ASP code, facility section and service name, or note sheet and row. A renamed service appears as a removal and addition. Moved notes and formatting differences may need manual review. Duplicate keys are marked ambiguous. Hash prefixes identify source workbooks as reported by the staging file. They do not certify the JSON or contract.
 
 Use **Test proposed row** for an individual example. Enter an independently calculated **Expected allowance** to compare unit and line rounding. An agreement cannot clear a contract exception or approve a rate. **Clear comparison** removes the earlier file. **Clear schedule** removes both and resets the simulator.
+
+### Fictional benefit comparison
+
+Open [Operations → Benefits](http://127.0.0.1:4311/operations?tab=Benefits). Both examples use the same two people, opening balances, service history and member coinsurance. Only the illustrative limits differ. The HSA indicator alone changes no amount. These examples are independent of active claims, pricing, coverage, bank and 835 records.
+
+Add a fictional service in 2026 or 2027. The comparison applies the smaller remaining individual or family deductible, then computes member coinsurance on the remainder in integer cents using half-up rounding. The plan takes the residual. There is no modeled out-of-pocket maximum, copay or benefit exclusion. The dates, embedded family rule and amounts are test assumptions only.
+
+- Enter an earlier service date to see later allocations change. Same-day events use entry order.
+- Replay an event to verify that balances do not move twice. Reverse a service to remove it and recompute the active history.
+- Choose missing opening balances to verify that the panel withholds all splits. Reset examples restores the two original services. Leaving the tab discards the experiment.
+
+The lab tests deterministic event ordering in memory. It cannot establish results for concurrent writes at an external accumulator. D2.4 requires approved plan examples, a designated authority and independent validation before any live integration or patient responsibility adjustment.
