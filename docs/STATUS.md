@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D5.4 claims automation map · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.4 synthetic investigation assistant · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.4 provisional claims identity |
-| Current item | D5.4 claims automation map |
+| Previous item | D5.4 claims automation map |
+| Current item | D4.4 synthetic investigation assistant |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | docs/claims-automation-map / 7f296a4 |
-| Scope / paths | Documentation only. Review current pricing, hold routing and production dependencies in docs/CLAIMS_AUTOMATION.md. |
-| Next concrete step | Review proposed automation gates and collect independent fee schedule examples |
+| Branch / base | feat/demo-investigation / 4a6dec8 |
+| Scope / paths | Demo and local reviewer guidance only. API, web, contracts, compose and tests. Fixed synthetic categories only. |
+| Next concrete step | Review the provider and eligibility demo examples and confirm guide wording |
 | Next item in phase | C2.5 organization onboarding and MPI policy (deferred) |
 | Next queued package | C2.5 organization onboarding and MPI policy (deferred) |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D5.4 evidence below. |
+| Verification | See dated D4.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -379,3 +379,7 @@ Codex updated synthetic intake, local PostgreSQL migration, contracts, Operation
 ### December 17, 2026 — D5.4 claims automation map — awaiting_review
 
 Codex mapped handoff §§9–12 to localPricing, reviewGate and LocalClaims in docs/CLAIMS_AUTOMATION.md. Verified document paths and git diff --check. Documentation only. No changes to pricing, role permissions, AI mode or live integrations. Contract, ownership and automation sign-off remain open.
+
+### December 17, 2026 — D4.4 synthetic investigation assistant — awaiting_review
+
+Codex integrated nine synthetic Claude CLI guides under D4, handoff §10. Fixed fictional topics only. Browser switch defaults on. No live model, permissions, pricing or workflow change. Web build, npm test (62), git diff --check and operations-browser.mjs passed including off-switch reload, review, payment and reconciliation. Verified WM-10479 and WM-10470 on mobile. CLI generation is offline from the app and repeated scenarios share guidance. Live inference and automatic finalization remain off.

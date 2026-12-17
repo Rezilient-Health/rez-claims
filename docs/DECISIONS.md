@@ -2,6 +2,10 @@
 
 Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
 
+## Synthetic investigation guidance · December 17, 2026
+
+Richard requested AI investigation for the preferred-state demo and CLI use. Display pre-generated, synthetic Claude CLI guides with a per-browser off switch. This leaves live AI, privacy approvals, automatic finalization and monetary authority unchanged.
+
 ## Local integration decisions · December 16, 2026
 
 Richard agreed to archive and validate before queueing, with one pricing job only for each accepted claim (Q1). Claim lifecycle, payment and remittance are independent dimensions (Q3). Use an initiation trigger for synthetic remittance by default, keep the trigger configurable and leave the production selection open (Q2). Use explicitly synthetic schedules and keep AI off. Q4 still gates FLAT, fractional units and contract rules. The local rehearsal uses whole-unit synthetic examples only. No partner codes, live S3 credentials, real approvals or go-live authorization were provided.

@@ -1,3 +1,4 @@
+import { Investigation } from './Investigation.js';
 import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
@@ -351,6 +352,9 @@ export function Demo() {
                   : claim.evidence}
               </p>
             </aside>
+            {!claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage) && (
+              <Investigation reasons={[claim.reason]} />
+            )}
             <dl>
               {Object.entries({
                 'Member ID': claim.member,

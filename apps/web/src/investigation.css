@@ -1,0 +1,47 @@
+.investigation {
+  margin: 14px 0;
+  padding: 14px 16px;
+  background: #f3f7ff;
+  border: 1px solid #c9dcff;
+  border-radius: 12px;
+  color: #082646;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.investigation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #184fc2;
+}
+.investigation-heading button[role='switch'] {
+  min-width: 52px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 18px;
+  background: #536882;
+  color: white;
+  border: 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.investigation-heading button[aria-checked='true'] {
+  background: #215ee4;
+}
+.investigation-note {
+  margin: 10px 0;
+}
+.investigation .investigation-note p {
+  margin: 6px 0;
+  color: #304c6e;
+  font-size: 14px;
+}
+.investigation-note strong {
+  color: #0d3672;
+  margin-right: 4px;
+}
+.investigation small {
+  color: #456282;
+}

@@ -40,8 +40,22 @@ try {
   const check = async () =>
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p.url());
   await p.goto(root + '/demo');
+  await button('Details for WM-10479').click();
+  await p.getByRole('dialog').locator('.investigation-note').waitFor();
+  await button('Close').click();
   await p.getByRole('link', { name: 'WM-10479', exact: true }).click();
   await p.getByRole('heading', { name: /^Escalated ·/ }).waitFor();
+  const assist = p.getByRole('switch', { name: 'Show AI investigation guidance' });
+  await p.locator('.investigation-note').first().waitFor();
+  assert.equal(await assist.getAttribute('aria-checked'), 'true');
+  await assist.click();
+  await p.reload();
+  await assist.waitFor();
+  assert.equal(await assist.getAttribute('aria-checked'), 'false');
+  assert.equal(await p.locator('.investigation-note').count(), 0);
+  await assist.click();
+  await p.locator('.investigation-note').first().waitFor();
+  assert.equal(intercepted, 0);
   await button('Reopen for review').click();
   await button('Archive file').waitFor();
   await p.goto(root + '/demo');

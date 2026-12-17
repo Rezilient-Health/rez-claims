@@ -1,6 +1,6 @@
 # rez-claims
 
-**D5.4 claims automation map · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D4.4 synthetic investigation assistant · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,9 +10,11 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.4 provisional claims identity | D5.4 claims automation map · awaiting_review | Review proposed automation gates and collect independent fee schedule examples | C2.5 organization onboarding and MPI policy (deferred) |
+| D5.4 claims automation map | D4.4 synthetic investigation assistant · awaiting_review | Review the provider and eligibility demo examples and confirm guide wording | C2.5 organization onboarding and MPI policy (deferred) |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
+
+[Demo investigation guidance](docs/CLAIMS_AUTOMATION.md#show-investigation-guidance) is on by default. Open **Details** on a Demo escalation to see the Claude CLI guide and its on/off switch. Live inference and automatic decisions remain off.
 
 The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. Expand **Claims identity** for the stable synthetic person ID. See [private schedule review](docs/OPERATIONS_WORKSPACE.md#proposed-schedule-review) for proposed workbook review. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
 

@@ -1,3 +1,4 @@
+import { Investigation } from './Investigation.js';
 import { Link } from 'react-router-dom';
 import type { Action, Claim, Command, DemoStage } from '@rez-claims/contracts';
 import { DemoBank } from './DemoBank.js';
@@ -330,6 +331,9 @@ export function ClaimFlow({
             <strong>{owner}</strong>
             <p>{summary}</p>
           </div>
+          {(escalatedReceipt || c.stage === 'held' || c.stage === 'review') && (
+            <Investigation reasons={[c.resolved ? 'Manual review' : c.reason]} />
+          )}
           <div className={'next-step ' + (held ? 'caution' : '')}>
             <strong>What happens next</strong>
             <p>{next}</p>

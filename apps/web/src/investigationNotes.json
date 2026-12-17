@@ -1,0 +1,47 @@
+{
+  "POTENTIAL_DUPLICATE": {
+    "question": "Are the two submissions distinct encounters or the same service billed twice?",
+    "check": "Compare member ID, service date, provider ID and procedure on both claims.",
+    "escalate": "Records confirm identical service details but documentation supports separate encounters."
+  },
+  "NOT_ELIGIBLE_ON_DOS": {
+    "question": "Was the member covered under an active plan on the date of service?",
+    "check": "Match the service date against the dated eligibility roster entry for this member.",
+    "escalate": "Roster shows a gap but supporting enrollment documents suggest active status."
+  },
+  "PROVIDER_NOT_ON_LIST": {
+    "question": "Does this provider have a valid roster entry covering the service date?",
+    "check": "Search the provider roster for a matching ID with an effective date range.",
+    "escalate": "No roster match found but credentialing documents suggest the provider was active."
+  },
+  "CODE_NOT_ON_SCHEDULE": {
+    "question": "Is there a schedule entry that applies to the submitted service code?",
+    "check": "Search the fee schedule for the exact code and any applicable effective dates.",
+    "escalate": "Code is absent from the schedule but clinical documentation supports a covered service."
+  },
+  "MANUAL_REVIEW": {
+    "question": "Do all service lines on this claim appear complete and consistent?",
+    "check": "Review each line for missing fields, inconsistent dates or mismatched provider details.",
+    "escalate": "A line cannot be validated without clinical or eligibility information not currently available."
+  },
+  "BILLED_LESS_THAN_ALLOWED": {
+    "question": "Which policy governs when the billed amount is lower than the allowance?",
+    "check": "Locate the applicable contract language addressing billed-below-allowance scenarios.",
+    "escalate": "Contract language is ambiguous and two interpretations produce materially different results."
+  },
+  "ZERO_PAY_REVIEW": {
+    "question": "What documented reason supports a zero-payment outcome for this claim?",
+    "check": "Confirm the stated reason code aligns with eligibility, coverage and service documentation.",
+    "escalate": "Stated reason cannot be corroborated by any available eligibility or coverage record."
+  },
+  "AMBIGUOUS_CODE_MATCH": {
+    "question": "Which of the matching pricing rules correctly applies to this service?",
+    "check": "Compare rule specificity, effective dates and any hierarchy guidance in available documentation.",
+    "escalate": "Multiple rules remain equally valid after review and no hierarchy guidance resolves the tie."
+  },
+  "BALANCE_ERROR": {
+    "question": "Where does the discrepancy between the submitted totals and line detail originate?",
+    "check": "Sum all individual service line amounts and compare to the submitted header total.",
+    "escalate": "Totals remain irreconcilable after arithmetic review and no correction source is identified."
+  }
+}

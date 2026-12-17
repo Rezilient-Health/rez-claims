@@ -1,3 +1,4 @@
+import { Investigation } from './Investigation.js';
 import { Escalation } from './Escalation.js';
 import { useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
@@ -675,6 +676,9 @@ export function LocalRunPage() {
                       </p>
                     </aside>
                   )}
+                  {(c.claim === 'HELD' || c.claim === 'REVIEW') && (
+                    <Investigation reasons={c.reasons.length ? c.reasons : ['MANUAL_REVIEW']} />
+                  )}
                   {c.payment === 'AWAITING_FUNDS' && (
                     <aside>
                       {batch.funded
@@ -1068,7 +1072,7 @@ export function LocalRunPage() {
                   <small>Receipt · {c.receipt}</small>
                   <small>
                     SYN-E · Received {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()}{' '}
-                    · AI off
+                    · Manual decision required
                   </small>
                 </details>
                 <div className="run-states">
