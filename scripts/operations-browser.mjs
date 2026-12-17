@@ -319,13 +319,26 @@ try {
   await proposed.selectOption(groupCode);
   await button('Add route').click();
   await button('Add coverage').waitFor();
-  await setup.getByRole('status').getByText('Add member coverage for each active plan.').waitFor();
+  await setup
+    .getByRole('status')
+    .getByText('Add member coverage for each active plan.', { exact: true })
+    .waitFor();
   await p
     .getByLabel('Claims person')
     .selectOption(original[0].claims.find((c) => c.id === claimId).personId);
   await button('Add coverage').click();
   await p.getByText('Coverage added', { exact: true }).waitFor();
   await setup.getByText('Sample setup checks passed').waitFor();
+  await setup.getByLabel('Required plan and site').selectOption('SYN-BASIC · SYN-X · SYN-NORTH');
+  const through = setup.getByLabel('Check through');
+  await through.fill('2027-01-03');
+  await setup.getByText('2027-01-01 through 2027-01-03', { exact: true }).waitFor();
+  await setup.getByText('Add a dated route for the required plan and site.').waitFor();
+  await checkPhonePanel(p, setup);
+  await through.fill('2025-12-31');
+  await setup.getByRole('alert').waitFor();
+  assert.equal(await setup.getByRole('status').count(), 0);
+  await through.fill('');
   await setup.getByLabel('Setup service date').fill('2027-01-01');
   await setup.getByText('Add a plan route covering this date.').waitFor();
   await checkPhonePanel(p, setup);
@@ -412,7 +425,7 @@ try {
   await checkPhonePanel(p, routePanel);
   await setup
     .getByRole('status')
-    .getByText('Review overlapping terms in Enrollment history.')
+    .getByText('Review overlapping terms in Enrollment history.', { exact: true })
     .waitFor();
   // The new coverage changes only the derived label for this person.
   const expectedOverlap = structuredClone(beforeRoute);

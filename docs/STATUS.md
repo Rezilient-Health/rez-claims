@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.14 check employer onboarding prerequisites for missing route and coverage dates · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.15 identify enrollment and route gaps across a selected onboarding period · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.13 flag discrepancies between an explicitly selected route and whole-claim coverage |
-| Current item | C2.14 check employer onboarding prerequisites for missing route and coverage dates |
+| Previous item | C2.14 check employer onboarding prerequisites for missing route and coverage dates |
+| Current item | C2.15 identify enrollment and route gaps across a selected onboarding period |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/employer-onboarding-checks / 207fa79 |
-| Scope / paths | GR-03. Admin and sandbox employer setup checks in domain and web, synthetic tests. C2.5 ownership, D2.4 and G1.13 remain open. |
-| Next concrete step | Identify setup gaps throughout a service period, including individual sites |
-| Next item in phase | C2.15 identify enrollment and route gaps across a selected onboarding period |
-| Next queued package | C2.15 identify enrollment and route gaps across a selected onboarding period |
+| Branch / base | feat/employer-period-checks / d11ca4f |
+| Scope / paths | GR-02 and GR-03. Add service period and optional site checks to the synthetic employer panel. C2.5, D2.4 and G1.13 remain open. |
+| Next concrete step | Check enrollment spanning consecutive routes for the same plan and site |
+| Next item in phase | C2.16 allow continuous member coverage across adjacent compatible plan routes |
+| Next queued package | C2.16 allow continuous member coverage across adjacent compatible plan routes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.14 evidence below. |
+| Verification | See dated C2.15 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -755,3 +755,7 @@ GR-02 and ID-02. Codex extended the read-only route comparison to check register
 ### December 17, 2026 — C2.14 check employer onboarding prerequisites for missing route and coverage dates — awaiting_review
 
 GR-03. Codex added dated employer setup checks for route references, roster, enrollment, overlap and reporting group. Proposed scope is temporary and never grants access. All 136 workspace tests and the isolated PostgreSQL 16 Operations and Demo browser tests passed, including mobile panel checks at 320, 390 and 430 pixels, scope reset and conflicts. Administration and sandbox roles only. Production reporting scope, funding and schedule approval remain external. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.15 identify enrollment and route gaps across a selected onboarding period — awaiting_review
+
+GR-02 and GR-03. Codex added inclusive service-period checks, dated change points and an optional required plan and site. Tests verified a one-day site gap alongside a valid route, a short cross-group overlap and absent coverage. All 138 workspace tests and the isolated PostgreSQL 16 Operations and Demo workflow passed including the setup panel at 320, 390 and 430 CSS pixels. No permission, production or active pricing changes. C2.5, D2.4 and G1.13 remain open.

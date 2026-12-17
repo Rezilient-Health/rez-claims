@@ -172,3 +172,9 @@ For a transfer on January 1, enter December 31 and January 1 as service dates. E
 In Operations → Employers, select a registered group. **Employer setup check** defaults to January 1, 2026 to match the sample forms. Enter the date to test and choose a proposed reporting group. The proposal resets on an employer change. It does not grant access or persist a reporting permission.
 
 The check lists active plan routes by system and location, their contract, schedule and funding references, and the number of active enrollments for that plan. Enrollment counts repeat across locations of the same plan. A missing route, plan without active enrollment, enrollment with no matching plan route, duplicate route, overlapping coverage or mismatched reporting group prevents a passing result. The check uses stored synthetic identifiers. A pass establishes neither financial authorization nor actual schedule, account or roster validity. Only administrator and sandbox sessions can inspect the setup.
+
+### Finding a gap inside a service period
+
+Enter **Check through** to include both endpoints. The setup check splits the period at each relevant route or enrollment change. It includes other groups' terms for people enrolled in the selected employer so that a brief overlap stays visible. Invalid dates hide the previous result.
+
+Select **Required plan and site** to require a particular registered combination for the full period. A route at a second location cannot satisfy that check. Leaving **Group checks only** selected does not assume every historical site is required indefinitely. For example, if a north site ends April 30 and resumes May 2 while an east site stays open, requiring the north site identifies May 1 as the uncovered day. This comparison does not activate a route.

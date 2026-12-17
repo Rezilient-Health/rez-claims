@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { employerReadiness } from '@rez-claims/domain/routing-preview';
+import { employerReadiness, employerPeriod } from '@rez-claims/domain/routing-preview';
 import type { EmployerChange } from '@rez-claims/contracts';
 const group = 'SYN-A';
 const registration = {
@@ -54,4 +54,42 @@ test('GR-03 check only dated group references, matching scope and active enrollm
     assert.deepEqual(employerReadiness(history, group, period.start, group, role), {
       error: 'Administrator access required',
     });
+});
+
+test('GR-02 one-day route gap remains visible alongside a valid second site', () => {
+  const other = { ...route, location: 'SYN-OTHER' };
+  const rows = [
+    registration,
+    member,
+    other,
+    { ...route, end: '2026-04-30' },
+    { ...route, start: '2026-05-02', schedule: 'SYN-NEXT' },
+  ];
+  const run = employerPeriod(rows, group, '2026-04-29', '2026-05-03', group, 'sandbox', route);
+  assert.equal(run.clear, false);
+  assert.deepEqual(
+    run.windows?.map((w) => [w.date, w.through, w.gaps]),
+    [
+      ['2026-04-29', '2026-04-30', []],
+      ['2026-05-01', '2026-05-01', ['site']],
+      ['2026-05-02', '2026-05-03', []],
+    ],
+  );
+  assert.equal(run.windows?.[2]?.records[1]?.schedule, 'SYN-NEXT');
+  assert.equal(employerPeriod(rows, group, period.start, period.end, group, 'admin').clear, true);
+  assert.ok(employerPeriod(rows, group, period.end, period.start, group, 'admin').error);
+  assert.ok(employerPeriod(rows, group, period.start, period.end, group, 'finance').error);
+});
+test('GR-03 enrollment gaps and cross-group conflicts are confined to affected dates', () => {
+  const rows = [
+    registration,
+    route,
+    { ...member, start: '2026-01-02' },
+    { ...member, start: '2026-01-03', end: '2026-01-03', group: 'SYN-OTHER' },
+  ];
+  const run = employerPeriod(rows, group, period.start, '2026-01-04', group, 'admin');
+  assert.deepEqual(
+    run.windows?.map((w) => w.gaps),
+    [['coverage'], [], ['overlap'], []],
+  );
 });
