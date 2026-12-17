@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.6 verify duplicate bank reference handling across payments and statement imports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.7 verify settlement, return and reconciliation history after recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export |
-| Current item | G3.6 verify duplicate bank reference handling across payments and statement imports |
+| Previous item | G3.6 verify duplicate bank reference handling across payments and statement imports |
+| Current item | G3.7 verify settlement, return and reconciliation history after recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/bank-reference-reuse / 061743d |
-| Scope / paths | Local payment commands, synthetic statements, reviewer guidance and isolated tests. Preserve original postings and Demo. |
-| Next concrete step | Restore reconciled and returned claims and verify posting history, retry behavior and totals |
-| Next item in phase | G3.7 verify settlement, return and reconciliation history after recovery |
-| Next queued package | G3.7 verify settlement, return and reconciliation history after recovery |
+| Branch / base | test/bank-history-restore / abc5042 |
+| Scope / paths | Synthetic database snapshot and recovery drill for bank events, register and CSV. No live recovery actions. |
+| Next concrete step | Verify restored bank evidence before displaying matches or exporting employer totals |
+| Next item in phase | G3.8 flag incomplete bank evidence in payment review and financial reporting |
+| Next queued package | G3.8 flag incomplete bank evidence in payment review and financial reporting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.6 evidence below. |
+| Verification | See dated G3.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -639,3 +639,7 @@ Codex separated register verification from payment history for RP-1752. npm run 
 ### December 17, 2026 — G3.6 verify duplicate bank reference handling across payments and statement imports — awaiting_review
 
 Codex serialized synthetic bank references across runs for RP-1752. Settlement and return references remain distinct in the API and share search and statement matching. npm run check passed 121 tests. scripts/bank-reference-drill.mjs verified concurrent returns and competing settlement and return commands across three runs. The initial exchange check caught a combined reference list, corrected with a separate returnReference field. Both loopback exchange protocols, isolated Operations browser including duplicate CSV and Demo, operations-drill, delivery-backlog, restore and 42-claim load passed. Temporary PostgreSQL passed ten integration cases and five extra queue runs. Live bank reference policy remains open. Jira draft pending.
+
+### December 17, 2026 — G3.7 verify settlement, return and reconciliation history after recovery — awaiting_review
+
+Codex extended scripts/recovery.mjs for RP-1752. npm run test:restore passed including a real isolated PostgreSQL dump and restore, $124.99 discrepancy corrected to $125, two reconciliations, one $400 return and unchanged $125 net after replay. Existing file, reservation and job recovery cases passed. No production recovery or partner acceptance. Jira draft pending.

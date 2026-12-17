@@ -1,3 +1,4 @@
+import { paymentRegister, registerCSV, bankReferences } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -414,6 +415,136 @@ await sandbox(async (source) => {
       } finally {
         await worker.close();
         await store.close();
+      }
+    },
+    { migrate: false },
+  );
+});
+
+// Preserve a corrected settlement, a reconciled payment and a post-reconciliation
+// return across an actual dump/restore. Replay only the original synthetic commands.
+await sandbox(async (source) => {
+  const { batch, postings, reversal, before } = await stage(
+    source,
+    1,
+    async ({ store, worker, ids: [batch] }) => {
+      const read = async () => (await store.list(undefined, batch))[0];
+      const initial = await read();
+      const postings = [];
+      for (const [name, cents] of [
+        ['professional', 12500],
+        ['facility', 40000],
+      ]) {
+        const claim = initial.claims.find((row) => row.scenario === name);
+        const command = async (action, extra = {}) => {
+          const input = { action, id: claim.id, version: claim.version++, ...extra };
+          await store.command(input, action === 'approve' ? 'reviewer' : 'finance');
+          if (action === 'settle') postings.push(input);
+        };
+        for (const action of ['approve', 'reserve', 'initiate']) await command(action);
+        if (name === 'professional')
+          await command('settle', { confirmedCents: 12499, bankReference: randomUUID() });
+        await command('settle', { confirmedCents: cents, bankReference: randomUUID() });
+      }
+      await worker.tick();
+      for (const row of (await read()).claims.filter((c) => c.payment === 'SETTLED')) {
+        const doc = row.documents.find((d) => d.kind === '835');
+        assert.ok(doc.sent);
+        await store.command(
+          {
+            id: row.id,
+            version: row.version,
+            action: 'acknowledge',
+            documentId: doc.id,
+            response: '999_ACCEPTED',
+          },
+          'admin',
+        );
+        await store.command(
+          { id: row.id, version: row.version + 1, action: 'reconcile' },
+          'finance',
+        );
+      }
+      const returned = (await read()).claims.find((c) => c.scenario === 'facility');
+      assert.equal(returned.payment, 'RECONCILED');
+      const reversal = {
+        action: 'return_payment',
+        id: returned.id,
+        version: returned.version,
+        reference: randomUUID(),
+      };
+      await store.operate(reversal);
+      return { batch, postings, reversal, before: await read() };
+    },
+  );
+  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const manifest = await files(source.root);
+  await sandbox(
+    async (target) => {
+      docker(
+        'pg_restore',
+        target.name,
+        ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+        dump,
+      );
+      await cp(source.root, target.root, { recursive: true });
+      const restored = createLocalClaims(target.url);
+      let worker;
+      try {
+        worker = await localRuns(target.url, target.root);
+        const check = async () => {
+          const [current] = await restored.list(undefined, batch);
+          const register = paymentRegister(current);
+          assert.equal(register.approved, 52500);
+          assert.equal(register.paid, 12500);
+          assert.equal(register.outstanding, 40000);
+          assert.equal(register.unmatched, 0);
+          assert.equal(
+            register.rows.find((r) => r.scenario === 'professional').verification,
+            'Verified',
+          );
+          assert.equal(
+            register.rows.find((r) => r.scenario === 'facility').verification,
+            'Returned',
+          );
+          assert.equal(registerCSV(register), registerCSV(paymentRegister(before)));
+          assert.equal((await restored.registeredReport(batch)).ledgerNet, 12500);
+          assert.deepEqual(
+            (await restored.overview()).rows.flatMap(bankReferences).sort(),
+            [...postings.map((p) => p.bankReference), reversal.reference].sort(),
+          );
+          const queue = await restored.worklist({ kind: 'BANK_RETURN' });
+          assert.equal(queue.total, 1);
+          assert.equal(queue.items[0].claim, reversal.id);
+          assert.equal((await restored.worklist({ kind: 'RECONCILE' })).total, 0);
+          for (const row of current.claims.filter((c) => c.claim === 'APPROVED')) {
+            const original = before.claims.find((c) => c.id === row.id);
+            assert.equal(row.version, original.version);
+            assert.deepEqual(row.events, original.events);
+            assert.deepEqual(row.documents, original.documents);
+            assert.equal(row.documents.filter((d) => d.kind === '835').length, 1);
+          }
+          assert.deepEqual(await files(target.root), manifest);
+        };
+        await check();
+        for (const cmd of postings) await restored.command(cmd, 'finance');
+        await restored.operate(reversal);
+        await assert.rejects(
+          restored.command({ ...postings[1], bankReference: reversal.reference }, 'finance'),
+          /REFERENCE_CONFLICT/,
+        );
+        await assert.rejects(
+          restored.operate({ ...reversal, reference: postings[0].bankReference }),
+          /REFERENCE_CONFLICT/,
+        );
+        await worker.tick();
+        await check();
+        console.log(
+          'Corrected payment, two reconciliations and one return survived restore and replay with unchanged CSV, files and $125 net paid.',
+        );
+      } finally {
+        await worker?.close();
+        await restored.close();
       }
     },
     { migrate: false },
