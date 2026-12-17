@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.11 include reference integrity exceptions in operational alerts and recovery guidance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.13 identify and filter verification exceptions in the local reviewer worklist |
-| Current item | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
+| Previous item | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
+| Current item | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claim-reference-warnings / 50b04b6 |
-| Scope / paths | Claim and queue visibility for verified snapshot mismatches in local runs. No workflow transitions, edits to historical evidence or live integrations. |
-| Next concrete step | Surface mismatches in operational alerts with recovery context |
-| Next item in phase | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
-| Next queued package | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
+| Branch / base | feat/reference-alerts / 2918919 |
+| Scope / paths | Local alert contract, database query, AlertPanel, synthetic database and browser checks, operations guide. No live writes. |
+| Next concrete step | Test restored references before financial retries and pending 835 publication |
+| Next item in phase | H2.12 verify reference integrity after synthetic backup restoration |
+| Next queued package | H2.12 verify reference integrity after synthetic backup restoration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.14 evidence below. |
+| Verification | See dated H2.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -579,3 +579,7 @@ Codex updated the local worklist query, contract, filters, guide and fault drill
 ### December 17, 2026 — E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions — awaiting_review
 
 Codex added live reference warnings to Review queue, claim history and payment controls for RP-1743. Original reasons remain intact. Stabilized synthetic claim order after a baseline comparison exposed database ordering drift. npm run check passed 120 tests. test:roster-integrity, test:schedule-integrity, test:draft-pricing and reference-drill passed. registered-report-browser verified warnings, review team access, disabled reservation, stale submissions and recovery on mobile. isolated-operations passed desktop, mobile and the separate Demo. Synthetic evidence only. Human gates remain open. Jira note pending approval.
+
+### December 17, 2026 — H2.11 include reference integrity exceptions in operational alerts and recovery guidance — awaiting_review
+
+Codex added reference alerts and recovery instructions to the local alert panel. RP-1755. npm run check passed 120 tests. test:roster-integrity, test:schedule-integrity, reference-drill, test:draft-pricing and operations-drill passed. registered-report-browser confirmed 22 alerts across two runs, 11 for one run, pagination and clearance. isolated-operations passed desktop, mobile and full Demo. Alert time reflects receipt, not fault onset. Synthetic tests only. Jira draft pending.

@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings } from '@rez-claims/contracts';
+const recovery: Partial<Record<Alerts['rows'][number]['kind'], string>> = {
+  'Reference mismatch': 'Ask the import owner to verify the original version.',
+  'Schedule mismatch': 'Ask Pricing to verify the original rates.',
+  'Roster mismatch': 'Ask Benefits to verify the original eligibility roster.',
+};
 const storage = 'synthetic-alert-settings';
 function initial() {
   try {
@@ -41,7 +46,7 @@ export function AlertPanel({
       </summary>
       <p>
         {selected ? 'Run ' + selected.slice(0, 6) : 'All synthetic runs'} · Thresholds in minutes
-        for this browser. Funding, delivery and response failures appear immediately.
+        for this browser. Reference, funding, delivery and response failures appear immediately.
       </p>
       {batch && (
         <div className="run-controls">
@@ -110,7 +115,9 @@ export function AlertPanel({
               >
                 <b>{row.kind}</b>
                 <span>
-                  Run {row.batch.slice(0, 6)} · {new Date(row.since).toLocaleString()}
+                  Run {row.batch.slice(0, 6)} · {recovery[row.kind] && 'Claim received '}
+                  {new Date(row.since).toLocaleString()}
+                  {recovery[row.kind] && <small>{recovery[row.kind]}</small>}
                 </span>
                 <strong>Open →</strong>
               </button>

@@ -163,7 +163,12 @@ await sandbox((lab) =>
       const all = [...first.items, ...second.items];
       assert.equal(new Set(all.map((row) => row.claim)).size, 11);
       assert.ok(all.every((row) => row.batch === id));
+      const alerts = await store.alerts({ batch: id });
+      assert.equal(alerts.total, 11);
+      assert.ok(alerts.rows.every((row) => row.kind === 'Reference mismatch'));
+      assert.equal((await store.alerts({ batch: baseline })).total, 0);
       await changeDigest(digest);
+      assert.equal((await store.alerts({ batch: id })).total, 0);
       assert.equal((await flagged('0')).total, 0);
       assert.deepEqual(await store.list(undefined, baseline), snapshot);
       console.log(

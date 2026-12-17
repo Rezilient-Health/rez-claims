@@ -240,7 +240,17 @@ await sandbox((lab) =>
       await page.getByLabel('Needs attention').selectOption('ROSTER_MISMATCH');
       await page.getByText('22 matching items · Oldest first').waitFor();
       await page.getByText(/Ask Benefits to verify the roster/).waitFor();
-      assert.equal(await page.locator('.work-item').count(), 10);
+      assert.equal(await page.locator('.worklist .work-item').count(), 10);
+      const alertPanel = page
+        .locator('details')
+        .filter({ has: page.getByLabel('Alert scope') })
+        .last();
+      await page.getByText('Operational alerts · 22', { exact: true }).click();
+      await page.getByLabel('Alert scope').selectOption('selected');
+      await page.getByText('Operational alerts · 11', { exact: true }).waitFor();
+      await alertPanel.getByRole('button', { name: 'More alerts' }).click();
+      await alertPanel.getByRole('button', { name: /Roster mismatch.*Ask Benefits/ }).waitFor();
+      assert.equal(await alertPanel.locator('.work-item').count(), 1);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.getByRole('button', { name: 'Close tools', exact: true }).click();
       const warning = page.getByRole('heading', {
@@ -271,7 +281,9 @@ await sandbox((lab) =>
       await page.getByText(/Reservation paused/).waitFor();
       const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
       assert.ok(await reserve.isDisabled());
+      assert.equal((await store.alerts({ batch })).rows[0].kind, 'Schedule mismatch');
       await setRate(2500);
+      assert.equal((await store.alerts({ batch })).total, 0);
       await page.reload();
       await reserve.waitFor();
       await changeOnPost('**/api/operations', () => setRate(2501));

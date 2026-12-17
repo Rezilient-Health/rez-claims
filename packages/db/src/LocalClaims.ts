@@ -16,7 +16,7 @@ import {
 import { verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, type Prisma } from './generated/prisma/client.js';
+import { PrismaClient, Prisma } from './generated/prisma/client.js';
 import {
   IntakeStage,
   ScheduleLines,
@@ -65,6 +65,24 @@ import {
 } from '@rez-claims/domain';
 import { createJobStore, enqueueInTransaction, jobKey } from './JobStore.js';
 type Tx = Prisma.TransactionClient;
+
+// Both alert and worklist queries use c for the claim and b for the original run.
+async function referenceChecks(tx: Tx, batch?: string) {
+  const versions = await tx.$queryRaw<
+    { version: string | null }[]
+  >`SELECT DISTINCT reference_version AS version FROM local_batches WHERE ready AND (${batch ?? null}::uuid IS NULL OR id=${batch ?? null}::uuid)`;
+  const catalog = await referenceIndex(
+    tx,
+    versions.map((v) => v.version),
+  );
+  return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
+ CROSS JOIN LATERAL (SELECT
+ CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
+ (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
+ (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
+ ) issue
+`;
+}
 const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60000 };
 async function event(
   tx: Tx,
@@ -1377,13 +1395,16 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     },
     async alerts(input: AlertSettings) {
       const settings = AlertSettings.parse(input);
-      const [result] = await db.$queryRaw<{ total: number; rows: unknown }[]>`
+      return db.$transaction(
+        async (tx) => {
+          const checks = await referenceChecks(tx, settings.batch);
+          const [result] = await tx.$queryRaw<{ total: number; rows: unknown }[]>`
  WITH blocked AS MATERIALIZED (${blockedReservations}), cutoff AS (
  SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,blocked.claim_id IS NOT NULL AS trace_issue,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,e.at AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1391,6 +1412,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='PAYMENT_RETURNED') AS returned_at,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
  FROM local_claims c JOIN local_events e ON e.claim_id=c.id AND e.revision=0
+ JOIN local_batches b ON b.id=c.batch_id
+ ${checks}
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
  LEFT JOIN claim_jobs j ON j.id=c.job_id
@@ -1408,35 +1431,33 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
  WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
  ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
+ ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
+ ('Roster mismatch',CASE WHEN bad_roster THEN received END),
  ('Reservation mismatch',CASE WHEN trace_issue THEN received END),
  ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ('Reconciliation overdue',CASE WHEN problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), issues AS (
  SELECT * FROM all_issues WHERE ${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
-      return Alerts.parse(result);
+          return Alerts.parse(result);
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);
       // Return just enough to locate the issue. Never select submissions or document payloads.
       return db.$transaction(
         async (tx) => {
-          const versions = await tx.$queryRaw<
-            { version: string | null }[]
-          >`SELECT DISTINCT reference_version AS version FROM local_batches WHERE ready`;
-          const catalog = await referenceIndex(
-            tx,
-            versions.map((v) => v.version),
-          );
+          const checks = await referenceChecks(tx);
           const [result] = await tx.$queryRaw<{ total: number; items: unknown }[]>`
- WITH blocked AS MATERIALIZED (${blockedReservations}), pins AS (
- SELECT * FROM jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text)
- ), work AS (
+ WITH blocked AS MATERIALIZED (${blockedReservations}), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,
@@ -1461,12 +1482,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
- LEFT JOIN pins p ON p.version IS NOT DISTINCT FROM b.reference_version
- CROSS JOIN LATERAL (SELECT
- CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
- (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
- (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
- ) issue
+ ${checks}
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  ), filtered AS (
  SELECT * FROM work WHERE cardinality(flags)>0 AND (${kind}='ALL' OR ${kind}=ANY(flags))
