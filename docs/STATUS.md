@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.1 local review queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.3 offline sampling · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D5.1 approval result |
-| Current item | E2.1 local review queue |
+| Previous item | D4.2 offline decision records |
+| Current item | D4.3 offline sampling |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/e2-local-evidence` / `72bc320` |
-| Scope / paths | Local claim DTO and UI |
-| Next concrete step | Verify browser workflow after stack rebuild |
-| Next item in phase | D4 offline sampling then H2 verification |
-| Next queued package | D4 offline sampling then H2 verification |
+| Branch / base | `feat/d4-offline-pilot` / `286dd50` |
+| Scope / paths | No model activation or live claims |
+| Next concrete step | Obtain retention and AI decisions before activation |
+| Next item in phase | H2 operational checks |
+| Next queued package | H2 operational checks |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). Q1/Q3 are resolved for the local path. Q2 production timing and Q4 contract rules remain open. |
-| Verification | See the dated E2.1 evidence below. |
+| Verification | See the dated D4.3 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Resume procedure
@@ -214,3 +214,7 @@ Codex reused unique approval events for pending results consumed atomically with
 ### December 16, 2026 — E2.1 local review queue — awaiting_review
 
 Codex added search, age, employer and status filters with sanitized 837 and 835 views, eligibility, line rates, synthetic role labels and AI-off state. Both PostgreSQL journeys, five adapter tests and web typing passed. No real identities or overrides.
+
+### December 16, 2026 — D4.3 offline sampling — awaiting_review
+
+Codex added opt-in stub audit persistence and reproducible sampling from an externally selected closed cohort. No model calls. Output digest only pending retention policy. Workspace build and 45 tests, six database tests and both timing journeys passed.

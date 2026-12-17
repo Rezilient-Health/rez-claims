@@ -176,3 +176,15 @@ model local_documents {
  sha256 String? @db.Char(64)
  @@unique([claim_id,kind])
 }
+
+model ai_decision_log {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ purpose String
+ prompt_version String
+ input_hash String @db.Char(64)
+ tokens Int
+ latency_ms Int
+ outcome String
+ output_hash String? @db.Char(64)
+}

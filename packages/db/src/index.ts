@@ -4,3 +4,4 @@ export { createScheduleStore } from './ScheduleStore.js';
 export { createRosterStore } from './RosterStore.js';
 export { createDeliveryStore } from './DeliveryStore.js';
 export { createLocalClaims } from './LocalClaims.js';
+export { createDecisionStore } from './DecisionStore.js';

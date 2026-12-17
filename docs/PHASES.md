@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.1 local review queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.3 offline sampling · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -207,9 +207,9 @@ Prerequisites: D2; decision 8 for live use; model verification. Source: §10.
 
 - [x] **D4.1** — Implement validated candidate mapping, cross-check and reviewer-note boundaries.
 - [ ] **D4.2** — Add off/synthetic_only/live modes, timeouts, retries, token/budget controls and safe decision logs.
-- [ ] **D4.3** — Prove invalid candidate/output and low confidence hold; test minimum input and pilot sampling.
+- [x] **D4.3** — Prove invalid candidate/output and low confidence hold; test minimum input and pilot sampling.
 
-Acceptance evidence: Synthetic-only injected adapter and metadata audit tests passed. Runtime AI remains off. External approval, model validation, persistent decision log and pilot sampling pending.
+Acceptance evidence: Offline stubs exercise bounded calls, strict minimum input, disagreement and candidate validation, awaited digest-only audit and seeded sampling. Raw output retention, model, BAA and live use need approval.
 
 ### D5 — Auto-finalize, result outbox, balancing gate
 
