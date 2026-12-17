@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.9 scope local fixture polling to the current batch · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.11 filter the review queue using verified employer coverage and surface ambiguous matches · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.9 reasoned synthetic line override and balance checks |
-| Current item | H2.9 scope local fixture polling to the current batch |
+| Previous item | H2.9 scope local fixture polling to the current batch |
+| Current item | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | perf/local-batch-poll / c7c4dc7 |
-| Scope / paths | Local folder adapter, synthetic worker and tests. Preserve all archived files and general intake behavior. |
-| Next concrete step | Compare group and plan coverage across service dates, preserving unresolved matches |
-| Next item in phase | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
-| Next queued package | E2.11 filter the review queue using verified employer coverage and surface ambiguous matches |
+| Branch / base | feat/coverage-queue / 4ae9acd |
+| Scope / paths | Service-date coverage projection, internal queue, local claim filter and tests. Simulation only, no ownership inference. |
+| Next concrete step | Check export and API scope for each report audience and service or payment period |
+| Next item in phase | H1.8 check reporting exports against employer and carrier scope boundaries |
+| Next queued package | H1.8 check reporting exports against employer and carrier scope boundaries |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.9 evidence below. |
+| Verification | See dated E2.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -467,3 +467,7 @@ Codex added a nullable proposal to synthetic escalation history and applied migr
 ### December 17, 2026 — H2.9 scope local fixture polling to the current batch — awaiting_review
 
 Codex scoped local generated intake to exact expected keys with directory, traversal, symlink and existence checks. Ordinary inbound, S3 and partner test listings remain unchanged. On fresh generated data the same 14 keys took 1 ms versus 41 ms across 854 entries in one local comparison. npm run check passed 100 tests. Both browser suites passed including mobile, independent Demo, Pricing return and remittance. Earlier timeout root cause remains unconfirmed.
+
+### December 17, 2026 — E2.11 filter the review queue using verified employer coverage and surface ambiguous matches — awaiting_review
+
+Codex reused registered report coverage matching on the landing queue and claim view. Group selection is a read-only simulation for admin, reviewer, benefits and sandbox. No plan, coverage IDs or enrollment rows added to queue results. Other roles receive no label. Confirm live permissions and ownership separately. npm run check passed 101 tests. Operations drill verified the two API views, missing identity, registered groups, role exclusions and unchanged baseline. Operations browser passed filtered mobile queue reload, claim navigation, independent Demo and desktop checks.

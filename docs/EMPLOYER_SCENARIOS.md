@@ -46,3 +46,18 @@ Use invented fixtures only. Group A has locations North and South, systems X and
 4. **Reporting** — Agree on utilization definitions, savings baseline, date basis, stop-loss audience, field list and delivery format. No external exports are enabled by this plan.
 
 Start with ID-02, ID-03 and GR-01. They expose whether a successful eligibility lookup can still select the wrong person, contract or funding account. Record expected versus actual results, claim trace, version IDs and reconciliation differences for each run.
+
+## Review queue coverage comparison
+
+Use **Employer coverage** on the main review queue or under **Submissions** in Local claims. The group comes from the current synthetic enrollment history for the claims person. Every service date must match exactly one coverage term and all terms must agree on group and plan. A renewal can change the eligibility identifier without breaking the match.
+
+| Filter | Meaning |
+| --- | --- |
+| A SYN group code | One group and plan cover all service lines. |
+| Missing identity | Intake could not link the claim to a synthetic person. |
+| No coverage | At least one service date lacks a registered term. This alone does not establish ineligibility. |
+| Overlapping coverage | Several terms match a service date. Confirm the correct enrollment before routing. |
+| Group or plan changed | Lines span more than one group or plan. |
+| Outside local comparison | S3 rehearsals and replay runs are excluded from registered payment comparisons. |
+
+These labels are a current comparison and may change as registrations are added. The original run keeps its pinned roster, price and funding. The filter never assigns identity ownership or grants access to an employer. For this local exercise, sandbox, admin, reviewer and benefits see the derived label. Pricing, finance and observer do not receive it. The employer directory and registered payment report remain admin and sandbox only. Confirm production permissions separately.

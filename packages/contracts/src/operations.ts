@@ -1,7 +1,7 @@
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { scenarios, type LocalRuns } from './localRun.js';
+import { CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -153,6 +153,7 @@ export const Overview = z.object({
       billed: z.int().nullable(),
       type: z.string().nullable(),
       member: z.string(),
+      coverageLabel: CoverageLabel.optional(),
       owner: z.string().nullable(),
       escalated: z.boolean(),
       approvedAt: z.string().nullable().optional(),

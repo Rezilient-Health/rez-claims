@@ -33,6 +33,7 @@ import {
 import {
   previewLineProposal,
   reservationEvidence,
+  coverageLookup,
   registeredReport,
   checkEmployerChange,
   intakeChecks,
@@ -67,6 +68,18 @@ async function event(
     },
   });
   await tx.audit_events.create({ data: { entity: 'local_claim', entity_id: id, actor, action } });
+}
+function coverageProjection(records: { change: unknown }[]) {
+  const lookup = coverageLookup(records.map((r) => EmployerChange.parse(r.change)));
+  return (
+    batch: { s3_demo: boolean; replay_of: string | null },
+    personId: string | null,
+    lines?: { serviceDate: string }[],
+  ) => {
+    if (batch.s3_demo || batch.replay_of) return 'Outside local comparison';
+    const match = lookup({ personId, dates: lines?.map((l) => l.serviceDate) ?? [] });
+    return 'group' in match ? match.group : match.reason;
+  };
 }
 async function history(tx: Tx, batch: string, exclude?: string) {
   const rows = await tx.local_claims.findMany({
@@ -672,7 +685,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         next: rows.length > 50 ? rows[49]!.id : null,
       });
     },
-    async overview() {
+    async overview(withCoverage = false) {
       // Keep independent collections as sequential reads in the same snapshot.
       // Parallel nested includes can queue overlapping queries on a single pg client.
       const [
@@ -685,6 +698,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         escalations,
         postings,
         documents,
+        enrollment,
       ] = await db.$transaction(
         [
           db.local_settings.findUnique({ where: { id: 1 } }),
@@ -696,6 +710,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                 select: {
                   id: true,
                   receipt_id: true,
+                  person_id: true,
                   scenario: true,
                   owner: true,
                   escalated: true,
@@ -762,6 +777,10 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               sent_at: true,
             },
           }),
+          db.local_employer_history.findMany({
+            where: withCoverage ? { person_id: { not: null } } : { id: { in: [] } },
+            select: { change: true },
+          }),
         ],
         { isolationLevel: 'RepeatableRead' },
       );
@@ -776,6 +795,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         }
         return groups;
       }
+      const label = coverageProjection(enrollment);
       const revokedByBatch = groupRows(revoked, (r) => r.batch_id);
       const latestEscalation = new Map(escalations.map((e) => [e.claim_id, e.at]));
       const eventsByClaim = groupRows(postings, (e) => e.claim_id);
@@ -828,6 +848,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               billed: claim?.billedCents ?? null,
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
+              ...(withCoverage ? { coverageLabel: label(b, c.person_id, claim?.lines) } : {}),
               member: claim?.memberId ?? '',
               owner: c.owner,
               escalated: c.escalated,
@@ -1243,7 +1264,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim),'[]'::json) AS items FROM slice`;
       return WorkPage.parse(result);
     },
-    async list(before?: string, batchId?: string) {
+    async list(before?: string, batchId?: string, withCoverage = false) {
       const batches = await db.local_batches.findMany({
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         ...(before ? { cursor: { id: before }, skip: 1 } : {}),
@@ -1260,6 +1281,24 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           },
         },
       });
+      const label = withCoverage
+        ? coverageProjection(
+            await db.local_employer_history.findMany({
+              where: {
+                person_id: {
+                  in: [
+                    ...new Set(
+                      batches.flatMap((b) =>
+                        b.claims.flatMap((c) => (c.person_id ? [c.person_id] : [])),
+                      ),
+                    ),
+                  ],
+                },
+              },
+              select: { change: true },
+            }),
+          )
+        : null;
       const stopped = batches.filter((b) => b.problem).map((b) => b.id);
       const failures = stopped.length
         ? await db.audit_events.findMany({
@@ -1303,6 +1342,15 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             escalated: c.escalated,
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
             personId: c.person_id,
+            ...(label
+              ? {
+                  coverageLabel: label(
+                    b,
+                    c.person_id,
+                    c.canonical ? parseCanonicalClaim(c.canonical).lines : undefined,
+                  ),
+                }
+              : {}),
             submission: c.canonical,
             version: c.version,
             claim: c.claim_state,

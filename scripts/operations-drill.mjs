@@ -167,6 +167,37 @@ await sandbox((lab) =>
         assert.equal(log.rows[0].action, entry.change.action.toUpperCase());
       }
       assert.deepEqual(await get(), run);
+      const projected = async (role) => {
+        const reader = createApiServer(undefined, undefined, store, role);
+        reader.listen(0, '127.0.0.1');
+        await once(reader, 'listening');
+        try {
+          const base = 'http://127.0.0.1:' + reader.address().port + '/api/';
+          const summary = await (await fetch(base + 'operations')).json();
+          const [detail] = await (await fetch(base + 'local-runs?batch=' + batch)).json();
+          assert.equal(detail.claims.length, 14);
+          const labels = {};
+          for (const claim of detail.claims) {
+            const row = summary.rows.find((r) => r.id === claim.id);
+            assert.equal(row.coverageLabel, claim.coverageLabel);
+            assert.ok(!('personId' in row));
+            labels[claim.scenario] = claim.coverageLabel;
+          }
+          assert.doesNotMatch(JSON.stringify(summary.rows), /SYN-FAM|SYN-RENEW|SYN-PLAN/);
+          return labels;
+        } finally {
+          reader.close();
+        }
+      };
+      const labels = await projected('reviewer');
+      assert.equal(labels.professional, group);
+      assert.equal(labels.facility, group);
+      assert.equal(labels['bad-isa'], 'Missing identity');
+      assert.equal(labels['multi-line'], 'No coverage');
+      for (const role of ['observer', 'finance', 'pricing'])
+        assert.ok(Object.values(await projected(role)).every((x) => x === undefined));
+      assert.deepEqual(await projected('benefits'), labels);
+
       console.log(
         'Employer permissions, concurrent edits, dependent isolation, renewal, audit and baseline isolation passed',
       );

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { registeredReport } from '@rez-claims/domain';
+import { registeredReport, coverageLookup } from '@rez-claims/domain';
 import { EmployerChange } from '@rez-claims/contracts';
 
 const batch = crypto.randomUUID(),
@@ -74,4 +74,23 @@ test('stop when settlement, return or independent journal totals disagree', () =
       { ...ledger, returned: 3000 },
     ),
   );
+});
+
+test('coverage labels use every date and never infer a group from a person alone', () => {
+  const labels = coverageLookup([
+    term,
+    { ...term, group: 'SYN-B', start: '2026-06-01', end: '2026-06-30' },
+  ]);
+  assert.deepEqual(labels({ personId, dates: ['2026-01-01', '2026-12-31'] }), {
+    group: 'SYN-A',
+    plan: 'SYN-X',
+  });
+  assert.deepEqual(labels({ personId, dates: ['2026-04-01', '2026-06-30'] }), {
+    reason: 'Overlapping coverage',
+  });
+  assert.deepEqual(labels({ personId, dates: ['2025-12-31'] }), { reason: 'No coverage' });
+  assert.deepEqual(labels({ personId: null, dates: ['2026-01-01'] }), {
+    reason: 'Missing identity',
+  });
+  assert.deepEqual(labels({ personId, dates: [] }), { reason: 'No coverage' });
 });

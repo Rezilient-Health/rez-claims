@@ -67,14 +67,19 @@ export function Queue({ activity }: { activity: boolean }) {
   const search = params.get('search') ?? '',
     status = params.get('status') ?? '',
     reason = params.get('reason') ?? '';
+  const labels = Array.from(
+    new Set(all.flatMap((r) => (r.coverageLabel ? [r.coverageLabel] : []))),
+  ).sort();
+  const employer = labels.length ? (params.get('employer') ?? '') : '';
+  const scoped = employer ? all.filter((r) => r.coverageLabel === employer) : all;
   const escalations = status === 'Escalated';
   const owner = escalations ? (params.get('owner') ?? '') : '';
   const wait = escalations ? (params.get('wait') ?? '') : '';
   const age = (r: CaseRow) =>
     Math.max(0, Math.floor((Date.now() - Date.parse(r.escalatedAt ?? r.at)) / 60000));
   const change = (values: Record<string, string>) =>
-    set({ search, status, reason, owner, wait, page: '0', ...values }, { replace: true });
-  const rows = all
+    set({ search, status, reason, owner, wait, employer, page: '0', ...values }, { replace: true });
+  const rows = scoped
     .filter(
       (r) =>
         (!status || names[group(r)] === status) &&
@@ -86,6 +91,7 @@ export function Queue({ activity }: { activity: boolean }) {
           r.reference,
           r.batch,
           r.member,
+          r.coverageLabel,
           r.receipt,
           r.scenario,
           ...r.reasons,
@@ -120,7 +126,7 @@ export function Queue({ activity }: { activity: boolean }) {
             </span>
             <span>
               {name}
-              <b>{all.filter((r) => group(r) === i).length}</b>
+              <b>{scoped.filter((r) => group(r) === i).length}</b>
             </span>
           </button>
         ))}
@@ -139,7 +145,7 @@ export function Queue({ activity }: { activity: boolean }) {
           }
         >
           My {human(data.role.toUpperCase())} escalations ·{' '}
-          {all.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
+          {scoped.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
         </button>
       )}
       <section className="panel">
@@ -180,6 +186,20 @@ export function Queue({ activity }: { activity: boolean }) {
             value={search}
             onChange={(e) => change({ search: e.target.value })}
           />
+          {labels.length > 0 && (
+            <select
+              aria-label="Employer coverage"
+              value={employer}
+              onChange={(e) => change({ employer: e.target.value })}
+            >
+              <option value="">All employer groups</option>
+              {Array.from(new Set([...labels, ...(employer ? [employer] : [])])).map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Review reason"
             value={reason}
@@ -194,12 +214,18 @@ export function Queue({ activity }: { activity: boolean }) {
                 </option>
               ))}
           </select>
-          {(status || reason || search) && (
+          {(status || reason || search || employer) && (
             <button className="link" onClick={() => set({})}>
               Clear filters
             </button>
           )}
         </div>
+        {labels.length > 0 && (
+          <small>
+            Employer groups reflect simulated enrollment on all service dates. Pricing stays tied to
+            the original run.
+          </small>
+        )}
         <div className="scroll">
           <table>
             <thead>
@@ -224,6 +250,7 @@ export function Queue({ activity }: { activity: boolean }) {
                       {r.id.slice(0, 8).toUpperCase()}
                     </Link>
                     <small>{r.member}</small>
+                    {r.coverageLabel && <small>{r.coverageLabel}</small>}
                     {r.escalated && (
                       <small>
                         {human(r.owner ?? 'Unassigned')} ·{' '}

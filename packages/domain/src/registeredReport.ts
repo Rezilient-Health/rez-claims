@@ -11,18 +11,28 @@ type Claim = {
 type Coverage = Extract<EmployerChange, { action: 'add_coverage' }>;
 type Reason = RegisteredReport['unresolved'][number]['reason'];
 type Attribution = { reason: Reason } | { group: string; plan: string };
-function assign(c: Claim, coverage: Coverage[]): Attribution {
-  if (!c.personId) return { reason: 'Missing identity' };
-  const terms = coverage.filter((term) => term.personId === c.personId);
-  const matches = c.dates.map((date) =>
-    terms.filter((term) => term.start <= date && date <= term.end),
-  );
-  if (matches.some((rows) => rows.length > 1)) return { reason: 'Overlapping coverage' };
-  const first = matches[0]?.[0];
-  if (!first || matches.some((rows) => !rows.length)) return { reason: 'No coverage' };
-  if (matches.some((rows) => rows[0]!.group !== first.group || rows[0]!.plan !== first.plan))
-    return { reason: 'Group or plan changed' };
-  return { group: first.group, plan: first.plan };
+// Coverage labels are derived from registered service periods. Never infer ownership.
+export function coverageLookup(history: EmployerChange[]) {
+  const byPerson = new Map<string, Coverage[]>();
+  for (const entry of history) {
+    if (entry.action !== 'add_coverage') continue;
+    const group = byPerson.get(entry.personId);
+    if (group) group.push(entry);
+    else byPerson.set(entry.personId, [entry]);
+  }
+  return (c: Pick<Claim, 'personId' | 'dates'>): Attribution => {
+    if (!c.personId) return { reason: 'Missing identity' };
+    const terms = byPerson.get(c.personId) ?? [];
+    const matches = c.dates.map((date) =>
+      terms.filter((term) => term.start <= date && date <= term.end),
+    );
+    if (matches.some((rows) => rows.length > 1)) return { reason: 'Overlapping coverage' };
+    const first = matches[0]?.[0];
+    if (!first || matches.some((rows) => !rows.length)) return { reason: 'No coverage' };
+    if (matches.some((rows) => rows[0]!.group !== first.group || rows[0]!.plan !== first.plan))
+      return { reason: 'Group or plan changed' };
+    return { group: first.group, plan: first.plan };
+  };
 }
 type Entry = Claim & { settled: number; returned: number };
 function sum(rows: Entry[]) {
@@ -49,7 +59,7 @@ export function registeredReport(
   history: EmployerChange[],
   ledger: { settled: number; returned: number },
 ) {
-  const coverage = history.filter((e) => e.action === 'add_coverage');
+  const assign = coverageLookup(history);
   const buckets = new Map<string, { key: Attribution; rows: Entry[] }>();
   const all: Entry[] = [];
   for (const c of claims) {
@@ -67,7 +77,7 @@ export function registeredReport(
       throw Error('INVALID_SETTLEMENT');
     const entry = { ...c, settled: pay[0]?.amount ?? 0, returned: back[0]?.amount ?? 0 };
     all.push(entry);
-    const key = assign(c, coverage),
+    const key = assign(c),
       id = JSON.stringify(key);
     if (!buckets.has(id)) buckets.set(id, { key, rows: [] });
     buckets.get(id)!.rows.push(entry);

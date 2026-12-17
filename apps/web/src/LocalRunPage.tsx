@@ -167,6 +167,9 @@ export function LocalRunPage() {
   const rows = [...(batch?.claims ?? [])].sort(
     (a, b) => scenarios.indexOf(a.scenario) - scenarios.indexOf(b.scenario),
   );
+  const groups = Array.from(
+    new Set(rows.flatMap((r) => (r.coverageLabel ? [r.coverageLabel] : []))),
+  ).sort();
   const visible = rows.filter((row) => {
     const age = Date.now() - Date.parse(row.events[0]?.at ?? batch!.createdAt);
     return (
@@ -177,7 +180,7 @@ export function LocalRunPage() {
         (filters.owner === 'ESCALATED'
           ? row.escalated
           : filters.owner === (row.owner ?? 'UNASSIGNED'))) &&
-      (!filters.employer || filters.employer === 'SYN-E') &&
+      (!groups.length || !filters.employer || filters.employer === row.coverageLabel) &&
       [
         row.id,
         row.receipt,
@@ -210,8 +213,13 @@ export function LocalRunPage() {
     ['reason', 'Hold or rejection', [...new Set(rows.flatMap((r) => r.reasons))]],
     ['owner', 'Owner', ['UNASSIGNED', 'ESCALATED', ...reviewTeams]],
     ['age', 'Age', ['Under 24 hours', '24 hours or more']],
-    ['employer', 'Employer', ['SYN-E']],
   ];
+  if (groups.length)
+    controls.push([
+      'employer',
+      'Employer coverage',
+      Array.from(new Set([...groups, ...(filters.employer ? [filters.employer] : [])])),
+    ]);
   const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
   const payments = rows.filter((r) => r.events.some((e) => e.action === 'RESERVE'));
   const paid = payments
@@ -674,6 +682,11 @@ export function LocalRunPage() {
                     <p>No verified synthetic person identifier was available at intake.</p>
                   )}
                 </details>
+                {c.coverageLabel && (
+                  <p>
+                    Simulated employer coverage · <b>{c.coverageLabel}</b>
+                  </p>
+                )}
                 {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
                 {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
@@ -1114,8 +1127,9 @@ export function LocalRunPage() {
                   ))}
                   <small>Receipt · {c.receipt}</small>
                   <small>
-                    SYN-E · Received {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()}{' '}
-                    · Manual decision required
+                    Pricing fixture SYN-E · Received{' '}
+                    {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} · Manual
+                    decision required
                   </small>
                 </details>
                 <div className="run-states">

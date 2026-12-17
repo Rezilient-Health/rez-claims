@@ -18,6 +18,6 @@ export { submitReserved, type BankPort, type Payout, type BankRecord } from './b
 export { syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
 export { checkEmployerChange } from './employerHistory.js';
 export { sampleReport, projectReport } from './reportLab.js';
-export { registeredReport } from './registeredReport.js';
+export { registeredReport, coverageLookup } from './registeredReport.js';
 export { reservationEvidence } from './reservationEvidence.js';
 export { previewLineProposal } from './lineProposal.js';

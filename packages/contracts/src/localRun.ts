@@ -149,6 +149,16 @@ export const IntakeStage = z.enum([
   'EXCHANGE',
 ]);
 export type IntakeStage = z.infer<typeof IntakeStage>;
+export const CoverageLabel = z.union([
+  z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/),
+  z.enum([
+    'Missing identity',
+    'No coverage',
+    'Overlapping coverage',
+    'Group or plan changed',
+    'Outside local comparison',
+  ]),
+]);
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
@@ -181,6 +191,7 @@ export const LocalRuns = z.array(
           }),
         ),
         personId: z.uuid().nullable(),
+        coverageLabel: CoverageLabel.optional(),
         submission: z
           .object({
             type: z.enum(['837P', '837I']),

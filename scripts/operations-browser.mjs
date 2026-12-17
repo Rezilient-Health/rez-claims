@@ -128,6 +128,25 @@ try {
     await stopped.close();
   }
 
+  const queue = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    const invalid = original[0].claims.find((c) => c.scenario === 'bad-isa');
+    await queue.goto(root + '/?search=' + invalid.receipt);
+    await queue.getByLabel('Employer coverage').selectOption('Missing identity');
+    await queue.locator('tbody tr').getByText('Missing identity', { exact: true }).waitFor();
+    await queue.reload();
+    await queue.getByLabel('Employer coverage').waitFor();
+    assert.equal(await queue.getByLabel('Employer coverage').inputValue(), 'Missing identity');
+    assert.equal(await queue.locator('tbody tr').count(), 1);
+    assert.ok(await queue.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await queue.locator('tbody tr td a').first().click();
+    await queue.getByText(/Simulated employer coverage/).waitFor();
+    await queue.locator('summary').filter({ hasText: 'Submissions' }).click();
+    await queue.getByLabel('Employer coverage').selectOption('Missing identity');
+    await queue.getByText('Submissions · 1', { exact: true }).waitFor();
+  } finally {
+    await queue.close();
+  }
   const mode = comparison.getByLabel('Routing scenario');
   await mode.selectOption('Missing individual ID');
   await comparison.getByLabel('Proposed hold owner').selectOption('Benefits');

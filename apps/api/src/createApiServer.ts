@@ -40,13 +40,13 @@ export function createApiServer(
     audit?(input: AuditFilter): Promise<AuditPage>;
     registeredReport?(batch: string): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
-    overview?(): Promise<Overview>;
+    overview?(withCoverage?: boolean): Promise<Overview>;
     operate?(input: OpsCommand): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     references?(): Promise<Reference[]>;
     importReference?(input: unknown): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
-    list(before?: string, batchId?: string): Promise<LocalRuns>;
+    list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator): Promise<void>;
   },
   access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
@@ -91,6 +91,7 @@ export function createApiServer(
       } else role = access;
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
+      const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       if (
         local?.registeredReport &&
@@ -165,7 +166,7 @@ export function createApiServer(
       }
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET')
-          return send(200, Overview.parse({ ...(await local.overview()), role }));
+          return send(200, Overview.parse({ ...(await local.overview(withCoverage)), role }));
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
@@ -275,12 +276,14 @@ export function createApiServer(
             await local.list(
               cursor[1] === 'before' ? cursor[2] : undefined,
               cursor[1] === 'batch' ? cursor[2] : undefined,
+              withCoverage,
             ),
           ),
         );
       }
       if (local && request.url === '/api/local-runs') {
-        if (request.method === 'GET') return send(200, LocalRuns.parse(await local.list()));
+        if (request.method === 'GET')
+          return send(200, LocalRuns.parse(await local.list(undefined, undefined, withCoverage)));
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
