@@ -31,3 +31,9 @@ A successful listing establishes only ListBucket access for that request. A zero
 5. Record approved paths and non-secret configuration in the appropriate environment configuration. Never commit credential values, real claim filenames, payloads or raw AWS error responses that might disclose sensitive identifiers.
 
 Decision 9 remains open: layout, file naming, retention, archive provisioning and Object Lock. Access alone does not resolve those requirements.
+
+## Offline adapter evidence
+
+The worker still constructs only the local exchange adapter. The S3 adapter requires an injected client, separate archive bucket, explicit distinct prefixes and a byte limit. Offline tests use synthetic SDK responses only. They verify pagination, conditional reads, archive readback, collision handling and write-only outbound delivery. A lost upload response or an existing outbound key is unconfirmed. Escalate for partner evidence before retrying an uncertain S3 send. Do not grant outbound read access for verification.
+
+Before enabling real test traffic, confirm archive verification permissions, Object Lock and retention, encryption, folder layout, upload limits, checksum behavior and recovery rules with infrastructure and the partner. No test or production connection is enabled by this work.

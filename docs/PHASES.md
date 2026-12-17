@@ -1,6 +1,6 @@
 # Phase plan
 
-**D1.3 eligibility holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.3 offline exchange checks · blocked** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -93,7 +93,7 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### B3 — S3 intake, archive, receipts, stable-file detection
 
-Status: `in_progress` · Estimate: 5 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 5 days · Class: Y · Owner: Codex (AI), human review pending
 
 Local B3.1–B3.3 coverage includes stable-file polling, archive verification, retry and duplicate receipts. S3 integration still needs decision 9 and infrastructure resources. Source: §§3, 8, 13.
 
@@ -101,7 +101,7 @@ Local B3.1–B3.3 coverage includes stable-file polling, archive verification, r
 - [ ] **B3.2** — Copy original bytes to immutable archive and verify SHA-256 before parsing.
 - [ ] **B3.3** — Prove repeated delivery, duplicate-content receipts, archive failure and restart safety.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Local poller and injected S3 tests passed. Live access, Object Lock and folder verification pending Richard and infrastructure.
 
 ### B4 — 999, TA1 generation and X12 validation
 

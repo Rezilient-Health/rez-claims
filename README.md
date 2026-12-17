@@ -1,6 +1,6 @@
 # rez-claims
 
-**D1.3 eligibility holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B3.3 offline exchange checks · blocked** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -8,7 +8,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D1.2 provider verification | D1.3 eligibility holds · awaiting_review | Integrate only after B5 approval and reference source verification | D2 pending Q4. Independent B3 storage tests next. |
+| B3.2 archive verification | B3.3 offline exchange checks · blocked | Richard to confirm test folders, infrastructure to verify archive controls | B4 awaits guides. F2 local delivery storage next. |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -83,13 +83,13 @@ Release timing, queue placement details and claim/payment state ordering require
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
-| A | Foundations | A1–A2 | 15 days | A1 awaiting review, A2 receipts in progress |
-| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | Local B3 intake in progress |
-| C | Reference data | C1–C2 | 15 days | Not started |
-| D | Pricing and decisions | D1–D5 | 36 days | Not started |
+| A | Foundations | A1–A2 | 15 days | A1 awaiting review, A2 receipts and queue tested locally |
+| B | 837 intake / 999 / TA1 / 277CA | B1–B5 | 25 days | B3 local and simulated S3 tests passed |
+| C | Reference data | C1–C2 | 15 days | Synthetic loaders awaiting review |
+| D | Pricing and decisions | D1–D5 | 36 days | D1 local rules tested |
 | E | Manual review | E1–E2 | 10 days | Synthetic preview available |
 | F | 835 remittance | F1–F3 | 18 days | Not started |
-| G | Payment and reconciliation | G1–G3 | 21 days | Not started |
+| G | Payment and reconciliation | G1–G3 | 21 days | Demo Bank simulation only |
 | H | Production acceptance | H1–H2 | 20 days | Not started |
 
 Source targets: manual test 835 around **December 23, 2026**; WakeMed testing starts **January 19, 2027**; go-live target **March 1, 2027**. The **160 person-day** estimate depends on staffing and required approvals. These are planning targets, not verified commitments.

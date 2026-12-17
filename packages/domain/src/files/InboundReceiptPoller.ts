@@ -5,6 +5,7 @@ import type { ReceiptStorePort } from './ReceiptStorePort.js';
 interface Observation {
   size: number;
   modified: number;
+  revision: string | undefined;
   recorded: boolean;
 }
 
@@ -26,15 +27,20 @@ export class InboundReceiptPoller {
     // A missing object or failed listing breaks a sequence of consecutive observations.
     this.previous = new Map();
     const result = { recorded: 0, failed: 0, verificationFailures: 0 };
-    for (const { key, size, modifiedAt } of await this.files.listInbound()) {
+    for (const { key, size, modifiedAt, revision } of await this.files.listInbound()) {
       const sourceHash = digest(key);
       const prior = previous.get(sourceHash);
       const modified = modifiedAt.getTime();
-      if (prior?.recorded && prior.size === size && prior.modified === modified) {
+      if (
+        prior?.recorded &&
+        prior.size === size &&
+        prior.modified === modified &&
+        prior.revision === revision
+      ) {
         this.previous.set(sourceHash, prior);
         continue;
       }
-      const current: Observation = { size, modified, recorded: false };
+      const current: Observation = { size, modified, revision, recorded: false };
       this.previous.set(sourceHash, current);
       if (prior?.size !== size && now - modified <= 60_000) continue;
 
