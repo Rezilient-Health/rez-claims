@@ -1,3 +1,4 @@
+import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { paymentRegister, registerCSV, bankReferences } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -143,6 +144,53 @@ await sandbox(async (source) => {
           (d) => d.kind === '835' && d.claim_id === command.id,
         );
         assert.ok(pending);
+        // Simulate a partial snapshot with no remaining local remittance markers.
+        const checkRemit = async (expected) => {
+          const snapshot = await current();
+          const result = pilotEvidence(snapshot).find((r) => r.c?.id === command.id);
+          assert.equal(result.status, 'Passed');
+          assert.equal(!!result.c.responseIssue, expected);
+          assert.equal(result.issues.includes('Verify the 835 response'), expected);
+          const work = await restored.worklist({ kind: 'REMITTANCE_MISMATCH' });
+          assert.equal(work.total, Number(expected));
+          if (expected) assert.equal(work.items[0].claim, command.id);
+          assert.equal(
+            (await restored.alerts({ batch: id })).rows.some(
+              (row) => row.claim === command.id && row.kind === 'Remittance mismatch',
+            ),
+            expected,
+          );
+          assert.equal(
+            !!(await restored.overview()).rows.find((row) => row.id === command.id).responseIssue,
+            expected,
+          );
+        };
+        await checkRemit(false);
+        await target.db.query(
+          'CREATE TEMP TABLE saved_pending AS SELECT * FROM local_documents WHERE id=$1',
+          [pending.id],
+        );
+        assert.equal(
+          (await target.db.query('DELETE FROM local_documents WHERE id=$1', [pending.id])).rowCount,
+          1,
+        );
+        await target.db.query("UPDATE local_claims SET remit_state='NONE' WHERE id=$1", [
+          command.id,
+        ]);
+        await checkRemit(true);
+        await worker.tick();
+        assert.equal(
+          (await current()).claims
+            .find((c) => c.id === command.id)
+            .documents.some((d) => d.kind === '835'),
+          false,
+        );
+        await target.db.query('INSERT INTO local_documents SELECT * FROM saved_pending');
+        await target.db.query("UPDATE local_claims SET remit_state='READY' WHERE id=$1", [
+          command.id,
+        ]);
+        await checkRemit(false);
+        console.log('Missing 835 detected from payment state without issuing a replacement.');
         const { schedule, roster } = facility.review;
         const snapshot = (
           await target.db.query(
@@ -494,6 +542,14 @@ await sandbox(async (source) => {
         worker = await localRuns(target.url, target.root);
         const check = async () => {
           const [current] = await restored.list(undefined, batch);
+          const pilot = pilotEvidence(current);
+          assert.deepEqual(pilot, pilotEvidence(before));
+          assert.equal(pilot.filter((row) => row.status === 'Passed').length, 14);
+          assert.equal(pilot.filter((row) => row.next === 'Reconciled').length, 1);
+          assert.equal(pilot.find((row) => row.scenario === 'professional').next, 'Reconciled');
+          assert.deepEqual(pilot.find((row) => row.scenario === 'facility').issues, [
+            'Review bank return',
+          ]);
           const register = paymentRegister(current);
           assert.equal(register.approved, 52500);
           assert.equal(register.paid, 12500);
@@ -531,6 +587,46 @@ await sandbox(async (source) => {
         // Mutate only the restored lab. Each check restores the exact field from
         // the known snapshot before continuing to the next fault.
         const paid = postings[1].id;
+        for (const id of [paid, reversal.id]) {
+          const setActor = (actor) =>
+            target.db.query(
+              "UPDATE local_events SET actor=$2 WHERE claim_id=$1 AND action='999_ACCEPTED'",
+              [id, actor],
+            );
+          assert.equal((await setActor('unexpected')).rowCount, 1);
+          const [damaged] = await restored.list(undefined, batch);
+          const row = pilotEvidence(damaged).find((r) => r.c?.id === id);
+          assert.equal(row.status, 'Passed');
+          assert.ok(row.issues.includes('Verify the 835 response'));
+          assert.notEqual(row.next, 'Reconciled');
+          if (id === reversal.id) assert.ok(row.issues.includes('Review bank return'));
+          await assert.rejects(restored.registeredReport(batch), /RESPONSE_EVIDENCE_MISMATCH/);
+          await assert.rejects(
+            restored.registeredReport(batch, { from: '2025-01-01', through: '2025-01-31' }),
+            /RESPONSE_EVIDENCE_MISMATCH/,
+          );
+          const work = await restored.worklist({ kind: 'REMITTANCE_MISMATCH' });
+          assert.equal(work.total, 1);
+          assert.equal(work.items[0].claim, id);
+          await assert.rejects(
+            restored.command(
+              {
+                action: 'acknowledge',
+                id,
+                version: row.c.version,
+                documentId: row.c.documents.find((d) => d.kind === '835').id,
+                response: '999_ACCEPTED',
+              },
+              'admin',
+            ),
+            /RESPONSE_EVIDENCE_MISMATCH/,
+          );
+          assert.equal((await setActor('synthetic gateway')).rowCount, 1);
+          await check();
+        }
+        console.log(
+          'Restored pilot results and challenged gateway evidence checked for reconciled and returned payments.',
+        );
         for (const [id, action, field, bad] of [
           [paid, 'SETTLE', 'bank_reference', null],
           [paid, 'RECONCILE', 'actor', 'unexpected'],
@@ -549,6 +645,9 @@ await sandbox(async (source) => {
             );
           assert.equal((await change(bad)).rowCount, 1);
           const [changed] = await restored.list(undefined, batch);
+          const flagged = pilotEvidence(changed).find((row) => row.c?.id === id);
+          assert.ok(flagged.issues.includes('Check bank evidence'));
+          assert.notEqual(flagged.next, 'Reconciled');
           const register = paymentRegister(changed);
           const work = await restored.worklist({ kind: 'BANK_HISTORY_CONFLICT' });
           assert.ok(work.items.some((item) => item.claim === id));

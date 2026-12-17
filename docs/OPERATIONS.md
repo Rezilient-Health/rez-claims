@@ -123,3 +123,9 @@ A bad interchange or reused interchange control produces a TA1. Other synthetic 
 The worker checks the receipt, initial intake event and complete response set before delivery and again before confirming publication. A mismatch holds the affected pending responses. Check the original receipt and intake history, preserve conflicting records and recover matching evidence before retrying. Run `node scripts/acknowledgment-drill.mjs` to test these cases locally. These files are synthetic JSON. Licensed transaction maps and partner acceptance are still required.
 
 A published acknowledgment also needs a matching payload digest, a sent timestamp and a single worker success event for that exchange. The service verifies this evidence before approval, simulated payment actions and 835 publication. Even if every visible response says sent, a missing member of the required pair blocks the decision. When the reviewer sees **The intake acknowledgments could not be verified**, ask Operations to compare the original 837 receipt, both responses and the publication history. Recovery does not approve or pay the claim.
+
+### Missing 835 after recovery
+
+If Operations shows **835 response · Verification required**, preserve the original files and journal. Compare the payment event with the run's 835 timing. An initiated transfer requires a document when timing is initiation. Settlement requires one under either setting. A missing document can trigger this warning even when the remittance status and publication history are also absent. Verify the archive and restore the corresponding records together before resuming. Do not create a replacement payout or infer gateway acceptance from settlement.
+
+A reconciled claim with disputed response history blocks the registered report for the run, even outside the selected period or after a bank return. A pending or rejected reply still needs follow-up and does not erase a recorded settlement.

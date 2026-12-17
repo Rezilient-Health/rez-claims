@@ -29,6 +29,24 @@ export function expectedReply(
   return { sha256, keys, size: Buffer.byteLength(content) };
 }
 
+// A damaged restore can lose the remittance state, document and event together.
+// Include payments that independently require an 835 under the run's trigger.
+const needsResponseCheck: Prisma.local_claimsWhereInput = {
+  OR: [
+    { payment_state: { in: ['SETTLED', 'RECONCILED'] } },
+    { payment_state: 'INITIATED', batch: { trigger_at: 'INITIATION' } },
+    { remit_state: { not: 'NONE' } },
+    { documents: { some: { kind: '835' } } },
+    {
+      events: {
+        some: {
+          action: { in: ['REMITTANCE_SENT', ...replies, ...replies.map((r) => 'REQUEST_' + r)] },
+        },
+      },
+    },
+  ],
+};
+
 // Limit the amount of claim and remittance evidence held at once. Only
 // identifiers of affected claims are returned to the queue queries.
 export async function responseIssues(
@@ -41,15 +59,7 @@ export async function responseIssues(
     (
       await tx.local_batches.findMany({
         where: {
-          claims: {
-            some: {
-              OR: [
-                { remit_state: { not: 'NONE' } },
-                { documents: { some: { kind: '835' } } },
-                { events: { some: { action: 'REMITTANCE_SENT' } } },
-              ],
-            },
-          },
+          claims: { some: needsResponseCheck },
         },
         select: { id: true },
       })
@@ -70,11 +80,7 @@ async function checkResponses(
   const claims = await tx.local_claims.findMany({
     where: {
       ...('claim' in scope ? { id: scope.claim } : { batch_id: { in: scope.batches } }),
-      OR: [
-        { remit_state: { not: 'NONE' } },
-        { documents: { some: { kind: '835' } } },
-        { events: { some: { action: 'REMITTANCE_SENT' } } },
-      ],
+      ...needsResponseCheck,
     },
     include: { batch: { select: { s3_demo: true, trigger_at: true } } },
   });

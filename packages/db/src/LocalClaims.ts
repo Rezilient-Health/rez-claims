@@ -230,6 +230,12 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   const report = registeredReport(batch, claims, directory, await journal());
   await verifyGroup(tx, batch);
   if ((await bankIssues(tx, { batches: [batch] })).size) throw Error('BANK_EVIDENCE_MISMATCH');
+  // A reconciled balance also asserts that the associated 835 was accepted.
+  const reconciled = rows.filter((row) => row.payment_state === 'RECONCILED');
+  if (reconciled.length) {
+    const disputed = await responseIssues(tx, { batches: [batch] });
+    if (reconciled.some((row) => disputed.has(row.id))) throw Error('RESPONSE_EVIDENCE_MISMATCH');
+  }
   if (!period) return report;
   const selected = claims.filter((c) => firstServiceInPeriod(c.dates, period));
   const scoped = registeredReport(

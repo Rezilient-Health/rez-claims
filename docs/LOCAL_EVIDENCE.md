@@ -125,3 +125,7 @@ The seven local additions after E1.5 are tracked in [PHASES](PHASES.md). Use the
 ### Bank posting recovery · December 17
 
 `npm run test:restore` restores a disposable PostgreSQL dump and verified local files for two reconciled synthetic claims. A $124.99 discrepancy was corrected to $125.00 with a separate reference. The $400.00 facility payment was returned after reconciliation. The restored register shows $525.00 approved, $125.00 paid, $400.00 outstanding and no unmatched settlement. The return is still in the worklist. Replaying the original postings and running the worker again preserves the CSV, event history, claim versions, two remittances and file hashes. Reused references from different postings are rejected. This exercise covers local recovery only.
+
+### Pilot evidence after recovery · December 17
+
+The local restore drill removes a settled claim's pending 835 and resets its status in a disposable copy. The queue, alerts, overview and pilot evidence must identify the problem. The worker must leave the document missing until the original evidence is restored. The drill also changes the recorded actor on each accepted 999 for a reconciled payment and a later return. Reports and reply replay must stop during the discrepancy. Restoring the original history must recover the pre-backup pilot results, register and files. This exercise uses generated claims and local archives only.
