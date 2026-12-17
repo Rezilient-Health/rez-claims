@@ -63,3 +63,31 @@ model control_number_sequences {
   scope      String @id
   last_value BigInt
 }
+
+model fee_schedules {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version String @unique
+  status String
+  effective_from DateTime @db.Date
+  effective_through DateTime @db.Date
+  signed_by String?
+  source_doc_ref String
+  source_sha256 String @db.Char(64)
+  import_hash String @db.Char(64)
+  entries fee_schedule_entries[]
+}
+
+model fee_schedule_entries {
+  schedule_id String @db.Uuid
+  schedule fee_schedules @relation(fields: [schedule_id], references: [id], onDelete: Restrict)
+  entry_id String
+  setting String
+  code_system String
+  code_start String
+  code_end String
+  modifiers String[]
+  basis String
+  rate_cents Int?
+  percent_bps Int?
+  @@id([schedule_id,entry_id])
+}

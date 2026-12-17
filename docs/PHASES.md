@@ -1,6 +1,6 @@
 # Phase plan
 
-**A2 · queue primitives awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.3 schedule verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -133,15 +133,15 @@ Status: `not_started` · Estimate: 15 person-days · Gate: Gate B/C shared with 
 
 ### C1 — Fee schedule model, loader, versioning
 
-Status: `not_started` · Estimate: 7 days · Class: P · Owner: unassigned
+Status: `awaiting_review` · Estimate: 7 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2; working schedule; decision 2 for production. Source: §§6, 9.
 
-- [ ] **C1.1** — Model dated schedule versions, ranges, modifiers, setting and pricing basis.
-- [ ] **C1.2** — Load structured schedules with provenance, validation and explicit signed/proposed state.
+- [x] **C1.1** — Model dated schedule versions, ranges, modifiers, setting and pricing basis.
+- [x] **C1.2** — Load structured schedules with provenance, validation and explicit signed/proposed state.
 - [ ] **C1.3** — Verify effective dating and production exclusion of proposed rates; obtain human rate sign-off.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Schedule migration and isolated PostgreSQL tests passed. Proposed import only. C1.3 human rate sign-off remains open.
 
 ### C2 — Roster, employer and provider loaders
 

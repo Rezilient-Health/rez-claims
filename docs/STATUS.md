@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**A2 · queue primitives awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.3 schedule verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | A2.1 job schema and migration |
-| Current item | A2.2 primitives and A2.3 queue evidence |
-| Current status | `awaiting_review` — standalone queue tested, Q1/Q3 orchestration pending |
+| Previous item | C1.2 structured proposal import |
+| Current item | C1.3 schedule verification |
+| Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/a2-queue-foundation` / `40f6ebe` |
-| Scope / paths | Workspace manifests/config, apps, packages, scripts, Docker/Compose, CI, synthetic tests and documentation |
-| Next concrete step | C1.1 dated schedule contracts while Q1/Q3 remain open |
-| Next item in phase | A2.1 remaining schema then A2.2 queue |
-| Next queued package | C1.1 local schedule contracts; F3 requires guides, samples and schedule |
+| Branch / base | `feat/c1-schedule-model` / `749d9f6` |
+| Scope / paths | packages/contracts, packages/db, synthetic tests. No activation or pricing decisions. |
+| Next concrete step | Obtain human sign-off before using any real schedule |
+| Next item in phase | C2.1 synthetic roster contracts |
+| Next queued package | C2.1 synthetic roster contracts |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | 19 tests passed via npm run check. Compose and Chromium verified the walkthrough, mobile widths and unchanged file intake. |
+| Verification | See the dated C1.3 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -114,3 +114,7 @@ After DEMO-02, Codex added read-only 837 and 835 review actions and links for in
 Richard authorized continuing across phases with local synthetic data pending S3 folder access. After DEMO-03, Codex added the queue migration, JobStore and PostgreSQL tests on feat/a2-queue-foundation from 40f6ebe (handoff §§6, 8, 13–14). No worker routing, financial effects or permissions changed.
 
 Applied migration 20261216000200 to claims_integration_test. Both database tests passed via npm run test:integration -w @rez-claims/db after generating and building. Verified duplicate enqueue, locked-row skipping, concurrent claims, backoff, stale lease fencing, recovery, atomic completion, rollback, concurrent control allocation, exhaustion, dead letters, pending alerts and audit rows. The store exposes recovery and pending alert operations. Scheduling, delivery and claim linkage remain pending. Q1/Q3 still block orchestration and claim states. Next independent work is C1.1. Human review remains open.
+
+### December 16, 2026 — C1.3 schedule verification — awaiting_review
+
+Codex implemented C1.1–C1.2 in contracts and db on feat/c1-schedule-model from 749d9f6, handoff §§6 and 9. Three isolated PostgreSQL tests passed after migration 20261216000300 via npm run test:integration -w @rez-claims/db. Replay, version conflicts, date boundaries, invalid ranges, integer amounts and proposed schedule exclusion verified. Signed fixture exists only during the test. No approval route, approved rates or pricing logic. C1.3 still requires human rate sign-off. Next C2.1.
