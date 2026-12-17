@@ -1,12 +1,14 @@
 # Local claims integration
 
-Open [Review queue](http://127.0.0.1:4311/) and choose **Local claims**, or open [the integrated view](http://127.0.0.1:4311/runs) directly. Start the [local stack](LOCAL_DEVELOPMENT.md) first. The original Demo retains its own data.
+Open the [Review queue](http://127.0.0.1:4311/). The queue and Operations → Claims use the same synthetic submissions. Select a claim ID to open its guided view. Select a review badge to see the reason and suggested next step. Activity shows the latest 100 local claim events and team updates. [Demo → Review queue](http://127.0.0.1:4311/demo/queue) retains the presentation samples.
+
+The claim flow shows completed checks and the current step. Bank settlement and the 835 response can arrive in different orders. What happens next shows the available actions. Use Review team for assignment, notes and escalation. Expand Files and history for the original identifiers, acknowledgments, remittance and audit trail. The submissions picker includes the run filters. Run tools contains alerts, reference data, run setup, register and bank totals.
 
 For S3 demo runs, follow the [host worker instructions](S3_READINESS.md#integrated-test-worker). The local start button creates a separate local run. Only the dedicated test command creates or resumes an S3 exchange.
 
 ## Walkthrough
 
-1. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.
+1. Open **Run tools**. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.
 2. Expect three intake rejections, six review holds and five submissions ready for manual review. The held and accepted cases entered pricing. The intake rejections have no pricing jobs. Select **Possible duplicate** and confirm a separate encounter to return it to manual review. Other unresolved evidence and zero-pay cases stay blocked.
 3. Select **Professional**. The fixture bills $300.00. The synthetic schedule allows $125.00 and the adjustment is $175.00. Approve the result, reserve the funds and initiate the simulated transfer.
 4. At initiation the default run makes its 835 summary available for publication. The alternate run waits until settlement. The worker publishes the local file, then the matching 999 action becomes available. Simulate settlement independently. Reconciliation requires both a matched remittance and a settled amount.
@@ -54,6 +56,8 @@ Both trigger modes exercise 14 synthetic cases. The tests check calculated total
 
 ## Review and payment controls
 
-Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pricing, type a synthetic internal note and assign the case. Notes are stored in the local database. Do not include real names, patient information or identifiers. Add notes after assignment, or choose Benefits or Pricing to escalate. An open escalation blocks approval and duplicate resolution. Returning to review requires a note and keeps underlying holds. The owner is a routing label. It confers no access rights. Use the owner filter or the cross-run worklist to locate escalations.
+Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pricing, type a synthetic internal note and assign the case. Notes are stored in the local database. Do not include real names, patient information or identifiers. Add notes after assignment, or choose Benefits or Pricing to escalate. An open escalation blocks approval and duplicate resolution. Returning to review requires a note and keeps underlying holds. The active escalation belongs to its assigned role. A Pricing or Benefits session can add findings and return only its own escalations. Reviewer approval is separate. The local sandbox can simulate all roles. Use the owner filter or the cross-run worklist to locate escalations.
+
+From the main **Review queue**, select **Escalated**, then **Review escalation** for the assigned team. Read the request and any follow-up notes. Check the service lines and evidence, then enter a synthetic **Specialist note**. Choose **Add note and keep escalated** if you need more information. Choose **Resolve and return to review** to send the finding to the reviewer. The reviewer sees the response on the claim and must handle any remaining hold before approval.
 
 **Payment register** shows approved claims in the selected run. Outstanding is the approved amount awaiting settlement, including reserved funds. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. The export contains the full run's approved rows, regardless of filters, in integer cents. This is a synthetic operational report. Finance must still supply posting and reversal rules.

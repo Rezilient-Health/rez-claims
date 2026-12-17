@@ -1,0 +1,225 @@
+import { useQuery } from '@tanstack/react-query';
+import { Overview, type CaseRow } from '@rez-claims/contracts';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
+import { Icon } from './Icon.js';
+import { money } from './demoModel.js';
+const names = ['Ready for review', 'On hold', 'Escalated', 'Approved'] as const;
+const icons = ['Pending', 'In review', 'Escalated', 'Reviewed'] as const;
+const group = (r: CaseRow): number =>
+  r.escalated
+    ? 2
+    : r.claim === 'REVIEW'
+      ? 0
+      : r.claim === 'HELD'
+        ? 1
+        : r.claim === 'APPROVED'
+          ? 3
+          : -1;
+const url = (r: CaseRow) => '/runs?batch=' + r.batch + '&claim=' + r.id;
+const stamp = (s: string) =>
+  new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+export function Queue({ activity }: { activity: boolean }) {
+  const [params, set] = useSearchParams();
+  const go = useNavigate();
+  const [note, show] = useState<CaseRow>();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['operations'],
+    queryFn: async () => {
+      const res = await fetch('/api/operations');
+      if (!res.ok) throw Error();
+      return Overview.parse(await res.json());
+    },
+    refetchInterval: 10000,
+  });
+  if (isError)
+    return (
+      <p role="alert">
+        Claims unavailable.{' '}
+        <button className="link" onClick={() => refetch()}>
+          Retry
+        </button>
+      </p>
+    );
+  if (!data) return <p role="status">Loading claims…</p>;
+  const all = data.rows;
+  if (activity)
+    return (
+      <section className="panel">
+        <h2>Recent claim activity</h2>
+        {data.activity.map((e, i) => {
+          const r = all.find((r) => r.id === e.claim);
+          return (
+            r && (
+              <Link className="event" key={i} to={url(r)}>
+                <strong>{r.id.slice(0, 8).toUpperCase()}</strong>
+                {human(e.action)} · {e.actor}
+                <small>{stamp(e.at)}</small>
+                <Icon name="next" />
+              </Link>
+            )
+          );
+        })}
+        {!data.activity.length && <p className="empty">No activity yet.</p>}
+      </section>
+    );
+  const search = params.get('search') ?? '',
+    status = params.get('status') ?? '',
+    reason = params.get('reason') ?? '';
+  const change = (values: Record<string, string>) =>
+    set({ search, status, reason, page: '0', ...values }, { replace: true });
+  const rows = all
+    .filter(
+      (r) =>
+        (!status || names[group(r)] === status) &&
+        (!reason || reasons(r).includes(reason)) &&
+        [
+          r.id,
+          r.reference,
+          r.batch,
+          r.member,
+          r.receipt,
+          r.scenario,
+          ...r.reasons,
+          ...reasons(r).map(label),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const page = Math.min(
+    Math.max(0, Number.parseInt(params.get('page') ?? '0') || 0),
+    Math.max(0, Math.ceil(rows.length / 10) - 1),
+  );
+  return (
+    <div className="ops review-home">
+      {note && <ReviewNote row={note} close={() => show(undefined)} />}
+      <div className="cards">
+        {names.map((name, i) => (
+          <button
+            key={name}
+            className={'card tone' + i}
+            aria-pressed={status === name}
+            onClick={() => change({ status: status === name ? '' : name })}
+          >
+            <span className="tile">
+              <Icon name={icons[i]!} />
+            </span>
+            <span>
+              {name}
+              <b>{all.filter((r) => group(r) === i).length}</b>
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="panel">
+        <div className="tools">
+          <h2>
+            {status || 'All claims'} <em>{rows.length}</em>
+          </h2>
+          <input
+            type="search"
+            aria-label="Search claims"
+            placeholder="Claim ID, member or receipt"
+            value={search}
+            onChange={(e) => change({ search: e.target.value })}
+          />
+          <select
+            aria-label="Review reason"
+            value={reason}
+            onChange={(e) => change({ reason: e.target.value })}
+          >
+            <option value="">All reasons</option>
+            {Array.from(new Set(all.flatMap(reasons)))
+              .sort()
+              .map((k) => (
+                <option key={k} value={k}>
+                  {label(k)}
+                </option>
+              ))}
+          </select>
+          {(status || reason || search) && (
+            <button className="link" onClick={() => set({})}>
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {['Claim ID', 'Received', 'Submission', 'Billed', 'Status', 'Review reason'].map(
+                  (h) => (
+                    <th key={h}>{h}</th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(page * 10, page * 10 + 10).map((r) => (
+                <tr
+                  key={r.id}
+                  onClick={(e) => {
+                    if (!(e.target as HTMLElement).closest('a,button')) go(url(r));
+                  }}
+                >
+                  <td>
+                    <Link className="link" to={url(r)}>
+                      {r.id.slice(0, 8).toUpperCase()}
+                    </Link>
+                    <small>{r.member}</small>
+                  </td>
+                  <td>{stamp(r.at)}</td>
+                  <td>
+                    {r.type === '837I' ? 'Institutional' : r.type ? 'Professional' : 'Invalid file'}
+                    <small>{r.scenario.replaceAll('-', ' ')}</small>
+                  </td>
+                  <td>{r.billed === null ? '—' : money(r.billed)}</td>
+                  <td>
+                    {r.returned
+                      ? 'Returned'
+                      : r.escalated
+                        ? 'Escalated'
+                        : human(r.payment === 'NONE' ? r.claim : r.payment)}
+                  </td>
+                  <td>
+                    <ReviewBadge row={r} open={() => show(r)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {rows.length ? (
+          <footer>
+            {page * 10 + 1}–{Math.min(rows.length, page * 10 + 10)} of {rows.length} claims
+            <button
+              aria-label="Previous page"
+              disabled={!page}
+              onClick={() => change({ page: String(page - 1) })}
+            >
+              <Icon name="back" />
+            </button>
+            <button
+              aria-label="Next page"
+              disabled={(page + 1) * 10 >= rows.length}
+              onClick={() => change({ page: String(page + 1) })}
+            >
+              <Icon name="next" />
+            </button>
+          </footer>
+        ) : (
+          <p className="empty">
+            {!all.length ? (
+              <Link to="/operations?tab=Tests">Start a synthetic run to populate the queue</Link>
+            ) : (
+              'No matching claims.'
+            )}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

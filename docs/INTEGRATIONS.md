@@ -2,22 +2,24 @@
 
 [Operations → Settings](http://127.0.0.1:4311/operations?tab=Settings) stores a versioned synthetic profile. Choose a route, edit the connection and inspect its preview before saving. A change affects the preview only. The running local worker and dedicated S3 demonstration keep their existing destinations. No production credentials belong in this form.
 
+See the [connector and role map](CONNECTOR_MAP.md) for employee permissions, SFTP boundaries and pending inputs.
+
 ## Data flow
 
 | Route | Source → destination | Candidate transport | Verification before activation |
 | --- | --- | --- | --- |
-| Inbound 837P and 837I | FinThrive → intake | S3, SFTP or HTTPS | Sender, environment, filenames, stability, control numbers, duplicates and partner test samples |
+| Inbound 837P and 837I | FinThrive → intake | Rezilient SFTP | Sender, environment, filenames, stability, control numbers, duplicates and partner test samples |
 | Original file archive | Intake → separate archive | S3 | Digest and immutable version verified before parsing, retention and restore reviewed |
-| 999, TA1 and 277CA | Claims → FinThrive | S3, SFTP or HTTPS | Correlation to original controls, acceptance and rejection examples, pickup evidence |
-| 835 | Claims → FinThrive | S3, SFTP or HTTPS | Approved release trigger, balanced totals, trace and both professional and facility acceptance |
-| Remittance responses | FinThrive → claims | S3, SFTP or HTTPS | Correlate response to the outbound document, handle negative, missing and duplicate acknowledgments |
+| 999, TA1 and 277CA | Claims → FinThrive | Rezilient SFTP | Correlation to original controls, acceptance and rejection examples, pickup evidence |
+| 835 | Claims → FinThrive | Rezilient SFTP | Approved release trigger, balanced totals, trace and both professional and facility acceptance |
+| Remittance responses | FinThrive → claims | Rezilient SFTP | Correlate response to the outbound document, handle negative, missing and duplicate acknowledgments |
 | Member, employer and provider rosters | Approved source → eligibility | S3, SFTP or HTTPS | Snapshot owner, schema, effective dates and stale-feed alerts |
 | Fee schedule | Contract owner → pricing | S3, SFTP or HTTPS | Human sign-off, version, dates and independent price comparisons |
 | Funding | Bank → payment preparation | Bank API or SFTP report | Employer account mapping, balance freshness, currency and reservation rules |
 | ACH instruction | Approved payment run → bank | Bank API or bank-supported file delivery | Independent manual release, single submission key per run, bank acknowledgment and status lookup |
 | Settlement and returns | Bank → reconciliation | Bank API, signed notification or SFTP report | Bank reference, amount, duplicate/out-of-order handling, exceptions and finance sign-off |
 
-The flow directions describe who supplies the data. An inbound file may be pulled by our worker. Confirm which party hosts each endpoint. A bank transfer and an 835 have different recipients and independent states.
+The flow directions describe who supplies the data. An inbound file may be pulled by our worker. Rezilient hosts partner SFTP. S3 and HTTP remain internal storage or simulation options. A bank transfer and an 835 have different recipients and independent states.
 
 ## Implementation checklist
 
@@ -31,4 +33,28 @@ The flow directions describe who supplies the data. An inbound file may be pulle
 
 ## Remaining decisions
 
-FinThrive and infrastructure supply the hosting model, approved directories, test identifiers and authentication details. Finance supplies the bank, funding model, signers, settlement evidence and return rules. Security approves identity, secrets, retention and audit requirements. The UI options are candidates for these decisions. The synthetic profile cannot enable live ACH, authorize a payment, issue credentials or activate a production route.
+FinThrive and infrastructure confirm approved directories, test identifiers and authentication details. Finance supplies the bank, funding model, signers, settlement evidence and return rules. Security approves identity, secrets, retention and audit requirements. The UI options are candidates for these decisions. The synthetic profile cannot enable live ACH, authorize a payment, issue credentials or activate a production route.
+
+## Local API rehearsal
+
+After the workspace build and local Postgres startup, run `npm run test:exchange`. This creates a fresh database, temporary archive, random bearer token and loopback HTTP service. It uses the synthetic route templates, independent of saved settings. The worker polls 14 generated JSON fixtures, verifies each archive before parsing, prices and publishes responses. The test drives simulated review and payment commands for a professional claim. After restart, the receiver drops the connection after saving the 835. The worker reads back the stored bytes before confirming publication. A separate inbound route supplies the synthetic 999, which is archived before acknowledgment. The test checks settlement and reconciliation and removes its own database and files.
+
+This exercises the synthetic API contract only. Partner TLS, OAuth, SFTP, licensed X12 and live routes remain open.
+
+The same rehearsal runs a second loopback service for a fictional USD bank account. A reserved claim supplies the client reference and amount. The simulated bank accepts one instruction and drops the response. The connector looks up the reference and validates the currency, amount and status. An unknown outcome stops the operation. The test drives settlement separately, reconciles the bank reference and replays a post-settlement return. The payment register must show the original amount outstanding again. This mock keeps state only for the test and cannot submit ACH.
+
+The rehearsal repeats over SFTP using a fresh Ed25519 host and client key pair per run. The test verifies the server fingerprint and client signature, rejects incorrect keys and uses an in-memory server restricted to the generated exchange directories. Outbound files upload to temporary names, then rename and verify by readback. The test rejects conflicting content and accepts an identical replay. This test requires no system SSH daemon, existing files or user keys.
+
+### Operator identity during the rehearsal
+
+Each disposable exchange uses a temporary JWT issuer and an in-memory session registry. The server verifies the signature, issuer, audience, token age, expiration and active session. The session supplies the role. Header overrides and the unrestricted sandbox role cannot grant access. The drill checks invalid, expired and revoked sessions, then exercises the following actions through the API.
+
+| Operator | Actions |
+| --- | --- |
+| Admin | Start the batch and record the archived acknowledgment |
+| Reviewer | Escalate and approve the claim after the escalation closes |
+| Pricing and Benefits | Add findings and return only escalations owned by their role |
+| Finance | Reserve, initiate, settle, reconcile and record the return |
+| Observer | Cannot start a batch |
+
+The operator rehearsal leaves the default browser sandbox and Demo unchanged. User sign-in, identity lifecycle, persistent session storage and actor-level audit attribution still require implementation and review.

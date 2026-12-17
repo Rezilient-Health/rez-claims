@@ -31,11 +31,14 @@
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres",
     "db:generate": "npm run generate -w @rez-claims/db",
-    "local:health": "node scripts/local-health.mjs"
+    "local:health": "node scripts/local-health.mjs",
+    "test:exchange": "node scripts/api-exchange-drill.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "jose": "6.3.1",
     "playwright": "1.60.0",
+    "ssh2": "1.17.0",
     "typescript": "~5.7.3"
   }
 }

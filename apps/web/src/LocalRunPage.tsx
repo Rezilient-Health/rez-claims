@@ -1,3 +1,8 @@
+import { Escalation } from './Escalation.js';
+import { useRef, useEffect } from 'react';
+import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
+import { notes, label as reasonLabel } from './ReviewReason.js';
+import './flow.css';
 import { AlertPanel } from './AlertPanel.js';
 import { Register } from './Register.js';
 import { References } from './References.js';
@@ -6,6 +11,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   reviewTeams,
+  Operator,
+  allowed,
+  ownsEscalation,
   WorkPage,
   exchangeReport,
   workKinds,
@@ -16,6 +24,7 @@ import {
 import { money } from './demoModel.js';
 import { Icon } from './Icon.js';
 import './localRun.css';
+import './journey.css';
 
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
@@ -50,9 +59,21 @@ const readable = (text: string) =>
     .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
 export function LocalRunPage() {
+  const session = useQuery({
+    queryKey: ['operator'],
+    queryFn: async () => {
+      const response = await fetch('/api/operator');
+      if (!response.ok) throw Error('Operator unavailable');
+      return Operator.parse((await response.json()).role);
+    },
+    refetchInterval: 15000,
+  });
+  const role = session.isError ? 'observer' : (session.data ?? 'observer');
+  const picker = useRef<HTMLDetailsElement>(null);
   const client = useQueryClient();
   const [referenceVersion, setReference] = useState('');
   const [target, setTarget] = useState(new URLSearchParams(location.search).get('batch') ?? '');
+  const [tools, toggle] = useState(false);
   const [showWork, show] = useState(false);
   const [work, setWork] = useState({ kind: 'ALL', hours: '0', page: '0' });
   const worklist = useQuery({
@@ -107,12 +128,17 @@ export function LocalRunPage() {
       if (command.action === 'start') {
         setTarget('');
         setPages([]);
+        toggle(false);
         setRun(command.id);
         filter(defaults);
         select('');
       }
     },
-    onSettled: () => client.invalidateQueries({ queryKey: key }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: key }),
+        client.invalidateQueries({ queryKey: ['operations'] }),
+      ]),
   });
   const batch = run ? query.data?.find((r) => r.id === run) : query.data?.[0];
   const rows = [...(batch?.claims ?? [])].sort(
@@ -139,6 +165,12 @@ export function LocalRunPage() {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  useEffect(() => {
+    if (!batch?.ready || !c) return;
+    const url = '/runs?batch=' + batch.id + '&claim=' + c.id;
+    if (location.pathname + location.search !== url)
+      window.history.replaceState(window.history.state, '', url);
+  }, [batch?.id, batch?.ready, c?.id]);
   const update = (field: keyof typeof defaults, value: string) => {
     filter({ ...filters, [field]: value });
     select('');
@@ -172,205 +204,223 @@ export function LocalRunPage() {
       <Link className="link" to="/">
         <Icon name="back" /> Review queue
       </Link>
-      <h1>Local claims</h1>
-      <p>
-        Local runs use 14 generated submissions. S3 demo runs exchange four or 14 generated fixtures
-        through the test bucket. All review, bank and response actions are simulated. No money
-        moves.
-      </p>
-      <AlertPanel
-        open={(id, claim) => {
-          browse([]);
-          setTarget(id);
-          setRun(id);
-          select(claim ?? '');
-          show(false);
-        }}
-      />
-      <section className="panel worklist">
-        <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
-          {showWork ? 'Hide worklist' : 'Open worklist'} · All runs
-        </button>
-        {showWork && (
-          <>
-            <div className="run-controls">
-              <label>
-                Needs attention
-                <select
-                  value={work.kind}
-                  onChange={(e) => setWork({ ...work, page: '0', kind: e.target.value })}
-                >
-                  {['ALL', ...workKinds].map((k) => (
-                    <option key={k} value={k}>
-                      {readable(k)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Age since intake
-                <select
-                  value={work.hours}
-                  onChange={(e) => setWork({ ...work, page: '0', hours: e.target.value })}
-                >
-                  {['0', '1', '24', '48', '72'].map((h) => (
-                    <option key={h} value={h}>
-                      {h === '0' ? 'Any age' : h + '+ hours'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {worklist.isError ? (
-              <p role="alert">
-                Worklist unavailable.{' '}
-                <button className="link" onClick={() => worklist.refetch()}>
-                  Retry
-                </button>
-              </p>
-            ) : worklist.data ? (
-              <>
-                <small>{worklist.data.total} matching items · Oldest first</small>
-                {worklist.data.items.map((item) => (
-                  <button
-                    className="work-item"
-                    disabled={mutation.isPending}
-                    key={item.claim ?? item.batch}
-                    onClick={() => {
-                      browse([]);
-                      setTarget(item.batch);
-                      setRun(item.batch);
-                      select(item.claim ?? '');
-                      show(false);
-                    }}
-                  >
-                    <span>
-                      <b>{item.scenario ? readable(item.scenario) : 'Stopped run'}</b>
-                      <small>
-                        Run {item.batch.slice(0, 6)} · {new Date(item.since).toLocaleString()}
-                      </small>
-                    </span>
-                    <span>{item.flags.map(readable).join(' · ')}</span>
-                    <strong>Open →</strong>
-                  </button>
+      <div className="row case-heading">
+        <h1>{c ? 'Claim review' : 'Local claims'}</h1>
+        <div className="case-actions">
+          <span>Simulated payments</span>
+          <button className="link" aria-expanded={tools} onClick={() => toggle(!tools)}>
+            {tools ? 'Close tools' : 'Run tools'}
+          </button>
+        </div>
+      </div>
+      <div hidden={!tools}>
+        <div className="case-bar">
+          {target && (
+            <button className="link" onClick={() => browse([])}>
+              All runs
+            </button>
+          )}
+          {before && (
+            <button
+              disabled={mutation.isPending}
+              className="link"
+              onClick={() => browse(pages.slice(0, -1))}
+            >
+              Newer runs
+            </button>
+          )}
+          {before && query.data?.length === 0 && <span>No older runs</span>}
+          {run && query.data && !batch && (
+            <button className="link" onClick={() => browse([])}>
+              Return to latest runs
+            </button>
+          )}
+          {batch && (
+            <label>
+              Run
+              <select
+                value={batch.id}
+                onChange={(e) => {
+                  setRun(e.target.value);
+                  filter(defaults);
+                  select('');
+                  mutation.reset();
+                }}
+              >
+                {query.data?.map((b) => (
+                  <option value={b.id} key={b.id}>
+                    {b.s3Demo ? 'S3 demo' : 'Local'} · {new Date(b.createdAt).toLocaleString()} ·{' '}
+                    {b.id.slice(0, 6)}
+                  </option>
                 ))}
-                {!worklist.data.items.length && <p>No items on this page.</p>}
-                <div className="run-actions">
-                  {[-1, 1].map((n) => (
+              </select>
+            </label>
+          )}
+          {query.data?.length === 10 && (
+            <button
+              disabled={mutation.isPending}
+              className="link"
+              onClick={() => browse([...pages, query.data!.at(-1)!.id])}
+            >
+              Older runs
+            </button>
+          )}
+        </div>
+        <AlertPanel
+          open={(id, claim) => {
+            browse([]);
+            setTarget(id);
+            setRun(id);
+            select(claim ?? '');
+            show(false);
+            toggle(false);
+          }}
+        />
+        <section className="panel worklist">
+          <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
+            {showWork ? 'Hide worklist' : 'Open worklist'} · All runs
+          </button>
+          {showWork && (
+            <>
+              <div className="run-controls">
+                <label>
+                  Needs attention
+                  <select
+                    value={work.kind}
+                    onChange={(e) => setWork({ ...work, page: '0', kind: e.target.value })}
+                  >
+                    {['ALL', ...workKinds].map((k) => (
+                      <option key={k} value={k}>
+                        {readable(k)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Age since intake
+                  <select
+                    value={work.hours}
+                    onChange={(e) => setWork({ ...work, page: '0', hours: e.target.value })}
+                  >
+                    {['0', '1', '24', '48', '72'].map((h) => (
+                      <option key={h} value={h}>
+                        {h === '0' ? 'Any age' : h + '+ hours'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {worklist.isError ? (
+                <p role="alert">
+                  Worklist unavailable.{' '}
+                  <button className="link" onClick={() => worklist.refetch()}>
+                    Retry
+                  </button>
+                </p>
+              ) : worklist.data ? (
+                <>
+                  <small>{worklist.data.total} matching items · Oldest first</small>
+                  {worklist.data.items.map((item) => (
                     <button
-                      key={n}
-                      className="link"
-                      disabled={
-                        n < 0
-                          ? work.page === '0'
-                          : (Number(work.page) + 1) * 10 >= worklist.data!.total
-                      }
-                      onClick={() => setWork({ ...work, page: String(Number(work.page) + n) })}
+                      className="work-item"
+                      disabled={mutation.isPending}
+                      key={item.claim ?? item.batch}
+                      onClick={() => {
+                        browse([]);
+                        setTarget(item.batch);
+                        setRun(item.batch);
+                        select(item.claim ?? '');
+                        show(false);
+                        toggle(false);
+                      }}
                     >
-                      {n < 0 ? 'Previous' : 'Next'} page
+                      <span>
+                        <b>{item.scenario ? readable(item.scenario) : 'Stopped run'}</b>
+                        <small>
+                          Run {item.batch.slice(0, 6)} · {new Date(item.since).toLocaleString()}
+                        </small>
+                      </span>
+                      <span>{item.flags.map(readable).join(' · ')}</span>
+                      <strong>Open →</strong>
                     </button>
                   ))}
-                </div>
-              </>
-            ) : (
-              <p role="status">Loading worklist…</p>
-            )}
-          </>
-        )}
-      </section>
-      <References value={referenceVersion} choose={setReference} />
-      <section className="panel run-controls">
-        {target && (
-          <button className="link" onClick={() => browse([])}>
-            All runs
-          </button>
-        )}
-        {before && (
-          <button
-            disabled={mutation.isPending}
-            className="link"
-            onClick={() => browse(pages.slice(0, -1))}
-          >
-            Newer runs
-          </button>
-        )}
-        {before && query.data?.length === 0 && <span>No older runs</span>}
-        {run && query.data && !batch && (
-          <button className="link" onClick={() => browse([])}>
-            Return to latest runs
-          </button>
-        )}
-        {batch && (
+                  {!worklist.data.items.length && <p>No items on this page.</p>}
+                  <div className="run-actions">
+                    {[-1, 1].map((n) => (
+                      <button
+                        key={n}
+                        className="link"
+                        disabled={
+                          n < 0
+                            ? work.page === '0'
+                            : (Number(work.page) + 1) * 10 >= worklist.data!.total
+                        }
+                        onClick={() => setWork({ ...work, page: String(Number(work.page) + n) })}
+                      >
+                        {n < 0 ? 'Previous' : 'Next'} page
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p role="status">Loading worklist…</p>
+              )}
+            </>
+          )}
+        </section>
+        <References value={referenceVersion} choose={setReference} />
+        <section className="panel run-controls">
           <label>
-            Run
+            New run · send 835
             <select
-              value={batch.id}
-              onChange={(e) => {
-                setRun(e.target.value);
-                filter(defaults);
-                select('');
-                mutation.reset();
-              }}
+              value={trigger}
+              onChange={(e) =>
+                change(e.target.value === 'SETTLEMENT' ? 'SETTLEMENT' : 'INITIATION')
+              }
             >
-              {query.data?.map((b) => (
-                <option value={b.id} key={b.id}>
-                  {b.s3Demo ? 'S3 demo' : 'Local'} · {new Date(b.createdAt).toLocaleString()} ·{' '}
-                  {b.id.slice(0, 6)}
-                </option>
-              ))}
+              <option value="INITIATION">At initiation</option>
+              <option value="SETTLEMENT">At settlement</option>
             </select>
           </label>
-        )}
-        {query.data?.length === 10 && (
+          <label>
+            New run · balance
+            <select
+              value={empty ? 'empty' : 'full'}
+              onChange={(e) => setEmpty(e.target.value === 'empty')}
+            >
+              <option value="full">$5,000</option>
+              <option value="empty">$0 · test shortfall</option>
+            </select>
+          </label>
           <button
-            disabled={mutation.isPending}
-            className="link"
-            onClick={() => browse([...pages, query.data!.at(-1)!.id])}
+            className="run-button"
+            disabled={
+              !query.data ||
+              query.isError ||
+              mutation.isPending ||
+              (batch?.ready === false && !batch.problem)
+            }
+            onClick={() =>
+              mutation.mutate({
+                action: 'start',
+                id: crypto.randomUUID(),
+                empty,
+                trigger,
+                ...(referenceVersion ? { referenceVersion } : {}),
+              })
+            }
           >
-            Older runs
+            Start local run
           </button>
-        )}
-        <label>
-          New run · send 835
-          <select
-            value={trigger}
-            onChange={(e) => change(e.target.value === 'SETTLEMENT' ? 'SETTLEMENT' : 'INITIATION')}
-          >
-            <option value="INITIATION">At initiation</option>
-            <option value="SETTLEMENT">At settlement</option>
-          </select>
-        </label>
-        <label>
-          New run · balance
-          <select
-            value={empty ? 'empty' : 'full'}
-            onChange={(e) => setEmpty(e.target.value === 'empty')}
-          >
-            <option value="full">$5,000</option>
-            <option value="empty">$0 · test shortfall</option>
-          </select>
-        </label>
-        <button
-          className="run-button"
-          disabled={
-            !query.data ||
-            query.isError ||
-            mutation.isPending ||
-            (batch?.ready === false && !batch.problem)
-          }
-          onClick={() =>
-            mutation.mutate({
-              action: 'start',
-              id: crypto.randomUUID(),
-              empty,
-              trigger,
-              ...(referenceVersion ? { referenceVersion } : {}),
-            })
-          }
-        >
-          Start local run
-        </button>
-      </section>
+        </section>
+      </div>
+      {query.data?.length === 0 && !before && (
+        <p className="panel empty">
+          {target
+            ? 'Run unavailable. Select All runs to continue.'
+            : 'Open Run tools to start a local run.'}
+        </p>
+      )}
       {query.isPending && <p role="status">Loading local claims…</p>}
       {query.isError && (
         <p role="alert">
@@ -383,12 +433,17 @@ export function LocalRunPage() {
       {mutation.isError && (
         <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
       )}
-      {batch?.referenceVersion && (
+      {tools && batch?.referenceVersion && (
         <p>
           Run pinned to synthetic version <b>{batch.referenceVersion}</b>
         </p>
       )}
-      {batch?.s3Demo && (
+      {batch?.s3Demo &&
+        !tools &&
+        (!batch.exchangeTick || Date.now() - Date.parse(batch.exchangeTick) > 90000) && (
+          <p role="status">Exchange paused. Open Run tools for connection details.</p>
+        )}
+      {batch?.s3Demo && tools && (
         <section className="panel run-detail">
           <h2>S3 demo · {batch.id.slice(0, 6)}</h2>
           <p>
@@ -460,78 +515,89 @@ export function LocalRunPage() {
       )}
       {batch && batch.ready && (
         <>
-          <Register
-            key={batch.id}
-            batch={batch}
-            open={(id) => {
-              filter(defaults);
-              select(id);
-              mutation.reset();
-              requestAnimationFrame(() => document.querySelector('.run-layout')?.scrollIntoView());
-            }}
-          />
-          <div className="run-bank">
-            <div>
-              Local bank<b>Simulated</b>
-            </div>
-            <div>
-              Available<b>{money((batch.funded ? 500000 : 0) - used)}</b>
-            </div>
-            <div>
-              Reserved<b>{money(used - paid)}</b>
-            </div>
-            <div>
-              Net paid<b>{money(paid - returned)}</b>
-            </div>
-            <div>
-              Returned<b>{money(returned)}</b>
-            </div>
-            <div>
-              835 timing<b>{readable(batch.trigger)}</b>
+          <div hidden={!tools}>
+            <Register
+              key={batch.id}
+              batch={batch}
+              open={(id) => {
+                filter(defaults);
+                select(id);
+                mutation.reset();
+                requestAnimationFrame(() =>
+                  document.querySelector('.run-layout')?.scrollIntoView(),
+                );
+              }}
+            />
+            <div className="run-bank">
+              <div>
+                Local bank<b>Simulated</b>
+              </div>
+              <div>
+                Available<b>{money((batch.funded ? 500000 : 0) - used)}</b>
+              </div>
+              <div>
+                Reserved<b>{money(used - paid)}</b>
+              </div>
+              <div>
+                Net paid<b>{money(paid - returned)}</b>
+              </div>
+              <div>
+                Returned<b>{money(returned)}</b>
+              </div>
+              <div>
+                835 timing<b>{readable(batch.trigger)}</b>
+              </div>
             </div>
           </div>
-          <section aria-label="Filter submissions" className="panel run-controls run-filters">
-            <label>
-              Search
-              <input
-                type="search"
-                placeholder="Claim, receipt or trace"
-                value={filters.search}
-                onChange={(e) => update('search', e.target.value)}
-              />
-            </label>
-            {controls.map(([field, title, values]) => (
-              <label key={field}>
-                {title}
-                <select value={filters[field]} onChange={(e) => update(field, e.target.value)}>
-                  <option value="">All</option>
-                  {values.map((v) => (
-                    <option key={v} value={v}>
-                      {field === 'employer' ? v : readable(v)}
-                    </option>
-                  ))}
-                </select>
+          <details className="case-picker panel" ref={picker}>
+            <summary>
+              <strong>
+                {c ? readable(c.scenario) : 'Choose claim'}{' '}
+                {c && '· ' + c.id.slice(0, 8).toUpperCase()}
+              </strong>
+              <span>Submissions · {visible.length}</span>
+            </summary>
+            <section aria-label="Filter submissions" className="panel run-controls run-filters">
+              <label>
+                Search
+                <input
+                  type="search"
+                  placeholder="Claim, receipt or trace"
+                  value={filters.search}
+                  onChange={(e) => update('search', e.target.value)}
+                />
               </label>
-            ))}
-            <button
-              className="link"
-              onClick={() => {
-                filter(defaults);
-                select('');
-              }}
-            >
-              Clear filters
-            </button>
-          </section>
-          <div className="run-layout">
-            <section className="panel run-list">
-              <h2>Submissions · {visible.length}</h2>
+              {controls.map(([field, title, values]) => (
+                <label key={field}>
+                  {title}
+                  <select value={filters[field]} onChange={(e) => update(field, e.target.value)}>
+                    <option value="">All</option>
+                    {values.map((v) => (
+                      <option key={v} value={v}>
+                        {field === 'employer' ? v : readable(v)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <button
+                className="link"
+                onClick={() => {
+                  filter(defaults);
+                  select('');
+                }}
+              >
+                Clear filters
+              </button>
+            </section>
+            <section className="run-list">
               {visible.map((r) => (
                 <button
                   key={r.id}
                   aria-pressed={c?.id === r.id}
                   onClick={() => {
                     select(r.id);
+                    if (picker.current) picker.current.open = false;
                     mutation.reset();
                   }}
                 >
@@ -548,6 +614,9 @@ export function LocalRunPage() {
                 </button>
               ))}
             </section>
+          </details>
+          <div className="run-layout flow-layout">
+            {c && <JourneySteps claim={c} batch={batch} />}
             {!c ? (
               <section className="panel run-detail" role="status">
                 {visible.length
@@ -555,191 +624,183 @@ export function LocalRunPage() {
                   : 'No matching submissions.'}
               </section>
             ) : (
-              <section key={c.id} className="panel run-detail">
-                <h2>{readable(c.scenario)}</h2>
-                {(['REVIEW', 'HELD'].includes(c.claim) || c.updates.length > 0) && (
-                  <details open={c.escalated}>
-                    <summary>
-                      Review team · {readable(c.owner ?? 'UNASSIGNED')}
-                      {c.escalated ? ' · Escalated' : ''}
-                    </summary>
-                    {c.escalated && (
-                      <aside>
-                        Approval paused. Return to review after investigation. Existing holds stay
-                        in place.
-                      </aside>
-                    )}
-                    {c.updates.map((u) => (
-                      <p key={u.revision}>
-                        <b>
-                          {readable(u.action)} · {readable(u.owner)}
-                        </b>{' '}
-                        {u.note}
-                        <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
+              <section key={c.id} className="panel run-detail flow-detail">
+                <JourneyHeader claim={c} batch={batch} />
+                {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
+                {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
+                <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
+                  <strong>{journey(c, batch).finished ? 'Complete' : 'What happens next'}</strong>
+                  <p>{journey(c, batch).next}</p>
+                  <Escalation
+                    canResolve={ownsEscalation(role, c.owner)}
+                    claim={c}
+                    disabled={mutation.isPending || query.isError}
+                    submit={(command) => mutation.mutate(command)}
+                  />
+                  {c.payment === 'NONE' && c.claim === 'APPROVED' && (
+                    <p>
+                      Available funds · <b>{money((batch.funded ? 500000 : 0) - used)}</b>
+                    </p>
+                  )}
+                  {c.reasons.length > 0 && (
+                    <aside>
+                      {c.reasons.map((r) => (
+                        <div key={r}>
+                          <strong>{reasonLabel(r)}</strong> · {notes[r]?.[1] ?? readable(r)}
+                        </div>
+                      ))}
+                      <p>
+                        {c.claim === 'REJECTED'
+                          ? 'Stopped before the pricing queue.'
+                          : 'Payment is blocked pending review.'}
                       </p>
-                    ))}
-                    {['REVIEW', 'HELD'].includes(c.claim) && (
-                      <form
-                        key={c.version}
-                        className="run-controls"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                            'value',
-                          );
-                          if (
-                            op !== 'ASSIGN' &&
-                            op !== 'NOTE' &&
-                            op !== 'ESCALATE' &&
-                            op !== 'RETURN'
-                          )
-                            return;
-                          const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
-                          const note = e.currentTarget.querySelector('input')!;
-                          if (
-                            (op === 'ESCALATE' && team === 'REVIEWER') ||
-                            (op === 'ASSIGN' && team === c.owner) ||
-                            note.value.trim().length < 3
-                          ) {
-                            note.setCustomValidity(
-                              note.value.trim().length < 3
-                                ? 'Enter at least three characters.'
-                                : op === 'ASSIGN'
-                                  ? 'Choose a different team.'
-                                  : 'Choose Benefits or Pricing to escalate.',
-                            );
-                            note.reportValidity();
-                            note.setCustomValidity('');
-                            return;
-                          }
+                    </aside>
+                  )}
+                  {c.payment === 'AWAITING_FUNDS' && (
+                    <aside>
+                      {batch.funded
+                        ? 'Funds added. Recheck the balance before payout.'
+                        : 'Insufficient funds. No money reserved or sent.'}
+                    </aside>
+                  )}
+                  {c.remit === 'REJECTED' && (
+                    <aside>
+                      Response rejected. Reconciliation is blocked. Preserve the published file for
+                      investigation.
+                    </aside>
+                  )}
+                  {mismatch && (
+                    <aside>
+                      Bank amount differs from the approved payment. Settlement and reconciliation
+                      require a corrected confirmation.
+                    </aside>
+                  )}
+                  <div className="run-actions">
+                    {allowed(role, 'settle') && c.payment === 'INITIATED' && !mismatch && (
+                      <button
+                        className="link"
+                        disabled={mutation.isPending || query.isError}
+                        onClick={() =>
                           mutation.mutate({
+                            action: 'settle',
                             id: c.id,
                             version: c.version,
-                            action: 'review_update',
-                            operation: op,
-                            owner: op === 'RETURN' ? 'REVIEWER' : op === 'NOTE' ? c.owner! : team,
-                            note: String(f.get('note')).trim(),
-                          });
-                        }}
+                            bankReference: crypto.randomUUID(),
+                            confirmedCents: c.review!.total! - 1,
+                          })
+                        }
                       >
-                        {!c.escalated && (
-                          <label>
-                            Assign to
-                            <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
-                              {reviewTeams.map((t) => (
-                                <option key={t} value={t}>
-                                  {readable(t)}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                        <label>
-                          Internal note · synthetic only, letters and punctuation
-                          <input
-                            required
-                            name="note"
-                            minLength={3}
-                            maxLength={240}
-                            pattern="[a-zA-Z .,!?'\x2D]{3,240}"
-                            placeholder="No patient details or IDs"
-                          />
-                        </label>
-                        <fieldset
-                          style={{ border: 0, padding: 0, minWidth: 0 }}
-                          disabled={mutation.isPending || query.isError}
-                          className="run-actions"
-                        >
-                          {!c.escalated && (
-                            <button className="run-button" value="ASSIGN">
-                              Assign
-                            </button>
-                          )}
-                          {c.owner && (
-                            <button className="link" value="NOTE">
-                              Add note
-                            </button>
-                          )}
-                          {c.escalated ? (
-                            <button className="run-button" value="RETURN">
-                              Return to review
-                            </button>
-                          ) : (
-                            <button className="link" value="ESCALATE">
-                              Escalate to selected specialist
-                            </button>
-                          )}
-                        </fieldset>
-                      </form>
+                        Simulate one cent short
+                      </button>
                     )}
-                  </details>
-                )}
-                <small>Receipt · {c.receipt}</small>
-                <small>
-                  SYN-E · Received {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} ·
-                  AI off
-                </small>
-                {c.submission ? (
-                  <details>
-                    <summary>
-                      Review {c.submission.type} · {c.submission.claimReference} ·{' '}
-                      {money(c.submission.billedCents)}
-                    </summary>
-                    <p>
-                      Interchange {c.submission.source.interchange} · Group{' '}
-                      {c.submission.source.group} · Transaction {c.submission.source.transaction}
-                    </p>
-                    {c.submission.lines.map((l) => (
-                      <p key={l.lineNo}>
-                        {l.serviceDate} ·{' '}
-                        {[l.revenueCode, l.code, ...l.modifiers].filter(Boolean).join(' / ')} ×{' '}
-                        {l.units} · {money(l.billedCents)}
-                      </p>
-                    ))}
-                    <small>SHA-256 · {c.submission.source.sha256}</small>
-                  </details>
-                ) : (
-                  <p>Unable to decode the 837 envelope.</p>
-                )}
-                <div className="run-states">
-                  {[
-                    ['Claim', c.claim],
-                    [
-                      'Payment',
-                      c.events.some((e) => e.action === 'PAYMENT_RETURNED')
-                        ? 'RETURNED'
-                        : c.payment,
-                    ],
-                    ['Remittance', c.remit],
-                  ].map(([label, state]) => (
-                    <div key={label}>
-                      {label}
-                      <b>{readable(state!)}</b>
-                    </div>
-                  ))}
+                    {c.documents.some((d) => d.requested) && (
+                      <aside role="status">
+                        {c.documents.some((d) => d.responseFailed)
+                          ? 'Response verification failed. Check the demo worker. Reconciliation remains blocked.'
+                          : 'Waiting for the S3 demo worker to archive and verify the response.'}
+                      </aside>
+                    )}
+                    {allowed(role, 'acknowledge') &&
+                      c.remit === 'SENT' &&
+                      c.documents
+                        .filter((d) => d.kind === '835' && d.sent && !d.requested)
+                        .map((doc) => (
+                          <div key={doc.id} className="run-actions">
+                            {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
+                              (response) => (
+                                <button
+                                  key={response}
+                                  className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
+                                  disabled={mutation.isPending || query.isError}
+                                  onClick={() => {
+                                    if (
+                                      response !== '999_ACCEPTED' &&
+                                      !window.confirm(
+                                        'Record a rejection? This blocks reconciliation for this synthetic submission.',
+                                      )
+                                    )
+                                      return;
+                                    mutation.mutate({
+                                      action: 'acknowledge',
+                                      id: c.id,
+                                      version: c.version,
+                                      documentId: doc.id,
+                                      response,
+                                    });
+                                  }}
+                                >
+                                  {response === '999_ACCEPTED'
+                                    ? 'Simulate matching 999'
+                                    : 'Reject with ' + response.split('_')[0]}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        ))}
+                    {options(c, batch.funded)
+                      .filter(([action]) => allowed(role, action))
+                      .map(([action, label]) => (
+                        <button
+                          className="run-button"
+                          key={action}
+                          disabled={mutation.isPending || query.isError}
+                          onClick={() =>
+                            mutation.mutate(
+                              action === 'settle'
+                                ? {
+                                    action,
+                                    id: c.id,
+                                    version: c.version,
+                                    bankReference: crypto.randomUUID(),
+                                    confirmedCents: c.review!.total!,
+                                  }
+                                : { id: c.id, version: c.version, action },
+                            )
+                          }
+                        >
+                          {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
+                        </button>
+                      ))}
+                  </div>
+                  {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
+                    <strong>Bank returned this payment. Finance review required.</strong>
+                  ) : (
+                    c.payment === 'RECONCILED' && (
+                      <strong>Settlement and remittance matched.</strong>
+                    )
+                  )}
+
+                  {(c.claim === 'HELD' || c.claim === 'REJECTED') && (
+                    <Link className="link" to={'/operations?tab=Exceptions&claim=' + c.id}>
+                      Review exception and replay →
+                    </Link>
+                  )}
                 </div>
-                {c.reasons.length > 0 && (
-                  <aside>
-                    {c.reasons.map((r) => (
-                      <div key={r}>{readable(r)}</div>
-                    ))}
-                    <p>
-                      {c.claim === 'REJECTED'
-                        ? 'Stopped before the pricing queue.'
-                        : 'Payment is blocked pending review.'}
-                    </p>
-                  </aside>
-                )}
                 {c.review && (
                   <>
-                    <h3>Pricing and eligibility</h3>
+                    <h3>Service breakdown</h3>
                     <p>
                       {c.review.eligible
                         ? 'Member and provider verified'
                         : 'Coverage or provider check failed'}{' '}
                       · Synthetic rates
                     </p>
+                    <div className="run-lines">
+                      <b>Service</b>
+                      <b>Billed</b>
+                      <b>Adjusted</b>
+                      <b>Payable</b>
+                      {c.review.lines.map((l, i) => (
+                        <div className="run-line" key={i}>
+                          <span>
+                            {l.code} × {l.units}
+                          </span>
+                          <span>{money(l.billed)}</span>
+                          <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
+                          <span>{l.paid === null ? '—' : money(l.paid)}</span>
+                        </div>
+                      ))}
+                    </div>
                     <details>
                       <summary>Eligibility and rate evidence</summary>
                       {c.review.evidence?.map((e) => (
@@ -770,227 +831,244 @@ export function LocalRunPage() {
                       ))}
                       <small>Roster · {c.review.roster}</small>
                       <small>Schedule · {c.review.schedule}</small>
+                      <small>
+                        Roster · {c.review.roster.slice(0, 8)} · Schedule ·{' '}
+                        {c.review.schedule.slice(0, 8)}
+                      </small>
+                      {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
                     </details>
-                    <div className="run-lines">
-                      <b>Service</b>
-                      <b>Billed</b>
-                      <b>Adjusted</b>
-                      <b>Payable</b>
-                      {c.review.lines.map((l, i) => (
-                        <div className="run-line" key={i}>
-                          <span>
-                            {l.code} × {l.units}
-                          </span>
-                          <span>{money(l.billed)}</span>
-                          <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
-                          <span>{l.paid === null ? '—' : money(l.paid)}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <small>
-                      Roster · {c.review.roster.slice(0, 8)} · Schedule ·{' '}
-                      {c.review.schedule.slice(0, 8)}
-                    </small>
-                    {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
                   </>
                 )}
-                {c.payment === 'AWAITING_FUNDS' && (
-                  <aside>
-                    {batch.funded
-                      ? 'Funds added. Recheck the balance before payout.'
-                      : 'Insufficient funds. No money reserved or sent.'}
-                  </aside>
-                )}
-                {c.remit === 'REJECTED' && (
-                  <aside>
-                    Response rejected. Reconciliation is blocked. Preserve the published file for
-                    investigation.
-                  </aside>
-                )}
-                {mismatch && (
-                  <aside>
-                    Bank amount differs from the approved payment. Settlement and reconciliation
-                    require a corrected confirmation.
-                  </aside>
-                )}
-                {options(c, batch.funded).length > 0 && (
-                  <small>
-                    Simulated role ·{' '}
-                    {c.claim !== 'APPROVED'
-                      ? 'Reviewer'
-                      : c.payment === 'SETTLED'
-                        ? 'Finance'
-                        : c.payment === 'NONE' || (c.payment === 'AWAITING_FUNDS' && batch.funded)
-                          ? 'Payment approver'
-                          : 'Bank'}
-                  </small>
-                )}
-                <div className="run-actions">
-                  {c.payment === 'INITIATED' && !mismatch && (
-                    <button
-                      className="link"
-                      disabled={mutation.isPending || query.isError}
-                      onClick={() =>
-                        mutation.mutate({
-                          action: 'settle',
-                          id: c.id,
-                          version: c.version,
-                          bankReference: crypto.randomUUID(),
-                          confirmedCents: c.review!.total! - 1,
-                        })
-                      }
-                    >
-                      Simulate one cent short
-                    </button>
-                  )}
-                  {c.documents.some((d) => d.requested) && (
-                    <aside role="status">
-                      {c.documents.some((d) => d.responseFailed)
-                        ? 'Response verification failed. Check the demo worker. Reconciliation remains blocked.'
-                        : 'Waiting for the S3 demo worker to archive and verify the response.'}
-                    </aside>
-                  )}
-                  {c.remit === 'SENT' &&
-                    c.documents
-                      .filter((d) => d.kind === '835' && d.sent && !d.requested)
-                      .map((doc) => (
-                        <div key={doc.id} className="run-actions">
-                          {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
-                            (response) => (
-                              <button
-                                key={response}
-                                className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
-                                disabled={mutation.isPending || query.isError}
-                                onClick={() => {
-                                  if (
-                                    response !== '999_ACCEPTED' &&
-                                    !window.confirm(
-                                      'Record a rejection? This blocks reconciliation for this synthetic submission.',
-                                    )
-                                  )
-                                    return;
-                                  mutation.mutate({
-                                    action: 'acknowledge',
-                                    id: c.id,
-                                    version: c.version,
-                                    documentId: doc.id,
-                                    response,
-                                  });
-                                }}
-                              >
-                                {response === '999_ACCEPTED'
-                                  ? 'Simulate matching 999'
-                                  : 'Reject with ' + response.split('_')[0]}
-                              </button>
-                            ),
-                          )}
-                        </div>
-                      ))}
-                  {options(c, batch.funded).map(([action, label]) => (
-                    <button
-                      className="run-button"
-                      key={action}
-                      disabled={mutation.isPending || query.isError}
-                      onClick={() =>
-                        mutation.mutate(
-                          action === 'settle'
-                            ? {
-                                action,
-                                id: c.id,
-                                version: c.version,
-                                bankReference: crypto.randomUUID(),
-                                confirmedCents: c.review!.total!,
-                              }
-                            : { id: c.id, version: c.version, action },
-                        )
-                      }
-                    >
-                      {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
-                    </button>
-                  ))}
-                </div>
-                {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
-                  <strong>Bank returned this payment. Finance review required.</strong>
-                ) : (
-                  c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>
-                )}
-                <h3>{batch.s3Demo ? 'S3 outbound · synthetic summaries' : 'Local outbound'}</h3>
-                {c.documents.map((d) => (
-                  <div key={d.id} className="row line">
-                    <div>
-                      {d.kind}
-                      {batch.s3Demo ? '-' : ' · '}
-                      {d.id}.json
-                      {d.summary && (
-                        <details>
-                          <summary>Review 835 · {money(d.summary.amount)}</summary>
-                          <p>
-                            Claim {d.summary.claim} · Trace {d.summary.trace}
-                          </p>
-                          {d.summary.lines.map((l, i) => (
-                            <p key={i}>
-                              {l.code} · Billed {money(l.billed)} · Adjusted {money(l.adjustment!)}{' '}
-                              · Paid {money(l.paid!)}
-                            </p>
-                          ))}
-                          <small>
-                            {d.sentAt
-                              ? 'Published ' + new Date(d.sentAt).toLocaleString()
-                              : 'Pending publication'}
-                          </small>
-                        </details>
-                      )}
-                      {batch.s3Demo && d.failedAt && (
-                        <button
-                          className="link"
-                          disabled={mutation.isPending || query.isError}
-                          onClick={() =>
+                {(['REVIEW', 'HELD'].includes(c.claim) || c.updates.length > 0) && (
+                  <details key={c.escalated ? 'history' : 'review-team'}>
+                    <summary>
+                      Review team · {readable(c.owner ?? 'UNASSIGNED')}
+                      {c.escalated ? ' · Escalated' : ''}
+                    </summary>
+                    {c.updates.map((u) => (
+                      <p key={u.revision}>
+                        <b>
+                          {u.action === 'RETURN' ? 'Resolved and returned' : readable(u.action)} ·{' '}
+                          {readable(u.owner)}
+                        </b>{' '}
+                        {u.note}
+                        <small>{new Date(u.at).toLocaleString()} · Simulated reviewer</small>
+                      </p>
+                    ))}
+                    {allowed(role, 'approve') &&
+                      !c.escalated &&
+                      ['REVIEW', 'HELD'].includes(c.claim) && (
+                        <form
+                          key={c.version}
+                          className="run-controls"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                              'value',
+                            );
+                            if (op !== 'ASSIGN' && op !== 'NOTE' && op !== 'ESCALATE') return;
+                            const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
+                            const note = e.currentTarget.querySelector('input')!;
+                            if (
+                              (op === 'ESCALATE' && team === 'REVIEWER') ||
+                              (op === 'ASSIGN' && team === c.owner) ||
+                              note.value.trim().length < 3
+                            ) {
+                              note.setCustomValidity(
+                                note.value.trim().length < 3
+                                  ? 'Enter at least three characters.'
+                                  : op === 'ASSIGN'
+                                    ? 'Choose a different team.'
+                                    : 'Choose Benefits or Pricing to escalate.',
+                              );
+                              note.reportValidity();
+                              note.setCustomValidity('');
+                              return;
+                            }
                             mutation.mutate({
-                              action: 'retry_exchange',
                               id: c.id,
                               version: c.version,
-                              documentId: d.id,
-                              failedAt: d.failedAt!,
-                            })
-                          }
+                              action: 'review_update',
+                              operation: op,
+                              owner: op === 'NOTE' ? c.owner! : team,
+                              note: String(f.get('note')).trim(),
+                            });
+                          }}
                         >
-                          {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
-                        </button>
+                          <p>
+                            Choose Benefits or Pricing and explain what needs investigation to
+                            escalate this claim.
+                          </p>
+                          <label>
+                            Assign to role
+                            <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
+                              {reviewTeams.map((t) => (
+                                <option key={t} value={t}>
+                                  {readable(t)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <label>
+                            Internal note · synthetic only, letters and punctuation
+                            <input
+                              required
+                              name="note"
+                              minLength={3}
+                              maxLength={240}
+                              pattern="[a-zA-Z .,!?'\x2D]{3,240}"
+                              placeholder="No patient details or IDs"
+                            />
+                          </label>
+                          <fieldset
+                            style={{ border: 0, padding: 0, minWidth: 0 }}
+                            disabled={mutation.isPending || query.isError}
+                            className="run-actions"
+                          >
+                            <button className="run-button" value="ASSIGN">
+                              Assign
+                            </button>
+
+                            {c.owner && (
+                              <button className="link" value="NOTE">
+                                Add note
+                              </button>
+                            )}
+                            <button className="link" value="ESCALATE">
+                              Escalate to selected specialist
+                            </button>
+                          </fieldset>
+                        </form>
                       )}
-                      {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
-                    </div>
-                    <span>
-                      {d.sent
-                        ? batch.s3Demo
-                          ? 'Pickup verified'
-                          : 'Published'
-                        : d.failed
+                  </details>
+                )}
+
+                <details>
+                  <summary>Files and history · {c.documents.length} outbound</summary>
+                  {c.submission ? (
+                    <details>
+                      <summary>
+                        Review {c.submission.type} · {money(c.submission.billedCents)}
+                      </summary>
+                      <p>
+                        {c.submission.claimReference} · Interchange{' '}
+                        {c.submission.source.interchange} · Group {c.submission.source.group} ·
+                        Transaction {c.submission.source.transaction}
+                      </p>
+                      {c.submission.lines.map((l) => (
+                        <p key={l.lineNo}>
+                          {l.serviceDate} ·{' '}
+                          {[l.revenueCode, l.code, ...l.modifiers].filter(Boolean).join(' / ')} ×{' '}
+                          {l.units} · {money(l.billedCents)}
+                        </p>
+                      ))}
+                      <small>SHA-256 · {c.submission.source.sha256}</small>
+                    </details>
+                  ) : (
+                    <p>Unable to decode the 837 envelope.</p>
+                  )}
+                  <h3>{batch.s3Demo ? 'S3 outbound · synthetic summaries' : 'Local outbound'}</h3>
+                  {c.documents.map((d) => (
+                    <div key={d.id} className="row line">
+                      <div>
+                        {d.kind}
+                        {batch.s3Demo ? '-' : ' · '}
+                        {d.id}.json
+                        {d.summary && (
+                          <details>
+                            <summary>Review 835 · {money(d.summary.amount)}</summary>
+                            <p>
+                              Claim {d.summary.claim} · Trace {d.summary.trace}
+                            </p>
+                            {d.summary.lines.map((l, i) => (
+                              <p key={i}>
+                                {l.code} · Billed {money(l.billed)} · Adjusted{' '}
+                                {money(l.adjustment!)} · Paid {money(l.paid!)}
+                              </p>
+                            ))}
+                            <small>
+                              {d.sentAt
+                                ? 'Published ' + new Date(d.sentAt).toLocaleString()
+                                : 'Pending publication'}
+                            </small>
+                          </details>
+                        )}
+                        {batch.s3Demo && d.failedAt && (
+                          <button
+                            className="link"
+                            disabled={mutation.isPending || query.isError}
+                            onClick={() =>
+                              mutation.mutate({
+                                action: 'retry_exchange',
+                                id: c.id,
+                                version: c.version,
+                                documentId: d.id,
+                                failedAt: d.failedAt!,
+                              })
+                            }
+                          >
+                            {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
+                          </button>
+                        )}
+                        {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
+                      </div>
+                      <span>
+                        {d.sent
                           ? batch.s3Demo
-                            ? 'Pickup failed · check worker'
-                            : 'Publication failed · retry pending'
-                          : 'Awaiting worker'}
-                    </span>
-                  </div>
-                ))}
-                <h3>History</h3>
-                {c.events.map((e) => (
-                  <div className="row line" key={e.action}>
-                    <span>
-                      {readable(e.action)} {e.amount !== null && money(e.amount)}
-                      <small>
-                        {e.actor}
-                        {e.actor_id && ' · ' + e.actor_id}
-                      </small>
-                      {e.resolution && (
+                            ? 'Pickup verified'
+                            : 'Published'
+                          : d.failed
+                            ? batch.s3Demo
+                              ? 'Pickup failed · check worker'
+                              : 'Publication failed · retry pending'
+                            : 'Awaiting worker'}
+                      </span>
+                    </div>
+                  ))}
+                  <h3>History</h3>
+                  {c.events.map((e) => (
+                    <div className="row line" key={e.action}>
+                      <span>
+                        {readable(e.action)} {e.amount !== null && money(e.amount)}
                         <small>
-                          {readable(e.resolution)} · Receipt {e.evidence_ref}
+                          {e.actor}
+                          {e.actor_id && ' · ' + e.actor_id}
                         </small>
-                      )}
-                      {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
-                    </span>
-                    <span>{new Date(e.at).toLocaleTimeString()}</span>
-                  </div>
-                ))}
+                        {e.resolution && (
+                          <small>
+                            {readable(e.resolution)} · Receipt {e.evidence_ref}
+                          </small>
+                        )}
+                        {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
+                      </span>
+                      <span>{new Date(e.at).toLocaleTimeString()}</span>
+                    </div>
+                  ))}
+                  <small>Receipt · {c.receipt}</small>
+                  <small>
+                    SYN-E · Received {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()}{' '}
+                    · AI off
+                  </small>
+                </details>
+                <div className="run-states">
+                  {[
+                    ['Claim', c.claim],
+                    [
+                      'Payment',
+                      c.events.some((e) => e.action === 'PAYMENT_RETURNED')
+                        ? 'RETURNED'
+                        : c.payment,
+                    ],
+                    ['Remittance', c.remit],
+                  ].map(([label, state]) => (
+                    <div key={label}>
+                      {label}
+                      <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
+                    </div>
+                  ))}
+                </div>
               </section>
             )}
           </div>

@@ -1,0 +1,105 @@
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { generateKeyPair, SignJWT, jwtVerify } from 'jose';
+import { createApiServer } from '@rez-claims/api';
+
+// Ephemeral issuer for the disposable drill. No credential endpoint or persistent key.
+export async function operatorLab(store) {
+  const { publicKey, privateKey } = await generateKeyPair('ES256');
+  const issuer = 'https://synthetic.invalid';
+  const audience = 'rez-claims-demo';
+  const sessions = new Map();
+  async function issue(role, overrides = {}) {
+    const sub = randomUUID(),
+      jti = randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    const jwt = await new SignJWT({
+      iss: issuer,
+      aud: audience,
+      sub,
+      jti,
+      iat: now,
+      exp: now + 300,
+      ...overrides,
+    })
+      .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
+      .sign(privateKey);
+    sessions.set(jti, { sub, role });
+    return { jwt, revoke: () => sessions.delete(jti) };
+  }
+  async function verify(header) {
+    if (!header?.startsWith('Bearer ')) return null;
+    const { payload } = await jwtVerify(header.slice(7), publicKey, {
+      issuer,
+      audience,
+      algorithms: ['ES256'],
+      typ: 'at+jwt',
+      maxTokenAge: '5m',
+      requiredClaims: ['exp', 'sub', 'jti', 'iat'],
+    });
+    const session = sessions.get(payload.jti);
+    return session?.sub === payload.sub ? session.role : null;
+  }
+  const server = createApiServer(undefined, undefined, store, verify);
+  const close = () => {
+    sessions.clear();
+    server.close();
+    server.closeAllConnections();
+  };
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/';
+    const request = (jwt, command, route = 'local-runs') =>
+      fetch(endpoint + route, {
+        method: command ? 'POST' : 'GET',
+        headers: {
+          ...(jwt ? { authorization: 'Bearer ' + jwt } : {}),
+          'x-role': 'sandbox',
+          'content-type': 'application/json',
+          'x-synthetic-run': '1',
+        },
+        ...(command ? { body: JSON.stringify(command) } : {}),
+        signal: AbortSignal.timeout(5000),
+      });
+    const revoked = await issue('admin');
+    revoked.revoke();
+    for (const jwt of [
+      undefined,
+      revoked.jwt,
+      'malformed',
+      (await issue('sandbox')).jwt,
+      (await issue('partner')).jwt,
+      (await issue('finance', { exp: 1 })).jwt,
+      (await issue('admin', { aud: 'other' })).jwt,
+      (await issue('admin', { iss: 'other' })).jwt,
+    ]) {
+      const response = await request(jwt);
+      assert.equal(response.status, 401);
+      await response.body.cancel();
+    }
+    const roles = new Map();
+    for (const role of ['admin', 'reviewer', 'finance', 'observer', 'pricing', 'benefits'])
+      roles.set(role, (await issue(role)).jwt);
+    const denied = async (role, command) => {
+      const res = await request(roles.get(role), command);
+      assert.equal(res.status, 403);
+      assert.equal((await res.json()).error, 'permission_denied');
+    };
+    await denied('observer', { action: 'start', id: randomUUID(), trigger: 'INITIATION' });
+    return {
+      close,
+      denied,
+      async run(role, command, route) {
+        const res = await request(roles.get(role), command, route);
+        const result = await res.json();
+        if (!res.ok) throw Error(result.error);
+        assert.equal(result.ok, true);
+      },
+    };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}

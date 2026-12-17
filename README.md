@@ -1,22 +1,26 @@
 # rez-claims
 
-**E2.6 reviewer labels and integration profiles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
 **Local claims and Demo are available. Human gates remain open for all 24 work packages.**
 
-[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
+[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Connector and role map](docs/CONNECTOR_MAP.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.5 operations workspace | E2.6 reviewer labels and integration profiles · awaiting_review | Review labels and choose sandbox providers and authentication options | H1.3 partner acceptance pending B2 and F3 inputs |
+| E1.4 synthetic authenticated sessions | E1.5 employee roles and partner boundaries · awaiting_review | Review the connector map and confirm employee group mappings, partner directories and pricing inputs | E1.6 employee sign-in and session UI pending identity configuration |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
-In **Local claims**, preview synthetic rates and rosters, start a run, assign or escalate reviews, inspect alerts and export the payment register. The [verification guide](docs/LOCAL_EVIDENCE.md) covers browser testing, recovery and a local load exercise with 1,008 claims.
+The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
+
+In **Local claims → Run tools**, preview synthetic rates and rosters, start a run, assign or escalate reviews, inspect alerts and export the payment register. The [verification guide](docs/LOCAL_EVIDENCE.md) covers browser testing, recovery and a local load exercise with 1,008 claims.
 
 Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a funding hold, replenishment, payment, 835 review and reconciliation. The [Demo](docs/REVIEW_PREVIEW.md) uses a separate dataset.
+
+[Automated exchange rehearsal](docs/INTEGRATIONS.md#local-api-rehearsal) · After building the workspace and starting local PostgreSQL, run `npm run test:exchange`. It tests 14 cases each over loopback HTTP and SFTP, including operator permissions, escalation, simulated payment, 835 delivery, acknowledgment, reconciliation and return. It uses temporary databases and generated files only.
 
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 

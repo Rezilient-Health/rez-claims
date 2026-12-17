@@ -1,8 +1,18 @@
+import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, NavLink, Outlet, Route, Routes, useMatch } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  useLocation,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useMatch,
+} from 'react-router-dom';
 import { Demo } from './Demo.js';
 import { Intake } from './Intake.js';
 import { Icon } from './Icon.js';
@@ -10,6 +20,12 @@ import './style.css';
 
 const client = new QueryClient();
 
+function DemoStart() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const pipeline = ['view', 'review', 'claim'].some((k) => params.has(k));
+  return <Navigate replace to={(pipeline ? '/demo/pipeline' : '/demo/queue') + search} />;
+}
 function DemoLayout() {
   const flow = useMatch('/demo/flow');
   return (
@@ -19,17 +35,14 @@ function DemoLayout() {
       </div>
       <h1>Demo</h1>
       <nav className="demo-tabs" aria-label="Demo pages">
-        <NavLink end className={({ isActive }) => (isActive || flow ? 'active' : '')} to="/demo">
-          <Icon name="file" />
-          Pipeline
+        <NavLink className={({ isActive }) => (isActive || flow ? 'active' : '')} to="/demo/queue">
+          <Icon name="queue" /> Review queue
+        </NavLink>
+        <NavLink to="/demo/pipeline">
+          <Icon name="file" /> Pipeline
         </NavLink>
         <NavLink to="/demo/intake">
-          <Icon name="file" />
-          File intake
-        </NavLink>
-        <NavLink to="/demo/queue">
-          <Icon name="queue" />
-          Review queue
+          <Icon name="file" /> File intake
         </NavLink>
         <NavLink to="/demo/activity">
           <Icon name="history" />
@@ -56,7 +69,7 @@ function ReviewHome() {
           </NavLink>
         )}
       </div>
-      <Demo />
+      <Queue activity={!!activity} />
     </main>
   );
 }
@@ -98,7 +111,8 @@ function Workspace() {
         <Route path="/runs" element={<LocalRunPage />} />
         <Route path="/activity" element={<ReviewHome />} />
         <Route path="/demo" element={<DemoLayout />}>
-          <Route index element={<Demo />} />
+          <Route index element={<DemoStart />} />
+          <Route path="pipeline" element={<Demo />} />
           <Route path="intake" element={<Intake />} />
           <Route path="flow" element={<Demo />} />
           <Route path="queue" element={<Demo />} />

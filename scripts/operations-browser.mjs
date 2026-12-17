@@ -20,8 +20,13 @@ try {
     const request = route.request();
     if (request.method() === 'POST') {
       const command = request.postDataJSON();
-      assert.equal(command.id, 'WM-10481');
-      assert.equal(command.revision, intercepted++);
+      if (command.id === 'WM-10479') {
+        assert.equal(command.action, 'Reopen');
+        assert.equal(command.revision, 0);
+      } else {
+        assert.equal(command.id, 'WM-10481');
+        assert.equal(command.revision, intercepted++);
+      }
       assert.ok(demo.update(command));
     }
     await route.fulfill({ json: demo.list() });
@@ -34,7 +39,13 @@ try {
       .click();
   const check = async () =>
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p.url());
-  await p.goto(root + '/demo/flow?claim=WM-10481');
+  await p.goto(root + '/demo');
+  await p.getByRole('link', { name: 'WM-10479', exact: true }).click();
+  await p.getByRole('heading', { name: /^Escalated ·/ }).waitFor();
+  await button('Reopen for review').click();
+  await button('Archive file').waitFor();
+  await p.goto(root + '/demo');
+  await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
   for (const action of [
     'Archive file',
     'Accept & return 999',

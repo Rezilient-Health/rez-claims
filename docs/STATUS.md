@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.6 reviewer labels and integration profiles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.5 operations workspace |
-| Current item | E2.6 reviewer labels and integration profiles |
+| Previous item | E1.4 synthetic authenticated sessions |
+| Current item | E1.5 employee roles and partner boundaries |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/review-labels-integrations` / `ad199c6` |
-| Scope / paths | Operations, contracts, scripts and integration roadmap. No live credentials or transfers. |
-| Next concrete step | Review labels and choose sandbox providers and authentication options |
-| Next item in phase | H1.3 partner acceptance pending B2 and F3 inputs |
-| Next queued package | H1.3 partner acceptance pending B2 and F3 inputs |
+| Branch / base | feat/role-routing / 6d3956b |
+| Scope / paths | Contracts, API, database policy, Operations, SFTP rehearsal and connector map. Okta provisional, generated files only. |
+| Next concrete step | Review the connector map and confirm employee group mappings, partner directories and pricing inputs |
+| Next item in phase | E1.6 employee sign-in and session UI pending identity configuration |
+| Next queued package | E1.6 employee sign-in and session UI pending identity configuration |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated E2.6 evidence below. |
+| Verification | See dated E1.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -311,3 +311,31 @@ Codex implemented eight [Operations tools](OPERATIONS_WORKSPACE.md) under sectio
 ### December 17, 2026 — E2.6 reviewer labels and integration profiles — awaiting_review
 
 Codex added clickable reviewer notes, searchable labels and ten offline integration routes under sections 8 and 11–14. See [integration plan](INTEGRATIONS.md) for A2, B3, E1, F2, G1–G3 and H1/H2 dependencies. npm run check, operations drill, browser checks including the complete Demo, and in-process save/reload validation passed. The later expanded database round trip awaits CI after two automatic approval timeouts. No connections, secrets or transfers activated.
+
+### December 17, 2026 — E2.7 guided claim review — awaiting_review
+
+Codex connected Review queue and Activity to the Operations read model and added guided local review for sections 8, 11 and 12. No role or release policy changes. npm run check, operations drill, both browser suites and local health passed. Chromium confirmed the selected receipt opens from the main queue without loading Demo on desktop and mobile. The presentation flow passed separately. Registry access timed out so the local preview uses read-only compiled web, contracts and database mounts over existing images. A standard rebuild can replace the mounts when connectivity returns.
+
+### December 17, 2026 — E2.8 escalation resolution and Demo queue — awaiting_review
+
+Codex implemented Richard’s queue and escalation request in the web client. Operations shows the request, assigned team, follow-up notes and resolution using existing review commands. A return leaves any original hold and approval controls intact. Demo starts in Review queue and opens the selected walkthrough. No changes to permissions, payment release or partner access. Web build, npm run test:browser and node scripts/operations-browser.mjs passed with desktop and mobile coverage. The additional WM-10479 reopen case passed in an isolated preview store. The workspace build passed. Four API tests could not bind localhost in the sandbox. Automatic approval timed out for rerunning npm run check and the expanded browser script with the additional reopen case. Rerun both with localhost access. GitHub fetch and PR status requests timed out. Review locally and publish the branch when GitHub connectivity returns. No acceptance granted.
+
+### December 17, 2026 — B3.4 synthetic API exchange — awaiting_review
+
+Codex added a loopback adapter and disposable worker test for B3 and F2. All ten integration package tests, npm run test:exchange and the Operations drill passed. Verified 14 generated submissions, archived responses, restart, lost confirmation and reconciliation. The earlier E2.8 npm run check, extended Operations browser suite and local health rerun passed. No live settings, partner validation or release permissions changed.
+
+### December 17, 2026 — G1.4 simulated bank connector — awaiting_review
+
+Codex implemented a synthetic bank port, loopback adapter and mock bank under G1–G3. All 12 integration package tests and npm run test:exchange passed. The register showed zero net paid and 12500 cents outstanding after replaying a return. No live ACH, releases, bank credentials or changes to Demo. Provider mapping and finance approval remain open.
+
+### December 17, 2026 — B3.5 isolated SFTP exchange — awaiting_review
+
+Codex added SSH key authentication and host pinning to the isolated SFTP test for B3/F2. npm run check passed 56 tests. npm run test:exchange, npm run test:browser and node scripts/operations-browser.mjs passed. Wrong key and pin, replay, conflict, archive, delivery and return checks passed. SSH is a test dependency only. No network destinations from Settings are active.
+
+### December 17, 2026 — E1.4 synthetic authenticated sessions — awaiting_review
+
+Codex added optional per-request authentication to the API for E1 and a disposable JWT issuer to the test harness. npm run check passed 56 tests. Both npm run test:exchange transports passed with denied cross-role actions and blocked approval during escalation. The Operations drill passed with a pg concurrent query deprecation warning. No production authentication, persistent identity or actor attribution is claimed. The default local service and Demo retain existing roles. Review the rehearsal before connecting external systems.
+
+### December 17, 2026 — E1.5 employee roles and partner boundaries — awaiting_review
+
+Codex implemented Richard’s employee and SFTP direction under E1/E2 and B3/F2. See [connector map](CONNECTOR_MAP.md). Role checks use the stored owner under the batch lock. The mock partner uses a separate key and can drop new claims, collect remittances and upload responses. npm run check passed 56 tests. npm run test:exchange and both browser suites passed, including role restrictions, specialist returns and independent Demo. Local API preview uses a read-only compiled mount. Okta is provisional. No live account, partner route or rate activated. Await the fee schedule and scenario transcript before pricing changes.

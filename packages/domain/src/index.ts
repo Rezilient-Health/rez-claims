@@ -14,3 +14,4 @@ export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';
 export { checkFunding } from './funding.js';
 export { priceLocal, localLine } from './localPricing.js';
+export { submitReserved, type BankPort, type Payout, type BankRecord } from './bank.js';

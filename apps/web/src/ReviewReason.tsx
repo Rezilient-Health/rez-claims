@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { exception, type CaseRow } from '@rez-claims/contracts';
 
 type Note = [label: string, description: string, next: string];
-const notes: Record<string, Note> = {
+export const notes: Record<string, Note> = {
   EXACT_DUPLICATE: [
     'Duplicate',
     'This is an exact duplicate. The claim reference, member, billing provider and service dates match an earlier accepted submission.',
@@ -143,6 +143,15 @@ export function reasons(row: CaseRow) {
   ];
 }
 export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
+  if (row.escalated)
+    return (
+      <Link
+        className="review-badge escalation-link"
+        to={'/runs?batch=' + row.batch + '&claim=' + row.id}
+      >
+        Review escalation · {human(row.owner ?? 'Specialist')} ›
+      </Link>
+    );
   const codes = reasons(row);
   const first = codes[0];
   if (!first)

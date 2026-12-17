@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { NavLink, useMatch, useSearchParams } from 'react-router-dom';
+import { NavLink, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 import { PreviewQueue, ReviewStatus, type Claim, type Command } from '@rez-claims/contracts';
 import { Pipeline } from './Pipeline.js';
 import { stageLabel } from './demoModel.js';
@@ -54,7 +54,8 @@ async function load(command?: Command) {
 
 export function Demo() {
   const client = useQueryClient();
-  const pipeline = !!useMatch('/demo');
+  const navigate = useNavigate();
+  const pipeline = !!useMatch('/demo/pipeline');
   const flow = !!useMatch('/demo/flow');
   const [params, setParams] = useSearchParams();
   const demoActivity = useMatch('/demo/activity');
@@ -234,24 +235,56 @@ export function Demo() {
                 </thead>
                 <tbody>
                   {rows.slice(current * 10, current * 10 + 10).map((c) => (
-                    <tr key={c.id} onClick={() => open(c.id)}>
+                    <tr
+                      key={c.id}
+                      onClick={(event) => {
+                        if (!(event.target as HTMLElement).closest('button,a'))
+                          navigate('/demo/flow?claim=' + c.id);
+                      }}
+                    >
                       <td>
-                        <button className="link">{c.id}</button>
+                        <NavLink className="link" to={'/demo/flow?claim=' + c.id}>
+                          {c.id}
+                        </NavLink>
                         <small>{c.member}</small>
+                        {c.status === 'Escalated' && (
+                          <small className="demo-mobile-reason">Escalated · {c.reason}</small>
+                        )}
                       </td>
                       <td>{date(c.received)}</td>
                       <td>
                         {c.facility}
                         <small>{c.type}</small>
                       </td>
-                      <td>{c.reason}</td>
+                      <td>
+                        {c.stage === 'quarantine'
+                          ? 'Interchange rejected'
+                          : c.stage === 'rejected'
+                            ? 'Duplicate'
+                            : c.reason}
+                        {c.status === 'Escalated' && (
+                          <small>
+                            {c.stage === 'receipt'
+                              ? 'Review escalation'
+                              : c.stage === 'held'
+                                ? 'Resolve hold'
+                                : 'Review correction'}
+                          </small>
+                        )}
+                      </td>
                       <td>{total(c)}</td>
                       <td>
                         <Badge claim={c} />
                         {c.stage !== 'receipt' && <small>{stageLabel(c.stage)}</small>}
                       </td>
                       <td>
-                        <Icon name="next" />
+                        <button
+                          className="link"
+                          onClick={() => open(c.id)}
+                          aria-label={'Details for ' + c.id}
+                        >
+                          Details
+                        </button>
                       </td>
                     </tr>
                   ))}

@@ -1,9 +1,24 @@
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
 import { scenarios, type LocalRuns } from './localRun.js';
-export const Operator = z.enum(['sandbox', 'reviewer', 'finance', 'admin', 'observer']);
+export const Operator = z.enum([
+  'sandbox',
+  'reviewer',
+  'pricing',
+  'benefits',
+  'finance',
+  'admin',
+  'observer',
+]);
 export type Operator = z.infer<typeof Operator>;
+export function ownsEscalation(role: Operator, owner: string | null) {
+  return (
+    (owner === 'PRICING' || owner === 'BENEFITS') &&
+    (role === 'sandbox' || role === owner.toLowerCase())
+  );
+}
 export function allowed(role: Operator, action: string) {
+  if (role === 'pricing' || role === 'benefits') return action === 'review_update';
   const permission = ['approve', 'resolve', 'review_update'].includes(action)
     ? 'reviewer'
     : [
@@ -102,6 +117,9 @@ export const Overview = z.object({
       revoked: z.array(z.string()),
     }),
   ),
+  activity: z
+    .array(z.object({ claim: z.uuid(), at: z.string(), action: z.string(), actor: z.string() }))
+    .default([]),
   rows: z.array(
     z.object({
       id: z.uuid(),
@@ -110,6 +128,8 @@ export const Overview = z.object({
       scenario: z.enum(scenarios),
       at: z.string(),
       reference: z.string(),
+      billed: z.int().nullable(),
+      type: z.string().nullable(),
       member: z.string(),
       owner: z.string().nullable(),
       escalated: z.boolean(),

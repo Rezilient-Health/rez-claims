@@ -9,8 +9,8 @@ import {
   createScheduleStore,
   createRosterStore,
 } from '@rez-claims/db';
-import { InboundReceiptPoller } from '@rez-claims/domain';
-import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { InboundReceiptPoller, type ClaimFileExchangePort } from '@rez-claims/domain';
+import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { inspectEnvelope } from '@rez-claims/x12';
 
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -75,9 +75,32 @@ export async function priceBatch(
   if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
   await claims.process(batch, worker, snapshot, await schedules.importProposal(draft));
 }
-export async function localRuns(url: string, root: string) {
+export async function localRuns(
+  url: string,
+  root: string,
+  lab?:
+    | ((storage: LocalFolderExchangeAdapter) => ClaimFileExchangePort)
+    | {
+        port: number;
+        token: string;
+        paths: ConstructorParameters<typeof SyntheticApiExchange>[0];
+      },
+) {
+  if (
+    lab &&
+    !/^postgresql:\/\/claims_local:claims_local_only@127\.0\.0\.1:54329\/claims_drill_[a-f0-9]{32}$/.test(
+      url,
+    )
+  )
+    throw Error('ISOLATED_DATABASE_REQUIRED');
   const directory = join(root, 'rehearsal');
-  const files = await LocalFolderExchangeAdapter.create(directory);
+  const archive = await LocalFolderExchangeAdapter.create(directory);
+  const files =
+    typeof lab === 'function'
+      ? lab(archive)
+      : lab
+        ? new SyntheticApiExchange(lab.paths, lab.port, lab.token, archive)
+        : archive;
   const claims = createLocalClaims(url),
     receipts = createReceiptStore(url),
     schedules = createScheduleStore(url),
@@ -97,22 +120,23 @@ export async function localRuns(url: string, root: string) {
   );
   async function prepare(batch: string, correction?: string) {
     current = batch;
-    for (const scenario of scenarios) {
-      const key = batch + '-' + scenario + '.json';
-      const data = fixture(batch, scenario, correction);
-      try {
-        await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-        if (digest(await files.readInbound(key)) !== digest(data))
-          throw new Error('LOCAL_ARCHIVE_FAILED');
+    if (!lab)
+      for (const scenario of scenarios) {
+        const key = batch + '-' + scenario + '.json';
+        const data = fixture(batch, scenario, correction);
+        try {
+          await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+          if (digest(await files.readInbound(key)) !== digest(data))
+            throw new Error('LOCAL_ARCHIVE_FAILED');
+        }
       }
-    }
     const status = await poller.poll(Date.now());
     if (status.failed || status.verificationFailures) throw new Error('LOCAL_ARCHIVE_FAILED');
     for (const scenario of scenarios) {
       const sha = digest(fixture(batch, scenario, correction));
-      const copy = await files.readVerifiedArchive(sha);
+      const copy = await archive.readVerifiedArchive(sha);
       if (!copy) return; // Wait for the normal stable-file check.
       await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
     }
@@ -135,7 +159,7 @@ export async function localRuns(url: string, root: string) {
       for (const d of await claims.unsent()) {
         try {
           const bytes = Buffer.from(JSON.stringify(d.payload));
-          const result = await files.publishOutbound(d.id + '.json', bytes);
+          const result = await files.publishOutbound(d.id + '.json', bytes, d.kind);
           if (result.sha256 !== digest(bytes) || result.size !== bytes.length)
             throw new Error('INVALID_LOCAL_DELIVERY');
           await claims.sent(d.id, result.sha256);
