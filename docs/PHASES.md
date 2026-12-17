@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.3 local replay tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F1.2 arithmetic verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -255,7 +255,7 @@ Status: `in_progress` · Estimate: 18 person-days · Gate: Gate F: balanced prof
 
 ### F1 — 835 builder and invariants
 
-Status: `not_started` · Estimate: 8 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 8 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: B1, A2, D5; guides; decisions 1/6; Q2/Q3. Source: §§7, 12.
 
