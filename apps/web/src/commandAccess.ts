@@ -1,8 +1,31 @@
-export function checkCommandAccess(status: number) {
+export class VerificationError extends Error {}
+export async function checkCommandAccess(response: Response) {
+  const status = response.status;
   if (status === 401)
     throw Error('Your session changed or expired. Sign in again before continuing.');
   if (status === 403)
     throw Error(
       'Your role cannot perform this action on this run. Ask an administrator to check access.',
     );
+
+  if (status !== 409) return;
+  const body = await response.json().catch(() => null);
+  switch (body?.reason) {
+    case 'schedule':
+      throw new VerificationError(
+        'The fee schedule no longer matches the original import. Ask Pricing to verify the schedule version and rates before retrying.',
+      );
+    case 'roster':
+      throw new VerificationError(
+        'The eligibility roster no longer matches the original import. Ask Benefits to verify coverage for the service dates before retrying.',
+      );
+    case 'reference':
+      throw new VerificationError(
+        'The saved reference version could not be verified. Ask an administrator to check the original import before retrying.',
+      );
+    case 'reprice':
+      throw new VerificationError(
+        'The recorded decision could not be reproduced. Review eligibility and line amounts with Benefits and Pricing before retrying.',
+      );
+  }
 }

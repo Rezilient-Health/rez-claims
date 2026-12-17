@@ -207,3 +207,9 @@ After a build with local PostgreSQL running, use `npm run test:schedule-integrit
 **Eligibility evidence** uses the roster attached to the synthetic run. Before pricing, claim decisions, simulated payment and 835 publication, the system verifies the roster input hash and the full parsed snapshot. A substituted snapshot, changed member record or invalid source pauses processing even if the selected member still appears eligible. The outbound check also rebuilds the original decision and compares its evidence. Preserve the original snapshot and review the discrepancy with Benefits.
 
 Use `npm run test:roster-integrity` after building with local PostgreSQL available. The rehearsal creates a disposable database, changes the roster and eligibility evidence, checks blocked actions and restores the original records to verify recovery.
+
+### When verification stops an action
+
+The claim and payment screens show the next step when a decision fails verification. Pricing reviews changed schedules, Benefits reviews roster discrepancies, and an administrator reviews the saved reference version. If the decision cannot be reproduced, compare both the eligibility evidence and service line amounts. The warning does not transfer ownership. Use the review team controls for a handoff where permitted.
+
+A failed batch reservation leaves the entire requested batch unreserved. Check the refreshed run before retrying. Access denials and unrelated conflicts retain their separate messages.

@@ -646,3 +646,12 @@ h3 {
 .employee-session::backdrop { background:rgba(0,23,52,.46); }
 .employee-session select { padding:8px; margin: 8px; border:1px solid #b6cadd; border-radius:6px; }
 .employee-session .run-actions { margin-top:14px; }
+
+.command-alert[role='alert'] {
+  border-left: 4px solid #b23c24;
+  background: #fff6ef;
+  color: #802e1d;
+  padding: 16px;
+  margin-block: 12px;
+}
+.command-alert p { margin: 6px 0 0; color: inherit; }

@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.11 verify eligibility snapshot provenance before pricing and review decisions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C1.13 verify stored schedule content against import provenance before approval and release | C2.11 verify eligibility snapshot provenance before pricing and review decisions · awaiting_review | Explain roster and schedule verification failures in the claim review and grouped payment flows | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
+| C2.11 verify eligibility snapshot provenance before pricing and review decisions | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision · awaiting_review | Identify schedule and roster exceptions before the reviewer attempts a decision | E2.13 identify and filter verification exceptions in the local reviewer worklist |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

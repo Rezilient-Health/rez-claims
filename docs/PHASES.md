@@ -1,6 +1,6 @@
 # Phase plan
 
-**C2.11 verify eligibility snapshot provenance before pricing and review decisions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **E2.12** — Show action-specific verification failures in claim review and payments.
+- [ ] **E2.13** — Flag reference integrity exceptions in the local worklist.
+- [x] **E2.12** — Show action-specific verification failures in claim review and payments.
 - [x] **C2.11** — Verify pinned eligibility inputs before pricing and claim decisions.
 - [x] **C1.13** — Verify schedule provenance before approval and release.
 - [x] **C1.12** — Show saved-version differences against recorded worker pricing.

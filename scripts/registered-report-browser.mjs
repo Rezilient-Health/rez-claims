@@ -206,6 +206,42 @@ await sandbox((lab) =>
           .waitFor();
       }
       assert.deepEqual((await store.list(undefined, batch))[0].claims, beforeDates);
+      // Inject integrity failures in the disposable database only.
+      const candidate = sample('multi-unit');
+      await page.goto('http://127.0.0.1:4311/runs?batch=' + batch + '&claim=' + candidate.id);
+      const approve = page.getByRole('button', { name: 'Approve as priced' });
+      await approve.waitFor();
+      const roster = (
+        await lab.db.query('SELECT source_hash FROM roster_snapshots WHERE id=$1', [
+          candidate.review.roster,
+        ])
+      ).rows[0];
+      const setHash = (hash) =>
+        lab.db.query('UPDATE roster_snapshots SET source_hash=$1 WHERE id=$2', [
+          hash,
+          candidate.review.roster,
+        ]);
+      await setHash('2'.repeat(64));
+      await approve.click();
+      await page.getByText(/Ask Benefits to verify coverage/).waitFor();
+      assert.ok(await page.locator('.command-alert').evaluate((e) => e === document.activeElement));
+      await setHash(roster.source_hash);
+      const setRate = (amount) =>
+        lab.db.query(
+          "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1'",
+          [amount, candidate.review.schedule],
+        );
+      await setRate(2501);
+      await approve.click();
+      await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.goto('http://127.0.0.1:4311/operations?tab=Payments&run=' + batch);
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.getByRole('button', { name: 'Approve and reserve batch' }).click();
+      await page.getByText(/Batch stopped · No funds reserved/).waitFor();
+      await page.getByText(/Ask Pricing to verify the schedule/).waitFor();
+      await setRate(2500);
+      assert.deepEqual((await store.list(undefined, batch))[0].claims, beforeDates);
       await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
       const holds = page.getByRole('region', { name: 'Hold reasons' });
       await holds.getByText(/5 of 13 documented reasons/).waitFor();

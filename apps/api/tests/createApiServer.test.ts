@@ -65,3 +65,54 @@ test('older synthetic runs use a single opaque cursor', async (t) => {
   for (const bad of ['page=-1', 'hours=1.5', 'kind=FAKE', 'kind=HELD&kind=HELD', 'extra=1'])
     assert.equal((await fetch(work + '?' + bad)).status, 400);
 });
+
+test('only known integrity failures expose a safe reason on local and group commands', async (t) => {
+  let problem = 'SCHEDULE_CHANGED';
+  const fail = async () => {
+    throw new Error(problem);
+  };
+  const server = createApiServer(undefined, undefined, {
+    worklist: async () => ({ total: 0, items: [] }),
+    list: async () => [],
+    command: fail,
+    operate: fail,
+    overview: fail,
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const id = 'fee250a1-ace2-4761-a03b-757b1d3a0459';
+  for (const group of [false, true]) {
+    const path = group ? 'operations' : 'local-runs';
+    const error = group ? 'operation_conflict' : 'command_conflict';
+    const post = (): Promise<Response> =>
+      fetch('http://127.0.0.1:' + address.port + '/api/' + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+        body: JSON.stringify(
+          group
+            ? { action: 'group', batch: id, total: 100, items: [{ id, version: 1 }] }
+            : { action: 'approve', id, version: 1 },
+        ),
+      });
+    for (const [message, reason] of Object.entries({
+      SCHEDULE_CHANGED: 'schedule',
+      ROSTER_CHANGED: 'roster',
+      REFERENCE_CHANGED: 'reference',
+      REPRICE_REQUIRED: 'reprice',
+    })) {
+      problem = message;
+      const result = await post();
+      assert.equal(result.status, 409);
+      assert.deepEqual(await result.json(), { error, reason });
+    }
+    problem = 'SCHEDULE_CHANGED unknown detail';
+    assert.deepEqual(await (await post()).json(), { error });
+    problem = 'FORBIDDEN';
+    assert.equal((await post()).status, 403);
+  }
+});

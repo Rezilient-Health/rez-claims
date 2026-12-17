@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.11 verify eligibility snapshot provenance before pricing and review decisions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.13 verify stored schedule content against import provenance before approval and release |
-| Current item | C2.11 verify eligibility snapshot provenance before pricing and review decisions |
+| Previous item | C2.11 verify eligibility snapshot provenance before pricing and review decisions |
+| Current item | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/roster-provenance / 6947f2e |
-| Scope / paths | Check eligibility source evidence in the local database and worker with synthetic drift scenarios. No new identity ownership or plan rules. |
-| Next concrete step | Explain roster and schedule verification failures in the claim review and grouped payment flows |
-| Next item in phase | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
-| Next queued package | E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision |
+| Branch / base | feat/review-integrity-feedback / 0060192 |
+| Scope / paths | API and reviewer UI, operations payment warnings and isolated browser checks. No changes to decision permissions or Demo. |
+| Next concrete step | Identify schedule and roster exceptions before the reviewer attempts a decision |
+| Next item in phase | E2.13 identify and filter verification exceptions in the local reviewer worklist |
+| Next queued package | E2.13 identify and filter verification exceptions in the local reviewer worklist |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.11 evidence below. |
+| Verification | See dated E2.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -567,3 +567,7 @@ Codex implemented full synthetic schedule comparison across the worker, database
 ### December 17, 2026 — C2.11 verify eligibility snapshot provenance before pricing and review decisions — awaiting_review
 
 Codex added roster source verification for local processing, decisions, simulated funds and 835 publication. npm run check passed 119 tests. npm run test:roster-integrity, test:schedule-integrity, test:draft-pricing, test:exchange, test:restore, scripts/reference-drill.mjs, scripts/registered-report-browser.mjs and scripts/isolated-operations.mjs passed. Verified substituted snapshot, changed hash, unrelated member edit, false eligibility, no publication and recovery in disposable data. CI step added. RP-1731 and RP-1735. No real eligibility or identity decisions.
+
+### December 17, 2026 — E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision — awaiting_review
+
+Codex added fixed API conflict reasons and focused reviewer guidance to Local claims and Operations. npm run check passed 120 tests including both API paths, role denial and unknown error masking. scripts/registered-report-browser.mjs exercised altered schedule and roster warnings, focus and unchanged claims after a stopped reservation. scripts/isolated-operations.mjs passed desktop, mobile and Demo. The controls do not assign a specialist or alter the original claim. RP-1742 and RP-1743.

@@ -35,6 +35,24 @@ import {
 } from '@rez-claims/contracts';
 import type { createPreview } from './preview.js';
 
+// Keep the existing conflict codes for clients. Only disclose known, actionable
+// failure categories, never record contents or underlying database errors.
+function conflict(error: unknown, code: string) {
+  if (error instanceof Error) {
+    switch (error.message) {
+      case 'SCHEDULE_CHANGED':
+        return { error: code, reason: 'schedule' };
+      case 'ROSTER_CHANGED':
+        return { error: code, reason: 'roster' };
+      case 'REFERENCE_CHANGED':
+        return { error: code, reason: 'reference' };
+      case 'REPRICE_REQUIRED':
+        return { error: code, reason: 'reprice' };
+    }
+  }
+  return { error: code };
+}
+
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: {
@@ -251,7 +269,7 @@ export function createApiServer(
           } catch (error) {
             if (error instanceof Error && error.message === 'FORBIDDEN')
               return send(403, { error: 'permission_denied' });
-            return send(409, { error: 'operation_conflict' });
+            return send(409, conflict(error, 'operation_conflict'));
           }
           return send(200, { ok: true });
         }
@@ -370,7 +388,7 @@ export function createApiServer(
           } catch (error) {
             if (error instanceof Error && ['ROLE_DENIED', 'FORBIDDEN'].includes(error.message))
               return send(403, { error: 'permission_denied' });
-            return send(409, { error: 'command_conflict' });
+            return send(409, conflict(error, 'command_conflict'));
           }
           return send(200, { ok: true });
         }

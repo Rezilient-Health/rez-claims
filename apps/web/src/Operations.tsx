@@ -1,3 +1,4 @@
+import { CommandAlert } from './CommandAlert.js';
 import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, traceBlocked } from './ReservationGroups.js';
@@ -113,7 +114,7 @@ export function Operations() {
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(input),
       });
-      checkCommandAccess(res.status);
+      await checkCommandAccess(res);
       if (res.status === 409 && input.action === 'settle')
         throw Error(
           'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',
@@ -285,7 +286,9 @@ export function Operations() {
         </button>
       </div>
       {mutation.isPending && <p role="status">Saving…</p>}
-      {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+      {mutation.isError && (
+        <CommandAlert error={mutation.error} grouped={mutation.variables.action === 'group'} />
+      )}
       {mutation.isSuccess && (
         <p role="status">Saved · {mutation.variables.action.replaceAll('_', ' ')}</p>
       )}

@@ -1,3 +1,4 @@
+import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { checkCommandAccess } from './commandAccess.js';
@@ -145,7 +146,7 @@ export function LocalRunPage() {
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(command),
       });
-      checkCommandAccess(res.status);
+      await checkCommandAccess(res);
       if (!res.ok) throw Error('Action unavailable. Review the refreshed status before retrying.');
     },
     onSuccess: (_, command) => {
@@ -465,7 +466,7 @@ export function LocalRunPage() {
           </button>
         </p>
       )}
-      {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+      {mutation.isError && <CommandAlert error={mutation.error} grouped={false} />}
       {tools && batch?.referenceVersion && (
         <p>
           Run pinned to synthetic version <b>{batch.referenceVersion}</b>
