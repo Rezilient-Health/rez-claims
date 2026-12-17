@@ -1,3 +1,4 @@
+import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -10,7 +11,12 @@ import { money } from './demoModel.js';
 
 const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
 export function ReportLab({ role }: { role: Operator }) {
-  const [q, set] = useState<ReportRequest>({
+  const [notice, notify] = useState('');
+  function set(value: ReportRequest) {
+    notify('');
+    select(value);
+  }
+  const [q, select] = useState<ReportRequest>({
     group: 'SYN-A',
     audience: role === 'finance' ? 'carrier' : 'employer',
     basis: 'service',
@@ -24,8 +30,8 @@ export function ReportLab({ role }: { role: Operator }) {
     queryKey: ['sample-report', role, q],
     enabled: permitted && valid,
     retry: false,
-    queryFn: async () => {
-      const r = await fetch('/api/sample-report?' + new URLSearchParams(q));
+    queryFn: async ({ signal }) => {
+      const r = await fetch('/api/sample-report?' + new URLSearchParams(q), { signal });
       if (!r.ok) throw Error();
       const parsed = ReportResult.parse(await r.json());
       if (parsed.group !== q.group || parsed.audience !== q.audience) throw Error();
@@ -40,11 +46,19 @@ export function ReportLab({ role }: { role: Operator }) {
       <div className="tools">
         <h2>Audience preview</h2>
         {data && t && t.claims > 0 && (
-          <a href={'/api/sample-report.csv?' + new URLSearchParams(q)}>
-            Download {q.audience} sample CSV
-          </a>
+          <CsvDownload
+            path={'/api/sample-report.csv?' + new URLSearchParams(q)}
+            filename={
+              ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join('-') +
+              '.csv'
+            }
+            label={'Download ' + q.audience + ' sample CSV'}
+            notify={notify}
+            refresh={() => void result.refetch()}
+          />
         )}
       </div>
+      {notice && <p role="alert">{notice}</p>}
       <p>
         Isolated fictional records · Separate from the run report above. Dates select services or
         original payments. Returns count through the end date for that selection. CSV amounts are

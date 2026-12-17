@@ -4,16 +4,24 @@ import assert from 'node:assert/strict';
 const root = 'http://127.0.0.1:4311';
 const browser = await chromium.launch();
 try {
-  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const p = await context.newPage();
   await p.goto(root + '/operations?tab=Reports');
   const lab = p.getByRole('region', { name: 'Audience preview' });
   await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
+  let path;
   const exportText = async (name) => {
-    const link = lab.getByRole('link', { name });
-    const href = await link.getAttribute('href');
-    assert.ok(href.startsWith('/api/sample-report.csv?'));
-    const q = new URL(href, root).searchParams;
-    const [download] = await Promise.all([p.waitForEvent('download'), link.click()]);
+    const [download, request] = await Promise.all([
+      p.waitForEvent('download'),
+      p.waitForRequest((r) => r.url().includes('/api/sample-report.csv?')),
+      lab.getByRole('button', { name }).tap(),
+    ]);
+    path = request.url();
+    const q = new URL(path).searchParams;
     assert.equal(
       download.suggestedFilename(),
       'synthetic-' +
@@ -40,7 +48,7 @@ try {
   assert.doesNotMatch(await exportText('Download carrier sample CSV'), /SYN-P1/);
   await lab.getByLabel('Period start').fill('2027-01-01');
   await lab.getByRole('alert').waitFor();
-  assert.equal(await lab.getByRole('link').count(), 0);
+  assert.equal(await lab.getByRole('button', { name: /Download/ }).count(), 0);
 
   await lab.getByLabel('Period start').fill('2026-01-21');
   await lab.getByLabel('Period end').fill('2026-01-21');
@@ -48,14 +56,81 @@ try {
   await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
   const scoped = await exportText('Download carrier sample CSV');
   assert.match(scoped, /SYN-B,payment,2026-01-21,2026-01-21,north/);
-  const path = await lab
-    .getByRole('link', { name: 'Download carrier sample CSV' })
-    .getAttribute('href');
+  const second = await context.newPage();
+  await second.goto(root + '/demo/queue');
+  const signIn = async (role) => {
+    await second.getByRole('button', { name: 'Employee session' }).tap();
+    await second.getByLabel('Employee role').selectOption(role);
+    await second.getByRole('button', { name: 'Simulate sign-in' }).tap();
+    const caption = role[0].toUpperCase() + role.slice(1);
+    await second.locator('.employee-trigger').getByText(caption).waitFor();
+    await p.locator('.employee-trigger').getByText(caption).waitFor();
+  };
+  let unexpected = 0;
+  p.on('download', () => unexpected++);
+  async function holdExport(audience) {
+    const held = Promise.withResolvers();
+    await p.route(
+      '**/api/sample-report.csv?*',
+      async (route) => {
+        try {
+          const response = await route.fetch();
+          held.resolve({ response, route });
+        } catch (e) {
+          held.reject(e);
+        }
+      },
+      { times: 1 },
+    );
+    await lab.getByRole('button', { name: 'Download ' + audience + ' sample CSV' }).tap();
+    const { response, route } = await held.promise;
+    assert.equal(response.status(), 200);
+    return () => route.fulfill({ response });
+  }
+  await p.route(
+    '**/api/sample-report.csv?*',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/csv',
+        headers: { 'content-disposition': 'attachment; filename="wrong-group.csv"' },
+        body: 'synthetic,wrong-group',
+      }),
+    { times: 1 },
+  );
+  await lab.getByRole('button', { name: 'Download carrier sample CSV' }).tap();
+  await lab.getByText(/Download unavailable/).waitFor();
+  assert.equal(unexpected, 0);
+  const releaseCarrier = await holdExport('carrier');
+  await signIn('observer');
+  await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
+  await releaseCarrier();
+  assert.equal(await lab.getByLabel('Preview audience').inputValue(), 'employer');
+  assert.equal(await lab.getByLabel('Report group').locator('option').count(), 1);
+  assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]/);
+  assert.equal((await p.request.get(path)).status(), 403);
+  const releaseEmployer = await holdExport('employer');
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
+  await releaseEmployer();
+  await signIn('finance');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  assert.equal(await lab.getByLabel('Preview audience').inputValue(), 'carrier');
+  assert.equal(await lab.getByLabel('Report group').locator('option').count(), 1);
+  await signIn('reviewer');
+  await p
+    .getByText(/· reviewer ·/)
+    .first()
+    .waitFor();
+  assert.equal(await lab.count(), 0);
+  assert.equal(unexpected, 0);
+  await second.close();
+  console.log('Mobile carrier and employer exports canceled on role and location changes.');
   const logout = await p.request.post(root + '/api/session', {
     headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'logout' },
   });
   assert.ok(logout.ok());
-  assert.equal((await p.request.get(root + path)).status(), 401);
+  assert.equal((await p.request.get(path)).status(), 401);
   console.log(
     'Employer summary, carrier detail, date and group filters, browser downloads and signed-out link denial passed.',
   );

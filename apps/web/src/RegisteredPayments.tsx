@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { CsvDownload } from './CsvDownload.js';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { RegisteredComparison, RegisteredReport, type Overview } from '@rez-claims/contracts';
@@ -221,61 +222,20 @@ function ReportDownload({
   notify: (message: string) => void;
   refresh: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
-  async function download() {
-    if (pending.current) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    setBusy(true);
-    notify('');
-    try {
-      const params = new URLSearchParams({
-        batch,
-        version,
-        ...(baseline ? { baseline } : {}),
-        ...(group ? { group } : {}),
-      });
-      const res = await fetch('/api/registered-report.csv?' + params, {
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      if (!res.ok || !res.headers.get('content-type')?.startsWith('text/csv')) {
-        notify(
-          res.status === 412
-            ? 'The report changed. Review the refreshed totals before downloading again.'
-            : 'Download unavailable. Check your access and the latest payment records.',
-        );
-        refresh();
-        return;
-      }
-      const blob = await res.blob();
-      if (controller.signal.aborted) return;
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.href = url;
-      link.download = 'registered-' + (group || 'groups') + '-' + batch + '.csv';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-    } catch {
-      if (!controller.signal.aborted)
-        notify('Download interrupted. Check your connection and try again.');
-    } finally {
-      pending.current = null;
-      if (!controller.signal.aborted) setBusy(false);
-    }
-  }
+  const params = new URLSearchParams({
+    batch,
+    version,
+    ...(baseline ? { baseline } : {}),
+    ...(group ? { group } : {}),
+  });
   return (
-    <button className="link" disabled={busy} onClick={download}>
-      {busy
-        ? 'Checking totals…'
-        : group
-          ? 'Download selected group CSV'
-          : 'Download matched groups CSV'}
-    </button>
+    <CsvDownload
+      path={'/api/registered-report.csv?' + params}
+      filename={'registered-' + (group || 'groups') + '-' + batch + '.csv'}
+      label={group ? 'Download selected group CSV' : 'Download matched groups CSV'}
+      notify={notify}
+      refresh={refresh}
+    />
   );
 }
 

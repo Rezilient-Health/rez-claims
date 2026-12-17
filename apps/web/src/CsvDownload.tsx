@@ -1,0 +1,67 @@
+import { useState, useLayoutEffect, useRef } from 'react';
+
+type Props = {
+  path: string;
+  filename: string;
+  label: string;
+  notify: (message: string) => void;
+  refresh: () => void;
+};
+
+// Replacing the selection cancels any response still in transit.
+export function CsvDownload(props: Props) {
+  return <DownloadButton key={props.path} {...props} />;
+}
+
+function DownloadButton({ path, filename, label, notify, refresh }: Props) {
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  async function download() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    notify('');
+    try {
+      const res = await fetch(path, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (
+        !res.ok ||
+        res.headers.get('content-disposition') !== 'attachment; filename="' + filename + '"' ||
+        !res.headers.get('content-type')?.startsWith('text/csv')
+      ) {
+        notify(
+          res.status === 412
+            ? 'The report changed. Review the refreshed totals before downloading again.'
+            : 'Download unavailable. Check your access and the latest report.',
+        );
+        refresh();
+        return;
+      }
+      const blob = await res.blob();
+      if (controller.signal.aborted) return;
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      if (!controller.signal.aborted)
+        notify('Download interrupted. Check your connection and try again.');
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  return (
+    <button className="link" disabled={busy} onClick={download}>
+      {busy ? 'Checking totals…' : label}
+    </button>
+  );
+}
