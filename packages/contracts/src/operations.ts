@@ -167,6 +167,7 @@ export const Overview = z.object({
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
       bank: z.array(z.string()),
+      returnReference: z.uuid().nullish(),
       returned: z.boolean(),
       docs: z.array(z.object({ id: z.uuid(), kind: z.string(), state: z.string() })),
     }),
@@ -174,6 +175,9 @@ export const Overview = z.object({
 });
 export type Overview = z.infer<typeof Overview>;
 export type CaseRow = Overview['rows'][number];
+export function bankReferences(row: CaseRow) {
+  return row.returnReference ? [...row.bank, row.returnReference] : row.bank;
+}
 export function exception(c: CaseRow) {
   if (c.returned) return 'Bank return';
   if (c.docs.some((d) => d.state === 'Failed')) return 'Delivery failed';

@@ -268,3 +268,9 @@ Use **Check 835 response** in Review queue or **Run tools → Open worklist** to
 Open **Run tools → Payment register** and select **Needs verification**. Review the exception and open the case to compare the recorded payment, intake responses, reservation and 835 history. A previously reconciled payment can still need verification. A disputed settlement stays in both **Paid** and **Paid, unmatched** until the evidence agrees. A recorded return removes the payment from both totals.
 
 **Export full register** includes every approved claim in the run, regardless of the filter. Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.
+
+### Duplicate bank references
+
+In **Operations → Payments**, import a synthetic statement for the selected run. A repeated reference within the file blocks every affected row. **Reference in use** means a prior posting already uses that identifier. Search all runs for the full bank reference and compare the amount, claim and any return with the statement. **Already posted** means that settlement matches the recorded trace, reference and amount.
+
+The local simulator treats a settlement, an amount discrepancy and a return as distinct bank postings. Each needs a unique reference across all runs. An unchanged retry of the same posting has no additional effect. The server checks again when recording a payment, including when two runs submit the same reference concurrently. A corrected settlement needs fresh bank evidence. Confirm the production bank’s identifier rules before connecting a live account.

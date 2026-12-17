@@ -299,6 +299,7 @@ for (const transport of ['HTTPS', 'SFTP'])
       assert.ok(summary.approvedAt);
       assert.equal(summary.returned, true);
       assert.deepEqual(summary.bank, [settled.bankReference]);
+      assert.equal(summary.returnReference, returned.returnReference);
       assert.ok(summary.docs.some((doc) => doc.id === documentId && doc.state === 'Sent'));
       const register = paymentRegister(await get());
       assert.equal(register.paid, 0);

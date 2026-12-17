@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.6 verify duplicate bank reference handling across payments and statement imports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | A2.4 ensure newly queued claims are immediately eligible at database timestamp precision |
-| Current item | G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export |
+| Previous item | G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export |
+| Current item | G3.6 verify duplicate bank reference handling across payments and statement imports |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/register-verification / a9ef7a8 |
-| Scope / paths | Payment register projection, reviewer UI, CSV and isolated browser and remittance drills. Preserve recorded ledger and independent Demo. |
-| Next concrete step | Check bank reference reuse across individual and imported payments |
-| Next item in phase | G3.6 verify duplicate bank reference handling across payments and statement imports |
-| Next queued package | G3.6 verify duplicate bank reference handling across payments and statement imports |
+| Branch / base | fix/bank-reference-reuse / 061743d |
+| Scope / paths | Local payment commands, synthetic statements, reviewer guidance and isolated tests. Preserve original postings and Demo. |
+| Next concrete step | Restore reconciled and returned claims and verify posting history, retry behavior and totals |
+| Next item in phase | G3.7 verify settlement, return and reconciliation history after recovery |
+| Next queued package | G3.7 verify settlement, return and reconciliation history after recovery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.5 evidence below. |
+| Verification | See dated G3.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -635,3 +635,7 @@ Codex floored initial due times to milliseconds in JobStore for RP-1721. Retry s
 ### December 17, 2026 — G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export — awaiting_review
 
 Codex separated register verification from payment history for RP-1752. npm run check passed 121 tests. Temporary PostgreSQL passed 10 integration tests and five additional queue runs. scripts/remittance-packet.mjs verified a disputed post-reconciliation reply, unchanged paid amounts, unmatched cents and full recovery for both timings and claim types. scripts/registered-report-browser.mjs verified mobile filtering and CSV. scripts/isolated-operations.mjs passed Operations and independent Demo. Simulated money only. Jira notes remain drafts pending approval.
+
+### December 17, 2026 — G3.6 verify duplicate bank reference handling across payments and statement imports — awaiting_review
+
+Codex serialized synthetic bank references across runs for RP-1752. Settlement and return references remain distinct in the API and share search and statement matching. npm run check passed 121 tests. scripts/bank-reference-drill.mjs verified concurrent returns and competing settlement and return commands across three runs. The initial exchange check caught a combined reference list, corrected with a separate returnReference field. Both loopback exchange protocols, isolated Operations browser including duplicate CSV and Demo, operations-drill, delivery-backlog, restore and 42-claim load passed. Temporary PostgreSQL passed ten integration cases and five extra queue runs. Live bank reference policy remains open. Jira draft pending.

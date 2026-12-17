@@ -257,6 +257,22 @@ try {
   if (original[0].trigger === 'INITIATION')
     await button('Simulate matching 999').waitFor({ timeout: 45000 });
   await p.goto(root + '/operations?tab=Payments&run=' + run);
+  const duplicate = crypto.randomUUID();
+  const statement = [
+    'trace,bankReference,amountCents',
+    claimId + ',' + duplicate + ',12500',
+    crypto.randomUUID() + ',' + duplicate.toUpperCase() + ',12500',
+  ].join('\n');
+  await p
+    .getByLabel('Import synthetic settlement CSV')
+    .setInputFiles({
+      name: 'duplicates.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(statement),
+    });
+  await p.getByText('Repeated reference', { exact: true }).nth(1).waitFor();
+  assert.equal(await button('Record settlement').count(), 0);
+  await button('Clear statement').click();
   await button('Generate sample statement').click();
   await p.getByText('Matched', { exact: true }).waitFor();
   p.once('dialog', (d) => d.accept());

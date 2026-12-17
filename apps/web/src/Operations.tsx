@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  bankReferences,
   Overview,
   exception,
   Settings,
@@ -194,7 +195,7 @@ export function Operations() {
         r.remit,
         exception(r),
         ...reasons(r).map(label),
-        ...r.bank,
+        ...bankReferences(r),
         ...r.docs.map((d) => d.id),
       ]
         .join(' ')

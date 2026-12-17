@@ -134,6 +134,21 @@ async function history(tx: Tx, batch: string, exclude?: string) {
 async function lock(tx: Tx, batch: string) {
   await tx.$queryRaw`SELECT id FROM local_batches WHERE id=${batch}::uuid FOR UPDATE`;
 }
+// Runs have separate row locks. Serialize the same bank UUID across runs and
+// event columns, then read committed postings in a separate statement.
+async function bankPosting(tx: Tx, reference: string) {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
+    hashtextextended('local-bank:' || ${reference}::uuid::text, 0))`;
+  const matches = await tx.local_events.findMany({
+    where: {
+      OR: [{ bank_reference: reference }, { action: 'PAYMENT_RETURNED', evidence_ref: reference }],
+    },
+    select: { claim_id: true, action: true, amount: true },
+    take: 2,
+  });
+  if (matches.length > 1) throw Error('REFERENCE_CONFLICT');
+  return matches[0];
+}
 // Fixed synthetic actors. This adapter never verifies production credentials.
 function simulation(tx: Tx, id: string) {
   return {
@@ -310,11 +325,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       return;
     }
     if (command.action === 'settle') {
-      const prior = await tx.local_events.findUnique({
-        where: { bank_reference: command.bankReference },
-      });
+      const prior = await bankPosting(tx, command.bankReference);
       if (prior) {
-        if (prior.claim_id === id && prior.amount === command.confirmedCents) return;
+        if (
+          ['SETTLE', 'BANK_MISMATCH'].includes(prior.action) &&
+          prior.claim_id === c.id &&
+          prior.amount === command.confirmedCents
+        )
+          return;
         throw new Error('REFERENCE_CONFLICT');
       }
     }
@@ -837,7 +855,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                   { bank_reference: { not: null } },
                 ],
               },
-              select: { claim_id: true, bank_reference: true, action: true, at: true },
+              select: {
+                claim_id: true,
+                bank_reference: true,
+                evidence_ref: true,
+                action: true,
+                at: true,
+              },
             }),
             await tx.local_documents.findMany({
               select: {
@@ -946,6 +970,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
+              returnReference:
+                history.find((e) => e.action === 'PAYMENT_RETURNED')?.evidence_ref ?? null,
               returned: history.some((e) => e.action === 'PAYMENT_RETURNED'),
               docs: (docsByClaim.get(c.id) ?? []).map((d) => ({
                 id: d.id,
@@ -1214,7 +1240,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               include: { events: true },
             });
             const previous = c.events.find((e) => e.action === 'PAYMENT_RETURNED');
-            if (previous?.evidence_ref === input.reference) return;
+            const prior = await bankPosting(tx, input.reference);
+            if (prior) {
+              if (prior.action === 'PAYMENT_RETURNED' && prior.claim_id === c.id) return;
+              throw Error('REFERENCE_CONFLICT');
+            }
             const amount = c.events.find((e) => e.action === 'SETTLE')?.amount;
             if (
               previous ||

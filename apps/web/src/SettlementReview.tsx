@@ -2,6 +2,7 @@ import { traceBlocked } from './ReservationGroups.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  bankReferences,
   matchSettlements,
   paymentRegister,
   settlementHeader,
@@ -37,12 +38,7 @@ export function SettlementReview({
   let error = '',
     matches: ReturnType<typeof matchSettlements> = [];
   try {
-    if (csv)
-      matches = matchSettlements(
-        csv,
-        report.rows,
-        rows.flatMap((r) => r.bank),
-      );
+    if (csv) matches = matchSettlements(csv, report.rows, rows.flatMap(bankReferences));
   } catch (e) {
     error = e instanceof Error ? e.message : 'Invalid statement';
   }
@@ -109,6 +105,17 @@ export function SettlementReview({
                   <small> · Bank {r.bankReference.slice(0, 8)}</small>
                 </span>
                 <b>{r.status}</b>
+                {r.status === 'Reference in use' && (
+                  <span>
+                    Search all runs for this bank reference. Check prior settlements, amount
+                    discrepancies and returns.
+                  </span>
+                )}
+                {r.status === 'Repeated reference' && (
+                  <span>
+                    Check the duplicate rows against the original statement before importing again.
+                  </span>
+                )}
                 {c?.acknowledgmentIssue && (
                   <span>Settlement paused · Check intake acknowledgments</span>
                 )}

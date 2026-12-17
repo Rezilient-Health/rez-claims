@@ -40,6 +40,8 @@ import type { createPreview } from './preview.js';
 function conflict(error: unknown, code: string) {
   if (error instanceof Error) {
     switch (error.message) {
+      case 'REFERENCE_CONFLICT':
+        return { error: code, reason: 'bank_reference' };
       case 'SCHEDULE_CHANGED':
         return { error: code, reason: 'schedule' };
       case 'ROSTER_CHANGED':
