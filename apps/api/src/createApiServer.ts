@@ -46,6 +46,8 @@ function conflict(error: unknown, code: string) {
         return { error: code, reason: 'roster' };
       case 'REFERENCE_CHANGED':
         return { error: code, reason: 'reference' };
+      case 'INVALID_ACKNOWLEDGMENT':
+        return { error: code, reason: 'acknowledgment' };
       case 'REPRICE_REQUIRED':
         return { error: code, reason: 'reprice' };
     }

@@ -23,6 +23,10 @@ export async function checkCommandAccess(response: Response) {
       throw new VerificationError(
         'The saved reference version could not be verified. Ask an administrator to check the original import before retrying.',
       );
+    case 'acknowledgment':
+      throw new VerificationError(
+        'The intake acknowledgments could not be verified. Ask Operations to compare the 999 and 277CA with the original 837 receipt and delivery history before retrying.',
+      );
     case 'reprice':
       throw new VerificationError(
         'The recorded decision could not be reproduced. Review eligibility and line amounts with Benefits and Pricing before retrying.',

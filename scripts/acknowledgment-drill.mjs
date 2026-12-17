@@ -69,6 +69,77 @@ await sandbox((lab) =>
       "SELECT count(*)::int n,count(DISTINCT entity_id)::int ids FROM audit_events WHERE entity='local_document' AND action='LOCAL_PUBLICATION'",
     );
     assert.deepEqual(audit.rows, [{ n: 26, ids: 26 }]);
+    const ack = item('professional', '277CA');
+    const current = async () => (await store.list())[0].claims.find((c) => c.id === ack.claim_id);
+    const changeHash = (value) =>
+      lab.db.query('UPDATE local_documents SET sha256=$2 WHERE id=$1', [ack.id, value]);
+    const actor = (value) =>
+      lab.db.query(
+        "UPDATE audit_events SET actor=$2 WHERE entity_id=$1 AND action='LOCAL_PUBLICATION'",
+        [ack.id, value],
+      );
+    for (const action of ['approve', 'reserve', 'initiate', 'settle']) {
+      const before = await current();
+      const request = {
+        id: before.id,
+        version: before.version,
+        action,
+        ...(action === 'settle' ? { confirmedCents: 12500, bankReference: randomUUID() } : {}),
+      };
+      const reject = () => assert.rejects(store.command(request), /INVALID_ACKNOWLEDGMENT/);
+      if (action === 'approve') {
+        // A missing member of the pair once passed the all-sent test.
+        await lab.db.query("UPDATE local_documents SET kind='835' WHERE id=$1", [ack.id]);
+        await reject();
+        await lab.db.query("UPDATE local_documents SET kind='277CA' WHERE id=$1", [ack.id]);
+      }
+      await changeHash('0'.repeat(64));
+      await reject();
+      if (action === 'reserve') {
+        const batch = (await store.list())[0];
+        await assert.rejects(
+          store.operate({
+            action: 'group',
+            batch: batch.id,
+            total: 12500,
+            items: [{ id: before.id, version: before.version }],
+          }),
+          /INVALID_ACKNOWLEDGMENT/,
+        );
+        assert.deepEqual((await store.list())[0].reservationGroups, []);
+      }
+      await changeHash(ack.sha256);
+      await actor('unexpected');
+      await reject();
+      await actor('worker');
+      await update(ack.id, { ...ack.payload, receipt: randomUUID() });
+      await reject();
+      await update(ack.id, ack.payload);
+      assert.deepEqual(await current(), before);
+      await store.command(request);
+    }
+    const remit = (await store.unsent()).find((d) => d.kind === '835');
+    await changeHash('0'.repeat(64));
+    await assert.rejects(store.verifyOutbound(remit), /INVALID_ACKNOWLEDGMENT/);
+    await assert.rejects(
+      store.sent(
+        remit.id,
+        createHash('sha256').update(JSON.stringify(remit.payload)).digest('hex'),
+      ),
+      /INVALID_ACKNOWLEDGMENT/,
+    );
+    await worker.tick();
+    assert.equal((await current()).remit, 'READY');
+    await changeHash(ack.sha256);
+    await worker.tick();
+    await worker.tick();
+    const final = await current();
+    assert.equal(final.remit, 'SENT');
+    for (const action of ['SETTLE', 'REMITTANCE_SENT'])
+      assert.equal(final.events.filter((e) => e.action === action).length, 1);
+    console.log(
+      'Changed receipt, digest and actor blocked approval, reservation, initiation and settlement. Recovery sent one 835.',
+    );
     console.log(
       '42 acknowledgment faults rejected before delivery and at commit. Both related responses held, 24 independent confirmations continued and 26 recovered once.',
     );

@@ -268,6 +268,20 @@ await sandbox((lab) =>
       await page.locator('summary').filter({ hasText: 'Review team' }).waitFor();
       await setHash(roster.source_hash);
       await approve.waitFor();
+      const originalAck = (
+        await lab.db.query(
+          "SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind='999'",
+          [candidate.id],
+        )
+      ).rows[0];
+      const changeAck = (hash) =>
+        lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [hash, originalAck.id]);
+      await changeOnPost('**/api/local-runs', () => changeAck('0'.repeat(64)));
+      await approve.click();
+      await page.getByText(/Ask Operations to compare the 999 and 277CA/).waitFor();
+      assert.ok(await page.locator('.command-alert').evaluate((e) => e === document.activeElement));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await changeAck(originalAck.sha256);
       const setRate = (amount) =>
         lab.db.query(
           "UPDATE fee_schedule_entries SET rate_cents=$1 WHERE schedule_id=$2 AND entry_id='SYN-1'",

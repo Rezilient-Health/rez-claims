@@ -103,6 +103,7 @@ test('only known integrity failures expose a safe reason on local and group comm
       SCHEDULE_CHANGED: 'schedule',
       ROSTER_CHANGED: 'roster',
       REFERENCE_CHANGED: 'reference',
+      INVALID_ACKNOWLEDGMENT: 'acknowledgment',
       REPRICE_REQUIRED: 'reprice',
     })) {
       problem = message;

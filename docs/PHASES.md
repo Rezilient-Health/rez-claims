@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.4 validate local acknowledgment payloads and receipt correlation before release · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.5 verify published local acknowledgment evidence before claim approval and payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **F2.5** — Verify published local acknowledgment evidence before approval and payment.
+- [ ] **F2.6** — Surface acknowledgment mismatches in worklist and explain recovery.
+- [x] **F2.5** — Verify published local acknowledgment evidence before approval and payment.
 - [x] **F2.4** — Check local acknowledgment payloads and receipt correlation before release.
 - [x] **H2.16** — Verify local publication audit entries against document state.
 - [x] **H2.15** — Reconcile local outbound artifacts against the publication journal on restore.

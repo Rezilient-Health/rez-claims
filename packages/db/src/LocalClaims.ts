@@ -182,6 +182,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     });
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     verifyRemittance(doc, { ...claim, events }, false);
+    await verifyAcknowledgments(tx, claim.id, exchangeId);
     const review = LocalReview.parse(claim.review);
     const { schedule, reference } = await verifiedSchedule(tx, claim.batch_id, review.schedule);
     const roster = await verifiedRoster(tx, reference, review.roster);
@@ -381,6 +382,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         JSON.stringify(review) !== JSON.stringify(LocalReview.parse(fresh.review)))
     )
       throw new Error('REPRICE_REQUIRED');
+    await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
     assertBalanced({
       amount,
       claims: [

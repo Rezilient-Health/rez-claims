@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { parseCanonicalClaim } from '@rez-claims/contracts';
 import type { Prisma } from './generated/prisma/client.js';
@@ -26,7 +27,14 @@ export async function verifyAcknowledgments(
       events: { where: { revision: 0 }, select: { action: true, actor: true } },
       documents: {
         where: { kind: { not: '835' } },
-        select: { id: true, kind: true, payload: true },
+        select: {
+          id: true,
+          kind: true,
+          payload: true,
+          sent_at: true,
+          failed_at: true,
+          sha256: true,
+        },
       },
     },
   });
@@ -69,4 +77,28 @@ export async function verifyAcknowledgments(
     )
       throw Error('INVALID_ACKNOWLEDGMENT');
   }
+
+  if (pending) return;
+  // Decisions require evidence for both acknowledgments, including a unique
+  // publication by the worker. An unsent or incomplete set cannot qualify.
+  const audits = await tx.audit_events.findMany({
+    where: {
+      entity: 'local_document',
+      entity_id: { in: row.documents.map((d) => d.id) },
+      action: { in: ['LOCAL_PUBLICATION', 'S3_DEMO_PICKUP'] },
+    },
+    select: { entity_id: true, actor: true, action: true },
+  });
+  const action = exchangeId ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION';
+  if (
+    audits.length !== row.documents.length ||
+    row.documents.some(
+      (d) =>
+        !d.sent_at ||
+        d.failed_at ||
+        d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex') ||
+        !audits.some((a) => a.entity_id === d.id && a.actor === 'worker' && a.action === action),
+    )
+  )
+    throw Error('INVALID_ACKNOWLEDGMENT');
 }
