@@ -143,6 +143,8 @@ export const LocalRuns = z.array(
               })
               .nullable(),
             response: z.string().nullable(),
+            requested: z.string().nullable(),
+            responseFailed: z.boolean(),
             sentAt: z.string().nullable(),
             sent: z.boolean(),
             failed: z.boolean(),
@@ -168,6 +170,7 @@ export const LocalRuns = z.array(
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
+  'RESPONSE_FAILED',
   'RUN_STOPPED',
   'PUBLICATION_FAILED',
   'PRICING_EXHAUSTED',

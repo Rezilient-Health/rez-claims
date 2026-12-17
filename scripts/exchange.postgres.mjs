@@ -85,6 +85,21 @@ test('isolated exchange holds on corruption, resumes with pinned versions and pu
       (d) => d.claim_id === batch.claims.find((c) => c.scenario === 'professional').id,
     ),
   );
+  const unsent = (await claim()).documents.find((d) => d.kind === '835');
+  await assert.rejects(store.sent(unsent.id, '0'.repeat(64)));
+  const beforePickup = createLocalClaims(url, id);
+  try {
+    const [intent] = await beforePickup.unsent();
+    const { createHash } = await import('node:crypto');
+    await assert.rejects(
+      beforePickup.sent(
+        intent.id,
+        createHash('sha256').update(JSON.stringify(intent.payload)).digest('hex'),
+      ),
+    );
+  } finally {
+    await beforePickup.close();
+  }
   client.fault = 'collision';
   await worker.tick();
   assert.equal((await claim()).remit, 'READY');
@@ -96,4 +111,40 @@ test('isolated exchange holds on corruption, resumes with pinned versions and pu
   assert.equal((await claim()).remit, 'SENT');
   const output = [...client.keys.keys()].find((k) => k.includes('/835-'));
   assert.equal(JSON.parse(client.keys.get(output)).amount, 12500);
+
+  const sent = await claim();
+  const doc = sent.documents.find((d) => d.kind === '835');
+  const ack = {
+    action: 'acknowledge',
+    id: sent.id,
+    documentId: doc.id,
+    response: '999_ACCEPTED',
+    version: sent.version,
+  };
+  await store.command(ack);
+  await store.command(ack);
+  await assert.rejects(store.command({ ...ack, response: 'TA1_REJECTED' }), /CONFLICTING_RESPONSE/);
+  await assert.rejects(move('reconcile'));
+  const scoped = createLocalClaims(url, id);
+  try {
+    await assert.rejects(
+      scoped.command({ ...ack, version: (await claim()).version }),
+      /UNVERIFIED_RESPONSE/,
+    );
+  } finally {
+    await scoped.close();
+  }
+  client.fault = 'archive';
+  await worker.tick();
+  assert.equal((await claim()).remit, 'SENT');
+  assert.ok((await claim()).documents.some((d) => d.responseFailed));
+  await worker.close();
+  worker = service();
+  client.fault = undefined;
+  await worker.tick();
+  await worker.tick();
+  assert.equal((await claim()).remit, 'ACKNOWLEDGED');
+  assert.equal(client.keys.size, 29);
+  await move('reconcile');
+  assert.equal((await claim()).payment, 'RECONCILED');
 });

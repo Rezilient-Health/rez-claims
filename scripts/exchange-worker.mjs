@@ -149,6 +149,32 @@ export function exchangeWorker(url, id, client, scope) {
         await store.publicationFailed(d.id);
       }
     }
+    for (const doc of await store.requested()) {
+      try {
+        const reply = {
+          synthetic: true,
+          batch: id,
+          documentId: doc.id,
+          sha256: doc.sha256,
+          response: doc.requested_response,
+        };
+        const { staged } = await drop('response-' + doc.id + '.json', json(reply));
+        const parsed = JSON.parse(staged.toString());
+        if (parsed.batch !== id || parsed.sha256 !== doc.sha256 || parsed.documentId !== doc.id)
+          throw Error('WRONG_RESPONSE');
+        await store.command(
+          LocalCommand.parse({
+            action: 'acknowledge',
+            id: doc.claim_id,
+            version: doc.claim.version,
+            documentId: parsed.documentId,
+            response: parsed.response,
+          }),
+        );
+      } catch {
+        await store.responseFailed(doc.id);
+      }
+    }
     await store.exchangeTick();
   }
   return {

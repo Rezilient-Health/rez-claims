@@ -188,6 +188,8 @@ model local_events {
  @@unique([claim_id,action])
 }
 model local_documents {
+ requested_response String?
+ response_failed_at DateTime? @db.Timestamptz(3)
  response_kind String?
  response_result String?
  responded_at DateTime? @db.Timestamptz(3)

@@ -76,6 +76,36 @@ export function createLocalClaims(url: string, exchangeId?: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
+    async requested() {
+      if (!exchangeId) throw Error('EXCHANGE_DISABLED');
+      return db.local_documents.findMany({
+        where: { requested_response: { not: null }, claim: { batch_id: exchangeId } },
+        include: { claim: { select: { version: true } } },
+      });
+    },
+    async responseFailed(id: string) {
+      if (!exchangeId) throw Error('EXCHANGE_DISABLED');
+      await db.$transaction(async (tx) => {
+        const result = await tx.local_documents.updateMany({
+          where: {
+            id,
+            claim: { batch_id: exchangeId },
+            requested_response: { not: null },
+            response_failed_at: null,
+          },
+          data: { response_failed_at: new Date() },
+        });
+        if (result.count)
+          await tx.audit_events.create({
+            data: {
+              actor: 'synthetic gateway',
+              entity: 'local_document',
+              entity_id: id,
+              action: 'RESPONSE_FAILED',
+            },
+          });
+      });
+    },
     async exchangeTick() {
       if (!exchangeId) throw Error('EXCHANGE_DISABLED');
       await db.local_batches.update({
@@ -120,6 +150,7 @@ export function createLocalClaims(url: string, exchangeId?: string) {
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,first_event.at,
  array_remove(ARRAY[
+ CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.response_failed_at IS NOT NULL) THEN 'RESPONSE_FAILED' END,
  CASE WHEN EXISTS (SELECT FROM local_documents d WHERE d.claim_id=c.id AND d.failed_at IS NOT NULL) THEN 'PUBLICATION_FAILED' END,
  CASE WHEN 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'PRICING_EXHAUSTED' END,
  CASE WHEN c.remit_state='REJECTED' THEN 'RESPONSE_REJECTED' END,
@@ -191,6 +222,8 @@ export function createLocalClaims(url: string, exchangeId?: string) {
               summary: d.kind === '835' ? d.payload : null,
               sent: !!d.sent_at,
               sentAt: d.sent_at?.toISOString() ?? null,
+              requested: d.requested_response,
+              responseFailed: !!d.response_failed_at,
               response: d.response_kind ? d.response_kind + '_' + d.response_result : null,
               failed: !!d.failed_at,
             })),
@@ -368,7 +401,21 @@ export function createLocalClaims(url: string, exchangeId?: string) {
       }),
     async sent(id: string, sha256: string) {
       return db.$transaction(async (tx) => {
-        const doc = await tx.local_documents.findUniqueOrThrow({ where: { id } });
+        const doc = await tx.local_documents.findFirstOrThrow({
+          where: {
+            id,
+            claim: { batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) } },
+          },
+        });
+        if (createHash('sha256').update(JSON.stringify(doc.payload)).digest('hex') !== sha256)
+          throw Error('PUBLICATION_DIGEST_MISMATCH');
+        if (exchangeId) {
+          const object_key =
+            'rez-claims-demo/exchange/outbound/' + exchangeId + '/' + doc.kind + '-' + id + '.json';
+          await tx.demo_objects.findFirstOrThrow({
+            where: { object_key, batch_id: exchangeId, sha256, verified_at: { not: null } },
+          });
+        }
         const changed = await tx.local_documents.updateMany({
           where: { id, sent_at: null },
           data: { sent_at: new Date(), sha256, failed_at: null },
@@ -379,7 +426,7 @@ export function createLocalClaims(url: string, exchangeId?: string) {
             entity: 'local_document',
             entity_id: id,
             actor: 'worker',
-            action: 'LOCAL_PUBLICATION',
+            action: exchangeId ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION',
           },
         });
         if (doc.kind === '835') {
@@ -472,6 +519,38 @@ export function createLocalClaims(url: string, exchangeId?: string) {
           if (d.response_kind) {
             if (d.response_kind + '_' + d.response_result === command.response) return;
             throw new Error('CONFLICTING_RESPONSE');
+          }
+          if (d.requested_response) {
+            if (d.requested_response !== command.response) throw Error('CONFLICTING_RESPONSE');
+            if (!exchangeId) return;
+          }
+          if (exchangeId) {
+            if (!c.batch.s3_demo || batch_id !== exchangeId || !d.requested_response)
+              throw Error('WRONG_EXCHANGE');
+            const expected = JSON.stringify({
+              synthetic: true,
+              batch: exchangeId,
+              documentId: d.id,
+              sha256: d.sha256,
+              response: command.response,
+            });
+            const sha256 = createHash('sha256').update(expected).digest('hex');
+            const keys = [
+              'exchange/inbound/' + exchangeId + '/response-' + d.id + '.json',
+              'archive/raw/' + sha256 + '.bin',
+              'processing/' + exchangeId + '/response-' + d.id + '.json',
+            ];
+            if (
+              (await tx.demo_objects.count({
+                where: {
+                  batch_id,
+                  sha256,
+                  verified_at: { not: null },
+                  object_key: { in: keys.map((k) => 'rez-claims-demo/' + k) },
+                },
+              })) !== 3
+            )
+              throw Error('UNVERIFIED_RESPONSE');
           }
         }
         if (!c.batch.ready || command.version !== c.version || !c.review) throw new Error('STALE');
@@ -638,10 +717,28 @@ export function createLocalClaims(url: string, exchangeId?: string) {
             label = 'BANK_MISMATCH';
           } else payment = 'SETTLED';
         } else if (command.action === 'acknowledge' && remit === 'SENT') {
+          if (c.batch.s3_demo && !exchangeId) {
+            await tx.local_documents.update({
+              where: { id: command.documentId, requested_response: null },
+              data: { requested_response: command.response },
+            });
+            await tx.local_claims.update({
+              where: { id, version: c.version },
+              data: { version: { increment: 1 } },
+            });
+            await event(tx, id, c.version + 1, 'REQUEST_' + command.response, 'simulated gateway');
+            return;
+          }
           const [kind, result] = command.response.split('_');
           await tx.local_documents.update({
             where: { id: command.documentId, response_kind: null },
-            data: { response_kind: kind!, response_result: result!, responded_at: new Date() },
+            data: {
+              requested_response: null,
+              response_failed_at: null,
+              response_kind: kind!,
+              response_result: result!,
+              responded_at: new Date(),
+            },
           });
           actor = 'synthetic gateway';
           remit = command.response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED';

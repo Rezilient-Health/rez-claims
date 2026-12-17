@@ -638,9 +638,16 @@ export function LocalRunPage() {
                       Simulate one cent short
                     </button>
                   )}
+                  {c.documents.some((d) => d.requested) && (
+                    <aside role="status">
+                      {c.documents.some((d) => d.responseFailed)
+                        ? 'Response verification failed. Check the demo worker. Reconciliation remains blocked.'
+                        : 'Waiting for the S3 demo worker to archive and verify the response.'}
+                    </aside>
+                  )}
                   {c.remit === 'SENT' &&
                     c.documents
-                      .filter((d) => d.kind === '835' && d.sent)
+                      .filter((d) => d.kind === '835' && d.sent && !d.requested)
                       .map((doc) => (
                         <div key={doc.id} className="run-actions">
                           {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
