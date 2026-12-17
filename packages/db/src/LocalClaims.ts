@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
+  IntakeStage,
   EmployerDirectory,
   EmployerChange,
   Overview,
@@ -1214,12 +1215,29 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           },
         },
       });
+      const stopped = batches.filter((b) => b.problem).map((b) => b.id);
+      const failures = stopped.length
+        ? await db.audit_events.findMany({
+            where: {
+              entity: 'local_batch',
+              entity_id: { in: stopped },
+              action: { startsWith: 'STOPPED_AT_' },
+            },
+            select: { entity_id: true, action: true },
+            orderBy: { at: 'desc' },
+            distinct: ['entity_id'],
+          })
+        : [];
+      const stages = new Map(
+        failures.map((f) => [f.entity_id, IntakeStage.parse(f.action.slice('STOPPED_AT_'.length))]),
+      );
       return LocalRuns.parse(
         batches.map((b) => ({
           id: b.id,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
           referenceVersion: b.reference_version,
+          failureStage: stages.get(b.id) ?? null,
           expectedClaims:
             b.s3_demo && !b.extended_demo ? exchangeScenarios.length : scenarios.length,
           exchangeTick: b.exchange_tick?.toISOString() ?? null,
@@ -1284,15 +1302,20 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         orderBy: { created_at: 'asc' },
         take: 1,
       }),
-    async block(id: string, problem: 'ARCHIVE_FAILED' | 'WORKER_FAILED') {
+    async block(id: string, problem: 'ARCHIVE_FAILED' | 'WORKER_FAILED', stage: IntakeStage) {
       await db.$transaction(async (tx) => {
         const result = await tx.local_batches.updateMany({
           where: { id, ready: false, problem: null },
           data: { problem },
         });
         if (result.count)
-          await tx.audit_events.create({
-            data: { entity: 'local_batch', entity_id: id, actor: 'worker', action: problem },
+          await tx.audit_events.createMany({
+            data: [problem, 'STOPPED_AT_' + IntakeStage.parse(stage)].map((action) => ({
+              entity: 'local_batch',
+              entity_id: id,
+              actor: 'worker',
+              action,
+            })),
           });
       });
     },

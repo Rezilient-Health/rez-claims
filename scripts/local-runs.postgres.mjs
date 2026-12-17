@@ -63,14 +63,17 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     // Corrupt a generated input before the stable poll. No archive or claim can be accepted.
     await writeFile(source, 'unexpected fixture');
     await worker.tick();
+    const stopped = await get();
+    assert.equal(stopped.problem, 'ARCHIVE_FAILED');
+    assert.equal(stopped.failureStage, 'SOURCE_CHECK');
     assert.ok(await flagged('RUN_STOPPED'));
-    assert.equal((await get()).problem, 'ARCHIVE_FAILED');
     assert.equal((await get()).claims.length, 0);
     await writeFile(source, saved);
     await store.command({ action: 'retry', id });
     await worker.tick();
     await worker.tick();
     const batch = await get();
+    assert.equal(batch.failureStage, null);
     assert.ok(!(await flagged('RUN_STOPPED')));
     const first = await work(),
       second = await work('ALL', '0', '1');

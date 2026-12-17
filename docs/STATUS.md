@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.4 synthetic manual remittance review packet for professional and facility claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.8 safe archive and worker failure diagnostics and recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D5.6 durable synthetic review result outbox and replay checks |
-| Current item | F3.4 synthetic manual remittance review packet for professional and facility claims |
+| Previous item | F3.4 synthetic manual remittance review packet for professional and facility claims |
+| Current item | H2.8 safe archive and worker failure diagnostics and recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-packet / 8e55a0f |
-| Scope / paths | Domain checks, local reconciliation, disposable synthetic test packet, scripts and docs. No external delivery or licensed data. |
-| Next concrete step | Add safe failure stages to distinguish intake faults and verify clean retries |
-| Next item in phase | H2.8 safe archive and worker failure diagnostics and recovery |
-| Next queued package | H2.8 safe archive and worker failure diagnostics and recovery |
+| Branch / base | feat/intake-diagnostics / 2a2c8ef |
+| Scope / paths | Local poller, worker, audit, run detail and recovery tests. Fixed stage labels only. |
+| Next concrete step | Check override preflight and prepare a role-restricted, reasoned proposal with independent balance validation |
+| Next item in phase | E1.9 reasoned synthetic line override and balance checks |
+| Next queued package | E1.9 reasoned synthetic line override and balance checks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.4 evidence below. |
+| Verification | See dated H2.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -455,3 +455,7 @@ Codex corrected the H2.7 assessment after inspecting migration 20261216001100_lo
 ### December 17, 2026 — F3.4 synthetic manual remittance review packet for professional and facility claims — awaiting_review
 
 Codex added npm run test:remittance and [review instructions](REMITTANCE_REVIEW.md) covering 837P and 837I under both triggers. Each run balanced 90000 billed, 37500 adjusted and 52500 paid cents. Tampering blocked before publication and reconciliation. Local synthetic JSON only. npm run check passed 95 tests, HTTP/SFTP, restore and Operations desktop/mobile with full independent Demo passed. Concurrent mock exchange hit a 5-second transaction expiry and a separate pinned browser run stopped after two receipts. Matched local claim transactions to the 15-second group limit, recovered all 14 preserving those receipts, then both mock exchange cases and npm run test:browser passed sequentially. Intake root cause unconfirmed. Actual X12 and partner acceptance remain gated.
+
+### December 17, 2026 — H2.8 safe archive and worker failure diagnostics and recovery — awaiting_review
+
+Codex added fixed intake stage names to the failure audit and run detail with retry guidance. No raw errors or identifiers in stage labels. npm run check passed 96 tests. npm run test:restore covered the database restore and a forced stop after two claims, preserving receipt IDs, 14 total receipts, 11 jobs and one stop stage after administrator retry. Both local trigger tests and both mock exchange tests passed together on rerun. One earlier worklist assertion intermittently missed a stopped batch. Original intake interruptions remain unexplained. Operations browser passed including a mocked stopped-run view on mobile and the full independent Demo. No live partner connections.

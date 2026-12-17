@@ -61,7 +61,9 @@ test('old files ingest immediately and retry a failed database write using the s
       await receipts.record(row);
     },
   });
-  assert.equal((await poller.poll(now)).failed, 1);
+  const failure = await poller.poll(now);
+  assert.equal(failure.failed, 1);
+  assert.equal(failure.firstFailure, 'SAVE_RECEIPT');
   assert.equal(records.length, 0);
   assert.equal((await poller.poll(now)).recorded, 1);
   assert.equal(records.length, 1);
@@ -78,7 +80,9 @@ test('archive mismatch and changing bytes prevent a receipt until verified', asy
   await poller.poll(now);
   files.readInbound = read;
   files.archive = async (key, bytes) => ({ ...(await archive(key, bytes)), sha256: 'corrupt' });
-  assert.equal((await poller.poll(now)).verificationFailures, 1);
+  const mismatch = await poller.poll(now);
+  assert.equal(mismatch.verificationFailures, 1);
+  assert.equal(mismatch.firstFailure, 'VERIFY_ARCHIVE');
   assert.equal(records.length, 0);
   files.archive = archive;
   assert.equal((await poller.poll(now)).recorded, 1);
@@ -100,4 +104,26 @@ test('shutdown drains the active poll without an additional pass', async (t) => 
   });
   assert.equal(heartbeats, 1);
   assert.equal(records.length, 1);
+});
+
+test('read and archive faults expose only the stage and clear after retry', async (t) => {
+  const { now, files, receipts, put } = await fixture(t);
+  await put('SYNTHETIC', 61000);
+  const read = files.readInbound.bind(files);
+  const archive = files.archive.bind(files);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const fail = async () => {
+    throw Error('private file location');
+  };
+  files.readInbound = fail;
+  assert.equal((await poller.poll(now)).firstFailure, 'READ_INPUT');
+  files.readInbound = read;
+  files.archive = fail;
+  const result = await poller.poll(now);
+  assert.equal(result.firstFailure, 'WRITE_ARCHIVE');
+  assert.doesNotMatch(JSON.stringify(result), /private file location/);
+  files.archive = archive;
+  const retry = await poller.poll(now);
+  assert.equal(retry.recorded, 1);
+  assert.equal(retry.firstFailure, null);
 });

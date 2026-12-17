@@ -70,3 +70,20 @@ In Operations → Payments select the run. **Ready for reservation** means a rev
 If the page flags approval or reservation evidence for review, open the claim history and compare approval, reservation and pricing evidence. Escalate discrepancies to Finance and engineering. Preserve the audit trail. Retrying with a different amount or generating a new payment can duplicate the obligation.
 
 The local result outbox uses the unique APPROVE event and its consumed_at timestamp. The reservation transaction checks the pinned price, the approval and available funds before consuming that event. Rejected batches roll back together. No background worker initiates payment. Legacy local approvals may have a null recorded amount and still require fresh pricing validation.
+
+### Find where a run stopped
+
+Open the stopped run from the worklist. The detail page shows the number of linked submissions, the last failed step and a suggested check. The stage describes where processing stopped. It does not establish the root cause. Historical failures may have only the general message.
+
+| Step | Check before retry |
+| --- | --- |
+| Input preparation, listing or reading | Confirm the generated fixture is unchanged and the worker can read its folder. |
+| Archive write, verification or read | Check storage capacity, access and copy integrity. Preserve both copies if they differ. |
+| Receipt storage | Check database availability after the archive was verified. |
+| Claim linking | Check worker and database health. Partial runs retain committed receipt IDs. |
+| Pricing | Check the pinned proposal, eligibility snapshot and pricing jobs. |
+| Test exchange | Review transfer evidence and verified object versions. |
+
+An administrator can retry the same run once the issue is corrected. The synthetic sandbox also permits retries. The active warning clears on retry. The STOPPED_AT_ event remains in the audit history. Only fixed stage names are stored. Check for another failure and confirm the expected count before continuing review.
+
+Run `npm run test:restore` to rehearse both database restore and a worker interruption after two submissions. The second exercise introduces a temporary database constraint inside a new disposable database. It checks that a reviewer cannot retry, then verifies the administrator retry and unchanged original links.

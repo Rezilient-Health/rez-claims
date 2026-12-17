@@ -1,3 +1,4 @@
+import type { IntakeStage } from '@rez-claims/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
@@ -118,7 +119,7 @@ export async function localRuns(
     },
     receipts,
   );
-  async function prepare(batch: string, correction?: string) {
+  async function prepare(batch: string, progress: { stage: IntakeStage }, correction?: string) {
     current = batch;
     if (!lab)
       for (const scenario of scenarios) {
@@ -132,28 +133,39 @@ export async function localRuns(
             throw new Error('LOCAL_ARCHIVE_FAILED');
         }
       }
+    progress.stage = 'LIST_INPUT';
     const status = await poller.poll(Date.now());
+    if (status.firstFailure) progress.stage = status.firstFailure;
     if (status.failed || status.verificationFailures) throw new Error('LOCAL_ARCHIVE_FAILED');
     for (const scenario of scenarios) {
       const sha = digest(fixture(batch, scenario, correction));
+      progress.stage = 'READ_ARCHIVE';
       const copy = await archive.readVerifiedArchive(sha);
       if (!copy) return; // Wait for the normal stable-file check.
+      progress.stage = 'LINK_CLAIM';
       await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
     }
+    progress.stage = 'PRICE_BATCH';
     await priceBatch(claims, batch, rosters, schedules);
   }
   return {
     async tick() {
-      if(!lab)await claims.scheduledTick();
+      if (!lab) await claims.scheduledTick();
       for (const b of await claims.pending()) {
+        const progress: { stage: IntakeStage } = { stage: 'SOURCE_CHECK' };
         try {
-          await prepare(b.id, b.replay_of ? await claims.replayScenario(b.replay_of) : undefined);
+          await prepare(
+            b.id,
+            progress,
+            b.replay_of ? await claims.replayScenario(b.replay_of) : undefined,
+          );
         } catch (error) {
           await claims.block(
             b.id,
             error instanceof Error && error.message === 'LOCAL_ARCHIVE_FAILED'
               ? 'ARCHIVE_FAILED'
               : 'WORKER_FAILED',
+            progress.stage,
           );
         }
       }

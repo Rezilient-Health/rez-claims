@@ -111,6 +111,19 @@ export const LocalReview = z.object({
   total: z.int().nonnegative().nullable(),
 });
 export type LocalReview = z.infer<typeof LocalReview>;
+export const IntakeStage = z.enum([
+  'SOURCE_CHECK',
+  'LIST_INPUT',
+  'READ_INPUT',
+  'WRITE_ARCHIVE',
+  'VERIFY_ARCHIVE',
+  'SAVE_RECEIPT',
+  'READ_ARCHIVE',
+  'LINK_CLAIM',
+  'PRICE_BATCH',
+  'EXCHANGE',
+]);
+export type IntakeStage = z.infer<typeof IntakeStage>;
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
@@ -124,6 +137,7 @@ export const LocalRuns = z.array(
     ready: z.boolean(),
     funded: z.boolean(),
     problem: z.string().nullable(),
+    failureStage: IntakeStage.nullable().optional(),
     claims: z.array(
       z.object({
         id: z.uuid(),

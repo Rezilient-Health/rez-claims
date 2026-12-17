@@ -74,6 +74,7 @@ for (const extended of [false, true])
         await sender.close();
       }
       await assert.rejects(worker.tick(), /INTAKE_STOPPED/);
+      assert.equal((await current()).failureStage, 'EXCHANGE');
       assert.equal((await current()).claims.length, 0);
       assert.equal(client.keys.size, 3);
       await worker.close();

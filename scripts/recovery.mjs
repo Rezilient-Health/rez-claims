@@ -109,3 +109,53 @@ await sandbox(async (source) => {
     { migrate: false },
   );
 });
+
+// Interrupt only the disposable database, after the first two claims commit.
+await sandbox(async ({ url, root, db }) => {
+  const id = randomUUID();
+  const store = createLocalClaims(url);
+  let worker = await localRuns(url, root);
+  try {
+    await db.query(
+      "ALTER TABLE local_claims ADD CONSTRAINT rehearsal_stop CHECK(scenario <> 'multi-line')",
+    );
+    await store.command({ action: 'start', id, trigger: 'SETTLEMENT' }, 'admin');
+    await worker.tick();
+    await worker.tick();
+    const current = async () => (await store.list(undefined, id))[0];
+    const stopped = await current();
+    assert.equal(stopped.problem, 'WORKER_FAILED');
+    assert.equal(stopped.failureStage, 'LINK_CLAIM');
+    assert.equal(stopped.claims.length, 2);
+    await worker.close();
+    worker = await localRuns(url, root);
+    await db.query('ALTER TABLE local_claims DROP CONSTRAINT rehearsal_stop');
+    await assert.rejects(store.command({ action: 'retry', id }, 'reviewer'), /ROLE_DENIED/);
+    await store.command({ action: 'retry', id }, 'admin');
+    await worker.tick();
+    await worker.tick();
+    const recovered = await current();
+    assert.equal(recovered.ready, true);
+    assert.equal(recovered.failureStage, null);
+    assert.equal(recovered.claims.length, 14);
+    for (const c of stopped.claims)
+      assert.equal(recovered.claims.find((row) => row.id === c.id).receipt, c.receipt);
+    const { rows } = await db.query(
+      "SELECT action FROM audit_events WHERE entity_id=$1 AND action LIKE 'STOPPED_AT_%'",
+      [id],
+    );
+    assert.deepEqual(rows, [{ action: 'STOPPED_AT_LINK_CLAIM' }]);
+    const {
+      rows: [counts],
+    } = await db.query(
+      'SELECT (SELECT count(*)::int FROM inbound_files) receipts,(SELECT count(*)::int FROM claim_jobs) jobs',
+    );
+    assert.deepEqual(counts, { receipts: 14, jobs: 11 });
+    console.log(
+      'Recovered after two claims with original receipt IDs, one audited failure stage and 11 jobs.',
+    );
+  } finally {
+    await worker.close();
+    await store.close();
+  }
+});

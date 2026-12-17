@@ -104,6 +104,30 @@ try {
   const snapshotRun = async () =>
     (await p.request.get(root + '/api/local-runs?batch=' + run)).json();
   const original = await snapshotRun();
+  const stopped = await browser.newPage();
+  try {
+    await stopped.setViewportSize({ width: 390, height: 850 });
+    await stopped.route('**/api/local-runs?batch=' + run, (route) =>
+      route.fulfill({
+        json: [
+          {
+            ...original[0],
+            ready: false,
+            claims: original[0].claims.slice(0, 2),
+            problem: 'WORKER_FAILED',
+            failureStage: 'LINK_CLAIM',
+          },
+        ],
+      }),
+    );
+    await stopped.goto(root + '/runs?batch=' + run);
+    await stopped.getByText(/stopped while linking a receipt/).waitFor();
+    await stopped.getByText(/2 of 14 submissions linked/).waitFor();
+    assert.ok(await stopped.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  } finally {
+    await stopped.close();
+  }
+
   const mode = comparison.getByLabel('Routing scenario');
   await mode.selectOption('Missing individual ID');
   await comparison.getByLabel('Proposed hold owner').selectOption('Benefits');
@@ -148,9 +172,15 @@ try {
   await button('Reserve funds').waitFor();
   await p.goto(root + '/operations?tab=Payments&run=' + run);
   p.once('dialog', (d) => d.accept());
-  await p.getByText(/Ready for reservation/).first().waitFor();
+  await p
+    .getByText(/Ready for reservation/)
+    .first()
+    .waitFor();
   await button('Approve and reserve batch').click();
-  await p.getByText(/Reservation matched/).first().waitFor();
+  await p
+    .getByText(/Reservation matched/)
+    .first()
+    .waitFor();
   await p
     .getByText(/Batch .*RESERVED/)
     .first()

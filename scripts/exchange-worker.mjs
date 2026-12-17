@@ -189,7 +189,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
         if (!existing.size) continue;
         await priceBatch(store, batch.id, rosters, schedules);
       } catch {
-        await store.block(id, 'ARCHIVE_FAILED');
+        await store.block(id, 'ARCHIVE_FAILED', 'EXCHANGE');
         throw Error('INTAKE_STOPPED');
       }
     }

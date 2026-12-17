@@ -21,6 +21,7 @@ import {
   workKinds,
   LocalRuns,
   scenarios,
+  type IntakeStage,
   type LocalCommand,
 } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
@@ -28,6 +29,24 @@ import { Icon } from './Icon.js';
 import './localRun.css';
 import './journey.css';
 
+const recovery: Record<IntakeStage, string> = {
+  SOURCE_CHECK:
+    'The generated input could not be prepared or verified. Check the original fixture and folder permissions.',
+  LIST_INPUT: 'The worker could not list inbound files. Check the inbound connection.',
+  READ_INPUT: 'The worker could not read an inbound file. Check access and availability.',
+  WRITE_ARCHIVE: 'The archive write failed. Check storage capacity and write access.',
+  VERIFY_ARCHIVE:
+    'The archived copy failed verification. Preserve both copies and ask engineering to compare them.',
+  SAVE_RECEIPT:
+    'The archive was verified but the receipt could not be saved. Check database availability.',
+  READ_ARCHIVE:
+    'The worker could not verify the archived copy before processing. Check archive access and integrity.',
+  LINK_CLAIM:
+    'The worker stopped while linking a receipt to a claim. Check processing and database health.',
+  PRICE_BATCH:
+    'The worker stopped during pricing. Check the pinned schedule, eligibility snapshot and pricing jobs.',
+  EXCHANGE: 'The test exchange stopped. Check the transfer log and verified copies.',
+};
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
   LocalCommand['action'],
@@ -498,10 +517,18 @@ export function LocalRunPage() {
       {batch?.problem && (
         <div role="alert" className="panel run-detail">
           <h3>Run stopped · {readable(batch.problem)}</h3>
-          <p>Check storage and worker health before retrying. Original files stay unchanged.</p>
+          <p>
+            {batch.failureStage
+              ? recovery[batch.failureStage]
+              : 'Check storage and worker health before retrying.'}
+          </p>
+          <p>
+            {batch.claims.length} of {batch.expectedClaims} submissions linked. Retry after
+            resolving the issue. Original files stay unchanged.
+          </p>
           <button
             className="run-button"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || !allowed(role, 'retry')}
             onClick={() => mutation.mutate({ action: 'retry', id: batch.id })}
           >
             Retry run
