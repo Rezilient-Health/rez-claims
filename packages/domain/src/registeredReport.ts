@@ -92,12 +92,18 @@ export function registeredReport(
     if (!buckets.has(id)) buckets.set(id, { key, rows: [] });
     buckets.get(id)!.rows.push(entry);
   }
+  const employers = new Map<string, Entry[]>();
   const groups: RegisteredReport['groups'] = [],
     unresolved: RegisteredReport['unresolved'] = [];
   for (const { key, rows } of buckets.values()) {
     const totals = sum(rows);
     if ('reason' in key) unresolved.push({ ...key, totals });
-    else groups.push({ ...key, totals });
+    else {
+      groups.push({ ...key, totals });
+      const entries = employers.get(key.group) ?? [];
+      entries.push(...rows);
+      employers.set(key.group, entries);
+    }
   }
   const totals = sum(all);
   if (ledger.settled !== totals.settled || ledger.returned !== totals.returned)
@@ -105,6 +111,7 @@ export function registeredReport(
   return RegisteredReport.parse({
     batch,
     totals,
+    employers: [...employers].map(([group, entries]) => ({ group, totals: sum(entries) })),
     groups,
     unresolved,
     excluded: unresolved.reduce((n, r) => n + r.totals.claims, 0),

@@ -500,7 +500,12 @@ await sandbox((lab) =>
       await panel.getByLabel('Payment report run').selectOption(batch);
       await panel.getByText('Unresolved claims · 1').waitFor();
       await panel.getByLabel('Registered employer filter').selectOption('SYN-A');
-      await panel.getByText('Billed less approved $175.00', { exact: true }).waitFor();
+      await panel
+        .locator('.op-line')
+        .filter({ hasText: 'SYN-A · Employer total' })
+        .getByText('Billed less approved $175.00', { exact: true })
+        .waitFor();
+      assert.equal(await panel.getByText(/Unresolved claims|All approved claims/).count(), 0);
       assert.equal(await panel.getByText('SYN-B · SYN-B-PLAN').count(), 0);
       const [file] = await Promise.all([
         page.waitForEvent('download'),
@@ -516,6 +521,13 @@ await sandbox((lab) =>
       const comparison = panel.getByRole('region', { name: 'Run comparison' });
       await comparison.getByLabel('Comparison run').selectOption(baseline);
       await comparison.getByText('Change in net +$125.00').waitFor();
+      await comparison.getByText('Outstanding −$125.00').waitFor();
+      assert.equal(await comparison.getByText(/SYN-B|Unresolved/).count(), 0);
+      await panel.getByLabel('Registered employer filter').selectOption('SYN-B');
+      await comparison.getByText('Outstanding +$400.00').waitFor();
+      await comparison.getByText('Change in net $0.00').waitFor();
+      assert.equal(await comparison.getByText(/SYN-A|Unresolved/).count(), 0);
+      await panel.getByLabel('Registered employer filter').selectOption('');
       await comparison.getByText('Outstanding +$425.00').waitFor();
       await comparison.getByText('Unresolved claims 0 → 1').waitFor();
       await comparison

@@ -32,6 +32,7 @@ export const RegisteredReport = z
     totals,
     excluded: cents,
     ledgerNet: cents,
+    employers: z.array(z.strictObject({ group: key, totals })),
     groups: z.array(z.strictObject({ group: key, plan: key, totals })),
     unresolved: z.array(
       z.strictObject({
@@ -46,7 +47,24 @@ export const RegisteredReport = z
     ),
   })
   .refine((r) => {
-    const rows = [...r.groups, ...r.unresolved];
+    const additive = ['claims', 'lines', 'billed', 'approved', 'settled', 'returned'] as const;
+    const employers = new Map(r.employers.map((row) => [row.group, row.totals]));
+    if (
+      employers.size !== r.employers.length ||
+      employers.size !== new Set(r.groups.map((row) => row.group)).size
+    )
+      return false;
+    for (const [code, total] of employers) {
+      const plans = r.groups.filter((row) => row.group === code);
+      if (
+        !plans.length ||
+        plans.some((row) => row.totals.people > total.people) ||
+        plans.reduce((n, row) => n + row.totals.people, 0) < total.people ||
+        additive.some((k) => plans.reduce((n, row) => n + row.totals[k], 0) !== total[k])
+      )
+        return false;
+    }
+    const rows = [...r.employers, ...r.unresolved];
     if (
       r.ledgerNet !== r.totals.net ||
       new Set(r.groups.map((g) => g.group + ' ' + g.plan)).size !== r.groups.length ||
@@ -62,9 +80,7 @@ export const RegisteredReport = z
     // A person can appear in several plans. Only claim and financial metrics are additive.
     return (
       rows.reduce((n, row) => n + row.totals.people, 0) >= r.totals.people &&
-      (['claims', 'lines', 'billed', 'approved', 'settled', 'returned'] as const).every(
-        (k) => rows.reduce((n, row) => n + row.totals[k], 0) === r.totals[k],
-      )
+      additive.every((k) => rows.reduce((n, row) => n + row.totals[k], 0) === r.totals[k])
     );
   }, 'Unreconciled registered report');
 export type RegisteredReport = z.infer<typeof RegisteredReport>;

@@ -34,6 +34,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
   const other = available.find((r) => r.id === baseline && r.id !== batch);
   const previous = usePaymentReport(other?.id);
   const report = result.isError ? undefined : result.data;
+  const scoped = report && scopeTotals(report, group);
   const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
   const matched = report?.groups.filter((r) => !group || r.group === group);
   return (
@@ -88,9 +89,9 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
       <p>
         One local run · Approved claims only. Uses current{' '}
         <Link to="/operations?tab=Employers">enrollment history</Link> on service dates. Claims
-        without a unique group and plan remain in the run total and are excluded from the CSV. The
-        group filter applies to matched rows and the CSV. Run totals include unresolved claims. CSV
-        amounts are cents.
+        without a unique group and plan remain in the run total and are excluded from the CSV.
+        Selecting an employer limits the summary, comparison and CSV to its matched claims. People
+        are counted once per employer across plans. CSV amounts are cents.
       </p>
       {!batch ? (
         <p>Complete a local run first.</p>
@@ -100,11 +101,18 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
         <p>Checking payment events…</p>
       ) : (
         <>
-          <Summary name="All approved claims" t={report.totals} />
-          <div className="op-line">
-            <strong>Payment events verified · {money(report.ledgerNet)} net</strong>
-            <span>Unresolved claims · {report.excluded}</span>
-          </div>
+          {scoped && (
+            <>
+              <Summary
+                name={group ? group + ' · Employer total' : 'All approved claims'}
+                t={scoped}
+              />
+              <div className="op-line">
+                <strong>Payment events verified · {money(scoped.net)} net</strong>
+                {!group && <span>Unresolved claims · {report.excluded}</span>}
+              </div>
+            </>
+          )}
           <p>
             Benchmark savings unavailable. No benchmark has been approved for registered groups.
           </p>
@@ -112,15 +120,16 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           {matched?.map((g) => (
             <Summary key={g.group + ' ' + g.plan} name={g.group + ' · ' + g.plan} t={g.totals} />
           ))}
-          {report.unresolved.map((u) => (
-            <Summary key={u.reason} name={'Unresolved · ' + u.reason} t={u.totals} />
-          ))}
+          {!group &&
+            report.unresolved.map((u) => (
+              <Summary key={u.reason} name={'Unresolved · ' + u.reason} t={u.totals} />
+            ))}
         </>
       )}
       {report && available.length > 1 && (
         <section aria-label="Run comparison">
           <div className="tools">
-            <h3>Compare all groups</h3>
+            <h3>Compare {group || 'all groups'}</h3>
             <select
               aria-label="Comparison run"
               value={other?.id ?? ''}
@@ -140,7 +149,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
             (previous.isError ? (
               <p role="alert">Unable to verify the baseline run.</p>
             ) : previous.data ? (
-              <Comparison current={report} baseline={previous.data} />
+              <Comparison group={group} current={report} baseline={previous.data} />
             ) : (
               <p>Checking baseline…</p>
             ))}
@@ -165,21 +174,32 @@ function usePaymentReport(batch?: string) {
   });
 }
 
-function breakdown(report: RegisteredReport) {
+function scopeTotals(report: RegisteredReport, group: string) {
+  return group ? report.employers.find((row) => row.group === group)?.totals : report.totals;
+}
+function breakdown(report: RegisteredReport, group: string) {
   const rows = new Map<string, RegisteredReport['totals']>();
-  for (const row of report.groups) rows.set(row.group + ' · ' + row.plan, row.totals);
-  for (const row of report.unresolved) rows.set('Unresolved · ' + row.reason, row.totals);
+  for (const row of report.groups)
+    if (!group || group === row.group) rows.set(row.group + ' · ' + row.plan, row.totals);
+  if (!group)
+    for (const row of report.unresolved) rows.set('Unresolved · ' + row.reason, row.totals);
   return rows;
 }
 function Comparison({
+  group,
   current,
   baseline,
 }: {
+  group: string;
   current: RegisteredReport;
   baseline: RegisteredReport;
 }) {
-  const before = breakdown(baseline),
-    after = breakdown(current);
+  const before = breakdown(baseline, group),
+    after = breakdown(current, group);
+  const previous = scopeTotals(baseline, group),
+    selected = scopeTotals(current, group);
+  if (group && !selected)
+    return <p>No current match for this group. Choose a different employer to compare.</p>;
   const labels = [...new Set([...before.keys(), ...after.keys()])].sort();
   const describe = (t?: RegisteredReport['totals']) =>
     t
@@ -192,20 +212,25 @@ function Comparison({
       <p>
         Baseline {baseline.batch.slice(0, 8)} → selected {current.batch.slice(0, 8)}. Each run is
         checked separately against current enrollment. Repeated test claims count once per run. The
-        employer filter and CSV above apply only to the selected run.
+        CSV uses the selected run.
+        {group && ' Both runs are filtered to ' + group + '.'}
       </p>
       <div className="op-line">
-        <strong>Change in net {delta(current.ledgerNet - baseline.ledgerNet)}</strong>
-        <span>Outstanding {delta(current.totals.outstanding - baseline.totals.outstanding)}</span>
+        <strong>Change in net {delta((selected?.net ?? 0) - (previous?.net ?? 0))}</strong>
         <span>
-          Unresolved claims {baseline.excluded} → {current.excluded}
+          Outstanding {delta((selected?.outstanding ?? 0) - (previous?.outstanding ?? 0))}
         </span>
+        {!group && (
+          <span>
+            Unresolved claims {baseline.excluded} → {current.excluded}
+          </span>
+        )}
       </div>
-      {['All approved claims', ...labels].map((label, i) => (
+      {[group ? group + ' · Employer total' : 'All approved claims', ...labels].map((label, i) => (
         <div className="op-line" key={label}>
           <strong>{label}</strong>
-          <span>Baseline · {describe(i ? before.get(label) : baseline.totals)}</span>
-          <span>Selected · {describe(i ? after.get(label) : current.totals)}</span>
+          <span>Baseline · {describe(i ? before.get(label) : previous)}</span>
+          <span>Selected · {describe(i ? after.get(label) : selected)}</span>
         </div>
       ))}
     </>

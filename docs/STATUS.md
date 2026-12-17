@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.9 surface bank history conflicts in alerts and the reviewer worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.10 reconcile scoped funding reports and bank evidence for employer groups · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.8 flag incomplete bank evidence in payment review and financial reporting |
-| Current item | G3.9 surface bank history conflicts in alerts and the reviewer worklist |
+| Previous item | G3.9 surface bank history conflicts in alerts and the reviewer worklist |
+| Current item | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/bank-history-queue / b2d8bc3 |
-| Scope / paths | Queue, alerts, Operations, claim history and recovery drills for synthetic bank history conflicts. Preserve historical totals. |
-| Next concrete step | Separate verified employer totals from all-run totals and compare selected groups across runs |
-| Next item in phase | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
-| Next queued package | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
+| Branch / base | feat/employer-payment-scope / 758bb4b |
+| Scope / paths | Registered report contract, employer grouping, run comparison, browser, and synthetic coverage tests. Preserve local internal access and group export restrictions. |
+| Next concrete step | Verify report behavior as enrollment history changes while an employer comparison is open |
+| Next item in phase | G3.11 verify employer report exceptions and recovery across historical plan changes |
+| Next queued package | G3.11 verify employer report exceptions and recovery across historical plan changes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.9 evidence below. |
+| Verification | See dated G3.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -651,3 +651,7 @@ Codex added local bank event checks for RP-1752. npm run check passed 121 tests 
 ### December 17, 2026 — G3.9 surface bank history conflicts in alerts and the reviewer worklist — awaiting_review
 
 Codex routed local bank history conflicts to Finance for RP-1752 and RP-1743. npm run check passed 121 tests. Disposable PostgreSQL passed ten integration tests and five repeat queue tests. npm run test:restore checked alerts and worklist filters for six faults. scripts/registered-report-browser.mjs passed mobile navigation from queue to claim and worklist. Isolated Operations, independent Demo, remittance, Operations and three-run bank drills passed. No live writes. Jira draft pending.
+
+### December 17, 2026 — G3.10 reconcile scoped funding reports and bank evidence for employer groups — awaiting_review
+
+Codex added employer totals across plans for RP-1756. npm run check passed 121 tests, including distinct people across plans and rejection of inconsistent summaries. scripts/registered-report-browser.mjs confirmed mobile group filtering and CSV, a $125 decrease in outstanding for SYN-A, a $400 increase for SYN-B and a $425 increase across the full run including $150 unresolved. Operations, independent Demo, recovery, bank drill and both loopback exchange protocols passed. Local archive preflight, services, read-only report contract and Chromium preview passed. Internal synthetic report only. Jira drafts for RP-1743, RP-1752 and RP-1756 pending approval.

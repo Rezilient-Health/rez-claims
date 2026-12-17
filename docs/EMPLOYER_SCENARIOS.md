@@ -87,6 +87,8 @@ Run `node scripts/registered-report-browser.mjs` with a built workspace, Chromiu
 
 Choose a baseline in **Operations → Reports → Compare all groups** to compare two completed local runs. The change is the selected run minus the baseline. Group and plan rows appear even if they have approvals in only one run. Both runs use current enrollment history and refresh independently. Compare stable runs after enrollment or payment edits. Repeated test cohorts are never added together. Changing the primary run clears the comparison.
 
+Selecting an employer filters the summary, plan rows, CSV and both sides of the comparison. Each employer total counts a person once across plans. The report checks each employer’s financial and claim totals against its plans and reconciles those totals plus unresolved claims to the run. Only the unfiltered view includes unresolved claims. A missing baseline group appears as no approved claims. These filters are for internal analysis. They do not grant external organization access.
+
 ## Funding simulation
 
 In Operations → Payments, select a completed local run with approvals awaiting reservation. The simulation treats that run's pending approvals as one comparison cohort. The original local bank still uses SYN-E. No proposed account, payee or hold changes the recorded claim, creates a TRN or authorizes payment.

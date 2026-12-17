@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.9 surface bank history conflicts in alerts and the reviewer worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G3.10 reconcile scoped funding reports and bank evidence for employer groups · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.8 flag incomplete bank evidence in payment review and financial reporting | G3.9 surface bank history conflicts in alerts and the reviewer worklist · awaiting_review | Separate verified employer totals from all-run totals and compare selected groups across runs | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
+| G3.9 surface bank history conflicts in alerts and the reviewer worklist | G3.10 reconcile scoped funding reports and bank evidence for employer groups · awaiting_review | Verify report behavior as enrollment history changes while an employer comparison is open | G3.11 verify employer report exceptions and recovery across historical plan changes |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

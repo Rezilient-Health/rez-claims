@@ -126,8 +126,19 @@ test('report contract reconciles every bucket without summing unique people acro
   );
   assert.equal(r.totals.people, 1);
   assert.equal(r.groups.length, 2);
+  assert.equal(r.employers.length, 1);
+  const employer = r.employers[0]!;
+  assert.equal(employer.totals.people, 1);
+  assert.equal(employer.totals.claims, 2);
+  assert.equal(employer.totals.net, 12000);
+  assert.equal(employer.totals.lines, 3);
   const first = r.groups[0]!;
   for (const change of [
+    { employers: [] },
+    { employers: [employer, employer] },
+    { employers: [{ ...employer, group: 'SYN-Z' }] },
+    { employers: [{ ...employer, totals: r.groups[0]!.totals }] },
+    { employers: [{ ...employer, totals: { ...employer.totals, people: 2 } }] },
     { ledgerNet: 0 },
     { excluded: 0 },
     { unresolved: [] },
