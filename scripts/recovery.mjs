@@ -94,6 +94,56 @@ await sandbox(async (source) => {
         const facility = before.claims.find((c) => c.scenario === 'facility');
         assert.equal(facility.events.find((e) => e.action === 'APPROVE').consumedAt, null);
         const reserve = { action: 'reserve', id: facility.id, version: facility.version };
+        // Damage only the disposable restore. Retain values from the verified snapshot.
+        const pending = (await restored.unsent()).find(
+          (d) => d.kind === '835' && d.claim_id === command.id,
+        );
+        assert.ok(pending);
+        const { schedule, roster } = facility.review;
+        const snapshot = (
+          await target.db.query(
+            "SELECT r.source_hash,e.rate_cents FROM roster_snapshots r CROSS JOIN fee_schedule_entries e WHERE r.id=$1 AND e.schedule_id=$2 AND e.entry_id='SYN-1'",
+            [roster, schedule],
+          )
+        ).rows[0];
+        const rate = (value) =>
+          target.db.query(
+            "UPDATE fee_schedule_entries SET rate_cents=$2 WHERE schedule_id=$1 AND entry_id='SYN-1'",
+            [schedule, value],
+          );
+        const rosterHash = (value) =>
+          target.db.query('UPDATE roster_snapshots SET source_hash=$2 WHERE id=$1', [
+            roster,
+            value,
+          ]);
+        for (const [change, original, damaged, kind, error] of [
+          [
+            rate,
+            snapshot.rate_cents,
+            snapshot.rate_cents + 1,
+            'Schedule mismatch',
+            /SCHEDULE_CHANGED/,
+          ],
+          [rosterHash, snapshot.source_hash, '0'.repeat(64), 'Roster mismatch', /ROSTER_CHANGED/],
+        ]) {
+          assert.equal((await change(damaged)).rowCount, 1);
+          const alerts = await restored.alerts({ batch: id });
+          assert.equal(alerts.total, 11);
+          assert.ok(alerts.rows.every((row) => row.kind === kind));
+          await assert.rejects(restored.command(reserve), error);
+          await assert.rejects(restored.verifyOutbound(pending), error);
+          await assert.rejects(
+            restored.sent(pending.id, hash(JSON.stringify(pending.payload))),
+            error,
+          );
+          assert.deepEqual(await files(target.root), manifest);
+          assert.equal((await change(original)).rowCount, 1);
+          assert.equal((await restored.alerts({ batch: id })).total, 0);
+          assert.deepEqual(normalize(await current()), normalize(before));
+        }
+        console.log(
+          'Restored rate and roster faults blocked reservation and 835 publication. Original approvals and files survived recovery.',
+        );
         await restored.command(reserve);
         await assert.rejects(restored.command(reserve), /STALE/);
         const reserved = (await current()).claims.find((c) => c.id === facility.id);

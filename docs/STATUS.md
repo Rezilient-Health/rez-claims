@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.11 include reference integrity exceptions in operational alerts and recovery guidance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.12 verify reference integrity after synthetic backup restoration · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions |
-| Current item | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
+| Previous item | H2.11 include reference integrity exceptions in operational alerts and recovery guidance |
+| Current item | H2.12 verify reference integrity after synthetic backup restoration |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/reference-alerts / 2918919 |
-| Scope / paths | Local alert contract, database query, AlertPanel, synthetic database and browser checks, operations guide. No live writes. |
-| Next concrete step | Test restored references before financial retries and pending 835 publication |
-| Next item in phase | H2.12 verify reference integrity after synthetic backup restoration |
-| Next queued package | H2.12 verify reference integrity after synthetic backup restoration |
+| Branch / base | test/restored-reference-integrity / dbef1eb |
+| Scope / paths | scripts/recovery.mjs and recovery guidance. Disposable PostgreSQL restore with generated files only. |
+| Next concrete step | Check missing and altered archive files before local restore resumes |
+| Next item in phase | H2.13 check backup archive hashes before restarting local processing |
+| Next queued package | H2.13 check backup archive hashes before restarting local processing |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.11 evidence below. |
+| Verification | See dated H2.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -583,3 +583,7 @@ Codex added live reference warnings to Review queue, claim history and payment c
 ### December 17, 2026 — H2.11 include reference integrity exceptions in operational alerts and recovery guidance — awaiting_review
 
 Codex added reference alerts and recovery instructions to the local alert panel. RP-1755. npm run check passed 120 tests. test:roster-integrity, test:schedule-integrity, reference-drill, test:draft-pricing and operations-drill passed. registered-report-browser confirmed 22 alerts across two runs, 11 for one run, pagination and clearance. isolated-operations passed desktop, mobile and full Demo. Alert time reflects receipt, not fault onset. Synthetic tests only. Jira draft pending.
+
+### December 17, 2026 — H2.12 verify reference integrity after synthetic backup restoration — awaiting_review
+
+Codex extended scripts/recovery.mjs and docs/OPERATIONS.md for RP-1755. npm run test:restore verified that rate and roster damage each alerted 11 claims and blocked reservation and 835 publication before and at commit. The original values restored an identical claim snapshot, 14 receipts and 11 jobs. Retrying produced one settlement and one resumed 835. Interrupted intake and broken reservation recovery passed. npm run test:exchange passed on loopback. No production backup, partner acceptance or human approval implied. Jira work notes remain unpublished pending review.
