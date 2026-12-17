@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C1.6 private proposed schedule simulation and exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C1.7 compare private schedule versions using independent synthetic expectations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.10 compare registered group routes against selected synthetic claims |
-| Current item | C1.6 private proposed schedule simulation and exceptions |
+| Previous item | C1.6 private proposed schedule simulation and exceptions |
+| Current item | C1.7 compare private schedule versions using independent synthetic expectations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/private-schedule-simulator / fd936ce |
-| Scope / paths | Private workbook viewer, domain simulator and regression tests. No real claims, published rates or active pricing changes. |
-| Next concrete step | Add browser-only comparison for two staged files and independent synthetic expectations |
-| Next item in phase | C1.7 compare private schedule versions using independent synthetic expectations |
-| Next queued package | C1.7 compare private schedule versions using independent synthetic expectations |
+| Branch / base | feat/private-version-comparison / 73a8bb7 |
+| Scope / paths | Browser, domain, synthetic tests, staging CLI and docs. Local comparison only. |
+| Next concrete step | Build the isolated benefit test harness without assuming production accumulator ownership |
+| Next item in phase | D2.4 synthetic benefit and accumulator scenarios pending approved examples |
+| Next queued package | D2.4 synthetic benefit and accumulator scenarios pending approved examples |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C1.6 evidence below. |
+| Verification | See dated C1.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -411,3 +411,7 @@ Codex linked dated synthetic enrollment history to a read-only comparison in Ope
 ### December 17, 2026 — C1.6 private proposed schedule simulation and exceptions — awaiting_review
 
 Codex added private proposal simulation (handoff §9, Q4). npm run check passed 76 tests. operations-browser.mjs passed after waiting for asynchronous 835 publication before comparing unchanged claims. Full workbook offline mobile test passed. Independent Python decimal check of 8,634 professional cells at three test units matched both half-up calculations including 20 nonnumeric holds. No committed source rates, pricing approval, role or payment changes.
+
+### December 17, 2026 — C1.7 compare private schedule versions using independent synthetic expectations — awaiting_review
+
+Codex added browser-only proposal comparison, staging labels and independent allowance checks. npm run check passed 78 tests. Operations browser, standalone Python staging regression and label traversal checks passed. Offline mobile same-file comparison showed zero differences and zero ambiguous keys. Only one private workbook pair is available. Changed-version behavior tested on fictional data. No real terms, new roles, approvals or financial writes.

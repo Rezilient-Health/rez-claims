@@ -91,3 +91,11 @@ Under **Reference data → Proposed fee schedules**, open a staged review file. 
 The simulator uses exact integer ratios and integer cents. Results include the workbook hash prefix, sheet, row, method and exception evidence. No automatic modifier fallback is allowed. For outpatient fixed amounts, select one visit or one case manually. The simulator cannot classify service bundles, establish effective dates, resolve inpatient or drug terms, or select a benchmark or percentage basis. It flags unsupported methods, ambiguous matches, missing fields, zero amounts and charges below the example allowance.
 
 The selected row and inputs stay in browser memory. **Clear schedule** removes the source and its example. Do not supply real claims. The simulation has no pricing, payment, model or database write path.
+
+### Private proposal comparison
+
+Stage each trusted pair with a different label, for example `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx earlier`. The optional third argument selects `.local/earlier.schedule-review.json`. Reusing a label replaces that local copy. The default is still `proposed`. Keep the resulting files private.
+
+Open the proposed version first, then expand **Compare with an earlier proposal** and select the other staged file. Matching uses professional code and modifier, ASP code, facility section and service name, or note sheet and row. A renamed service appears as a removal and addition. Moved notes and formatting differences may need manual review. Duplicate keys are marked ambiguous. Hash prefixes identify source workbooks as reported by the staging file. They do not certify the JSON or contract.
+
+Use **Test proposed row** for an individual example. Enter an independently calculated **Expected allowance** to compare unit and line rounding. An agreement cannot clear a contract exception or approve a rate. **Clear comparison** removes the earlier file. **Clear schedule** removes both and resets the simulator.

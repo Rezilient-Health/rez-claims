@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { simulateSchedule, type SampleLine } from '@rez-claims/domain/schedule-preview';
+import {
+  compareSchedules,
+  checkExpected,
+  simulateSchedule,
+  type SampleLine,
+} from '@rez-claims/domain/schedule-preview';
 import { ScheduleReview, type ScheduleRow } from '@rez-claims/contracts';
 const line: SampleLine = {
   section: 'Professional',
@@ -110,4 +115,36 @@ test('ASP, Excel errors and empty staged files fail closed', () => {
     }).success,
     false,
   );
+});
+test('version comparison ignores moved procedure rows but reports changed terms, new modifiers and duplicate keys', () => {
+  const moved = { ...pro, row: 50, sheet: 'Other' };
+  const different = { ...pro, fields: ['00123', 'TC', 'Sample', '10.01', '15.25'] };
+  const added = { ...pro, fields: ['00123', '26', 'Sample', '10.01', '15.25'] };
+  assert.equal(compareSchedules([pro], [moved])[0]?.kind, 'Unchanged');
+  assert.deepEqual(
+    compareSchedules([pro], [different, added]).map((r) => r.kind),
+    ['Changed', 'Added'],
+  );
+  assert.equal(compareSchedules([added], [])[0]?.kind, 'Removed');
+  assert.equal(compareSchedules([pro], [different, moved])[0]?.kind, 'Ambiguous');
+  const facility: ScheduleRow = {
+    ...pro,
+    section: 'OP',
+    fields: ['', 'OP', 'Sample visit', 'Per Visit', '', '100'],
+  };
+  assert.equal(
+    compareSchedules(
+      [facility],
+      [{ ...facility, fields: ['', 'OP', 'Sample visit', 'POC', '', '0.25'] }],
+    )[0]?.kind,
+    'Changed',
+  );
+});
+test('independent amount comparison distinguishes rounding order and never converts a hold', () => {
+  const result = simulateSchedule([pro], line);
+  assert.match(checkExpected('30.02', result), /line total/);
+  assert.match(checkExpected('30.03', result), /each unit/);
+  assert.match(checkExpected('30.04', result), /differs/);
+  assert.match(checkExpected('30.025', result), /two decimals/);
+  assert.match(checkExpected('0', simulateSchedule([], line)), /unavailable/);
 });

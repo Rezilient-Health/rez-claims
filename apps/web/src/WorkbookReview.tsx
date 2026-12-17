@@ -1,3 +1,4 @@
+import { ScheduleComparison, openReview } from './ScheduleComparison.js';
 import { useState, useRef } from 'react';
 import { ScheduleReview, type ScheduleRow } from '@rez-claims/contracts';
 import { ScheduleSimulator } from './ScheduleSimulator.js';
@@ -19,6 +20,10 @@ export function WorkbookReview() {
   const [filter, select] = useState('');
   const [error, fail] = useState(false);
   const [page, go] = useState(0);
+  function testRow(row: ScheduleRow) {
+    pick({ row, key: (selected?.key ?? 0) + 1 });
+    simulator.current?.scrollIntoView({ block: 'start' });
+  }
   const matches = rows.filter(
     (r) =>
       (!filter || r.flags.includes(filter) || r.section === filter) &&
@@ -41,8 +46,7 @@ export function WorkbookReview() {
             if (!file) return;
             e.currentTarget.value = '';
             try {
-              if (file.size > 10000000) throw Error();
-              load(ScheduleReview.parse(JSON.parse(await file.text())));
+              load(await openReview(file));
               fail(false);
             } catch {
               fail(true);
@@ -86,6 +90,7 @@ export function WorkbookReview() {
               Clear schedule
             </button>
           </div>
+          <ScheduleComparison proposal={report} test={testRow} />
           <div ref={simulator}>
             <ScheduleSimulator key={selected?.key} report={report} selected={selected?.row} />
           </div>
@@ -97,13 +102,7 @@ export function WorkbookReview() {
               </strong>{' '}
               {r.flags.join(' · ')}
               {r.section !== 'Notes' && (
-                <button
-                  className="link"
-                  onClick={() => {
-                    pick({ row: r, key: (selected?.key ?? 0) + 1 });
-                    simulator.current?.scrollIntoView({ block: 'start' });
-                  }}
-                >
+                <button className="link" onClick={() => testRow(r)}>
                   Test row {r.row}
                 </button>
               )}

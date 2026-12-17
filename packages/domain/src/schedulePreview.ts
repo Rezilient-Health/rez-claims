@@ -120,3 +120,61 @@ export function simulateSchedule(rows: readonly ScheduleRow[], sample: SampleLin
     warnings,
   };
 }
+
+export function compareSchedules(
+  previous: readonly ScheduleRow[],
+  proposal: readonly ScheduleRow[],
+) {
+  const groups = new Map<string, { before: ScheduleRow[]; after: ScheduleRow[] }>();
+  for (const [rows, side] of [
+    [previous, 'before'],
+    [proposal, 'after'],
+  ] as const) {
+    for (const row of rows) {
+      const { section, fields } = row;
+      // Text notes have no durable identifier. Compare by sheet and source position only.
+      const parts =
+        section === 'Professional'
+          ? [fields[0], fields[1]]
+          : section === 'ASP'
+            ? [fields[0]]
+            : section === 'Notes'
+              ? [row.sheet, String(row.row)]
+              : [fields[2]];
+      const key = JSON.stringify([section, ...parts.map((v) => v?.trim().toUpperCase())]);
+      const group = groups.get(key) ?? { before: [], after: [] };
+      group[side].push(row);
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()].map((g) => {
+    const a = g.before[0],
+      b = g.after[0];
+    const kind =
+      g.before.length > 1 || g.after.length > 1
+        ? 'Ambiguous'
+        : !a
+          ? 'Added'
+          : !b
+            ? 'Removed'
+            : JSON.stringify([a.fields, a.flags]) === JSON.stringify([b.fields, b.flags])
+              ? 'Unchanged'
+              : 'Changed';
+    return { ...g, kind };
+  });
+}
+
+export function checkExpected(value: string, example: ReturnType<typeof simulateSchedule>) {
+  if (!value) return '';
+  if (example.kind !== 'example') return 'Comparison unavailable until the issue is resolved.';
+  const parsed = decimal(value);
+  if (!parsed || parsed.denominator > 100n)
+    return 'Enter an expected amount with up to two decimals.';
+  const expected = (parsed.numerator * 100n) / parsed.denominator;
+  const unit = expected === BigInt(example.perUnitCents);
+  const line = expected === BigInt(example.perLineCents);
+  if (unit && line) return 'Matches the example allowance.';
+  if (unit) return 'Matches only when rounding each unit first.';
+  if (line) return 'Matches only when rounding the line total.';
+  return 'Expected amount differs from the example.';
+}

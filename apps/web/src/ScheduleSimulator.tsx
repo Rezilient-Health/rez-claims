@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { type ScheduleReview, type ScheduleRow } from '@rez-claims/contracts';
-import { simulateSchedule, type SampleLine } from '@rez-claims/domain/schedule-preview';
+import {
+  checkExpected,
+  simulateSchedule,
+  type SampleLine,
+} from '@rez-claims/domain/schedule-preview';
 import { money } from './demoModel.js';
 
 const blank: SampleLine = {
@@ -30,6 +34,7 @@ export function ScheduleSimulator({
   selected?: ScheduleRow;
 }) {
   const [sample, set] = useState(() => fromRow(selected));
+  const [expected, expect] = useState('');
   const patch = (changes: Partial<SampleLine>) => set({ ...sample, ...changes });
   const result = simulateSchedule(report.rows, sample);
   const professional = sample.section === 'Professional';
@@ -47,7 +52,10 @@ export function ScheduleSimulator({
           Schedule section
           <select
             value={sample.section}
-            onChange={(e) => set({ ...blank, section: e.target.value as SampleLine['section'] })}
+            onChange={(e) => {
+              expect('');
+              set({ ...blank, section: e.target.value as SampleLine['section'] });
+            }}
           >
             <option>Professional</option>
             <option>ASP</option>
@@ -126,7 +134,24 @@ export function ScheduleSimulator({
           />
         </label>
       </div>
+      <div className="op-fields">
+        <label>
+          Expected allowance ($) · optional
+          <input
+            value={expected}
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={15}
+            onChange={(e) => expect(e.target.value)}
+          />
+        </label>
+      </div>
       <div aria-live="polite" className="schedule-outcome">
+        {expected && (
+          <p>
+            <strong>Independent check</strong> · {checkExpected(expected, result)}
+          </p>
+        )}
         {result.kind === 'review' ? (
           <p>
             <strong>Review required</strong> · {result.reason}

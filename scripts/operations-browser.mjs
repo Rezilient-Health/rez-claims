@@ -254,12 +254,39 @@ try {
       }),
     ),
   });
-  await button('Test row 2').click();
+  await p.getByText('Compare with an earlier proposal').click();
+  await p.getByLabel('Open earlier schedule').setInputFiles({
+    name: 'earlier.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'schedule-review-v1',
+        sources: ['2'.repeat(64), '3'.repeat(64)],
+        rows: [
+          {
+            section: 'Professional',
+            sheet: 'Earlier',
+            row: 25,
+            fields: ['00123', 'TC', 'Earlier service', '10', '15'],
+            flags: [],
+          },
+        ],
+      }),
+    ),
+  });
+  await p.getByLabel('Schedule change type').selectOption('Changed');
+  await p.getByText(/Earlier service/).waitFor();
+  await button('Test proposed row 2').click();
   const simulator = p.getByRole('region', { name: 'Private rate simulator' });
   await simulator.getByLabel('Sample units').fill('3');
   await simulator.getByText('$30.03', { exact: true }).waitFor();
   await simulator.getByText('$30.02', { exact: true }).waitFor();
+  await simulator.getByLabel(/Expected allowance/).fill('30.02');
+  await simulator.getByText(/Matches only when rounding the line total/).waitFor();
   await simulator.getByLabel('Rate column').selectOption('Facility');
+  await simulator.getByText(/Expected amount differs/).waitFor();
+  await button('Clear comparison').click();
+  assert.equal(await p.getByText(/Earlier service/).count(), 0);
   assert.equal(await simulator.getByText('$45.75', { exact: true }).count(), 2);
   await simulator.getByLabel('Procedure modifier').fill('');
   await simulator.getByText(/No fallback rate/).waitFor();

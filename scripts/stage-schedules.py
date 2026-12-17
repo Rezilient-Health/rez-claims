@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import zipfile
@@ -93,12 +94,15 @@ def stage(paths):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("Expected professional.xlsx facility.xlsx")
-    report = stage(list(map(Path, sys.argv[1:])))
+    if len(sys.argv) not in (3, 4):
+        sys.exit("Expected professional.xlsx facility.xlsx [version-label]")
+    label = sys.argv[3] if len(sys.argv) == 4 else "proposed"
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}", label):
+        sys.exit("Use a simple version label without paths")
+    report = stage(list(map(Path, sys.argv[1:3])))
     folder = Path(__file__).resolve().parents[1] / ".local"
     folder.mkdir(mode=0o700, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=folder, delete=False) as f:
         json.dump(report, f)
-    os.replace(f.name, folder / "proposed.schedule-review.json")
+    os.replace(f.name, folder / f"{label}.schedule-review.json")
     print(len(report["rows"]), "review rows staged privately")

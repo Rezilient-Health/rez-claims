@@ -1,6 +1,6 @@
 # rez-claims
 
-**C1.6 private proposed schedule simulation and exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C1.7 compare private schedule versions using independent synthetic expectations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.10 compare registered group routes against selected synthetic claims | C1.6 private proposed schedule simulation and exceptions · awaiting_review | Add browser-only comparison for two staged files and independent synthetic expectations | C1.7 compare private schedule versions using independent synthetic expectations |
+| C1.6 private proposed schedule simulation and exceptions | C1.7 compare private schedule versions using independent synthetic expectations · awaiting_review | Build the isolated benefit test harness without assuming production accumulator ownership | D2.4 synthetic benefit and accumulator scenarios pending approved examples |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
