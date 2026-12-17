@@ -129,3 +129,7 @@ The seven local additions after E1.5 are tracked in [PHASES](PHASES.md). Use the
 ### Pilot evidence after recovery · December 17
 
 The local restore drill removes a settled claim's pending 835 and resets its status in a disposable copy. The queue, alerts, overview and pilot evidence must identify the problem. The worker must leave the document missing until the original evidence is restored. The drill also changes the recorded actor on each accepted 999 for a reconciled payment and a later return. Reports and reply replay must stop during the discrepancy. Restoring the original history must recover the pre-backup pilot results, register and files. This exercise uses generated claims and local archives only.
+
+### Restoring mixed 835 timing · December 17
+
+One disposable backup contains two generated runs. Each has a professional 835 awaiting a gateway reply and a rejected facility 835. The initiation run has a TA1 rejection and zero paid. The settlement run has a 999 rejection and $525 paid. After restore, the drill rejects cross-run matches, conflicting replies and premature reconciliation. Replaying each pending acceptance twice records one event without changing paid amounts or archived files.

@@ -696,3 +696,141 @@ await sandbox(async (source) => {
     { migrate: false },
   );
 });
+
+// A rejected gateway reply must survive a restart separately from settlement.
+// Store both release settings in one dump to challenge cross-run matching.
+await sandbox(async (source) => {
+  const cases = [];
+  for (const trigger of ['INITIATION', 'SETTLEMENT']) {
+    const early = trigger === 'INITIATION';
+    cases.push(
+      await stage(
+        source,
+        1,
+        async ({ store, worker, ids: [batch] }) => {
+          const read = async () => (await store.list(undefined, batch))[0];
+          const initial = await read();
+          for (const [scenario, confirmedCents] of [
+            ['professional', 12500],
+            ['facility', 40000],
+          ]) {
+            const claim = initial.claims.find((c) => c.scenario === scenario);
+            for (const action of ['approve', 'reserve', 'initiate']) {
+              await store.command(
+                { action, id: claim.id, version: claim.version++ },
+                action === 'approve' ? 'reviewer' : 'finance',
+              );
+            }
+            const initiated = (await read()).claims.find((c) => c.id === claim.id);
+            assert.equal(Boolean(initiated.responseIssue), false);
+            assert.equal(
+              initiated.documents.some((d) => d.kind === '835'),
+              early,
+            );
+            if (!early)
+              await store.command(
+                {
+                  action: 'settle',
+                  id: claim.id,
+                  version: claim.version,
+                  confirmedCents,
+                  bankReference: randomUUID(),
+                },
+                'finance',
+              );
+          }
+          await worker.tick();
+          const sent = await read();
+          const reply = (scenario, response) => {
+            const c = sent.claims.find((c) => c.scenario === scenario);
+            const doc = c.documents.find((d) => d.kind === '835');
+            assert.ok(doc.sent);
+            return {
+              action: 'acknowledge',
+              id: c.id,
+              version: c.version,
+              documentId: doc.id,
+              response,
+            };
+          };
+          const rejection = reply('facility', early ? 'TA1_REJECTED' : '999_REJECTED');
+          await store.command(rejection, 'admin');
+          return {
+            batch,
+            early,
+            rejection,
+            pending: reply('professional', '999_ACCEPTED'),
+            before: await read(),
+          };
+        },
+        trigger,
+      ),
+    );
+  }
+  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const manifest = await files(source.root);
+  await sandbox(
+    async (target) => {
+      docker(
+        'pg_restore',
+        target.name,
+        ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+        dump,
+      );
+      await cp(source.root, target.root, { recursive: true });
+      const restored = createLocalClaims(target.url);
+      let worker;
+      try {
+        worker = await localRuns(target.url, target.root);
+        await worker.tick();
+        for (const { batch, early, rejection, pending, before } of cases) {
+          const read = async () => (await restored.list(undefined, batch))[0];
+          const other = cases.find((c) => c.batch !== batch);
+          await restored.command(rejection, 'admin');
+          await assert.rejects(
+            restored.command({ ...rejection, response: '999_ACCEPTED' }, 'admin'),
+            /CONFLICTING_RESPONSE/,
+          );
+          await assert.rejects(
+            restored.command({ ...pending, documentId: other.pending.documentId }, 'admin'),
+            /UNMATCHED_RESPONSE/,
+          );
+          const current = await read();
+          assert.deepEqual(pilotEvidence(current), pilotEvidence(before));
+          assert.equal(registerCSV(paymentRegister(current)), registerCSV(paymentRegister(before)));
+          assert.equal(paymentRegister(current).paid, early ? 0 : 52500);
+          const [waiting, rejected] = [pending, rejection].map((cmd) =>
+            pilotEvidence(current).find((row) => row.c?.id === cmd.id),
+          );
+          assert.equal(waiting.next, early ? 'Confirm settlement' : 'Await 835 response');
+          assert.deepEqual(rejected.issues, ['Review rejected 835']);
+          for (const { c } of [waiting, rejected]) {
+            await assert.rejects(
+              restored.command({ action: 'reconcile', id: c.id, version: c.version }, 'finance'),
+            );
+          }
+          await restored.command(pending, 'admin');
+          await restored.command(pending, 'admin');
+          const after = await read();
+          const accepted = pilotEvidence(after).find((row) => row.c?.id === pending.id);
+          assert.equal(accepted.next, early ? 'Confirm settlement' : 'Reconcile payment');
+          assert.equal(accepted.c.events.filter((e) => e.action === '999_ACCEPTED').length, 1);
+          assert.deepEqual(
+            after.claims.find((c) => c.id === rejection.id),
+            rejected.c,
+          );
+          assert.equal(paymentRegister(after).paid, early ? 0 : 52500);
+        }
+        await worker.tick();
+        assert.deepEqual(await files(target.root), manifest);
+        console.log(
+          'Pending and rejected replies recovered under both release settings. Cross-run replies blocked, files and settlement totals unchanged.',
+        );
+      } finally {
+        await worker?.close();
+        await restored.close();
+      }
+    },
+    { migrate: false },
+  );
+});

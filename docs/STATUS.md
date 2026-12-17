@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.17 verify pilot evidence after restoration of a reconciled or returned payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.18 verify restoration of pending and rejected remittance evidence under both timing settings · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.13 run synthetic regression checks against the pilot evidence and record release dependencies |
-| Current item | H2.17 verify pilot evidence after restoration of a reconciled or returned payment |
+| Previous item | H2.17 verify pilot evidence after restoration of a reconciled or returned payment |
+| Current item | H2.18 verify restoration of pending and rejected remittance evidence under both timing settings |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/restore-pilot-evidence / ebebf38 |
-| Scope / paths | RP-1755. Verify pilot results, worklist, alerts and payment reporting after restore using generated claims. Cover loss of all expected 835 records and damaged response evidence in packages/db and scripts/recovery. |
-| Next concrete step | Verify pending and rejected remittance recovery under both trigger settings |
-| Next item in phase | H2.18 verify restoration of pending and rejected remittance evidence under both timing settings |
-| Next queued package | H2.18 verify restoration of pending and rejected remittance evidence under both timing settings |
+| Branch / base | test/restore-remittance-triggers / 7952660 |
+| Scope / paths | RP-1755. Test pending and rejected gateway replies after restore in scripts/recovery.mjs. |
+| Next concrete step | Persist a sandbox transfer attempt before provider submission |
+| Next item in phase | H2.19 protect uncertain sandbox transfer attempts across API restarts |
+| Next queued package | H2.19 protect uncertain sandbox transfer attempts across API restarts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.17 evidence below. |
+| Verification | See dated H2.18 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -711,3 +711,7 @@ RP-1754. scripts/pilot-evidence.mjs passed against independent disposable databa
 ### December 17, 2026 — H2.17 verify pilot evidence after restoration of a reconciled or returned payment — awaiting_review
 
 RP-1755. Codex extended the local restore drill and database checks. Payment timing now exposes missing 835 evidence in the worklist and alerts. A disputed reconciliation blocks the registered report before period filtering, including after a bank return. All 128 workspace tests, both 14-case pilot exercises and the PostgreSQL restore drill passed, including missing 835, two altered gateway actors and six bank history faults. No permission changes, real funds, partner data or production restore. Jira draft pending review.
+
+### December 17, 2026 — H2.18 verify restoration of pending and rejected remittance evidence under both timing settings — awaiting_review
+
+RP-1755. Codex tested one PostgreSQL dump containing both release settings, one pending and one rejected reply in each. The new recovery case passed with unchanged files and register, blocked cross-run and conflicting responses and single accepted events. The mobile registered report browser suite passed against isolated PostgreSQL. Synthetic data only. Gateway acceptance remains external. No role changes. Jira draft pending review.
