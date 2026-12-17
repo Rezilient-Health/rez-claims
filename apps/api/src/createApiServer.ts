@@ -1,3 +1,4 @@
+import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
   createFrameworkStatus,
@@ -37,6 +38,7 @@ export function createApiServer(
   },
   access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
 ) {
+  const lab = access === 'sandbox' ? localSessions() : null;
   return createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.setHeader('Cache-Control', 'no-store');
@@ -49,7 +51,21 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
       let role: Operator;
-      if (typeof access === 'function') {
+      if (lab) {
+        const session = lab(request, response);
+        if (session && 'changed' in session) return send(200, { ok: true });
+        if (request.url === '/api/session') {
+          if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
+          return send(200, {
+            mode: 'simulation',
+            role: session?.role ?? null,
+            expiresAt: session?.expiresAt ?? null,
+          });
+        }
+        if (!session && request.url !== '/api/preview' && request.url !== '/api/status')
+          return send(401, { error: 'signed_out' });
+        role = session?.role ?? 'observer';
+      } else if (typeof access === 'function') {
         const resolved = Operator.safeParse(
           await access(request.headers.authorization).catch(() => null),
         );
@@ -59,6 +75,8 @@ export function createApiServer(
         }
         role = resolved.data;
       } else role = access;
+      if (request.method === 'GET' && request.url === '/api/session')
+        return send(200, { mode: 'managed', role, expiresAt: null });
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET')

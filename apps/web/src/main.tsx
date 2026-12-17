@@ -1,3 +1,4 @@
+import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
@@ -75,6 +76,9 @@ function ReviewHome() {
 }
 
 function Workspace() {
+  const session = useEmployeeSession();
+  const demo = useMatch('/demo/*');
+  const publicDemo = demo && demo.pathname !== '/demo/intake';
   return (
     <>
       <header>
@@ -98,36 +102,45 @@ function Workspace() {
               Demo
             </NavLink>
           </nav>
-          <div className="mode">Synthetic data</div>
-
-          <div className="avatar" title="Local reviewer">
-            LR
-          </div>
+          {session.data && <EmployeeSession session={session.data} />}
         </div>
       </header>
-      <Routes>
-        <Route path="/" element={<ReviewHome />} />
-        <Route path="/operations" element={<Operations />} />
-        <Route path="/runs" element={<LocalRunPage />} />
-        <Route path="/activity" element={<ReviewHome />} />
-        <Route path="/demo" element={<DemoLayout />}>
-          <Route index element={<DemoStart />} />
-          <Route path="pipeline" element={<Demo />} />
-          <Route path="intake" element={<Intake />} />
-          <Route path="flow" element={<Demo />} />
-          <Route path="queue" element={<Demo />} />
-          <Route path="activity" element={<Demo />} />
-        </Route>
-        <Route
-          path="*"
-          element={
-            <main>
-              <h1>Page not found</h1>
-              <NavLink to="/">Back to review queue</NavLink>
-            </main>
-          }
-        />
-      </Routes>
+      {!publicDemo && session.isError ? (
+        <main role="alert">
+          Session unavailable.{' '}
+          <button className="link" onClick={() => session.refetch()}>
+            Retry
+          </button>
+        </main>
+      ) : !publicDemo && !session.data ? (
+        <main>Checking employee access…</main>
+      ) : !publicDemo && session.data && !session.data.role ? (
+        <EmployeeSession inline session={session.data} />
+      ) : (
+        <Routes>
+          <Route path="/" element={<ReviewHome />} />
+          <Route path="/operations" element={<Operations />} />
+          <Route path="/runs" element={<LocalRunPage />} />
+          <Route path="/activity" element={<ReviewHome />} />
+          <Route path="/demo" element={<DemoLayout />}>
+            <Route index element={<DemoStart />} />
+            <Route path="pipeline" element={<Demo />} />
+            <Route path="intake" element={<Intake />} />
+            <Route path="flow" element={<Demo />} />
+            <Route path="queue" element={<Demo />} />
+            <Route path="activity" element={<Demo />} />
+          </Route>
+          <Route
+            path="*"
+            element={
+              <main>
+                <h1>Page not found</h1>
+                <NavLink to="/">Back to review queue</NavLink>
+              </main>
+            }
+          />
+        </Routes>
+      )}
     </>
   );
 }

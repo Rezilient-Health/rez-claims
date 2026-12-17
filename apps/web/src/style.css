@@ -640,3 +640,9 @@ h3 {
 .file-options button {padding:10px 14px;border:0;color:#144999;background:#eff5ff;cursor:pointer}
 .file-options [aria-pressed=true] {background:#1755bf;color:white}
 .received-file pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#10223c;color:#fff;padding:16px;border-radius:10px}
+
+.employee-trigger { background: transparent; cursor: pointer; }
+.employee-session { width: min(460px, 92vw); color: var(--rez-primary); background:white; padding:26px; border:0; border-radius:16px; line-height:1.5; }
+.employee-session::backdrop { background:rgba(0,23,52,.46); }
+.employee-session select { padding:8px; margin: 8px; border:1px solid #b6cadd; border-radius:6px; }
+.employee-session .run-actions { margin-top:14px; }

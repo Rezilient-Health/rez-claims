@@ -1,6 +1,6 @@
 # Phase plan
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.6 simulated employee sign-in · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E1.6** — Build a synthetic employee session UI with role enforcement, sign-out and expiry.
 - [x] **E1.5** — Map employee access and connectors, restrict specialist returns and verify partner drop and pickup isolation.
 - [x] **E1.4** — Verify short-lived operator sessions, revocation and role separation across the exchange.
 - [x] **B3.5** — Exercise inbound and outbound SFTP with ephemeral client keys and a pinned server key.
@@ -388,3 +389,17 @@ Acceptance evidence: [Draft operations runbook](OPERATIONS.md) and local health 
 ## Excluded from launch
 
 No benefit adjudication, accumulators, NCCI/medical necessity, COB, appeals, multiple health systems, 837D, 276/277 inquiries, NACHA generation or member portal. RH App/S7 read-only data integration is Phase 2 design only; it is not one of the 24 launch packages. Revisit scope through an approved decision if patient cost-sharing is required.
+
+## Local delivery sequence after E1.5
+
+The following items extend the synthetic rehearsal. Use the tracked checklist above for active work and verification. Partner acceptance remains separate.
+
+| Item | Deliverable |
+| --- | --- |
+| E1.6 | Employee session and role simulation |
+| E2.9 | Settings connector checks with isolated test data |
+| H2.4 | Processing schedule, worker health and retry visibility |
+| E2.10 | Role queue, age and escalation handoff |
+| C1.4 | Fee schedule and roster administration |
+| G3.4 | Payment reconciliation and exception controls |
+| H1.4 | Operational reporting, audit and regression checks |

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.6 simulated employee sign-in · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.4 synthetic authenticated sessions |
-| Current item | E1.5 employee roles and partner boundaries |
+| Previous item | E1.5 employee roles and partner boundaries |
+| Current item | E1.6 simulated employee sign-in |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/role-routing / 6d3956b |
-| Scope / paths | Contracts, API, database policy, Operations, SFTP rehearsal and connector map. Okta provisional, generated files only. |
-| Next concrete step | Review the connector map and confirm employee group mappings, partner directories and pricing inputs |
-| Next item in phase | E1.6 employee sign-in and session UI pending identity configuration |
-| Next queued package | E1.6 employee sign-in and session UI pending identity configuration |
+| Branch / base | feat/employee-session / 0fb77a7 |
+| Scope / paths | Local synthetic only. Web, API, shared packages, tests and handoff. Preserve Demo. |
+| Next concrete step | Review E1.6 simulated employee sign-in |
+| Next item in phase | E2.9 connector checks |
+| Next queued package | E2.9 connector checks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.5 evidence below. |
+| Verification | See dated E1.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -339,3 +339,7 @@ Codex added optional per-request authentication to the API for E1 and a disposab
 ### December 17, 2026 — E1.5 employee roles and partner boundaries — awaiting_review
 
 Codex implemented Richard’s employee and SFTP direction under E1/E2 and B3/F2. See [connector map](CONNECTOR_MAP.md). Role checks use the stored owner under the batch lock. The mock partner uses a separate key and can drop new claims, collect remittances and upload responses. npm run check passed 56 tests. npm run test:exchange and both browser suites passed, including role restrictions, specialist returns and independent Demo. Local API preview uses a read-only compiled mount. Okta is provisional. No live account, partner route or rate activated. Await the fee schedule and scenario transcript before pricing changes.
+
+### December 17, 2026 — E1.6 simulated employee sign-in — awaiting_review
+
+Codex implemented E1.6 simulated employee sign-in for the local synthetic workspace. API tests and mobile employee browser test passed with sign-out, revoked cookies, restricted role, Demo access and sandbox reset. No Okta credentials or persistent identity. No live access or approvals granted.

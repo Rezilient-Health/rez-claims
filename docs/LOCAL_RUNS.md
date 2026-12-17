@@ -61,3 +61,9 @@ Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pr
 From the main **Review queue**, select **Escalated**, then **Review escalation** for the assigned team. Read the request and any follow-up notes. Check the service lines and evidence, then enter a synthetic **Specialist note**. Choose **Add note and keep escalated** if you need more information. Choose **Resolve and return to review** to send the finding to the reviewer. The reviewer sees the response on the claim and must handle any remaining hold before approval.
 
 **Payment register** shows approved claims in the selected run. Outstanding is the approved amount awaiting settlement, including reserved funds. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. The export contains the full run's approved rows, regardless of filters, in integer cents. This is a synthetic operational report. Finance must still supply posting and reversal rules.
+
+## Simulate employee access
+
+In the unrestricted local workspace, open **Sandbox** in the top bar. Choose one employee role and **Simulate sign-in**. The API holds a 30-minute session in memory. Switching roles and signing out invalidate the previous session. Expired or unknown session cookies require a new selection. **Return to sandbox** explicitly restores the unrestricted local view. Demo presentations remain available when signed out. File intake requires workspace access.
+
+This control is for synthetic training only. A fresh browser starts unrestricted. A fixed server role or an injected identity verifier disables role switching. Production sign-in still needs an approved issuer, employee group mapping, MFA, provisioning, session policy and identity audit.
