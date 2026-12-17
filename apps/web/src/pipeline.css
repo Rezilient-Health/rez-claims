@@ -193,3 +193,32 @@
     padding: 18px;
   }
 }
+
+.pipe-review-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.pipeline .pipe-review-actions .pipe-secondary {
+  padding: 4px 0;
+}
+.pipe-review {
+  color: var(--rez-primary);
+  background: var(--rez-blue3);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 7px;
+}
+.pipe-review:hover {
+  background: var(--rez-light-blue);
+}
+@media (max-width: 700px) {
+  .pipe-review-actions {
+    grid-column: 1/-1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

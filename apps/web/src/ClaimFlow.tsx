@@ -1,7 +1,15 @@
 import { Link } from 'react-router-dom';
 import type { Action, Claim, Command, DemoStage } from '@rez-claims/contracts';
 import { DemoBank } from './DemoBank.js';
-import { documents, money, paymentStatus, stageLabel, totals, trace } from './demoModel.js';
+import {
+  reviewUrl,
+  documents,
+  money,
+  paymentStatus,
+  stageLabel,
+  totals,
+  trace,
+} from './demoModel.js';
 import { Icon } from './Icon.js';
 import './flow.css';
 
@@ -340,6 +348,9 @@ export function ClaimFlow({
           <p>
             {c.facility} · {c.member} · {c.employer} · Service {c.serviceDate}
           </p>
+          <Link className="link" to={reviewUrl(c)}>
+            Review 837
+          </Link>
           <div className="flow-lines">
             <div>
               <strong>Service</strong>
@@ -393,8 +404,8 @@ export function ClaimFlow({
               <h3>Outbound this run</h3>
               {docs.map((d) => (
                 <div className="row line" key={d.kind}>
-                  <Link className="link" to={'/demo?view=outbound&claim=' + c.id}>
-                    {d.kind}
+                  <Link className="link" to={reviewUrl(c, d.kind)}>
+                    {d.kind === '835' ? 'Review 835' : d.kind}
                   </Link>
                   {d.status}
                 </div>

@@ -1,6 +1,12 @@
 # WakeMed claim walkthrough
 
-[Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo → Pipeline](http://127.0.0.1:4311/demo). Each of the 24 samples has an independent walkthrough. Select an inbound file to inspect the 837 summary or **Process claim** to advance it. Each step identifies the responsible role and the next action.
+[Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo → Pipeline](http://127.0.0.1:4311/demo). Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
+
+## Review an 837 or 835
+
+From **Received claims**, use **Review 837** to see the professional or institutional claim, member and facility, claim reference, service date and submitted charges. After sending the remittance, choose **Review 835** on its **Outbound** row or the matching **Payments** row. Compare the payment trace, adjustments, payment total and 999 acknowledgment. The walkthrough also links directly to the documents for its run.
+
+These views are read-only summaries from synthetic records. They contain no original X12 files. Closing the drawer returns to the current list without advancing the claim.
 
 ## Follow a claim
 

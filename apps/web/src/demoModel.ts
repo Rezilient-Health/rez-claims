@@ -74,3 +74,11 @@ export function documents(c: Claim) {
   }
   return result;
 }
+
+export function reviewKey(claim: Claim, kind = '837', run = claim.run) {
+  return [claim.id, run, kind].join('-');
+}
+export function reviewUrl(claim: Claim, kind = '837') {
+  const view = kind === '837' ? 'received' : 'outbound';
+  return '/demo?' + new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) });
+}
