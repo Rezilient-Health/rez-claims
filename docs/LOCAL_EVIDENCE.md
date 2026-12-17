@@ -8,7 +8,7 @@ The running API and web app serve the original review queue and Demo. The API ch
 
 ## Reproduce the checks
 
-Use the pinned Node and npm versions in [local development](LOCAL_DEVELOPMENT.md). Run `npm run check` and `npm run local:smoke`. The first builds all workspaces and tests contracts, domain policies, injected S3 behavior, envelopes, API and worker. The second exercises local transport in a temporary directory.
+Use the pinned Node and npm versions in [local development](LOCAL_DEVELOPMENT.md). Run `npm run check` and `npm run local:smoke`. The first builds all workspaces and tests contracts, domain policies, injected S3 behavior, envelopes, API and worker. The second verifies the archived copy before structural inspection, confirms an empty outbound folder and publishes a separate synthetic probe in a temporary directory.
 
 The following isolated test database is reserved exclusively for this suite. Do not run multiple suites against it concurrently. Start the Compose PostgreSQL service with `npm run db:up`. On first use create the disposable database with `docker compose exec -T postgres createdb -U claims_local claims_integration_test`. Run the following after the workspace build.
 

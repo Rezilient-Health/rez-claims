@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H1.2 recovery tests and 14-case matrix | H2.1 local readiness review · awaiting_review | Richard to confirm S3 test folders. Resolve Q1/Q3 and provide guide-backed samples in parallel. | H2.2 requires approvals. Resume B3.3 when test access is confirmed. |
+| H2.1 local archive rehearsal | H2.1 local readiness review · awaiting_review | Confirm S3 test folders for B3.3 and F2.3. Resolve Q1–Q4 and supply guides and samples. | H2.2 pilot after partner, security and finance approval |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

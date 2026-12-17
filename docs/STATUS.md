@@ -8,15 +8,15 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.2 recovery tests and 14-case matrix |
+| Previous item | H2.1 local archive rehearsal |
 | Current item | H2.1 local readiness review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
 | Branch / base | `feat/h2-local-operations` / `008efaa` |
-| Scope / paths | Local worker heartbeat, Compose, scripts/local-health.mjs, CI and draft operations runbook |
-| Next concrete step | Richard to confirm S3 test folders. Resolve Q1/Q3 and provide guide-backed samples in parallel. |
-| Next item in phase | H2.2 requires approvals. Resume B3.3 when test access is confirmed. |
-| Next queued package | H2.2 requires approvals. Resume B3.3 when test access is confirmed. |
+| Scope / paths | Local worker and operational checks, documentation and CI. Draft PR #5 against the Demo branch. |
+| Next concrete step | Confirm S3 test folders for B3.3 and F2.3. Resolve Q1–Q4 and supply guides and samples. |
+| Next item in phase | H2.2 pilot after partner, security and finance approval |
+| Next queued package | H2.2 pilot after partner, security and finance approval |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
 | Verification | See the dated H2.1 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
@@ -174,3 +174,7 @@ Codex added a real subprocess exit during job completion and the local evidence 
 ### December 16, 2026 — H2.1 local readiness review — awaiting_review
 
 Codex added local poll health and read-only service and journal checks plus OPERATIONS.md on feat/h2-local-operations from 008efaa per §§13–14. npm run check passed 41 tests and all five isolated PostgreSQL tests passed. Docker rebuilt all services and npm run local:health verified healthy synthetic mode with two receipts, one duplicate and no unresolved journal rows. No AWS, partner, payment, model or pilot access. H2.1 still requires named operational owners. H2.2 is pending approvals. Resume B3.3 once Richard and infrastructure confirm test resources. Other independent inputs are in LOCAL_EVIDENCE.md and DECISIONS.md.
+
+### December 16, 2026 — H2.1 local readiness review — awaiting_review
+
+Codex extended npm run local:smoke on feat/h2-local-operations to exercise the receipt poller, verify archived bytes before synthetic envelope inspection, prove no automatic send and separately publish an explicit transport probe in a disposable directory. Passed locally. See PR #5, LOCAL_EVIDENCE.md, OPERATIONS.md and S3_READINESS.md for the remaining gates. No worker parsing or external publication enabled.
