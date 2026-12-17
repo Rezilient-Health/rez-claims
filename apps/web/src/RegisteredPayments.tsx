@@ -152,6 +152,19 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
                 route. Unverified sites stay in plan totals. People can appear at more than one
                 site.
               </p>
+              {result.data && (
+                <div className="tools">
+                  <ReportDownload
+                    sites
+                    batch={report.batch}
+                    baseline={previous?.batch}
+                    group={group}
+                    version={result.data.version}
+                    notify={notify}
+                    refresh={() => void result.refetch()}
+                  />
+                </div>
+              )}
               {matched.map((plan) => (
                 <section
                   key={plan.group + ' ' + plan.plan}
@@ -235,6 +248,7 @@ function usePaymentReport(batch?: string, baseline?: string) {
 }
 
 function ReportDownload({
+  sites = false,
   batch,
   baseline,
   group,
@@ -242,6 +256,7 @@ function ReportDownload({
   notify,
   refresh,
 }: {
+  sites?: boolean;
   batch: string;
   baseline: string | undefined;
   group: string;
@@ -252,14 +267,23 @@ function ReportDownload({
   const params = new URLSearchParams({
     batch,
     version,
+    ...(sites ? { detail: 'sites' } : {}),
     ...(baseline ? { baseline } : {}),
     ...(group ? { group } : {}),
   });
   return (
     <CsvDownload
       path={'/api/registered-report.csv?' + params}
-      filename={'registered-' + (group || 'groups') + '-' + batch + '.csv'}
-      label={group ? 'Download selected group CSV' : 'Download matched groups CSV'}
+      filename={
+        (sites ? 'registered-sites-' : 'registered-') + (group || 'groups') + '-' + batch + '.csv'
+      }
+      label={
+        sites
+          ? 'Download site CSV'
+          : group
+            ? 'Download selected group CSV'
+            : 'Download matched groups CSV'
+      }
       notify={notify}
       refresh={refresh}
     />
@@ -277,6 +301,18 @@ function breakdown(report: RegisteredReport, group: string) {
     for (const row of report.unresolved) rows.set('Unresolved · ' + row.reason, row.totals);
   return rows;
 }
+function siteTotals(report: RegisteredReport, group: string) {
+  const rows = new Map<string, RegisteredReport['totals']>();
+  for (const plan of report.groups) {
+    if (group && plan.group !== group) continue;
+    for (const { site, totals } of plan.sites) {
+      const name = site ? site.system + ' · ' + site.location : 'Unverified site';
+      rows.set(plan.group + ' · ' + plan.plan + ' · ' + name, totals);
+    }
+  }
+  return rows;
+}
+
 function Comparison({
   group,
   current,
@@ -292,6 +328,9 @@ function Comparison({
     selected = scopeTotals(current, group);
   if (group && !selected)
     return <p>No current match for this group. Choose a different employer to compare.</p>;
+  const earlierSites = siteTotals(baseline, group),
+    selectedSites = siteTotals(current, group);
+  const sites = [...new Set([...earlierSites.keys(), ...selectedSites.keys()])].sort();
   const labels = [...new Set([...before.keys(), ...after.keys()])].sort();
   const describe = (t?: RegisteredReport['totals']) =>
     t
@@ -325,6 +364,50 @@ function Comparison({
           <span>Selected · {describe(i ? after.get(label) : selected)}</span>
         </div>
       ))}
+      {!!sites.length && (
+        <details className="report-help">
+          <summary>Compare systems and locations</summary>
+          <p>
+            Each row compares the same employer, plan and synthetic site. A missing row has no
+            approved claims in that run. The site CSV covers the selected run only.
+          </p>
+          {sites.map((label) => {
+            const a = earlierSites.get(label),
+              b = selectedSites.get(label);
+            return (
+              <section className="site-comparison" key={label} aria-label={label}>
+                <strong>{label}</strong>
+                <div>
+                  {(
+                    [
+                      ['Baseline', a],
+                      ['Selected', b],
+                    ] as const
+                  ).map(([name, t]) => (
+                    <div key={name}>
+                      <b>{name}</b>
+                      {t ? (
+                        <>
+                          <span>Claims {t.claims}</span>
+                          <span>Net {money(t.net)}</span>
+                          <span>Outstanding {money(t.outstanding)}</span>
+                          <span>Returned {money(t.returned)}</span>
+                        </>
+                      ) : (
+                        <span>No approved claims</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <span>
+                  Net change {delta((b?.net ?? 0) - (a?.net ?? 0))} · Outstanding change{' '}
+                  {delta((b?.outstanding ?? 0) - (a?.outstanding ?? 0))}
+                </span>
+              </section>
+            );
+          })}
+        </details>
+      )}
     </>
   );
 }

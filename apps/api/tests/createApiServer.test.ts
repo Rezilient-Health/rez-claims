@@ -181,12 +181,34 @@ test('comparison downloads verify both runs and recheck employee access on every
   assert.match(version ?? '', /^[0-9a-f]{64}$/);
   const url = base + '.csv' + query + '&version=' + version + '&group=SYN-A';
   assert.equal((await fetch(url)).status, 200);
+  const sites = url + '&detail=sites';
+  const download = await fetch(sites);
+  assert.equal(download.status, 200);
+  assert.equal(
+    download.headers.get('content-disposition'),
+    'attachment; filename="registered-sites-SYN-A-' + batch + '.csv"',
+  );
+  assert.equal(
+    (await download.text()).trim().split('\r\n')[1],
+    'SYN-A,SYN-PLAN,unverified,,,1,1,1,30000,12500,17500,12500,0,12500,0',
+  );
+  for (const invalid of [
+    sites + '&detail=sites',
+    url + '&detail=person',
+    base + '.csv?batch=' + batch + '&detail=sites',
+    base + query + '&detail=sites',
+  ]) {
+    assert.equal((await fetch(invalid)).status, 400);
+  }
+  assert.equal((await fetch(sites.replace('SYN-A', 'SYN-B'))).status, 404);
   reversal = 12500;
+  assert.equal((await fetch(sites)).status, 412);
   const stale = await fetch(url);
   assert.equal(stale.status, 412);
   assert.deepEqual(await stale.json(), { error: 'report_changed' });
   assert.equal(stale.headers.has('content-disposition'), false);
   admin = false;
+  assert.equal((await fetch(sites)).status, 403);
   assert.equal((await fetch(url)).status, 403);
   assert.equal((await fetch(base + query)).status, 403);
 });

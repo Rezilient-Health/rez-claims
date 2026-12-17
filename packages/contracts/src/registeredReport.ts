@@ -31,11 +31,12 @@ export const RegisteredQuery = z
   .refine((q) => q.batch.toLowerCase() !== q.baseline?.toLowerCase());
 export const RegisteredDownload = RegisteredQuery.safeExtend({
   group: key.optional(),
+  detail: z.literal('sites').optional(),
   version: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
-}).refine((q) => !q.baseline || !!q.version);
+}).refine((q) => (!q.baseline && !q.detail) || !!q.version);
 const siteRow = z.strictObject({
   site: z.strictObject({ system: key, location: key }).nullable(),
   totals,

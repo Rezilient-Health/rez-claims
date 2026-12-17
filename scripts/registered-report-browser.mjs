@@ -550,6 +550,14 @@ await browserSandbox((lab) =>
       await comparison.getByLabel('Comparison run').selectOption(baseline);
       await comparison.getByText('Change in net +$125.00').waitFor();
       await comparison.getByText('Outstanding −$125.00').waitFor();
+      const compareSites = comparison
+        .locator('details')
+        .filter({ hasText: 'Compare systems and locations' });
+      await compareSites.locator('summary').tap();
+      await compareSites.getByText('SYN-A · SYN-A-PLAN · SYN-X · SYN-NORTH').waitFor();
+      await compareSites.getByText('Net change +$125.00 · Outstanding change −$125.00').waitFor();
+      await checkPhonePanel(page, compareSites);
+      await compareSites.locator('summary').tap();
       await checkPhonePanel(page, panel);
       assert.equal(await comparison.getByText(/SYN-B|Unresolved/).count(), 0);
       await panel.getByLabel('Registered employer filter').selectOption('SYN-B');
@@ -798,6 +806,24 @@ await browserSandbox((lab) =>
       await panel.getByLabel('Registered employer filter').selectOption('SYN-B');
       await sitePanel.locator('summary').tap();
       await sitePanel.getByText('Unverified site', { exact: true }).waitFor();
+      const siteExport = async () => {
+        if (!(await sitePanel.evaluate((el) => el.open))) await sitePanel.locator('summary').tap();
+        const [downloaded] = await Promise.all([
+          page.waitForEvent('download'),
+          sitePanel.getByRole('button', { name: 'Download site CSV' }).tap(),
+        ]);
+        assert.equal(downloaded.suggestedFilename(), 'registered-sites-SYN-B-' + batch + '.csv');
+        const text = await readFile(await downloaded.path(), 'utf8');
+        assert.doesNotMatch(text, /SYN-A|SYN-IND|personId|SYN-ROSTER|SYN-ISSUER|SYN-FAM/);
+        return text
+          .trim()
+          .split('\r\n')
+          .slice(1)
+          .map((line) => line.split(','));
+      };
+      const unknownRows = await siteExport();
+      assert.equal(unknownRows.length, 1);
+      assert.deepEqual(unknownRows[0].slice(0, 5), ['SYN-B', 'SYN-B-PLAN', 'unverified', '', '']);
       const oldVersion = (await fetch(api + '/api/registered-report?batch=' + batch)).headers.get(
         'X-Report-Version',
       );
@@ -842,6 +868,24 @@ await browserSandbox((lab) =>
         /SYN-A|Unverified site|SYN-IND/,
       );
       await checkPhonePanel(page, panel);
+      await comparison.getByLabel('Comparison run').selectOption(baseline);
+      await compareSites.locator('summary').tap();
+      await compareSites.getByText('SYN-B · SYN-SECOND · SYN-X · SYN-NORTH').waitFor();
+      assert.equal(await compareSites.getByText('No approved claims', { exact: true }).count(), 2);
+      assert.doesNotMatch(await compareSites.innerText(), /SYN-A|Unverified site/);
+      await checkPhonePanel(page, panel);
+      const siteRows = await siteExport();
+      assert.deepEqual(siteRows.map((r) => [...r.slice(0, 5), r.at(-1)]).sort(), [
+        ['SYN-B', 'SYN-B-PLAN', 'synthetic', 'SYN-Y', 'SYN-SOUTH', '40000'],
+        ['SYN-B', 'SYN-SECOND', 'synthetic', 'SYN-X', 'SYN-NORTH', '15000'],
+      ]);
+      assert.equal(
+        siteRows.reduce((n, r) => n + Number(r.at(-1)), 0),
+        55000,
+      );
+      console.log(
+        'Mobile site comparisons and scoped CSVs passed for unverified and matched sites.',
+      );
       const multi = await store.registeredReport(batch);
       assert.equal(multi.excluded, 1);
       assert.equal(multi.employers.length, 1);

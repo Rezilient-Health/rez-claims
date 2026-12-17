@@ -223,7 +223,9 @@ export function createApiServer(
             return send(412, { error: 'report_changed' });
           const matched = report.groups.filter((row) => !group || row.group === group);
           if (!matched.length) return send(404, { error: 'empty_report' });
-          return csv('registered-' + (group ?? 'groups') + '-' + batch, registeredCsv(matched));
+          const sites = 'detail' in input.data && input.data.detail === 'sites';
+          const prefix = sites ? 'registered-sites-' : 'registered-';
+          return csv(prefix + (group ?? 'groups') + '-' + batch, registeredCsv(matched, sites));
         } catch {
           return send(409, { error: 'unverified_totals' });
         }

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.18 verify employer report attribution for multiple plan and system combinations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.12 rehearse payment authorization and Stripe Connect test transfers |
-| Current item | G3.18 verify employer report attribution for multiple plan and system combinations |
+| Previous item | G3.18 verify employer report attribution for multiple plan and system combinations |
+| Current item | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/registered-site-totals / 9762c6b |
-| Scope / paths | Synthetic site attribution and plan verification against employer history, domain, local DB, API and mobile report tests. |
-| Next concrete step | Add site-level CSVs and comparisons with the same group and report version checks |
-| Next item in phase | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
-| Next queued package | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
+| Branch / base | feat/registered-site-exports / e8a04a9 |
+| Scope / paths | RP-1756. Registered report contracts, API CSV and tests, Operations comparison and isolated PostgreSQL browser walkthrough. Synthetic profiles only. |
+| Next concrete step | Verify an inclusive service-period filter against run and period ledger totals |
+| Next item in phase | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
+| Next queued package | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.18 evidence below. |
+| Verification | See dated G3.19 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -691,3 +691,7 @@ RP-1750. Codex built a single-use two-minute payment confirmation with a default
 ### December 17, 2026 — G3.18 verify employer report attribution for multiple plan and system combinations — awaiting_review
 
 RP-1756. Added a synthetic system and site breakdown to registered plan totals. npm run check passed 127 tests. scripts/registered-report-browser.mjs passed against isolated PostgreSQL with $400 and $150 outstanding across two systems and plans, plus invalidation on route-only changes. The initial container restart failed because the image lacked a package subpath export. Used the public domain entry point, verified 320px report preview and four healthy services, then reran checks including scripts/payment-rehearsal-browser.mjs and scripts/phone-demo.mjs. No real location authority or payment changes. Jira draft pending.
+
+### December 17, 2026 — G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments — awaiting_review
+
+RP-1756. Implemented versioned employer-scoped site CSVs and mobile run comparisons. npm run check passed 127 tests. Disposable PostgreSQL scripts/registered-report-browser.mjs verified unmatched site rows, the $550 two-plan total, empty baseline sites, lost role, and stale version handling after tightening an exact text selector. Updated local API and passed scripts/report-browser.mjs and scripts/phone-demo.mjs at all three phone widths for the Demo. Fixture locations only. Jira draft pending.

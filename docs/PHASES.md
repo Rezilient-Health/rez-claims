@@ -1,6 +1,6 @@
 # Phase plan
 
-**G3.18 verify employer report attribution for multiple plan and system combinations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -9,7 +9,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 ## Local integration outside production gates
 
 - [x] **G1.12** — Build a human-confirmed $1 transfer with an offline path, a fixed sandbox destination and independent verification.
-- [ ] **G3.19** — Add scoped site CSVs and side-by-side site comparisons to registered payments.
+- [ ] **G3.20** — Verify service-period filters and ledger reconciliation for registered employer payments.
+- [x] **G3.19** — Add scoped site CSVs and side-by-side site comparisons to registered payments.
 - [x] **G3.18** — Verify employer report attribution for multiple plan and system combinations.
 - [x] **G3.17** — Verify narrow phone layouts for detailed carrier and employer reports.
 - [x] **G3.16** — Test employer and carrier report permissions across mobile session changes.
