@@ -1,6 +1,6 @@
 # rez-claims
 
-**B3.3 offline exchange checks · blocked** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.3 local replay tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -8,7 +8,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B3.2 archive verification | B3.3 offline exchange checks · blocked | Richard to confirm test folders, infrastructure to verify archive controls | B4 awaits guides. F2 local delivery storage next. |
+| F2.2 synthetic response matching | F2.3 local replay tests · awaiting_review | Wait for trigger decision, guides and S3 test permissions for live checks | F3 sample inventory. Independent F1.2 balance tests next. |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -88,7 +88,7 @@ Release timing, queue placement details and claim/payment state ordering require
 | C | Reference data | C1–C2 | 15 days | Synthetic loaders awaiting review |
 | D | Pricing and decisions | D1–D5 | 36 days | D1 local rules tested |
 | E | Manual review | E1–E2 | 10 days | Synthetic preview available |
-| F | 835 remittance | F1–F3 | 18 days | Not started |
+| F | 835 remittance | F1–F3 | 18 days | F2 local delivery and response replay tested |
 | G | Payment and reconciliation | G1–G3 | 21 days | Demo Bank simulation only |
 | H | Production acceptance | H1–H2 | 20 days | Not started |
 

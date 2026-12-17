@@ -6,3 +6,4 @@ export type {
 export type { ReceiptStorePort, ArchivedReceipt } from './files/ReceiptStorePort.js';
 export { InboundReceiptPoller } from './files/InboundReceiptPoller.js';
 export { checkEligibility } from './eligibility.js';
+export { publishSyntheticProbe } from './files/localDelivery.js';

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.3 offline exchange checks · blocked** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.3 local replay tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.2 archive verification |
-| Current item | B3.3 offline exchange checks |
-| Current status | `blocked` |
+| Previous item | F2.2 synthetic response matching |
+| Current item | F2.3 local replay tests |
+| Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/b3-object-exchange` / `82e69f8` |
-| Scope / paths | packages/integrations and dependency lock. Injected transport only. No configured AWS bucket or runtime activation. |
-| Next concrete step | Richard to confirm test folders, infrastructure to verify archive controls |
-| Next item in phase | B4 awaits guides. F2 local delivery storage next. |
-| Next queued package | B4 awaits guides. F2 local delivery storage next. |
+| Branch / base | `feat/f2-delivery-journal` / `11b7a2a` |
+| Scope / paths | packages/db and packages/domain. Local synthetic bytes only. B3 live access pending Richard. |
+| Next concrete step | Wait for trigger decision, guides and S3 test permissions for live checks |
+| Next item in phase | F3 sample inventory. Independent F1.2 balance tests next. |
+| Next queued package | F3 sample inventory. Independent F1.2 balance tests next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated B3.3 evidence below. |
+| Verification | See the dated F2.3 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -130,3 +130,7 @@ Codex added date-specific coverage, engagement, Raleigh, employer and provider c
 ### December 16, 2026 — B3.3 offline exchange checks — blocked
 
 Codex added the injected S3 adapter and revision detection in packages/integrations and packages/domain on feat/b3-object-exchange from 82e69f8. Eight integration-package tests passed via npm test -w @rez-claims/integrations. Verified read-only inbound, separate archive rehash, conditional writes, write-only outbound and opaque failures per §§8 and 13. No AWS calls or runtime changes. Live B3 verification awaits Richard and infrastructure per S3_READINESS.md. Continue independent F2 local delivery storage.
+
+### December 16, 2026 — F2.3 local replay tests — awaiting_review
+
+Codex added a synthetic-only journal and transport probe in packages/db and packages/domain on feat/f2-delivery-journal from 11b7a2a. Five PostgreSQL tests passed after migration 20261216000500. Verified a local file survives an interrupted confirmation, concurrent retries produce one file and normalized 999/TA1 results are correlated, replay-safe and conflict-checked. No actual X12 or external delivery. F2 integration waits on F1, Q2 and partner permissions. Continue independent F1.2 checks.

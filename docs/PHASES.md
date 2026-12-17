@@ -1,6 +1,6 @@
 # Phase plan
 
-**B3.3 offline exchange checks · blocked** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.3 local replay tests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -251,7 +251,7 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ## Phase F — 835 remittance
 
-Status: `not_started` · Estimate: 18 person-days · Gate: Gate F: balanced professional and facility 835 files delivered to outbound and accepted by WakeMed in test.
+Status: `in_progress` · Estimate: 18 person-days · Gate: Gate F: balanced professional and facility 835 files delivered to outbound and accepted by WakeMed in test.
 
 ### F1 — 835 builder and invariants
 
@@ -267,7 +267,7 @@ Acceptance evidence: pending. Record artifact/test links and required named huma
 
 ### F2 — Delivery to S3, response handler
 
-Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 6 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: F1, B3; decisions 1/5/9; Q2. Source: §§12–13.
 
@@ -275,7 +275,7 @@ Prerequisites: F1, B3; decisions 1/5/9; Q2. Source: §§12–13.
 - [ ] **F2.2** — Correlate 999/TA1 responses with control IDs and persist delivery/ack states.
 - [ ] **F2.3** — Test retries, missing/mismatched responses and partner acceptance evidence.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Synthetic delivery journal and normalized response tests passed. No release trigger, live credentials, real X12 parsing or partner evidence.
 
 ### F3 — Manual test 835 and facility test cases
 

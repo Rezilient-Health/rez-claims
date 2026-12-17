@@ -98,3 +98,20 @@ model roster_snapshots {
   loaded_at DateTime @default(now()) @db.Timestamptz(3)
   records Json @db.JsonB
 }
+
+model outbound_files {
+ id String @id @db.Uuid
+ kind String
+ object_key String @unique
+ sha256 String @db.Char(64)
+ size Int
+ interchange String @unique
+ group_control String
+ transaction_control String
+ created_at DateTime @default(now()) @db.Timestamptz(3)
+ delivered_at DateTime? @db.Timestamptz(3)
+ ack_state String @default("PENDING")
+ ack_kind String?
+ ack_at DateTime? @db.Timestamptz(3)
+ @@index([ack_state,delivered_at])
+}
