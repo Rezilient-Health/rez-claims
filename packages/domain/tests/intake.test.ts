@@ -73,3 +73,55 @@ test('exact duplicates take precedence over possible duplicates across reordered
     [],
   );
 });
+
+import { reviewGate } from '@rez-claims/domain';
+import { parseRoster } from '@rez-claims/contracts';
+
+test('intake errors stop early, typed evidence holds survive and clean claims still require review', () => {
+  const snapshot = {
+    id: 'snapshot',
+    sourceHash: 'a'.repeat(64),
+    records: parseRoster({
+      members: 'member,employer,engaged,raleigh,start,end\nSYN-M,SYN-E,Y,Y,2026-01-01,2026-12-31',
+      employers: 'employer,start,end\nSYN-E,2026-01-01,2026-12-31',
+      providers: 'provider,npi,start,end\nSYN-P,0000000006,2026-01-01,2026-12-31',
+    }),
+  };
+  const base = {
+    claim: sample,
+    expectedPayer: 'SYN-P',
+    prior: [],
+    snapshot,
+    employerId: 'SYN-E',
+    pricingHolds: [],
+  };
+  const amounts = {
+    id: sample.claimReference,
+    billed: 2,
+    paid: 2,
+    lines: sample.lines.map(() => ({ billed: 1, paid: 1, adjustments: [] })),
+  };
+  const clean = reviewGate({ ...base, amounts });
+  assert.equal(clean.route, 'MANUAL_REVIEW');
+  assert.deepEqual(clean.holds, []);
+  assert.equal(clean.eligibility?.snapshotId, snapshot.id);
+  assert.deepEqual(reviewGate({ ...base, prior: [sample] }).errors, ['EXACT_DUPLICATE']);
+  const held = reviewGate({
+    ...base,
+    employerId: 'SYN-OTHER',
+    prior: [{ ...sample, claimReference: 'SYN-X' }],
+    pricingHolds: ['CODE_NOT_ON_SCHEDULE'],
+  });
+  assert.deepEqual(held.holds, [
+    'POTENTIAL_DUPLICATE',
+    'NOT_ELIGIBLE_ON_DOS',
+    'CODE_NOT_ON_SCHEDULE',
+    'PRICING_REQUIRED',
+  ]);
+  for (const invalid of [
+    { ...amounts, id: 'other' },
+    { ...amounts, paid: 1 },
+  ]) {
+    assert.deepEqual(reviewGate({ ...base, amounts: invalid }).holds, ['BALANCE_ERROR']);
+  }
+});

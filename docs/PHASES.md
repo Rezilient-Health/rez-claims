@@ -1,6 +1,6 @@
 # Phase plan
 
-**D4.3 synthetic advisory checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D5.2 review-all safeguards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Implementation: authorized December 16, 2026 — A2 receipt storage and local B3 polling implemented. 0/24 work packages complete; 160 estimated person-days.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -209,7 +209,7 @@ Acceptance evidence: Synthetic-only injected adapter and metadata audit tests pa
 
 ### D5 — Auto-finalize, result outbox, balancing gate
 
-Status: `not_started` · Estimate: 4 days · Class: P · Owner: unassigned
+Status: `in_progress` · Estimate: 4 days · Class: P · Owner: Codex (AI), human review pending
 
 Prerequisites: A2, D1, D2; D3/D4 for full acceptance; Q3. Source: §§6, 10, 12.
 

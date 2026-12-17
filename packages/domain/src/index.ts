@@ -10,3 +10,4 @@ export { publishSyntheticProbe } from './files/localDelivery.js';
 export { assertBalanced } from './balance.js';
 export { intakeChecks, validNpiChecksum } from './intake.js';
 export { syntheticAdvisor } from './advice.js';
+export { reviewGate } from './reviewGate.js';

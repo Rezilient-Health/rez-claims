@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.3 synthetic advisory checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D5.2 review-all safeguards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. Live S3 receive and send await Richard’s confirmation. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.1 candidate and output validation |
-| Current item | D4.3 synthetic advisory checks |
+| Previous item | D4.3 advisory safeguards |
+| Current item | D5.2 review-all safeguards |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/d4-advisory-controls` / `1670600` |
-| Scope / paths | packages/contracts and packages/domain. No external AI clients or activation. |
-| Next concrete step | Keep runtime off pending compliance and model review |
-| Next item in phase | D5.2 independent review gate |
-| Next queued package | D5.2 independent review gate |
+| Branch / base | `feat/d5-review-gate` / `6051dca` |
+| Scope / paths | packages/domain and tests. No auto-finalization or external effects. |
+| Next concrete step | Resolve Q3 before transactional finalization |
+| Next item in phase | D5.3 sign-off pending. E1.1 scoped policy next. |
+| Next queued package | D5.3 sign-off pending. E1.1 scoped policy next. |
 | Blockers | AWS test SSO was expired at last check; claims bucket/prefix unconfirmed (does not block A1). A2 design questions Q1/Q3 remain open. |
-| Verification | See the dated D4.3 evidence below. |
+| Verification | See the dated D5.2 evidence below. |
 | Risks / limits | Local synthetic framework only; no claims processing, production deployment or payment capability |
 
 ## Resume procedure
@@ -154,3 +154,7 @@ Codex added domain preflight checks on feat/b5-intake-preflight from 58f772d per
 ### December 16, 2026 — D4.3 synthetic advisory checks — awaiting_review
 
 Codex added strict synthetic DTOs, candidate validation, timeout, retry, token cap and metadata-only audit callback under contracts/domain on feat/d4-advisory-controls from 1670600 per §10. Nine domain tests passed. Off and live modes never call the injected adapter. No model client, external AI, identifiers, autonomous actions or monetary output fields. Persistent audit, sampling and approval remain gated. Continue D5.2.
+
+### December 16, 2026 — D5.2 review-all safeguards — awaiting_review
+
+Codex combined canonical intake, eligibility, supplied pricing holds and balancing in the domain reviewGate on feat/d5-review-gate from 6051dca per §§6, 10 and 12. Ten domain tests passed including clean review, invalid amounts and multiple simultaneous holds. This pure local policy has no release or denial path. No database transitions pending Q3. Continue E1.1 backend policy.
