@@ -80,3 +80,7 @@ Source conflict resolved / remaining constraints:
 
 - **Claims identity and organization ownership (C2.4)**. Richard explicitly deferred choosing between client/employer, treating system, payer or another owner. Confirm the authority for assigning membership, effective dates, onboarding roles, multi-organization history, dependent identifiers and MPI match, merge and correction policy. Neither the transport account nor the submitting facility establishes ownership. Keep organization and MPI unset. Restrict person reuse to the existing synthetic person identifier namespace. No production matching or registration until resolved.
 - **Schedule interpretation (C1.5)**. Confirm versions and effective dates, rounding, anesthesia and ASP handling, missing methodologies, per-visit percentage formatting, overlapping DRG ranges and service ranking with the contract owner. Review only, no price activation.
+
+## Employer and plan scenarios · December 17, 2026
+
+[Jamie’s synthetic test matrix](EMPLOYER_SCENARIOS.md) records open decisions on identity sources, group and system routing, plan responsibility, accumulator ownership and report audiences. These are planning inputs. Existing ownership, pricing, access and data boundaries remain unchanged.

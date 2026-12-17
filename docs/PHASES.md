@@ -1,6 +1,6 @@
 # Phase plan
 
-**D4.5 Codex CLI investigation guides · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.5 employer group and reporting test plan · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,10 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [ ] **C2.6** — Build synthetic identity and mixed-group fixtures for ID-01–04 and GR-01–03. Keep C2.5 ownership open.
+- [ ] **D2.4** — Exercise plan design and accumulator cases PL-01–02 against approved examples once responsibility is confirmed.
+- [ ] **H1.6** — Verify employer reporting, scoped carrier exports and Yuzu visibility using RP-01–03 and YZ-01. [Scenario matrix](EMPLOYER_SCENARIOS.md).
+- [x] **H1.5** — Map identity, multi-system routing, benefits and reporting cases to synthetic acceptance criteria.
 - [x] **D4.5** — Regenerate and verify the synthetic investigation guides using Codex CLI.
 - [x] **D4.4** — Enable advisory investigation for generated claim issues with an off switch.
 - [x] **D5.4** — Document synthetic behavior, production decisions and human checkpoints.

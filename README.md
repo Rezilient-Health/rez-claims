@@ -1,6 +1,6 @@
 # rez-claims
 
-**D4.5 Codex CLI investigation guides · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H1.5 employer group and reporting test plan · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D4.4 synthetic investigation assistant | D4.5 Codex CLI investigation guides · awaiting_review | Review Codex CLI guides on the synthetic escalation screen | H1.5 employer group and reporting test plan |
+| D4.5 Codex CLI investigation guides | H1.5 employer group and reporting test plan · awaiting_review | Start with dependent IDs, reused eligibility numbers and mixed-system routing | C2.6 eligibility matching and mixed-group synthetic fixtures |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -27,6 +27,8 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 [Automated exchange rehearsal](docs/INTEGRATIONS.md#local-api-rehearsal) · After building the workspace and starting local PostgreSQL, run `npm run test:exchange`. It tests 14 cases each over loopback HTTP and SFTP, including operator permissions, escalation, simulated payment, 835 delivery, acknowledgment, reconciliation and return. It uses temporary databases and generated files only.
 
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
+
+[Employer groups, identity, benefits and reporting test plan](docs/EMPLOYER_SCENARIOS.md)
 
 ## Planned solution
 

@@ -1,0 +1,40 @@
+# Employer groups, identity and reporting test plan
+
+Jamie raised these scenarios on December 17, 2026. They are proposed acceptance tests for a synthetic pilot. They do not authorize new pricing, identity merges, benefit decisions or access. Track implementation separately from this plan.
+
+## What we can test today
+
+The local fixture namespace links repeated person tokens across runs. A malformed claim without a token remains unlinked. The current eligibility check uses a synthetic employer and payer. The worker picks one schedule per batch. Reports summarize operations by receipt date and source. These checks do not establish that eligibility identifies a person uniquely, that two systems can share an employer, or that external reports are ready.
+
+## Proposed records and test data
+
+Keep the claims person ID stable and opaque. Give the employer group, plan, coverage enrollment, provider system, location, contract version and funding account independent identifiers. Record the issuer and validity dates of each external identifier. Keep the future MPI link optional. A coverage change should not rewrite an earlier claim's evidence. A group association for coverage or reporting does not decide who owns the identity.
+
+Use invented fixtures only. Group A has locations North and South, systems X and Y, and two plans. Group B also uses X. One family in A shares a subscriber number. Include a dependent, a member who changes plans and a member whose eligibility number also occurs in B. Include a provider with two locations. Send a mixed file containing claims for both systems, then replay one and correct another.
+
+## Acceptance cases
+
+| ID | Exercise | Expected result |
+| --- | --- | --- |
+| ID-01 | Replay a claim, then renew coverage with a changed eligibility ID and an authoritative crosswalk | One claims person, distinct coverage records, original evidence preserved. A replay adds no utilization or payment. |
+| ID-02 | Submit a subscriber and dependent with the same family identifier, then omit the individual discriminator | Two people when supported by evidence. Ambiguity goes to review without an inferred merge, even if both are eligible. |
+| ID-03 | Reuse an eligibility number in group B, omit the issuer or supply conflicting MPI evidence | No cross-group data leak or automatic link. Record candidate count and reason for escalation. |
+| ID-04 | Compare eligibility-only matching with independently labeled synthetic truth, then repeat with verified identity evidence | Report correct unique matches, wrong links, missed links and ambiguous cases by scenario. Investigate each wrong link. Decide on MPI needs from evidence. |
+| GR-01 | Configure group A with two systems and group B with a different contract for X. Process all three combinations in one file | Resolve group, plan, system, location, contract and funding route per claim and service date. Verify each line's schedule version. Never inherit the first claim's route. |
+| GR-02 | Move a member between locations, submit a late claim, overlap two contracts, then omit a required route | Use service-date coverage for the late claim. Hold conflicting or missing routes. Do not default to the newest contract or another group's account. |
+| GR-03 | Onboard a synthetic group and omit the plan, roster mapping, schedule, funding route or reporting scope in turn | Show each missing prerequisite before activation. Verify role permissions, audit history and isolation from existing groups. |
+| PL-01 | Run the same service under a standard plan and a high-deductible plan with an HSA indicator. Test below, at and above the remaining deductible | Use independently approved plan examples for allowed, member and plan amounts. The indicator alone cannot determine responsibility. Missing plan or accumulator data holds affected decisions. |
+| PL-02 | Exercise individual and family limits, simultaneous claims, benefit-year rollover, late claims, a reversal and a replay | Validate with the designated accumulator source. Apply each event once, reverse the original effect once and reconcile balances. No automatic member billing in this exercise. |
+| RP-01 | Produce employer utilization and financial totals by group, period, location and system | Separate people, encounters, claims and lines. Show billed, allowed, member share, plan liability, net payments and returns separately. Reconcile against the ledger and exclude duplicate counts. |
+| RP-02 | Compare billed charges and an approved benchmark against the same allowed amounts | Name the baseline, date basis, exclusions and calculation. Show contractual discounts separately. Suppress savings when no baseline is approved. |
+| RP-03 | Produce an authorized carrier or stop-loss detail extract for one group and policy period | Reconcile person-level detail to the same scoped totals. Verify incurred versus paid dates, reversals, resubmission and exclusion of unrelated groups. No eligibility or reimbursement decision inferred from the extract. |
+| YZ-01 | View the same fixture as an internal reviewer, employer analyst and carrier recipient in a proposed Yuzu view or export | Verify allowed fields and group scope for screen, download and direct requests. Employer summary has no person-level drill-through by default. Keep partner file transfer separate from employee access. |
+
+## Decisions before implementation
+
+1. **Eligibility and identity** — Obtain a synthetic sample of the roster layout and confirm person-level identifiers, dependents, identifier reuse and the authority for linking records. Organization ownership remains deferred under C2.5.
+2. **Routing** — Confirm group hierarchy, service location evidence, contract precedence, funding and return destinations. Separate the submitter from the employer and health system.
+3. **Benefits** — Establish who calculates cost share and owns accumulator balances, including adjustments and reversals. Confirm whether the claims platform consumes results or calculates them. Keep current payment behavior unchanged.
+4. **Reporting** — Agree on utilization definitions, savings baseline, date basis, stop-loss audience, field list and delivery format. No external exports are enabled by this plan.
+
+Start with ID-02, ID-03 and GR-01. They expose whether a successful eligibility lookup can still select the wrong person, contract or funding account. Record expected versus actual results, claim trace, version IDs and reconciliation differences for each run.
