@@ -1,50 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exercise } from './synthetic-exchange.mjs';
-function fake(fault) {
-  const keys = new Map();
-  const reads = [];
-  return {
-    keys,
-    reads,
-    async send({ input, constructor }) {
-      const { Key } = input;
-      if (constructor.name === 'ListObjectsV2Command') {
-        assert.ok(keys.has(input.Prefix));
-        return {
-          Contents: [
-            {
-              Key: input.Prefix,
-              Size: keys.get(input.Prefix).length,
-              LastModified: new Date(),
-              ETag: fault === 'changed' ? 'other' : 'tag',
-            },
-          ],
-        };
-      }
-      assert.ok(Key.startsWith('rez-claims-demo/'));
-      if (constructor.name === 'PutObjectCommand') {
-        assert.equal(input.IfNoneMatch, '*');
-        assert.equal(input.ServerSideEncryption, 'AES256');
-        assert.ok(!keys.has(Key));
-        if (fault === 'collision') throw Error('COLLISION');
-        keys.set(Key, Buffer.from(input.Body));
-        return { VersionId: 'version', ETag: 'tag', ChecksumSHA256: input.ChecksumSHA256 };
-      }
-      assert.equal(constructor.name, 'GetObjectCommand');
-      assert.equal(input.VersionId, 'version');
-      assert.equal(input.IfMatch, 'tag');
-      const data = Buffer.from(keys.get(Key));
-      reads.push(Key);
-      if (fault === 'archive' && Key.includes('archive/raw/')) data[0] ^= 1;
-      return {
-        ContentLength: data.length,
-        VersionId: 'version',
-        Body: { transformToByteArray: async () => data },
-      };
-    },
-  };
-}
+import { fake } from './fake-s3.mjs';
 test('fresh version-bound synthetic drop, archive, processing and pickup', async () => {
   const client = fake();
   const result = await exercise(client, {});

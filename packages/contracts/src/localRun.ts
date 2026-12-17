@@ -15,6 +15,12 @@ export const scenarios = [
   'bad-isa',
   'reused-control',
 ] as const;
+export const exchangeScenarios = [
+  'professional',
+  'facility',
+  'possible-duplicate',
+  'unlisted',
+] as const;
 export type Scenario = (typeof scenarios)[number];
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
@@ -83,6 +89,9 @@ export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
     createdAt: z.string(),
+    s3Demo: z.boolean(),
+    exchangeTick: z.string().nullable(),
+    objects: z.array(z.object({ key: z.string(), verified: z.boolean(), sha256: z.string() })),
     trigger: z.string(),
     ready: z.boolean(),
     funded: z.boolean(),

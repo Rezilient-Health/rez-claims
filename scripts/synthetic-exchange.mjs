@@ -180,36 +180,31 @@ export async function exercise(client, scope) {
   };
 }
 
-if (import.meta.main) {
+export function testClient() {
   const profile = 'test-sso';
   const Bucket = 'rezilient-mirth-connect-files-test';
   const region = 'us-east-1';
+  const ExpectedBucketOwner = execFileSync(
+    'aws',
+    ['sts', 'get-caller-identity', '--profile', profile, '--query', 'Account', '--output', 'text'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  ).trim();
+  if (!/^\d{12}$/.test(ExpectedBucketOwner)) throw Error('INVALID_ACCOUNT');
+  const client = new S3Client({
+    profile,
+    region,
+    ignoreConfiguredEndpointUrls: true,
+    maxAttempts: 1,
+  });
+  return { client, scope: { Bucket, ExpectedBucketOwner } };
+}
+if (import.meta.main) {
   try {
     if (process.argv.length !== 3 || process.argv[2] !== '--create-synthetic')
       throw Error('EXPLICIT_OPT_IN_REQUIRED');
-    const ExpectedBucketOwner = execFileSync(
-      'aws',
-      [
-        'sts',
-        'get-caller-identity',
-        '--profile',
-        profile,
-        '--query',
-        'Account',
-        '--output',
-        'text',
-      ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    ).trim();
-    if (!/^\d{12}$/.test(ExpectedBucketOwner)) throw Error('INVALID_ACCOUNT');
-    const client = new S3Client({
-      profile,
-      region,
-      ignoreConfiguredEndpointUrls: true,
-      maxAttempts: 1,
-    });
+    const { client, scope } = testClient();
     try {
-      console.log(JSON.stringify(await exercise(client, { Bucket, ExpectedBucketOwner })));
+      console.log(JSON.stringify(await exercise(client, scope)));
     } finally {
       client.destroy();
     }

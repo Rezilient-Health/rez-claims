@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   LocalRuns,
+  exchangeScenarios,
   WorkPage,
   WorkFilter,
   LocalReview,
@@ -71,10 +72,45 @@ function simulation(tx: Tx, id: string) {
     },
   };
 }
-export function createLocalClaims(url: string) {
+export function createLocalClaims(url: string, exchangeId?: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
+    async exchangeTick() {
+      if (!exchangeId) throw Error('EXCHANGE_DISABLED');
+      await db.local_batches.update({
+        where: { id: exchangeId, s3_demo: true },
+        data: { exchange_tick: new Date() },
+      });
+    },
+    async object(
+      key: string,
+      sha256: string,
+      size: number,
+      put: () => Promise<{ version_id: string; etag: string }>,
+    ) {
+      if (!exchangeId || !key.startsWith('rez-claims-demo/') || key.includes('..'))
+        throw Error('EXCHANGE_DISABLED');
+      const batch_id = exchangeId;
+      const existing = await db.demo_objects.findUnique({ where: { object_key: key } });
+      if (existing) {
+        if (existing.batch_id !== batch_id || existing.sha256 !== sha256 || existing.size !== size)
+          throw Error('OBJECT_CONFLICT');
+        return existing;
+      }
+      // Concurrent workers cannot overwrite a key. An unjournaled collision fails closed.
+      const version = await put();
+      return db.demo_objects.create({
+        data: { object_key: key, batch_id, sha256, size, ...version },
+      });
+    },
+    async verified(key: string) {
+      if (!exchangeId) throw Error('EXCHANGE_DISABLED');
+      await db.demo_objects.updateMany({
+        where: { object_key: key, batch_id: exchangeId, verified_at: null },
+        data: { verified_at: new Date() },
+      });
+    },
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);
       // Return just enough to locate the issue. Never select submissions or document payloads.
@@ -114,6 +150,7 @@ export function createLocalClaims(url: string) {
         ...(batchId ? { where: { id: batchId } } : {}),
         take: 10,
         include: {
+          objects: true,
           claims: {
             include: {
               events: { orderBy: { revision: 'asc' } },
@@ -126,6 +163,13 @@ export function createLocalClaims(url: string) {
         batches.map((b) => ({
           id: b.id,
           createdAt: b.created_at.toISOString(),
+          s3Demo: b.s3_demo,
+          exchangeTick: b.exchange_tick?.toISOString() ?? null,
+          objects: b.objects.map((o) => ({
+            key: o.object_key,
+            verified: !!o.verified_at,
+            sha256: o.sha256,
+          })),
           trigger: b.trigger_at,
           ready: b.ready,
           funded: !!(b.opening_cents || b.replenished_at),
@@ -156,7 +200,12 @@ export function createLocalClaims(url: string) {
     },
     pending: () =>
       db.local_batches.findMany({
-        where: { ready: false, problem: null },
+        where: {
+          ready: false,
+          problem: null,
+          s3_demo: !!exchangeId,
+          ...(exchangeId ? { id: exchangeId } : {}),
+        },
         orderBy: { created_at: 'asc' },
         take: 1,
       }),
@@ -303,14 +352,20 @@ export function createLocalClaims(url: string) {
       const completed = await db.local_claims.count({
         where: { batch_id: batch, claim_state: { not: 'QUEUED' } },
       });
-      if (completed === scenarios.length)
+      if (completed === (exchangeId ? exchangeScenarios.length : scenarios.length))
         await db.local_batches.update({
           where: { id: batch },
           data: { ready: true, problem: null },
         });
     },
     unsent: () =>
-      db.local_documents.findMany({ where: { sent_at: null }, orderBy: { kind: 'desc' } }),
+      db.local_documents.findMany({
+        where: {
+          sent_at: null,
+          claim: { batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) } },
+        },
+        orderBy: { kind: 'desc' },
+      }),
     async sent(id: string, sha256: string) {
       return db.$transaction(async (tx) => {
         const doc = await tx.local_documents.findUniqueOrThrow({ where: { id } });
@@ -356,11 +411,13 @@ export function createLocalClaims(url: string) {
         return;
       }
       if (command.action === 'start') {
+        if (exchangeId && command.id !== exchangeId) throw Error('WRONG_RUN');
         const row = await db.$transaction(async (tx) => {
           const [created] = await tx.local_batches.createManyAndReturn({
             data: [
               {
                 id: command.id,
+                s3_demo: !!exchangeId,
                 opening_cents: command.empty ? 0 : 500000,
                 trigger_at: command.trigger,
               },
@@ -377,6 +434,7 @@ export function createLocalClaims(url: string) {
           return created;
         });
         if (
+          row.s3_demo !== !!exchangeId ||
           row.trigger_at !== command.trigger ||
           row.opening_cents !== (command.empty ? 0 : 500000)
         )

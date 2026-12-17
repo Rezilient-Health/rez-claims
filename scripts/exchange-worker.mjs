@@ -1,0 +1,203 @@
+import { randomUUID, createHash } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
+import { PutObjectCommand, GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { exchangeScenarios, parseLocalDatabaseUrl, LocalCommand } from '@rez-claims/contracts';
+import {
+  createLocalClaims,
+  createReceiptStore,
+  createRosterStore,
+  createScheduleStore,
+} from '@rez-claims/db';
+import { InboundReceiptPoller } from '@rez-claims/domain';
+import { fixture, decode, priceBatch } from '../apps/worker/dist/localRuns.js';
+import { testClient } from './synthetic-exchange.mjs';
+
+const root = 'rez-claims-demo/';
+const hash = (b) => createHash('sha256').update(b).digest('hex');
+const json = (data) => Buffer.from(JSON.stringify(data));
+
+export function exchangeWorker(url, id, client, scope) {
+  const store = createLocalClaims(url, id),
+    receipts = createReceiptStore(url),
+    rosters = createRosterStore(url),
+    schedules = createScheduleStore(url);
+  const prefix = root + 'exchange/inbound/' + id + '/';
+  const work = root + 'processing/' + id + '/';
+  async function pin(Key, Body) {
+    if (!Body.length || Body.length > 65536) throw Error('INVALID_SIZE');
+    const ChecksumSHA256 = createHash('sha256').update(Body).digest('base64');
+    return store.object(Key, hash(Body), Body.length, async () => {
+      const result = await client.send(
+        new PutObjectCommand({
+          ...scope,
+          Key,
+          Body,
+          ChecksumSHA256,
+          ServerSideEncryption: 'AES256',
+          IfNoneMatch: '*',
+        }),
+      );
+      if (
+        !result.VersionId ||
+        result.VersionId === 'null' ||
+        !result.ETag ||
+        result.ChecksumSHA256 !== ChecksumSHA256
+      )
+        throw Error('UNCONFIRMED_WRITE');
+      return { version_id: result.VersionId, etag: result.ETag };
+    });
+  }
+  async function verify(ref) {
+    const { object_key: Key, version_id: VersionId, etag: IfMatch } = ref;
+    const r = await client.send(new GetObjectCommand({ ...scope, Key, VersionId, IfMatch }));
+    if (r.VersionId !== VersionId || r.ContentLength !== ref.size) {
+      r.Body?.destroy?.();
+      throw Error('SOURCE_CHANGED');
+    }
+    const bytes = Buffer.from(await r.Body.transformToByteArray());
+    if (hash(bytes) !== ref.sha256) throw Error('CORRUPT_OBJECT');
+    await store.verified(Key);
+    return bytes;
+  }
+  async function drop(name, expected) {
+    const source = await pin(prefix + name, expected);
+    let copy, receipt;
+    const poller = new InboundReceiptPoller(
+      {
+        async listInbound() {
+          const result = await client.send(
+            new ListObjectsV2Command({ ...scope, Prefix: source.object_key, MaxKeys: 1 }),
+          );
+          const file = result.Contents?.[0];
+          if (
+            file?.Key !== source.object_key ||
+            file.Size !== source.size ||
+            file.ETag !== source.etag ||
+            !file.LastModified
+          )
+            throw Error('UNEXPECTED_INPUT');
+          return [
+            {
+              key: source.object_key,
+              size: file.Size,
+              revision: file.ETag,
+              modifiedAt: file.LastModified,
+            },
+          ];
+        },
+        readInbound: () => verify(source),
+        async archive(key, bytes) {
+          const ref = await pin(root + 'archive/raw/' + key, bytes);
+          copy = await verify(ref);
+          return { key, size: copy.length, sha256: hash(copy) };
+        },
+      },
+      {
+        async record(item) {
+          receipt = item;
+        },
+      },
+    );
+    for (let n = 0; n < 2 && !receipt; n++) {
+      if (n) await pause(250);
+      const result = await poller.poll(Date.now());
+      if (result.failed || result.verificationFailures) throw Error('ARCHIVE_FAILED');
+    }
+    if (!receipt || !copy || receipt.sha256 !== source.sha256) throw Error('UNVERIFIED_ARCHIVE');
+    const staged = await verify(await pin(work + name, copy));
+    await verify(
+      await pin(
+        work + name + '.receipt.json',
+        json({
+          synthetic: true,
+          batch: id,
+          source: source.object_key,
+          version: source.version_id,
+          ...receipt,
+        }),
+      ),
+    );
+    return { staged, receipt };
+  }
+  async function intake(scenario) {
+    const test = JSON.parse(fixture(id, scenario));
+    const { staged, receipt } = await drop(scenario + '.837', Buffer.from(test.envelope));
+    await receipts.record(receipt);
+    // Companion data comes only from the generated scenario. Controls and charges come from verified bytes.
+    await store.receive(id, scenario, receipt.sha256, (receiptId) =>
+      decode(json({ ...test, envelope: staged.toString() }), receiptId, staged),
+    );
+  }
+  async function tick() {
+    await store.exchangeTick();
+    for (const batch of await store.pending()) {
+      try {
+        for (const scenario of exchangeScenarios) await intake(scenario);
+        await priceBatch(store, batch.id, rosters, schedules);
+      } catch {
+        await store.block(id, 'ARCHIVE_FAILED');
+        throw Error('INTAKE_STOPPED');
+      }
+    }
+    for (const d of await store.unsent()) {
+      try {
+        const data = json(d.payload);
+        const key = root + 'exchange/outbound/' + id + '/' + d.kind + '-' + d.id + '.json';
+        const pickup = await verify(await pin(key, data));
+        await store.sent(d.id, hash(pickup));
+      } catch {
+        await store.publicationFailed(d.id);
+      }
+    }
+    await store.exchangeTick();
+  }
+  return {
+    async start(trigger, empty) {
+      await store.command(LocalCommand.parse({ action: 'start', id, trigger, empty }));
+    },
+    tick,
+    close: () => Promise.all([store.close(), receipts.close(), rosters.close(), schedules.close()]),
+  };
+}
+
+if (import.meta.main) {
+  let service, client;
+  try {
+    const args = process.argv.slice(2);
+    const create = args[0] === '--create-synthetic';
+    if (
+      create
+        ? args.length !== 3 ||
+          !['INITIATION', 'SETTLEMENT'].includes(args[1]) ||
+          !['funded', 'empty'].includes(args[2])
+        : args.length !== 2 || args[0] !== '--resume'
+    )
+      throw Error('INVALID_ARGS');
+    const id = create ? randomUUID() : args[1];
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) throw Error('INVALID_ID');
+    const url = parseLocalDatabaseUrl(
+      process.env.DATABASE_URL ??
+        'postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_local',
+    );
+    if (new URL(url).hostname !== '127.0.0.1') throw Error('INVALID_HOST');
+    const aws = testClient();
+    client = aws.client;
+    service = exchangeWorker(url, id, client, aws.scope);
+    if (create) await service.start(args[1], args[2] === 'empty');
+    console.log(JSON.stringify({ syntheticBatch: id }));
+    const signal = new AbortController();
+    for (const name of ['SIGTERM', 'SIGINT']) process.once(name, () => signal.abort());
+    while (!signal.signal.aborted) {
+      await service.tick();
+      await pause(3000, undefined, { signal: signal.signal }).catch(() => {});
+    }
+  } catch {
+    console.error(
+      'Demo worker stopped. Check arguments, database, SSO and run status before resuming.',
+    );
+    process.exitCode = 1;
+  } finally {
+    await service?.close();
+    client?.destroy();
+  }
+}

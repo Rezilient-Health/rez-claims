@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.1 isolated S3 test · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.2 version-bound worker · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 16, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed an isolated transport test. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.1 local operations worklist |
-| Current item | B3.1 isolated S3 test |
+| Previous item | B3.1 isolated transport |
+| Current item | B3.2 version-bound worker |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/synthetic-s3-exchange` / `3703d17` |
-| Scope / paths | Standalone test script, new isolated test prefixes only. No existing S3 files or live partner paths. |
-| Next concrete step | Review the demo exchange and confirm dedicated partner test resources |
-| Next item in phase | B3.2 verify separate archive permissions and retention with infrastructure |
-| Next queued package | B3.2 verify separate archive permissions and retention with infrastructure |
+| Branch / base | `feat/s3-demo-worker` / `90363f5` |
+| Scope / paths | Explicit host worker only. Newly generated data in rez-claims-demo. Local worker stays local. |
+| Next concrete step | Verify new test keys on AWS after response controls |
+| Next item in phase | F2.2 verified synthetic gateway responses |
+| Next queued package | F2.2 verified synthetic gateway responses |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated B3.1 evidence below. |
+| Verification | See the dated B3.2 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -249,3 +249,7 @@ Codex added cross-run issue filters and exact run selection. Workspace check, si
 ### December 16, 2026 — B3.1 isolated S3 test — awaiting_review
 
 Codex created new rez-claims-demo directories under the private test bucket and verified a generated test envelope, processing copy, archive, receipt manifest and pickup. No existing files used. npm run check passed including offline collision, changed-source and archive-corruption checks. See docs/S3_READINESS.md. The local worker remains disconnected from AWS and partner X12 remains gated.
+
+### December 16, 2026 — B3.2 version-bound worker — awaiting_review
+
+Codex separated S3 and local batches. Generated structural 837 inputs go through archive verification, receipt, review and pickup. Worker build and web typecheck, six DB tests, two local journeys and injected exchange/restart tests passed. Same-bucket demo only. No partner approval.
