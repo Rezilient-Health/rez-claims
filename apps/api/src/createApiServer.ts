@@ -5,6 +5,8 @@ import {
   createFrameworkStatus,
   IntakeResponse,
   Operator,
+  AuditFilter,
+  AuditPage,
   Connections,
   routes,
   OpsCommand,
@@ -30,6 +32,7 @@ export function createApiServer(
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
+    audit?(input: AuditFilter): Promise<AuditPage>;
     overview?(): Promise<Overview>;
     operate?(input: OpsCommand): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
@@ -82,6 +85,15 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
+      if (local?.audit && request.method === 'GET' && request.url?.split('?')[0] === '/api/audit') {
+        if (!['admin', 'observer', 'sandbox'].includes(role))
+          return send(403, { error: 'permission_denied' });
+        const filter = AuditFilter.safeParse(
+          Object.fromEntries(new URLSearchParams(request.url.split('?')[1])),
+        );
+        if (!filter.success) return send(400, { error: 'invalid_filter' });
+        return send(200, AuditPage.parse(await local.audit(filter.data)));
+      }
       if (request.method === 'POST' && request.url === '/api/route-check') {
         if (
           !allowed(role, 'configure') ||

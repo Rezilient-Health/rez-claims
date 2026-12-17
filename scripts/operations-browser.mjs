@@ -133,6 +133,17 @@ try {
     assert.equal(await dialog.locator('code').first().innerText(), code);
     await button('Close').click();
   }
+  await tab('Reports');
+  await p.getByRole('link', { name: 'Download daily CSV' }).waitFor();
+  await p.getByLabel('Received from').fill('2099-01-01');
+  await p.getByText('No matching receipts.', { exact: true }).waitFor();
+  await tab('Audit');
+  await p.getByLabel('Search audit history').fill(claimId);
+  await button('Search events').click();
+  await p
+    .getByRole('link', { name: 'Claim ' + claimId.slice(0, 8) })
+    .first()
+    .waitFor();
   await tab('Reference data');
   await p.getByLabel('Find a record').fill('VISIT');
   assert.equal(await p.locator('.ops tbody tr').count(), 2);
@@ -166,6 +177,8 @@ try {
       'Files',
       'Exceptions',
       'Payments',
+      'Reports',
+      'Audit',
       'Reference data',
       'Access',
       'Tests',

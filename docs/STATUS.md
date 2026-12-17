@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.4 payment and exception operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.4 reporting and audit · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.4 reference administration |
-| Current item | G3.4 payment and exception operations |
+| Previous item | G3.4 payment and exception operations |
+| Current item | H1.4 reporting and audit |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/settlement / 583c635 |
+| Branch / base | feat/reporting / 9dce1a1 |
 | Scope / paths | Local synthetic only. Web, API, shared packages, tests and handoff. Preserve Demo. |
-| Next concrete step | Review G3.4 payment and exception operations |
-| Next item in phase | H1.4 reporting and audit |
-| Next queued package | H1.4 reporting and audit |
+| Next concrete step | Review H1.4 reporting and audit |
+| Next item in phase | H1.3 partner acceptance pending partner and business inputs |
+| Next queued package | H1.3 partner acceptance pending partner and business inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.4 evidence below. |
+| Verification | See dated H1.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -363,3 +363,7 @@ Codex implemented C1.4 reference administration for the local synthetic workspac
 ### December 17, 2026 — G3.4 payment and exception operations — awaiting_review
 
 Codex implemented G3.4 payment and exception operations for the local synthetic workspace. Nine contract tests and Operations browser suite passed. Verified repeated, mismatched and unknown rows, confirmed a synthetic settlement and saw the prior posting after refresh. No real bank input supported. No live access or approvals granted.
+
+### December 17, 2026 — H1.4 reporting and audit — awaiting_review
+
+Codex implemented H1.4 reporting and audit for the local synthetic workspace. All 61 workspace tests, browser flows, HTTP/SFTP exchange, operations drill, smoke and local health passed. Verified returned and outstanding totals, audit pagination and role restrictions. After reproducing a generated-key parsing issue, 150 SFTP probes passed with fixture validation. See LOCAL_EVIDENCE.md for the pg deprecation warning and test limits. Next inputs include the schedule and scenario transcript, employee identity policy, partner guides, SFTP provisioning and bank sandbox. No live access or approvals granted.

@@ -1,3 +1,4 @@
+import { Reports, Audit } from './Reporting.js';
 import { SettlementReview } from './SettlementReview.js';
 import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
@@ -28,6 +29,8 @@ const tabs = [
   'Files',
   'Exceptions',
   'Payments',
+  'Reports',
+  'Audit',
   'Reference data',
   'Access',
   'Tests',
@@ -213,6 +216,7 @@ export function Operations() {
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
   const cases = batch ? assess(batch) : [];
   const target = info?.replay && rows.find((r) => r.id === info.replay);
+  const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
     ['Received today', String(volumes[0]), 'Claims'],
     ['Approved unpaid', sum(outstanding), 'Payments'],
@@ -229,22 +233,24 @@ export function Operations() {
         </Link>
       </div>
       <nav className="demo-tabs" aria-label="Operations">
-        {tabs.map((t) => (
-          <Link
-            key={t}
-            to={path(t)}
-            className={t === tab ? 'active' : ''}
-            onClick={() => {
-              turn(0);
-              filter('');
-              setQuery('');
-              change('');
-              mutation.reset();
-            }}
-          >
-            {t}
-          </Link>
-        ))}
+        {tabs
+          .filter((t) => t !== 'Audit' || mayAudit)
+          .map((t) => (
+            <Link
+              key={t}
+              to={path(t)}
+              className={t === tab ? 'active' : ''}
+              onClick={() => {
+                turn(0);
+                filter('');
+                setQuery('');
+                change('');
+                mutation.reset();
+              }}
+            >
+              {t}
+            </Link>
+          ))}
       </nav>
       <div className="op-line">
         <span>
@@ -809,6 +815,13 @@ export function Operations() {
           </section>
         </>
       )}
+      {tab === 'Reports' && <Reports data={data} />}
+      {tab === 'Audit' &&
+        (mayAudit ? (
+          <Audit data={data} />
+        ) : (
+          <p role="alert">Audit access requires an admin or observer role.</p>
+        ))}
       {tab === 'Reference data' &&
         (versions.data ? (
           <ReferenceAdmin

@@ -3,6 +3,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 import {
   Overview,
+  type AuditFilter,
+  AuditPage,
   ownsEscalation,
   allowed,
   type Operator,
@@ -581,6 +583,28 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         return id;
       });
     },
+    async audit({ cursor, search }: AuditFilter) {
+      const query = { contains: search, mode: 'insensitive' as const };
+      const rows = await db.audit_events.findMany({
+        where: {
+          OR: [
+            { actor: query },
+            { action: query },
+            { entity: query },
+            ...(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(search)
+              ? [{ entity_id: search }]
+              : []),
+          ],
+        },
+        orderBy: [{ at: 'desc' }, { id: 'desc' }],
+        take: 51,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      return AuditPage.parse({
+        rows: rows.slice(0, 50).map((e) => ({ ...e, at: e.at.toISOString() })),
+        next: rows.length > 50 ? rows[49]!.id : null,
+      });
+    },
     async overview() {
       const [config, batches, events, updates, processing] = await db.$transaction(
         [
@@ -610,7 +634,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                   canonical: true,
                   review: true,
                   receipt: { select: { received_at: true } },
-                  events: { select: { bank_reference: true, action: true } },
+                  events: { select: { bank_reference: true, action: true, at: true } },
                   documents: {
                     select: {
                       id: true,
@@ -629,10 +653,22 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             take: 100,
             select: { claim_id: true, at: true, actor: true, action: true },
           }),
-          db.local_review_actions.findMany({
-            orderBy: [{ at: 'desc' }, { revision: 'desc' }, { claim_id: 'desc' }],
+          db.audit_events.findMany({
+            where: {
+              entity: 'local_claim',
+              action: {
+                in: [
+                  'REVIEW_ASSIGN',
+                  'REVIEW_ESCALATE',
+                  'REVIEW_NOTE',
+                  'REVIEW_RETURN',
+                  'ESCALATION_TRANSFERRED',
+                ],
+              },
+            },
+            orderBy: [{ at: 'desc' }, { id: 'desc' }],
             take: 100,
-            select: { claim_id: true, at: true, action: true },
+            select: { entity_id: true, actor: true, at: true, action: true },
           }),
           db.local_intake.findUniqueOrThrow({ where: { id: 1 } }),
         ],
@@ -646,7 +682,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           last: processing.last_batch,
         },
         role: 'sandbox',
-        activity: [...events, ...updates.map((u) => ({ ...u, actor: 'Reviewer' }))]
+        activity: [
+          ...events,
+          ...updates.map((u) => ({
+            ...u,
+            claim_id: u.entity_id,
+            action: u.action.replace(/^REVIEW_/, ''),
+          })),
+        ]
           .sort((a, b) => b.at.getTime() - a.at.getTime())
           .slice(0, 100)
           .map((e) => ({
@@ -681,6 +724,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               member: claim?.memberId ?? '',
               owner: c.owner,
               escalated: c.escalated,
+              approvedAt: c.events.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
               escalatedAt: c.escalated ? (c.updates[0]?.at.toISOString() ?? null) : null,
               claim: c.claim_state,
               payment: c.payment_state,

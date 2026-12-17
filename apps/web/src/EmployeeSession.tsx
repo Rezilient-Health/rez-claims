@@ -57,7 +57,7 @@ export function EmployeeSession({
       <h2>{session.role ? 'Employee session' : 'Sign in to Operations'}</h2>
       {session.role && (
         <p>
-          Current role · <strong>{human(session.role)}</strong>
+          Current role · <strong>{human(session.role.toUpperCase())}</strong>
           {session.expiresAt ? ' · Ends ' + new Date(session.expiresAt).toLocaleTimeString() : ''}
         </p>
       )}
@@ -73,7 +73,7 @@ export function EmployeeSession({
                 .filter((r) => r !== 'sandbox')
                 .map((r) => (
                   <option key={r} value={r}>
-                    {human(r)}
+                    {human(r.toUpperCase())}
                   </option>
                 ))}
             </select>
@@ -113,7 +113,7 @@ export function EmployeeSession({
         onClick={() => dialog.current?.showModal()}
         aria-label="Employee session"
       >
-        {session.role ? human(session.role) : 'Sign in'}
+        {session.role ? human(session.role.toUpperCase()) : 'Sign in'}
       </button>
       <dialog ref={dialog} className="employee-session" aria-label="Employee session">
         <button className="link" style={{ float: 'right' }} onClick={() => dialog.current?.close()}>

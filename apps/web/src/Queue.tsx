@@ -138,7 +138,7 @@ export function Queue({ activity }: { activity: boolean }) {
             })
           }
         >
-          My {human(data.role)} escalations ·{' '}
+          My {human(data.role.toUpperCase())} escalations ·{' '}
           {all.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
         </button>
       )}

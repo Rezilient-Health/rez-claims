@@ -283,3 +283,8 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.ops .demo-tabs a { flex-shrink: 0; white-space: nowrap; }
+.ops .tools input[type=file] { max-width: 100%; }
+.ops .panel > details > summary { padding-inline: 20px; }
+.ops .panel > details > p { margin-inline: 20px; color: #52677a; }

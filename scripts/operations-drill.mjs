@@ -1,7 +1,14 @@
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
-import { template, assess, defaults, paymentRegister, Settings } from '@rez-claims/contracts';
+import {
+  claimTotals,
+  template,
+  assess,
+  defaults,
+  paymentRegister,
+  Settings,
+} from '@rez-claims/contracts';
 import { createApiServer } from '@rez-claims/api';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
@@ -90,6 +97,11 @@ await sandbox((lab) =>
       confirmedCents: 12500,
       bankReference: randomUUID(),
     });
+    const settled = claimTotals((await store.overview()).rows);
+    assert.equal(settled.paid, 12500);
+    assert.equal(settled.outstanding, 40000);
+    assert.equal(settled.approved, 2);
+    assert.ok(settled.averageMinutes !== null);
     const ret = {
       action: 'return_payment',
       id: c.id,
@@ -101,6 +113,10 @@ await sandbox((lab) =>
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
     assert.equal(paymentRegister(await get()).paid, 0);
     assert.equal((await store.overview()).rows.filter((c) => c.returned).length, 1);
+    const reversed = claimTotals((await store.overview()).rows);
+    assert.equal(reversed.returned, 12500);
+    assert.equal(reversed.paid, 0);
+    assert.equal(reversed.outstanding, 52500);
     const id = randomUUID(),
       replayOf = run.claims.find((c) => c.claim === 'HELD').id;
     await store.command({ action: 'start', id, replayOf, trigger: 'SETTLEMENT' });
@@ -136,6 +152,13 @@ await sandbox((lab) =>
       ),
     );
     assert.ok((await store.alerts({})).rows.some((x) => x.kind === 'Bank return'));
+    const first = await store.audit({ search: '' });
+    assert.ok(first.next);
+    const more = await store.audit({ search: '', cursor: first.next });
+    assert.ok(more.rows.length > 0);
+    assert.ok(more.rows.every((r) => !first.rows.some((f) => f.id === r.id)));
+    const history = await store.audit({ search: c.id });
+    assert.ok(history.rows.some((r) => r.action === 'PAYMENT_RETURNED'));
     console.log(
       '14 cases, access, settings, rollback, concurrent reservation, return and linked replay passed',
     );
