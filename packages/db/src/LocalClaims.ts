@@ -486,7 +486,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
   }
   return {
     async overview() {
-      const [config, batches] = await db.$transaction(
+      const [config, batches, events, updates] = await db.$transaction(
         [
           db.local_settings.findUnique({ where: { id: 1 } }),
           db.local_batches.findMany({
@@ -522,11 +522,30 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               },
             },
           }),
+          db.local_events.findMany({
+            orderBy: [{ at: 'desc' }, { revision: 'desc' }, { id: 'desc' }],
+            take: 100,
+            select: { claim_id: true, at: true, actor: true, action: true },
+          }),
+          db.local_review_actions.findMany({
+            orderBy: [{ at: 'desc' }, { revision: 'desc' }, { claim_id: 'desc' }],
+            take: 100,
+            select: { claim_id: true, at: true, action: true },
+          }),
         ],
         { isolationLevel: 'RepeatableRead' },
       );
       return Overview.parse({
         role: 'sandbox',
+        activity: [...events, ...updates.map((u) => ({ ...u, actor: 'Reviewer' }))]
+          .sort((a, b) => b.at.getTime() - a.at.getTime())
+          .slice(0, 100)
+          .map((e) => ({
+            claim: e.claim_id,
+            at: e.at.toISOString(),
+            actor: e.actor,
+            action: e.action,
+          })),
         version: config?.version ?? 0,
         settings: config?.settings ?? defaults,
         runs: batches.map((b) => ({
@@ -547,6 +566,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               receipt: c.receipt_id,
               scenario: c.scenario,
               at: c.receipt.received_at.toISOString(),
+              billed: claim?.billedCents ?? null,
+              type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               member: claim?.memberId ?? '',
               owner: c.owner,

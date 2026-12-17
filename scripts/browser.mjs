@@ -24,6 +24,7 @@ try {
     );
   await p.goto(root);
   await p.getByRole('link', { name: 'Local claims' }).click();
+  await click('Run tools');
   await summary('Reference data');
   const draft = p.getByLabel('Draft JSON');
   const input = JSON.parse(await draft.inputValue());
@@ -36,9 +37,12 @@ try {
   await summary('Reference data');
   await p.getByLabel('New run · balance').selectOption('empty');
   await click('Start local run');
+  await click('Run tools');
   await visible('Run pinned to synthetic version ' + input.version);
+  await click('Close tools');
   await visible('Submissions · 14');
   await p.locator('.run-detail').getByText('$112.00', { exact: true }).first().waitFor();
+  await summary('Files and history');
   const receiptId = (
     await p.locator('.run-detail small').filter({ hasText: 'Receipt ·' }).first().innerText()
   )
@@ -60,10 +64,12 @@ try {
   await click('Approve as priced');
   await click('Reserve funds');
   await visible('Insufficient funds');
+  await click('Run tools');
   await summary('Operational alerts');
   await click('Apply thresholds');
   await p.locator('.lab .work-item').filter({ hasText: 'Funding wait' }).first().waitFor();
   await summary('Operational alerts');
+  await click('Close tools');
   await click('Add $5,000 in simulated funds');
   await click('Recheck and reserve');
   await click('Initiate simulated payout');
@@ -76,6 +82,7 @@ try {
   await visible('Settlement and remittance matched');
   await p.reload();
   await visible('Settlement and remittance matched');
+  await click('Run tools');
   await summary('Payment register');
   const [download] = await Promise.all([
     p.waitForEvent('download'),
@@ -85,10 +92,13 @@ try {
   assert.match(csv, /11200/);
   assert.match(csv, /RECONCILED/);
   assert.ok(!csv.includes('Pricing evidence'));
+  await click('Close tools');
   await p.setViewportSize({ width: 390, height: 844 });
   await fit();
+  await summary('Submissions');
   await p.locator('.run-list button').filter({ hasText: 'Possible duplicate' }).click();
   await visible('Confirm separate encounter');
+  await summary('Submissions');
   await p.locator('.run-list button').filter({ hasText: 'Exact duplicate' }).click();
   await visible('Stopped before the pricing queue');
   assert.deepEqual(errors, []);
@@ -115,8 +125,15 @@ try {
     await check('table tbody tr');
     assert.equal(await p.locator('h1').innerText(), 'Review queue');
     assert.ok(!calls.includes('/api/intake'));
+    assert.ok(!calls.includes('/api/preview'));
+    await p.getByLabel('Search claims').fill(receiptId);
+    await p.locator('tbody tr td a').first().click();
+    await check('.run-layout .next-step');
+    assert.ok(p.url().includes('/runs?batch=') && p.url().includes('&claim='));
+    await p.getByText('Settlement and remittance matched.', { exact: true }).waitFor();
     await nav('Activity');
-    await check('.event, p.empty:text("Advance a claim to see its history here.")');
+    await check('.event');
+    assert.ok(!calls.includes('/api/preview'));
     await nav('Demo');
     await check('.pipeline li');
     await nav('File intake', 'Demo pages');

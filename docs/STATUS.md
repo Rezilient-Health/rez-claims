@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.6 reviewer labels and integration profiles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.7 guided claim review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.5 operations workspace |
-| Current item | E2.6 reviewer labels and integration profiles |
+| Previous item | E2.6 reviewer labels and integration profiles |
+| Current item | E2.7 guided claim review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | `feat/review-labels-integrations` / `ad199c6` |
-| Scope / paths | Operations, contracts, scripts and integration roadmap. No live credentials or transfers. |
-| Next concrete step | Review labels and choose sandbox providers and authentication options |
+| Branch / base | `feat/guided-claim-review` / `a96bd59` |
+| Scope / paths | Web review routes, local detail, activity, contracts, API and browser verification. Preserve Demo. |
+| Next concrete step | Review a claim from the main queue and compare the same ID in Operations |
 | Next item in phase | H1.3 partner acceptance pending B2 and F3 inputs |
 | Next queued package | H1.3 partner acceptance pending B2 and F3 inputs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the dated E2.6 evidence below. |
+| Verification | See the dated E2.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -311,3 +311,7 @@ Codex implemented eight [Operations tools](OPERATIONS_WORKSPACE.md) under sectio
 ### December 17, 2026 — E2.6 reviewer labels and integration profiles — awaiting_review
 
 Codex added clickable reviewer notes, searchable labels and ten offline integration routes under sections 8 and 11–14. See [integration plan](INTEGRATIONS.md) for A2, B3, E1, F2, G1–G3 and H1/H2 dependencies. npm run check, operations drill, browser checks including the complete Demo, and in-process save/reload validation passed. The later expanded database round trip awaits CI after two automatic approval timeouts. No connections, secrets or transfers activated.
+
+### December 17, 2026 — E2.7 guided claim review — awaiting_review
+
+Codex connected Review queue and Activity to the Operations read model and added guided local review for sections 8, 11 and 12. No role or release policy changes. npm run check, operations drill, both browser suites and local health passed. Chromium confirmed the selected receipt opens from the main queue without loading Demo on desktop and mobile. The presentation flow passed separately. Registry access timed out so the local preview uses read-only compiled web, contracts and database mounts over existing images. A standard rebuild can replace the mounts when connectivity returns.

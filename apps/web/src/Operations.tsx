@@ -551,15 +551,21 @@ export function Operations() {
                   {list.slice(page * 12, page * 12 + 12).map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <button
-                          className="link"
-                          onClick={() => {
-                            change('');
-                            navigate({ tab, claim: r.id });
-                          }}
-                        >
-                          {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
-                        </button>
+                        {tab === 'Claims' ? (
+                          <Link className="link" to={review(r)}>
+                            {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
+                          </Link>
+                        ) : (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              change('');
+                              navigate({ tab, claim: r.id });
+                            }}
+                          >
+                            {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
+                          </button>
+                        )}
                         <small>
                           {short(r.batch)} · {r.member}
                         </small>

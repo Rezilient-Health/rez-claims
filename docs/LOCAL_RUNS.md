@@ -1,12 +1,14 @@
 # Local claims integration
 
-Open [Review queue](http://127.0.0.1:4311/) and choose **Local claims**, or open [the integrated view](http://127.0.0.1:4311/runs) directly. Start the [local stack](LOCAL_DEVELOPMENT.md) first. The original Demo retains its own data.
+Open the [Review queue](http://127.0.0.1:4311/). The queue and Operations → Claims use the same synthetic submissions. Select a claim ID to open its guided view. Select a review badge to see the reason and suggested next step. Activity shows the latest 100 local claim events and team updates. [Demo → Review queue](http://127.0.0.1:4311/demo/queue) retains the presentation samples.
+
+The claim flow shows completed checks and the current step. Bank settlement and the 835 response can arrive in different orders. What happens next shows the available actions. Use Review team for assignment, notes and escalation. Expand Files and history for the original identifiers, acknowledgments, remittance and audit trail. The submissions picker includes the run filters. Run tools contains alerts, reference data, run setup, register and bank totals.
 
 For S3 demo runs, follow the [host worker instructions](S3_READINESS.md#integrated-test-worker). The local start button creates a separate local run. Only the dedicated test command creates or resumes an S3 exchange.
 
 ## Walkthrough
 
-1. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.
+1. Open **Run tools**. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.
 2. Expect three intake rejections, six review holds and five submissions ready for manual review. The held and accepted cases entered pricing. The intake rejections have no pricing jobs. Select **Possible duplicate** and confirm a separate encounter to return it to manual review. Other unresolved evidence and zero-pay cases stay blocked.
 3. Select **Professional**. The fixture bills $300.00. The synthetic schedule allows $125.00 and the adjustment is $175.00. Approve the result, reserve the funds and initiate the simulated transfer.
 4. At initiation the default run makes its 835 summary available for publication. The alternate run waits until settlement. The worker publishes the local file, then the matching 999 action becomes available. Simulate settlement independently. Reconciliation requires both a matched remittance and a settled amount.

@@ -102,6 +102,9 @@ export const Overview = z.object({
       revoked: z.array(z.string()),
     }),
   ),
+  activity: z
+    .array(z.object({ claim: z.uuid(), at: z.string(), action: z.string(), actor: z.string() }))
+    .default([]),
   rows: z.array(
     z.object({
       id: z.uuid(),
@@ -110,6 +113,8 @@ export const Overview = z.object({
       scenario: z.enum(scenarios),
       at: z.string(),
       reference: z.string(),
+      billed: z.int().nullable(),
+      type: z.string().nullable(),
       member: z.string(),
       owner: z.string().nullable(),
       escalated: z.boolean(),

@@ -1,3 +1,4 @@
+import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
 import { createRoot } from 'react-dom/client';
@@ -56,7 +57,7 @@ function ReviewHome() {
           </NavLink>
         )}
       </div>
-      <Demo />
+      <Queue activity={!!activity} />
     </main>
   );
 }

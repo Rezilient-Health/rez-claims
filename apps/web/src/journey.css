@@ -1,0 +1,232 @@
+.compact-flow {
+  display: none;
+}
+.run-layout .run-lines {
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(18%, auto));
+}
+.case-heading {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 18px;
+}
+.runs .case-heading h1 {
+  margin: 0;
+}
+.case-heading span {
+  color: #506680;
+  font-size: 13px;
+}
+.case-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.case-bar label,
+.runs .run-controls label {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.case-bar label {
+  max-width: 100%;
+}
+.case-bar select {
+  min-width: 0;
+  max-width: 100%;
+}
+.case-bar button:last-child {
+  margin-left: auto;
+}
+.case-picker {
+  margin-bottom: 18px;
+}
+.case-picker > summary {
+  cursor: pointer;
+  padding: 15px 20px;
+  color: var(--rez-action-blue);
+}
+.case-picker > summary span {
+  float: right;
+  color: #536a81;
+}
+.case-picker .run-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  padding: 10px 18px;
+}
+.runs .run-layout {
+  grid-template-columns: 245px minmax(0, 1fr);
+}
+.run-layout .flow-detail {
+  padding: 24px;
+}
+.run-layout .case-caption {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.run-layout .case-caption .eyebrow {
+  margin: 0;
+}
+.run-layout .flow-detail h2 {
+  padding: 0;
+  margin: 16px 0 6px;
+}
+.run-layout .flow-detail > p {
+  margin: 0;
+  color: #516378;
+}
+.case-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 20px 0;
+  padding: 16px 0;
+  border-block: 1px solid #e0e9f2;
+  gap: 12px;
+  color: #597087;
+  font-size: 13px;
+}
+.case-facts b {
+  display: block;
+  color: var(--rez-primary);
+  margin-top: 5px;
+  font-size: 17px;
+}
+.run-layout .next-step p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+.run-layout .next-step aside {
+  padding: 0;
+  background: transparent;
+  margin: 8px 0;
+}
+.run-layout .next-step .run-actions {
+  margin-top: 12px;
+}
+.run-layout .next-step .run-actions:empty {
+  display: none;
+}
+.run-layout .next-step .run-actions .link {
+  order: 2;
+}
+.run-layout .run-lines {
+  gap: 0;
+  margin: 16px 0;
+}
+.run-layout .run-lines > b,
+.run-layout .run-line span {
+  padding: 10px 2px;
+  border-bottom: 1px solid #e1eaf2;
+}
+.run-layout .run-lines > b {
+  color: #52677a;
+  font-size: 12px;
+}
+.run-layout .run-detail details {
+  background: white;
+  border: 1px solid #dce4ea;
+}
+.run-layout .run-detail summary {
+  color: #2056bc;
+}
+.run-layout .run-states {
+  margin-bottom: 0;
+}
+.run-layout .run-detail small {
+  margin-top: 6px;
+}
+.review-home tbody tr {
+  cursor: pointer;
+}
+.review-home .event {
+  color: var(--rez-primary);
+}
+@media (max-width: 800px) {
+  .runs .run-layout {
+    display: block;
+  }
+  .run-layout .flow-steps {
+    display: block;
+    margin-bottom: 12px;
+  }
+  .run-layout .flow-steps > h2,
+  .run-layout .flow-steps > ol {
+    display: none;
+  }
+  .run-layout .compact-flow {
+    display: block;
+  }
+  .compact-flow summary {
+    color: #215dc3;
+    font-weight: 600;
+    padding: 14px;
+    cursor: pointer;
+  }
+  .run-layout .flow-detail {
+    padding: 16px;
+  }
+  .case-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .case-picker > summary {
+    font-size: 12px;
+    padding: 14px 10px;
+  }
+  .case-heading span {
+    font-size: 12px;
+  }
+  .run-layout .run-states {
+    gap: 8px;
+  }
+  .run-layout .run-states b {
+    font-size: 13px;
+  }
+  .review-home tr td:last-child {
+    grid-column: auto;
+  }
+}
+
+.case-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.case-actions .link {
+  background: white;
+  border: 1px solid #cddbe8;
+  padding: 9px 14px;
+  border-radius: 8px;
+}
+.case-bar button:last-child {
+  margin: 0;
+}
+@media (max-width: 620px) {
+  .case-heading h1 {
+    font-size: 25px;
+  }
+  .case-actions span {
+    display: none;
+  }
+  .case-heading {
+    margin-top: 8px;
+  }
+  .run-layout .flow-steps h2 {
+    display: none;
+  }
+  .run-layout .flow-steps ol {
+    padding: 6px;
+  }
+  .run-layout .flow-steps ol li {
+    padding: 6px;
+  }
+  .case-picker {
+    margin-bottom: 10px;
+  }
+  .case-facts {
+    margin: 12px 0;
+    padding: 12px 0;
+  }
+}
