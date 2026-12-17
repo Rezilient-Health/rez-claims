@@ -1,5 +1,8 @@
 import { chromium } from 'playwright';
-import { readFile } from 'node:fs/promises';
+import { createPreview } from '@rez-claims/api';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 const root = 'http://127.0.0.1:4311';
@@ -152,6 +155,31 @@ try {
     await p.close();
     console.log(width, 'nav passed');
   }
+  // Prepare a completed remittance without changing the operator's Demo history.
+  const dir = await mkdtemp(join(tmpdir(), 'claims-browser-'));
+  const preview = createPreview(dir);
+  try {
+    const actions = [
+      'Archive file',
+      'Accept interchange',
+      'Accept claim',
+      'Check eligibility',
+      'Price claim',
+      'Approve claim',
+      'Prepare payment run',
+      'Confirm funding',
+      'Approve payment',
+      'Record initiation',
+      'Send remittance',
+      'Match 999',
+      'Confirm settlement',
+      'Reconcile payment',
+    ];
+    for (const [revision, action] of actions.entries())
+      assert.ok(preview.update({ id: 'WM-10468', revision, action }), action);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
   for (const width of [1280, 390]) {
     const p = await b.newPage({ viewport: { width, height: 900 } });
     p.setDefaultTimeout(18000);
@@ -171,6 +199,7 @@ try {
     const root = 'http://127.0.0.1:4311/demo';
     const read = async () => (await p.request.get('http://127.0.0.1:4311/api/preview')).json();
     const before = await read();
+    await p.route('**/api/preview', (route) => route.fulfill({ json: preview.list() }));
     const row = p.locator('.pipeline li').filter({ hasText: 'WM-10468' });
     const button = (name) => row.getByRole('button', { name, exact: true }).click();
     const dialog = p.getByRole('dialog');
