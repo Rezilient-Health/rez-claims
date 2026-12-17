@@ -2,6 +2,12 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Phone workflow
+
+Use the **Operations section** picker to reach Claims, Payments, Reports and other sections available to your role. The claim queues and register stack fields under each record. Tap a claim ID for its next action, or tap a review badge to read why the claim needs attention. In **Demo**, tap **View steps** to see all 14 stages without leaving the current claim. **Hide steps** returns to the compact view.
+
+After building the web preview, run `node scripts/phone-demo.mjs` for an isolated touchscreen walkthrough at 320, 390 and 430 CSS pixels. It uses a temporary Demo fixture and checks all 18 actions including escalation, funding shortfall, payment, reconciliation and access to both documents. The Operations and registered report browser drills check the queues, navigation, rate comparisons, payment register and employer reporting. These tests emulate phones in Chromium. Physical iOS and Android review remains open.
+
 ## First rehearsal
 
 1. Open Tests and run 14 scenarios. Wait for the local worker to archive, price and publish the synthetic acknowledgments. The checks use fixed baseline prices in cents and expected rejection and hold reasons. Results are a live comparison at intake. Later approvals change those results. Custom reference runs, replays and S3 runs are outside this baseline.

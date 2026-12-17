@@ -1,3 +1,4 @@
+import { checkPhonePanel } from './phone-layout.mjs';
 import { rateCsv, referenceTemplate, Reference } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
 import assert from 'node:assert/strict';
@@ -132,7 +133,11 @@ await sandbox((lab) =>
       }
       assert.equal((await fetch(compareUrl + randomUUID())).status, 404);
       assert.equal((await fetch(base + '&baseline=' + baseline)).status, 400);
-      const page = await browser.newPage({ viewport: { width: 390, height: 845 } });
+      const page = await browser.newPage({
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 845 },
+      });
       // Keep the web bundle and route data requests to this drill's disposable API.
       await page.route('**/api/**', async (route) => {
         const original = new URL(route.request().url());
@@ -533,6 +538,7 @@ await sandbox((lab) =>
       await comparison.getByLabel('Comparison run').selectOption(baseline);
       await comparison.getByText('Change in net +$125.00').waitFor();
       await comparison.getByText('Outstanding −$125.00').waitFor();
+      await checkPhonePanel(page, panel);
       assert.equal(await comparison.getByText(/SYN-B|Unresolved/).count(), 0);
       await panel.getByLabel('Registered employer filter').selectOption('SYN-B');
       await comparison.getByText('Outstanding +$400.00').waitFor();
@@ -603,6 +609,11 @@ await sandbox((lab) =>
       assert.equal(await page.getByRole('button', { name: 'Reconcile payment' }).count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      const rateComparison = page.locator('.rate-comparison');
+      await rateComparison.locator('summary').tap();
+      await rateComparison.locator('tbody tr').first().waitFor();
+      await checkPhonePanel(page, rateComparison, 3);
+      await rateComparison.locator('summary').tap();
       const registerPanel = page
         .locator('details')
         .filter({ has: page.getByLabel('Payment view') })
@@ -611,6 +622,7 @@ await sandbox((lab) =>
       await page.getByLabel('Payment view').selectOption('Needs verification');
       const disputedPayment = registerPanel.locator('tbody tr').filter({ hasText: id });
       await disputedPayment.getByText('Needs verification').waitFor();
+      await checkPhonePanel(page, registerPanel, 7);
       assert.match(
         decodeURIComponent(
           await registerPanel
@@ -645,7 +657,7 @@ await sandbox((lab) =>
         const response = page.waitForResponse((r) =>
           r.url().endsWith('/api/registered-report?batch=' + batch + '&baseline=' + baseline),
         );
-        await panel.getByRole('button', { name: 'Refresh payment report' }).click();
+        await panel.getByRole('button', { name: 'Refresh payment report' }).tap();
         assert.equal((await response).status(), status);
       };
       // A failed baseline must hide both halves, including cached download links.

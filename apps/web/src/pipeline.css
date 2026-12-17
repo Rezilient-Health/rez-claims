@@ -222,3 +222,21 @@
     justify-content: space-between;
   }
 }
+
+@media (max-width: 740px) {
+  .pipeline :is(button, .pipe-secondary),
+  .pipe-detail :is(button, a) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .pipeline .pipe-review-actions {
+    flex-wrap: wrap;
+  }
+  .pipe-detail .line {
+    flex-wrap: wrap;
+  }
+  .pipe-detail .line :is(span, strong) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

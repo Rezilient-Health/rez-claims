@@ -274,12 +274,3 @@
   border-radius: 8px;
   padding: 12px;
 }
-.demo-mobile-reason {
-  display: none;
-}
-@media (max-width: 700px) {
-  .demo-mobile-reason {
-    display: block;
-    color: #b42318;
-  }
-}

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.11 verify employer report exceptions and recovery across historical plan changes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.12 make employer reports and payment review usable on narrow phones · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.10 reconcile scoped funding reports and bank evidence for employer groups |
-| Current item | G3.11 verify employer report exceptions and recovery across historical plan changes |
+| Previous item | G3.11 verify employer report exceptions and recovery across historical plan changes |
+| Current item | G3.12 make employer reports and payment review usable on narrow phones |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/enrollment-comparison-snapshot / c3b8dd8 |
-| Scope / paths | Registered payment transaction, comparison API, employer selection and mobile enrollment change drill. Local synthetic data only. |
-| Next concrete step | Verify employer and payment review layouts at 320, 390 and 430 pixels |
-| Next item in phase | G3.12 make employer reports and payment review usable on narrow phones |
-| Next queued package | G3.12 make employer reports and payment review usable on narrow phones |
+| Branch / base | feat/mobile-payments / 6020a57 |
+| Scope / paths | Mobile-first payment register and report controls, layout tests and mobile requirements in repo guidance. Keep desktop workflows and standalone Demo. |
+| Next concrete step | Verify a mobile CSV request still matches the report the reviewer saw |
+| Next item in phase | G3.13 prevent stale CSV downloads when payment or enrollment totals change |
+| Next queued package | G3.13 prevent stale CSV downloads when payment or enrollment totals change |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.11 evidence below. |
+| Verification | See dated G3.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -659,3 +659,7 @@ Codex added employer totals across plans for RP-1756. npm run check passed 121 t
 ### December 17, 2026 — G3.11 verify employer report exceptions and recovery across historical plan changes — awaiting_review
 
 Codex changed both report reads to a single repeatable-read snapshot for RP-1756. npm run check passed 121 tests. scripts/registered-report-browser.mjs verified overlap, return, denied access, baseline failure and recovery on mobile. Isolated Operations, desktop and mobile Demo, operations-drill and test:restore passed. Richard requires mobile-friendly design across the platform. Next verify narrow phone layouts before download version checks. Jira draft pending.
+
+### December 17, 2026 — G3.12 make employer reports and payment review usable on narrow phones — awaiting_review
+
+Codex updated the mobile reviewer and Demo layouts for RP-1743 and RP-1756. AGENTS.md now requires narrow screen checks. npm run check passed 121 tests. scripts/phone-demo.mjs passed the full 18-action touch path, stage list and both document drawers at 320, 390 and 430 CSS pixels. scripts/registered-report-browser.mjs passed rate, payment, CSV and enrollment checks. During testing the shared local PostgreSQL server restarted twice with backend exit code 2 and recovered. Cause unconfirmed. The Operations suite passed on dedicated temporary PostgreSQL with all 13 sections at desktop and three phone widths. Browser tests emulate phones in Chromium. Physical device validation is open. Jira notes pending.

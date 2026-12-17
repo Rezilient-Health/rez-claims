@@ -150,7 +150,7 @@ export function Queue({ activity }: { activity: boolean }) {
           {scoped.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
         </button>
       )}
-      <section className="panel">
+      <section className="panel claim-list live-list">
         {escalations && (
           <div className="tools">
             <strong>Longest waiting first</strong>
@@ -260,13 +260,13 @@ export function Queue({ activity }: { activity: boolean }) {
                       </small>
                     )}
                   </td>
-                  <td>{stamp(r.at)}</td>
-                  <td>
+                  <td data-field="Received">{stamp(r.at)}</td>
+                  <td data-field="Submission">
                     {r.type === '837I' ? 'Institutional' : r.type ? 'Professional' : 'Invalid file'}
                     <small>{r.scenario.replaceAll('-', ' ')}</small>
                   </td>
-                  <td>{r.billed === null ? '—' : money(r.billed)}</td>
-                  <td>
+                  <td data-field="Billed">{r.billed === null ? '—' : money(r.billed)}</td>
+                  <td data-field="Status">
                     {r.returned
                       ? 'Returned'
                       : r.escalated

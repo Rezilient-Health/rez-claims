@@ -5,8 +5,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // No URL, database name or SQL accepted from the caller. Only remove a database we created.
-const server = 'postgresql://claims_local:claims_local_only@127.0.0.1:54329/';
-export async function sandbox(task, { migrate = true } = {}) {
+export async function sandbox(task, { migrate = true, port = 54329 } = {}) {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid lab port');
+  const server = 'postgresql://claims_local:claims_local_only@127.0.0.1:' + port + '/';
   const name = 'claims_drill_' + randomUUID().replaceAll('-', '');
   const admin = new Client({ connectionString: server + 'postgres' });
   const root = await mkdtemp(join(tmpdir(), 'claims-drill-'));

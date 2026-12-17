@@ -6,32 +6,35 @@ import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { sandbox } from './lab-db.mjs';
 
 // Serve the built web preview with a fresh, local-only API and database.
-await sandbox(async ({ url, root }) => {
-  console.log('Temporary Operations database', new URL(url).pathname.slice(1));
-  const store = createLocalClaims(url);
-  const intake = createReceiptStore(url);
-  const worker = await localRuns(url, root);
-  const server = createApiServer(createPreview(root), intake, store);
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  let running = true;
-  const loop = (async () => {
-    while (running) {
-      await worker.tick();
-      await delay(250);
-    }
-  })();
-  try {
-    process.env.CLAIMS_DRILL_PORT = String(server.address().port);
-    await import('./operations-browser.mjs');
-  } finally {
-    running = false;
-    server.close();
-    server.closeAllConnections();
+await sandbox(
+  async ({ url, root }) => {
+    console.log('Temporary Operations database', new URL(url).pathname.slice(1));
+    const store = createLocalClaims(url);
+    const intake = createReceiptStore(url);
+    const worker = await localRuns(url, root);
+    const server = createApiServer(createPreview(root), intake, store);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    let running = true;
+    const loop = (async () => {
+      while (running) {
+        await worker.tick();
+        await delay(250);
+      }
+    })();
     try {
-      await loop;
+      process.env.CLAIMS_DRILL_PORT = String(server.address().port);
+      await import('./operations-browser.mjs');
     } finally {
-      await Promise.all([worker.close(), store.close(), intake.close()]);
+      running = false;
+      server.close();
+      server.closeAllConnections();
+      try {
+        await loop;
+      } finally {
+        await Promise.all([worker.close(), store.close(), intake.close()]);
+      }
     }
-  }
-});
+  },
+  { port: Number(process.env.CLAIMS_BROWSER_POSTGRES_PORT ?? 54329) },
+);

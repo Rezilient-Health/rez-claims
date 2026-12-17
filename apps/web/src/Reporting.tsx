@@ -150,13 +150,13 @@ export function Reports({ data }: { data: Overview }) {
             <tbody>
               {daily.map((d) => (
                 <tr key={d.day}>
-                  <td>{d.day}</td>
-                  <td>{d.received}</td>
-                  <td>{d.approved}</td>
-                  <td>{d.held}</td>
-                  <td>{d.escalated}</td>
-                  <td>{money(d.paid)}</td>
-                  <td>{money(d.outstanding)}</td>
+                  <td data-field="Received">{d.day}</td>
+                  <td data-field="Count">{d.received}</td>
+                  <td data-field="Approved">{d.approved}</td>
+                  <td data-field="Held">{d.held}</td>
+                  <td data-field="Escalated">{d.escalated}</td>
+                  <td data-field="Net settled">{money(d.paid)}</td>
+                  <td data-field="Outstanding">{money(d.outstanding)}</td>
                 </tr>
               ))}
             </tbody>

@@ -38,6 +38,10 @@ Use explicit item IDs such as `A1.1`; do not confuse phase work packages (`WP A1
 - Apply scoped current Platform standards; source-relative references must be inspected in rez-code before relying on them. Do not copy unrelated Platform infrastructure or stale CLAUDE.md instructions.
 - Verify at the boundary affected: node:test for policy and parsers; isolated PostgreSQL tests for persistence, concurrency and transactions; independent pricing expectations and partner acceptance where required.
 
+## Mobile usability
+
+Design every reviewer and Demo workflow for touch and narrow screens as well as desktop. Keep decisions, amounts, reasons and next actions visible. Check changed screens at 320, 390 and 430 CSS pixels, including nested panels and dialogs. Exercise the primary action and verify readable labels, accessible controls and no sideways scrolling for routine tasks. Preserve access to the full original document in file viewers.
+
 ## Change evidence
 
 Record scope, source sections, contribution mode, security/role impact, relevant checks, remaining risks and follow-up in each work handoff/PR. Never mark a payment or deployment approved based on an agent-authored status entry. Keep secrets, real claims and licensed source data outside Git. Update the README diagram if accepted architecture changes.

@@ -18,6 +18,7 @@ import { Demo } from './Demo.js';
 import { Intake } from './Intake.js';
 import { Icon } from './Icon.js';
 import './style.css';
+import './mobile.css';
 
 const client = new QueryClient();
 

@@ -1,3 +1,5 @@
+import { presentationActions } from './presentation-actions.mjs';
+import { checkPhonePanel, phoneWidths } from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { createPreview } from '@rez-claims/api';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -47,13 +49,17 @@ try {
   });
   const button = (name) => p.getByRole('button', { name, exact: true });
   const tab = (name) =>
-    p
-      .getByRole('navigation', { name: 'Operations' })
-      .getByRole('link', { name, exact: true })
-      .click();
+    p.viewportSize().width <= 740
+      ? p.getByLabel('Operations section').selectOption(name)
+      : p
+          .getByRole('navigation', { name: 'Operations' })
+          .getByRole('link', { name, exact: true })
+          .click();
   const check = async () =>
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p.url());
   await p.goto(root + '/demo');
+  await button('Details for WM-10479').waitFor();
+  await checkPhonePanel(p, p.locator('.demo-list'), 7);
   await button('Details for WM-10479').click();
   await p.getByRole('dialog').locator('.investigation-note').waitFor();
   await p.getByText(/Prepared with Codex CLI/).waitFor();
@@ -75,27 +81,7 @@ try {
   await button('Archive file').waitFor();
   await p.goto(root + '/demo');
   await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
-  for (const action of [
-    'Archive file',
-    'Accept & return 999',
-    'Accept & return 277CA',
-    'Verify member & provider',
-    'Price claim',
-    'Escalate review',
-    'Resolve hold',
-    'Approve claim',
-    'Prepare payment run',
-    'Simulate shortfall',
-    'Replenish account',
-    'Confirm funding',
-    'Approve & reserve funds',
-    'Pay WakeMed via Demo Bank',
-    'Send simulated 835',
-    'Match 999 response',
-    'Simulate bank settlement',
-    'Reconcile payment',
-  ])
-    await button(action).click();
+  for (const action of presentationActions) await button(action).click();
   await p.getByRole('link', { name: 'View payments' }).waitFor();
   assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
   console.log(
@@ -143,7 +129,11 @@ try {
     await stopped.close();
   }
 
-  const queue = await newPage({ viewport: { width: 390, height: 844 } });
+  const queue = await newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
   try {
     const invalid = original[0].claims.find((c) => c.scenario === 'bad-isa');
     await queue.goto(root + '/?search=' + invalid.receipt);
@@ -154,7 +144,8 @@ try {
     assert.equal(await queue.getByLabel('Employer coverage').inputValue(), 'Missing identity');
     assert.equal(await queue.locator('tbody tr').count(), 1);
     assert.ok(await queue.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await queue.locator('tbody tr td a').first().click();
+    await checkPhonePanel(queue, queue.locator('.live-list'), 6);
+    await queue.locator('tbody tr td a').first().tap();
     await queue.getByText(/Simulated employer coverage/).waitFor();
     await queue.locator('summary').filter({ hasText: 'Submissions' }).click();
     await queue.getByLabel('Employer coverage').selectOption('Missing identity');
@@ -263,13 +254,11 @@ try {
     claimId + ',' + duplicate + ',12500',
     crypto.randomUUID() + ',' + duplicate.toUpperCase() + ',12500',
   ].join('\n');
-  await p
-    .getByLabel('Import synthetic settlement CSV')
-    .setInputFiles({
-      name: 'duplicates.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from(statement),
-    });
+  await p.getByLabel('Import synthetic settlement CSV').setInputFiles({
+    name: 'duplicates.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(statement),
+  });
   await p.getByText('Repeated reference', { exact: true }).nth(1).waitFor();
   assert.equal(await button('Record settlement').count(), 0);
   await button('Clear statement').click();
@@ -513,7 +502,7 @@ try {
   assert.equal(await standard.locator('progress').count(), 0);
   await button('Reset examples').click();
   await standard.getByText('Member $960.00', { exact: true }).waitFor();
-  for (const width of [1280, 390]) {
+  for (const width of [1280, ...phoneWidths]) {
     await p.setViewportSize({ width, height: 850 });
     for (const name of [
       'Overview',
@@ -532,9 +521,26 @@ try {
     ]) {
       await tab(name);
       await p.locator('.ops .panel').first().waitFor();
+      if (name === 'Reports')
+        await p
+          .getByText(/Payment events verified/)
+          .first()
+          .waitFor();
+      if (width <= 740) {
+        const picker = p.getByLabel('Operations section');
+        assert.equal(await picker.inputValue(), name);
+        assert.ok(
+          await picker.evaluate(
+            (el) =>
+              el.getBoundingClientRect().height >= 44 &&
+              el.getBoundingClientRect().right <= innerWidth,
+          ),
+        );
+      }
       await check();
     }
   }
+  await p.goto('about:blank');
   assert.deepEqual(errors, []);
   assert.equal(intercepted, 18);
   if (before) assert.deepEqual(await snapshot(), before);

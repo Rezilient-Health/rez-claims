@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Investigation } from './Investigation.js';
 import { Link } from 'react-router-dom';
 import type { Action, Claim, Command, DemoStage } from '@rez-claims/contracts';
@@ -230,6 +231,7 @@ export function ClaimFlow({
     claims.find((row) => row.id === id) ??
     claims.find((row) => row.reason === 'Manual review') ??
     claims[0]!;
+  const [showSteps, toggleSteps] = useState(false);
   const escalatedReceipt = c.status === 'Escalated' && c.stage === 'receipt';
   const [owner, summary, next] = escalatedReceipt
     ? [
@@ -300,7 +302,19 @@ export function ClaimFlow({
       <div className="flow-layout">
         <section className="panel flow-steps">
           <h2>Claim flow</h2>
-          <ol>
+          <button
+            type="button"
+            className="flow-toggle"
+            aria-controls="flow-stages"
+            aria-expanded={showSteps}
+            onClick={() => toggleSteps(!showSteps)}
+          >
+            <span>
+              Claim flow · {index === steps.length ? 'Complete' : index + 1 + ' of ' + steps.length}
+            </span>
+            <span>{showSteps ? 'Hide steps' : 'View steps'}</span>
+          </button>
+          <ol id="flow-stages">
             {steps.map((label, i) => (
               <li
                 key={label}

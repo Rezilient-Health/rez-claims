@@ -56,7 +56,7 @@ export function References({ value, choose }: { value: string; choose: (value: s
     set(raw);
   }
   return (
-    <details className="panel lab">
+    <details className="panel lab rate-comparison">
       <summary>Reference data · {value || 'Built-in fixtures'}</summary>
       <p>
         Preview synthetic fee schedules in cents and dated roster CSVs together. Saving a version
@@ -128,8 +128,8 @@ export function References({ value, choose }: { value: string; choose: (value: s
                 {[...changes, ...keys.filter((k) => before[k] === after[k])].map((k) => (
                   <tr key={k} className={before[k] !== after[k] ? 'different' : ''}>
                     <th>{k}</th>
-                    <td>{before[k] ?? 'Added'}</td>
-                    <td>{after[k] ?? 'Removed'}</td>
+                    <td data-field="Before">{before[k] ?? 'Added'}</td>
+                    <td data-field="Draft">{after[k] ?? 'Removed'}</td>
                   </tr>
                 ))}
               </tbody>

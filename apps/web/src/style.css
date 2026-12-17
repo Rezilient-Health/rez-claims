@@ -508,20 +508,6 @@ h3 {
   th:first-child {
     padding-left: 12px;
   }
-  th:nth-child(2),
-  td:nth-child(2),
-  th:nth-child(3),
-  td:nth-child(3),
-  th:nth-child(4),
-  td:nth-child(4),
-  th:last-child,
-  td:last-child {
-    display: none;
-  }
-  td:nth-child(5),
-  th:nth-child(5) {
-    padding-right: 6px;
-  }
   td {
     font-size: 13px;
   }

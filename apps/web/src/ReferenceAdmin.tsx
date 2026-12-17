@@ -167,19 +167,19 @@ export function ReferenceAdmin({
               <tbody>
                 {rates.map((e) => (
                   <tr key={e.id}>
-                    <td>
+                    <td data-field="Code">
                       {e.codeStart}
                       {e.codeEnd !== e.codeStart ? ' – ' + e.codeEnd : ''}
                       <small>{e.id}</small>
                     </td>
-                    <td>{e.setting}</td>
-                    <td>{e.modifiers.join(', ') || '—'}</td>
-                    <td>
+                    <td data-field="Setting">{e.setting}</td>
+                    <td data-field="Modifier">{e.modifiers.join(', ') || '—'}</td>
+                    <td data-field="Rate">
                       {e.rateCents !== null
                         ? money(e.rateCents) + ' per unit'
                         : (e.percentBps ?? 0) / 100 + '%'}
                     </td>
-                    <td>
+                    <td data-field="Period">
                       {date && draft.effectiveFrom <= date && draft.effectiveThrough >= date
                         ? 'In effect'
                         : 'Outside period'}
@@ -202,17 +202,19 @@ export function ReferenceAdmin({
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i}>
-                    <td>{'member' in r ? r.member : 'provider' in r ? r.provider : r.employer}</td>
-                    <td>
+                    <td data-field="Record">
+                      {'member' in r ? r.member : 'provider' in r ? r.provider : r.employer}
+                    </td>
+                    <td data-field="Details">
                       {'member' in r
                         ? r.employer + ' · Engaged ' + r.engaged + ' · Raleigh ' + r.raleigh
                         : 'provider' in r
                           ? 'NPI ' + r.npi
                           : 'Employer'}
                     </td>
-                    <td>{r.start}</td>
-                    <td>{r.end}</td>
-                    <td>
+                    <td data-field="Start">{r.start}</td>
+                    <td data-field="End">{r.end}</td>
+                    <td data-field="On service date">
                       {!active(r)
                         ? 'Outside period'
                         : 'member' in r &&

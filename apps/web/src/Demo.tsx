@@ -167,7 +167,7 @@ export function Demo() {
               </button>
             ))}
           </div>
-          <section className="panel">
+          <section className="panel claim-list demo-list">
             <div className="tools">
               <h2>
                 {status || 'All claims'} <em>{rows.length}</em>
@@ -248,16 +248,13 @@ export function Demo() {
                           {c.id}
                         </NavLink>
                         <small>{c.member}</small>
-                        {c.status === 'Escalated' && (
-                          <small className="demo-mobile-reason">Escalated · {c.reason}</small>
-                        )}
                       </td>
-                      <td>{date(c.received)}</td>
-                      <td>
+                      <td data-field="Received">{date(c.received)}</td>
+                      <td data-field="Facility">
                         {c.facility}
                         <small>{c.type}</small>
                       </td>
-                      <td>
+                      <td data-field="Review reason">
                         {c.stage === 'quarantine'
                           ? 'Interchange rejected'
                           : c.stage === 'rejected'
@@ -273,7 +270,7 @@ export function Demo() {
                           </small>
                         )}
                       </td>
-                      <td>{total(c)}</td>
+                      <td data-field="Billed">{total(c)}</td>
                       <td>
                         <Badge claim={c} />
                         {c.stage !== 'receipt' && <small>{stageLabel(c.stage)}</small>}

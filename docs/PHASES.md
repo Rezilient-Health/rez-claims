@@ -1,6 +1,6 @@
 # Phase plan
 
-**G3.11 verify employer report exceptions and recovery across historical plan changes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.12 make employer reports and payment review usable on narrow phones · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **G3.12** — Make employer reports and payment review usable on narrow phones.
+- [ ] **G3.13** — Prevent stale CSV downloads when payment or enrollment totals change.
+- [x] **G3.12** — Make employer reports and payment review usable on narrow phones.
 - [x] **G3.11** — Verify employer report exceptions and recovery across historical plan changes.
 - [x] **G3.10** — Reconcile scoped funding reports and bank evidence for employer groups.
 - [x] **G3.9** — Surface bank history conflicts in alerts and the reviewer worklist.

@@ -1,0 +1,253 @@
+.registered-payments .report-help {
+  margin: 0 20px 16px;
+  color: #52677a;
+  line-height: 1.5;
+}
+.registered-payments .report-help summary {
+  cursor: pointer;
+  color: var(--rez-action-blue);
+}
+.claim-list > small {
+  display: block;
+  padding: 0 14px 14px;
+  line-height: 1.45;
+}
+
+.operation-picker {
+  display: none;
+}
+@media (max-width: 740px) {
+  .ops .demo-tabs {
+    display: block;
+    height: auto;
+    margin: 0 0 12px;
+    border: 0;
+  }
+  .ops .demo-tabs a {
+    display: none;
+  }
+  .ops .operation-picker {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: 46px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--rez-action-blue);
+    padding-inline: 12px;
+  }
+  .claim-list .tools button,
+  .ops > .op-line button,
+  .runs .run-heading button {
+    min-height: 44px;
+  }
+  .bar .employee-trigger,
+  .demo-tabs a,
+  footer button,
+  .ops .review-badge,
+  .runs .run-button,
+  .ops .run-button {
+    min-height: 44px;
+  }
+  footer button {
+    min-width: 44px;
+  }
+  .ops .tools select,
+  .claim-list .tools select,
+  .runs .run-controls select,
+  .claim-list .tools label,
+  .claim-list .tools input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .claim-list .tools label input {
+    min-height: 38px;
+  }
+  .ops .registered-payments .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 8px;
+  }
+  .registered-payments .tools :is(a, button),
+  .payment-register .run-controls a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--rez-light-blue);
+    border-radius: 8px;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .registered-payments .report-help {
+    margin: 0 14px 8px;
+  }
+  .registered-payments .report-help summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  .ops .registered-payments .op-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    font-variant-numeric: tabular-nums;
+    gap: 6px;
+    line-height: 1.45;
+  }
+  .registered-payments .op-line > strong:first-child {
+    font-size: 16px;
+  }
+  .ops .registered-payments .op-line span {
+    color: #405a73;
+  }
+  .payment-register.lab {
+    padding: 14px;
+  }
+  .payment-register .run-states,
+  .runs .run-bank {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
+    gap: 14px 10px;
+  }
+  .payment-register .run-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .payment-register .run-controls label {
+    height: auto;
+    border: 0;
+    padding: 0;
+  }
+  .rate-comparison .table-window,
+  .payment-register .table-window,
+  .claim-list .scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) :is(table, tbody) {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    border-top: 1px solid #d6e1ed;
+    padding: 14px;
+    align-items: start;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) tbody tr td {
+    display: block;
+    min-width: 0;
+    border: 0;
+    text-align: left;
+    padding: 0;
+    color: var(--rez-primary);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  td[data-field]::before {
+    content: attr(data-field);
+    display: block;
+    color: #52677a;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) td :is(.link, button, a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .claim-list tbody tr td:last-child {
+    grid-column: 1/-1;
+  }
+  .demo-list td:nth-child(6) {
+    grid-area: 1 / 2;
+  }
+  .demo-list td:nth-child(4) {
+    grid-column: 1/-1;
+  }
+  .demo-list tbody tr td:last-child {
+    grid-area: 4 / 2;
+    justify-self: end;
+  }
+  .payment-register tbody tr {
+    padding: 12px;
+    border: 1px solid #d6e1ed;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .payment-register td:is(:first-child, :nth-child(5), :nth-child(6), :last-child) {
+    grid-column: 1/-1;
+  }
+  .payment-register td:nth-child(5) {
+    grid-row: 2;
+    background: var(--rez-blue3);
+    padding: 10px;
+    border-radius: 8px;
+  }
+  .payment-register td:first-child .link {
+    font-size: 16px;
+    text-transform: capitalize;
+  }
+
+  .rate-comparison tbody tr th {
+    grid-column: 1/-1;
+    padding: 6px;
+    min-width: 0;
+  }
+  .lab label {
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+  .lab .run-controls :is(button, a),
+  .ops tbody :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ops tbody tr td {
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--rez-primary);
+  }
+  .ops tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops table,
+  .ops tbody {
+    display: block;
+  }
+  .ops .tools input:not([type='checkbox']),
+  .ops .tools label {
+    min-height: 44px;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .ops .tools label {
+    height: auto;
+  }
+  .ops .tools input:not([type='checkbox']) {
+    width: 100%;
+  }
+}

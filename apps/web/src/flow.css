@@ -162,13 +162,59 @@
   font-size: 19px;
   margin-top: 5px;
 }
+.flow-toggle {
+  display: none;
+}
 @media (max-width: 760px) {
   .flow-layout {
     display: block;
   }
   .flow-steps {
+    margin-bottom: 12px;
+  }
+  .flow-steps h2,
+  .flow-toggle[aria-expanded='false'] + ol {
     display: none;
   }
+  .flow-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .flow-toggle span:last-child {
+    color: var(--rez-action-blue);
+  }
+  .flow-picker :is(a, button, select),
+  .flow-detail :is(button, a) {
+    min-height: 44px;
+  }
+  .flow-picker select {
+    font-size: 16px;
+  }
+  .flow-detail :is(.link, .actions button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flow-detail .actions > * {
+    width: 100%;
+  }
+  .flow-detail {
+    overflow-wrap: anywhere;
+  }
+  .flow-detail .bank-balances {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .flow-detail .bank-balances > :last-child {
+    grid-column: 1/-1;
+  }
+
   .flow-picker select {
     max-width: 100%;
     width: 100%;

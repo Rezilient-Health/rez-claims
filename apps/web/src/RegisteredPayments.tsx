@@ -38,7 +38,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
   const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
   const matched = report?.groups.filter((r) => !group || r.group === group);
   return (
-    <section className="panel" aria-label="Registered group payments">
+    <section className="panel registered-payments" aria-label="Registered group payments">
       <div className="tools">
         <h2>Registered group payments</h2>
         {batch && (
@@ -62,7 +62,8 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           >
             {available.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.id.slice(0, 8)} · {new Date(r.at).toLocaleString()}
+                {r.id.slice(0, 8)} ·{' '}
+                {new Date(r.at).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}
               </option>
             ))}
           </select>
@@ -95,13 +96,16 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           </a>
         )}
       </div>
-      <p>
-        One local run · Approved claims only. Uses current{' '}
-        <Link to="/operations?tab=Employers">enrollment history</Link> on service dates. Claims
-        without a unique group and plan remain in the run total and are excluded from the CSV.
-        Selecting an employer limits the summary, comparison and CSV to its matched claims. People
-        are counted once per employer across plans. CSV amounts are cents.
-      </p>
+      <details className="report-help">
+        <summary>How these totals are calculated</summary>
+        <p>
+          One local run · Approved claims only. Uses current{' '}
+          <Link to="/operations?tab=Employers">enrollment history</Link> on service dates. Claims
+          without a unique group and plan remain in the run total and are excluded from the CSV.
+          Selecting an employer limits the summary, comparison and CSV to its matched claims. People
+          are counted once per employer across plans. CSV amounts are cents.
+        </p>
+      </details>
       {!batch ? (
         <p>Complete a local run first.</p>
       ) : result.isError ? (
@@ -152,7 +156,11 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
                 .filter((r) => r.id !== batch)
                 .map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id.slice(0, 8)} · {new Date(r.at).toLocaleString()}
+                    {r.id.slice(0, 8)} ·{' '}
+                    {new Date(r.at).toLocaleString('en-US', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
                   </option>
                 ))}
             </select>

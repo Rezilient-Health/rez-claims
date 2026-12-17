@@ -166,18 +166,6 @@
 }
 
 @media (max-width: 740px) {
-  .ops .demo-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    height: auto;
-    gap: 0;
-    overflow: visible;
-  }
-  .ops .demo-tabs a {
-    font-size: 12px;
-    height: 38px;
-    justify-content: center;
-  }
   .ops table {
     white-space: normal;
   }

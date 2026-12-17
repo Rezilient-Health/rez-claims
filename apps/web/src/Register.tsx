@@ -22,7 +22,7 @@ export function Register({
       (view === 'Exceptions' && r.issues),
   );
   return (
-    <details className="panel lab">
+    <details className="panel lab payment-register">
       <summary>
         Payment register · {report.rows.length} approved · {money(report.outstanding)} outstanding
       </summary>
@@ -95,19 +95,19 @@ export function Register({
                     </button>
                     <small>{r.trace}</small>
                   </td>
-                  <td>{money(r.approvedCents)}</td>
-                  <td>{money(r.outstandingCents)}</td>
-                  <td>{money(r.paidCents)}</td>
+                  <td data-field="Approved">{money(r.approvedCents)}</td>
+                  <td data-field="Outstanding">{money(r.outstandingCents)}</td>
+                  <td data-field="Paid">{money(r.paidCents)}</td>
                   <td>
                     <strong>{r.verification}</strong>
                     <small>Ledger · {label(r.payment)}</small>
                     <small>835 · {label(r.remittance)}</small>
                   </td>
-                  <td>
+                  <td data-field="Bank reference">
                     {r.reference || '—'}
                     <small>{r.settledAt && new Date(r.settledAt).toLocaleString()}</small>
                   </td>
-                  <td>{r.issues || '—'}</td>
+                  <td data-field="Exceptions">{r.issues || '—'}</td>
                 </tr>
               ))}
             </tbody>

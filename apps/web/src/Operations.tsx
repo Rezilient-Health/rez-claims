@@ -220,7 +220,14 @@ export function Operations() {
     >
       {runs.map((r) => (
         <option key={r.id} value={r.id}>
-          {short(r.id)} · {stamp(r.at)} · {r.s3 ? 'S3' : 'Local'}
+          {r.s3 ? 'S3' : 'Local'} · {short(r.id)} ·{' '}
+          {new Date(r.at).toLocaleString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })}
         </option>
       ))}
     </select>
@@ -252,6 +259,16 @@ export function Operations() {
     ['Exceptions', String(issues.length), 'Exceptions'],
     ['Net settled', sum(rows.filter(paid)), 'Payments'],
   ] as const;
+  const visibleTabs = tabs.filter(
+    (t) => (t !== 'Audit' || mayAudit) && (t !== 'Employers' || allowed(role, 'register_employer')),
+  );
+  function resetTab() {
+    turn(0);
+    filter('');
+    setQuery('');
+    change('');
+    mutation.reset();
+  }
   return (
     <main className="ops">
       <div className="eyebrow">WakeMed / Synthetic operations</div>
@@ -262,28 +279,31 @@ export function Operations() {
         </Link>
       </div>
       <nav className="demo-tabs" aria-label="Operations">
-        {tabs
-          .filter(
-            (t) =>
-              (t !== 'Audit' || mayAudit) &&
-              (t !== 'Employers' || allowed(role, 'register_employer')),
-          )
-          .map((t) => (
-            <Link
-              key={t}
-              to={path(t)}
-              className={t === tab ? 'active' : ''}
-              onClick={() => {
-                turn(0);
-                filter('');
-                setQuery('');
-                change('');
-                mutation.reset();
-              }}
-            >
+        <select
+          className="operation-picker"
+          aria-label="Operations section"
+          value={visibleTabs.includes(tab) ? tab : ''}
+          onChange={(e) => {
+            resetTab();
+            navigate({ tab: e.target.value });
+          }}
+        >
+          {!visibleTabs.includes(tab) && (
+            <option value="" disabled>
+              Choose section
+            </option>
+          )}
+          {visibleTabs.map((t) => (
+            <option key={t} value={t}>
               {t}
-            </Link>
+            </option>
           ))}
+        </select>
+        {visibleTabs.map((t) => (
+          <Link key={t} to={path(t)} className={t === tab ? 'active' : ''} onClick={resetTab}>
+            {t}
+          </Link>
+        ))}
       </nav>
       <div className="op-line">
         <span>
@@ -698,7 +718,7 @@ export function Operations() {
                 <tbody>
                   {list.slice(page * 12, page * 12 + 12).map((r) => (
                     <tr key={r.id}>
-                      <td>
+                      <td data-field="Claim / Run">
                         {tab === 'Claims' ? (
                           <Link className="link" to={review(r)}>
                             {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
@@ -718,9 +738,11 @@ export function Operations() {
                           {short(r.batch)} · {r.member}
                         </small>
                       </td>
-                      <td>{stamp(r.at)}</td>
-                      <td>{tab === 'Files' ? preview(r) : human(r.claim)}</td>
-                      <td>
+                      <td data-field="Received">{stamp(r.at)}</td>
+                      <td data-field={tab === 'Files' ? 'Inbound / archive' : 'Claim'}>
+                        {tab === 'Files' ? preview(r) : human(r.claim)}
+                      </td>
+                      <td data-field={tab === 'Files' ? 'Outbound' : 'Payment'}>
                         {tab === 'Files' ? (
                           <button className="link" onClick={() => navigate({ tab, claim: r.id })}>
                             {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
@@ -731,7 +753,7 @@ export function Operations() {
                           human(r.payment)
                         )}
                       </td>
-                      <td>
+                      <td data-field="Review">
                         <ReviewBadge row={r} open={() => showNote(r)} />
                       </td>
                     </tr>
