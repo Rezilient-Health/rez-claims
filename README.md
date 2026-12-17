@@ -1,6 +1,6 @@
 # rez-claims
 
-**Demo claim flow · awaiting review** · [Intake](http://127.0.0.1:4311/) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**DEMO-02 · navigation awaiting review** · [Review queue](http://127.0.0.1:4311/) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -8,7 +8,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| A2.1 receipt slice and B3 local archive | DEMO-01 · awaiting_review | Walk through receipt, escalation, Demo Bank payout and 835 acknowledgment | A2.1 remaining schema, then A2.2 |
+| DEMO-01 walkthrough | DEMO-02 navigation · awaiting_review | Walk through receipt, escalation, Demo Bank payout and 835 acknowledgment | A2.1 remaining schema, then A2.2 |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -110,7 +110,7 @@ scripts/              Future loaders and test-835 tooling
 docs/                 Specification, phases, handoff, decisions and sources
 ```
 
-File intake shows verified local deliveries and duplicate links from PostgreSQL. Demo uses separate synthetic storage. Its Pipeline follows a claim from 837 receipt through exception resolution, Demo Bank payout, 835 acknowledgment and reconciliation. Production parsing, pricing and payments remain planned.
+File intake shows verified local deliveries and duplicate links from PostgreSQL. The review queue and Pipeline share separate synthetic storage. Pipeline follows a claim from 837 receipt through exception resolution, Demo Bank payout, 835 acknowledgment and reconciliation. Production parsing, pricing and payments remain planned.
 
 ### Open the local preview
 
@@ -120,7 +120,7 @@ With Docker Desktop running, run this command from the repository root and open 
 docker compose --profile app up -d --build --wait
 ```
 
-The home page opens File intake. Select **Demo → Pipeline → Received claims** and choose **Process claim**. [Follow the walkthrough](docs/REVIEW_PREVIEW.md) or open [Payments](http://127.0.0.1:4311/demo?view=payments) and [Outbound](http://127.0.0.1:4311/demo?view=outbound). The local worker uses synthetic files only. For live editing, stop the preview with `docker compose --profile app stop web api worker` before starting the development servers.
+The home page opens **Review queue**. Find local receipts under **Demo → File intake**. Select **Demo → Pipeline → Received claims** and choose **Process claim**. [Follow the walkthrough](docs/REVIEW_PREVIEW.md) or open [Payments](http://127.0.0.1:4311/demo?view=payments) and [Outbound](http://127.0.0.1:4311/demo?view=outbound). The local worker uses synthetic files only. For live editing, stop the preview with `docker compose --profile app stop web api worker` before starting the development servers.
 
 ### Develop locally
 
