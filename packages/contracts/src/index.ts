@@ -11,3 +11,4 @@ export * from './localRun.js';
 
 export { exchangeReport } from './exchangeReport.js';
 export * from './reference.js';
+export * from './register.js';

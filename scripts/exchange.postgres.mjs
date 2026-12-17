@@ -6,7 +6,7 @@ import { Client } from 'pg';
 import { createLocalClaims } from '@rez-claims/db';
 
 import { exchangeWorker } from './exchange-worker.mjs';
-import { exchangeReport } from '@rez-claims/contracts';
+import { paymentRegister, registerCSV, exchangeReport } from '@rez-claims/contracts';
 import { fake } from './fake-s3.mjs';
 for (const extended of [false, true])
   test(
@@ -229,6 +229,11 @@ for (const extended of [false, true])
       const report = exchangeReport(clean);
       assert.deepEqual(report.issues, []);
       assert.equal(report.reconciledCents, 12500);
+      const register = paymentRegister(clean);
+      assert.equal(register.paid, 12500);
+      assert.equal(register.unmatched, 0);
+      assert.equal(register.exceptions, 0);
+      assert.ok(!registerCSV(register).includes('member'));
       assert.equal(report.availableCents, 487500);
       assert.ok(!JSON.stringify(report).includes('receipt'));
       clean.objects[0].verified = false;
@@ -261,6 +266,9 @@ for (const extended of [false, true])
         await worker.tick();
         const after = (await current()).claims.find((c) => c.scenario === scenario);
         assert.equal(after.remit, 'REJECTED');
+        const exceptions = paymentRegister(await current());
+        assert.ok(exceptions.unmatched >= 40000);
+        assert.ok(exceptions.exceptions > 0);
         assert.ok(exchangeReport(await current()).issues.includes('NEGATIVE_RESPONSE'));
         await assert.rejects(act('reconcile'));
       }

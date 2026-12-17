@@ -1,0 +1,80 @@
+import type { LocalRuns } from './localRun.js';
+export function paymentRegister(batch: LocalRuns[number]) {
+  const rows = batch.claims
+    .filter((c) => c.claim === 'APPROVED')
+    .map((c) => {
+      const event = (name: string) => c.events.find((e) => e.action === name);
+      const amt = event('APPROVE')?.amount ?? c.review?.total ?? 0;
+      const settlement = event('SETTLE');
+      const reserve = event('RESERVE');
+      const initiated = event('INITIATE');
+      const doc = c.documents.find((d) => d.kind === '835');
+      const issues: string[] = [];
+      if (!amt || !event('APPROVE') || amt !== c.review?.total) issues.push('Approval');
+      if (
+        [reserve, initiated, settlement].some((e) => e && e.amount !== amt) ||
+        !!reserve !== ['RESERVED', 'INITIATED', 'SETTLED', 'RECONCILED'].includes(c.payment) ||
+        !!initiated !== ['INITIATED', 'SETTLED', 'RECONCILED'].includes(c.payment) ||
+        !!settlement !== ['SETTLED', 'RECONCILED'].includes(c.payment)
+      )
+        issues.push('Event mismatch');
+      if (c.payment === 'AWAITING_FUNDS') issues.push('Funding wait');
+      if (!settlement && event('BANK_MISMATCH')) issues.push('Bank discrepancy');
+      if (settlement && !settlement.bank_reference) issues.push('Missing reference');
+      if (c.remit === 'REJECTED' || doc?.failed || doc?.responseFailed)
+        issues.push('Gateway exception');
+      if (
+        !!doc !== !!(batch.trigger === 'INITIATION' ? initiated : settlement) ||
+        (doc &&
+          (doc.summary?.amount !== amt ||
+            doc.summary.trace !== c.id ||
+            doc.summary.claim !== c.submission?.claimReference))
+      )
+        issues.push('Remittance mismatch');
+      const matched =
+        !!event('RECONCILE') &&
+        !!settlement &&
+        doc?.response === '999_ACCEPTED' &&
+        c.remit === 'ACKNOWLEDGED';
+      if (matched !== (c.payment === 'RECONCILED')) issues.push('Reconciliation evidence');
+      return {
+        scenario: c.scenario,
+        trace: c.id,
+        approvedCents: amt,
+        outstandingCents: settlement ? 0 : amt,
+        reservedCents: settlement ? 0 : (reserve?.amount ?? 0),
+        paidCents: settlement?.amount ?? 0,
+        unmatchedCents: matched ? 0 : (settlement?.amount ?? 0),
+        payment: c.payment,
+        remittance: c.remit,
+        reference: settlement?.bank_reference ?? '',
+        settledAt: settlement?.at ?? '',
+        issues: issues.join(', '),
+      };
+    });
+  const sum = (
+    field: 'approvedCents' | 'outstandingCents' | 'reservedCents' | 'paidCents' | 'unmatchedCents',
+  ) => rows.reduce((n, r) => n + r[field], 0);
+  return {
+    rows,
+    approved: sum('approvedCents'),
+    outstanding: sum('outstandingCents'),
+    reserved: sum('reservedCents'),
+    paid: sum('paidCents'),
+    unmatched: sum('unmatchedCents'),
+    exceptions: rows.filter((r) => r.issues).length,
+  };
+}
+export function registerCSV(report: ReturnType<typeof paymentRegister>) {
+  const cell = (v: unknown) => {
+    const s = String(v);
+    return '"' + (/^[=+@\-\s]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"';
+  };
+  const [first] = report.rows;
+  if (!first) return '';
+  return (
+    [Object.keys(first), ...report.rows.map((r) => Object.values(r))]
+      .map((line) => line.map(cell).join(','))
+      .join('\r\n') + '\r\n'
+  );
+}

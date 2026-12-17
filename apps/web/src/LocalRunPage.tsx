@@ -1,3 +1,4 @@
+import { Register } from './Register.js';
 import { References } from './References.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -446,6 +447,16 @@ export function LocalRunPage() {
       )}
       {batch && batch.ready && (
         <>
+          <Register
+            key={batch.id}
+            batch={batch}
+            open={(id) => {
+              filter(defaults);
+              select(id);
+              mutation.reset();
+              requestAnimationFrame(() => document.querySelector('.run-layout')?.scrollIntoView());
+            }}
+          />
           <div className="run-bank">
             <div>
               Local bank<b>Simulated</b>

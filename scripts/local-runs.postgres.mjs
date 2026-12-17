@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 
@@ -263,6 +264,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await move('reserve');
       const waiting = await getCase('professional');
       assert.ok(await flagged('AWAITING_FUNDS', waiting.id));
+      assert.equal(paymentRegister(await get()).outstanding, 12500);
       assert.equal(waiting.payment, 'AWAITING_FUNDS');
       assert.equal(waiting.remit, 'NONE');
       await assert.rejects(move('initiate'));
@@ -287,6 +289,8 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await store.command(mismatch);
     const pending = await getCase('professional');
     assert.ok(await flagged('BANK_MISMATCH', pending.id));
+    assert.equal(paymentRegister(await get()).reserved, 12500);
+    assert.equal(paymentRegister(await get()).exceptions, 1);
     assert.equal(pending.payment, 'INITIATED');
     assert.equal(pending.events.at(-1).action, 'BANK_MISMATCH');
     await assert.rejects(move('reconcile'));
