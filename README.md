@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.8 synthetic group onboarding and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.10 compare registered group routes against selected synthetic claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.7 review routing evidence and roster requirements before intake integration | C2.8 synthetic group onboarding and enrollment history · awaiting_review | Add a read-only route check against the selected employer history and actual synthetic claim dates | C2.10 compare registered group routes against selected synthetic claims |
+| C2.8 synthetic group onboarding and enrollment history | C2.10 compare registered group routes against selected synthetic claims · awaiting_review | Extend private workbook review with a test-only schedule matcher and evidence for unsupported rates | C1.6 private proposed schedule simulation and exceptions |
 
 [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

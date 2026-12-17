@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.8 synthetic group onboarding and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.10 compare registered group routes against selected synthetic claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.7 review routing evidence and roster requirements before intake integration |
-| Current item | C2.8 synthetic group onboarding and enrollment history |
+| Previous item | C2.8 synthetic group onboarding and enrollment history |
+| Current item | C2.10 compare registered group routes against selected synthetic claims |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/synthetic-employers / cc25ab0 |
-| Scope / paths | Contracts, PostgreSQL, Operations, tests and docs. Administrative synthetic coverage only. No ownership or MPI assignments. |
-| Next concrete step | Add a read-only route check against the selected employer history and actual synthetic claim dates |
-| Next item in phase | C2.10 compare registered group routes against selected synthetic claims |
-| Next queued package | C2.10 compare registered group routes against selected synthetic claims |
+| Branch / base | feat/registered-route-check / efac1f8 |
+| Scope / paths | Synthetic domain, Operations employer comparison, tests and documentation. No changes to claims. |
+| Next concrete step | Extend private workbook review with a test-only schedule matcher and evidence for unsupported rates |
+| Next item in phase | C1.6 private proposed schedule simulation and exceptions |
+| Next queued package | C1.6 private proposed schedule simulation and exceptions |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.8 evidence below. |
+| Verification | See dated C2.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -403,3 +403,7 @@ Codex added a read-only Operations comparison for the selected synthetic baselin
 ### December 17, 2026 — C2.8 synthetic group onboarding and enrollment history — awaiting_review
 
 Codex added synthetic employer setup and dated coverage in Operations, contracts, API and PostgreSQL. Admin and sandbox only. Append-only history with transactional audit and unique revisions. npm run check (71), disposable operations-drill.mjs, operations-browser.mjs and employee-browser.mjs passed. Verified overlapping and concurrent edits, permissions, renewals and baseline isolation. The local preview uses /private/tmp/rez-employers-preview.yaml to mount matching builds. No MPI, ownership decision, active pricing or bank assignment. Synthetic reference codes and role-level simulated audit only.
+
+### December 17, 2026 — C2.10 compare registered group routes against selected synthetic claims — awaiting_review
+
+Codex linked dated synthetic enrollment history to a read-only comparison in Operations → Employers. Verified plan changes across service dates, funding conflicts, rejected claims and group isolation. npm run check passed 72 tests. operations-browser.mjs confirmed matched and missing coverage, unchanged run and full Demo. No changes to permissions, payment, pricing, identity or escalation state. System and location remain explicit simulated inputs.

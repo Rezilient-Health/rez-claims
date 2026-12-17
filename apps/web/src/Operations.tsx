@@ -74,7 +74,7 @@ export function Operations() {
   const info = data?.runs.find((r) => r.id === run);
   const detail = useQuery({
     queryKey: ['operations', run],
-    enabled: !!run && (['Payments', 'Tests'].includes(tab) || !!focus),
+    enabled: !!run && (['Payments', 'Tests', 'Employers'].includes(tab) || !!focus),
     queryFn: async () => LocalRuns.parse(await read('local-runs?batch=' + run))[0] ?? null,
     refetchInterval: 5000,
   });
@@ -853,7 +853,7 @@ export function Operations() {
         ))}
       {tab === 'Employers' &&
         (allowed(role, 'register_employer') ? (
-          <Employers />
+          <Employers batch={batch} selection={selection} />
         ) : (
           <p role="alert">Employer setup requires administrator access.</p>
         ))}

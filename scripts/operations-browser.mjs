@@ -183,6 +183,9 @@ try {
   await p.getByRole('heading', { name: 'Group history · ' + groupCode }).waitFor();
   await button('Add route').click();
   await button('Add coverage').waitFor();
+  await p
+    .getByLabel('Claims person')
+    .selectOption(original[0].claims.find((c) => c.id === claimId).personId);
   await button('Add coverage').click();
   await p.getByText('Coverage added', { exact: true }).waitFor();
   await button('Add coverage').click();
@@ -191,6 +194,17 @@ try {
   await p.getByLabel('Selected employer').selectOption(groupCode);
   await p.getByText('Coverage added', { exact: true }).waitFor();
   assert.equal(await p.getByText('Coverage added', { exact: true }).count(), 1);
+  const beforeRoute = await snapshotRun();
+  await p.getByLabel('Select run', { exact: true }).selectOption(run);
+  await p.getByLabel('Recorded submission').selectOption(claimId);
+  await p.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
+  await p.getByText('Proposed schedule SYN-V1 · Funding SYN-FA').waitFor();
+  await p
+    .getByLabel('Recorded submission')
+    .selectOption(original[0].claims.find((c) => c.scenario === 'facility').id);
+  await p.getByText('Benefits review · No active enrollment').waitFor();
+  assert.equal(await p.getByText('Proposed schedule SYN-V1 · Funding SYN-FA').count(), 0);
+  assert.deepEqual(await snapshotRun(), beforeRoute);
   await p.setViewportSize({ width: 390, height: 844 });
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });

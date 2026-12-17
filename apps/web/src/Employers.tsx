@@ -1,3 +1,4 @@
+import { RegisteredRoute } from './RegisteredRoute.js';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EmployerChange, EmployerDirectory } from '@rez-claims/contracts';
@@ -30,7 +31,10 @@ function dates() {
     </>
   );
 }
-export function Employers() {
+export function Employers({
+  batch,
+  selection,
+}: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'>) {
   const client = useQueryClient();
   const [selected, select] = useState('');
   const [error, setError] = useState('');
@@ -190,6 +194,15 @@ export function Employers() {
             )}
           </section>
         </div>
+      )}
+      {plans.length > 0 && (
+        <RegisteredRoute
+          key={'comparison-' + group}
+          events={events}
+          group={group}
+          batch={batch}
+          selection={selection}
+        />
       )}
       {error && <p role="alert">{error}</p>}
       {save.isSuccess && !error && <p role="status">Saved to {save.variables.group} history</p>}

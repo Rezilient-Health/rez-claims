@@ -77,3 +77,9 @@ Open [Operations → Employers](http://127.0.0.1:4311/operations?tab=Employers) 
 4. Add a subsequent period to record renewal. Group history retains each entry. Search Operations → Audit using the history entry UUID to verify the corresponding action.
 
 The history and audit entry commit together. Stale revisions, invalid dates and unknown person IDs cannot add records. The simulated actor is role-level. No entry assigns identity ownership, links an MPI record, modifies the original claim, or updates the baseline routing comparison.
+
+### Check a saved route
+
+In Employers, after adding a route and enrollment, choose the group and use **Check a recorded claim**. Select a local run, a submission and a system/location pair. The location is a test input because the synthetic 837 does not establish it. The comparison uses the existing person UUID, each line's service date and the selected group's history. It shows the recorded schedule alongside proposed plan, contract, schedule and funding references.
+
+A service date outside coverage goes to Benefits review in the comparison. Missing routes go to Pricing. Changes of funding account within one claim go to Finance. The whole proposal is withheld on any conflict. Rejected, unlinked or queued claims are skipped. This does not prove member matching accuracy or activate any financial or review action.
