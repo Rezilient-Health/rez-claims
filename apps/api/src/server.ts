@@ -28,7 +28,7 @@ try {
     intake,
     local,
     Operator.parse(process.env.CLAIMS_LOCAL_ROLE ?? 'sandbox'),
-    paymentRehearsal(provider),
+    paymentRehearsal(provider, Date.now, '.local/review/stripe-attempts'),
   );
   server.once('close', () => {
     void local?.close().catch(() => {

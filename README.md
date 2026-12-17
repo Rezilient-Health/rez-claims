@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.18 verify restoration of pending and rejected remittance evidence under both timing settings · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.19 protect uncertain sandbox transfer attempts across API restarts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.17 verify pilot evidence after restoration of a reconciled or returned payment | H2.18 verify restoration of pending and rejected remittance evidence under both timing settings · awaiting_review | Persist a sandbox transfer attempt before provider submission | H2.19 protect uncertain sandbox transfer attempts across API restarts |
+| H2.18 verify restoration of pending and rejected remittance evidence under both timing settings | H2.19 protect uncertain sandbox transfer attempts across API restarts · awaiting_review | Verify mobile transfer status and delayed receipt recovery after an interrupted confirmation | H2.20 verify payment authorization recovery on mobile after a lost response |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

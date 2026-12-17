@@ -1,9 +1,24 @@
+import { mkdirSync, lstatSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { TestPayment, Operator } from '@rez-claims/contracts';
 import { mockBank, type stripeSandbox } from '@rez-claims/integrations';
 import { submitReserved } from '@rez-claims/domain';
 
-export function paymentRehearsal(provider?: ReturnType<typeof stripeSandbox>, now = Date.now) {
+export function paymentRehearsal(
+  provider?: ReturnType<typeof stripeSandbox>,
+  now = Date.now,
+  attemptDirectory?: string,
+) {
+  // Production wiring for the optional test adapter shares the preview volume.
+  // Exclusive creation also protects concurrent API instances using this volume.
+  const marker =
+    provider && attemptDirectory
+      ? join(attemptDirectory, provider.reference + '.attempt')
+      : undefined;
+  if (marker && attemptDirectory) mkdirSync(attemptDirectory, { recursive: true, mode: 0o700 });
+  const attempted = () => Boolean(marker && lstatSync(marker, { throwIfNoEntry: false }));
+
   let mock: Awaited<ReturnType<typeof mockBank>> | undefined;
   let busy = false,
     expires = 0;
@@ -11,7 +26,7 @@ export function paymentRehearsal(provider?: ReturnType<typeof stripeSandbox>, no
     mode: provider ? 'stripe' : 'local',
     recipient: provider?.recipient ?? 'Rezilient · demo account',
     amount: 100,
-    state: 'idle',
+    state: attempted() ? 'unknown' : 'idle',
     reference: provider?.reference ?? null,
     confirmation: null,
     receipt: null,
@@ -53,7 +68,7 @@ export function paymentRehearsal(provider?: ReturnType<typeof stripeSandbox>, no
         if (action === 'check') {
           const existing = await bank.lookup(payment);
           if (existing?.state === 'ACCEPTED') return update('accepted', existing.bankReference);
-          if (existing || state.state === 'unknown' || state.state === 'accepted')
+          if (existing || attempted() || state.state === 'unknown' || state.state === 'accepted')
             return update('unknown');
           if ((await bank.availableCents()) < 100) return update('shortfall');
           expires = now() + 120000;
@@ -61,7 +76,19 @@ export function paymentRehearsal(provider?: ReturnType<typeof stripeSandbox>, no
         }
         if (now() >= expires) return update('expired');
         update('unknown');
-        const result = await submitReserved(bank, payment);
+        const result = await submitReserved(
+          marker
+            ? {
+                lookup: (p) => bank.lookup(p),
+                availableCents: () => bank.availableCents(),
+                submit: async (p) => {
+                  writeFileSync(marker, '', { flag: 'wx', mode: 0o600, flush: true });
+                  return bank.submit(p);
+                },
+              }
+            : bank,
+          payment,
+        );
         const proof = await bank.lookup(payment);
         if (
           result.state !== 'ACCEPTED' ||

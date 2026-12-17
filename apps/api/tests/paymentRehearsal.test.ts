@@ -86,3 +86,65 @@ test('local test API rejects missing confirmation and preserves the receipt acro
   assert.equal((await post('confirm', ready.confirmation)).status, 409);
   assert.deepEqual(await (await post('check')).json(), result);
 });
+
+test('shared sandbox attempt survives restart and prevents concurrent test transfers', async (t) => {
+  const { mkdtempSync, readdirSync, rmSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'payment-restart-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const reference = crypto.randomUUID();
+  let posts = 0,
+    record: BankRecord | null = null;
+  const restart = () =>
+    paymentRehearsal(
+      {
+        reference,
+        recipient: 'Rezilient demo',
+        bank: {
+          async availableCents() {
+            return 100;
+          },
+          async lookup() {
+            return record;
+          },
+          async submit() {
+            posts++;
+            throw Error('interrupted');
+          },
+        },
+      },
+      Date.now,
+      dir,
+    );
+  const a = restart(),
+    b = restart();
+  const confirm = async (lab: typeof a) => {
+    const proof = await lab.run('finance', 'check');
+    assert.equal(proof?.state, 'ready');
+    return () => lab.run('finance', 'confirm', proof!.confirmation!);
+  };
+  const first = await confirm(a),
+    second = await confirm(b);
+  assert.deepEqual(readdirSync(dir), []);
+  const results = await Promise.all([first(), second()]);
+  assert.deepEqual(
+    results.map((r) => r?.state),
+    ['unknown', 'unknown'],
+  );
+  assert.equal(posts, 1);
+  assert.deepEqual(readdirSync(dir), [reference + '.attempt']);
+  assert.equal(statSync(join(dir, reference + '.attempt')).size, 0);
+  const restored = restart();
+  assert.equal((await restored.run('finance', 'status'))?.state, 'unknown');
+  assert.equal((await restored.run('finance', 'check'))?.state, 'unknown');
+  assert.equal(await restored.run('finance', 'confirm', crypto.randomUUID()), null);
+  record = {
+    state: 'ACCEPTED',
+    clientReference: reference,
+    amountCents: 100,
+    bankReference: 'tr_delayed',
+  };
+  assert.equal((await restored.run('finance', 'check'))?.receipt, 'tr_delayed');
+  assert.equal(posts, 1);
+});
