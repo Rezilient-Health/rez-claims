@@ -1,3 +1,4 @@
+import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
 import { checkCommandAccess } from './commandAccess.js';
@@ -983,13 +984,13 @@ export function Operations() {
                   <div className="op-line" key={x.scenario}>
                     <Link to={path('Claims', batch.id, x.c?.id)}>{x.scenario}</Link>
                     <span>
-                      Expected {typeof x.target === 'number' ? money(x.target) : x.target}
+                      Expected {typeof x.target === 'number' ? money(x.target) : label(x.target)}
                     </span>
                     <span>
-                      {x.c?.claim}{' '}
+                      {x.c && human(x.c.claim)}{' '}
                       {x.c?.review?.total != null
                         ? money(x.c.review.total)
-                        : x.c?.reasons.join(', ')}
+                        : x.c?.reasons.map(label).join(', ')}
                     </span>
                     <strong className={'outcome ' + x.status}>{x.status}</strong>
                   </div>
@@ -1004,6 +1005,7 @@ export function Operations() {
       {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && (
         <RoutingPreview key={batch.id} batch={batch} />
       )}
+      {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <BenefitLab />}
       {tab === 'Settings' && (
         <Profile key={data.version} data={data} save={send} disabled={!can('configure')} />

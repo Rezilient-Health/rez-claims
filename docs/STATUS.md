@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.6 enforce bounded synthetic Codex investigation and safe failure logging · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D3.4 cross-check reviewer holds against the documented exception inventory · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.10 verify delivery backlog fairness and retry after repeated failures |
-| Current item | D4.6 enforce bounded synthetic Codex investigation and safe failure logging |
+| Previous item | D4.6 enforce bounded synthetic Codex investigation and safe failure logging |
+| Current item | D3.4 cross-check reviewer holds against the documented exception inventory |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/investigation-guardrails / 3195ede |
-| Scope / paths | Offline Codex guide generation and tests only. No claim prompts, runtime AI or live model calls. |
-| Next concrete step | Review the remaining hold explanations and evidence links against the handoff |
-| Next item in phase | D3.4 cross-check reviewer holds against the documented exception inventory |
-| Next queued package | D3.4 cross-check reviewer holds against the documented exception inventory |
+| Branch / base | feat/hold-inventory / 4f25620 |
+| Scope / paths | Reviewer exception explanations, claim detail, Operations Tests and mobile drill. Preserve manual review and separate Demo. |
+| Next concrete step | Check suggested investigation roles against actual handoffs and specialist returns |
+| Next item in phase | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
+| Next queued package | D3.5 test exception routing suggestions against reviewer roles and escalation ownership |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D4.6 evidence below. |
+| Verification | See dated D3.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -523,3 +523,7 @@ Codex added separate local pages of 100 new documents and eight retries per poll
 ### December 17, 2026 — D4.6 enforce bounded synthetic Codex investigation and safe failure logging — awaiting_review
 
 Codex tightened offline synthetic guide authoring under §10. One attempt, timeout, bounded file acceptance, strict wording and hash-only content metadata. node --test scripts/demo-investigation.test.mjs passed all five tests, including an isolated failing CLI shim and unchanged existing notes. No live model invoked. These controls do not cap provider token billing or enable runtime auto-finalization.
+
+### December 17, 2026 — D3.4 cross-check reviewer holds against the documented exception inventory — awaiting_review
+
+Codex mapped the 13 §8 holds to explanations and actions in Operations → Tests and reviewer detail. The 14-case baseline currently exhibits five documented reasons plus separate local holds. npm run check passed 112 tests. The strict mobile registered-report-browser drill verified observed and absent reasons, zero payment, receipt linkage and unavailable approval on a held claim. operations-browser passed independent Demo and desktop/mobile Operations. No pricing, sign-off, disposition or release rule changed.

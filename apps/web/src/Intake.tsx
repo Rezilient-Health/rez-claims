@@ -1,3 +1,4 @@
+import { label as reasonLabel, human } from './ReviewReason.js';
 import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -256,7 +257,7 @@ export function FileDetail({
         <>
           <p>
             <strong>{file.format === '837' ? 'S3 demo · 837' : 'Local run · JSON with 837'}</strong>{' '}
-            · {file.scenario} · {file.state} {file.reasons.join(', ')}
+            · {file.scenario} · {human(file.state)} {file.reasons.map(reasonLabel).join(', ')}
           </p>
           <div className="file-options">
             {['Parsed claim', 'File text'].map((label, i) => (

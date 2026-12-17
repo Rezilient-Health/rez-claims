@@ -155,3 +155,9 @@ Open an unapproved, priced **Local claims** submission in review. Under the serv
 The proposal is local to synthetic runs. Reviewers need the batch grant. Held, rejected, already escalated and approved claims are excluded. The API checks the revision, rebuilds the pinned price, calculates the preview again and stores the proposal, escalation and audit event together. There is no financial posting or new payment instruction when a proposal is sent.
 
 Run `node scripts/line-proposal-drill.mjs` after a build with local PostgreSQL running. The isolated drill checks competing submissions, stale edits, missing reasons, revoked permissions, wrong roles, the Pricing response and preservation of the original 835 amount.
+
+## Review hold reasons
+
+Open **Operations → Tests → Hold reasons** and choose a run. **In this run** lists documented reasons on claims currently held, with a link to each claim and the role currently assigned. **Not in this run** identifies scenarios still worth exercising. Expand a reason to see what it means, the evidence to check and its internal code. Local cases such as zero payment appear separately when they have no documented reason.
+
+The unmodified 14-case run demonstrates five of the 13 reasons in the handoff. A reason disappearing when a claim is resolved changes the current count. The guide does not activate a policy, price a claim, or establish acceptance. In particular, the advisory check examples remain reference material while runtime AI is off.

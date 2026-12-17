@@ -4,6 +4,56 @@ import { exception, type CaseRow } from '@rez-claims/contracts';
 
 type Note = [label: string, description: string, next: string];
 export const notes: Record<string, Note> = {
+  INPATIENT_METHOD_UNSET: [
+    'Inpatient pricing pending',
+    'The claim requires an inpatient pricing method that has not been confirmed.',
+    'Ask Pricing to verify the inpatient terms. Keep payment on hold until the method is approved.',
+  ],
+  SCHEDULE_NOT_SIGNED: [
+    'Unsigned schedule',
+    'The applicable fee schedule lacks the required sign-off.',
+    'Ask Pricing to verify the signed version and its effective dates before repricing.',
+  ],
+  UNSUPPORTED_BILL_TYPE: [
+    'Bill type needs review',
+    'The facility bill type does not identify a supported pricing setting.',
+    'Compare the bill type with the incoming 837 and confirm the setting with Pricing.',
+  ],
+  AI_DISAGREES: [
+    'Pricing check differs',
+    'The advisory check flagged a difference from the calculated result.',
+    'Compare every flagged line with the rate and adjustment evidence. A reviewer must decide.',
+  ],
+  AI_LOW_CONFIDENCE: [
+    'Manual verification needed',
+    'The advisory check could not provide a reliable result.',
+    'Use the original submission and pricing evidence to complete an independent review.',
+  ],
+  SCHEDULE_NOT_EFFECTIVE: [
+    'Rate dates differ',
+    'The schedule does not cover the service date.',
+    'Check the date on the service line and locate the applicable schedule with Pricing.',
+  ],
+  UNSUPPORTED_RATE_OR_UNITS: [
+    'Rate or units need review',
+    'The submitted units or rate basis cannot be priced using the current rules.',
+    'Compare units and modifiers on the 837 with the schedule entry.',
+  ],
+  PAYER_MISMATCH: [
+    'Different payer',
+    'The payer on the claim differs from the configured destination.',
+    'Verify the payer identifier and routing with the submitting partner.',
+  ],
+  INVALID_FILING_INDICATOR: [
+    'Filing indicator issue',
+    'The claim uses an unexpected filing indicator.',
+    'Check the submitted indicator against the agreed submission requirements.',
+  ],
+  INVALID_CLAIM: [
+    'Incomplete claim',
+    'The submitted claim could not be validated.',
+    'Review the received file and confirm the required fields with the submitting partner.',
+  ],
   EXACT_DUPLICATE: [
     'Duplicate',
     'This is an exact duplicate. The claim reference, member, billing provider and service dates match an earlier accepted submission.',

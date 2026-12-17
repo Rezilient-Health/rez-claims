@@ -709,6 +709,7 @@ export function LocalRunPage() {
                       {c.reasons.map((r) => (
                         <div key={r}>
                           <strong>{reasonLabel(r)}</strong> · {notes[r]?.[1] ?? readable(r)}
+                          {r !== c.reasons[0] && notes[r] && <p>{notes[r][2]}</p>}
                         </div>
                       ))}
                       <p>
@@ -913,7 +914,7 @@ export function LocalRunPage() {
                               ? l.rate / 100 + '% of charges'
                               : money(l.rate) + ' per unit'
                             : 'Rate unavailable'}{' '}
-                          {l.hold && readable(l.hold)}
+                          {l.hold && reasonLabel(l.hold)}
                           {l.entryId && <small>Schedule entry · {l.entryId}</small>}
                         </p>
                       ))}

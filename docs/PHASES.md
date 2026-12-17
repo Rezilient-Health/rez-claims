@@ -1,6 +1,6 @@
 # Phase plan
 
-**D4.6 enforce bounded synthetic Codex investigation and safe failure logging · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D3.4 cross-check reviewer holds against the documented exception inventory · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **D3.4** — Check reviewer-facing explanations against the hold inventory.
+- [ ] **D3.5** — Verify role suggestions and ownership against escalations.
+- [x] **D3.4** — Check reviewer-facing explanations against the hold inventory.
 - [x] **D4.6** — Enforce bounded synthetic Codex guide generation and safe failure logging.
 - [x] **H2.10** — Keep fresh outbound deliveries and retries progressing through a failure backlog.
 - [x] **G1.11** — Exercise mismatched group traces and payment recovery after restore.

@@ -95,6 +95,28 @@ await sandbox((lab) =>
         const response = await route.fetch({ url: api + original.pathname + original.search });
         await route.fulfill({ response });
       });
+      await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
+      const holds = page.getByRole('region', { name: 'Hold reasons' });
+      await holds.getByText(/5 of 13 documented reasons/).waitFor();
+      const holdFilter = holds.getByLabel('Show hold reasons');
+      await holdFilter.selectOption('Not in this run');
+      assert.equal(await holds.locator('details').count(), 8);
+      assert.equal(await holds.getByRole('link').count(), 0);
+      await holds.getByText('Unsigned schedule').click();
+      await holds.getByText(/verify the signed version/).waitFor();
+      await holdFilter.selectOption('In this run');
+      await holds.getByText('Rate missing').click();
+      await holds.getByText(/Verify the code, modifier/).waitFor();
+      await holds.getByText('Other local holds').click();
+      await holds.getByRole('link', { name: /Zero pay/ }).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await holds.getByRole('link', { name: /Unlisted/ }).click();
+      await page.waitForURL('**/runs?batch=' + batch + '&claim=' + sample('unlisted').id);
+      await page
+        .getByText(/No applicable fee schedule entry was found/)
+        .first()
+        .waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Approve as priced' }).count(), 0);
       const payments = 'http://127.0.0.1:4311/operations?tab=Payments&run=';
       const beforeFunding = await store.list(undefined, batch);
       await page.goto(payments + batch);
