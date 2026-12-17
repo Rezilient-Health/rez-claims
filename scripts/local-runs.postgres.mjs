@@ -149,6 +149,9 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.equal((await getCase('possible-duplicate')).claim, 'REVIEW');
     await assert.rejects(move('initiate'));
     const c = await getCase('professional');
+    assert.equal(c.submission.type, '837P');
+    assert.ok(!('memberId' in c.submission));
+    assert.equal(c.submission.billedCents, 30000);
     const command = { action: 'approve', id: c.id, version: c.version };
     const altered = structuredClone(c.review);
     altered.total--;
@@ -235,6 +238,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await move('reconcile');
     await worker.tick();
     const done = await getCase('professional');
+    assert.equal(done.documents.find((d) => d.kind === '835').summary.amount, 12500);
     assert.equal(done.payment, 'RECONCILED');
     assert.equal(done.remit, 'ACKNOWLEDGED');
     assert.equal(done.events.filter((e) => e.action === 'SETTLE').length, 1);

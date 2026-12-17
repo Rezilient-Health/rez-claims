@@ -91,6 +91,30 @@ export const LocalRuns = z.array(
       z.object({
         id: z.uuid(),
         receipt: z.uuid(),
+        submission: z
+          .object({
+            type: z.enum(['837P', '837I']),
+            claimReference: z.string(),
+            billedCents: z.int(),
+            source: z.object({
+              interchange: z.string(),
+              group: z.string(),
+              transaction: z.string(),
+              sha256: z.string(),
+            }),
+            lines: z.array(
+              z.object({
+                lineNo: z.int(),
+                serviceDate: z.string(),
+                code: z.string().nullable(),
+                revenueCode: z.string().nullable(),
+                units: z.string(),
+                modifiers: z.array(z.string()),
+                billedCents: z.int(),
+              }),
+            ),
+          })
+          .nullable(),
         scenario: z.enum(scenarios),
         version: z.int(),
         claim: z.string(),
@@ -101,6 +125,14 @@ export const LocalRuns = z.array(
         documents: z.array(
           z.object({
             kind: z.string(),
+            summary: z
+              .object({
+                amount: z.int(),
+                trace: z.uuid(),
+                claim: z.string(),
+                lines: LocalReview.shape.lines,
+              })
+              .nullable(),
             response: z.string().nullable(),
             sentAt: z.string().nullable(),
             sent: z.boolean(),

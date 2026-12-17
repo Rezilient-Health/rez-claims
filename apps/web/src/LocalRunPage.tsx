@@ -38,6 +38,8 @@ export function LocalRunPage() {
   const client = useQueryClient();
   const [empty, setEmpty] = useState(false);
   const [run, setRun] = useState('');
+  const defaults = { search: '', status: '', reason: '', age: '', employer: '' };
+  const [filters, filter] = useState(defaults);
   const [selected, select] = useState('');
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
   const query = useQuery({
@@ -52,6 +54,7 @@ export function LocalRunPage() {
   });
   const mutation = useMutation({
     mutationFn: async (command: LocalCommand) => {
+      if ('version' in command) select(command.id);
       const res = await fetch('/api/local-runs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
@@ -62,6 +65,7 @@ export function LocalRunPage() {
     onSuccess: (_, command) => {
       if (command.action === 'start') {
         setRun(command.id);
+        filter(defaults);
         select('');
       }
     },
@@ -71,7 +75,40 @@ export function LocalRunPage() {
   const rows = [...(batch?.claims ?? [])].sort(
     (a, b) => scenarios.indexOf(a.scenario) - scenarios.indexOf(b.scenario),
   );
-  const c = rows.find((r) => r.id === selected) ?? rows[0];
+  const visible = rows.filter((row) => {
+    const age = Date.now() - Date.parse(row.events[0]?.at ?? batch!.createdAt);
+    return (
+      (!filters.age || (filters.age === 'Under 24 hours' ? age < 86400000 : age >= 86400000)) &&
+      (!filters.status || [row.claim, row.payment, row.remit].includes(filters.status)) &&
+      (!filters.reason || row.reasons.includes(filters.reason)) &&
+      (!filters.employer || filters.employer === 'SYN-E') &&
+      [
+        row.id,
+        row.receipt,
+        row.scenario,
+        readable(row.scenario),
+        row.submission?.claimReference,
+      ].some((v) => v?.toLowerCase().includes(filters.search.trim().toLowerCase()))
+    );
+  });
+  const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const update = (field: keyof typeof defaults, value: string) => {
+    filter({ ...filters, [field]: value });
+    select('');
+    mutation.reset();
+  };
+  const controls: [keyof typeof defaults, string, string[]][] = [
+    [
+      'status',
+      'Status',
+      [...new Set([...rows.flatMap((r) => [r.claim, r.payment, r.remit]), filters.status])].filter(
+        (s) => !!s && s !== 'NONE',
+      ),
+    ],
+    ['reason', 'Hold or rejection', [...new Set(rows.flatMap((r) => r.reasons))]],
+    ['age', 'Age', ['Under 24 hours', '24 hours or more']],
+    ['employer', 'Employer', ['SYN-E']],
+  ];
   const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
   const payments = rows.filter((r) => r.events.some((e) => e.action === 'RESERVE'));
   const paid = payments
@@ -96,6 +133,7 @@ export function LocalRunPage() {
               value={batch.id}
               onChange={(e) => {
                 setRun(e.target.value);
+                filter(defaults);
                 select('');
                 mutation.reset();
               }}
@@ -176,7 +214,7 @@ export function LocalRunPage() {
           pricing.
         </p>
       )}
-      {batch && batch.ready && c && (
+      {batch && batch.ready && (
         <>
           <div className="run-bank">
             <div>
@@ -195,13 +233,46 @@ export function LocalRunPage() {
               835 timing<b>{readable(batch.trigger)}</b>
             </div>
           </div>
+          <section aria-label="Filter submissions" className="panel run-controls run-filters">
+            <label>
+              Search
+              <input
+                type="search"
+                placeholder="Claim, receipt or trace"
+                value={filters.search}
+                onChange={(e) => update('search', e.target.value)}
+              />
+            </label>
+            {controls.map(([field, title, values]) => (
+              <label key={field}>
+                {title}
+                <select value={filters[field]} onChange={(e) => update(field, e.target.value)}>
+                  <option value="">All</option>
+                  {values.map((v) => (
+                    <option key={v} value={v}>
+                      {field === 'employer' ? v : readable(v)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <button
+              className="link"
+              onClick={() => {
+                filter(defaults);
+                select('');
+              }}
+            >
+              Clear filters
+            </button>
+          </section>
           <div className="run-layout">
             <section className="panel run-list">
-              <h2>Submissions · {rows.length}</h2>
-              {rows.map((r) => (
+              <h2>Submissions · {visible.length}</h2>
+              {visible.map((r) => (
                 <button
                   key={r.id}
-                  aria-pressed={c.id === r.id}
+                  aria-pressed={c?.id === r.id}
                   onClick={() => {
                     select(r.id);
                     mutation.reset();
@@ -212,190 +283,286 @@ export function LocalRunPage() {
                 </button>
               ))}
             </section>
-            <section className="panel run-detail">
-              <h2>{readable(c.scenario)}</h2>
-              <small>Receipt · {c.receipt}</small>
-              <div className="run-states">
-                {[
-                  ['Claim', c.claim],
-                  ['Payment', c.payment],
-                  ['Remittance', c.remit],
-                ].map(([label, state]) => (
-                  <div key={label}>
-                    {label}
-                    <b>{readable(state!)}</b>
-                  </div>
-                ))}
-              </div>
-              {c.reasons.length > 0 && (
-                <aside>
-                  {c.reasons.map((r) => (
-                    <div key={r}>{readable(r)}</div>
-                  ))}
-                  <p>
-                    {c.claim === 'REJECTED'
-                      ? 'Stopped before the pricing queue.'
-                      : 'Payment is blocked pending review.'}
-                  </p>
-                </aside>
-              )}
-              {c.review && (
-                <>
-                  <h3>Pricing and eligibility</h3>
-                  <p>
-                    {c.review.eligible
-                      ? 'Member and provider verified'
-                      : 'Coverage or provider check failed'}{' '}
-                    · Synthetic rates
-                  </p>
-                  <div className="run-lines">
-                    <b>Service</b>
-                    <b>Billed</b>
-                    <b>Adjusted</b>
-                    <b>Payable</b>
-                    {c.review.lines.map((l, i) => (
-                      <div className="run-line" key={i}>
-                        <span>
-                          {l.code} × {l.units}
-                        </span>
-                        <span>{money(l.billed)}</span>
-                        <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
-                        <span>{l.paid === null ? '—' : money(l.paid)}</span>
-                      </div>
+            {!c ? (
+              <section className="panel run-detail" role="status">
+                {visible.length
+                  ? 'Selection changed. Choose a submission.'
+                  : 'No matching submissions.'}
+              </section>
+            ) : (
+              <section key={c.id} className="panel run-detail">
+                <h2>{readable(c.scenario)}</h2>
+                <small>Receipt · {c.receipt}</small>
+                <small>
+                  SYN-E · Received {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} ·
+                  AI off
+                </small>
+                {c.submission ? (
+                  <details>
+                    <summary>
+                      Review {c.submission.type} · {c.submission.claimReference} ·{' '}
+                      {money(c.submission.billedCents)}
+                    </summary>
+                    <p>
+                      Interchange {c.submission.source.interchange} · Group{' '}
+                      {c.submission.source.group} · Transaction {c.submission.source.transaction}
+                    </p>
+                    {c.submission.lines.map((l) => (
+                      <p key={l.lineNo}>
+                        {l.serviceDate} ·{' '}
+                        {[l.revenueCode, l.code, ...l.modifiers].filter(Boolean).join(' / ')} ×{' '}
+                        {l.units} · {money(l.billedCents)}
+                      </p>
                     ))}
-                  </div>
-                  <small>
-                    Roster · {c.review.roster.slice(0, 8)} · Schedule ·{' '}
-                    {c.review.schedule.slice(0, 8)}
-                  </small>
-                  {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
-                </>
-              )}
-              {c.payment === 'AWAITING_FUNDS' && (
-                <aside>
-                  {batch.funded
-                    ? 'Funds added. Recheck the balance before payout.'
-                    : 'Insufficient funds. No money reserved or sent.'}
-                </aside>
-              )}
-              {c.remit === 'REJECTED' && (
-                <aside>
-                  Response rejected. Reconciliation is blocked. Preserve the published file for
-                  investigation.
-                </aside>
-              )}
-              {mismatch && (
-                <aside>
-                  Bank amount differs from the approved payment. Settlement and reconciliation
-                  require a corrected confirmation.
-                </aside>
-              )}
-              <div className="run-actions">
-                {c.payment === 'INITIATED' && !mismatch && (
-                  <button
-                    className="link"
-                    disabled={mutation.isPending || query.isError}
-                    onClick={() =>
-                      mutation.mutate({
-                        action: 'settle',
-                        id: c.id,
-                        version: c.version,
-                        bankReference: crypto.randomUUID(),
-                        confirmedCents: c.review!.total! - 1,
-                      })
-                    }
-                  >
-                    Simulate one cent short
-                  </button>
+                    <small>SHA-256 · {c.submission.source.sha256}</small>
+                  </details>
+                ) : (
+                  <p>Unable to decode the 837 envelope.</p>
                 )}
-                {c.remit === 'SENT' &&
-                  c.documents
-                    .filter((d) => d.kind === '835' && d.sent)
-                    .map((doc) => (
-                      <div key={doc.id} className="run-actions">
-                        {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
-                          (response) => (
-                            <button
-                              key={response}
-                              className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
-                              disabled={mutation.isPending || query.isError}
-                              onClick={() => {
-                                if (
-                                  response !== '999_ACCEPTED' &&
-                                  !window.confirm(
-                                    'Record a rejection? This blocks reconciliation for this synthetic submission.',
-                                  )
-                                )
-                                  return;
-                                mutation.mutate({
-                                  action: 'acknowledge',
-                                  id: c.id,
-                                  version: c.version,
-                                  documentId: doc.id,
-                                  response,
-                                });
-                              }}
-                            >
-                              {response === '999_ACCEPTED'
-                                ? 'Simulate matching 999'
-                                : 'Reject with ' + response.split('_')[0]}
-                            </button>
-                          ),
-                        )}
-                      </div>
+                <div className="run-states">
+                  {[
+                    ['Claim', c.claim],
+                    ['Payment', c.payment],
+                    ['Remittance', c.remit],
+                  ].map(([label, state]) => (
+                    <div key={label}>
+                      {label}
+                      <b>{readable(state!)}</b>
+                    </div>
+                  ))}
+                </div>
+                {c.reasons.length > 0 && (
+                  <aside>
+                    {c.reasons.map((r) => (
+                      <div key={r}>{readable(r)}</div>
                     ))}
-                {options(c, batch.funded).map(([action, label]) => (
-                  <button
-                    className="run-button"
-                    key={action}
-                    disabled={mutation.isPending || query.isError}
-                    onClick={() =>
-                      mutation.mutate(
-                        action === 'settle'
-                          ? {
-                              action,
-                              id: c.id,
-                              version: c.version,
-                              bankReference: crypto.randomUUID(),
-                              confirmedCents: c.review!.total!,
-                            }
-                          : { id: c.id, version: c.version, action },
-                      )
-                    }
-                  >
-                    {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
-                  </button>
+                    <p>
+                      {c.claim === 'REJECTED'
+                        ? 'Stopped before the pricing queue.'
+                        : 'Payment is blocked pending review.'}
+                    </p>
+                  </aside>
+                )}
+                {c.review && (
+                  <>
+                    <h3>Pricing and eligibility</h3>
+                    <p>
+                      {c.review.eligible
+                        ? 'Member and provider verified'
+                        : 'Coverage or provider check failed'}{' '}
+                      · Synthetic rates
+                    </p>
+                    <details>
+                      <summary>Eligibility and rate evidence</summary>
+                      {c.review.evidence?.map((e) => (
+                        <p key={e.date}>
+                          {e.date} ·{' '}
+                          {Object.entries({
+                            Coverage: e.covered,
+                            Engagement: e.engaged,
+                            Raleigh: e.raleigh,
+                            Employer: e.employerActive,
+                            Provider: e.providerListed,
+                          })
+                            .map(([key, ok]) => key + ' ' + (ok ? '✓' : 'failed'))
+                            .join(' · ')}
+                        </p>
+                      )) ?? <p>Detailed checks unavailable for this earlier run.</p>}
+                      {c.review.lines.map((l, i) => (
+                        <p key={i}>
+                          {[l.code, ...(l.modifiers ?? [])].join(' / ')} · {l.serviceDate} ·{' '}
+                          {l.basis && l.rate != null
+                            ? l.basis === 'PERCENT_OF_CHARGES'
+                              ? l.rate / 100 + '% of charges'
+                              : money(l.rate) + ' per unit'
+                            : 'Rate unavailable'}{' '}
+                          {l.hold && readable(l.hold)}
+                          {l.entryId && <small>Schedule entry · {l.entryId}</small>}
+                        </p>
+                      ))}
+                      <small>Roster · {c.review.roster}</small>
+                      <small>Schedule · {c.review.schedule}</small>
+                    </details>
+                    <div className="run-lines">
+                      <b>Service</b>
+                      <b>Billed</b>
+                      <b>Adjusted</b>
+                      <b>Payable</b>
+                      {c.review.lines.map((l, i) => (
+                        <div className="run-line" key={i}>
+                          <span>
+                            {l.code} × {l.units}
+                          </span>
+                          <span>{money(l.billed)}</span>
+                          <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
+                          <span>{l.paid === null ? '—' : money(l.paid)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <small>
+                      Roster · {c.review.roster.slice(0, 8)} · Schedule ·{' '}
+                      {c.review.schedule.slice(0, 8)}
+                    </small>
+                    {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
+                  </>
+                )}
+                {c.payment === 'AWAITING_FUNDS' && (
+                  <aside>
+                    {batch.funded
+                      ? 'Funds added. Recheck the balance before payout.'
+                      : 'Insufficient funds. No money reserved or sent.'}
+                  </aside>
+                )}
+                {c.remit === 'REJECTED' && (
+                  <aside>
+                    Response rejected. Reconciliation is blocked. Preserve the published file for
+                    investigation.
+                  </aside>
+                )}
+                {mismatch && (
+                  <aside>
+                    Bank amount differs from the approved payment. Settlement and reconciliation
+                    require a corrected confirmation.
+                  </aside>
+                )}
+                {options(c, batch.funded).length > 0 && (
+                  <small>
+                    Simulated role ·{' '}
+                    {c.claim !== 'APPROVED'
+                      ? 'Reviewer'
+                      : c.payment === 'SETTLED'
+                        ? 'Finance'
+                        : c.payment === 'NONE' || (c.payment === 'AWAITING_FUNDS' && batch.funded)
+                          ? 'Payment approver'
+                          : 'Bank'}
+                  </small>
+                )}
+                <div className="run-actions">
+                  {c.payment === 'INITIATED' && !mismatch && (
+                    <button
+                      className="link"
+                      disabled={mutation.isPending || query.isError}
+                      onClick={() =>
+                        mutation.mutate({
+                          action: 'settle',
+                          id: c.id,
+                          version: c.version,
+                          bankReference: crypto.randomUUID(),
+                          confirmedCents: c.review!.total! - 1,
+                        })
+                      }
+                    >
+                      Simulate one cent short
+                    </button>
+                  )}
+                  {c.remit === 'SENT' &&
+                    c.documents
+                      .filter((d) => d.kind === '835' && d.sent)
+                      .map((doc) => (
+                        <div key={doc.id} className="run-actions">
+                          {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
+                            (response) => (
+                              <button
+                                key={response}
+                                className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
+                                disabled={mutation.isPending || query.isError}
+                                onClick={() => {
+                                  if (
+                                    response !== '999_ACCEPTED' &&
+                                    !window.confirm(
+                                      'Record a rejection? This blocks reconciliation for this synthetic submission.',
+                                    )
+                                  )
+                                    return;
+                                  mutation.mutate({
+                                    action: 'acknowledge',
+                                    id: c.id,
+                                    version: c.version,
+                                    documentId: doc.id,
+                                    response,
+                                  });
+                                }}
+                              >
+                                {response === '999_ACCEPTED'
+                                  ? 'Simulate matching 999'
+                                  : 'Reject with ' + response.split('_')[0]}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      ))}
+                  {options(c, batch.funded).map(([action, label]) => (
+                    <button
+                      className="run-button"
+                      key={action}
+                      disabled={mutation.isPending || query.isError}
+                      onClick={() =>
+                        mutation.mutate(
+                          action === 'settle'
+                            ? {
+                                action,
+                                id: c.id,
+                                version: c.version,
+                                bankReference: crypto.randomUUID(),
+                                confirmedCents: c.review!.total!,
+                              }
+                            : { id: c.id, version: c.version, action },
+                        )
+                      }
+                    >
+                      {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
+                    </button>
+                  ))}
+                </div>
+                {c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>}
+                <h3>Local outbound</h3>
+                {c.documents.map((d) => (
+                  <div key={d.id} className="row line">
+                    <div>
+                      {d.kind} · {d.id}.json
+                      {d.summary && (
+                        <details>
+                          <summary>Review 835 · {money(d.summary.amount)}</summary>
+                          <p>
+                            Claim {d.summary.claim} · Trace {d.summary.trace}
+                          </p>
+                          {d.summary.lines.map((l, i) => (
+                            <p key={i}>
+                              {l.code} · Billed {money(l.billed)} · Adjusted {money(l.adjustment!)}{' '}
+                              · Paid {money(l.paid!)}
+                            </p>
+                          ))}
+                          <small>
+                            {d.sentAt
+                              ? 'Published ' + new Date(d.sentAt).toLocaleString()
+                              : 'Pending publication'}
+                          </small>
+                        </details>
+                      )}
+                      {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
+                    </div>
+                    <span>
+                      {d.sent
+                        ? 'Published'
+                        : d.failed
+                          ? 'Publication failed · retry pending'
+                          : 'Awaiting worker'}
+                    </span>
+                  </div>
                 ))}
-              </div>
-              {c.payment === 'RECONCILED' && <strong>Settlement and remittance matched.</strong>}
-              <h3>Local outbound</h3>
-              {c.documents.map((d) => (
-                <div key={d.id} className="row line">
-                  <span>
-                    {d.kind} · {d.id}.json
-                    {d.response && <small>Response · {d.response.replace('_', ' ')}</small>}
-                  </span>
-                  <span>
-                    {d.sent
-                      ? 'Published'
-                      : d.failed
-                        ? 'Publication failed · retry pending'
-                        : 'Awaiting worker'}
-                  </span>
-                </div>
-              ))}
-              <h3>History</h3>
-              {c.events.map((e) => (
-                <div className="row line" key={e.action}>
-                  <span>
-                    {readable(e.action)} {e.amount !== null && money(e.amount)}
-                    <small>{e.actor}</small>
-                    {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
-                  </span>
-                  <span>{new Date(e.at).toLocaleTimeString()}</span>
-                </div>
-              ))}
-            </section>
+                <h3>History</h3>
+                {c.events.map((e) => (
+                  <div className="row line" key={e.action}>
+                    <span>
+                      {readable(e.action)} {e.amount !== null && money(e.amount)}
+                      <small>{e.actor}</small>
+                      {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
+                    </span>
+                    <span>{new Date(e.at).toLocaleTimeString()}</span>
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
         </>
       )}

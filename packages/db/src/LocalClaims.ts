@@ -93,6 +93,7 @@ export function createLocalClaims(url: string) {
             id: c.id,
             scenario: c.scenario,
             receipt: c.receipt_id,
+            submission: c.canonical,
             version: c.version,
             claim: c.claim_state,
             payment: c.payment_state,
@@ -102,6 +103,7 @@ export function createLocalClaims(url: string) {
             events: c.events.map((e) => ({ ...e, at: e.at.toISOString() })),
             documents: c.documents.map((d) => ({
               ...d,
+              summary: d.kind === '835' ? d.payload : null,
               sent: !!d.sent_at,
               sentAt: d.sent_at?.toISOString() ?? null,
               response: d.response_kind ? d.response_kind + '_' + d.response_result : null,

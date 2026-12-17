@@ -157,3 +157,33 @@
     font-size: 13px;
   }
 }
+
+.run-filters label {
+  flex-direction: column;
+  font-size: 13px;
+}
+.run-filters input,
+.run-filters select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #cddbe8;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+}
+.run-detail details {
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--rez-blue3);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.run-detail summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--rez-primary);
+}
+.run-detail .row > * {
+  min-width: 0;
+}

@@ -1,6 +1,6 @@
 # Phase plan
 
-**D5.1 manual result outbox · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.1 local review queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -243,7 +243,7 @@ Acceptance evidence: Injected role, employer and reviewer request checks passed.
 
 The [synthetic preview](REVIEW_PREVIEW.md) uses the Platform Rezilient wordmark and blue palette and covers queue navigation, sample evidence and local actions. The checklist below tracks production integration with E1 and remains open.
 
-Status: `not_started` · Estimate: 6 days · Class: Y · Owner: unassigned
+Status: `in_progress` · Estimate: 6 days · Class: Y · Owner: Codex (AI), human review pending
 
 Prerequisites: E1. Source: §11.
 
@@ -251,7 +251,7 @@ Prerequisites: E1. Source: §11.
 - [ ] **E2.2** — Implement review actions and role-aware screens using Platform table/list conventions.
 - [ ] **E2.3** — Verify held claims reach reviewers with evidence, action errors and safe state refresh.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: Local claims includes filters, receipt and pricing evidence, simulated role labels and published remittance details. Real identity and approved disposition rules remain open.
 
 ## Phase F — 835 remittance
 
