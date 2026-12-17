@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./review-readiness": {
+      "types": "./dist/reviewReadiness.d.ts",
+      "import": "./dist/reviewReadiness.js"
+    },
     "./benefit-lab": {
       "types": "./dist/benefitLab.d.ts",
       "import": "./dist/benefitLab.js"

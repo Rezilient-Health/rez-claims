@@ -93,6 +93,12 @@ try {
   await p.waitForURL(/run=[0-9a-f-]{36}/);
   const run = new URL(p.url()).searchParams.get('run');
   await p.getByText('14 of 14 passed', { exact: true }).waitFor({ timeout: 65000 });
+  const rules = p.getByRole('region', { name: 'Review readiness' });
+  await rules.getByText('5 of 11 accepted claims pass rule checks').waitFor();
+  await rules.getByLabel('Readiness filter').selectOption('Rule candidates');
+  assert.equal(await rules.getByRole('link').count(), 5);
+  await rules.getByLabel('Readiness filter').selectOption('Manual exceptions');
+  assert.equal(await rules.getByRole('link').count(), 6);
   const comparison = p.getByRole('region', { name: 'Routing comparison' });
   await comparison.getByText('1 current · 3 proposed schedules').waitFor();
   const snapshotRun = async () =>

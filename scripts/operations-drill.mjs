@@ -1,3 +1,4 @@
+import { reviewReadiness } from '@rez-claims/domain/review-readiness';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -17,6 +18,20 @@ await sandbox((lab) =>
   stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
     const get = async () => (await store.list(undefined, batch))[0];
     const run = await get();
+    const readiness = reviewReadiness(run);
+    assert.equal(readiness.accepted, 11);
+    assert.equal(readiness.matched, 0);
+    assert.equal(readiness.candidates, 5);
+    assert.equal(readiness.complete, true);
+    const altered = structuredClone(run);
+    const byName = (name) => altered.claims.find((c) => c.scenario === name);
+    byName('professional').review.total++;
+    byName('facility').review.evidence = [];
+    byName('multi-line').review.lines[1].rate++;
+    byName('multi-unit').documents = [];
+    byName('modifier').escalated = true;
+    assert.equal(reviewReadiness(altered).candidates, 0);
+    assert.equal(reviewReadiness({ ...run, ready: false }).complete, false);
     const identity = (scenario) => run.claims.find((c) => c.scenario === scenario).personId;
     assert.equal(identity('bad-isa'), null);
     assert.ok(identity('professional'));
@@ -202,6 +217,12 @@ await sandbox((lab) =>
       confirmedCents: 12500,
       bankReference: randomUUID(),
     });
+    const approvedRun = await get();
+    assert.equal(reviewReadiness(approvedRun).matched, 2);
+    const mismatch = structuredClone(approvedRun);
+    mismatch.claims.find((row) => row.id === c.id).events.find((e) => e.action === 'APPROVE')
+      .amount++;
+    assert.equal(reviewReadiness(mismatch).conflicts, 1);
     const paidReport = await store.registeredReport(batch);
     assert.equal(paidReport.excluded, 0);
     assert.equal(paidReport.groups.length, 1);
@@ -271,6 +292,12 @@ await sandbox((lab) =>
       ),
     );
     assert.ok((await store.alerts({})).rows.some((x) => x.kind === 'Bank return'));
+    const duplicate = run.claims.find((row) => row.scenario === 'possible-duplicate');
+    await store.command({ action: 'resolve', id: duplicate.id, version: duplicate.version });
+    const resolved = reviewReadiness(await get()).rows.find((row) => row.claim.id === duplicate.id);
+    assert.equal(resolved.claim.claim, 'REVIEW');
+    assert.equal(resolved.candidate, false);
+    assert.ok(resolved.issues.includes('Exception history'));
     const first = await store.audit({ search: '' });
     assert.ok(first.next);
     const more = await store.audit({ search: '', cursor: first.next });

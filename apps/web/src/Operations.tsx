@@ -1,3 +1,4 @@
+import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
 import { Employers } from './Employers.js';
 import { RoutingPreview } from './RoutingPreview.js';
@@ -971,6 +972,9 @@ export function Operations() {
               </>
             ))}
         </section>
+      )}
+      {tab === 'Tests' && batch && !batch.s3Demo && !info?.replay && (
+        <ReviewReadiness batch={batch} key={'readiness-' + batch.id} />
       )}
       {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && (
         <RoutingPreview key={batch.id} batch={batch} />
