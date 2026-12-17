@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   WorkPage,
+  exchangeReport,
   workKinds,
   LocalRuns,
   scenarios,
@@ -147,6 +148,7 @@ export function LocalRunPage() {
   const paid = payments
     .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
     .reduce((sum, r) => sum + r.review!.total!, 0);
+  const report = batch?.s3Demo ? exchangeReport(batch) : null;
   const used = payments.reduce((sum, r) => sum + r.review!.total!, 0);
   return (
     <main className="runs">
@@ -155,7 +157,7 @@ export function LocalRunPage() {
       </Link>
       <h1>Local claims</h1>
       <p>
-        Local runs use 14 generated submissions. S3 demo runs exchange four generated fixtures
+        Local runs use 14 generated submissions. S3 demo runs exchange four or 14 generated fixtures
         through the test bucket. All review, bank and response actions are simulated. No money
         moves.
       </p>
@@ -366,6 +368,26 @@ export function LocalRunPage() {
           )}
           <details>
             <summary>Exchange evidence</summary>
+            {report && (
+              <>
+                <p>
+                  Paid {money(report.paidCents)} · Reconciled {money(report.reconciledCents)} ·{' '}
+                  {report.issues.length
+                    ? report.issues.map(readable).join(' · ')
+                    : 'Recorded checks passed'}
+                </p>
+                <a
+                  className="link"
+                  download={'synthetic-' + report.batch + '.json'}
+                  href={
+                    'data:application/json;charset=utf-8,' +
+                    encodeURIComponent(JSON.stringify(report, null, 2))
+                  }
+                >
+                  Download synthetic report
+                </a>
+              </>
+            )}
             <small>Run · {batch.id}</small>
             {batch.objects
               .slice()
@@ -394,7 +416,7 @@ export function LocalRunPage() {
       )}
       {batch && !batch.ready && !batch.problem && (
         <p role="status">
-          Worker processing · {rows.length} of {batch.s3Demo ? 4 : 14} receipts linked. Waiting for
+          Worker processing · {rows.length} of {batch.expectedClaims} receipts linked. Waiting for
           validation and pricing.
         </p>
       )}

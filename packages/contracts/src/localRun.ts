@@ -97,6 +97,7 @@ export const LocalRuns = z.array(
     id: z.uuid(),
     createdAt: z.string(),
     s3Demo: z.boolean(),
+    expectedClaims: z.int().positive(),
     exchangeTick: z.string().nullable(),
     objects: z.array(z.object({ key: z.string(), verified: z.boolean(), sha256: z.string() })),
     trigger: z.string(),
@@ -141,6 +142,7 @@ export const LocalRuns = z.array(
         documents: z.array(
           z.object({
             kind: z.string(),
+            sha256: z.string().nullable(),
             summary: z
               .object({
                 amount: z.int(),

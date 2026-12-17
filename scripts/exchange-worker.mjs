@@ -1,7 +1,12 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { PutObjectCommand, GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
-import { exchangeScenarios, parseLocalDatabaseUrl, LocalCommand } from '@rez-claims/contracts';
+import {
+  scenarios,
+  exchangeScenarios,
+  parseLocalDatabaseUrl,
+  LocalCommand,
+} from '@rez-claims/contracts';
 import {
   createLocalClaims,
   createReceiptStore,
@@ -16,8 +21,8 @@ const root = 'rez-claims-demo/';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const json = (data) => Buffer.from(JSON.stringify(data));
 
-export function exchangeWorker(url, id, client, scope) {
-  const store = createLocalClaims(url, id),
+export function exchangeWorker(url, id, client, scope, extended = false) {
+  const store = createLocalClaims(url, id, extended),
     receipts = createReceiptStore(url),
     rosters = createRosterStore(url),
     schedules = createScheduleStore(url);
@@ -132,7 +137,8 @@ export function exchangeWorker(url, id, client, scope) {
     await store.exchangeTick();
     for (const batch of await store.pending()) {
       try {
-        for (const scenario of exchangeScenarios) await intake(scenario);
+        for (const scenario of batch.extended_demo ? scenarios : exchangeScenarios)
+          await intake(scenario);
         await priceBatch(store, batch.id, rosters, schedules);
       } catch {
         await store.block(id, 'ARCHIVE_FAILED');
@@ -193,7 +199,7 @@ if (import.meta.main) {
     const create = args[0] === '--create-synthetic';
     if (
       create
-        ? args.length !== 3 ||
+        ? (args.length !== 3 && !(args.length === 4 && args[3] === '--full')) ||
           !['INITIATION', 'SETTLEMENT'].includes(args[1]) ||
           !['funded', 'empty'].includes(args[2])
         : args.length !== 2 || args[0] !== '--resume'
@@ -208,7 +214,7 @@ if (import.meta.main) {
     if (new URL(url).hostname !== '127.0.0.1') throw Error('INVALID_HOST');
     const aws = testClient();
     client = aws.client;
-    service = exchangeWorker(url, id, client, aws.scope);
+    service = exchangeWorker(url, id, client, aws.scope, args[3] === '--full');
     if (create) await service.start(args[1], args[2] === 'empty');
     console.log(JSON.stringify({ syntheticBatch: id }));
     const signal = new AbortController();

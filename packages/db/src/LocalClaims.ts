@@ -72,7 +72,7 @@ function simulation(tx: Tx, id: string) {
     },
   };
 }
-export function createLocalClaims(url: string, exchangeId?: string) {
+export function createLocalClaims(url: string, exchangeId?: string, extended = false) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const jobs = createJobStore(url, policy);
   return {
@@ -199,6 +199,8 @@ export function createLocalClaims(url: string, exchangeId?: string) {
           id: b.id,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
+          expectedClaims:
+            b.s3_demo && !b.extended_demo ? exchangeScenarios.length : scenarios.length,
           exchangeTick: b.exchange_tick?.toISOString() ?? null,
           objects: b.objects.map((o) => ({
             key: o.object_key,
@@ -390,7 +392,11 @@ export function createLocalClaims(url: string, exchangeId?: string) {
       const completed = await db.local_claims.count({
         where: { batch_id: batch, claim_state: { not: 'QUEUED' } },
       });
-      if (completed === (exchangeId ? exchangeScenarios.length : scenarios.length))
+      const plan = await db.local_batches.findUniqueOrThrow({ where: { id: batch } });
+      if (
+        completed ===
+        (plan.s3_demo && !plan.extended_demo ? exchangeScenarios.length : scenarios.length)
+      )
         await db.local_batches.update({
           where: { id: batch },
           data: { ready: true, problem: null },
@@ -471,6 +477,7 @@ export function createLocalClaims(url: string, exchangeId?: string) {
               {
                 id: command.id,
                 s3_demo: !!exchangeId,
+                extended_demo: extended,
                 opening_cents: command.empty ? 0 : 500000,
                 trigger_at: command.trigger,
               },
@@ -487,6 +494,7 @@ export function createLocalClaims(url: string, exchangeId?: string) {
           return created;
         });
         if (
+          row.extended_demo !== extended ||
           row.s3_demo !== !!exchangeId ||
           row.trigger_at !== command.trigger ||
           row.opening_cents !== (command.empty ? 0 : 500000)

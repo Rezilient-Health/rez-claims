@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.3 safe recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.2 exchange regression · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -281,7 +281,7 @@ Prerequisites: F1, B3; decisions 1/5/9; Q2. Source: §§12–13.
 - [ ] **F2.2** — Correlate 999/TA1 responses with control IDs and persist delivery/ack states.
 - [ ] **F2.3** — Test retries, missing/mismatched responses and partner acceptance evidence.
 
-Acceptance evidence: Local publication, retries, response targeting and 999 or TA1 rejections tested with both timing options. Live S3, partner files and production timing remain open.
+Acceptance evidence: Local publication, retries, response targeting and 999 or TA1 rejections tested with both timing options. The [S3 demo](S3_READINESS.md) verified both triggers. Partner permissions, files and production timing remain open.
 
 ### F3 — Manual test 835 and facility test cases
 
@@ -349,7 +349,7 @@ Prerequisites: B–G evidence; partner test readiness. Source: §§14, 18.
 - [x] **H1.2** — Exercise replay, mid-job crash, duplicate delivery, dead letters and recovery.
 - [ ] **H1.3** — Record professional/facility remittance acceptance and close release-blocking defects.
 
-Acceptance evidence: [Local verification and 14-case inventory](LOCAL_EVIDENCE.md). Partner sign-off pending.
+Acceptance evidence: [Local and integrated S3 results](LOCAL_EVIDENCE.md) include both timing settings, 131 verified test objects and five simulated reconciliations. Partner sign-off pending.
 
 ### H2 — Runbook, monitoring, pilot
 

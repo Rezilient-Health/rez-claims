@@ -137,6 +137,7 @@ model demo_objects {
  verified_at DateTime? @db.Timestamptz(3)
 }
 model local_batches {
+ extended_demo Boolean @default(false)
  s3_demo Boolean @default(false)
  exchange_tick DateTime? @db.Timestamptz(3)
  objects demo_objects[]

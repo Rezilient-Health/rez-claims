@@ -29,6 +29,10 @@ Only local worker poll failures, service readiness and journal counts are observ
 
 Follow [S3 readiness](S3_READINESS.md), [open decisions](DECISIONS.md) and [the 14-case inventory](LOCAL_EVIDENCE.md). Richard and infrastructure must confirm exact test resources and permissions. Confirm guides, test IDs and sample approval before exchanging files. Human sign-offs remain required for security, retention, fee schedules, balancing, denials, funds release, WakeMed acceptance and go-live.
 
+### S3 demo recovery
+
+See [the host worker recovery procedure](S3_READINESS.md#recovery-and-safety-limits). An offline demo worker leaves prior results readable. Check the run heartbeat if an action is waiting for S3. The local health check covers the Compose services, not the host worker. Response verification failures are counted separately and trigger review.
+
 ### Local claims recovery
 
 The health summary includes blocked rehearsal batches, publication failures, claims on hold and pending synthetic responses. A blocked batch or publication failure sets exit code 2. A healthy heartbeat only establishes that the polling loop can run.
