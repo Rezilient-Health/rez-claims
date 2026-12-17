@@ -140,6 +140,24 @@ await browserSandbox((lab) =>
       assert.equal((await fetch(paired + '&version=' + version)).status, 400);
       assert.equal((await fetch(a + '&version=bad')).status, 400);
       assert.equal((await fetch(a + '&version=' + version)).status, 412);
+      const firstDay = sample('professional').submission.lines[0].serviceDate;
+      const range = '&from=' + firstDay + '&through=' + firstDay;
+      const dated = await fetch(compareUrl + baseline + range);
+      assert.equal(dated.status, 200);
+      const datedReport = await dated.json();
+      assert.deepEqual(datedReport.current.period, { from: firstDay, through: firstDay });
+      assert.deepEqual(datedReport.baseline.period, datedReport.current.period);
+      assert.equal(datedReport.current.ledgerNet, 12500);
+      assert.equal(datedReport.baseline.ledgerNet, 0);
+      assert.equal((await fetch(paired + range)).status, 412);
+      const datedUrl =
+        a + '&baseline=' + baseline + range + '&version=' + dated.headers.get('X-Report-Version');
+      assert.equal((await fetch(datedUrl)).status, 200);
+      assert.equal((await fetch(datedUrl.replace(range, ''))).status, 412);
+      const emptyPeriod = '&from=2025-01-01&through=2025-12-31';
+      const emptyRun = await (await fetch(compareUrl + baseline + emptyPeriod)).json();
+      assert.equal(emptyRun.current.totals.claims, 0);
+      assert.equal(emptyRun.current.ledgerNet, 0);
       const context = await browser.newContext({
         hasTouch: true,
         isMobile: true,
@@ -886,6 +904,36 @@ await browserSandbox((lab) =>
       console.log(
         'Mobile site comparisons and scoped CSVs passed for unverified and matched sites.',
       );
+      const fromInput = panel.getByLabel('First service from'),
+        throughInput = panel.getByLabel('First service through');
+      await fromInput.fill('2026-01-01');
+      await panel.getByText(/Enter both dates/).waitFor();
+      assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
+      await throughInput.fill('2025-12-31');
+      await panel.getByText(/Enter both dates/).waitFor();
+      await throughInput.fill('2026-12-31');
+      await comparison.getByText('Outstanding +$550.00').waitFor();
+      await checkPhonePanel(page, panel);
+      const [datedFile] = await Promise.all([page.waitForEvent('download'), download.tap()]);
+      assert.equal(
+        datedFile.suggestedFilename(),
+        'registered-SYN-B-' + batch + '-2026-01-01-2026-12-31.csv',
+      );
+      assert.doesNotMatch(await readFile(await datedFile.path(), 'utf8'), /SYN-A|SYN-OTHER/);
+      await fromInput.fill('2025-01-01');
+      await throughInput.fill('2025-12-31');
+      await panel.getByText('No current match for this group.', { exact: true }).waitFor();
+      assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
+      await panel.getByRole('button', { name: 'Clear dates' }).tap();
+      await comparison.getByText('Outstanding +$550.00').waitFor();
+      assert.equal(await panel.getByLabel('Registered employer filter').inputValue(), 'SYN-B');
+      const onDay = await store.registeredReport(batch, { from: firstDay, through: firstDay });
+      assert.equal(onDay.totals.settled, 12500);
+      assert.equal(onDay.totals.returned, 12500);
+      assert.equal(onDay.ledgerNet, 0);
+      console.log(
+        'Service cohorts, empty periods, comparison scope, downloads and later returns passed.',
+      );
       const multi = await store.registeredReport(batch);
       assert.equal(multi.excluded, 1);
       assert.equal(multi.employers.length, 1);
@@ -909,6 +957,7 @@ await browserSandbox((lab) =>
         [sample('facility').id],
       );
       assert.equal((await fetch(b)).status, 409);
+      assert.equal((await fetch(compareUrl + baseline + emptyPeriod)).status, 409);
       const switchRole = await fetch(api + '/api/session', {
         method: 'POST',
         headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'reviewer' },

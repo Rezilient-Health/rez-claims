@@ -21,6 +21,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
 import {
+  type ServicePeriod,
   IntakeStage,
   ScheduleLines,
   EmployerDirectory,
@@ -57,6 +58,7 @@ import {
   coverageLookup,
   registeredReport,
   fixtureSite,
+  firstServiceInPeriod,
   scheduleCoverage,
   recordedPricing,
   checkEmployerChange,
@@ -167,7 +169,7 @@ function simulation(tx: Tx, id: string) {
     },
   };
 }
-async function paymentSnapshot(tx: Tx, batch: string) {
+async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   const run = await tx.local_batches.findFirst({
     where: { id: batch, s3_demo: false, ready: true, replay_of: null },
     select: { id: true },
@@ -190,40 +192,53 @@ async function paymentSnapshot(tx: Tx, batch: string) {
     },
     select: { change: true },
   });
-  const journal = await tx.local_events.groupBy({
-    by: ['action'],
-    where: { claim: { batch_id: batch }, action: { in: ['SETTLE', 'PAYMENT_RETURNED'] } },
-    _sum: { amount: true },
+  const journal = async (ids?: string[]) => {
+    const sums = await tx.local_events.groupBy({
+      by: ['action'],
+      where: {
+        ...(ids ? { claim_id: { in: ids } } : {}),
+        claim: { batch_id: batch },
+        action: { in: ['SETTLE', 'PAYMENT_RETURNED'] },
+      },
+      _sum: { amount: true },
+    });
+    const total = (action: string) => sums.find((e) => e.action === action)?._sum.amount ?? 0;
+    return { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') };
+  };
+  const claims = rows.map((row) => {
+    const claim = parseCanonicalClaim(row.canonical);
+    if (
+      !reservationEvidence(
+        row.payment_state,
+        LocalReview.parse(row.review).total,
+        row.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+      ).valid
+    )
+      throw Error('INVALID_RESULT');
+    return {
+      id: row.id,
+      personId: row.person_id,
+      site: fixtureSite(row.scenario),
+      dates: claim.lines.map((line) => line.serviceDate),
+      billed: claim.billedCents,
+      approved: LocalReview.parse(row.review).total ?? 0,
+      payment: row.payment_state,
+      events: row.events,
+    };
   });
-  const total = (action: string) => journal.find((e) => e.action === action)?._sum.amount ?? 0;
-  const report = registeredReport(
-    batch,
-    rows.map((row) => {
-      const claim = parseCanonicalClaim(row.canonical);
-      if (
-        !reservationEvidence(
-          row.payment_state,
-          LocalReview.parse(row.review).total,
-          row.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
-        ).valid
-      )
-        throw Error('INVALID_RESULT');
-      return {
-        personId: row.person_id,
-        site: fixtureSite(row.scenario),
-        dates: claim.lines.map((line) => line.serviceDate),
-        billed: claim.billedCents,
-        approved: LocalReview.parse(row.review).total ?? 0,
-        payment: row.payment_state,
-        events: row.events,
-      };
-    }),
-    [...history, ...routes].map((e) => EmployerChange.parse(e.change)),
-    { settled: total('SETTLE'), returned: total('PAYMENT_RETURNED') },
-  );
+  const directory = [...history, ...routes].map((e) => EmployerChange.parse(e.change));
+  const report = registeredReport(batch, claims, directory, await journal());
   await verifyGroup(tx, batch);
   if ((await bankIssues(tx, { batches: [batch] })).size) throw Error('BANK_EVIDENCE_MISMATCH');
-  return report;
+  if (!period) return report;
+  const selected = claims.filter((c) => firstServiceInPeriod(c.dates, period));
+  const scoped = registeredReport(
+    batch,
+    selected,
+    directory,
+    await journal(selected.map((c) => c.id)),
+  );
+  return { ...scoped, period };
 }
 
 export function createLocalClaims(url: string, exchangeId?: string, extended = false) {
@@ -1161,18 +1176,18 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async registeredReport(batch: string) {
-      return db.$transaction((tx) => paymentSnapshot(tx, batch), {
+    async registeredReport(batch: string, period?: ServicePeriod) {
+      return db.$transaction((tx) => paymentSnapshot(tx, batch, period), {
         isolationLevel: 'RepeatableRead',
       });
     },
-    async registeredComparison(batch: string, baseline: string) {
+    async registeredComparison(batch: string, baseline: string, period?: ServicePeriod) {
       // Changes to coverage or payment postings must affect both runs together.
       return db.$transaction(
         async (tx) => {
-          const current = await paymentSnapshot(tx, batch);
+          const current = await paymentSnapshot(tx, batch, period);
           if (!current) return null;
-          const previous = await paymentSnapshot(tx, baseline);
+          const previous = await paymentSnapshot(tx, baseline, period);
           return previous ? { current, baseline: previous } : null;
         },
         { isolationLevel: 'RepeatableRead' },

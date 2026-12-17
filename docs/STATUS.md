@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.20 verify service-period filters and ledger reconciliation for registered employer payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.18 verify employer report attribution for multiple plan and system combinations |
-| Current item | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
+| Previous item | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments |
+| Current item | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/registered-site-exports / e8a04a9 |
-| Scope / paths | RP-1756. Registered report contracts, API CSV and tests, Operations comparison and isolated PostgreSQL browser walkthrough. Synthetic profiles only. |
-| Next concrete step | Verify an inclusive service-period filter against run and period ledger totals |
-| Next item in phase | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
-| Next queued package | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
+| Branch / base | feat/registered-service-period / 1293339 |
+| Scope / paths | RP-1756. Report date selection in the web, contracts, API, local database and isolated browser tests. Earliest service date groups whole claims for synthetic reporting only. |
+| Next concrete step | Verify cross-phase synthetic acceptance and remaining evidence gaps |
+| Next item in phase | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
+| Next queued package | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.19 evidence below. |
+| Verification | See dated G3.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -695,3 +695,7 @@ RP-1756. Added a synthetic system and site breakdown to registered plan totals. 
 ### December 17, 2026 — G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments — awaiting_review
 
 RP-1756. Implemented versioned employer-scoped site CSVs and mobile run comparisons. npm run check passed 127 tests. Disposable PostgreSQL scripts/registered-report-browser.mjs verified unmatched site rows, the $550 two-plan total, empty baseline sites, lost role, and stale version handling after tightening an exact text selector. Updated local API and passed scripts/report-browser.mjs and scripts/phone-demo.mjs at all three phone widths for the Demo. Fixture locations only. Jira draft pending.
+
+### December 17, 2026 — G3.20 verify service-period filters and ledger reconciliation for registered employer payments — awaiting_review
+
+RP-1756. First-service-date filter covers complete claims and subsequent returns across both runs. A separate journal sum verifies selected settlements and returns after the complete run passes. npm run check passed 128 tests. scripts/registered-report-browser.mjs with isolated PostgreSQL verified one-day scope, exclusions, empty and incomplete dates, invalidation, later returns and blocked mismatches outside the scope. Updated API, verified preview response and passed scripts/report-browser.mjs and scripts/phone-demo.mjs. This local period convention remains subject to business review. Jira draft pending.

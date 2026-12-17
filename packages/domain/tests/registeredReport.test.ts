@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { registeredReport, coverageLookup } from '@rez-claims/domain';
+import { firstServiceInPeriod, registeredReport, coverageLookup } from '@rez-claims/domain';
 import { EmployerChange, RegisteredReport } from '@rez-claims/contracts';
 
 const batch = crypto.randomUUID(),
@@ -218,4 +218,12 @@ test('site amounts reconcile across systems, renewals and returns without double
     const report = registeredReport(batch, [{ ...claim, site: north }], [term, ...extra], ledger);
     assert.deepEqual(report.groups[0]!.sites, [{ site: null, totals: report.totals }]);
   }
+});
+
+test('first service cohorts keep a multi-line claim together across adjacent periods', () => {
+  const dates = ['2026-07-01', '2026-06-30', '2026-07-02'];
+  assert.equal(firstServiceInPeriod(dates, { from: '2026-06-30', through: '2026-06-30' }), true);
+  assert.equal(firstServiceInPeriod(dates, { from: '2026-07-01', through: '2026-12-31' }), false);
+  assert.equal(firstServiceInPeriod(dates, { from: '2026-01-01', through: '2026-06-29' }), false);
+  assert.throws(() => firstServiceInPeriod([], { from: '2026-01-01', through: '2026-12-31' }));
 });

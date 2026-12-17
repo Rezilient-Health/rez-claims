@@ -13,7 +13,7 @@ export async function checkPhonePanel(page, panel, cellCount = 0) {
         for (const node of [
           el,
           ...el.querySelectorAll(
-            '.scroll,.table-window,.tools,tbody tr,tbody td,button,a,select,.audience-report input,.audience-report .op-line > *',
+            '.scroll,.table-window,.tools,tbody tr,tbody td,button,a,select,.audience-report input,.service-period input,.audience-report .op-line > *',
           ),
         ]) {
           const rect = node.getBoundingClientRect();
@@ -31,7 +31,9 @@ export async function checkPhonePanel(page, panel, cellCount = 0) {
           )
             problems.push(node.tagName + ' ' + node.className + ' overflow');
           if (
-            node.matches('button,select,.audience-report input,td a,a[download],a[href*=".csv"]') &&
+            node.matches(
+              'button,select,.audience-report input,.service-period input,td a,a[download],a[href*=".csv"]',
+            ) &&
             rect.height < 44
           )
             problems.push(node.tagName + ' ' + node.className + ' touch height ' + rect.height);

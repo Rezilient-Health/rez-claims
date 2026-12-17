@@ -1,4 +1,4 @@
-import { RegisteredReport, type EmployerChange } from '@rez-claims/contracts';
+import { RegisteredReport, type ServicePeriod, type EmployerChange } from '@rez-claims/contracts';
 
 type Claim = {
   personId: string | null;
@@ -9,6 +9,12 @@ type Claim = {
   payment: string;
   events: { action: string; amount: number | null }[];
 };
+// Synthetic cohort only. Retain all lines and later returns for a claim.
+export function firstServiceInPeriod(dates: string[], period: ServicePeriod) {
+  if (!dates.length) throw Error('MISSING_SERVICE_DATE');
+  const first = dates.reduce((a, b) => (a < b ? a : b));
+  return period.from <= first && first <= period.through;
+}
 type Coverage = Extract<EmployerChange, { action: 'add_coverage' }>;
 type Reason = RegisteredReport['unresolved'][number]['reason'];
 type Attribution = { reason: Reason } | { group: string; plan: string };

@@ -26,8 +26,20 @@ const totals = z
   );
 const key = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
 
+export const ServicePeriod = z
+  .strictObject({ from: z.iso.date(), through: z.iso.date() })
+  .refine((p) => p.from <= p.through);
+export type ServicePeriod = z.infer<typeof ServicePeriod>;
 export const RegisteredQuery = z
-  .strictObject({ batch: z.uuid(), baseline: z.uuid().optional() })
+  .strictObject({
+    batch: z.uuid(),
+    baseline: z.uuid().optional(),
+    from: z.iso.date().optional(),
+    through: z.iso.date().optional(),
+  })
+  .refine((q) =>
+    q.from === undefined ? q.through === undefined : !!q.through && q.from <= q.through,
+  )
   .refine((q) => q.batch.toLowerCase() !== q.baseline?.toLowerCase());
 export const RegisteredDownload = RegisteredQuery.safeExtend({
   group: key.optional(),
@@ -36,7 +48,7 @@ export const RegisteredDownload = RegisteredQuery.safeExtend({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
-}).refine((q) => (!q.baseline && !q.detail) || !!q.version);
+}).refine((q) => (!q.baseline && !q.detail && !q.from) || !!q.version);
 const siteRow = z.strictObject({
   site: z.strictObject({ system: key, location: key }).nullable(),
   totals,
@@ -45,6 +57,7 @@ const planRow = z.strictObject({ group: key, plan: key, totals, sites: z.array(s
 export const RegisteredReport = z
   .strictObject({
     batch: z.uuid(),
+    period: ServicePeriod.optional(),
     totals,
     excluded: cents,
     ledgerNet: cents,

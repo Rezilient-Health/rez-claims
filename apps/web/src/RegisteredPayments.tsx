@@ -2,7 +2,12 @@ import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { RegisteredComparison, RegisteredReport, type Overview } from '@rez-claims/contracts';
+import {
+  ServicePeriod,
+  RegisteredComparison,
+  RegisteredReport,
+  type Overview,
+} from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 
 function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
@@ -33,8 +38,12 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
   const batch = selected || available[0]?.id;
   const [baseline, compare] = useState('');
   const other = available.find((r) => r.id === baseline && r.id !== batch);
-  const result = usePaymentReport(batch, other?.id);
-  const report = result.isError ? undefined : result.data?.current;
+  const [from, start] = useState(''),
+    [through, end] = useState('');
+  const period = ServicePeriod.safeParse({ from, through }).data;
+  const invalid = !!(from || through) && !period;
+  const result = usePaymentReport(invalid ? undefined : batch, other?.id, period);
+  const report = invalid || result.isError ? undefined : result.data?.current;
   const previous = result.data?.baseline;
   const scoped = report && scopeTotals(report, group);
   const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
@@ -46,7 +55,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
         {batch && (
           <button
             className="link"
-            disabled={result.isFetching}
+            disabled={invalid || result.isFetching}
             onClick={() => void result.refetch()}
           >
             Refresh payment report
@@ -70,6 +79,47 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
               </option>
             ))}
           </select>
+        )}
+        {batch && (
+          <fieldset className="service-period">
+            <legend>First service date</legend>
+            <label>
+              From
+              <input
+                type="date"
+                aria-label="First service from"
+                value={from}
+                onChange={(e) => {
+                  notify('');
+                  start(e.target.value);
+                }}
+              />
+            </label>
+            <label>
+              Through
+              <input
+                type="date"
+                aria-label="First service through"
+                value={through}
+                onChange={(e) => {
+                  notify('');
+                  end(e.target.value);
+                }}
+              />
+            </label>
+            {(from || through) && (
+              <button
+                className="link"
+                onClick={() => {
+                  notify('');
+                  start('');
+                  end('');
+                }}
+              >
+                Clear dates
+              </button>
+            )}
+          </fieldset>
         )}
         {report && (codes.length > 0 || group) && (
           <select
@@ -95,6 +145,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           <ReportDownload
             key={[batch, baseline, group, result.data.version].join('/')}
             batch={report.batch}
+            period={report.period}
             baseline={previous?.batch}
             group={group}
             version={result.data.version}
@@ -103,6 +154,12 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           />
         )}
       </div>
+      {period && (
+        <p>
+          First service from {period.from} through {period.through}. Includes all lines and
+          subsequent payments and returns for those claims.
+        </p>
+      )}
       {notice && <p role="alert">{notice}</p>}
       <details className="report-help">
         <summary>How these totals are calculated</summary>
@@ -116,6 +173,8 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
       </details>
       {!batch ? (
         <p>Complete a local run first.</p>
+      ) : invalid ? (
+        <p role="alert">Enter both dates with the end on or after the start.</p>
       ) : result.isError ? (
         <p role="alert">
           Unable to verify {other ? 'both runs' : 'this run'}. Check enrollment and payment history,
@@ -157,6 +216,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
                   <ReportDownload
                     sites
                     batch={report.batch}
+                    period={report.period}
                     baseline={previous?.batch}
                     group={group}
                     version={result.data.version}
@@ -224,15 +284,15 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
     </section>
   );
 }
-function usePaymentReport(batch?: string, baseline?: string) {
+function usePaymentReport(batch?: string, baseline?: string, period?: ServicePeriod) {
   return useQuery({
-    queryKey: ['operations', 'registered-report', batch, baseline],
+    queryKey: ['operations', 'registered-report', batch, baseline, period],
     enabled: !!batch,
     refetchInterval: 15000,
     retry: false,
     queryFn: async ({ signal }) => {
       if (!batch) throw Error();
-      const params = new URLSearchParams({ batch, ...(baseline ? { baseline } : {}) });
+      const params = new URLSearchParams({ batch, ...period, ...(baseline ? { baseline } : {}) });
       const response = await fetch('/api/registered-report?' + params, { signal });
       if (!response.ok) throw Error();
       const json = await response.json();
@@ -240,6 +300,10 @@ function usePaymentReport(batch?: string, baseline?: string) {
         ? RegisteredComparison.parse(json)
         : { current: RegisteredReport.parse(json), baseline: undefined };
       if (pair.current.batch !== batch || pair.baseline?.batch !== baseline) throw Error();
+      for (const r of [pair.current, pair.baseline]) {
+        if (r && (r.period?.from !== period?.from || r.period?.through !== period?.through))
+          throw Error();
+      }
       const version = response.headers.get('X-Report-Version');
       if (!version || !/^[a-f0-9]{64}$/.test(version)) throw Error();
       return { ...pair, version };
@@ -248,6 +312,7 @@ function usePaymentReport(batch?: string, baseline?: string) {
 }
 
 function ReportDownload({
+  period,
   sites = false,
   batch,
   baseline,
@@ -256,6 +321,7 @@ function ReportDownload({
   notify,
   refresh,
 }: {
+  period: ServicePeriod | undefined;
   sites?: boolean;
   batch: string;
   baseline: string | undefined;
@@ -267,6 +333,7 @@ function ReportDownload({
   const params = new URLSearchParams({
     batch,
     version,
+    ...period,
     ...(sites ? { detail: 'sites' } : {}),
     ...(baseline ? { baseline } : {}),
     ...(group ? { group } : {}),
@@ -275,7 +342,12 @@ function ReportDownload({
     <CsvDownload
       path={'/api/registered-report.csv?' + params}
       filename={
-        (sites ? 'registered-sites-' : 'registered-') + (group || 'groups') + '-' + batch + '.csv'
+        (sites ? 'registered-sites-' : 'registered-') +
+        (group || 'groups') +
+        '-' +
+        batch +
+        (period ? '-' + period.from + '-' + period.through : '') +
+        '.csv'
       }
       label={
         sites

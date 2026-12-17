@@ -193,6 +193,11 @@ test('comparison downloads verify both runs and recheck employee access on every
     'SYN-A,SYN-PLAN,unverified,,,1,1,1,30000,12500,17500,12500,0,12500,0',
   );
   for (const invalid of [
+    base + query + '&from=2026-01-01',
+    base + query + '&through=2026-12-31',
+    base + query + '&from=2026-02-30&through=2026-12-31',
+    base + query + '&from=2026-06-01&through=2026-05-31',
+    base + '.csv?batch=' + batch + '&from=2026-01-01&through=2026-12-31',
     sites + '&detail=sites',
     url + '&detail=person',
     base + '.csv?batch=' + batch + '&detail=sites',
@@ -201,6 +206,8 @@ test('comparison downloads verify both runs and recheck employee access on every
     assert.equal((await fetch(invalid)).status, 400);
   }
   assert.equal((await fetch(sites.replace('SYN-A', 'SYN-B'))).status, 404);
+  // A store returning an unfiltered report must never satisfy a period request.
+  assert.equal((await fetch(base + query + '&from=2026-01-01&through=2026-12-31')).status, 409);
   reversal = 12500;
   assert.equal((await fetch(sites)).status, 412);
   const stale = await fetch(url);

@@ -9,6 +9,7 @@ import {
   ScheduleBatch,
   ScheduleLines,
   ScheduleCoverage,
+  type ServicePeriod,
   RegisteredDownload,
   RegisteredQuery,
   RegisteredComparison,
@@ -77,8 +78,12 @@ export function createApiServer(
     audit?(input: AuditFilter): Promise<AuditPage>;
     scheduleLines?(batch: string): Promise<ScheduleLines | null>;
     scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
-    registeredComparison?(batch: string, baseline: string): Promise<RegisteredComparison | null>;
-    registeredReport?(batch: string): Promise<RegisteredReport | null>;
+    registeredComparison?(
+      batch: string,
+      baseline: string,
+      period?: ServicePeriod,
+    ): Promise<RegisteredComparison | null>;
+    registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
     operate?(input: OpsCommand): Promise<void>;
@@ -199,10 +204,13 @@ export function createApiServer(
         const { batch } = input.data;
         const group = 'group' in input.data ? input.data.group : undefined;
         try {
-          const { baseline } = input.data;
+          const { baseline, from, through } = input.data;
+          const period = from && through ? { from, through } : undefined;
+          const matchesPeriod = (r: RegisteredReport) =>
+            r.period?.from === from && r.period?.through === through;
           const value = baseline
-            ? await local.registeredComparison?.(batch, baseline)
-            : await local.registeredReport(batch);
+            ? await local.registeredComparison?.(batch, baseline, period)
+            : await local.registeredReport(batch, period);
           if (!value) return send(404, { error: 'batch_unavailable' });
           const snapshot = baseline
             ? RegisteredComparison.parse(value)
@@ -210,6 +218,8 @@ export function createApiServer(
           const report = 'current' in snapshot ? snapshot.current : snapshot;
           if (
             report.batch !== batch ||
+            !matchesPeriod(report) ||
+            ('baseline' in snapshot && !matchesPeriod(snapshot.baseline)) ||
             ('baseline' in snapshot && snapshot.baseline.batch !== baseline)
           )
             throw Error('BATCH_MISMATCH');
@@ -225,7 +235,10 @@ export function createApiServer(
           if (!matched.length) return send(404, { error: 'empty_report' });
           const sites = 'detail' in input.data && input.data.detail === 'sites';
           const prefix = sites ? 'registered-sites-' : 'registered-';
-          return csv(prefix + (group ?? 'groups') + '-' + batch, registeredCsv(matched, sites));
+          return csv(
+            prefix + (group ?? 'groups') + '-' + batch + (period ? '-' + from + '-' + through : ''),
+            registeredCsv(matched, sites),
+          );
         } catch {
           return send(409, { error: 'unverified_totals' });
         }

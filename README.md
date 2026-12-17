@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G3.20 verify service-period filters and ledger reconciliation for registered employer payments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.18 verify employer report attribution for multiple plan and system combinations | G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments · awaiting_review | Verify an inclusive service-period filter against run and period ledger totals | G3.20 verify service-period filters and ledger reconciliation for registered employer payments |
+| G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments | G3.20 verify service-period filters and ledger reconciliation for registered employer payments · awaiting_review | Verify cross-phase synthetic acceptance and remaining evidence gaps | H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
