@@ -29,7 +29,11 @@ export async function operatorLab(store) {
       .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
       .sign(privateKey);
     sessions.set(jti, { sub, role });
-    return { jwt, revoke: () => sessions.delete(jti) };
+    return {
+      jwt,
+      changeRole: (newRole) => sessions.set(jti, { sub, role: newRole }),
+      revoke: () => sessions.delete(jti),
+    };
   }
   async function verify(header) {
     if (!header?.startsWith('Bearer ')) return null;
@@ -102,8 +106,8 @@ export async function operatorLab(store) {
       assert.equal(response.status, code);
       await response.body.cancel();
     }
-    const denied = async (role, command) => {
-      const res = await request(roles.get(role), command);
+    const denied = async (role, command, route) => {
+      const res = await request(roles.get(role), command, route);
       assert.equal(res.status, 403);
       assert.equal((await res.json()).error, 'permission_denied');
     };
@@ -111,6 +115,20 @@ export async function operatorLab(store) {
     return {
       close,
       denied,
+      async staleSession(role, command, route) {
+        const session = await issue(role);
+        const current = await request(session.jwt, undefined, 'session');
+        assert.equal((await current.json()).role, role);
+        session.changeRole('observer');
+        const changed = await request(session.jwt, command, route);
+        assert.equal(changed.status, 401);
+        await changed.body.cancel();
+        session.changeRole(role);
+        session.revoke();
+        const revoked = await request(session.jwt, command, route);
+        assert.equal(revoked.status, 401);
+        await revoked.body.cancel();
+      },
       async run(role, command, route) {
         const res = await request(roles.get(role), command, route);
         const result = await res.json();

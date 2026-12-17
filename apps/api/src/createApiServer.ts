@@ -186,7 +186,9 @@ export function createApiServer(
           if (!allowed(role, command.action)) return send(403, { error: 'permission_denied' });
           try {
             await local.operate(command);
-          } catch {
+          } catch (error) {
+            if (error instanceof Error && error.message === 'FORBIDDEN')
+              return send(403, { error: 'permission_denied' });
             return send(409, { error: 'operation_conflict' });
           }
           return send(200, { ok: true });
@@ -302,7 +304,7 @@ export function createApiServer(
             if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
             await local.command(input.data, role);
           } catch (error) {
-            if (error instanceof Error && error.message === 'ROLE_DENIED')
+            if (error instanceof Error && ['ROLE_DENIED', 'FORBIDDEN'].includes(error.message))
               return send(403, { error: 'permission_denied' });
             return send(409, { error: 'command_conflict' });
           }

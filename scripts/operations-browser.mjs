@@ -128,6 +128,22 @@ try {
   await button('Close').click();
   await p.getByRole('link', { name: 'Open claim', exact: true }).click();
   const claimId = new URL(p.url()).searchParams.get('claim');
+  const setAccess = async (revoked) => {
+    const response = await p.request.post(root + '/api/operations', {
+      headers: { 'x-synthetic-run': '1' },
+      data: { action: 'access', batch: run, role: 'reviewer', revoked },
+    });
+    assert.equal(response.status(), 200);
+  };
+  await button('Approve as priced').waitFor();
+  await setAccess(true);
+  try {
+    await button('Approve as priced').click();
+    await p.getByText(/Ask an administrator to check access/).waitFor();
+  } finally {
+    await setAccess(false);
+  }
+  await p.reload();
   await button('Approve as priced').click();
   await button('Reserve funds').waitFor();
   await p.goto(root + '/operations?tab=Payments&run=' + run);

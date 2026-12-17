@@ -1,3 +1,4 @@
+import { checkCommandAccess } from './commandAccess.js';
 import { Investigation } from './Investigation.js';
 import { Escalation } from './Escalation.js';
 import { useRef, useEffect } from 'react';
@@ -123,7 +124,8 @@ export function LocalRunPage() {
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(command),
       });
-      if (!res.ok) throw new Error();
+      checkCommandAccess(res.status);
+      if (!res.ok) throw Error('Action unavailable. Review the refreshed status before retrying.');
     },
     onSuccess: (_, command) => {
       if (command.action === 'start') {
@@ -431,9 +433,7 @@ export function LocalRunPage() {
           </button>
         </p>
       )}
-      {mutation.isError && (
-        <p role="alert">Action unavailable. Review the refreshed status before retrying.</p>
-      )}
+      {mutation.isError && <p role="alert">{mutation.error.message}</p>}
       {tools && batch?.referenceVersion && (
         <p>
           Run pinned to synthetic version <b>{batch.referenceVersion}</b>

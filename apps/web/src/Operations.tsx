@@ -1,3 +1,4 @@
+import { checkCommandAccess } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
@@ -107,12 +108,8 @@ export function Operations() {
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(input),
       });
-      if (!res.ok)
-        throw Error(
-          res.status === 403
-            ? 'Permission denied.'
-            : 'Unable to apply this change. Check the run, permissions and available funds.',
-        );
+      checkCommandAccess(res.status);
+      if (!res.ok) throw Error('Unable to apply this change. Check the run and available funds.');
     },
     onSuccess: (_, input) => {
       if (input.action === 'start')

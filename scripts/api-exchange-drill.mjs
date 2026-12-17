@@ -178,8 +178,29 @@ for (const transport of ['HTTPS', 'SFTP'])
         { operation: 'RETURN', owner: 'REVIEWER', note: 'Benefits verified.' },
         'benefits',
       );
-      await move('approve');
-      await move('reserve');
+      const checkPending = async (role, command, route) => {
+        const before = await claim();
+        const access = {
+          action: 'access',
+          batch: id,
+          role: role === 'finance' ? 'payment_approver' : 'reviewer',
+        };
+        await operators.staleSession(role, command, route);
+        await operators.denied(role, { ...access, revoked: true }, 'operations');
+        await operators.run('admin', { ...access, revoked: true }, 'operations');
+        await operators.denied(role, command, route);
+        assert.deepEqual(await claim(), before);
+        await operators.run('admin', { ...access, revoked: false }, 'operations');
+      };
+      for (const [role, action] of [
+        ['reviewer', 'approve'],
+        ['finance', 'reserve'],
+      ]) {
+        const pending = await claim();
+        const command = { id: pending.id, version: pending.version, action };
+        await checkPending(role, command);
+        await operators.run(role, command);
+      }
       bank = await mockBank();
       const reserved = await claim();
       assert.equal(reserved.payment, 'RESERVED');
@@ -254,6 +275,7 @@ for (const transport of ['HTTPS', 'SFTP'])
         version: (await claim()).version,
         reference: returned.returnReference,
       };
+      await checkPending('finance', reversal, 'operations');
       await operators.run('finance', reversal, 'operations');
       await operators.run('finance', reversal, 'operations');
       const register = paymentRegister(await get());
