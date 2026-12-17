@@ -1,7 +1,10 @@
+import { sampleReport } from '@rez-claims/domain';
 import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
+  ReportRequest,
+  mayPreviewReport,
   createFrameworkStatus,
   IntakeResponse,
   Operator,
@@ -87,6 +90,14 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/session')
         return send(200, { mode: 'managed', role, expiresAt: null });
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
+      if (request.method === 'GET' && request.url?.split('?')[0] === '/api/sample-report') {
+        const params = new URLSearchParams(request.url.split('?')[1]);
+        const parsed = ReportRequest.safeParse(Object.fromEntries(params));
+        if (!parsed.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_report' });
+        if (!mayPreviewReport(role, parsed.data)) return send(403, { error: 'permission_denied' });
+        return send(200, sampleReport(parsed.data));
+      }
       if (local?.audit && request.method === 'GET' && request.url?.split('?')[0] === '/api/audit') {
         if (!['admin', 'observer', 'sandbox'].includes(role))
           return send(403, { error: 'permission_denied' });

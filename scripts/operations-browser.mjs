@@ -217,6 +217,27 @@ try {
   await p.setViewportSize({ width: 1280, height: 800 });
   await tab('Reports');
   await p.getByRole('link', { name: 'Download daily CSV' }).waitFor();
+  const lab = p.getByRole('region', { name: 'Audience preview' });
+  await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
+  const exportText = async (name) =>
+    decodeURIComponent((await lab.getByRole('link', { name }).getAttribute('href')).split(',')[1]);
+  assert.doesNotMatch(
+    await exportText('Download employer sample CSV'),
+    /SYN-P1|person,|encounter,/,
+  );
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
+  await lab.getByLabel('Preview audience').selectOption('carrier');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  const carrierFile = await exportText('Download carrier sample CSV');
+  assert.match(carrierFile, /SYN-P1/);
+  assert.doesNotMatch(carrierFile, /SYN-P2|SYN-P3/);
+  await lab.getByLabel('Report group').selectOption('SYN-B');
+  await lab.getByText('SYN-P3 · SYN-C4').waitFor();
+  assert.doesNotMatch(await exportText('Download carrier sample CSV'), /SYN-P1/);
+  await lab.getByLabel('Period start').fill('2027-01-01');
+  await lab.getByRole('alert').waitFor();
+  assert.equal(await lab.getByRole('link').count(), 0);
   await p.getByLabel('Received from').fill('2099-01-01');
   await p.getByText('No matching receipts.', { exact: true }).waitFor();
   await tab('Audit');

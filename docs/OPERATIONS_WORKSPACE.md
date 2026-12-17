@@ -111,3 +111,23 @@ Add a fictional service in 2026 or 2027. The comparison applies the smaller rema
 - Choose missing opening balances to verify that the panel withholds all splits. Reset examples restores the two original services. Leaving the tab discards the experiment.
 
 The lab tests deterministic event ordering in memory. It cannot establish results for concurrent writes at an external accumulator. D2.4 requires approved plan examples, a designated authority and independent validation before any live integration or patient responsibility adjustment.
+
+### Audience preview
+
+Open [Operations → Reports](http://127.0.0.1:4311/operations?tab=Reports). **Audience preview** uses an independent fictional ledger and two sample groups. The existing daily report above it uses local runs. The preview is an internal design test for employer and carrier outputs. It is not a Yuzu integration, a real grant or external delivery.
+
+| Simulated employee | Allowed sample outputs |
+| --- | --- |
+| Administrator or sandbox | Both audiences for A and B |
+| Observer | A employer summary only |
+| Finance | A carrier detail only |
+| Reviewer, benefits or pricing | No sample report access |
+
+The server checks role, group, audience and request parameters. The employer response contains aggregate totals and site/system subtotals only. The carrier response includes synthetic person, encounter and claim tokens. The CSV is built only from the scoped response. All export amounts are integer cents. No external organization receives console access.
+
+- Service date selects incurred claims, including unpaid items. Original payment date selects paid claims by their first payment, excluding unpaid items. Both include only postings through the selected end date. Returns follow the selected claim cohort. This is not a cash-flow report of returns by bank posting date.
+- Sample contractual discount equals billed less allowed. The fictional benchmark comparison is benchmark less allowed and is suppressed if any included claim lacks a benchmark. It is not a validated savings claim.
+- People and encounters are distinct within each scope. A person can appear at more than one site. Do not sum distinct counts across sites. Repeated identical records are deduplicated by key. Conflicting source records and unbalanced payments stop generation.
+- For all of 2026, group A has three claims across two encounters, five lines and two people. One payment returns and a third claim is unpaid. Net paid is $30. Group B is a separate person and claim.
+
+Real outputs still require authoritative group assignment, definition of encounters, carrier policy and paid-date rules, approved benchmarks, recipient grants, disclosure controls and validated delivery paths.

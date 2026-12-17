@@ -21,3 +21,4 @@ export * from './syntheticRouting.js';
 export * from './employers.js';
 export * from './scheduleReview.js';
 export * from './benefitLab.js';
+export * from './reportLab.js';

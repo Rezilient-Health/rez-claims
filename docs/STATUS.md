@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.5 synthetic benefit scenarios · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.6 scoped employer and carrier reporting simulations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C1.7 compare private schedule versions using independent synthetic expectations |
-| Current item | D2.5 synthetic benefit scenarios |
+| Previous item | D2.5 synthetic benefit scenarios |
+| Current item | H1.6 scoped employer and carrier reporting simulations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/benefit-sandbox / 0f6b729 |
-| Scope / paths | Browser-only synthetic experiment, contracts, domain, regression and operations guides. Approved examples and accumulator authority remain open under D2.4. |
-| Next concrete step | Implement scoped synthetic employer and carrier projections with reconciliation and export checks |
-| Next item in phase | H1.6 scoped employer and carrier reporting simulations |
-| Next queued package | H1.6 scoped employer and carrier reporting simulations |
+| Branch / base | feat/scoped-report-lab / af751de |
+| Scope / paths | Scoped synthetic report contracts, API, domain, web, tests and docs. No external recipients or live accounts. |
+| Next concrete step | Check dated registered coverage against recorded claims and reconcile synthetic settlement and return evidence |
+| Next item in phase | H1.7 report attribution for registered groups and recorded synthetic payments |
+| Next queued package | H1.7 report attribution for registered groups and recorded synthetic payments |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D2.5 evidence below. |
+| Verification | See dated H1.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## External inputs
@@ -419,3 +419,7 @@ Codex added browser-only proposal comparison, staging labels and independent all
 ### December 17, 2026 — D2.5 synthetic benefit scenarios — awaiting_review
 
 Codex implemented fictional PL-01 and PL-02 comparisons in Operations → Benefits. npm run check passed 83 tests and operations-browser.mjs passed on desktop and mobile including the demo. No changes to financial processing, access or active coverage. In-memory deterministic ordering only. D2.4 retains external accumulator concurrency and approved business examples.
+
+### December 17, 2026 — H1.6 scoped employer and carrier reporting simulations — awaiting_review
+
+Codex added isolated RP-01–03 and YZ-01 sample report projections, employee role checks and CSV previews. npm run check passed all 88 tests including direct requests. operations-browser.mjs verified audience and group isolation, sample exports, desktop/mobile and the presentation workflow. Employee test grants apply only to fictional outputs. External recipients, Yuzu integration, contract baselines and policy fields remain open.

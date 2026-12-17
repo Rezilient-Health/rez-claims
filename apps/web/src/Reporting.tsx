@@ -1,3 +1,4 @@
+import { ReportLab } from './ReportLab.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -124,6 +125,7 @@ export function Reports({ data }: { data: Overview }) {
           ))}
         </section>
       </div>
+      <ReportLab role={data.role} />
       <section className="panel">
         <h2>Daily results</h2>
         <div className="scroll">
