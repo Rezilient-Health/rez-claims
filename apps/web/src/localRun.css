@@ -316,3 +316,11 @@
   color: var(--rez-primary);
   font-variant-numeric: tabular-nums;
 }
+.run-detail .remit-identity {
+  padding: 12px;
+  overflow-wrap: anywhere;
+  background: #eff5ff;
+  border-radius: 10px;
+}
+.run-detail .remit-identity h4 { margin: 4px 0; }
+.run-detail .remit-identity a { display: inline-flex; align-items:center; min-height:44px; }

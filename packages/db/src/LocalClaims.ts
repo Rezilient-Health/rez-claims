@@ -1,4 +1,4 @@
-import {claimsPatients} from './claimsPatients.js';
+import { claimsPatients } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
 import {
   dispatchReserved,
@@ -25,7 +25,7 @@ import {
   verifyGroup,
   reservationGroups,
 } from './reservationGroups.js';
-import { verifyRemittance } from './remittanceEvidence.js';
+import { identityEvidence, verifyClaimIdentity, verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
@@ -355,7 +355,7 @@ export function createLocalClaims(
         remit_state: 'READY',
         batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) },
       },
-      include: { batch: { select: { trigger_at: true } } },
+      include: { ...identityEvidence, batch: { select: { trigger_at: true } } },
     });
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     verifyRemittance(doc, { ...claim, events }, false);
@@ -387,7 +387,7 @@ export function createLocalClaims(
     const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
     await lock(tx, batch_id);
     const c = {
-      ...(await tx.local_claims.findUniqueOrThrow({ where: { id } })),
+      ...(await tx.local_claims.findUniqueOrThrow({ where: { id }, include: identityEvidence })),
       batch: await tx.local_batches.findUniqueOrThrow({ where: { id: batch_id } }),
       events: await tx.local_events.findMany({ where: { claim_id: id } }),
       documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
@@ -551,6 +551,8 @@ export function createLocalClaims(
     if (!amount || c.documents.some((d) => d.kind !== '835' && !d.sent_at))
       throw new Error('BLOCKED');
     const canonical = parseCanonicalClaim(c.canonical);
+    if (['approve', 'reserve', 'initiate', 'settle', 'reconcile'].includes(command.action))
+      verifyClaimIdentity(c);
     // Rebuild the decision from the pinned synthetic inputs, including on payout.
     const { schedule, reference } = await verifiedSchedule(tx, batch_id, review.schedule);
     const roster = await verifiedRoster(tx, reference, review.roster);
@@ -1314,8 +1316,8 @@ export function createLocalClaims(
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async patients(){
-      return db.$transaction(claimsPatients,{isolationLevel:'RepeatableRead'});
+    async patients() {
+      return db.$transaction(claimsPatients, { isolationLevel: 'RepeatableRead' });
     },
     async employers() {
       return db.$transaction(

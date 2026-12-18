@@ -74,6 +74,15 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         const file = join(root, 'rehearsal', 'outbound', intent.id + '.json');
         const [pending] = (await store.unsent()).filter((d) => d.id === intent.id);
         assert.ok(pending);
+        const other = (await batch()).claims.find(
+          (c) => c.personId && c.personId !== initial.personId,
+        );
+        const setPatient = (person) =>
+          db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2', [person, initial.id]);
+        await setPatient(other.personId);
+        await assert.rejects(store.verifyOutbound(pending), /INVALID_REMITTANCE_IDENTITY/);
+        assert.equal((await remits())[0].summary, null);
+        await setPatient(initial.personId);
         const history = (await get()).events;
         const actor = (action) => history.find((e) => e.action === action).actor_id;
         const changeActor = (id) =>
@@ -151,6 +160,11 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         };
         await verifyQueue(false);
         const reply = { documentId: doc.id, response: '999_ACCEPTED' };
+        await setPatient(other.personId);
+        await verifyQueue(true);
+        await assert.rejects(move('acknowledge', reply), /INVALID_REMITTANCE_IDENTITY/);
+        await setPatient(initial.personId);
+        await verifyQueue(false);
         const setPublication = (actor) =>
           db.query(
             "UPDATE audit_events SET actor=$1 WHERE entity='local_document' AND entity_id=$2 AND action='LOCAL_PUBLICATION'",

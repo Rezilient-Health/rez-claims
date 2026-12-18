@@ -1,9 +1,45 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
-import { LocalReview, parseCanonicalClaim } from '@rez-claims/contracts';
+import { LocalReview, parseCanonicalClaim, scenarios } from '@rez-claims/contracts';
 import { assertBalanced, reservationEvidence } from '@rez-claims/domain';
 
-type Claim = {
+import { fixture } from './fixture.js';
+
+export const identityEvidence = {
+  person: { select: { namespace: true, person_token: true } },
+  receipt: { select: { sha256: true, archive_ref: true, duplicate_of: true } },
+} as const;
+
+type Identity = {
+  batch_id: string;
+  scenario: string;
+  receipt_id: string;
+  canonical: unknown;
+  person: { namespace: string; person_token: string } | null;
+  receipt: { sha256: string; archive_ref: string; duplicate_of: string | null };
+};
+
+// The registry is local. Neither the submitted payer nor the member token
+// establishes an MPI link. Verify both against the generated source profile.
+export function verifyClaimIdentity(row: Identity) {
+  const input = parseCanonicalClaim(row.canonical);
+  const scenario = scenarios.find((s) => s === row.scenario);
+  if (!scenario) throw Error('INVALID_REMITTANCE_IDENTITY');
+  const expected = JSON.parse(fixture(row.batch_id, scenario).toString()).companion;
+  if (
+    row.person?.namespace !== 'synthetic-v1' ||
+    row.person.person_token !== input.memberId ||
+    input.memberId !== expected.memberId ||
+    input.payerId !== expected.payerId ||
+    row.receipt.duplicate_of !== null ||
+    row.receipt.archive_ref !== row.receipt.sha256 + '.bin' ||
+    input.source.receiptId !== row.receipt_id ||
+    input.source.sha256 !== row.receipt.sha256
+  )
+    throw Error('INVALID_REMITTANCE_IDENTITY');
+}
+
+type Claim = Identity & {
   id: string;
   receipt_id: string;
   claim_state: string;
@@ -24,6 +60,7 @@ export function verifyRemittance(
   row: Claim,
   published: boolean,
 ) {
+  verifyClaimIdentity(row);
   const input = parseCanonicalClaim(row.canonical);
   const review = LocalReview.parse(row.review);
   const amount = review.total;

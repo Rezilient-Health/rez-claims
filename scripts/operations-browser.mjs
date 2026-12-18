@@ -300,6 +300,19 @@ try {
   assert.equal(paid.payment, 'SETTLED');
   assert.equal(paid.remittance, 'SENT');
   assert.equal(paid.next, 'Await 835 response');
+  await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await p.locator('summary').filter({ hasText: 'Review 835' }).first().click();
+  const match = p.getByRole('region', { name: 'Claim and remittance match' });
+  const linkedClaim = original[0].claims.find((c) => c.id === claimId);
+  await match.getByText('Claims patient ID · ' + linkedClaim.personId).waitFor();
+  await match.getByText('Claim ID and 835 trace · ' + claimId).waitFor();
+  await checkPhonePanel(p, match);
+  await match.getByRole('link', { name: 'Open original 837' }).click();
+  const receiptDialog = p.getByRole('dialog');
+  await receiptDialog.getByText(claimId, { exact: true }).waitFor();
+  await receiptDialog.getByText(linkedClaim.personId, { exact: true }).waitFor();
+  await p.keyboard.press('Escape');
+  await p.goto(pilotUrl);
   const detailPath = '**/api/local-runs?batch=' + run;
   // Change only the browser response. Preserve durable settlement and remittance evidence.
   await p.route(detailPath, async (route) => {

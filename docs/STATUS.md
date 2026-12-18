@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.15 compare synthetic claim and remittance identity fields for the same encounter · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.14 rehearse mixed intake exceptions with a generated file and mobile review |
-| Current item | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
+| Previous item | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
+| Current item | B2.15 compare synthetic claim and remittance identity fields for the same encounter |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-patient-registry / 2fd98e8 |
-| Scope / paths | Operations Patients, read-only admin API and registry checks. Synthetic-only identity history. |
-| Next concrete step | Review the family example, then compare patient and claim fields in the synthetic 835. External eligibility, MPI matching and ownership are undecided. |
-| Next item in phase | B2.15 compare synthetic claim and remittance identity fields for the same encounter |
-| Next queued package | B2.15 compare synthetic claim and remittance identity fields for the same encounter |
+| Branch / base | feat/remittance-identity / 38fb06d |
+| Scope / paths | Synthetic claim, registry and 835 identity evidence, local review and isolated tests. Preserve prior outbound bytes. |
+| Next concrete step | Check the remittance comparison on mobile during the responsive regression pass. |
+| Next item in phase | E2.15 fix responsive form sizing across Operations and receipt views |
+| Next queued package | E2.15 fix responsive form sizing across Operations and receipt views |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.20 evidence below. |
+| Verification | See dated B2.15 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -903,3 +903,7 @@ RP-1724 · S2. Codex built an opt-in synthetic subscriber and dependent receipt 
 ### December 17, 2026 — C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history — awaiting_review
 
 RP-1731 · C2. Codex added read-only Operations Patients for the existing sandbox/admin directory roles. Search by name, individual token, patient ID or claim ID. Verified enrollment history and distinct receipt links. Synthetic names appear only for the known generated family file. npm run check passed 147 tests. Isolated browser verified registry search, enrolled claim navigation, mixed receipts, desktop and phone Operations and independent Demo. Local preview confirmed two patients, six claim IDs and one subscriber with identical replay IDs. 320/390/430px passed after a row width fix. No physical phone or hosted CI check. Client-side directory loading is for the local lab only. No external MPI, real processing or ownership inference.
+
+### December 17, 2026 — B2.15 compare synthetic claim and remittance identity fields for the same encounter — awaiting_review
+
+RP-1724. Codex added registry member and receipt checks at payment and 835 boundaries, original 837 navigation and a field comparison. Both remittance triggers and both claim types passed npm run test:remittance including a swapped patient link. The driver emitted a concurrent-query deprecation warning. Browser verification pending in E2.15. No new payload or external MPI mapping.

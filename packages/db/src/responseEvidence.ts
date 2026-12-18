@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from './generated/prisma/client.js';
-import { verifyRemittance } from './remittanceEvidence.js';
+import { identityEvidence, verifyRemittance } from './remittanceEvidence.js';
 
 const replies = ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'];
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -82,7 +82,7 @@ async function checkResponses(
       ...('claim' in scope ? { id: scope.claim } : { batch_id: { in: scope.batches } }),
       ...needsResponseCheck,
     },
-    include: { batch: { select: { s3_demo: true, trigger_at: true } } },
+    include: { ...identityEvidence, batch: { select: { s3_demo: true, trigger_at: true } } },
   });
   if (!claims.length) return issues;
   const claim_id = { in: claims.map((c) => c.id) };

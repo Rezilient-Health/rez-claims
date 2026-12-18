@@ -1185,10 +1185,24 @@ export function LocalRunPage() {
                           {d.summary && (
                             <details>
                               <summary>Review 835 · {money(d.summary.amount)}</summary>
-                              <small>Document · {d.id}</small>
-                              <p>
-                                Claim {d.summary.claim} · Trace {d.summary.trace}
-                              </p>
+                              <section
+                                className="remit-identity"
+                                aria-label="Claim and remittance match"
+                              >
+                                <h4>837 and 835 matched</h4>
+                                <p>Submitted reference · {d.summary.claim}</p>
+                                <p>Claim ID and 835 trace · {d.summary.trace}</p>
+                                <p>835 document ID · {d.id}</p>
+                                <h4>Internal patient link</h4>
+                                <p>Claims patient ID · {c.personId}</p>
+                                <p>
+                                  The synthetic 835 carries the claim reference and trace. The
+                                  patient link stays in the registry.
+                                </p>
+                                <Link to={'/demo/intake?receipt=' + c.receipt}>
+                                  Open original 837
+                                </Link>
+                              </section>
                               {d.summary.lines.map((l, i) => (
                                 <p key={i}>
                                   {l.code} · Billed {money(l.billed)} · Adjusted{' '}

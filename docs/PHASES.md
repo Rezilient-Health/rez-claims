@@ -1,6 +1,6 @@
 # Phase plan
 
-**C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.15 compare synthetic claim and remittance identity fields for the same encounter · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.15** — Verify the 835 against the original receipt and patient link and show what each document carries on mobile.
 - [x] **C2.20** — Add an Operations patient registry with separate claim history, eligibility links and unlinked MPI status.
 - [x] **B2.14** — Verify a synthetic subscriber and dependent in a mixed receipt, with same-file duplicates and separate routing outcomes.
 - [x] **B2.13** — Apply intake checks in archived order before routing, isolate duplicate and invalid claims, and show outcomes in receipt detail.
