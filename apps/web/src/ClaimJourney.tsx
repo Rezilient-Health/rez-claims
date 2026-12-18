@@ -1,3 +1,4 @@
+import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
 import { label, notes, human } from './ReviewReason.js';
@@ -145,7 +146,9 @@ export function journey(c: Claim, b: Batch) {
     if (c.remit === 'REJECTED')
       return [
         'Remittance rejected',
-        'Review the response with the exchange team. Reconciliation is blocked.',
+        rejectionReview(c)
+          ? 'Operations reviewed the rejection. Await correction instructions. Reconciliation remains blocked.'
+          : 'Review the response with the exchange team. Reconciliation is blocked.',
       ];
     if (c.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH'))
       return ['Check settlement', 'Verify the bank reference and confirm the corrected amount.'];

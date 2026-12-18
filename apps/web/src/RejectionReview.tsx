@@ -1,3 +1,4 @@
+import { rejectionReview } from '@rez-claims/contracts';
 import { useState } from 'react';
 import type { LocalRuns, OpsCommand } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
@@ -22,7 +23,7 @@ export function RejectionReview({
   const file = claim.documents.find((d) => d.kind === '835');
   const response = file?.response;
   const settled = claim.events.find((e) => e.action === 'SETTLE');
-  const reviewed = claim.events.find((e) => e.action.endsWith('_REJECTION_REVIEWED'));
+  const reviewed = rejectionReview(claim);
   if (
     blocked ||
     claim.responseIssue ||

@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.11 guide Operations through rejected 835 responses · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.12 surface reviewed rejections in recovery and handoff evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.19 standardize claim action buttons | F2.11 guide Operations through rejected 835 responses · awaiting_review | Review the Operations comparison and confirm the external correction process | F2.12 surface reviewed rejections in recovery and handoff evidence |
+| F2.11 guide Operations through rejected 835 responses | F2.12 surface reviewed rejections in recovery and handoff evidence · awaiting_review | Review the synthetic rejection handoff and confirm clearinghouse correction rules | G1.20 walk through a rejected 835 in the independent Demo |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

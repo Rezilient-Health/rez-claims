@@ -1,3 +1,4 @@
+import { rejectionReview } from '@rez-claims/contracts';
 import type { LocalRuns } from '@rez-claims/contracts';
 type Claim = LocalRuns[number]['claims'][number];
 export function RemittanceReply({ claim }: { claim: Claim }) {
@@ -29,7 +30,7 @@ export function RemittanceReply({ claim }: { claim: Claim }) {
       : file?.failed
         ? 'Check the delivery journal before retrying this file.'
         : claim.remit === 'REJECTED'
-          ? claim.events.some((e) => e.action.endsWith('_REJECTION_REVIEWED'))
+          ? rejectionReview(claim)
             ? 'Operations reviewed this rejection. Await correction instructions.'
             : 'Review the rejected response with Operations. Do not initiate another payout.'
           : claim.remit === 'ACKNOWLEDGED'

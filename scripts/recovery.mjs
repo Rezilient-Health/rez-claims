@@ -798,6 +798,15 @@ await sandbox(async (source) => {
           };
           const rejection = reply('facility', early ? 'TA1_REJECTED' : '999_REJECTED');
           await store.command(rejection, 'admin');
+          const declined = (await read()).claims.find((c) => c.id === rejection.id);
+          const investigation = {
+            ...rejection,
+            action: 'review_rejection',
+            version: declined.version,
+            digest: declined.documents.find((d) => d.id === rejection.documentId).sha256,
+          };
+          await store.operate(investigation);
+          assert.match(registerCSV(paymentRegister(await read())), /Rejection reviewed/);
           return {
             batch,
             early,
@@ -846,7 +855,20 @@ await sandbox(async (source) => {
             pilotEvidence(current).find((row) => row.c?.id === cmd.id),
           );
           assert.equal(waiting.next, early ? 'Confirm settlement' : 'Await 835 response');
-          assert.deepEqual(rejected.issues, ['Review rejected 835']);
+          assert.deepEqual(rejected.issues, ['Await 835 correction instructions']);
+          assert.equal(
+            rejected.c.events.filter((e) => e.action.endsWith('_REJECTION_REVIEWED')).length,
+            1,
+          );
+          await assert.rejects(
+            restored.operate({
+              ...rejection,
+              action: 'review_rejection',
+              version: rejected.c.version,
+              digest: rejected.c.documents.find((d) => d.id === rejection.documentId).sha256,
+            }),
+            /REJECTION_REVIEW_CONFLICT/,
+          );
           for (const { c } of [waiting, rejected]) {
             await assert.rejects(
               restored.command({ action: 'reconcile', id: c.id, version: c.version }, 'finance'),

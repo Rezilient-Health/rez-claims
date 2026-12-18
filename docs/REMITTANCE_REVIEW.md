@@ -23,3 +23,5 @@ In the [Operations queue](http://127.0.0.1:4311/?team=admin&stage=Remittance), o
 2. For a TA1, request the interchange control details. For a 999, request the group and transaction details. Ask Finance to check any outstanding settlement separately.
 3. After verifying the evidence, select the confirmation and choose **Record rejection review**. The service verifies the version, delivery, response and bank history under the run lock. The claim audit records the review against that document. Mismatched evidence pauses the review.
 4. The rejection stays visible pending correction instructions. The review cannot change the response, resend the 835, reissue payment or reconcile the claim. A corrected delivery requires approved partner rules.
+
+After review, the payment register still flags the exception. The pilot handoff shows **Await 835 correction instructions**. A missing or mismatched review cannot clear the investigation. The restore drill compares the original and restored register, verifies one recorded review per rejected delivery and rejects a second review.

@@ -234,9 +234,26 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         const rejected = await getSecond();
         assert.equal(rejected.status, 'Passed');
         assert.deepEqual(rejected.issues, ['Review rejected 835']);
+        const delivery = rejected.c.documents.find((d) => d.kind === '835');
+        await store.operate({
+          action: 'review_rejection',
+          id: second.id,
+          version: rejected.c.version,
+          documentId: delivery.id,
+          digest: delivery.sha256,
+          response: delivery.response,
+        });
+        const reviewed = await getSecond();
+        assert.deepEqual(reviewed.issues, ['Await 835 correction instructions']);
+        assert.equal(reviewed.next, 'Await 835 correction instructions');
+        const changed = await snapshot();
+        changed.claims.find((c) => c.id === second.id).events.at(-1).evidence_ref = randomUUID();
+        assert.deepEqual(pilotEvidence(changed).find((r) => r.scenario === 'facility').issues, [
+          'Review rejected 835',
+        ]);
         await assert.rejects(
           store.command(
-            { action: 'reconcile', id: second.id, version: rejected.c.version },
+            { action: 'reconcile', id: second.id, version: reviewed.c.version },
             'finance',
           ),
         );

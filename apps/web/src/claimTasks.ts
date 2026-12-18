@@ -1,3 +1,4 @@
+import { rejectionReview } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
 
 export const teamNames = {
@@ -71,9 +72,7 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
   if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
   if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];
   const tasks: Task[] = [];
-  const reviewed = local
-    ? c.events.some((e) => e.action.endsWith('_REJECTION_REVIEWED'))
-    : c.rejectionReviewed;
+  const reviewed = local ? !!rejectionReview(c) : c.rejectionReviewed;
   const remit = docs.find((d) => d.kind === '835');
   if (c.responseIssue || c.remit === 'REJECTED' || remit?.state === 'Failed')
     tasks.push(

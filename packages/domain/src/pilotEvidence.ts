@@ -1,4 +1,4 @@
-import { assess, type LocalRuns } from '@rez-claims/contracts';
+import { rejectionReview, assess, type LocalRuns } from '@rez-claims/contracts';
 import { reservationEvidence } from './reservationEvidence.js';
 
 type Run = LocalRuns[number];
@@ -71,7 +71,7 @@ export function pilotFollowUp(c: Claim, trigger: string) {
   ) {
     problems.push('Check 835 delivery and totals');
   } else if (c.remit === 'REJECTED' || (doc.response && doc.response !== '999_ACCEPTED')) {
-    problems.push('Review rejected 835');
+    problems.push(rejectionReview(c) ? 'Await 835 correction instructions' : 'Review rejected 835');
   } else if (
     (c.remit === 'ACKNOWLEDGED') !== (doc.response === '999_ACCEPTED') ||
     (c.remit === 'ACKNOWLEDGED' && (!doc.respondedAt || !event('999_ACCEPTED')))

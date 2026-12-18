@@ -1,4 +1,37 @@
 import type { LocalRuns } from './localRun.js';
+// Response verification on the server checks the corresponding audit event.
+// Only project a review that belongs to this exact rejected delivery.
+export function rejectionReview(c: LocalRuns[number]['claims'][number]) {
+  if (c.remit !== 'REJECTED' || c.responseIssue) return;
+  const files = c.documents.filter((d) => d.kind === '835');
+  const file = files[0];
+  if (
+    files.length !== 1 ||
+    !file?.sent ||
+    !file.respondedAt ||
+    !file.sha256 ||
+    !file.summary ||
+    file.summary.trace !== c.id ||
+    !['TA1_REJECTED', '999_REJECTED'].includes(file.response ?? '')
+  )
+    return;
+  const reviews = c.events.filter((e) => e.action.endsWith('_REJECTION_REVIEWED'));
+  const review = reviews[0];
+  const reply = c.events.find((e) => e.action === file.response);
+  if (
+    reviews.length === 1 &&
+    review &&
+    review.actor === 'simulated operations' &&
+    review.evidence_ref === file.id &&
+    review.action === file.response?.split('_')[0] + '_REJECTION_REVIEWED' &&
+    reply?.revision != null &&
+    review.revision != null &&
+    review.revision > reply.revision &&
+    review.revision <= c.version
+  )
+    return review;
+}
+
 export function paymentRegister(batch: LocalRuns[number]) {
   const disputed = new Set(
     batch.reservationGroups
@@ -54,7 +87,11 @@ export function paymentRegister(batch: LocalRuns[number]) {
       if (!settlement && event('BANK_MISMATCH')) issues.push('Bank discrepancy');
       if (settlement && !settlement.bank_reference) issues.push('Missing reference');
       if (c.remit === 'REJECTED' || doc?.failed || doc?.responseFailed)
-        issues.push('Gateway exception');
+        issues.push(
+          rejectionReview(c)
+            ? 'Rejection reviewed · Await correction instructions'
+            : 'Gateway exception',
+        );
       if (
         !!doc !== !!(batch.trigger === 'INITIATION' ? initiated : settlement) ||
         (doc &&
