@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { preview as vitePreview } from 'vite';
 import { chromium } from 'playwright';
 import { createApiServer } from '@rez-claims/api';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
 await browserSandbox((lab) =>
-  stage(lab, 2, async ({ store, worker, ids: [batch, baseline], rows }) => {
+  stage(lab, 3, async ({ store, worker, ids: [batch, baseline, outside], rows }) => {
     const [run] = await store.list(undefined, batch);
     const sample = (name) => run.claims.find((c) => c.scenario === name);
     const period = { start: '2026-01-01', end: '2026-12-31' };
@@ -77,7 +78,12 @@ await browserSandbox((lab) =>
     const api = 'http://127.0.0.1:' + server.address().port;
     const base = api + '/api/registered-report.csv?batch=' + batch;
     const browser = await chromium.launch();
+    let web;
     try {
+      web = await vitePreview({
+        configFile: false, root: 'apps/web', preview: { host: '127.0.0.1', port: 0 },
+      });
+      const root = 'http://127.0.0.1:' + web.httpServer.address().port;
       const beforeDates = (await store.list(undefined, batch))[0].claims;
       const datesUrl = api + '/api/schedule-coverage?batch=' + batch;
       const linesUrl = api + '/api/schedule-lines?batch=' + batch;
@@ -172,7 +178,7 @@ await browserSandbox((lab) =>
         await route.fulfill({ response });
       };
       await page.route('**/api/**', localApi);
-      await page.goto('http://127.0.0.1:4311/operations?tab=Reference%20data&run=' + batch);
+      await page.goto(root + '/operations?tab=Reference%20data&run=' + batch);
       const dates = page.getByRole('region', { name: 'Schedule dates' });
       await dates.getByText(/11 of 11 accepted claims need date review/).waitFor();
       await dates.getByText('Professional', { exact: true }).click();
@@ -264,7 +270,7 @@ await browserSandbox((lab) =>
       };
       // Inject integrity failures in the disposable database only.
       const candidate = sample('multi-unit');
-      await page.goto('http://127.0.0.1:4311/runs?batch=' + batch + '&claim=' + candidate.id);
+      await page.goto(root + '/runs?batch=' + batch + '&claim=' + candidate.id);
       const approve = page.getByRole('button', { name: 'Approve as priced' });
       await openActions();
       await approve.waitFor({ timeout: 8000 });
@@ -298,14 +304,14 @@ await browserSandbox((lab) =>
       await page.getByRole('button', { name: 'Run tools', exact: true }).click();
       await page.getByRole('button', { name: /Open worklist/ }).click();
       await page.getByLabel('Needs attention').selectOption('ROSTER_MISMATCH');
-      await page.getByText('22 matching items · Oldest first').waitFor();
+      await page.getByText('33 matching items · Oldest first').waitFor();
       await page.getByText(/Ask Benefits to verify the roster/).waitFor();
       assert.equal(await page.locator('.worklist .work-item').count(), 10);
       const alertPanel = page
         .locator('details')
         .filter({ has: page.getByLabel('Alert scope') })
         .last();
-      await page.getByText('Operational alerts · 22', { exact: true }).click();
+      await page.getByText('Operational alerts · 33', { exact: true }).click();
       await page.getByLabel('Alert scope').selectOption('selected');
       await page.getByText('Operational alerts · 11', { exact: true }).waitFor();
       await alertPanel.getByRole('button', { name: 'More alerts' }).click();
@@ -321,7 +327,7 @@ await browserSandbox((lab) =>
       await openActions();
       assert.equal(await approve.count(), 0);
       await closeActions();
-      await page.goto('http://127.0.0.1:4311/?search=' + candidate.id + '&reason=ROSTER_MISMATCH');
+      await page.goto(root + '/?search=' + candidate.id + '&reason=ROSTER_MISMATCH');
       await page.getByRole('button', { name: /Eligibility needs verification/ }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByText(/Ask Benefits to check the original roster/).waitFor();
@@ -364,7 +370,7 @@ await browserSandbox((lab) =>
         .click();
       await ackWarning.waitFor();
       await page.goto(
-        'http://127.0.0.1:4311/?search=' + candidate.id + '&reason=ACKNOWLEDGMENT_MISMATCH',
+        root + '/?search=' + candidate.id + '&reason=ACKNOWLEDGMENT_MISMATCH',
       );
       await page.getByRole('button', { name: /Check acknowledgments/ }).click();
       await dialog.getByText(/Ask Operations to compare the 837 receipt/).waitFor();
@@ -395,7 +401,7 @@ await browserSandbox((lab) =>
       await approve.click();
       await drawer.getByText(/Ask Pricing to verify the schedule/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await page.goto('http://127.0.0.1:4311/operations?tab=Payments&run=' + batch);
+      await page.goto(root + '/operations?tab=Payments&run=' + batch);
       await page.getByText(/Reservation paused/).waitFor();
       const reserve = page.getByRole('button', { name: 'Approve and reserve batch' });
       assert.ok(await reserve.isDisabled());
@@ -429,7 +435,7 @@ await browserSandbox((lab) =>
         ['reused-control', 'Interchange rejected', 'Control number reused'],
       ]) {
         await page.goto(
-          'http://127.0.0.1:4311/runs?batch=' + batch + '&claim=' + sample(scenario).id,
+          root + '/runs?batch=' + batch + '&claim=' + sample(scenario).id,
         );
         await page.locator('summary').filter({ hasText: 'Files and history' }).click();
         await responses.locator('summary').filter({ hasText: summary }).click();
@@ -440,7 +446,7 @@ await browserSandbox((lab) =>
         );
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
-      await page.goto('http://127.0.0.1:4311/operations?tab=Tests&run=' + batch);
+      await page.goto(root + '/operations?tab=Tests&run=' + batch);
       const pilot = page.getByRole('region', { name: 'Scenario evidence' });
       await pilot.getByText('14 of 14 passed').waitFor();
       await pilot.getByText('0 of 3 approvals reconciled').waitFor();
@@ -509,7 +515,7 @@ await browserSandbox((lab) =>
           .first()
           .waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const payments = 'http://127.0.0.1:4311/operations?tab=Payments&run=';
+      const payments = root + '/operations?tab=Payments&run=';
       const beforeFunding = await store.list(undefined, batch);
       await page.goto(payments + batch);
       const funding = page.getByRole('region', { name: 'Funding simulation' });
@@ -591,7 +597,7 @@ await browserSandbox((lab) =>
       await page.getByRole('link', { name: 'Review batch evidence' }).click();
       await checks.getByText('Finance review required').waitFor();
       await changeReserve(15000);
-      await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
+      await page.goto(root + '/operations?tab=Reports');
       const panel = page.getByRole('region', { name: 'Registered group payments' });
       await panel.getByLabel('Payment report run').selectOption(batch);
       await panel.getByText('Unresolved claims · 1').waitFor();
@@ -662,6 +668,76 @@ await browserSandbox((lab) =>
       const refreshOverview = () =>
         page.getByRole('button', { name: 'Refresh', exact: true }).click();
       const evidencePanel = page.getByRole('region', { name: 'Payment evidence' });
+      // A third run is outside both sides of the selected comparison.
+      const external = rows[2];
+      const returnedRef = randomUUID();
+      for (const [index, action] of ['approve', 'reserve', 'initiate', 'settle'].entries()) {
+        await store.command({
+          action, id: external.id, version: external.version + index,
+          ...(action === 'settle' ? { confirmedCents: 12500, bankReference: randomUUID() } : {}),
+        }, action === 'approve' ? 'reviewer' : 'finance');
+      }
+      await worker.tick();
+      const outsideClaim = (await store.list(undefined, outside))[0].claims.find((c) => c.id === external.id);
+      await store.operate({
+        action: 'return_payment', id: external.id, version: outsideClaim.version, reference: returnedRef,
+      });
+      const checkSharedHold = async () => {
+        await refreshOverview();
+        await panel.getByText(/verification required for the baseline run.*Shared bank reference/).waitFor({ timeout: 10000 });
+        assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
+        assert.equal(await comparison.getByText(/Change in net/).count(), 0);
+        assert.equal(await panel.getByText(/Payment events verified/).count(), 0);
+        await checkPhonePanel(page, panel);
+      };
+      // Test a newly visible conflict before any bank issue flags arrive.
+      const duplicateRef = async (route) => {
+        const response = await route.fetch({ url: api + '/api/operations' });
+        const json = await response.json();
+        json.rows.find((r) => r.id === external.id).bank.push(settlement.bank_reference.toUpperCase());
+        await route.fulfill({ response, json });
+      };
+      await page.route('**/api/operations', duplicateRef);
+      await checkSharedHold();
+      await page.unroute('**/api/operations', duplicateRef);
+      await refreshOverview();
+      await comparison.getByText('Change in net −$125.00').waitFor();
+
+      // Corrupt only the disposable settlement and verify both sides of the collision.
+      const selectedReport = api + '/api/registered-report?batch=' + batch;
+      const scopedUrl = async (range, detail) => {
+        const response = await fetch(selectedReport + range);
+        assert.equal(response.status, 200);
+        const version = response.headers.get('X-Report-Version');
+        assert.match(version, /^[a-f0-9]{64}$/);
+        return b + range + detail + '&version=' + version;
+      };
+      const siteExportUrl = await scopedUrl('', '&detail=sites');
+      const emptyExport = await scopedUrl(emptyPeriod, '');
+      assert.equal((await fetch(siteExportUrl)).status, 200);
+      assert.equal((await fetch(emptyExport)).status, 404);
+      await changeBank(returnedRef);
+      try {
+        await checkSharedHold();
+        for (const url of [
+          base, b, siteExportUrl, emptyExport, paired, datedUrl,
+          compareUrl + baseline, compareUrl + baseline + emptyPeriod,
+          api + '/api/registered-report?batch=' + baseline + '&baseline=' + batch,
+          api + '/api/registered-report?batch=' + outside,
+        ]) {
+          const response = await fetch(url);
+          assert.equal(response.status, 409, url);
+          assert.equal(response.headers.get('content-disposition'), null);
+          assert.deepEqual(await response.json(), { error: 'unverified_totals' });
+        }
+        assert.equal((await fetch(base.replace(batch, baseline))).status, 200);
+      } finally {
+        await changeBank(settlement.bank_reference);
+      }
+      await refreshOverview();
+      await comparison.getByText('Change in net −$125.00').waitFor();
+      assert.equal((await fetch(siteExportUrl)).status, 200);
+      console.log('Cross-run settlement and return collision withheld both owners, scoped reports and comparisons.');
       for (const kind of ['999', '277CA', '835', 'reserve']) {
         const doc =
           kind === 'reserve'
@@ -733,7 +809,7 @@ await browserSandbox((lab) =>
       await verifyHold('the baseline run');
       await comparison.getByText('Change in net −$125.00').waitFor();
       const remittance = (await latest()).documents.find((d) => d.kind === '835');
-      await page.goto('http://127.0.0.1:4311/runs?batch=' + batch + '&claim=' + id);
+      await page.goto(root + '/runs?batch=' + batch + '&claim=' + id);
       await openActions();
       const replyPanel = page.getByRole('region', { name: '835 response' });
       await replyPanel.getByText(/Awaiting gateway reply/).waitFor();
@@ -751,7 +827,7 @@ await browserSandbox((lab) =>
         store.command({ id, version: (await latest()).version, action: 'reconcile' }, 'finance'),
         /BANK_EVIDENCE_MISMATCH/,
       );
-      await page.goto('http://127.0.0.1:4311/?search=' + id + '&reason=BANK_HISTORY_CONFLICT');
+      await page.goto(root + '/?search=' + id + '&reason=BANK_HISTORY_CONFLICT');
       await page.getByRole('button', { name: /Check bank history/ }).click();
       await dialog.getByText(/Ask Finance to compare/).waitFor();
       await dialog.getByRole('link', { name: /Open claim history/ }).click();
@@ -808,7 +884,7 @@ await browserSandbox((lab) =>
       await openActions();
       await replyPanel.getByText(/Verification required/).waitFor();
       await closeActions();
-      await page.goto('http://127.0.0.1:4311/?search=' + id + '&reason=REMITTANCE_MISMATCH');
+      await page.goto(root + '/?search=' + id + '&reason=REMITTANCE_MISMATCH');
       await page.getByRole('button', { name: /Check 835 response/ }).click();
       await dialog.getByText(/Keep reconciliation paused/).waitFor();
       await dialog.getByRole('link', { name: /Open claim history/ }).click();
@@ -829,7 +905,7 @@ await browserSandbox((lab) =>
         (await latest()).documents.find((d) => d.id === remittance.id).response,
         '999_ACCEPTED',
       );
-      await page.goto('http://127.0.0.1:4311/operations?tab=Reports');
+      await page.goto(root + '/operations?tab=Reports');
       await panel.getByLabel('Payment report run').selectOption(batch);
       await comparison.getByLabel('Comparison run').selectOption(baseline);
       await comparison.getByText('Change in net +$125.00').waitFor();
@@ -929,7 +1005,7 @@ await browserSandbox((lab) =>
       // Simulate an authorized file still in transit when a different tab changes role.
       const second = await page.context().newPage();
       await second.route('**/api/**', localApi);
-      await second.goto('http://127.0.0.1:4311/demo/queue');
+      await second.goto(root + '/demo/queue');
       const employee = second.getByRole('button', { name: 'Employee session' });
       await employee.click();
       await second.getByLabel('Employee role').selectOption('reviewer');
@@ -1171,6 +1247,7 @@ await browserSandbox((lab) =>
       );
     } finally {
       await browser.close();
+      await web?.close();
       server.close();
       server.closeAllConnections();
       await receipts.close();

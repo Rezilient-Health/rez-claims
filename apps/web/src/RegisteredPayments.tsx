@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ServicePeriod,
+  bankReferenceConflicts,
   paymentEvidenceIssues,
   RegisteredComparison,
   RegisteredReport,
@@ -45,13 +46,16 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
   const period = ServicePeriod.safeParse({ from, through }).data;
   const invalid = !!(from || through) && !period;
   // Check both complete runs, even when the report and receipt filters differ.
-  const selectedRows = rows.filter((r) => r.batch === batch || r.batch === other?.id);
-  const reasons = new Set(selectedRows.flatMap(paymentEvidenceIssues));
-  const conflicts = new Set(
-    selectedRows
-      .filter((r) => r.bankIssue || r.unmatchedReference || paymentEvidenceIssues(r).length)
-      .map((r) => r.batch),
-  );
+  // A reference can also belong to a claim outside either comparison run.
+  const shared = bankReferenceConflicts(rows);
+  const reasons = new Set<string>();
+  const conflicts = new Set<string>();
+  for (const row of rows) {
+    if (row.batch !== batch && row.batch !== other?.id) continue;
+    const issues = paymentEvidenceIssues(row, shared);
+    if (row.bankIssue || row.unmatchedReference || issues.length) conflicts.add(row.batch);
+    for (const reason of issues) reasons.add(reason);
+  }
   const currentBlocked = !!batch && conflicts.has(batch);
   const baselineBlocked = !!other && conflicts.has(other.id);
   const blocked = currentBlocked || baselineBlocked;

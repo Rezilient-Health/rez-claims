@@ -15,7 +15,7 @@ export const DailyQuery = z
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to);
 
-export function paymentEvidenceIssues(row: CaseRow) {
+export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string, string>) {
   const issues: string[] = [];
   if (row.approvalAuditIssue) issues.push('Approval audit');
   else if (row.reservationIssue) issues.push('Approval and reservation');
@@ -25,6 +25,7 @@ export function paymentEvidenceIssues(row: CaseRow) {
     if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
     if (row.responseIssue) issues.push('835 history');
   }
+  if (shared?.has(row.id)) issues.push('Shared bank reference');
   return issues;
 }
 
@@ -45,8 +46,7 @@ export function dailyReport(
     rows.map((row) => (shared.has(row.id) ? { ...row, bankIssue: true } : row)),
   );
   const evidence = rows.flatMap((row) => {
-    const reasons = paymentEvidenceIssues(row);
-    if (shared.has(row.id)) reasons.push('Shared bank reference');
+    const reasons = paymentEvidenceIssues(row, shared);
     return reasons.length ? [{ row, reasons }] : [];
   });
   const disputedIds = new Set([
