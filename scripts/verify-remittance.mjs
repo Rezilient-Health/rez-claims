@@ -25,6 +25,11 @@ export async function verifyPacket(read, expectedHash) {
     manifest.synthetic === true && manifest.unit === 'cents' && manifest.runs?.length === 2,
     'Expected two synthetic runs in cents',
   );
+  if (manifest.reviewSha256 !== undefined)
+    check(
+      digest(await read('review.html')) === manifest.reviewSha256,
+      'Review page digest mismatch',
+    );
   const seen = new Set();
   function unique(id, field) {
     check(

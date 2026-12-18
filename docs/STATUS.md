@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.6 expose per-case source and response comparisons in the generated manual review packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree |
-| Current item | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts |
+| Previous item | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts |
+| Current item | F3.6 expose per-case source and response comparisons in the generated manual review packet |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ba154c5 |
-| Scope / paths | Synthetic JSON remittance review packet, offline verification, negative tests and reviewer instructions. No partner X12 or private schedules. |
-| Next concrete step | Review offline packet verification and add a readable source-to-response comparison for each case |
-| Next item in phase | F3.6 expose per-case source and response comparisons in the generated manual review packet |
-| Next queued package | F3.6 expose per-case source and response comparisons in the generated manual review packet |
+| Branch / base | feat/patient-link-alerts / 4599033 |
+| Scope / paths | Synthetic review packet generator, offline HTML and browser validation. No network dependencies in the generated report. |
+| Next concrete step | Review the four offline comparisons and inventory evidence still needed for trading partner acceptance |
+| Next item in phase | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
+| Next queued package | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.5 evidence below. |
+| Verification | See dated F3.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1247,3 +1247,7 @@ scripts/bank-reference-drill.mjs passed against disposable PostgreSQL. Substitut
 ### December 18, 2026 — F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts — awaiting_review
 
 Added scripts/verify-remittance.mjs and instructions in docs/REMITTANCE_REVIEW.md. npm run test:remittance passed for four synthetic cases in two temporary databases. Altered service units, adjustments, trace and reused references failed even after recomputing file hashes. The offline CLI passed with and without a saved digest and rejected a wrong digest. No real rates or trading partner data used. Human acceptance pending.
+
+### December 18, 2026 — F3.6 expose per-case source and response comparisons in the generated manual review packet — awaiting_review
+
+Generated review.html alongside the synthetic JSON examples. The page uses the Rezilient logo, separate release settings, source and response links, expandable payment evidence and a manifest digest check. npm run test:remittance -- --browser passed with temporary PostgreSQL and offline Chromium at 320, 390, 430, 820 and 1440 pixels. Verified current and previous packet formats using saved manifest digests. The check is in the validation workflow. CI itself has not run here. PostgreSQL emitted a driver deprecation warning about overlapping queries. Synthetic amounts only. Partner acceptance, real release timing and independent human evidence remain open.

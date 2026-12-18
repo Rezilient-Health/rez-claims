@@ -1,6 +1,6 @@
 # Review a synthetic remittance
 
-Run `npm run db:up`, `npm run build` and `npm run test:remittance` from the repo root. The drill creates two disposable databases and a fresh ignored `.local/remittance-review-*` folder. Open the README at the printed path. It includes two separate runs of the same cases. One produces the response on simulated payment initiation and the other waits for matching settlement.
+Run `npm run db:up`, `npm run build` and `npm run test:remittance` from the repo root. The drill creates two disposable databases and a fresh ignored `.local/remittance-review-*` folder. Open `review.html` at the printed path. It includes two separate runs of the same cases. One produces the response on simulated payment initiation and the other waits for matching settlement.
 
 | Input | Synthetic service | Billed | Adjustment | Paid |
 | --- | --- | ---: | ---: | ---: |
@@ -8,12 +8,12 @@ Run `npm run db:up`, `npm run build` and `npm run test:remittance` from the repo
 | Institutional 837I | SITE | $600 | $200 | $400 |
 | Per run | | $900 | $375 | $525 |
 
-1. Open the input and output JSON files sharing a prefix. Match the first CLM field to the output claim reference. Verify the service, units, billed amount, adjustment and paid amount. JSON money values are integer cents.
+1. Select **At initiation** or **At settlement**. Compare each submitted 837 with the 835, then expand **Payment and delivery evidence**. Use **Open 837** and **Open 835** to inspect the JSON files. Match the first CLM field to the output claim reference. Verify the service, units, billed amount, adjustment and paid amount. JSON money values are integer cents.
 2. Use the manifest to compare the input receipt and hash, output document ID and hash, claim trace and simulated settlement reference. References are unique across the four examples.
 3. Verify that no document appears before its configured trigger. The drill checks the stored outbound bytes, retries the worker, applies a synthetic accepted 999 and reconciles each payment. A deliberately altered service line must fail before publication and after acknowledgment. Only the disposable test changes and restores that data.
 4. Keep these results separate from partner acceptance. The documents are synthetic JSON with fixture envelopes. Never send them to a trading partner. Actual X12 output requires the implementation guides, approved samples, control rules, payer and submitter information, signed pricing, release timing and independent expected amounts. Human reviewers must confirm both cases.
 
-The drill reads no private workbooks or partner directories. It runs locally and in the validation workflow. No bank or S3 connection is needed.
+Run `npm run test:remittance -- --browser` with Playwright Chromium installed to exercise the offline review page at five widths from 320 through 1440 pixels. The drill reads no private workbooks or partner directories. It runs locally and in the validation workflow. No bank or S3 connection is needed.
 
 ## Recheck a saved packet offline
 
@@ -23,7 +23,7 @@ Save the verification command printed by `npm run test:remittance` separately fr
 node scripts/verify-remittance.mjs <packet-folder> <saved-manifest-sha256>
 ```
 
-The verifier checks both release settings, all four synthetic claims, unique identifiers, file digests, claim and service details, amounts and recorded outcomes. A mismatch exits with a nonzero status. Preserve the original packet and compare the flagged case with the generation log before relying on it. Without a separately saved digest, the verifier checks internal consistency only. It cannot independently attest to bank activity, partner acceptance or the accuracy of a contract rate.
+The verifier checks the saved review page digest when present, both release settings, all four synthetic claims, unique identifiers, file digests, claim and service details, amounts and recorded outcomes. A mismatch exits with a nonzero status. Preserve the original packet and compare the flagged case with the generation log before relying on it. Without a separately saved digest, the verifier checks internal consistency only. It cannot independently attest to bank activity, partner acceptance or the accuracy of a contract rate.
 
 ## Investigate a rejected 835
 

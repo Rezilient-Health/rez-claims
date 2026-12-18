@@ -1,6 +1,6 @@
 # rez-claims
 
-**F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F3.6 expose per-case source and response comparisons in the generated manual review packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts · awaiting_review | Review offline packet verification and add a readable source-to-response comparison for each case | F3.6 expose per-case source and response comparisons in the generated manual review packet |
+| F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts | F3.6 expose per-case source and response comparisons in the generated manual review packet · awaiting_review | Review the four offline comparisons and inventory evidence still needed for trading partner acceptance | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

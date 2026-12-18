@@ -1,3 +1,4 @@
+import { renderReview } from './remittance-review.mjs';
 import { verifyPacket } from './verify-remittance.mjs';
 import { paymentRegister, registerCSV } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
@@ -326,6 +327,8 @@ const path = await mkdtemp('.local/remittance-review-');
 const summary = [
   '# Synthetic remittance review',
   '',
+  '[Compare the four examples](review.html)',
+  '',
   'Local JSON fixtures only. No X12 transmission or bank transfer. Each trigger repeats the same two cases. Compare the runs separately.',
   '',
   '| Release | Input | Service | Billed | Adjustment | Paid | Response | Payment |',
@@ -355,9 +358,19 @@ summary.push(
   '',
   'Partner acceptance and release timing remain open.',
 );
+artifacts.set('review.html', await renderReview(packet, artifacts));
 artifacts.set(
   'manifest.json',
-  JSON.stringify({ synthetic: true, unit: 'cents', runs: packet }, null, 2) + '\n',
+  JSON.stringify(
+    {
+      synthetic: true,
+      unit: 'cents',
+      reviewSha256: digest(artifacts.get('review.html')),
+      runs: packet,
+    },
+    null,
+    2,
+  ) + '\n',
 );
 artifacts.set('README.md', summary.join('\n') + '\n');
 for (const [file, bytes] of artifacts) {
@@ -365,7 +378,9 @@ for (const [file, bytes] of artifacts) {
   assert.equal(digest(await readFile(join(path, file))), digest(bytes));
 }
 console.log(
-  'Synthetic 837P and 837I remittance review passed for both triggers. Open ' + path + '/README.md',
+  'Synthetic 837P and 837I remittance review passed for both triggers. Open ' +
+    path +
+    '/review.html',
 );
 
 const manifestDigest = digest(artifacts.get('manifest.json'));
@@ -409,3 +424,15 @@ await challenge(
   (_, replace) => replace('835', 'outputSha256', (d) => (d.trace = randomUUID())),
   /remittance identity/,
 );
+
+await assert.rejects(
+  verifyPacket(
+    (file) => (file === 'review.html' ? 'changed' : artifacts.get(file)),
+    manifestDigest,
+  ),
+  /Review page digest mismatch/,
+);
+if (process.argv.includes('--browser')) {
+  const { reviewInBrowser } = await import('./remittance-review-browser.mjs');
+  await reviewInBrowser(path, packet);
+}
