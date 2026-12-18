@@ -15,6 +15,14 @@ export const DailyQuery = z
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to);
 
+const referenceLabels: Record<NonNullable<CaseRow['referenceIssues']>[number], string> = {
+  PATIENT_LINK_MISMATCH: 'Patient identity',
+  DUPLICATE_EVIDENCE_MISMATCH: 'Duplicate review',
+  REFERENCE_MISMATCH: 'Reference version',
+  SCHEDULE_MISMATCH: 'Fee schedule',
+  ROSTER_MISMATCH: 'Eligibility roster',
+};
+
 export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string, string>) {
   const issues: string[] = [];
   if (row.approvalAuditIssue) issues.push('Approval audit');
@@ -22,6 +30,7 @@ export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string,
   if (row.missingBatchApproval) issues.push('Batch approval list missing');
   if (row.missingPaymentActor) issues.push('Approval or reservation actor ID missing');
   if (row.claim === 'APPROVED') {
+    for (const issue of row.referenceIssues ?? []) issues.push(referenceLabels[issue]);
     if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
     if (row.responseIssue) issues.push('835 history');
   }

@@ -56,8 +56,8 @@ export function PaymentEvidence({ evidence }: { evidence: Evidence }) {
       </div>
       <p>
         Finance checks approvals and reservations. Operations checks acknowledgments and 835
-        history. A claim can have several issues. Filtering this list leaves report totals and holds
-        unchanged.
+        history. Benefits checks eligibility rosters and Pricing checks fee schedules. Filtering
+        this list leaves report totals and holds unchanged.
       </p>
       {!matches.length && <p>No remaining matches. Choose another issue or view all issues.</p>}
       {matches.map(({ row, reasons }) => (

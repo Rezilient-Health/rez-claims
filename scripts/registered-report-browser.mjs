@@ -798,6 +798,36 @@ await browserSandbox((lab) =>
       for (const [url] of exportsToCheck) assert.equal((await fetch(url)).status, 200, url);
       assert.equal((await fetch(siteExportUrl)).status, 200);
       console.log('Cross-run settlement and return collision withheld both owners, scoped reports and comparisons.');
+      const dailyUrl = api + '/api/daily-report.csv';
+      for (const [field, reason] of [['schedule', 'Fee schedule'], ['roster', 'Eligibility roster']]) {
+        const changeReview = (review) =>
+          lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2', [review, id]);
+        await changeReview({ ...originalReview, [field]: randomUUID() });
+        try {
+          await refreshOverview();
+          await evidencePanel.getByText(reason, { exact: true }).first().waitFor();
+          await panel.getByText(/verification required for the baseline run/).waitFor();
+          assert.equal(await comparison.getByText(/Change in net/).count(), 0);
+          assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
+          assert.equal(await page.getByRole('button', { name: 'Download daily CSV' }).count(), 0);
+          await checkPhonePanel(page, evidencePanel);
+          for (const url of [
+            dailyUrl, base, siteExportUrl, emptyExport, paired, selectedReport,
+            api + '/api/registered-report?batch=' + baseline + '&baseline=' + batch + emptyPeriod,
+          ]) {
+            const response = await fetch(url);
+            assert.equal(response.status, 409, field + ' ' + url);
+            assert.deepEqual(await response.json(), { error: 'unverified_totals' });
+          }
+          assert.equal((await fetch(api + '/api/registered-report?batch=' + baseline)).status, 200);
+        } finally {
+          await changeReview(originalReview);
+        }
+        await refreshOverview();
+        await comparison.getByText('Change in net −$125.00').waitFor();
+        for (const url of [dailyUrl, siteExportUrl]) assert.equal((await fetch(url)).status, 200);
+      }
+      console.log('Disputed pricing and roster references pause reports and recover independently.');
       for (const kind of ['999', '277CA', '835', 'reserve']) {
         const doc =
           kind === 'reserve'

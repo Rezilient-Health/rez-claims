@@ -169,3 +169,31 @@ test('a shared reference excludes an otherwise valid pending reserve from verifi
   assert.equal(report.holds[0]?.disputed, true);
   assert.equal(pending.bankIssue, false);
 });
+
+test('approved reference disputes pause only the affected daily selection', () => {
+  const affected: CaseRow = {
+    ...current,
+    referenceIssues: [
+      'PATIENT_LINK_MISMATCH',
+      'DUPLICATE_EVIDENCE_MISMATCH',
+      'REFERENCE_MISMATCH',
+      'SCHEDULE_MISMATCH',
+      'ROSTER_MISMATCH',
+    ],
+  };
+  const other = row(s3.id, disputed.at);
+  const selection = { runs: data.runs, rows: [affected, other] };
+  const report = dailyReport(selection, {});
+  assert.equal(report.conflicts, 1);
+  assert.equal(report.csv, null);
+  assert.deepEqual(report.evidence[0]?.reasons, [
+    'Patient identity',
+    'Duplicate review',
+    'Reference version',
+    'Fee schedule',
+    'Eligibility roster',
+  ]);
+  assert.ok(dailyReport(selection, { source: 's3' }).csv);
+  assert.ok(dailyReport(selection, { from: '2026-04-11' }).csv);
+  assert.ok(dailyReport({ ...selection, rows: [current, other] }, {}).csv);
+});

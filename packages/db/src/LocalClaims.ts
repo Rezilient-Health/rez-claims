@@ -347,7 +347,7 @@ function simulation(tx: Tx, id: string) {
 async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   const run = await tx.local_batches.findFirst({
     where: { id: batch, s3_demo: false, ready: true, replay_of: null },
-    select: { id: true },
+    select: { id: true, reference_version: true },
   });
   if (!run) return null;
   const rows = await tx.local_claims.findMany({
@@ -372,6 +372,15 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
     );
     if (rows.some((row) => row.scenario === 'possible-duplicate' && !duplicates.links.has(row.id)))
       throw Error('DUPLICATE_EVIDENCE_MISMATCH');
+  }
+  // Check the original pricing inputs before any service-period or employer filter.
+  // Identity and duplicate links have already been checked above.
+  const check = await issueLookup(tx, [run.reference_version]);
+  for (const row of rows) {
+    const { referenceIssues } = check(run.reference_version, row.review, false, false);
+    if (referenceIssues?.includes('REFERENCE_MISMATCH')) throw Error('REFERENCE_CHANGED');
+    if (referenceIssues?.includes('SCHEDULE_MISMATCH')) throw Error('SCHEDULE_CHANGED');
+    if (referenceIssues?.includes('ROSTER_MISMATCH')) throw Error('ROSTER_CHANGED');
   }
   const directory = (await verifiedEmployerHistory(tx)).map((e) => e.change);
   const journal = async (ids?: string[]) => {
