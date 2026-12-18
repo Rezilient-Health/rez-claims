@@ -372,3 +372,9 @@
 .ops .recovery-check button {
   min-height: 44px;
 }
+
+.pilot-evidence .tools button {
+  min-height: 44px;
+  white-space: normal;
+  max-width: 100%;
+}

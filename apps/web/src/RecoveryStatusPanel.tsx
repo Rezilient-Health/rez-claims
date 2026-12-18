@@ -1,11 +1,11 @@
 import { RecoveryStatus } from '@rez-claims/contracts';
 import { useQuery } from '@tanstack/react-query';
 
-export function RecoveryStatusPanel() {
-  const query = useQuery({
+export function useRecoveryStatus(poll = false) {
+  return useQuery({
     queryKey: ['recovery-status'],
     retry: false,
-    refetchInterval: 30000,
+    refetchInterval: poll ? 30000 : false,
     queryFn: async ({ signal }) => {
       const response = await fetch('/api/recovery-status', { signal, cache: 'no-store' });
       if (response.status === 404) return null;
@@ -13,6 +13,10 @@ export function RecoveryStatusPanel() {
       return RecoveryStatus.parse(await response.json());
     },
   });
+}
+
+export function RecoveryStatusPanel() {
+  const query = useRecoveryStatus(true);
   const data = query.data;
   if (data === null && !query.isError) return null;
   return (

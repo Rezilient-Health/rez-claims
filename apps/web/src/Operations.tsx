@@ -1063,7 +1063,11 @@ export function Operations() {
             (batch.s3Demo || batch.referenceVersion || info?.replay ? (
               <p>Choose a baseline local run for these checks.</p>
             ) : (
-              <PilotEvidence key={batch.id} batch={batch} />
+              <PilotEvidence
+                key={batch.id}
+                batch={batch}
+                canDownload={!!info && !detail.isError && !index.isError && batch.id === run}
+              />
             ))}
         </section>
       )}

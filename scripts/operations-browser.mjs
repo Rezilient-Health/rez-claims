@@ -2,7 +2,7 @@ import { presentationActions } from './presentation-actions.mjs';
 import { checkPhonePanel, phoneWidths } from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { createPreview } from '@rez-claims/api';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -85,6 +85,27 @@ try {
   await evidence.getByText('0 of 0 approvals reconciled').waitFor();
   assert.equal(await evidence.getByRole('link').count(), 14);
   await checkPhonePanel(p, evidence);
+  async function downloadEvidence() {
+    const event = p.waitForEvent('download');
+    await evidence.getByRole('button', { name: 'Download all scenarios (JSON)' }).click();
+    const file = await event;
+    assert.equal(file.suggestedFilename(), 'synthetic-pilot-' + run + '.json');
+    return JSON.parse(await readFile(await file.path(), 'utf8'));
+  }
+  await evidence.getByLabel('Scenario evidence filter').selectOption('open');
+  const pilotSnapshot = await downloadEvidence();
+  assert.equal(pilotSnapshot.run, run);
+  assert.equal(pilotSnapshot.scenarios.length, 14);
+  assert.ok(pilotSnapshot.scenarios.every((s) => s.baseline === 'Passed' && s.issues.length === 0));
+  assert.equal(pilotSnapshot.approvals, 0);
+  assert.ok(
+    ['empty', 'failed', 'verified'].includes(pilotSnapshot.independentRecoveryDrill.result.state),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(pilotSnapshot),
+    /SYN-|receiptId|submission|memberId|claimReference|sha256/i,
+  );
+  await evidence.getByLabel('Scenario evidence filter').selectOption('all');
   const rules = p.getByRole('region', { name: 'Review readiness' });
   await rules.getByText('5 of 11 accepted claims pass rule checks').waitFor();
   await rules.getByLabel('Readiness filter').selectOption('Rule candidates');

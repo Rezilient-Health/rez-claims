@@ -1,3 +1,4 @@
+import { useRecoveryStatus } from './RecoveryStatusPanel.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
@@ -5,12 +6,50 @@ import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { human, label } from './ReviewReason.js';
 import { money } from './demoModel.js';
 
-export function PilotEvidence({ batch }: { batch: LocalRuns[number] }) {
+export function PilotEvidence({
+  batch,
+  canDownload,
+}: {
+  batch: LocalRuns[number];
+  canDownload: boolean;
+}) {
   const rows = pilotEvidence(batch);
   const [filter, select] = useState('all');
   const flagged = rows.filter((r) => r.issues.length);
   const approved = rows.filter((r) => r.c?.claim === 'APPROVED');
   const reconciled = approved.filter((r) => r.next === 'Reconciled');
+  const drill = useRecoveryStatus();
+  function download() {
+    const report = {
+      format: 'synthetic-pilot-v1',
+      scope: 'Local simulation only. Partner validation and release approval remain open.',
+      exportedAt: new Date().toISOString(),
+      run: batch.id,
+      remitTrigger: batch.trigger,
+      approvals: approved.length,
+      reconciled: reconciled.length,
+      scenarios: rows.map(({ scenario, status, c, next, issues }) => ({
+        scenario,
+        baseline: status,
+        claim: c?.claim ?? null,
+        payableCents: c?.review?.total ?? null,
+        payment: c?.payment ?? null,
+        remittance: c?.remit ?? null,
+        next,
+        issues,
+      })),
+      independentRecoveryDrill: {
+        scope:
+          'Separate synthetic backup. Version 1 covers archives only. Version 2 includes simulated settlement and 835 publication.',
+        result: drill.isError || !drill.data ? { state: 'unavailable' } : drill.data,
+      },
+    };
+    const link = document.createElement('a');
+    link.href =
+      'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(report, null, 2));
+    link.download = 'synthetic-pilot-' + batch.id + '.json';
+    link.click();
+  }
   const visible =
     filter === 'issues'
       ? flagged
@@ -46,6 +85,11 @@ export function PilotEvidence({ batch }: { batch: LocalRuns[number] }) {
           <option value="approved">Approved claims ({approved.length})</option>
           <option value="open">Open payments ({approved.length - reconciled.length})</option>
         </select>
+        {canDownload && drill.data !== null && (
+          <button type="button" className="link" disabled={drill.isFetching} onClick={download}>
+            Download all scenarios (JSON)
+          </button>
+        )}
       </div>
       {!visible.length && <p>No scenarios match this filter.</p>}
       {visible.map(({ c, status, target, scenario, next, issues }) => {
