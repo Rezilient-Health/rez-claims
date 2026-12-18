@@ -7,6 +7,7 @@ export const AlertKind = z.enum([
   'Delivery overdue',
   'Exchange offline',
   'Run stopped',
+  'Replay evidence conflict',
   'Job stalled',
   'Dead letter',
   'Pickup failed',
@@ -45,6 +46,7 @@ export const alertTeams = {
   'Delivery overdue': 'Operations',
   'Exchange offline': 'Engineering',
   'Run stopped': 'Engineering',
+  'Replay evidence conflict': 'Operations',
   'Job stalled': 'Engineering',
   'Dead letter': 'Engineering',
   'Pickup failed': 'Operations',
@@ -117,7 +119,8 @@ export const Alerts = z.object({
           claim: z.uuid().nullable(),
           since: z.iso.datetime(),
         })
-        .refine(({ kind, team, delivery, claim, responseProblem, missingAcceptance }) => {
+        .refine(({ kind, team, delivery, claim, responseProblem, missingAcceptance, missingApproval }) => {
+          if (kind === 'Replay evidence conflict' && (claim !== null || missingApproval)) return false;
           if (kind === 'Remittance mismatch')
             return !!claim && !!responseProblem && !delivery && team === remittanceTeam(responseProblem, missingAcceptance);
           if (responseProblem || missingAcceptance) return false;

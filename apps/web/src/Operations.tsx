@@ -968,6 +968,18 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
             </section>
           )}
+          {!focus && location.state?.replayAlert && (
+            <div className="op-line">
+              <button className="claim-button" onClick={() => goTo(-1)}>
+                {location.state.replayAlert === 'alerts' ? 'Back to alerts' : 'Back to run'}
+              </button>
+              {index.isError || (!index.isPending && !info) ? (
+                <span role="alert">Refresh to verify this run.</span>
+              ) : info && !index.isFetching && info.replayIssue !== 'CONFLICT' ? (
+                <span role="status">This replay conflict is no longer reported.</span>
+              ) : null}
+            </div>
+          )}
           {!focus && params.get('run') && (
             <div className="op-line">
               Run {short(run ?? '')} · {info?.problem ?? (info?.ready ? 'Ready' : 'Processing')}{' '}
@@ -976,7 +988,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           )}
           {!focus && !params.get('claim') && params.getAll('run').length === 1 &&
             requestedRun === info?.id && (info?.replay || info?.replayIssue) && (
-            <ReplayComparison run={info} rows={rows} stale={index.isError} />
+            <ReplayComparison mayAudit={mayAudit} run={info} rows={rows} stale={index.isError} />
           )}
           {(!inExceptions || !focus) && (
             <>

@@ -187,14 +187,29 @@ export async function verifyReplays(store, db, worker, stopPolling) {
     const replaceSource = async (sourceId) => {
       assert.equal((await db.query('UPDATE local_batches SET replay_of=$2 WHERE id=$1', [id, sourceId])).rowCount, 1);
     };
+    const conflicts = async (team = 'Operations') =>
+      (await store.alerts({ team, batch: id })).rows.filter((a) => a.kind === 'Replay evidence conflict');
+    assert.deepEqual(await conflicts(), []);
     await replaceSource(find('unknown-provider').id);
-    await page.goto(root + '/operations?tab=Claims&run=' + id);
+    assert.deepEqual((await conflicts()).map((a) => [a.batch, a.claim]), [[id, null]]);
+    assert.deepEqual(await conflicts('Engineering'), []);
+    const alertsUrl = root + '/operations?alerts=0&alertTeam=Operations';
+    await page.goto(alertsUrl);
+    const openConflict = page.getByRole('button', { name: /Replay evidence conflict/ });
+    await openConflict.click();
     await panel.getByText(/replay records disagree/).waitFor();
     assert.equal(await panel.getByRole('link', { name: 'Original exception' }).count(), 0);
-    await page.goto(root + '/operations?tab=Audit&run=' + id);
+    await panel.getByText(/Verify the original claim, run and scenario/).waitFor();
+    await checkPhonePanel(page, panel);
+    await page.getByRole('button', { name: 'Back to alerts' }).click();
+    await page.waitForURL(alertsUrl);
+    await openConflict.click();
+    await panel.getByRole('link', { name: 'Review run audit' }).click();
     await page.getByText('Replay link unverified', { exact: true }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'Compare replay' }).count(), 0);
+    assert.equal(await page.getByLabel('Search audit history').inputValue(), id);
     await replaceSource(find('unlisted').id);
+    assert.deepEqual(await conflicts(), []);
     await page.reload();
     await page.getByRole('link', { name: 'Compare replay' }).click();
     await panel.getByRole('link', { name: 'Review remaining exception' }).waitFor();

@@ -28,6 +28,8 @@ Opening **View patient history across runs** from a receipt, claim or remittance
 
 A conflict warning replaces the comparison when the start evidence and current records disagree. Earlier runs without separately recorded start evidence keep their individual claim views. Open **Audit** with the run ID to inspect what was recorded. The link to the original claim is withheld in both cases.
 
+For a completed run, open **Operational alerts** and filter by **Operations**. **Replay evidence conflict** appears once per affected run and shows when the replay started. Check the listed differences in the source, receipt, reference versions, start event or operator. Authorized users can open **Review run audit**. The alert clears when the original evidence agrees again. Earlier runs without independent evidence stay unverified.
+
 For a stopped replay, choose **Inspect stopped run** and **Review run audit**. Operations can check the run history before any replacement receipt exists. See [reprocessing recovery](OPERATIONS.md#reprocessing-paused) before retrying. Demo stays in its independent walkthrough.
 
 From the original claim or exception, **Compare replay** returns to a specific replay. A matching replay links back with **Compare with original**. The other scenarios in that run share its run history only. A replay never changes the original submission, grants approval or transfers money. Exact duplicates cannot start replays. To verify corrected envelopes, persistent pricing holds, conflicting receipts and duplicate protection in a disposable database, run `node scripts/isolated-operations.mjs --replay-only` after building the workspaces.

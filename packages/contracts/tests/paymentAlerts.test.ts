@@ -44,3 +44,19 @@ test('alerts validate the responsible team and overdue document evidence', () =>
     assert.ok(accepts({ ...review, team }));
   assert.equal(accepts({ ...review, team: 'Finance' }), false);
 });
+
+test('replay conflicts are run-level Operations alerts', () => {
+  const row = {
+    kind: 'Replay evidence conflict',
+    team: 'Operations',
+    batch: randomUUID(),
+    claim: null,
+    since: new Date().toISOString(),
+  };
+  const accepts = (changes: object) =>
+    Alerts.safeParse({ total: 1, rows: [{ ...row, ...changes }] }).success;
+  assert.ok(accepts({}));
+  for (const changes of [
+    { claim: randomUUID() }, { team: 'Engineering' }, { delivery: ['999'] }, { missingApproval: true },
+  ]) assert.equal(accepts(changes), false);
+});

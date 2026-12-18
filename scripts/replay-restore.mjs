@@ -139,9 +139,10 @@ await sandbox(async (source) => {
         const replaceHash =
           "UPDATE inbound_files SET sha256=$2::text,archive_ref=$2::text||'.bin' WHERE receipt_id=$1";
         // Change one fact at a time only in the restored copy. Restore exact evidence before retry.
-        for (const [breakSql, restoreSql, key, changed, saved] of [
-          [replaceHash, replaceHash, receipt, '0'.repeat(64), hash],
+        for (const [expected, breakSql, restoreSql, key, changed, saved] of [
+          ['RECEIPT', replaceHash, replaceHash, receipt, '0'.repeat(64), hash],
           [
+            'SOURCE',
             'UPDATE local_batches SET replay_of=$2 WHERE id=$1',
             'UPDATE local_batches SET replay_of=$2 WHERE id=$1',
             pending.id,
@@ -149,6 +150,7 @@ await sandbox(async (source) => {
             pending.replayOf,
           ],
           [
+            'REPLAY_VERSION',
             'UPDATE local_batches SET reference_version=NULL WHERE id=$1',
             'UPDATE local_batches SET reference_version=$2 WHERE id=$1',
             pending.id,
@@ -156,12 +158,14 @@ await sandbox(async (source) => {
             referenceVersion,
           ],
           [
+            'ORIGINAL_VERSION',
             'UPDATE local_batches SET reference_version=$2 WHERE id=$1',
             'UPDATE local_batches SET reference_version=NULL WHERE id=$1',
             original.id,
             referenceVersion,
           ],
           [
+            'OPERATOR',
             'UPDATE audit_events SET employee_id=$2 WHERE id=$1',
             'UPDATE audit_events SET employee_id=$2 WHERE id=$1',
             queued.id,
@@ -169,22 +173,26 @@ await sandbox(async (source) => {
             actor.employeeId,
           ],
           [
+            'START',
             "UPDATE audit_events SET action='LOST_START' WHERE id=$1",
             "UPDATE audit_events SET action='REPLAY_STARTED' WHERE id=$1",
             queued.id,
           ],
           [
+            'OPERATOR',
             "UPDATE audit_events SET employee_role='reviewer' WHERE id=$1",
             "UPDATE audit_events SET employee_role='admin' WHERE id=$1",
             queued.id,
           ],
           [
+            'START',
             "INSERT INTO audit_events(id,actor,action,entity,entity_id) VALUES($1,'local operator','REPLAY_STARTED','local_batch',$2)",
             'DELETE FROM audit_events WHERE id=$1',
             randomUUID(),
             pending.id,
           ],
           [
+            'SOURCE',
             'UPDATE local_batches SET replay_of=NULL WHERE id=$1',
             'UPDATE local_batches SET replay_of=$2 WHERE id=$1',
             pending.id,
@@ -204,6 +212,7 @@ await sandbox(async (source) => {
           assert.equal(stopped.replayOf, null);
           const summary = (await store.overview()).runs.find((r) => r.id === pending.id);
           assert.equal(summary.replayIssue, 'CONFLICT');
+          assert.deepEqual(summary.replayFindings, [expected]);
           assert.equal(summary.replay, null);
           assert.deepEqual(await events(store, substitute.id), []);
           assert.ok((await events(store, pending.id)).every((e) => !e.replay));

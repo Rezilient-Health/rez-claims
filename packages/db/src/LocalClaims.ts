@@ -34,6 +34,7 @@ import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
 import {
   type ServicePeriod,
+  type ReplayFinding,
   IntakeStage,
   ScheduleLines,
   EmployerDirectory,
@@ -104,6 +105,39 @@ async function replayChecks(tx: Tx, batches?: string[]) {
 }
 function replayIssue(check?: ReplayCheck) {
   return check && check.state !== 'VERIFIED' ? check.state : undefined;
+}
+
+// The database view decides integrity. Only explain its conflicts, never expose
+// the alternative claim, receipt hash or employee identity in the overview.
+async function replayFindings(tx: Tx, checks: Map<string, ReplayCheck>) {
+  const ids = [...checks.values()].filter((c) => c.state === 'CONFLICT').map((c) => c.id);
+  if (!ids.length) return new Map<string, ReplayFinding[]>();
+  const rows = await tx.$queryRaw<{ id: string; findings: ReplayFinding[] }[]>`
+    SELECT p.batch_id AS id, array_remove(ARRAY[
+      CASE WHEN b.replay_of IS DISTINCT FROM p.original_id OR b.s3_demo
+        OR src.batch_id IS DISTINCT FROM p.original_batch OR src.scenario IS DISTINCT FROM p.scenario
+        THEN 'SOURCE' END,
+      CASE WHEN src.receipt_id IS DISTINCT FROM p.receipt_id OR f.sha256 IS DISTINCT FROM p.sha256
+        THEN 'RECEIPT' END,
+      CASE WHEN origin.reference_version IS DISTINCT FROM p.original_version THEN 'ORIGINAL_VERSION' END,
+      CASE WHEN b.reference_version IS DISTINCT FROM p.replay_version THEN 'REPLAY_VERSION' END,
+      CASE WHEN a.entity IS DISTINCT FROM 'local_batch' OR a.entity_id IS DISTINCT FROM b.id
+        OR a.action IS DISTINCT FROM 'REPLAY_STARTED' OR a.at IS DISTINCT FROM p.started_at
+        OR (SELECT count(*) FROM audit_events e WHERE e.entity='local_batch' AND e.entity_id=b.id
+            AND e.action='REPLAY_STARTED') <> 1 THEN 'START' END,
+      CASE WHEN a.id IS NOT NULL AND (a.actor <> 'local operator'
+        OR a.employee_id IS DISTINCT FROM p.employee_id
+        OR a.employee_role IS DISTINCT FROM CASE WHEN p.employee_id IS NOT NULL THEN 'admin'::text END)
+        THEN 'OPERATOR' END
+    ], NULL) AS findings
+    FROM local_replay_starts p
+    JOIN local_batches b ON b.id=p.batch_id
+    LEFT JOIN local_claims src ON src.id=p.original_id
+    LEFT JOIN local_batches origin ON origin.id=p.original_batch
+    LEFT JOIN inbound_files f ON f.receipt_id=p.receipt_id
+    LEFT JOIN audit_events a ON a.id=p.event_id
+    WHERE p.batch_id=ANY(${ids}::uuid[])`;
+  return new Map(rows.filter((r) => r.findings.length).map((r) => [r.id, r.findings]));
 }
 
 // A replay generates multiple scenarios. Only the same scenario in the new
@@ -1193,6 +1227,11 @@ export function createLocalClaims(
  WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
  SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
  UNION ALL
+ SELECT b.id,NULL::uuid,'Replay evidence conflict',p.started_at
+ FROM local_replay_checks r JOIN local_batches b ON b.id=r.id
+ JOIN local_replay_starts p ON p.batch_id=r.id
+ WHERE r.state='CONFLICT' AND b.ready
+ UNION ALL
  SELECT c.batch_id,c.id,CASE WHEN p.outcome IS NULL THEN 'Bank confirmation pending'
  WHEN EXISTS (SELECT FROM local_events pr WHERE pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED')
  THEN 'Rejected payout on hold' ELSE 'Bank payout rejected' END,p.authorized_at
@@ -1335,6 +1374,7 @@ export function createLocalClaims(
         { issues: bankProblems, approvalAudit },
         blockedMembers,
         replayHistory,
+        replayProblems,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -1445,6 +1485,7 @@ export function createLocalClaims(
           );
           const patients = await patientLinkIssues(tx);
           const acks = await acknowledgmentIssues(tx);
+          const checks = await replayChecks(tx);
           return [
             ...result,
             patients,
@@ -1458,7 +1499,8 @@ export function createLocalClaims(
                 `SELECT claim_id, missing_approval FROM (${blockedReservations}) affected`)
                 .map((r) => [r.claim_id, r.missing_approval] as const),
             ),
-            await replayChecks(tx),
+            checks,
+            await replayFindings(tx, checks),
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -1515,6 +1557,7 @@ export function createLocalClaims(
           problem: b.problem,
           replay: replayIssue(replayHistory.get(b.id)) ? null : b.replay_of,
           replayIssue: replayIssue(replayHistory.get(b.id)),
+          replayFindings: replayProblems.get(b.id),
           revoked: (revokedByBatch.get(b.id) ?? []).map((r) => r.role),
         })),
         rows: batches.flatMap((b) =>

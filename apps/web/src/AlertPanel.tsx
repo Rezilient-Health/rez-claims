@@ -10,6 +10,7 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Response overdue': 'Check the 835 controls and delivery receipt before contacting the exchange.',
   'Delivery overdue': 'Check the outbound queue and prior delivery before retrying.',
   'Exchange offline': 'Check worker health and access to the test exchange.',
+  'Replay evidence conflict': 'Check the saved replay start and run audit. Preserve the original records.',
   'Run stopped': 'Inspect the run failure and preserve the archived submission.',
   'Job stalled': 'Verify the worker lease and prior activity before recovery.',
   'Dead letter': 'Review exhausted attempts and prior effects before any replay.',
@@ -102,7 +103,10 @@ export function AlertPanel({
 }) {
   const goTo = useNavigate();
   function openAlert(row: Alerts['rows'][number]) {
-    if (row.claim && (row.kind === 'Dead letter' || row.kind === 'Remittance mismatch') && remember) {
+    if (row.kind === 'Replay evidence conflict') {
+      const target = new URLSearchParams({ tab: 'Claims', run: row.batch });
+      goTo('/operations?' + target, { state: { replayAlert: remember ? 'alerts' : 'run' } });
+    } else if (row.claim && (row.kind === 'Dead letter' || row.kind === 'Remittance mismatch') && remember) {
       const target = new URLSearchParams({ tab: 'Exceptions', run: row.batch, claim: row.claim });
       goTo('/operations?' + target, { state: { fromAlerts: true } });
     } else if (row.claim && missingIdentity(row)) {
@@ -252,6 +256,7 @@ export function AlertPanel({
                   {row.kind === 'Dead letter' && !row.job?.deadLetterRecorded
                     ? 'Failure time missing · Claim received '
                     : ''}
+                  {row.kind === 'Replay evidence conflict' && 'Replay started · '}
                   {new Date(row.since).toLocaleString()}
                   {row.delivery && <small>Awaiting publication · {row.delivery.join(' and ')}</small>}
                   {row.job && jobEvidence(row.job)}

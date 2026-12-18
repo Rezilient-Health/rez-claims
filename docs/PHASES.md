@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.50 protect replay source and reference history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.51 route replay evidence conflicts to Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.51** — Report one Operations alert per completed replay conflict. Show the mismatched checks and scoped audit history. Verify recovery and exclude earlier unverified runs.
 - [x] **H2.50** — Pin new replay starts to their source receipt, scenario, reference versions and audit actor. Verify substitutions fail before intake and cannot redirect reviewer links.
 - [x] **H2.49** — Verify pending and completed replay links, attributed audit and original receipts after restore. Stop processing when replay authorization evidence is missing or inconsistent.
 - [x] **H2.48** — Add a versioned Benefits handoff to the synthetic recovery drill, verify team transfers and repeat protection before and after restart, and show the result in Operations.

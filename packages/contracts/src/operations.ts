@@ -142,6 +142,11 @@ export const OpsCommand = z.discriminatedUnion('action', [
   }),
 ]);
 export type OpsCommand = z.infer<typeof OpsCommand>;
+export const ReplayFinding = z.enum([
+  'SOURCE', 'RECEIPT', 'ORIGINAL_VERSION', 'REPLAY_VERSION', 'START', 'OPERATOR',
+]);
+export type ReplayFinding = z.infer<typeof ReplayFinding>;
+
 export const Overview = z.object({
   processing: z
     .object({
@@ -165,8 +170,11 @@ export const Overview = z.object({
       problem: z.string().nullable(),
       replay: z.uuid().nullable(),
       replayIssue: ReplayIssue.optional(),
+      replayFindings: z.array(ReplayFinding).min(1).max(ReplayFinding.options.length)
+        .refine((items) => new Set(items).size === items.length).optional(),
       revoked: z.array(z.string()),
-    }),
+    }).refine((run) => (!run.replayIssue || !run.replay) &&
+      (!run.replayFindings || run.replayIssue === 'CONFLICT')),
   ),
   activity: z
     .array(z.object({ claim: z.uuid(), at: z.string(), action: z.string(), actor: z.string() }))
