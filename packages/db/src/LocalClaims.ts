@@ -1316,8 +1316,8 @@ export function createLocalClaims(
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async patients() {
-      return db.$transaction(claimsPatients, { isolationLevel: 'RepeatableRead' });
+    async patients(claimId?: string) {
+      return db.$transaction((tx) => claimsPatients(tx, claimId), { isolationLevel: 'RepeatableRead' });
     },
     async employers() {
       return db.$transaction(

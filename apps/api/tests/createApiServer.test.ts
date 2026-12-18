@@ -241,8 +241,74 @@ test('registry requires directory access even without a configured store', async
     });
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
-    const response = await fetch('http://127.0.0.1:' + address.port + '/api/patients');
-    assert.equal(response.status, expected);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
+    for (const suffix of ['', '?claim=fee250a1-ace2-4761-a03b-757b1d3a0459']) {
+      const response: Response = await fetch('http://127.0.0.1:' + address.port + '/api/patients' + suffix);
+      assert.equal(response.status, expected);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    }
   }
+});
+
+test('a claim lookup cannot fall back to a directory, unrelated person or ambiguous match', async (t) => {
+  const claim = 'fee250a1-ace2-4761-a03b-757b1d3a0459';
+  const other = 'c0121fb0-edb5-4d39-a74b-745d1d101fed';
+  const person = {
+    id: other,
+    token: 'SYN-M1',
+    name: null,
+    birthDate: null,
+    coverage: [],
+    claims: [
+      {
+        id: claim,
+        receipt: other,
+        submittedPayerId: 'SYN-P',
+        receivedAt: '2026-12-16T10:00:00Z',
+        serviceDate: '2026-12-15',
+        type: '837P' as const,
+        batch: null,
+        state: 'INDEXED',
+      },
+    ],
+  };
+  let records = [person];
+  const calls: (string | undefined)[] = [];
+  const server = createApiServer(
+    undefined,
+    undefined,
+    {
+      worklist: async () => ({ total: 0, items: [] }),
+      list: async () => [],
+      command: async () => {},
+      patients: async (id) => {
+        calls.push(id);
+        return records;
+      },
+    },
+    'admin',
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port + '/api/patients?';
+  for (const query of ['claim=', 'claim=partial', 'member=1', 'claim=' + claim + '&claim=' + other])
+    assert.equal((await fetch(base + query)).status, 400);
+  assert.deepEqual(calls, []);
+  const url = base + 'claim=' + claim;
+  assert.deepEqual(await (await fetch(url)).json(), [person]);
+  assert.deepEqual(calls, [claim]);
+  assert.equal((await fetch(base + 'claim=' + other)).status, 409);
+  records = [person, person];
+  const blocked = await fetch(url);
+  assert.equal(blocked.status, 409);
+  assert.deepEqual(await blocked.json(), { error: 'registry_unavailable' });
+  records = [{ ...person, claims: [...person.claims, ...person.claims] }];
+  assert.equal((await fetch(url)).status, 409);
+  records = [];
+  assert.deepEqual(await (await fetch(url)).json(), []);
 });

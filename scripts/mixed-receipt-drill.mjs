@@ -372,6 +372,11 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(patient.name, 'Riley Example');
       assert.equal(patient.claims.length, 5);
       assert.equal(patient.coverage.length, 0);
+      const subscriber = registry.find((p) => p.id === detail.claims[5].claimsPatientId);
+      assert.equal(subscriber.name, 'Avery Example');
+      assert.deepEqual(await local.patients(patient.claims[3].id), [patient]);
+      assert.deepEqual(await local.patients(subscriber.claims[0].id), [subscriber]);
+      assert.deepEqual(await local.patients(patient.id), []);
       assert.ok(!JSON.stringify(registry).includes('SYN-SUB-'));
       if (process.argv.includes('--browser')) {
         const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
@@ -388,6 +393,8 @@ await browserSandbox(async ({ url, root, db }) => {
         patient.id,
       ]);
       await assert.rejects(local.patients(), /PATIENT_LINK_MISMATCH/);
+      await assert.rejects(local.patients(patient.claims[3].id), /PATIENT_LINK_MISMATCH/);
+      assert.deepEqual(await local.patients(subscriber.claims[0].id), [subscriber]);
     } finally {
       await local.close();
     }

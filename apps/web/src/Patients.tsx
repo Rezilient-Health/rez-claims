@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ClaimsPatients } from '@rez-claims/contracts';
+import { ClaimsPatients, RegistryClaimId } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
 export function PatientHistoryLink({
@@ -27,9 +27,10 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
   const [selected, select] = useState('');
   const [page, turn] = useState(0);
   const query = useQuery({
-    queryKey: ['operations', 'patients'],
+    queryKey: ['operations', 'patients', fromClaim],
     queryFn: async () => {
-      const r = await fetch('/api/patients');
+      if (fromClaim !== null && !RegistryClaimId.safeParse(fromClaim).success) return [];
+      const r = await fetch('/api/patients' + (fromClaim ? '?claim=' + fromClaim : ''));
       if (!r.ok) throw Error('REGISTRY_UNAVAILABLE');
       return ClaimsPatients.parse(await r.json());
     },

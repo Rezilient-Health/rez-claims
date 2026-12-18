@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.22 open the correct patient history from a claim and compare repeat visits in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.23 scope patient history reads to a single verified claim identity · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
-| Current item | C2.22 open the correct patient history from a claim and compare repeat visits in Demo |
+| Previous item | C2.22 open the correct patient history from a claim and compare repeat visits in Demo |
+| Current item | C2.23 scope patient history reads to a single verified claim identity |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claim-patient-history / 2678cbe |
-| Scope / paths | apps/web/src and browser tests. Existing synthetic identities only. Registry permissions and MPI status unchanged. |
-| Next concrete step | Verify the focused history response contains only one patient's evidence |
-| Next item in phase | C2.23 scope patient history reads to a single verified claim identity |
-| Next queued package | C2.23 scope patient history reads to a single verified claim identity |
+| Branch / base | feat/scoped-patient-history / 19412ce |
+| Scope / paths | Contract, local database lookup, API, registry query and tests. Keep the authorized directory and Demo separate. |
+| Next concrete step | Move synthetic directory search and paging to the server while keeping exact claim links isolated |
+| Next item in phase | C2.24 limit registry browsing and history pages to the requested results |
+| Next queued package | C2.24 limit registry browsing and history pages to the requested results |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.22 evidence below. |
+| Verification | See dated C2.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -919,3 +919,7 @@ RP-1743. Synthetic implementation following the patient registry, Demo parity an
 ### December 17, 2026 — C2.22 open the correct patient history from a claim and compare repeat visits in Demo — awaiting_review
 
 RP-1743. Updated local claim, remittance, receipt, registry and Demo components, walkthrough and browser checks. Web build and isolated mixed receipt and Operations drills passed at phone, intermediate and desktop widths. Verified pinned exact claim, rejected partial link, family separation (five dependent and one subscriber encounter), restricted reviewer UI, 837 dialog dismissal, 835 link and complete simulated payment flow. Existing admin/sandbox directory authorization unchanged. Focused views currently load the directory, addressed next. Existing Prisma/pg deprecation warning remains.
+
+### December 17, 2026 — C2.23 scope patient history reads to a single verified claim identity — awaiting_review
+
+RP-1743. Updated patient contract, repeatable-read DB lookup, API, web registry, LOCAL_EVIDENCE and browser and API tests. npm run check passed all 148 tests. Isolated mixed receipt and Operations Chromium drills passed with the complete Demo, review, payment, 835 and phone coverage. Verified admin and sandbox permissions, no-store, invalid query and ambiguous response rejection, isolated corrupted patient link and unrelated subscriber access. The local preview returned one profile per request with five and one encounters respectively. Existing pg adapter deprecation warning remains. No live links or new roles. C2.9 still awaits approved mappings.

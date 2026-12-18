@@ -62,7 +62,9 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.getByText('Rejected at intake · Duplicate').waitFor();
       await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
       await checkPhonePanel(page, dialog);
+      const focused = page.waitForResponse((response) => response.url().includes('/api/patients?claim='));
       await dialog.getByRole('link', { name: 'View patient history across runs' }).tap();
+      assert.deepEqual(await (await focused).json(), [person]);
       await registry.getByText(person.id, { exact: true }).waitFor();
       await registry.getByText('Claim history · 5').waitFor();
       assert.equal(await registry.locator('article').count(), 5);
@@ -79,7 +81,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText('Avery Example', { exact: true }).waitFor();
       await registry.getByText('Claim history · 1').waitFor();
       let reads = 0;
-      await page.route('**/api/patients', (route) => {
+      await page.route('**/api/patients*', (route) => {
         reads++;
         return route.abort();
       });

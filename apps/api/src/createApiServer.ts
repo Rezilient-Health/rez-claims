@@ -29,6 +29,7 @@ import {
   OpsCommand,
   EmployerDirectory,
   ClaimsPatients,
+  RegistryClaimId,
   Overview,
   allowed,
   ReceiptId,
@@ -101,7 +102,7 @@ export function createApiServer(
       period?: ServicePeriod,
     ): Promise<RegisteredComparison | null>;
     registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
-    patients?(): Promise<ClaimsPatients>;
+    patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
@@ -344,12 +345,21 @@ export function createApiServer(
           testing = false;
         }
       }
-      if (request.url === '/api/patients') {
+      if (request.url === '/api/patients' || request.url?.startsWith('/api/patients?')) {
         if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
         if (request.method !== 'GET') return send(405, { error: 'read_only' });
+        const claimId = request.url === '/api/patients'
+          ? undefined
+          : request.url.match(/^\/api\/patients\?claim=([^&]+)$/)?.[1] ?? '';
+        if (claimId !== undefined && !RegistryClaimId.safeParse(claimId).success)
+          return send(400, { error: 'invalid_claim' });
         if (!local?.patients) return send(503, { error: 'unavailable' });
         try {
-          return send(200, ClaimsPatients.parse(await local.patients()));
+          const people = ClaimsPatients.parse(await local.patients(claimId));
+          if (claimId !== undefined && people.length > 0 &&
+              (people.length !== 1 || people[0]!.claims.filter((c) => c.id === claimId).length !== 1))
+            return send(409, { error: 'registry_unavailable' });
+          return send(200, people);
         } catch {
           return send(409, { error: 'registry_unavailable' });
         }
