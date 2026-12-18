@@ -1,5 +1,5 @@
 import { presentationActions } from './presentation-actions.mjs';
-import { checkPhonePanel, phoneWidths } from './phone-layout.mjs';
+import { checkResizing, checkPhonePanel, phoneWidths } from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { createPreview } from '@rez-claims/api';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
@@ -48,6 +48,7 @@ try {
   await p.goto(root + '/demo');
   await button('Details for WM-10479').waitFor();
   await checkPhonePanel(p, p.locator('.demo-list'), 7);
+  await checkResizing(p, p.locator('.demo-list'));
   await button('Details for WM-10479').click();
   await p.getByRole('dialog').locator('.investigation-note').waitFor();
   await p.getByText(/Prepared with Codex CLI/).waitFor();
@@ -75,6 +76,12 @@ try {
   console.log(
     'Full presentation with hold, resolution, shortfall, simulated bank, 835, 999 and reconciliation passed',
   );
+  await p.goto(root + '/demo/pipeline');
+  await p.locator('.pipeline input').waitFor();
+  await checkResizing(p, p.locator('.pipeline'));
+  await p.goto(root + '/demo/intake');
+  await p.getByLabel('Search receipt ID').waitFor();
+  await checkResizing(p, p.locator('.intake'));
   await p.goto(root + '/operations');
   await tab('Tests');
   await button('Run 14 scenarios').click();
@@ -301,6 +308,7 @@ try {
   assert.equal(paid.remittance, 'SENT');
   assert.equal(paid.next, 'Await 835 response');
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await p.locator('summary').filter({ hasText: 'Files and history' }).first().click();
   await p.locator('summary').filter({ hasText: 'Review 835' }).first().click();
   const match = p.getByRole('region', { name: 'Claim and remittance match' });
   const linkedClaim = original[0].claims.find((c) => c.id === claimId);

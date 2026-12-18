@@ -133,6 +133,8 @@
     border: 0;
     padding: 0;
   }
+}
+@media (max-width: 1080px) {
   .rate-comparison .table-window,
   .payment-register .table-window,
   .claim-list .scroll {
@@ -170,8 +172,17 @@
     font-size: 14px;
     line-height: 1.4;
   }
+}
+@media (max-width: 740px) {
   td[data-field]::before {
     content: attr(data-field);
+  }
+}
+@media (max-width: 1080px) {
+  :is(.payment-register, .claim-list, .rate-comparison) td[data-field]::before {
+    content: attr(data-field);
+  }
+  td[data-field]::before {
     display: block;
     color: #52677a;
     font-size: 12px;
@@ -196,6 +207,8 @@
     grid-area: 4 / 2;
     justify-self: end;
   }
+}
+@media (max-width: 740px) {
   .payment-register tbody tr {
     padding: 12px;
     border: 1px solid #d6e1ed;

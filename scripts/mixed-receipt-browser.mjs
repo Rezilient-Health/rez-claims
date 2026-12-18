@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
-import { checkPhonePanel } from './phone-layout.mjs';
+import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
 
 export async function reviewMixedFiles(root, intake, original, duplicate, familyId, local) {
   const server = createApiServer(createPreview(root), intake, local);
@@ -38,6 +38,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText(person.id).waitFor();
       await find.fill('Avery Example');
       await registry.getByText('Claim history · 1').waitFor();
+      await checkResizing(page, registry);
       await registry.getByRole('link', { name: 'Open receipt' }).click();
       await page
         .getByRole('dialog')
@@ -47,6 +48,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await page.goto(origin + '/demo/intake?receipt=' + familyId);
       const dialog = page.getByRole('dialog');
       const filter = dialog.getByLabel('Claims for');
+      await checkResizing(page, dialog);
       await filter.selectOption({ label: 'Riley Example (5)' });
       assert.equal(await dialog.locator('summary').count(), 5);
       await dialog.locator('summary').first().tap();

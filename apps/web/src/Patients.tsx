@@ -80,7 +80,7 @@ export function Patients() {
           >
             {people.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name ?? p.token} · {p.claims.length} submissions
+                {p.name ?? p.token} · {p.claims.length} {p.claims.length === 1 ? 'claim' : 'claims'}
               </option>
             ))}
           </select>

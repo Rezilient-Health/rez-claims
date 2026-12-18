@@ -227,19 +227,31 @@ em {
   margin-left: 6px;
   color: #506680;
 }
-label,
+label:where(:has(> svg)),
+label:where(:not(:has(> svg))) > input:where(:not([type=checkbox], [type=radio])),
 select,
 footer button {
   border: 1px solid #d6dfe7;
   background: white;
   border-radius: 7px;
-  height: 38px;
+  min-height: 38px;
   padding: 0 12px;
   font-size: 13px;
 }
 label {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  flex-wrap: wrap;
   gap: 9px;
   color: #617287;
+}
+label:where(:has(> svg)) {
+  flex-wrap: nowrap;
+}
+label > :where(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
 }
 input {
   border: 0;
@@ -497,7 +509,7 @@ h3 {
     margin: 0;
   }
   select {
-    max-width: 49%;
+    max-width: 100%;
     padding: 0 5px;
   }
   th,
@@ -566,7 +578,7 @@ h3 {
 .intake [role='alert'] {
   margin-bottom: 20px;
 }
-@media (max-width: 700px) {
+@media (max-width: 1080px) {
   .intake .card {
     padding: 12px 5px;
     justify-content: center;
@@ -575,6 +587,10 @@ h3 {
   }
   .intake .card .tile {
     display: none;
+  }
+  .intake :is(table, tbody) {
+    display: block;
+    width: 100%;
   }
   .intake :is(td, th) {
     display: table-cell;
@@ -660,7 +676,7 @@ h3 {
 .indexed-claims .intake-result {display:block; color:#176449; font-size:14px; margin-top:4px}
 .indexed-claims .intake-result.held {color:#854408}
 .indexed-claims .intake-result.rejected {color:#b21c36}
-.receipt-patient {display:grid;gap:6px;margin:16px 0;font-size:14px;font-weight:600}
+.receipt-patient {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:16px 0;font-size:14px;font-weight:600}
 .receipt-patient select {width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #b6c9dd;border-radius:8px;color:inherit;background:white;font-size:16px}
 .indexed-claims .receipt-name {display:block;color:#465e7c;font-weight:500;margin-top:6px}
 .indexed-claims h4 {margin:12px 8px 4px}

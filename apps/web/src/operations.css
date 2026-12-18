@@ -128,7 +128,7 @@
   }
 }
 @media (max-width: 850px) {
-  .bar {
+  header .bar {
     height: auto;
     flex-wrap: wrap;
     padding-top: 12px;
@@ -391,12 +391,12 @@
 }
 .patient-registry .registry-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr));
+  grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr));
   gap: 14px;
   padding: 12px 20px;
 }
-.patient-registry .registry-fields label { display: grid; gap: 6px; min-width: 0; font-size: 14px; font-weight: 600; }
-.patient-registry .registry-fields :is(input,select) {
+.patient-registry .registry-fields label { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; min-width: 0; font-size: 14px; font-weight: 600; }
+.ops .patient-registry .registry-fields :is(input,select) {
   min-width: 0; width: 100%; min-height: 44px; font-size: 16px; padding: 8px;
   border: 1px solid #bbcde0; border-radius: 8px; background: white; color: inherit;
 }
