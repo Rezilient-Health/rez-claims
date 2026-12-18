@@ -1,3 +1,4 @@
+import { paymentHold } from './paymentHold.js';
 import { demoResolution, type Claim } from '@rez-claims/contracts';
 
 // Only actions within the current uninterrupted hold can establish these times.
@@ -32,31 +33,27 @@ export function demoTiming(c: Claim) {
       }
       return sameTeam('Claims specialist', last.at);
     }
-    case 'shortfall':
-      return sameTeam('WakeMed funding team', last.at);
-    case 'rejected835':
-    case 'settledRejected835':
-    case 'reviewed835':
-    case 'awaitingCorrection': {
-      const start = c.history
-        .slice()
-        .reverse()
-        .find(
-          (e) => e.action === 'Simulate TA1 rejection' || e.action === 'Simulate 999 rejection',
-        );
-      return sameTeam('Operations', start?.at);
-    }
-    case 'replyMismatch':
     case 'rejected':
     case 'quarantine':
       return sameTeam('Operations', last.at);
-    case 'bankCorrection':
-    case 'returnReviewed':
-      return sameTeam('Finance', c.history.at(-2)?.at);
-    case 'bankMismatch':
-    case 'returned':
-      return sameTeam('Finance', last.at);
-    default:
-      return missing;
+    default: {
+      const hold = paymentHold(c);
+      if (!hold) return missing;
+      // A second action on the same hold keeps its age. Only a handoff resets team wait.
+      let escalatedAt, teamSince;
+      for (const event of c.history) {
+        const step = event.transition;
+        if (step?.run !== c.run) continue;
+        const current = paymentHold({ status: step.status, stage: step.after });
+        const previous = paymentHold({ status: step.previousStatus, stage: step.before });
+        if (!current) {
+          escalatedAt = teamSince = undefined;
+          continue;
+        }
+        if (!previous) escalatedAt = event.at;
+        if (previous?.team !== current.team) teamSince = event.at;
+      }
+      return { owner: hold.team, escalatedAt, teamSince };
+    }
   }
 }

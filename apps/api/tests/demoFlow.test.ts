@@ -558,6 +558,8 @@ test('all 24 Demo claims reach reconciliation through their own checks and separ
     run('Resolve hold', 'Approve claim', 'Prepare payment run', 'Report shortfall');
     assert.equal(get().status, 'Escalated');
     assert.equal(get().reason, 'Funding shortfall');
+    assert.equal(get().resolved, false);
+    assert.equal(get().history.at(-1)?.transition?.reason, 'Funding shortfall');
     assert.equal(attempt('Approve payment'), false);
     run('Restore funding');
     assert.equal(get().status, 'Reviewed');
@@ -634,6 +636,12 @@ for (const kind of ['TA1', '999'] as const) {
     assert.equal(attempt('Record 835 rejection review', delivery), false);
     if (kind === 'TA1') run('Confirm settlement');
     assert.equal(get().stage, 'awaitingCorrection');
+    assert.deepEqual(
+      get()
+        .history.slice(-3)
+        .map((e) => e.transition?.reason),
+      Array(3).fill('835 rejected'),
+    );
     assert.deepEqual(get().flowActions, ['Restart demo']);
     replay();
     run('Restart demo');

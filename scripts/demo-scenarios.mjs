@@ -57,6 +57,69 @@ try {
     if (expected) assert.equal(await page.locator('.flow-role strong').innerText(), expected, name);
     await button(name).click();
   };
+  async function verifyHold(id, area, team, impact) {
+    const current = page.getByRole('region', { name: 'Payment hold details' });
+    await current.getByText(area + ' · ' + team, { exact: true }).waitFor();
+    const before = structuredClone(demo.list());
+    await page.goto(new URL('/demo/queue', root).href);
+    await page.locator('.cards button').filter({ hasText: 'Escalated' }).click();
+    const filter = page.getByLabel('Payment hold', { exact: true });
+    await filter.selectOption(area === 'Funding' ? '835 response' : 'Funding');
+    const row = page.locator('tbody tr').filter({ hasText: id });
+    assert.equal(await row.count(), 0);
+    await filter.selectOption(area);
+    await row.getByText(new RegExp('^' + team + ' wait · ')).waitFor();
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await button('Details for ' + id).click();
+    const modal = page.getByRole('dialog', { name: 'Claim details' });
+    const hold = modal.getByLabel('Payment hold details');
+    await hold.getByText(impact).waitFor();
+    assert.doesNotMatch(await hold.innerText(), /Resolved/);
+    await modal.getByRole('link', { name: 'Continue claim flow' }).click();
+    await card.waitFor();
+    await page.locator('.flow-picker').getByRole('link', { name: 'Review queue' }).click();
+    assert.equal(await filter.inputValue(), area);
+    await row.getByRole('link', { name: id, exact: true }).click();
+    await card.waitFor();
+    assert.deepEqual(demo.list(), before);
+  }
+  async function verifyTeamClock(id) {
+    const aged = structuredClone(demo.list());
+    const history = aged.find((c) => c.id === id).history;
+    const now = Date.now();
+    for (const [i, event] of history.entries()) {
+      const hours =
+        i === history.length - 1
+          ? 2
+          : i === history.length - 2
+            ? 9
+            : i === history.length - 3
+              ? 30
+              : 48;
+      event.at = new Date(now - hours * 3600000 - 60000 + i).toISOString();
+    }
+    await page.route('**/api/preview', (route) => route.fulfill({ json: aged }));
+    try {
+      await page.goto(new URL('/demo/queue', root).href);
+      await page.locator('.cards button').filter({ hasText: 'Escalated' }).click();
+      await page.getByLabel('Payment hold', { exact: true }).selectOption('835 response');
+      const row = page.locator('tbody tr').filter({ hasText: id });
+      await row.getByText(/Escalated · 30 hr/).waitFor();
+      await row.getByText(/Operations wait · 2 hr/).waitFor();
+      await page.getByLabel('Escalation age', { exact: true }).selectOption('24');
+      await row.waitFor();
+      await page.getByLabel('Measure wait from').selectOption('team');
+      await page.getByLabel('Current team wait', { exact: true }).selectOption('24');
+      await row.waitFor({ state: 'detached' });
+    } finally {
+      await page.unroute('**/api/preview');
+    }
+    await page.goto(root + id);
+    await button('Restart demo').waitFor();
+  }
   const fixtures = demo.list();
   assert.equal(fixtures.length, 24);
   for (const [index, c] of fixtures.entries()) {
@@ -106,7 +169,11 @@ try {
       }
       if (index % 2 === 0) await button('Review manually').click();
       await click('Approve claim');
-      for (const name of presentationActions.slice(8)) await click(name);
+      for (const name of presentationActions.slice(8)) {
+        await click(name);
+        if (c.id === 'WM-10481' && name === 'Simulate shortfall')
+          await verifyHold(c.id, 'Funding', 'WakeMed funding team', /No funds reserved/);
+      }
       await page.getByRole('heading', { name: 'Reconciled', exact: true }).waitFor();
       await page.locator('.ai-controls + .bank').waitFor();
       const main = await page.locator('section.flow-detail').boundingBox();
@@ -170,8 +237,11 @@ try {
         assert.ok(await review.isDisabled());
         await page.getByLabel(/I compared the reply/).check();
         await click('Record 835 rejection review');
+        await verifyHold(c.id, '835 response', 'Demo Bank', /Confirm only the original transfer/);
         await click('Simulate bank settlement');
         await card.getByText(/Demo Bank · Settled/).waitFor();
+        await verifyHold(c.id, '835 response', 'Operations', /The original payment settled/);
+        await verifyTeamClock(c.id);
         page.once('dialog', (d) => d.accept());
         await click('Restart demo');
         await button('Archive file').waitFor();

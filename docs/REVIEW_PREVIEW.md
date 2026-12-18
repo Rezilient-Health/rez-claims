@@ -14,6 +14,19 @@ Drag a card header onto another card to move it to that position. On touchscreen
 
 Demo and Local Claims share this browser preference. The saved order contains only card names. Until authenticated profiles are available, anyone using the same browser profile sees the same arrangement.
 
+## Find the team responsible for a payment hold
+
+In **Demo → Review queue**, select **Escalated** and use **Payment hold**. The counts cover current escalations across the queue. Search, reason, employer and wait filters narrow the displayed claims. **Details** explains the effect on funds and the next action. The claim audit shows the reason for entering or leaving a hold.
+
+| Payment hold | Who acts | What remains blocked |
+| --- | --- | --- |
+| Funding | WakeMed replenishes the simulated account. The preparer checks funds again. | Reservation, payment and 835 delivery |
+| 835 response | Operations compares the delivery and the clearinghouse response. Demo Bank can confirm the original transfer separately on a rejection. | Reconciliation until the response is resolved |
+| Bank settlement | Finance compares the corrected confirmation with the original trace and approved amount. | Settlement and reconciliation. Funds remain reserved. |
+| Bank return | Finance reviews the full return and closes the case unpaid. | No replacement payment is authorized. The original 835 stays acknowledged. |
+
+**Total escalation time** starts when the hold opens. **Current team wait** restarts when responsibility changes. Recording an 835 rejection review can move the next action from Operations to Demo Bank and back to Operations after settlement. Neither handoff clears the rejection. Use **View open corrections** for earlier runs.
+
 ## Investigate a rejected 835
 
 1. After **Send simulated 835**, choose **Simulate TA1 rejection** or **Simulate 999 rejection**.

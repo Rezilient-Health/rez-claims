@@ -1,3 +1,4 @@
+import { paymentHold } from './paymentHold.js';
 import { eventRole } from './demoRoles.js';
 import { isDemoReferenceAction } from '@rez-claims/contracts';
 import { ReferenceComparison } from './DemoResolution.js';
@@ -75,7 +76,10 @@ function demoEntries(c: Claim): Entry[] {
             </span>
           )}
           {step &&
-            (step.after === 'held' ||
+            (paymentHold({ status: step.status, stage: step.after }) ||
+              (step.after !== 'receipt' &&
+                paymentHold({ status: step.previousStatus, stage: step.before })) ||
+              step.after === 'held' ||
               step.before === 'held' ||
               e.action === 'Reopen' ||
               e.action === 'Escalate') && <span>{step.reason}</span>}

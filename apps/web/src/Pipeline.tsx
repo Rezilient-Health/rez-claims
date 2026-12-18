@@ -280,6 +280,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
         const past: Claim = {
           ...claim,
           run: doc.run,
+          status: doc.rejection ? 'Escalated' : 'Reviewed',
           stage: doc.rejection
             ? 'awaitingCorrection'
             : doc.resolvedAt

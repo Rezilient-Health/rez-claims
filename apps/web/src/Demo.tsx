@@ -1,3 +1,4 @@
+import { holdAreas, paymentHold } from './paymentHold.js';
 import { eventRole, responsibility } from './demoRoles.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { demoTiming } from './demoTiming.js';
@@ -37,31 +38,15 @@ const date = (s: string) =>
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 function nextReview(c: Claim) {
+  const hold = paymentHold(c);
+  if (hold) return hold.team + ' · ' + hold.task;
   const issue = demoResolution(c);
   if (issue) return issue.team + ' · ' + (issue.received ? 'Review response' : issue.request);
   switch (c.stage) {
-    case 'shortfall':
-      return 'Funding team · Replenish account';
     case 'rejected':
       return 'Operations · Verify duplicate';
     case 'quarantine':
       return 'Operations · Request corrected file';
-    case 'returned':
-      return 'Finance · Check returned funds';
-    case 'returnReviewed':
-      return 'Finance · Resolve bank return';
-    case 'rejected835':
-    case 'settledRejected835':
-      return 'Operations · Review 835 rejection';
-    case 'reviewed835':
-      return 'Demo Bank · Confirm settlement';
-    case 'awaitingCorrection':
-      return 'Operations · Await correction instructions';
-    case 'replyMismatch':
-      return 'Operations · Match 835 delivery';
-    case 'bankMismatch':
-    case 'bankCorrection':
-      return 'Finance · Verify settlement';
     case 'receipt':
       return 'Review escalation';
     case 'held':
@@ -126,7 +111,7 @@ export function Demo() {
   useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity]);
   const { state } = useLocation();
   const filters = demoFilters(state);
-  const { status, search, reason, employer, page, clock, wait } = filters;
+  const { status, search, reason, employer, page, clock, wait, holdArea } = filters;
   const now = useReviewTime();
   const order = waitOrder(clock, wait, now);
   const change = (patch: Partial<typeof filters>) =>
@@ -142,6 +127,7 @@ export function Demo() {
   const claims = query.data ?? [];
   const correctionCount = outstanding835s(claims).size;
   const claim = claims.find((c) => c.id === selected);
+  const selectedHold = claim && paymentHold(claim);
   const mutation = useMutation({
     // Never queue a reviewer decision for automatic submission on reconnect.
     networkMode: 'always',
@@ -207,6 +193,7 @@ export function Demo() {
     (c) =>
       (!status || c.status === status) &&
       (status !== 'Escalated' || order.matches(demoTiming(c))) &&
+      (!holdArea || paymentHold(c)?.area === holdArea) &&
       (!reason || c.reason === reason) &&
       (!employer || c.employer === employer) &&
       [c.id, c.patient.name, c.patient.id, c.member, c.facility, c.employer]
@@ -268,7 +255,7 @@ export function Demo() {
                 aria-pressed={s === status}
                 className={'card tone' + i}
                 onClick={() => {
-                  change({ status: status === s ? '' : s, clock: '', wait: '' });
+                  change({ status: status === s ? '' : s, clock: '', wait: '', holdArea: '' });
                 }}
               >
                 <span className="tile">
@@ -299,6 +286,18 @@ export function Demo() {
             {status === 'Escalated' && (
               <div className="tools">
                 <strong>Longest waiting first</strong>
+                <select
+                  aria-label="Payment hold"
+                  value={holdArea}
+                  onChange={(e) => change({ holdArea: e.target.value })}
+                >
+                  <option value="">All escalations</option>
+                  {holdAreas.map((area) => (
+                    <option key={area} value={area}>
+                      {area} · {claims.filter((c) => paymentHold(c)?.area === area).length}
+                    </option>
+                  ))}
+                </select>
                 <WaitFilters clock={clock} wait={wait} change={change} />
               </div>
             )}
@@ -477,18 +476,31 @@ export function Demo() {
             <p>
               WakeMed employer plan · {claim.facility} · {claim.type}
             </p>
-            <aside>
-              <strong>
-                {claim.reason}
-                {claim.resolved && claim.stage !== 'held' && ' · Resolved'}
-              </strong>
-              <p>
-                {claim.resolved &&
-                !['returnResolved', 'duplicateClosed', 'held'].includes(claim.stage)
-                  ? 'The specialist cleared the original hold. See claim history for the decision.'
-                  : claim.evidence}
-              </p>
-            </aside>
+            {selectedHold ? (
+              <aside aria-label="Payment hold details">
+                <strong>
+                  {selectedHold.area} · {claim.reason}
+                </strong>
+                <p>
+                  {selectedHold.team} · {selectedHold.task}
+                </p>
+                <p>{selectedHold.impact}</p>
+                {selectedHold.parallel && <p>{selectedHold.parallel}</p>}
+              </aside>
+            ) : (
+              <aside>
+                <strong>
+                  {claim.reason}
+                  {claim.resolved && claim.stage !== 'held' && ' · Resolved'}
+                </strong>
+                <p>
+                  {claim.resolved &&
+                  !['returnResolved', 'duplicateClosed', 'held'].includes(claim.stage)
+                    ? 'The specialist cleared the original hold. See claim history for the decision.'
+                    : claim.evidence}
+                </p>
+              </aside>
+            )}
             <DemoIdentity claim={claim} claims={claims} onNavigate={() => open('')} />
             <dl>
               {Object.entries({

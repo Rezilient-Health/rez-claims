@@ -261,6 +261,11 @@ try {
             .getByText('Finance hold')
             .waitFor();
           await page.goto(root + '/queue');
+          await tap(
+            page.locator('.cards button').filter({ hasText: 'Escalated' }),
+            'Filter escalations',
+          );
+          await page.getByLabel('Payment hold', { exact: true }).selectOption('Bank settlement');
           await page.getByText('Finance · Verify settlement').waitFor();
           await tap(
             page.getByRole('link', { name: 'WM-10481', exact: true }),
@@ -340,6 +345,8 @@ try {
       await balances.getByText('$5,000.00').waitFor();
       assert.equal(await balances.getByText('$0.00').count(), 2);
       await page.goto(root + '/queue');
+      await tap(page.locator('.cards button').filter({ hasText: 'Escalated' }), 'Filter returns');
+      await page.getByLabel('Payment hold', { exact: true }).selectOption('Bank return');
       await page.getByText('Finance · Check returned funds').waitFor();
       await tap(
         page.getByRole('link', { name: 'WM-10481', exact: true }),

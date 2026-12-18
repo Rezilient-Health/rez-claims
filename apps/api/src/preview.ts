@@ -285,6 +285,50 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
   }
 }
 
+function paymentException(stage: Claim['stage']) {
+  if (stage === 'shortfall')
+    return {
+      reason: 'Funding shortfall',
+      resolved: false,
+      evidence:
+        'The account cannot cover the full payment. Replenish the simulated account and verify funds before approval.',
+    };
+  if (stage === 'returnResolved')
+    return {
+      reason: 'Payment returned',
+      evidence:
+        'Finance matched the full return. Net paid is zero. No replacement payment was issued.',
+    };
+  if (['returned', 'returnReviewed'].includes(stage))
+    return {
+      reason: 'Payment returned',
+      resolved: false,
+      evidence:
+        'Demo Bank returned the full settled amount. Finance must review the original payment and 835 before deciding what happens next.',
+    };
+  if (rejectionStages.includes(stage))
+    return {
+      reason: '835 rejected',
+      resolved: false,
+      evidence:
+        'FinThrive rejected the original 835. Reconciliation is blocked. The bank transfer is tracked separately.',
+    };
+  if (stage === 'replyMismatch')
+    return {
+      reason: 'Unmatched 999',
+      resolved: false,
+      evidence:
+        'The inbound 999 references a different delivery. Operations must match a replacement reply to the original 835. Keep the payout reserved.',
+    };
+  if (['bankMismatch', 'bankCorrection'].includes(stage))
+    return {
+      reason: 'Bank amount mismatch',
+      resolved: false,
+      evidence:
+        'The original bank notice is $10 below the approved amount. Finance must verify a corrected confirmation against the original trace and 835.',
+    };
+}
+
 export function createPreview(directory: string) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const file = join(directory, 'review-history.json');
@@ -384,15 +428,16 @@ export function createPreview(directory: string) {
     const before = claim.stage;
     const previousStatus =
       event.generated && event.revision === 0 ? ('Pending' as const) : claim.status;
-    const reason = ['Simulate bank return', 'Record return review', 'Resolve bank return'].includes(
-      event.action,
-    )
-      ? 'Payment returned'
-      : patientHold(claim) || event.action === 'Simulate patient mismatch'
+    const paymentReason =
+      paymentException(destination ?? before)?.reason ??
+      (destination !== 'receipt' ? paymentException(before)?.reason : undefined);
+    const reason =
+      paymentReason ??
+      (patientHold(claim) || event.action === 'Simulate patient mismatch'
         ? 'Check patient link'
         : event.action === 'Simulate missing 837' || event.action === 'Restore earlier 837'
           ? 'Check duplicate evidence'
-          : claim.reason;
+          : claim.reason);
     advance(claim, event.action, destination);
     claim.history.push({
       ...event,
@@ -440,13 +485,7 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
-          ...(c.stage === 'shortfall'
-            ? {
-                reason: 'Funding shortfall',
-                evidence:
-                  'The account cannot cover the full payment. Replenish the simulated account and verify funds before approval.',
-              }
-            : {}),
+          ...paymentException(c.stage),
           ...(['rejected', 'duplicateClosed'].includes(c.stage)
             ? {
                 reason: 'Exact duplicate',
@@ -465,45 +504,6 @@ export function createPreview(directory: string) {
                 reason: 'Manual review',
                 evidence:
                   'The previous exception was cleared. A second reviewer must verify the service lines and allowed amounts.',
-              }
-            : {}),
-          ...(c.stage === 'returnResolved'
-            ? {
-                reason: 'Payment returned',
-                evidence:
-                  'Finance matched the full return. Net paid is zero. No replacement payment was issued.',
-              }
-            : {}),
-          ...(['returned', 'returnReviewed'].includes(c.stage)
-            ? {
-                reason: 'Payment returned',
-                resolved: false,
-                evidence:
-                  'Demo Bank returned the full settled amount. Finance must review the original payment and 835 before deciding what happens next.',
-              }
-            : {}),
-          ...(rejectionStages.includes(c.stage)
-            ? {
-                reason: '835 rejected',
-                resolved: false,
-                evidence:
-                  'FinThrive rejected the original 835. Reconciliation is blocked. The bank transfer is tracked separately.',
-              }
-            : {}),
-          ...(c.stage === 'replyMismatch'
-            ? {
-                reason: 'Unmatched 999',
-                resolved: false,
-                evidence:
-                  'The inbound 999 references a different delivery. Operations must match a replacement reply to the original 835. Keep the payout reserved.',
-              }
-            : {}),
-          ...(['bankMismatch', 'bankCorrection'].includes(c.stage)
-            ? {
-                reason: 'Bank amount mismatch',
-                resolved: false,
-                evidence:
-                  'The original bank notice is $10 below the approved amount. Finance must verify a corrected confirmation against the original trace and 835.',
               }
             : {}),
           ...(c.history.at(-1)?.action === 'Simulate missing 837'

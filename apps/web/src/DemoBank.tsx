@@ -1,3 +1,4 @@
+import { paymentHold } from './paymentHold.js';
 import { paymentRoute } from './demoModel.js';
 import { type Claim } from '@rez-claims/contracts';
 import {
@@ -19,6 +20,7 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
         Payment route unavailable. Verify the employer and payee before proceeding.
       </p>
     );
+  const hold = paymentHold(c);
   const amount = route.amount;
   const billed = totals(c).billed;
   const remit = documents(c).find((d) => d.kind === '835' && d.run === c.run);
@@ -157,6 +159,15 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
       )}
       {c.stage === 'shortfall' && (
         <strong>Short by {money(amount - available)} · Payment blocked</strong>
+      )}
+      {hold && (
+        <section aria-label="Payment hold details">
+          <strong>
+            {hold.area} · {hold.team}
+          </strong>
+          <p>{hold.impact}</p>
+          {hold.parallel && <p>{hold.parallel}</p>}
+        </section>
       )}
       <section className="demo-exchange" aria-label="Clearinghouse file exchange">
         <div>
