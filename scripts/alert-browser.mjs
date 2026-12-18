@@ -164,7 +164,64 @@ await browserSandbox((lab) =>
         .getByText('Actor ID missing').waitFor();
       await actorReview.locator('.op-line').filter({ hasText: 'Approval' })
         .getByText('Actor ID recorded').waitFor();
+      const financeAlerts = () => store.alerts({ team: 'Finance', batch: ids[1] });
+      const checkActors = async (actions, title, fromRun = false) => {
+        const alerts = await financeAlerts();
+        assert.equal(alerts.total, 1);
+        assert.equal(alerts.rows[0].kind, 'Approval audit conflict');
+        assert.equal(alerts.rows[0].claim, rows[1].id);
+        assert.deepEqual(alerts.rows[0].missingActors, actions);
+        const source = fromRun
+          ? root + '/runs?batch=' + ids[1] + '&claim=' + rows[1].id
+          : root + '/operations?alerts=0&alertTeam=Finance';
+        await page.goto(source);
+        if (fromRun) {
+          await page.getByRole('button', { name: 'Run tools' }).tap();
+          await panel.locator('summary').tap();
+          await panel.getByLabel('Suggested team').selectOption('Finance');
+        }
+        const alert = panel.getByRole('button', { name: new RegExp(title) });
+        await alert.waitFor({ timeout: 8000 });
+        await checkPhonePanel(page, panel);
+        await alert.tap();
+        await page.waitForURL(root + '/operations?tab=Payments&run=' + ids[1] + '&claim=' + rows[1].id);
+        const review = page.getByRole('region', { name: 'Finance evidence review' });
+        await review.waitFor({ timeout: 8000 });
+        assert.equal(await review.getByText('Actor ID missing', { exact: true }).count(), actions.length);
+        for (const action of actions) {
+          await review.locator('.op-line').filter({ hasText: action === 'APPROVE' ? 'Approval' : 'Reservation' })
+            .getByText('Actor ID missing').waitFor();
+        }
+        await page.getByRole('button', { name: fromRun ? 'Back to run' : 'Back to alerts' }).tap();
+        await page.waitForURL(source);
+        if (!fromRun) await alert.waitFor({ timeout: 8000 });
+        assert.deepEqual(await financeAlerts(), alerts);
+      };
+      await checkActors(['RESERVE'], 'Reservation actor ID missing');
+      const approval = await lab.db.query(
+        "SELECT actor_id FROM local_events WHERE claim_id=$1 AND action='APPROVE'", [rows[1].id],
+      );
+      const setApproval = (actor) => lab.db.query(
+        "UPDATE local_events SET actor_id=$2 WHERE claim_id=$1 AND action='APPROVE'",
+        [rows[1].id, actor],
+      );
+      await setApproval(null);
+      await checkActors(['APPROVE', 'RESERVE'], 'Approval and reservation actor IDs missing');
       await setActor(savedActor.rows[0].actor_id);
+      await checkActors(['APPROVE'], 'Approval actor ID missing', true);
+      // An alert can remain on screen after an independently verified recovery.
+      await page.goto(root + '/operations?alerts=0&alertTeam=Finance');
+      const stale = panel.getByRole('button', { name: /Approval actor ID missing/ });
+      await stale.waitFor();
+      await setApproval(approval.rows[0].actor_id);
+      assert.equal((await financeAlerts()).total, 0);
+      await stale.tap();
+      await page.getByText(/latest records no longer flag a missing actor ID/).waitFor();
+      assert.equal(await page.getByRole('region', { name: 'Finance evidence review' }).count(), 0);
+      await page.getByRole('button', { name: 'Back to alerts' }).tap();
+      await count(0).waitFor();
+      assert.equal(await stale.count(), 0);
+      console.log('Verified missing approval and reservation actors, scoped Finance navigation and recovery.');
       assert.equal((await reservationRow(rows[1])).missingPaymentActor, undefined);
       const duplicate = (await store.list(undefined, ids[0]))[0].claims.find(
         (c) => c.scenario === 'possible-duplicate',

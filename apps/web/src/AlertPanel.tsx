@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings, AlertTeam, alertTeams } from '@rez-claims/contracts';
@@ -37,6 +37,14 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Schedule mismatch': 'Ask Pricing to verify the original rates.',
   'Roster mismatch': 'Ask Benefits to verify the original eligibility roster.',
 };
+function missingIdentity(row: Alerts['rows'][number]) {
+  if (row.kind !== 'Approval audit conflict' || !row.claim || !row.missingActors) return;
+  if (row.missingActors.length === 2) return 'Approval and reservation actor IDs missing';
+  return row.missingActors[0] === 'APPROVE'
+    ? 'Approval actor ID missing'
+    : 'Reservation actor ID missing';
+}
+
 const storage = 'synthetic-alert-settings';
 function initial() {
   try {
@@ -57,6 +65,15 @@ export function AlertPanel({
   batch: string | undefined;
   open: (id: string, claim: string | null) => void;
 }) {
+  const goTo = useNavigate();
+  function openAlert(row: Alerts['rows'][number]) {
+    if (row.claim && missingIdentity(row)) {
+      const target = new URLSearchParams({ tab: 'Payments', run: row.batch, claim: row.claim });
+      goTo('/operations?' + target, { state: { paymentAlert: remember ? 'alerts' : 'run' } });
+    } else {
+      open(row.batch, row.claim);
+    }
+  }
   const [params, navigate] = useSearchParams();
   const [local, setLocal] = useState(initial);
   const [localTeam, setLocalTeam] = useState('');
@@ -186,16 +203,21 @@ export function AlertPanel({
               <button
                 key={[row.batch, row.claim, row.kind].join('/')}
                 className="work-item"
-                onClick={() => open(row.batch, row.claim)}
+                onClick={() => openAlert(row)}
               >
-                <b>{row.missingApproval ? 'Batch approval missing' : row.kind}</b>
+                <b>
+                  {missingIdentity(row) ??
+                    (row.missingApproval ? 'Batch approval missing' : row.kind)}
+                </b>
                 <span>
                   {alertTeams[row.kind]} · Run {row.batch.slice(0, 6)} ·{' '}
                   {new Date(row.since).toLocaleString()}
                   <small>
-                    {row.missingApproval
-                      ? 'Keep payment paused. Ask Finance for the original approval list.'
-                      : recovery[row.kind]}
+                    {missingIdentity(row)
+                      ? 'Check the original posting and audit trail. Keep payment paused.'
+                      : row.missingApproval
+                        ? 'Keep payment paused. Ask Finance for the original approval list.'
+                        : recovery[row.kind]}
                   </small>
                 </span>
                 <strong>Open →</strong>

@@ -84,13 +84,25 @@ export const Alerts = z.object({
   total: z.int().nonnegative(),
   rows: z
     .array(
-      z.object({
-        kind: AlertKind,
-        missingApproval: z.literal(true).optional(),
-        batch: z.uuid(),
-        claim: z.uuid().nullable(),
-        since: z.iso.datetime(),
-      }),
+      z
+        .object({
+          kind: AlertKind,
+          missingApproval: z.literal(true).optional(),
+          missingActors: z
+            .union([
+              z.tuple([z.enum(['APPROVE', 'RESERVE'])]),
+              z.tuple([z.literal('APPROVE'), z.literal('RESERVE')]),
+            ])
+            .optional(),
+          batch: z.uuid(),
+          claim: z.uuid().nullable(),
+          since: z.iso.datetime(),
+        })
+        .refine(
+          (row) =>
+            !row.missingActors ||
+            (row.kind === 'Approval audit conflict' && !!row.claim && !row.missingApproval),
+        ),
     )
     .max(10),
 });

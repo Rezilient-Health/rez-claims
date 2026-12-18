@@ -1123,6 +1123,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {paymentFocus && (
         <section className="panel claim-payment" aria-label="Claim payment">
+          {location.state?.paymentAlert && (
+            <button className="claim-button" onClick={() => goTo(-1)}>
+              {location.state.paymentAlert === 'alerts' ? 'Back to alerts' : 'Back to run'}
+            </button>
+          )}
           {run && detail.isPending ? (
             <p role="status">Loading claim payment…</p>
           ) : !payment || !batch || !focus || !c || !info || !paymentCurrent || stale ? (
@@ -1160,6 +1165,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 </span>
               </div>
               <p>Payment trace · {payment.trace}</p>
+              {location.state?.paymentAlert && !focus.missingPaymentActor && (
+                <p role="status">
+                  The latest records no longer flag a missing actor ID. Check the current payment
+                  status and audit trail before continuing.
+                </p>
+              )}
               <ReservationReview row={focus} batch={batch} claim={c} />
               {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
                 <ApprovalAuditHold role={role} />

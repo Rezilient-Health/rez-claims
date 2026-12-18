@@ -1961,6 +1961,12 @@ export function createLocalClaims(
  || CASE WHEN kind='Reservation mismatch' AND EXISTS (
  SELECT FROM blocked b WHERE b.batch_id=page.batch AND b.claim_id=page.claim AND b.missing_approval
  ) THEN '{"missingApproval":true}'::jsonb ELSE '{}'::jsonb END
+ || CASE WHEN kind='Approval audit conflict' THEN jsonb_strip_nulls(jsonb_build_object(
+ 'missingActors', (SELECT jsonb_agg(e.action ORDER BY e.action)
+   FROM local_events e JOIN local_claims c ON c.id=e.claim_id
+   WHERE c.id=page.claim AND c.batch_id=page.batch AND c.claim_state='APPROVED'
+     AND e.action IN ('APPROVE','RESERVE') AND e.actor_id IS NULL)
+ )) ELSE '{}'::jsonb END
  ORDER BY since,batch,claim,kind),'[]'::jsonb) AS rows FROM page`;
           return Alerts.parse(result);
         },

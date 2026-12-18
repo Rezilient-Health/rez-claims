@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G2.5 verify reservation evidence navigation against existing synthetic history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.6 check the Finance alert handoff for missing posting identities · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G2.4 guide reviewers through disputed payment evidence |
-| Current item | G2.5 verify reservation evidence navigation against existing synthetic history |
+| Previous item | G2.5 verify reservation evidence navigation against existing synthetic history |
+| Current item | G2.6 check the Finance alert handoff for missing posting identities |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / a365d59 |
-| Scope / paths | Read-only scripts/local-review-smoke.mjs and web refresh. No seeding or writes to synthetic history. |
-| Next concrete step | Trace Finance alerts for an absent actor ID through the claim to its payment evidence |
-| Next item in phase | G2.6 check the Finance alert handoff for missing posting identities |
-| Next queued package | G2.6 check the Finance alert handoff for missing posting identities |
+| Branch / base | feat/patient-link-alerts / 3bcb601 |
+| Scope / paths | Finance alert API, Operations and run tools navigation, isolated browser drills. Preserve audit history and payment holds. H2.41 awaits human inputs. |
+| Next concrete step | Refresh only the synthetic API and web services and compare the Finance alert scope with the saved payment evidence |
+| Next item in phase | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
+| Next queued package | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G2.5 evidence below. |
+| Verification | See dated G2.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1411,3 +1411,7 @@ Added issue counts and claim-specific payment navigation in Reports. Finance rev
 ### December 18, 2026 — G2.5 verify reservation evidence navigation against existing synthetic history — awaiting_review
 
 Refreshed only the synthetic web container. Read-only smoke passed on the preview and deployed app at 320, 660 and 1440 pixels. Verified all affected payment URLs and one example per category across 1,128 claims and 82 runs. Preserved 42 missing approval lists and three missing actor IDs. Demo replay verified 24 claims, 214 saved actions and 12 generated steps. Temporary PostgreSQL registered report browser drill passed including stale downloads, role checks, approval mismatches, returns and scoped exports. H2.41 and historical record recovery require external evidence.
+
+### December 18, 2026 — G2.6 check the Finance alert handoff for missing posting identities — awaiting_review
+
+The approval audit alert now identifies missing approval and reservation posting IDs without disclosing actor values or duplicating the alert. Both alert panels open the affected payment. Returning to the Operations alert list preserves team and page. Updated the runbook. TypeScript and web builds, 200 workspace tests, isolated PostgreSQL alerts and Operations at mobile and desktop widths, and all 24 Demo scenarios passed. Tested approval only, reservation only, both and stale alert after fixture recovery. No historical changes, live service calls or release decisions. Deployment verification follows in G2.7.

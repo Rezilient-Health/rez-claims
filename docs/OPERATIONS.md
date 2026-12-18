@@ -20,6 +20,10 @@ Use **Check payment** for the exact claim and run. In **Finance review**, compar
 - **Approval or reservation actor ID missing** means a posting lacks the recorded identity needed to verify who performed that step. Check the original approval and reservation history. Do not assign the current operator to an earlier posting.
 - **835 history** can reflect a failure to verify the underlying reservation even when an acknowledgment is recorded. Check the payment evidence before attempting another delivery.
 
+In **Operations → Overview → Operational alerts**, select **Finance**. An approval audit conflict with missing posting identities names the affected step. A single alert covers both steps if both IDs are missing. Select the alert to open the payment for that claim and run. **Back to alerts** returns to the same team and page. Alerts opened from **Run tools** return to the run instead.
+
+The alert carries only the names of the affected actions. The payment view reads current evidence. If the missing ID warning has cleared, review the updated status and audit history before proceeding. Other discrepancies can still block payment.
+
 Keep the original history intact. Recover only from verified matching records. If they are unavailable, leave the hold in place.
 
 Run `node scripts/local-review-smoke.mjs` after refreshing the local web app. Chromium allows only same-origin GET requests. For each missing approval or actor category present in the Finance report, the check compares every payment link with the current overview and opens one affected claim. It checks the evidence and page width at 320, 660 and 1440 pixels. A count of zero skips navigation for that category. Use the [isolated alert drill](LOCAL_EVIDENCE.md) to exercise both cases on demand.
