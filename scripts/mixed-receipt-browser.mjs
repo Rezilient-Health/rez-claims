@@ -5,7 +5,7 @@ import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
 import { checkPhonePanel } from './phone-layout.mjs';
 
-export async function reviewMixedFiles(root, intake, original, duplicate) {
+export async function reviewMixedFiles(root, intake, original, duplicate, familyId) {
   const server = createApiServer(createPreview(root), intake);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -24,6 +24,28 @@ export async function reviewMixedFiles(root, intake, original, duplicate) {
     const page = await browser.newPage({ hasTouch: true });
     page.setDefaultTimeout(6000);
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    if (familyId) {
+      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      const dialog = page.getByRole('dialog');
+      const filter = dialog.getByLabel('Claims for');
+      await filter.selectOption({ label: 'Riley Example (5)' });
+      assert.equal(await dialog.locator('summary').count(), 5);
+      await dialog.locator('summary').first().tap();
+      await dialog.locator('details[open]').getByText('Patient · Dependent child').waitFor();
+      await dialog
+        .locator('details[open]')
+        .getByText(/Subscriber · Avery Example/)
+        .waitFor();
+      await dialog.getByText('Reviewer hold · Possible duplicate').waitFor();
+      await dialog.getByText('Rejected at intake · Duplicate').waitFor();
+      await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
+      await checkPhonePanel(page, dialog);
+      await filter.selectOption({ label: 'Avery Example (1)' });
+      await dialog.locator('summary').tap();
+      await dialog.getByText('Patient · Subscriber').waitFor();
+      await checkPhonePanel(page, dialog);
+      return;
+    }
     await page.goto(origin + '/demo/intake?receipt=' + original.id);
     await page.getByRole('dialog').getByText('3 claims · $1,250.00 billed').waitFor();
     await page.keyboard.press('Escape');

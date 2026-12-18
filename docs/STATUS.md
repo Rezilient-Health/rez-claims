@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.13 review per-claim intake checks before mixed shadow routing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.14 rehearse mixed intake exceptions with a generated file and mobile review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
-| Current item | B2.13 review per-claim intake checks before mixed shadow routing |
+| Previous item | B2.13 review per-claim intake checks before mixed shadow routing |
+| Current item | B2.14 rehearse mixed intake exceptions with a generated file and mobile review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/mixed-intake-checks / 43129f8 |
-| Scope / paths | Domain intake, worker routing and verified receipt summaries. No job or payment release. |
-| Next concrete step | Exercise mixed exceptions and distinguish a generated dependent from the subscriber in receipt detail. |
-| Next item in phase | B2.14 rehearse mixed intake exceptions with a generated file and mobile review |
-| Next queued package | B2.14 rehearse mixed intake exceptions with a generated file and mobile review |
+| Branch / base | feat/mixed-dependent-example / 0e2819e |
+| Scope / paths | Known generated fixture, local worker, receipt detail, routing and mobile tests. No production data or MPI inference. |
+| Next concrete step | Make the persistent registry searchable and show separate patient and claim history alongside enrollment. |
+| Next item in phase | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
+| Next queued package | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.13 evidence below. |
+| Verification | See dated B2.14 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -895,3 +895,7 @@ RP-1724 and RP-1725 · §§6–8. Codex added a fixed local worker sample loader
 ### December 17, 2026 — B2.13 review per-claim intake checks before mixed shadow routing — awaiting_review
 
 RP-1724 · S2. Codex applied the same intake edits to each decoded mixed claim before routing. Earlier accepted claims within the receipt supply duplicate evidence. Held or rejected claims cannot receive a route. File detail shows plain-language intake results. npm run check passed 146 tests. Isolated mixed archive and mobile browser tests passed for original and duplicate receipts. No cross-file policy or payment release. Licensed guides and partner examples remain open.
+
+### December 17, 2026 — B2.14 rehearse mixed intake exceptions with a generated file and mobile review — awaiting_review
+
+RP-1724 · S2. Codex built an opt-in synthetic subscriber and dependent receipt with names, birth dates, addresses, sex, subscriber ID, relationship, plan and group. These fields come from generated companion data. All six submissions have unique IDs, two patient identities share one subscriber ID and a repeated file returns the same IDs. Three pass, one holds and two reject. npm run check passed 146 tests. Isolated database, routing, browser and phone tests passed. Local preview refreshed, 1,134 receipts, nine shadow claims, 1,128 single claims. No real enrollment, partner loop mapping, live MPI or funds.

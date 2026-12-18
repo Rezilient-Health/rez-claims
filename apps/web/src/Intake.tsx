@@ -238,6 +238,13 @@ export function FileDetail({
   const mixed = query.data?.format === 'MIXED_837' ? query.data : null;
   const file = query.data?.format === 'MIXED_837' ? undefined : query.data;
   const c = file?.claim;
+  const [patient, choosePatient] = useState('');
+  const people = new Map(
+    mixed?.claims.map((item) => [
+      item.claimsPatientId,
+      item.syntheticParties?.patient.name ?? item.claimsPatientId.slice(0, 8),
+    ]),
+  );
   return (
     <dialog ref={ref} className="received-file" aria-labelledby="file-heading" onCancel={dismiss}>
       <button
@@ -281,41 +288,97 @@ export function FileDetail({
             Mixed synthetic 837 · Archived for review only. These claims have not entered pricing or
             payment.
           </p>
-          {mixed.claims.map((claim) => (
-            <details key={claim.segment}>
-              <summary>
-                Claim {claim.claimReference} · {claim.type} · {money(claim.billedCents)}
-                <span className={'intake-result ' + claim.intake.status}>
-                  {claim.intake.status === 'passed'
-                    ? 'Intake passed'
-                    : claim.intake.status === 'held'
-                      ? 'Reviewer hold'
-                      : 'Rejected at intake'}
-                  {claim.intake.reasons.length > 0 && ' · ' + reasonLabel(claim.intake.reasons[0])}
-                </span>
-              </summary>
-              <p>
-                Transaction {claim.transaction} · Claim segment {claim.segment}
-              </p>
-              {claim.intake.reasons.map((reason) => (
-                <p key={reason}>
-                  {notes[reason]?.[1] ?? reasonLabel(reason)} <strong>Next step</strong> ·{' '}
-                  {notes[reason]?.[2] ?? 'Review the original claim.'}
-                </p>
+          <label className="receipt-patient">
+            Claims for
+            <select value={patient} onChange={(event) => choosePatient(event.target.value)}>
+              <option value="">All patients ({people.size})</option>
+              {[...people].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name} ({mixed.claims.filter((c) => c.claimsPatientId === id).length})
+                </option>
               ))}
-              {claim.intake.matchedSegment !== null && (
-                <p>Earlier match · Claim segment {claim.intake.matchedSegment} in this file</p>
-              )}
-              {claim.lines.map((line) => (
-                <p key={line.lineNo}>
-                  <strong>
-                    Line {line.lineNo} · {line.code}
-                  </strong>{' '}
-                  · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
+            </select>
+          </label>
+          {mixed.claims
+            .filter((c) => !patient || c.claimsPatientId === patient)
+            .map((claim) => (
+              <details key={claim.segment}>
+                <summary>
+                  Claim {claim.claimReference} · {claim.type} · {money(claim.billedCents)}
+                  {claim.syntheticParties && (
+                    <span className="receipt-name">
+                      {claim.syntheticParties.patient.name} · {claim.lines[0].serviceDate}
+                    </span>
+                  )}
+                  <span className={'intake-result ' + claim.intake.status}>
+                    {claim.intake.status === 'passed'
+                      ? 'Intake passed'
+                      : claim.intake.status === 'held'
+                        ? 'Reviewer hold'
+                        : 'Rejected at intake'}
+                    {claim.intake.reasons.length > 0 &&
+                      ' · ' + reasonLabel(claim.intake.reasons[0])}
+                  </span>
+                </summary>
+                <p>
+                  Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
-              ))}
-            </details>
-          ))}
+                {claim.syntheticParties && (
+                  <>
+                    <h4>
+                      Patient ·{' '}
+                      {claim.syntheticParties.relationship === 'Self'
+                        ? 'Subscriber'
+                        : 'Dependent child'}
+                    </h4>
+                    <p>
+                      {claim.syntheticParties.patient.name} · Born{' '}
+                      {claim.syntheticParties.patient.birthDate} ·{' '}
+                      {claim.syntheticParties.patient.sex}
+                      <br />
+                      {claim.syntheticParties.patient.address}
+                    </p>
+                    <h4>Coverage</h4>
+                    <p>
+                      Subscriber · {claim.syntheticParties.subscriber.name}
+                      <br />
+                      Subscriber ID · {claim.syntheticParties.subscriberId}
+                      <br />
+                      Group · {claim.syntheticParties.groupNumber}
+                      <br />
+                      {claim.syntheticParties.payer}
+                    </p>
+                  </>
+                )}
+                <dl className="receipt-ids">
+                  <div>
+                    <dt>Claims patient ID</dt>
+                    <dd>{claim.claimsPatientId}</dd>
+                  </div>
+                  <div>
+                    <dt>Claim ID</dt>
+                    <dd>{claim.claimId}</dd>
+                  </div>
+                </dl>
+                {claim.intake.reasons.map((reason) => (
+                  <p key={reason}>
+                    {notes[reason]?.[1] ?? reasonLabel(reason)} <strong>Next step</strong> ·{' '}
+                    {notes[reason]?.[2] ?? 'Review the original claim.'}
+                  </p>
+                ))}
+                {claim.intake.matchedSegment !== null && (
+                  <p>Earlier match · Claim segment {claim.intake.matchedSegment} in this file</p>
+                )}
+                {claim.lines.map((line) => (
+                  <p key={line.lineNo}>
+                    <strong>
+                      Line {line.lineNo} · {line.code}
+                    </strong>{' '}
+                    · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
+                  </p>
+                ))}
+              </details>
+            ))}
         </section>
       )}
       {file && (
@@ -346,6 +409,8 @@ export function FileDetail({
               <code>{c.claimReference}</code>
               <dl>
                 {Object.entries({
+                  'Claims patient ID': file.claimsPatientId,
+                  'Claim ID': file.claimId,
                   Member: c.memberId,
                   Payer: c.payerId,
                   'Billing NPI': c.billingNpi,

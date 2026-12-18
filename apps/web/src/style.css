@@ -660,3 +660,8 @@ h3 {
 .indexed-claims .intake-result {display:block; color:#176449; font-size:14px; margin-top:4px}
 .indexed-claims .intake-result.held {color:#854408}
 .indexed-claims .intake-result.rejected {color:#b21c36}
+.receipt-patient {display:grid;gap:6px;margin:16px 0;font-size:14px;font-weight:600}
+.receipt-patient select {width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #b6c9dd;border-radius:8px;color:inherit;background:white;font-size:16px}
+.indexed-claims .receipt-name {display:block;color:#465e7c;font-weight:500;margin-top:6px}
+.indexed-claims h4 {margin:12px 8px 4px}
+.received-file .receipt-ids {grid-template-columns:1fr;font-size:14px}

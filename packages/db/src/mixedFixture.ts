@@ -54,3 +54,75 @@ export function mixedExample(related = false) {
 export function mixedFixture(related = false) {
   return mixedExample(related).bytes;
 }
+
+// An original synthetic household. The dependent and subscriber share coverage
+// but have distinct verified individual tokens, independent of their names.
+export function familyExample() {
+  const subscriber = {
+    name: 'Avery Example',
+    birthDate: '1986-03-14',
+    sex: 'Female',
+    address: '100 Example Lane, Sample City, NC 00000',
+  } as const;
+  const child = {
+    ...subscriber,
+    name: 'Riley Example',
+    birthDate: '2016-09-08',
+    sex: 'Male',
+  } as const;
+  const interchange = '000000201';
+  const envelope = [
+    JSON.parse(fixture('family', 'professional').toString())
+      .envelope.split('~')[0]
+      .replace('000000001', interchange),
+    'GS******9**FIXTURE',
+    'ST*837*01*FIXTURE',
+    'CLM*A*30000',
+    'LX*1',
+    'CLM*B*30000',
+    'LX*1',
+    'SE*6*01',
+    'ST*837*02*FIXTURE',
+    'CLM*A*30000',
+    'LX*1',
+    'CLM*D*30000',
+    'LX*1',
+    'CLM*E*30000',
+    'LX*1',
+    'SE*8*02',
+    'ST*837*03*FIXTURE',
+    'CLM*C*60000',
+    'LX*1',
+    'SE*4*03',
+    'GE*3*9',
+    'IEA*1*' + interchange,
+    '',
+  ].join('~');
+  const companions = ['A', 'B', 'A', 'D', 'E', 'C'].map((claimReference, i) => {
+    const claimSegment = [4, 6, 10, 12, 14, 18][i]!;
+    const self = claimReference === 'C';
+    const companion: Omit<CanonicalClaim, 'source' | 'claimReference' | 'billedCents'> = JSON.parse(
+      fixture('family', self ? 'facility' : 'professional').toString(),
+    ).companion;
+    companion.memberId = self ? 'SYN-M90001' : 'SYN-M90002';
+    companion.lines[0]!.sourceSegment = claimSegment + 1;
+    if (claimReference === 'D') companion.billingNpi = '0000000000';
+    if (claimReference === 'E') companion.lines[0]!.serviceDate = '2026-04-17';
+    companion.syntheticParties = {
+      patient: self ? subscriber : child,
+      subscriber,
+      relationship: self ? 'Self' : 'Child',
+      subscriberId: 'SYN-SUB-901',
+      groupNumber: 'SYN-GROUP-41',
+      payer: 'Example Health Plan',
+    };
+    return {
+      claimSegment,
+      group: '9',
+      transaction: i < 2 ? '01' : self ? '03' : '02',
+      claimReference,
+      companion,
+    };
+  });
+  return { bytes: Buffer.from(JSON.stringify({ envelope, companions })), companions, interchange };
+}

@@ -14,7 +14,13 @@ try {
     throw Error('LOCAL_PREVIEW_REQUIRED');
   const receipts = createReceiptStore(url);
   try {
-    const result = await loadMixedSample(config.root, receipts);
+    if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== '--family'))
+      throw Error('UNKNOWN_SAMPLE');
+    const result = await loadMixedSample(
+      config.root,
+      receipts,
+      process.argv[2] ? 'family' : 'standard',
+    );
     console.log(JSON.stringify(result));
   } finally {
     await receipts.close();

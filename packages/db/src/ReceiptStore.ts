@@ -2,7 +2,7 @@ import { mixedIntake } from '@rez-claims/domain';
 import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
-import { mixedExample } from './mixedFixture.js';
+import { mixedExample, familyExample } from './mixedFixture.js';
 import { fixture } from './fixture.js';
 import { claimsAdapter } from './claimsAdapter.js';
 import { Prisma, PrismaClient } from './generated/prisma/client.js';
@@ -172,6 +172,8 @@ export function createReceiptStore(url: string) {
       const row = await db.local_claims.findUnique({
         where: { receipt_id: original },
         select: {
+          id: true,
+          person_id: true,
           batch_id: true,
           batch: { select: { s3_demo: true, replay_of: true } },
           scenario: true,
@@ -188,8 +190,8 @@ export function createReceiptStore(url: string) {
           }))
         )
           return null;
-        // Only reconstruct the two generated examples. Never serve arbitrary archive content.
-        const example = [mixedExample(), mixedExample(true)].find(
+        // Only reconstruct known generated examples. Never serve arbitrary archive content.
+        const example = [mixedExample(), mixedExample(true), familyExample()].find(
           ({ bytes }) =>
             BigInt(bytes.length) === receipt.size &&
             createHash('sha256').update(bytes).digest('hex') === receipt.sha256,
@@ -212,12 +214,20 @@ export function createReceiptStore(url: string) {
             },
           }),
         );
-        await mixedIndex(db, 'verify')(original, receipt.sha256, bytes.length, claims);
+        const verified = await mixedIndex(db, 'verify')(
+          original,
+          receipt.sha256,
+          bytes.length,
+          claims,
+        );
         const decisions = mixedIntake(claims, 'SYN-P');
         return ReceivedFile.parse({
           format: 'MIXED_837',
           claims: claims.map((c, i) => ({
             intake: decisions[i],
+            claimId: verified.claims[i]!.id,
+            claimsPatientId: verified.claims[i]!.personId,
+            syntheticParties: c.syntheticParties,
             type: c.type,
             claimReference: c.claimReference,
             transaction: c.source.transaction,
@@ -249,6 +259,8 @@ export function createReceiptStore(url: string) {
       if (claim && (claim.source.receiptId !== original || claim.source.sha256 !== receipt.sha256))
         throw Error('CLAIM_MISMATCH');
       return ReceivedFile.parse({
+        claimId: row.id,
+        claimsPatientId: row.person_id,
         scenario,
         format: row.batch.s3_demo ? '837' : 'JSON',
         text,

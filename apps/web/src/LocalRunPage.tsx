@@ -707,7 +707,8 @@ export function LocalRunPage() {
                   </summary>
                   {c.personId ? (
                     <>
-                      <p>Claims ID · {c.personId}</p>
+                      <p>Claims patient ID · {c.personId}</p>
+                      <p>Claim ID · {c.id}</p>
                       <p>Organization unassigned · MPI not linked</p>
                       <p>
                         {batch.claims.filter((other) => other.personId === c.personId).length}{' '}

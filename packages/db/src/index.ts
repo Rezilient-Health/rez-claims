@@ -7,4 +7,4 @@ export { createLocalClaims } from './LocalClaims.js';
 export { createDecisionStore } from './DecisionStore.js';
 export { fixture } from './fixture.js';
 export { localProposal } from './localReference.js';
-export { mixedFixture } from './mixedFixture.js';
+export { mixedFixture, familyExample } from './mixedFixture.js';

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createReceiptStore, mixedFixture } from '@rez-claims/db';
+import { createReceiptStore, mixedFixture, familyExample } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { indexMixedReceipt } from './mixedReceipt.js';
@@ -12,10 +12,13 @@ const hash = (value: string | Buffer) => createHash('sha256').update(value).dige
 export async function loadMixedSample(
   root: string,
   receipts: ReturnType<typeof createReceiptStore>,
+  sample: 'standard' | 'family' = 'standard',
 ) {
   const folder = join(root, 'rehearsal');
   const files = await LocalFolderExchangeAdapter.create(folder);
-  const bytes = mixedFixture();
+  const family = sample === 'family';
+  const prefix = family ? 'mixed-837-family-v1' : 'mixed-837-example-v1';
+  const bytes = family ? familyExample().bytes : mixedFixture();
   const sha256 = hash(bytes);
   async function receive(key: string) {
     try {
@@ -42,12 +45,12 @@ export async function loadMixedSample(
     }
     throw Error('SAMPLE_NOT_RECEIVED');
   }
-  const original = await receive('mixed-837-example-v1.json');
+  const original = await receive(prefix + '.json');
   if (original.duplicate_of) throw Error('SAMPLE_ORIGINAL_CONFLICT');
   const index = await indexMixedReceipt(receipts, files, original.receipt_id);
-  if (index.status === 'duplicate' || index.claims.length !== 3)
+  if (index.status === 'duplicate' || index.claims.length !== (family ? 6 : 3))
     throw Error('SAMPLE_INDEX_MISMATCH');
-  const duplicate = await receive('mixed-837-example-v1-copy.json');
+  const duplicate = await receive(prefix + '-copy.json');
   if (duplicate.duplicate_of !== original.receipt_id) throw Error('SAMPLE_DUPLICATE_MISMATCH');
   return { original: original.receipt_id, duplicate: duplicate.receipt_id, status: index.status };
 }

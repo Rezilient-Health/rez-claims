@@ -18,6 +18,8 @@ export type IntakeResponse = z.infer<typeof IntakeResponse>;
 
 export const ReceiptId = z.uuid();
 const SingleFile = z.object({
+  claimId: z.uuid().optional(),
+  claimsPatientId: z.uuid().nullable().optional(),
   scenario: z.enum(scenarios),
   format: z.enum(['JSON', '837']),
   text: z.string().max(32768),
@@ -39,6 +41,9 @@ const MixedFile = z.object({
         claimReference: CanonicalClaim.shape.claimReference,
         transaction: z.string().min(1),
         segment: z.int().positive(),
+        claimId: z.uuid(),
+        claimsPatientId: z.uuid(),
+        syntheticParties: CanonicalClaim.shape.syntheticParties,
         intake: z.object({
           status: z.enum(['passed', 'held', 'rejected']),
           reasons: z.array(

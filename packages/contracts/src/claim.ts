@@ -21,6 +21,21 @@ const line = z
       .refine((s) => /[1-9]/.test(s)),
   })
   .refine((l) => (l.code === null) === (l.codeSystem === null));
+// Generated examples only. Coverage identifiers are not individual matching keys.
+const syntheticPerson = z.strictObject({
+  name: z.string().regex(/^[A-Za-z]+ Example$/),
+  birthDate: z.iso.date(),
+  sex: z.enum(['Female', 'Male']),
+  address: z.literal('100 Example Lane, Sample City, NC 00000'),
+});
+export const SyntheticParties = z.strictObject({
+  patient: syntheticPerson,
+  subscriber: syntheticPerson,
+  relationship: z.enum(['Self', 'Child']),
+  subscriberId: z.string().regex(/^SYN-SUB-[0-9]+$/),
+  groupNumber: z.string().regex(/^SYN-GROUP-[0-9]+$/),
+  payer: z.literal('Example Health Plan'),
+});
 export const CanonicalClaim = z
   .strictObject({
     source: z.strictObject({
@@ -35,6 +50,7 @@ export const CanonicalClaim = z
     type: z.enum(['837P', '837I']),
     claimReference: value,
     memberId: value,
+    syntheticParties: SyntheticParties.optional(),
     billingNpi: z.string().regex(/^\d{10}$/),
     payerId: value,
     filingIndicator: value,

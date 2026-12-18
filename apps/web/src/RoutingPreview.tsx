@@ -67,7 +67,7 @@ export function RoutingPreview({ batch }: { batch: LocalRuns[number] }) {
       <details className="routing-source">
         <summary>Where these values come from</summary>
         <p>
-          The selected run supplies claim status, claims ID, service dates and the recorded
+          The selected run supplies claim status, claims patient ID, service dates and the recorded
           schedule. The synthetic directory supplies group, issuer, eligibility and individual IDs,
           plan, system, location, contract and funding. The simulated family shares one eligibility
           number. Owner suggestions apply only to the comparison.
@@ -94,7 +94,7 @@ export function RoutingPreview({ batch }: { batch: LocalRuns[number] }) {
           <p>
             Recorded schedule · {r.schedule ?? 'Unavailable'}
             <br />
-            Claims ID · {r.personId ?? 'Unavailable'}
+            Claims patient ID · {r.personId ?? 'Unavailable'}
           </p>
           {r.status === 'skipped' ? (
             <p>Requires a decoded, linked submission past intake. Rejected claims are excluded.</p>

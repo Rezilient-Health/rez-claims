@@ -227,7 +227,10 @@ await browserSandbox(async ({ url, root: base, db }) => {
       [30000, 35000, 60000],
     );
     assert.deepEqual(await receipts.detail(duplicate.id), detail);
-    assert.deepEqual(await receipts.detail(related.id), detail);
+    const nextDetail = await receipts.detail(related.id);
+    assert.notEqual(nextDetail.claims[0].claimId, detail.claims[0].claimId);
+    assert.equal(nextDetail.claims[0].claimsPatientId, detail.claims[0].claimsPatientId);
+    assert.equal(nextDetail.claims[0].claimsPatientId, nextDetail.claims[1].claimsPatientId);
     assert.doesNotMatch(
       JSON.stringify(detail),
       /memberId|payerId|sha256|personId|receiptId|billingNpi|archive_ref|job_key/,
@@ -327,6 +330,54 @@ await browserSandbox(async ({ url, root, db }) => {
     await assert.rejects(loadMixedSample(bad, receipts), /SAMPLE_NOT_VERIFIED/);
     assert.equal(await readFile(path, 'utf8'), 'different');
     assert.equal((await receipts.list()).length, 2);
+    const family = await loadMixedSample(root, receipts, 'family');
+    const detail = await receipts.detail(family.original);
+    assert.deepEqual(await receipts.detail(family.duplicate), detail);
+    assert.equal(new Set(detail.claims.map((c) => c.claimId)).size, 6);
+    assert.equal(new Set(detail.claims.map((c) => c.claimsPatientId)).size, 2);
+    assert.equal(new Set(detail.claims.slice(0, 5).map((c) => c.claimsPatientId)).size, 1);
+    assert.equal(new Set(detail.claims.map((c) => c.syntheticParties.subscriberId)).size, 1);
+    assert.deepEqual(
+      detail.claims.map((c) => c.intake.status),
+      ['passed', 'held', 'rejected', 'rejected', 'passed', 'passed'],
+    );
+    assert.deepEqual(
+      detail.claims.map((c) => c.intake.matchedSegment),
+      [null, 4, 4, null, null, null],
+    );
+    assert.deepEqual(
+      detail.claims.flatMap((c) => c.intake.reasons),
+      ['POTENTIAL_DUPLICATE', 'EXACT_DUPLICATE', 'INVALID_NPI_CHECKSUM'],
+    );
+    const archive = await LocalFolderExchangeAdapter.create(join(root, 'rehearsal'));
+    const shadow = await previewMixedReceipt(
+      receipts,
+      archive,
+      family.original,
+      { enrollments, routes },
+      [],
+    );
+    assert.deepEqual(
+      shadow.claims.map((c) => c.owner ?? c.status),
+      ['Benefits', 'Reviewer', 'rejected', 'rejected', 'Benefits', 'Benefits'],
+    );
+    assert.equal((await db.query('SELECT count(*)::int n FROM claim_jobs')).rows[0].n, 0);
+    const restarted = await localRuns(url, root);
+    await restarted.close();
+    assert.deepEqual(await receipts.detail(family.original), detail);
+    if (process.argv.includes('--browser')) {
+      const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+      await reviewMixedFiles(
+        root,
+        receipts,
+        { id: first.original },
+        { id: first.duplicate, duplicateOf: first.original },
+        family.original,
+      );
+    }
+    console.log(
+      'Two family patient IDs, one coverage ID, six claim IDs and isolated duplicate checks passed.',
+    );
     console.log('Repeat sample import and no-overwrite conflict passed.');
   } finally {
     await receipts.close();
