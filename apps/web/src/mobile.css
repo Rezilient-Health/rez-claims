@@ -392,3 +392,23 @@
 .operational-alerts summary {
   padding-block: 12px;
 }
+
+.audit-employee {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.audit-history :is(input, button, summary, a) {
+  min-height: 44px;
+}
+
+.audit-history :is(summary, a) {
+  padding-block: 12px;
+}
+
+.audit-history .op-line > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

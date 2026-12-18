@@ -33,6 +33,7 @@ import {
   ownsEscalation,
   allowed,
   type Operator,
+  type EmployeeAudit,
   defaults,
   Settings,
   type OpsCommand,
@@ -99,6 +100,9 @@ async function queueChecks(tx: Tx, batch?: string) {
 `;
 }
 const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60000 };
+function attribution(employee?: EmployeeAudit) {
+  return employee ? { employee_id: employee.employeeId, employee_role: employee.role } : {};
+}
 async function event(
   tx: Tx,
   id: string,
@@ -108,6 +112,7 @@ async function event(
   amount?: number,
   bank_reference?: string,
   identity?: { actor_id: string; evidence_ref?: string; resolution?: string },
+  employee?: EmployeeAudit,
 ) {
   await tx.local_events.create({
     data: {
@@ -120,7 +125,9 @@ async function event(
       amount: amount ?? null,
     },
   });
-  await tx.audit_events.create({ data: { entity: 'local_claim', entity_id: id, actor, action } });
+  await tx.audit_events.create({
+    data: { ...attribution(employee), entity: 'local_claim', entity_id: id, actor, action },
+  });
 }
 function coverageProjection(records: { change: unknown }[] | null) {
   if (records === null) return () => 'Coverage needs verification' as const;
@@ -300,6 +307,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     command: Exclude<LocalCommand, { action: 'retry' | 'start' }>,
     trace?: string,
     role: Operator = 'sandbox',
+    employee?: EmployeeAudit,
   ) {
     const id = command.id;
     const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
@@ -372,6 +380,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       });
       await tx.audit_events.create({
         data: {
+          ...attribution(employee),
           entity: 'local_claim',
           entity_id: id,
           actor: 'simulated ' + actingRole.toLowerCase(),
@@ -395,6 +404,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       if (!result.count) throw Error('NOT_FAILED');
       await tx.audit_events.create({
         data: {
+          ...attribution(employee),
           entity: 'local_document',
           entity_id: command.documentId,
           actor: 'local operator',
@@ -527,6 +537,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       });
       await tx.audit_events.create({
         data: {
+          ...attribution(employee),
           entity: 'local_claim',
           entity_id: id,
           actor: 'simulated reviewer',
@@ -664,7 +675,17 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           where: { id, version: c.version },
           data: { version: { increment: 1 } },
         });
-        await event(tx, id, c.version + 1, 'REQUEST_' + command.response, 'simulated gateway');
+        await event(
+          tx,
+          id,
+          c.version + 1,
+          'REQUEST_' + command.response,
+          'simulated gateway',
+          undefined,
+          undefined,
+          undefined,
+          employee,
+        );
         return;
       }
       const [kind, result] = command.response.split('_');
@@ -747,9 +768,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           : action === 'reserve'
             ? { actor_id: approver, ...(trace ? { evidence_ref: trace } : {}) }
             : undefined,
+      employee,
     );
   }
-  async function startBatch(tx: Tx, command: Extract<LocalCommand, { action: 'start' }>) {
+  async function startBatch(
+    tx: Tx,
+    command: Extract<LocalCommand, { action: 'start' }>,
+    employee?: EmployeeAudit,
+  ) {
     if (command.replayOf) {
       if (exchangeId) throw Error('LOCAL_ONLY');
       await tx.local_claims.findFirstOrThrow({
@@ -771,13 +797,14 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       skipDuplicates: true,
     });
     if (!created) return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
-    if (command.replayOf)
+    if (command.replayOf || employee)
       await tx.audit_events.create({
         data: {
+          ...attribution(employee),
           actor: 'local operator',
           entity: 'local_batch',
           entity_id: created.id,
-          action: 'REPLAY_STARTED',
+          action: command.replayOf ? 'REPLAY_STARTED' : 'BATCH_STARTED',
         },
       });
     await tx.local_roles.createMany({
@@ -839,7 +866,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             { action: query },
             { entity: query },
             ...(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(search)
-              ? [{ entity_id: search }]
+              ? [{ entity_id: search }, { employee_id: search }]
               : []),
           ],
         },
@@ -1202,12 +1229,18 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         { isolationLevel: 'RepeatableRead' },
       );
     },
-    async operate(input: OpsCommand) {
+    async operate(input: OpsCommand, employee?: EmployeeAudit) {
       await db.$transaction(
         async (tx) => {
           const audit = async (id: string, action: string, actor = 'simulated admin') =>
             tx.audit_events.create({
-              data: { entity: 'local_operations', entity_id: id, actor, action },
+              data: {
+                ...attribution(employee),
+                entity: 'local_operations',
+                entity_id: id,
+                actor,
+                action,
+              },
             });
           if (
             input.action === 'register_employer' ||
@@ -1311,6 +1344,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               amount,
               undefined,
               { actor_id: approver, evidence_ref: input.reference },
+              employee,
             );
             return;
           }
@@ -1346,7 +1380,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           if (input.total !== total) throw Error('AMOUNT_CHANGED');
           const trace = randomUUID();
           for (const item of input.items) {
-            await applyClaim(tx, { action: 'reserve', ...item }, trace);
+            await applyClaim(tx, { action: 'reserve', ...item }, trace, employee?.role, employee);
             await tx.local_claims.findFirstOrThrow({
               where: { id: item.id, payment_state: 'RESERVED' },
             });
@@ -1375,7 +1409,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         await db.local_references.findMany({ orderBy: { created_at: 'desc' }, take: 50 })
       ).map((r) => Reference.parse(r.content));
     },
-    async importReference(value: unknown) {
+    async importReference(value: unknown, employee?: EmployeeAudit) {
       const content = Reference.parse(value);
       const digest = createHash('sha256').update(JSON.stringify(content)).digest('hex');
       return db.$transaction(async (tx) => {
@@ -1386,6 +1420,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         if (row)
           await tx.audit_events.create({
             data: {
+              ...attribution(employee),
               entity: 'local_reference',
               entity_id: row.id,
               actor: 'simulated reviewer',
@@ -1482,9 +1517,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     },
     async alerts(input: AlertSettings) {
       const settings = AlertSettings.parse(input);
-      const kinds = AlertKind.options.filter(kind => alertTeams[kind] === settings.team);
-      const byTeam = !settings.team ? Prisma.empty : kinds.length
-        ? Prisma.sql`AND kind IN (${Prisma.join(kinds)})` : Prisma.sql`AND FALSE`;
+      const kinds = AlertKind.options.filter((kind) => alertTeams[kind] === settings.team);
+      const byTeam = !settings.team
+        ? Prisma.empty
+        : kinds.length
+          ? Prisma.sql`AND kind IN (${Prisma.join(kinds)})`
+          : Prisma.sql`AND FALSE`;
       return db.$transaction(
         async (tx) => {
           const checks = await queueChecks(tx, settings.batch);
@@ -2024,7 +2062,8 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         }
       });
     },
-    async command(command: LocalCommand, role: Operator = 'sandbox') {
+    async command(command: LocalCommand, role: Operator = 'sandbox', employee?: EmployeeAudit) {
+      if (employee && employee.role !== role) throw Error('ROLE_DENIED');
       if (!allowed(role, command.action)) throw Error('ROLE_DENIED');
       if (command.action === 'retry') {
         await db.$transaction(async (tx) => {
@@ -2035,6 +2074,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           if (!result.count) throw new Error('NOT_BLOCKED');
           await tx.audit_events.create({
             data: {
+              ...attribution(employee),
               entity: 'local_batch',
               entity_id: command.id,
               actor: 'local operator',
@@ -2046,7 +2086,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       }
       if (command.action === 'start') {
         if (exchangeId && command.id !== exchangeId) throw Error('WRONG_RUN');
-        const row = await db.$transaction((tx) => startBatch(tx, command));
+        const row = await db.$transaction((tx) => startBatch(tx, command, employee));
         if (
           row.replay_of !== (command.replayOf ?? null) ||
           row.reference_version !== (command.referenceVersion ?? null) ||
@@ -2058,7 +2098,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           throw new Error('BATCH_CONFLICT');
         return;
       }
-      await db.$transaction((tx) => applyClaim(tx, command, undefined, role));
+      await db.$transaction((tx) => applyClaim(tx, command, undefined, role, employee));
     },
     async close() {
       await Promise.all([jobs.close(), db.$disconnect()]);

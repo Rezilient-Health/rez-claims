@@ -20,7 +20,8 @@ import {
   createFrameworkStatus,
   IntakeResponse,
   Operator,
-  ManagedEmployee,
+  VerifiedEmployee,
+  type EmployeeAudit,
   AuditFilter,
   AuditPage,
   Connections,
@@ -90,16 +91,17 @@ export function createApiServer(
     registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
-    operate?(input: OpsCommand): Promise<void>;
+    operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
     references?(): Promise<Reference[]>;
-    importReference?(input: unknown): Promise<void>;
+    importReference?(input: unknown, employee?: EmployeeAudit): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
     list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
-    command(command: LocalCommand, role: Operator): Promise<void>;
+    command(command: LocalCommand, role: Operator, employee?: EmployeeAudit): Promise<void>;
   },
   access:
-    Operator | ((authorization: string | undefined) => Promise<ManagedEmployee | null>) = 'sandbox',
+    | Operator
+    | ((authorization: string | undefined) => Promise<VerifiedEmployee | null>) = 'sandbox',
   rehearsal = paymentRehearsal(),
   recoveryFolder?: string,
 ) {
@@ -117,7 +119,7 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
       let role: Operator;
-      let employee: ManagedEmployee | undefined;
+      let employee: VerifiedEmployee | undefined;
       if (lab) {
         const session = lab(request, response);
         if (session && 'changed' in session) return send(200, { ok: true });
@@ -133,7 +135,7 @@ export function createApiServer(
           return send(401, { error: 'signed_out' });
         role = session?.role ?? 'observer';
       } else if (typeof access === 'function') {
-        const resolved = ManagedEmployee.safeParse(
+        const resolved = VerifiedEmployee.safeParse(
           await access(request.headers.authorization).catch(() => null),
         );
         if (!resolved.success || resolved.data.expiresAt <= Date.now()) {
@@ -143,6 +145,9 @@ export function createApiServer(
         employee = resolved.data;
         role = employee.role;
       } else role = access;
+      const attribution = employee
+        ? { employeeId: employee.employeeId, role: employee.role }
+        : undefined;
       if (request.url === '/api/recovery-status') {
         if (!lab) return send(404, { error: 'unavailable' });
         if (request.method !== 'GET') return send(405, { error: 'read_only' });
@@ -171,7 +176,12 @@ export function createApiServer(
         return result ? send(200, result) : send(409, { error: 'rehearsal_unavailable' });
       }
       if (request.method === 'GET' && request.url === '/api/session')
-        return send(200, { mode: 'managed', ...(employee ?? { role, expiresAt: null }) });
+        return send(200, {
+          mode: 'managed',
+          role,
+          expiresAt: employee?.expiresAt ?? null,
+          workspaceKey: employee?.workspaceKey,
+        });
       if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
         response.setHeader('Cache-Control', 'no-store');
         return send(200, await runHoldChecks());
@@ -353,7 +363,7 @@ export function createApiServer(
           }
           if (!allowed(role, command.action)) return send(403, { error: 'permission_denied' });
           try {
-            await local.operate(command);
+            await local.operate(command, attribution);
           } catch (error) {
             if (error instanceof Error && error.message === 'FORBIDDEN')
               return send(403, { error: 'permission_denied' });
@@ -417,7 +427,7 @@ export function createApiServer(
             return send(400, { error: 'invalid_reference' });
           }
           try {
-            await local.importReference(value);
+            await local.importReference(value, attribution);
           } catch {
             return send(409, { error: 'reference_unavailable' });
           }
@@ -472,7 +482,7 @@ export function createApiServer(
           if (!input.success) return send(400, { error: 'invalid_request' });
           try {
             if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
-            await local.command(input.data, role);
+            await local.command(input.data, role, attribution);
           } catch (error) {
             if (error instanceof Error && ['ROLE_DENIED', 'FORBIDDEN'].includes(error.message))
               return send(403, { error: 'permission_denied' });

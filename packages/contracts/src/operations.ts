@@ -18,6 +18,9 @@ export const ManagedEmployee = z.strictObject({
   workspaceKey: z.uuidv4(),
 });
 export type ManagedEmployee = z.infer<typeof ManagedEmployee>;
+export const VerifiedEmployee = ManagedEmployee.extend({ employeeId: z.uuidv4() });
+export type VerifiedEmployee = z.infer<typeof VerifiedEmployee>;
+export type EmployeeAudit = Pick<VerifiedEmployee, 'employeeId' | 'role'>;
 export function ownsEscalation(role: Operator, owner: string | null) {
   return (
     (owner === 'PRICING' || owner === 'BENEFITS') &&
@@ -287,6 +290,8 @@ export const AuditPage = z.object({
       entity: z.string(),
       entity_id: z.uuid(),
       actor: z.string(),
+      employee_id: z.uuidv4().nullish(),
+      employee_role: Operator.exclude(['sandbox']).nullish(),
       action: z.string(),
       at: z.string(),
     }),

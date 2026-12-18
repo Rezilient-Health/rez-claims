@@ -167,6 +167,7 @@ test('comparison downloads verify both runs and recheck employee access on every
     async () => ({
       role: admin ? 'admin' : 'reviewer',
       workspaceKey: crypto.randomUUID(),
+      employeeId: crypto.randomUUID(),
       expiresAt: Date.now() + 60000,
     }),
   );

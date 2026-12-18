@@ -175,6 +175,9 @@ async function verify(fingerprint) {
         dump,
       );
       await verifyEmployerDigest(target.db, manifest.members);
+      // An older handoff can predate optional employee audit fields. Upgrade only
+      // the restored disposable database, leaving the original backup untouched.
+      target.migrate();
       const store = createLocalClaims(target.url);
       try {
         const { history } = await store.employers();

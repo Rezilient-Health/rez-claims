@@ -11,7 +11,7 @@ export async function operatorLab(store) {
   const issuer = 'https://synthetic.invalid';
   const audience = 'rez-claims-demo';
   const sessions = new Map();
-  async function issue(role, overrides = {}) {
+  async function issue(role, overrides = {}, employeeId = randomUUID()) {
     const sub = randomUUID(),
       jti = randomUUID();
     const now = Math.floor(Date.now() / 1000);
@@ -28,12 +28,13 @@ export async function operatorLab(store) {
     })
       .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
       .sign(privateKey);
-    sessions.set(jti, { sub, role, workspaceKey: randomUUID() });
+    sessions.set(jti, { sub, role, employeeId, workspaceKey: randomUUID() });
     return {
       jwt,
+      employeeId,
       changeRole: (newRole) => {
         if (sessions.has(jti))
-          sessions.set(jti, { sub, role: newRole, workspaceKey: randomUUID() });
+          sessions.set(jti, { sub, role: newRole, employeeId, workspaceKey: randomUUID() });
       },
       revoke: () => sessions.delete(jti),
     };
@@ -105,6 +106,7 @@ export async function operatorLab(store) {
     return {
       close,
       endpoint,
+      request,
       issue,
       denied,
       async staleSession(role, command, route) {

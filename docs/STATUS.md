@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.11 exercise employee replacement and revocation on mobile with signed sessions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.12 attribute synthetic employee review and payment actions to individual operators · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.10 bind signed employee sessions to a distinct workspace and expiry |
-| Current item | E1.11 exercise employee replacement and revocation on mobile with signed sessions |
+| Previous item | E1.11 exercise employee replacement and revocation on mobile with signed sessions |
+| Current item | E1.12 attribute synthetic employee review and payment actions to individual operators |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/signed-employee-mobile / 51405fc |
-| Scope / paths | RP-1742 · Temporary signed issuer, mobile employee sessions and offline tests. No external accounts or partner access. |
-| Next concrete step | Record synthetic employee attribution alongside review and payment audit events |
-| Next item in phase | E1.12 attribute synthetic employee review and payment actions to individual operators |
-| Next queued package | E1.12 attribute synthetic employee review and payment actions to individual operators |
+| Branch / base | feat/employee-audit-attribution / c474970 |
+| Scope / paths | RP-1742 · Add nullable audit attribution for temporary signed identities only. Database, API, contracts and Audit view. G1.13 and real identity policy pending. |
+| Next concrete step | Test separation of individual signed reviewers and Finance approvers |
+| Next item in phase | E1.13 prevent one signed employee from both preparing and reserving the same payment |
+| Next queued package | E1.13 prevent one signed employee from both preparing and reserving the same payment |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.11 evidence below. |
+| Verification | See dated E1.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -823,3 +823,7 @@ RP-1742. Codex moved the synthetic signed employee verifier into the API and sco
 ### December 17, 2026 — E1.11 exercise employee replacement and revocation on mobile with signed sessions — awaiting_review
 
 RP-1742. Codex verified signed session replacement with the same role and expiry on a simulated phone. scripts/signed-employee-browser.mjs and scripts/employee-browser.mjs passed, including role restriction, cache removal, revocation, offline expiry and retry. Added a CI step. Hosted CI and Okta untested. G1.13 open.
+
+### December 17, 2026 — E1.12 attribute synthetic employee review and payment actions to individual operators — awaiting_review
+
+RP-1742. Codex added server-derived employee attribution to the existing transactional audit events. Applied the additive migration to the synthetic preview and confirmed 8,778 historical events remained unattributed. npm run check passed 141 tests. Employee audit and signed mobile drills, proposal, HTTP and SFTP exchange, test:handoff and the retained pre-migration backup passed. Verified mobile search and expanded identifiers at 320, 390 and 430px after correcting pagination touch height. No Okta connection or historical attribution inferred. G1.13 remains open.

@@ -26,6 +26,8 @@ model inbound_files {
 }
 
 model audit_events {
+  employee_id String? @db.Uuid
+  employee_role String?
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   actor     String
   action    String
@@ -34,6 +36,7 @@ model audit_events {
   at        DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([entity, entity_id, at])
+  @@index([employee_id, at])
 }
 
 model claim_jobs {

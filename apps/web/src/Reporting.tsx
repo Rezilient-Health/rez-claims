@@ -185,7 +185,7 @@ export function Audit({ data }: { data: Overview }) {
   });
   const next = result.data?.next;
   return (
-    <section className="panel">
+    <section className="panel audit-history">
       <form
         className="tools"
         onSubmit={(e) => {
@@ -200,15 +200,15 @@ export function Audit({ data }: { data: Overview }) {
           aria-label="Search audit history"
           type="search"
           maxLength={80}
-          placeholder="Role, action or full record ID"
+          placeholder="Role, action, employee or record ID"
           value={text}
           onChange={(e) => type(e.target.value)}
         />
         <button className="run-button">Search events</button>
       </form>
       <p>
-        Newest events first. Actor names represent simulated roles and services. Open a claim for
-        the underlying evidence.
+        Signed test actions show the employee ID and role. Other events show the simulated role or
+        service. Search with a full employee ID to see their actions.
       </p>
       {result.isError && (
         <p role="alert">Audit history unavailable. Check your role and try again.</p>
@@ -219,7 +219,11 @@ export function Audit({ data }: { data: Overview }) {
         return (
           <div key={row.id} className="op-line">
             <span>
-              {new Date(row.at).toLocaleString()} · {row.actor}
+              {new Date(row.at).toLocaleString()} ·{' '}
+              {row.employee_role ? human(row.employee_role.toUpperCase()) : row.actor}
+              {row.employee_id && (
+                <small className="audit-employee">Employee · {row.employee_id}</small>
+              )}
             </span>
             <strong>{human(row.action)}</strong>
             {claim ? (

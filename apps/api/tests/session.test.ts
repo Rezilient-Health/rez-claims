@@ -53,7 +53,12 @@ test('managed employee sessions disclose only the role, expiry and workspace bou
   const now = Date.now();
   t.mock.timers.enable({ apis: ['Date'], now });
   const workspaceKey = crypto.randomUUID();
-  const employee = { role: 'reviewer' as const, workspaceKey, expiresAt: now + 30000 };
+  const employee = {
+    employeeId: crypto.randomUUID(),
+    role: 'reviewer' as const,
+    workspaceKey,
+    expiresAt: now + 30000,
+  };
   let current: unknown = employee;
   const server = createApiServer(
     undefined,
@@ -72,13 +77,19 @@ test('managed employee sessions disclose only the role, expiry and workspace bou
   const url = 'http://127.0.0.1:' + addr.port + '/api/';
   const response = await fetch(url + 'session');
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), { mode: 'managed', ...employee });
+  assert.deepEqual(await response.json(), {
+    mode: 'managed',
+    role: employee.role,
+    expiresAt: employee.expiresAt,
+    workspaceKey,
+  });
   for (current of [
     'admin',
     null,
     { ...employee, role: 'sandbox' },
     { ...employee, role: 'partner' },
     { ...employee, workspaceKey: 'invalid' },
+    { ...employee, employeeId: undefined },
     { ...employee, sub: 'synthetic' },
     { ...employee, expiresAt: null },
   ]) {

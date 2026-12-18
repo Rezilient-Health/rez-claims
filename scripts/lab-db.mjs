@@ -4,6 +4,13 @@ import { Client } from 'pg';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+function migrateSandbox(url) {
+  execFileSync('npm', ['run', 'migrate', '-w', '@rez-claims/db'], {
+    cwd: join(import.meta.dirname, '..'),
+    env: { ...process.env, DATABASE_URL: url },
+    stdio: 'pipe',
+  });
+}
 // No URL, database name or SQL accepted from the caller. Only remove a database we created.
 export async function sandbox(task, { migrate = true, port = 54329 } = {}) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid lab port');
@@ -18,14 +25,9 @@ export async function sandbox(task, { migrate = true, port = 54329 } = {}) {
     await admin.connect();
     await admin.query('CREATE DATABASE ' + name);
     created = true;
-    if (migrate)
-      execFileSync('npm', ['run', 'migrate', '-w', '@rez-claims/db'], {
-        cwd: join(import.meta.dirname, '..'),
-        env: { ...process.env, DATABASE_URL: url },
-        stdio: 'pipe',
-      });
+    if (migrate) migrateSandbox(url);
     await db.connect();
-    return await task({ name, url, db, root });
+    return await task({ name, url, db, root, migrate: () => migrateSandbox(url) });
   } finally {
     try {
       await db.end();
