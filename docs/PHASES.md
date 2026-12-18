@@ -1,6 +1,6 @@
 # Phase plan
 
-**F3.6 expose per-case source and response comparisons in the generated manual review packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.32 restore main review queue availability and verify refresh recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.32** — Diagnose intermittent Operations reads, verify the current reader against saved synthetic runs and exercise refresh recovery on the main queue.
+- [ ] **F3.7** — Check baseline 837P and 837I evidence against fixed synthetic cases, separate local outcomes from outstanding partner requirements and expose both in Operations and the review packet.
 - [x] **F3.6** — Generate and verify a responsive offline review page for both trigger settings with links to all original synthetic documents.
 - [x] **F3.5** — Add an offline verifier for the generated manual remittance packet and challenge altered inputs, outputs and manifest references.
 - [x] **F2.37** — Validate worker restart against a substituted outbound 835 and altered publication journal, then verify original file identity and acknowledgment recovery.

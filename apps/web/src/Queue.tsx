@@ -31,29 +31,64 @@ export function Queue({ activity }: { activity: boolean }) {
   const go = useNavigate();
   const { origin } = useContext(QueueNavigation);
   const [note, show] = useState<CaseRow>();
-  const { data, isError, refetch } = useQuery({
-    queryKey: ['operations'],
-    queryFn: async () => {
-      const res = await fetch('/api/operations');
-      if (!res.ok) throw Error();
-      return Overview.parse(await res.json());
+  const {
+    data: result,
+    dataUpdatedAt,
+    isError,
+    refetch,
+    isFetching,
+  } = useQuery({
+    // Keep this read-only snapshot separate from Operations command data.
+    queryKey: ['operations', 'review-queue'],
+    queryFn: async ({ signal }) => {
+      const res = await fetch('/api/operations', {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]),
+        cache: 'no-store',
+      });
+      // Only transport failures can retain a recent snapshot. A denial or an
+      // incompatible response replaces it immediately, including on later retries.
+      if (res.status >= 500 || res.status === 429) throw Error('Queue refresh failed');
+      if (!res.ok)
+        return { message: 'Could not verify queue access. Check your employee session.' };
+      const parsed = Overview.safeParse(await res.json().catch(() => null));
+      return parsed.success
+        ? { records: parsed.data }
+        : { message: 'Could not verify the queue records. Refresh to check again.' };
     },
-    refetchInterval: 10000,
+    retry: false,
+    refetchInterval: (q) => (q.state.status === 'error' ? 5000 : 10000),
   });
-  if (isError)
+  const data = result?.records;
+  const recent = data && now - dataUpdatedAt < 60000;
+  const retry = (
+    <button className="claim-button" disabled={isFetching} onClick={() => refetch()}>
+      {isFetching ? 'Refreshing…' : 'Retry'}
+    </button>
+  );
+  if (result?.message || (isError && !recent))
     return (
-      <p role="alert">
-        Claims unavailable.{' '}
-        <button className="link" onClick={() => refetch()}>
-          Retry
-        </button>
-      </p>
+      <section className="panel tools" role="alert">
+        <span>
+          {result?.message ?? 'Unable to refresh claims. The queue will retry automatically.'}
+        </span>
+        {retry}
+      </section>
     );
   if (!data) return <p role="status">Loading claims…</p>;
+  const refreshNotice = isError && (
+    <div className="panel tools" role="status">
+      <span>
+        Refresh delayed. Showing claims from {new Date(dataUpdatedAt).toLocaleTimeString()}.
+        Retrying automatically.
+      </span>
+      {retry}
+    </div>
+  );
   const all = data.rows;
   if (activity)
     return (
       <section className="panel">
+        {refreshNotice}
         <h2>Recent claim activity</h2>
         {data.activity.map((e, i) => {
           const r = all.find((r) => r.id === e.claim);
@@ -132,6 +167,7 @@ export function Queue({ activity }: { activity: boolean }) {
   );
   return (
     <div className="ops review-home">
+      {refreshNotice}
       {note && <ReviewNote row={note} close={() => show(undefined)} />}
       <section className="panel task-filter" aria-label="Work by role and stage">
         <div className="task-teams">

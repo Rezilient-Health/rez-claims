@@ -4,11 +4,12 @@ import {
   Alerts,
   FrameworkStatusSchema,
   IntakeResponse,
+  Overview,
 } from '@rez-claims/contracts';
 
-async function read(path, schema) {
+async function read(path, schema, timeout = 5000) {
   const response = await fetch('http://127.0.0.1:4311/api/' + path, {
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(timeout),
     redirect: 'error',
   });
   if (!response.ok) throw new Error();
@@ -35,6 +36,14 @@ try {
   }
   step = 'synthetic_configuration';
   await read('status', FrameworkStatusSchema);
+  step = 'review_queue';
+  const started = Date.now();
+  const queue = await read('operations', Overview, 35000);
+  const queueMs = Date.now() - started;
+  if (queue.rows.some((row) => row.version === undefined)) {
+    step = 'review_queue_api_version';
+    throw new Error();
+  }
   step = 'intake';
   const { receipts } = await read('intake', IntakeResponse);
   step = 'alerts';
@@ -96,6 +105,9 @@ try {
     JSON.stringify({
       status: review ? 'review' : 'healthy',
       mode: 'synthetic',
+      queueClaims: queue.rows.length,
+      queueRuns: queue.runs.length,
+      queueMs,
       receipts: receipts.length,
       activeAlerts: alerts.total,
       duplicates: receipts.filter((r) => r.duplicateOf).length,

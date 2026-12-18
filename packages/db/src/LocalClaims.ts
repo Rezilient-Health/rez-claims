@@ -1210,7 +1210,9 @@ export function createLocalClaims(
             ),
           ] as const;
         },
-        { isolationLevel: 'RepeatableRead' },
+        // The queue verifies all runs, including historical bank and receipt
+        // evidence. Allow a cold read more time without changing write timeouts.
+        { isolationLevel: 'RepeatableRead', timeout: 30000 },
       );
 
       function groupRows<T>(rows: T[], key: (row: T) => string) {

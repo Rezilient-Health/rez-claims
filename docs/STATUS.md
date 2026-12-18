@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.6 expose per-case source and response comparisons in the generated manual review packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.32 restore main review queue availability and verify refresh recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts |
-| Current item | F3.6 expose per-case source and response comparisons in the generated manual review packet |
+| Previous item | F3.6 expose per-case source and response comparisons in the generated manual review packet |
+| Current item | H2.32 restore main review queue availability and verify refresh recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4599033 |
-| Scope / paths | Synthetic review packet generator, offline HTML and browser validation. No network dependencies in the generated report. |
-| Next concrete step | Review the four offline comparisons and inventory evidence still needed for trading partner acceptance |
+| Branch / base | feat/patient-link-alerts / 3b8ab84 |
+| Scope / paths | Main queue availability takes priority over F3.7 per Richard. Check API and web versions, safe offline behavior and aggregate local run counts. Preserve saved data and Demo history. |
+| Next concrete step | Review queue recovery in the refreshed local app and resume F3.7 manual 835 evidence checks |
 | Next item in phase | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 | Next queued package | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.6 evidence below. |
+| Verification | See dated H2.32 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1251,3 +1251,7 @@ Added scripts/verify-remittance.mjs and instructions in docs/REMITTANCE_REVIEW.m
 ### December 18, 2026 — F3.6 expose per-case source and response comparisons in the generated manual review packet — awaiting_review
 
 Generated review.html alongside the synthetic JSON examples. The page uses the Rezilient logo, separate release settings, source and response links, expandable payment evidence and a manifest digest check. npm run test:remittance -- --browser passed with temporary PostgreSQL and offline Chromium at 320, 390, 430, 820 and 1440 pixels. Verified current and previous packet formats using saved manifest digests. The check is in the validation workflow. CI itself has not run here. PostgreSQL emitted a driver deprecation warning about overlapping queries. Synthetic amounts only. Partner acceptance, real release timing and independent human evidence remain open.
+
+### December 18, 2026 — H2.32 restore main review queue availability and verify refresh recovery — awaiting_review
+
+The older Compose API omitted claim revisions. Reads varied from 173 ms to 12.7 s. The exact original failure was not captured. Updated the read-only queue query, bounded transient fallback and access checks in Queue.tsx, extended the overview read window only, and added a real overview probe to local-health. npm run build, npm test (188 tests) and scripts/isolated-operations.mjs passed. Corrected the browser test to require access denial to persist across a following transport error. Rebuilt and replaced only local API and web with Compose, preserving worker and volumes. Demo backup and fingerprint verification passed for 197 saved actions and 12 generated steps. Chromium verified HTTP 200 on load and refresh, 10 rows at 1440/320/390/430 px and opened a claim. First cold page render took 9.8 s. Local health reported 1128 claims, 82 runs, 863 ms overview and review status for synthetic alerts and one funding wait. No live deployment or partner activity. Human review pending.

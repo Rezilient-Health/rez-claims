@@ -5,10 +5,16 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 ## Local readiness
 
 1. Start Compose and build the workspace per [local development](LOCAL_DEVELOPMENT.md).
-2. Run `npm run local:health`. The check reads Compose health, synthetic-only API configuration, intake totals and database counts. It prints no file keys, claim data, URLs or identifiers.
+2. Run `npm run local:health`. The check reads Compose health, synthetic-only API configuration, review queue schema and response time, intake totals and database counts. It prints no file keys, claim data, URLs or identifiers.
 3. Exit 0 means checks passed. Exit 1 names an unavailable check. Exit 2 flags blocked batches, failed publications, unconfirmed outbound files, rejected responses, unrecovered bank mismatches, funding waits or dead letters. Counts for running jobs and pending responses have no approved aging threshold yet. A healthy result does not establish external connectivity or prove every response is timely.
 4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
 5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
+
+## Check the main review queue
+
+The home page reads the Operations overview at `/api/operations`. A successful `/healthz` response alone does not verify the queue. Check `queueClaims`, `queueRuns` and `queueMs` in the local health report. A failure at `review_queue_api_version` means the API is missing claim revisions. Verify migrations and Demo history before updating local services. Preserve the existing database and volumes.
+
+A temporary connection or server failure shows the last recent queue with its refresh time. The queue retries automatically. Access errors and invalid responses hide the records. Claim actions still require fresh claim data and server-side checks. Demo has its own walkthrough records.
 
 ## Verify Demo history before a handoff
 

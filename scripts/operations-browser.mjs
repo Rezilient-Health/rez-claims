@@ -472,7 +472,41 @@ try {
   });
   try {
     const invalid = original[0].claims.find((c) => c.scenario === 'bad-isa');
+    let failure = 503;
+    await queue.route('**/api/operations', (route) =>
+      failure ? route.fulfill({ status: failure, json: {} }) : route.continue(),
+    );
     await queue.goto(root + '/');
+    const retryQueue = () => queue.getByRole('button', { name: 'Retry', exact: true }).tap();
+    await queue.getByText(/Unable to refresh claims/).waitFor();
+    assert.equal(await queue.locator('tbody tr').count(), 0);
+    failure = 0;
+    await retryQueue();
+    await queue.locator('tbody tr').first().waitFor();
+    failure = 503;
+    await queue.getByText(/Refresh delayed/).waitFor({ timeout: 18000 });
+    assert.equal(await queue.locator('tbody tr').count(), 10);
+    failure = 403;
+    await retryQueue();
+    await queue.getByText(/Could not verify queue access/).waitFor();
+    assert.equal(await queue.locator('tbody tr').count(), 0);
+    // A transport failure after denied access must never revive the old rows.
+    failure = 503;
+    const retryResponse = queue.waitForResponse(
+      (r) => r.url().endsWith('/api/operations') && r.status() === 503,
+    );
+    await retryQueue();
+    await retryResponse;
+    await queue.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+    await queue.getByText(/Could not verify queue access/).waitFor();
+    assert.equal(await queue.locator('tbody tr').count(), 0);
+    failure = 200;
+    await retryQueue();
+    await queue.getByText(/Could not verify the queue records/).waitFor();
+    assert.equal(await queue.locator('tbody tr').count(), 0);
+    failure = 0;
+    await queue.locator('tbody tr').first().waitFor({ timeout: 18000 });
+    await queue.unroute('**/api/operations');
     const teams = queue.getByLabel('Responsible team');
     await teams.selectOption('admin');
     await queue.getByRole('button', { name: /^Intake ·? ?[0-9]/ }).tap();
