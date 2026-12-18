@@ -167,3 +167,13 @@ In the local sandbox, **Operations → Tests → Recovery drill** shows the last
 The verification command atomically replaces `.local/recovery-status/latest.json` containing only the outcome, completion time and successful drill version. The local API gets a read-only mount of that status directory. It has no mount for the retained backup or manifest. This summary is an unsigned local observation and does not constitute partner acceptance, independent verification of an external backup or funding approval.
 
 On the Operations overview, **Back to alerts** restores the team filter and page after claim review. Refreshing the overview keeps both values. The same page can show different claims as alerts resolve. Close the panel to clear the alert parameters from the URL.
+
+### Test bank confirmation and rejection
+
+In the signed loopback rehearsal, open **Finance** alerts and review the affected claim.
+
+- **Bank confirmation pending** means authorization was recorded but the result is uncertain. Keep the funds reserved. **Check bank confirmation** requests a lookup only. It cannot create a new bank instruction. If the lookup stays empty, preserve the reference and escalate to Finance.
+- **Bank payout rejected** keeps the reservation open for investigation. The claim has no repeat payout button.
+- After acceptance, use **Verify and record settlement**. This checks the original reference and amount with the bank. Acknowledgment of an 835 does not settle the payment. For a bank return, enter the bank’s return ID in Operations → Payments and verify the result.
+
+These statuses also appear as exceptions in the payment register while unresolved. The role-only sandbox continues to offer simulated settlements for claims without a connected bank instruction.

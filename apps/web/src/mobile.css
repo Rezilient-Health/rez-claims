@@ -412,3 +412,16 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+.dispatch-status,
+.dispatch-return label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.dispatch-return input {
+  display: block;
+  min-height: 44px;
+  max-width: 100%;
+}

@@ -1,4 +1,5 @@
 export class VerificationError extends Error {}
+export class BankStatusError extends VerificationError {}
 export async function checkCommandAccess(response: Response) {
   const status = response.status;
   if (status === 401)
@@ -20,7 +21,7 @@ export async function checkCommandAccess(response: Response) {
         'Payment paused. Ask Finance to verify the signed reviewer and reservation records before continuing.',
       );
     case 'bank_rejected':
-      throw new VerificationError(
+      throw new BankStatusError(
         'The test bank rejected the payout. Keep the reservation on hold and ask Finance to check the original instruction.',
       );
     case 'bank_funding':
@@ -28,7 +29,7 @@ export async function checkCommandAccess(response: Response) {
         'The bank balance is too low. Verify available funds before initiating the payout.',
       );
     case 'bank_verification':
-      throw new VerificationError(
+      throw new BankStatusError(
         'The bank result could not be verified. Check the original payment reference with Finance. Do not issue a new payout.',
       );
     case 'bank_history':

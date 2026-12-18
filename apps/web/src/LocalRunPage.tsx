@@ -76,10 +76,14 @@ function options(c: Row, funded: boolean): [Step, string][] {
     return funded
       ? [['reserve', 'Recheck and reserve']]
       : [['replenish', 'Add $5,000 in simulated funds']];
-  if (c.payment === 'RESERVED') return [['initiate', 'Initiate simulated payout']];
+  if (c.payment === 'RESERVED') {
+    if (c.bankDispatch?.state === 'REJECTED') return [];
+    return [['initiate', c.bankDispatch ? 'Check bank confirmation' : 'Initiate simulated payout']];
+  }
   const steps: [Step, string][] = [];
 
-  if (c.payment === 'INITIATED') steps.push(['settle', 'Simulate settlement']);
+  if (c.payment === 'INITIATED')
+    steps.push(['settle', c.bankDispatch ? 'Verify and record settlement' : 'Simulate settlement']);
   if (!c.responseIssue && c.payment === 'SETTLED' && c.remit === 'ACKNOWLEDGED')
     steps.push(['reconcile', 'Reconcile payment']);
   return steps;
@@ -768,6 +772,29 @@ export function LocalRunPage() {
                       investigation.
                     </aside>
                   )}
+                  {c.bankDispatch && (
+                    <aside className="dispatch-status">
+                      <strong>
+                        {c.bankDispatch.state === 'PENDING'
+                          ? 'Bank confirmation pending'
+                          : c.bankDispatch.state === 'REJECTED'
+                            ? 'Bank payout rejected'
+                            : 'Bank accepted the instruction'}
+                      </strong>
+                      <p>Authorized {new Date(c.bankDispatch.authorizedAt).toLocaleString()}</p>
+                      {c.bankDispatch.state === 'PENDING' ? (
+                        <p>Check the existing instruction only. No second payout will be sent.</p>
+                      ) : (
+                        <p>Bank reference · {c.bankDispatch.reference}</p>
+                      )}
+                      {c.bankDispatch.state === 'REJECTED' && (
+                        <p>Keep funds reserved. Ask Finance to investigate before any reissue.</p>
+                      )}
+                      {c.bankDispatch.state === 'ACCEPTED' && c.payment === 'INITIATED' && (
+                        <p>Settlement still needs bank confirmation.</p>
+                      )}
+                    </aside>
+                  )}
                   {c.bankIssue && (
                     <aside role="alert">
                       Check bank history. Ask Finance to compare the original bank statement, amount
@@ -789,6 +816,7 @@ export function LocalRunPage() {
                     {!c.acknowledgmentIssue &&
                       !c.referenceIssues?.length &&
                       !c.bankIssue &&
+                      !c.bankDispatch &&
                       allowed(role, 'settle') &&
                       c.payment === 'INITIATED' &&
                       !mismatch && (
@@ -875,10 +903,15 @@ export function LocalRunPage() {
                                     action,
                                     id: c.id,
                                     version: c.version,
-                                    bankReference: crypto.randomUUID(),
+                                    bankReference:
+                                      c.bankDispatch?.state === 'ACCEPTED'
+                                        ? c.bankDispatch.reference
+                                        : crypto.randomUUID(),
                                     confirmedCents: c.review!.total!,
                                   }
-                                : { id: c.id, version: c.version, action },
+                                : action === 'initiate' && c.bankDispatch
+                                  ? { id: c.id, version: c.version, action, lookupOnly: true }
+                                  : { id: c.id, version: c.version, action },
                             )
                           }
                         >

@@ -16,6 +16,8 @@ export function paymentRegister(batch: LocalRuns[number]) {
       const initiated = event('INITIATE');
       const doc = c.documents.find((d) => d.kind === '835');
       const issues: string[] = [];
+      if (c.bankDispatch?.state === 'PENDING') issues.push('Bank confirmation pending');
+      if (c.bankDispatch?.state === 'REJECTED') issues.push('Bank payout rejected');
       if (c.bankIssue) issues.push('Check bank history');
       if (c.responseIssue) issues.push('Check 835 response');
       if (c.acknowledgmentIssue) issues.push('Check intake response');

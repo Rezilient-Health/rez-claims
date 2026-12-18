@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.21 verify settlement and returns against the test bank before changing the register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G3.22 expose unresolved test-bank dispatches in Finance review and the register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts | G3.21 verify settlement and returns against the test bank before changing the register · awaiting_review | Show pending and rejected bank instructions in Finance review | G3.22 expose unresolved test-bank dispatches in Finance review and the register |
+| G3.21 verify settlement and returns against the test bank before changing the register | G3.22 expose unresolved test-bank dispatches in Finance review and the register · awaiting_review | Exercise the signed bank review controls on mobile | G3.23 rehearse signed bank status recovery and manual settlement on mobile |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

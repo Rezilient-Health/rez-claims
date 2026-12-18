@@ -13,6 +13,8 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Pickup failed': 'Compare the outbound record with the destination before retrying.',
   'Response failed': 'Check the response file and controls against the original delivery.',
   'Reservation mismatch': 'Pause release and verify the batch total and approval history.',
+  'Bank confirmation pending': 'Check the original bank instruction. Do not issue another payout.',
+  'Bank payout rejected': 'Ask Finance to investigate the rejection. Keep the reservation on hold.',
   'Funding wait': 'Check available funds and the full reservation before retrying.',
   'Bank mismatch': 'Compare the bank amount and payment reference before settlement.',
   'Bank return': 'Verify the reversal and preserve the original payment history.',

@@ -740,6 +740,12 @@ export function createLocalClaims(
     } else if (action === 'initiate' && payment === 'RESERVED') {
       await requireIndependentFinance(tx, id, 'initiate', employee);
       const prepared = await dispatchStep(tx, id, command.version, amount, employee, bankStep);
+      if (
+        command.action === 'initiate' &&
+        command.lookupOnly &&
+        (!bankStep || bankStep === 'authorize' || (bankStep === 'inspect' && !prepared?.pending))
+      )
+        throw Error('BANK_OUTCOME_UNKNOWN');
       if (bankStep === 'inspect' || bankStep === 'authorize') return prepared;
       if (bankStep?.state === 'REJECTED') return;
       actor = 'local bank';
@@ -1645,6 +1651,9 @@ export function createLocalClaims(
  WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
  SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
  UNION ALL
+ SELECT c.batch_id,c.id,CASE WHEN p.outcome IS NULL THEN 'Bank confirmation pending' ELSE 'Bank payout rejected' END,p.authorized_at
+ FROM local_bank_dispatch p JOIN local_claims c ON c.id=p.claim_id WHERE p.outcome IS DISTINCT FROM 'ACCEPTED'
+ UNION ALL
  SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
  ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
  ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
@@ -1759,6 +1768,26 @@ export function createLocalClaims(
               order.indexOf(a.scenario) - order.indexOf(b.scenario) || a.id.localeCompare(b.id),
           );
           const where = { claim_id: { in: claims.map((c) => c.id) } };
+          const dispatches = new Map(
+            (
+              await tx.local_bank_dispatch.findMany({
+                where,
+                select: {
+                  claim_id: true,
+                  authorized_at: true,
+                  outcome: true,
+                  bank_reference: true,
+                },
+              })
+            ).map((row) => [
+              row.claim_id,
+              {
+                state: row.outcome ?? 'PENDING',
+                reference: row.bank_reference,
+                authorizedAt: row.authorized_at.toISOString(),
+              },
+            ]),
+          );
           const updates = await tx.local_review_actions.findMany({
             where,
             orderBy: { revision: 'asc' },
@@ -1782,6 +1811,7 @@ export function createLocalClaims(
               .map((c) => ({
                 ...c,
                 ...issues(run.reference_version, c.review),
+                bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
                 responseIssue: replyIssues.has(c.id),
                 acknowledgmentIssue: ackIssues.has(c.id),
@@ -1865,6 +1895,7 @@ export function createLocalClaims(
             claim: c.claim_state,
             payment: c.payment_state,
             remit: c.remit_state,
+            ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
             ...(c.responseIssue ? { responseIssue: true } : {}),
             ...(c.acknowledgmentIssue

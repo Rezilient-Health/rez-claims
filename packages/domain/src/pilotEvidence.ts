@@ -9,6 +9,8 @@ export function pilotFollowUp(c: Claim, trigger: string) {
   const doc = docs[0];
   const amount = c.review?.total;
   const problems: string[] = [];
+  if (c.bankDispatch?.state === 'PENDING') problems.push('Check bank confirmation');
+  if (c.bankDispatch?.state === 'REJECTED') problems.push('Review rejected payout');
   if (c.bankIssue) problems.push('Check bank evidence');
   if (c.responseIssue || doc?.responseFailed) problems.push('Verify the 835 response');
   if (c.claim !== 'APPROVED') {

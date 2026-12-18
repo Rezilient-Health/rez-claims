@@ -96,7 +96,13 @@ export const LocalCommand = z.discriminatedUnion('action', [
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
   }),
   z.strictObject({
-    action: z.enum(['resolve', 'approve', 'reserve', 'replenish', 'initiate', 'reconcile']),
+    action: z.literal('initiate'),
+    lookupOnly: z.literal(true).optional(),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+  }),
+  z.strictObject({
+    action: z.enum(['resolve', 'approve', 'reserve', 'replenish', 'reconcile']),
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),
@@ -247,6 +253,16 @@ export const LocalRuns = z.array(
         payment: z.string(),
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
+        bankDispatch: z
+          .discriminatedUnion('state', [
+            z.object({ state: z.literal('PENDING'), authorizedAt: z.iso.datetime() }),
+            z.object({
+              state: z.enum(['ACCEPTED', 'REJECTED']),
+              authorizedAt: z.iso.datetime(),
+              reference: z.uuid(),
+            }),
+          ])
+          .optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
         acknowledgmentIssue: z.boolean().optional(),

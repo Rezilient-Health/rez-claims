@@ -1,6 +1,12 @@
 import { z } from 'zod';
 export const settlementHeader = 'trace,bankReference,amountCents';
-type Payment = { trace: string; approvedCents: number; payment: string; reference: string };
+type Payment = {
+  trace: string;
+  approvedCents: number;
+  payment: string;
+  reference: string;
+  expectedReference?: string | undefined;
+};
 const line = z.tuple([
   z.uuid(),
   z.uuid(),
@@ -49,13 +55,15 @@ export function matchSettlements(csv: string, payments: Payment[], used: string[
           ? 'Unknown trace'
           : payment.approvedCents !== amountCents
             ? 'Amount mismatch'
-            : payment.reference === bankReference
-              ? 'Already posted'
-              : known.has(bankReference)
-                ? 'Reference in use'
-                : payment.payment !== 'INITIATED'
-                  ? 'Not awaiting settlement'
-                  : 'Matched';
+            : payment.expectedReference && payment.expectedReference !== bankReference
+              ? 'Bank reference mismatch'
+              : payment.reference === bankReference
+                ? 'Already posted'
+                : known.has(bankReference)
+                  ? 'Reference in use'
+                  : payment.payment !== 'INITIATED'
+                    ? 'Not awaiting settlement'
+                    : 'Matched';
     return {
       trace,
       bankReference,

@@ -895,6 +895,12 @@ export function Operations() {
                           {x.scenario} · {money(x.review?.total ?? 0)}
                         </Link>
                         <span>
+                          {x.bankDispatch?.state === 'PENDING' && (
+                            <strong>Bank confirmation pending · </strong>
+                          )}
+                          {x.bankDispatch?.state === 'REJECTED' && (
+                            <strong>Bank payout rejected · </strong>
+                          )}
                           {x.bankIssue && <strong>Check bank history · </strong>}
                           {x.responseIssue && <strong>Check 835 response · </strong>}
                           {x.acknowledgmentIssue && <strong>Check acknowledgments · </strong>}
@@ -907,7 +913,53 @@ export function Operations() {
                         </span>
                         {!returned &&
                           !batch.s3Demo &&
-                          ['SETTLED', 'RECONCILED'].includes(x.payment) && (
+                          ['SETTLED', 'RECONCILED'].includes(x.payment) &&
+                          (x.bankDispatch ? (
+                            <form
+                              className="tools dispatch-return"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                const reference = String(
+                                  new FormData(e.currentTarget).get('reference'),
+                                )
+                                  .trim()
+                                  .toLowerCase();
+                                if (
+                                  confirm(
+                                    'Verify the bank return and record it against this claim?',
+                                  )
+                                )
+                                  send({
+                                    action: 'return_payment',
+                                    id: x.id,
+                                    version: x.version,
+                                    reference,
+                                  });
+                              }}
+                            >
+                              <label>
+                                Return reference
+                                <input
+                                  required
+                                  name="reference"
+                                  autoComplete="off"
+                                  placeholder="Bank return ID"
+                                  pattern="[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
+                                />
+                              </label>
+                              <button
+                                className="run-button"
+                                disabled={
+                                  traceBlocked(batch, x.id) ||
+                                  !!x.bankIssue ||
+                                  !can('return_payment') ||
+                                  !!info?.revoked.includes('payment_approver')
+                                }
+                              >
+                                Verify and record return
+                              </button>
+                            </form>
+                          ) : (
                             <button
                               className="link"
                               disabled={
@@ -932,7 +984,7 @@ export function Operations() {
                             >
                               Record bank return
                             </button>
-                          )}
+                          ))}
                       </div>
                     );
                   })}

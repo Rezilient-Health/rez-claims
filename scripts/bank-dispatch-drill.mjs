@@ -1,3 +1,4 @@
+import { paymentRegister } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
@@ -83,6 +84,13 @@ if (process.send) {
           const pending = await current(0);
           assert.equal(pending.payment, 'RESERVED');
           assert.equal(pending.remit, 'NONE');
+          assert.equal(pending.bankDispatch.state, 'PENDING');
+          const financeAlerts = async () => store.alerts({ team: 'Finance', batch: ids[0] });
+          assert.equal((await financeAlerts()).rows[0].kind, 'Bank confirmation pending');
+          assert.equal(
+            paymentRegister((await store.list(undefined, ids[0]))[0]).rows[0].issues,
+            'Bank confirmation pending',
+          );
           await assert.rejects(store.command(lost, 'finance'), /EMPLOYEE_EVIDENCE_REQUIRED/);
           const disconnected = await operatorLab(store);
           try {
@@ -99,7 +107,14 @@ if (process.send) {
             assert.equal(bank.submissions(), 1);
           }
           visibility = 'normal';
-          await api.run('finance', lost);
+          await assert.rejects(
+            api.run('finance', { ...race, lookupOnly: true }),
+            /command_conflict/,
+          );
+          assert.equal((await current(1)).bankDispatch, undefined);
+          await api.run('finance', { ...lost, lookupOnly: true });
+          assert.equal((await current(0)).bankDispatch.state, 'ACCEPTED');
+          assert.equal((await financeAlerts()).total, 0);
           await assert.rejects(api.run('finance', lost), /command_conflict/);
           assert.equal(bank.submissions(), 1);
           const concurrent = await Promise.allSettled([

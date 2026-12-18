@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { VerificationError } from './commandAccess.js';
+import { BankStatusError, VerificationError } from './commandAccess.js';
 
 export function CommandAlert({ error, grouped }: { error: Error; grouped: boolean }) {
   const alert = useRef<HTMLDivElement>(null);
@@ -10,7 +10,11 @@ export function CommandAlert({ error, grouped }: { error: Error; grouped: boolea
   return (
     <div ref={alert} tabIndex={-1} role="alert" className="panel command-alert">
       <strong>
-        {grouped ? 'Batch stopped · No funds reserved' : 'Action stopped · No changes saved'}
+        {error instanceof BankStatusError
+          ? 'Bank review required'
+          : grouped
+            ? 'Batch stopped · No funds reserved'
+            : 'Action stopped · No changes saved'}
       </strong>
       <p>{error.message}</p>
     </div>

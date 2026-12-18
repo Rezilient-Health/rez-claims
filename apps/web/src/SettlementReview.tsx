@@ -25,7 +25,14 @@ export function SettlementReview({
 }) {
   const [csv, set] = useState('');
   const report = paymentRegister(batch);
-  const due = report.rows.filter((r) => r.payment === 'INITIATED');
+  const payments = report.rows.map((row) => {
+    const instruction = batch.claims.find((c) => c.id === row.trace)?.bankDispatch;
+    return {
+      ...row,
+      expectedReference: instruction?.state === 'ACCEPTED' ? instruction.reference : undefined,
+    };
+  });
+  const due = payments.filter((r) => r.payment === 'INITIATED');
   const ready = report.rows.filter(
     (r) => r.payment === 'SETTLED' && r.remittance === 'ACKNOWLEDGED' && !r.issues,
   );
@@ -33,12 +40,14 @@ export function SettlementReview({
   const example = () =>
     [
       settlementHeader,
-      ...due.map((r) => [r.trace, crypto.randomUUID(), r.approvedCents].join(',')),
+      ...due.map((r) =>
+        [r.trace, r.expectedReference ?? crypto.randomUUID(), r.approvedCents].join(','),
+      ),
     ].join('\n');
   let error = '',
     matches: ReturnType<typeof matchSettlements> = [];
   try {
-    if (csv) matches = matchSettlements(csv, report.rows, rows.flatMap(bankReferences));
+    if (csv) matches = matchSettlements(csv, payments, rows.flatMap(bankReferences));
   } catch (e) {
     error = e instanceof Error ? e.message : 'Invalid statement';
   }
