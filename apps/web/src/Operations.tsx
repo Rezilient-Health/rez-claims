@@ -383,13 +383,17 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 : r.docs.some((d) => d.state === 'Failed') || r.claim === 'REJECTED'
                   ? 'Admin'
                   : 'Reviewer';
+  const exceptionTeams = (r: CaseRow) => {
+    const lead = workstream(r);
+    return r.returned && lead !== 'Finance' ? [lead, 'Finance'] : [lead];
+  };
   const inExceptions = tab === 'Exceptions';
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
   const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
-      (tab !== 'Exceptions' || !owner || workstream(r) === owner) &&
+      (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
       (!params.get('run') || focus || r.batch === params.get('run')) &&
       (!status ||
         [r.claim, r.payment, r.remit, ...reasons(r), ...r.docs.map((d) => d.kind)].includes(
@@ -653,7 +657,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       {team || 'All teams'}{' '}
                       <span>
                         ·{' '}
-                        {team ? issues.filter((r) => workstream(r) === team).length : issues.length}
+                        {team ? issues.filter((r) => exceptionTeams(r).includes(team)).length : issues.length}
                       </span>
                     </button>
                   ),
@@ -747,7 +751,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       blocked={
                         !!reservationWarning ||
                         stale ||
-                        focus.remit !== c.remit ||
+                        !paymentRecordsAgree(batch.id, c, focus) ||
                         !!focus.responseIssue ||
                         !!focus.bankIssue
                       }
@@ -755,6 +759,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       busy={mutation.isPending}
                       submit={send}
                     />
+                  )}
+                  {inExceptions && c.remit === 'REJECTED' && focus.returned && (
+                    <Link className="claim-button" to={path('Payments', batch.id, c.id)}>
+                      Review bank return
+                    </Link>
                   )}
                   {tab === 'Exceptions' && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
@@ -1114,7 +1123,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                                 {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
                               </button>
                             ) : inExceptions ? (
-                              workstream(r)
+                              exceptionTeams(r).join(' · ')
                             ) : r.returned ? (
                               'Returned'
                             ) : (
@@ -1241,6 +1250,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               <RemittanceReply claim={c} />
               <div className="payment-links">
+                {c.remit === 'REJECTED' && (
+                  <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
+                    Review 835 rejection
+                  </Link>
+                )}
                 <Link className="claim-button primary" to={review(focus)}>
                   Open claim
                 </Link>

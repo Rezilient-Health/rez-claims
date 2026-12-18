@@ -1991,6 +1991,37 @@ try {
     const panel = p.getByRole('region', { name: '835 rejection investigation' });
     await panel.getByText('999 · Rejected').waitFor();
     await panel.getByText('Settled', { exact: true }).waitFor();
+    // A return can arrive while a rejected 835 is still being investigated.
+    const originalDocs = (await rejected()).documents;
+    await p.goto(root + '/operations?tab=Payments&run=' + run);
+    const returnRow = p.locator('.op-line').filter({
+      has: p.locator('a[href*="' + item.id + '"]'),
+    });
+    p.once('dialog', (d) => d.accept());
+    await returnRow.getByRole('button', { name: 'Record bank return' }).click();
+    await returnRow.getByRole('region', { name: 'Bank return review' }).waitFor();
+    await p.setViewportSize({ width: 320, height: 900 });
+    for (const filter of ['admin&stage=Remittance', 'finance&stage=Reconciliation']) {
+      await p.goto(root + '/?search=' + item.id + '&team=' + filter);
+      const row = p.locator('tbody tr').filter({ hasText: item.id.slice(0, 8).toUpperCase() });
+      await row.getByText('Operations · Investigate rejected 835').waitFor();
+      await row.getByText('Finance · Follow up on return').waitFor();
+      await check();
+    }
+    await p.goto(root + '/operations?tab=Exceptions&run=' + run + '&claim=' + item.id);
+    await panel.getByText('Returned · Unpaid').waitFor();
+    await panel.getByText('Net paid · $0.00').waitFor();
+    await check();
+    await p.goto(root + '/runs?batch=' + run + '&claim=' + item.id);
+    await p.getByRole('heading', { name: 'Payment returned · 835 rejected' }).waitFor();
+    await p.goto(root + '/operations?tab=Exceptions&run=' + run + '&claim=' + item.id);
+    await panel.getByText('Returned · Unpaid').waitFor();
+    await p.getByRole('link', { name: 'Review bank return', exact: true }).click();
+    await reviewReturn.getByRole('checkbox').check();
+    await record.click();
+    await reviewReturn.getByText(/Recorded by Finance/).waitFor();
+    await p.getByRole('link', { name: 'Review 835 rejection', exact: true }).click();
+    await panel.getByText('Returned · Unpaid').waitFor();
     const recordReview = panel.getByRole('button', { name: 'Record rejection review' });
     assert.ok(await recordReview.isDisabled());
     await p.setViewportSize({ width: 320, height: 900 });
@@ -2006,6 +2037,11 @@ try {
     const after = await rejected();
     assert.equal(after.remit, 'REJECTED');
     assert.equal(after.payment, 'SETTLED');
+    assert.deepEqual(after.documents, originalDocs);
+    assert.equal(after.events.filter((e) => e.action === 'RETURN_REVIEWED').length, 1);
+    await p.goto(root + '/?search=' + item.id + '&team=admin&stage=Remittance');
+    await p.getByText('Operations · Await corrected 835 instructions').waitFor();
+    await p.getByText('Finance · Follow up on return').waitFor();
     for (const action of ['INITIATE', 'SETTLE', 'REMITTANCE_SENT', '999_REJECTION_REVIEWED'])
       assert.equal(after.events.filter((e) => e.action === action).length, 1, action);
     console.log('Rejected 835 review persisted without a second transfer or resend.');

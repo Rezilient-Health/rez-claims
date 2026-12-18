@@ -321,6 +321,7 @@ export function reasons(row: CaseRow) {
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),
       ...(primary && primary !== row.reasons.join(', ') ? [primary] : []),
+      ...(row.remit === 'REJECTED' ? ['Gateway rejected'] : []),
       ...row.reasons,
     ]),
   ];

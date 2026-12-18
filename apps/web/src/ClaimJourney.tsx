@@ -108,6 +108,16 @@ export function journey(c: Claim, b: Batch) {
         'Finance review required',
         'Payment actions are paused. Ask Finance to verify this batch against the original approval.',
       ];
+    if (returned && c.remit === 'REJECTED')
+      return [
+        'Payment returned · 835 rejected',
+        (c.events.some((event) => event.action === 'RETURN_REVIEWED')
+          ? 'Finance verified the return. The claim remains unpaid. '
+          : 'Finance must verify the return. ') +
+          (rejectionReview(c)
+            ? 'Operations is awaiting correction instructions from FinThrive.'
+            : 'Operations must review the rejected 835 separately.'),
+      ];
     if (returned)
       return [
         'Payment returned',

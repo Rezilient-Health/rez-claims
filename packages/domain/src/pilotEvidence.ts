@@ -60,7 +60,13 @@ export function pilotFollowUp(c: Claim, trigger: string) {
     if (entries.length !== Number(expected) || (expected && entries[0]?.amount !== amount))
       problems.push(action === 'SETTLE' ? 'Verify settlement' : 'Verify transfer');
   }
-  if (returned) problems.push('Review bank return');
+  if (returned) {
+    const review = event('RETURN_REVIEWED');
+    problems.push(!c.bankIssue && review && review.evidence_ref === returned.evidence_ref &&
+      review.amount === returned.amount && review.actor === 'simulated finance'
+      ? 'Return reviewed · Unpaid · Finance follow-up required'
+      : 'Review bank return');
+  }
   if (event('BANK_MISMATCH') && !settled) problems.push('Resolve bank mismatch');
   const due = trigger === 'INITIATION' ? started : settled;
   if (!due) {

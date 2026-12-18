@@ -79,3 +79,13 @@ In the [Operations queue](http://127.0.0.1:4311/?team=admin&stage=Remittance), o
 4. The rejection stays visible pending correction instructions. The review cannot change the response, resend the 835, reissue payment or reconcile the claim. A corrected delivery requires approved partner rules.
 
 After review, the payment register still flags the exception. The pilot handoff shows **Await 835 correction instructions**. A missing or mismatched review cannot clear the investigation. The restore drill compares the original and restored register, verifies one recorded review per rejected delivery and rejects a second review.
+
+## When the bank returns a payment and the 835 is rejected
+
+A single claim can appear in two team filters. Each team records its own review. Neither review changes the original transfer, clears the other team's work or authorizes another payment.
+
+1. In **Review queue → Operations**, open the claim and choose **Review 835 rejection**. Compare the rejected delivery with the reply. Record the review and keep the correction pending until FinThrive supplies instructions.
+2. In **Review queue → Finance**, open the same claim and choose **View payments**. Compare the return reference and amount with the settlement. A full return leaves zero net paid and the original amount outstanding. Record the return review and keep Finance follow-up open.
+3. Use **Review bank return** or **Review 835 rejection** to switch between the two records. Check **Operations → Tests** for the reply type, original amounts and both follow-ups. A matching dollar amount does not clear the rejection or the return.
+
+In the independent Demo, a 999 for a different delivery can be replaced by a matching 999. Verify its delivery reference against the original 835. The history retains both replies. This resolves a matching problem only. A negative TA1 or 999 still requires separate correction instructions.

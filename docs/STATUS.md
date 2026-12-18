@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.12 reconcile manual remittance evidence with the pilot readiness checklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.13 verify pilot review evidence after corrected remittance and bank returns · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.61 verify draft recovery across interrupted claim reviews |
-| Current item | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
+| Previous item | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
+| Current item | F3.13 verify pilot review evidence after corrected remittance and bank returns |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ed5a64b |
-| Scope / paths | RP-1748 · Synthetic 837P and 837I manual review, pilot evidence export and responsive comparisons. |
-| Next concrete step | Check how a rejected 835, a corrected response and a returned payment appear together in the pilot comparison and export |
-| Next item in phase | F3.13 verify pilot review evidence after corrected remittance and bank returns |
-| Next queued package | F3.13 verify pilot review evidence after corrected remittance and bank returns |
+| Branch / base | feat/patient-link-alerts / dad129b |
+| Scope / paths | RP-1748 · Synthetic combined bank return and rejected 835 review, team queue, pilot report and mobile action links. No corrected transmission. |
+| Next concrete step | Test an archived 999 or TA1 awaiting confirmation after a full return. Keep both Finance and Operations next steps visible until each record is verified |
+| Next item in phase | F3.14 verify archived replies received after a bank return across queue and pilot evidence |
+| Next queued package | F3.14 verify archived replies received after a bank return across queue and pilot evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.12 evidence below. |
+| Verification | See dated F3.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 11 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 376 commits through `ed5a64b`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 adds a pending RP-1748 comparison update (38842). Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 12 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 377 commits through `dad129b`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 and F3.13 add pending RP-1748 comparison and return updates (38842). Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1576,3 +1576,9 @@ Build, 254 automated tests, 14 Operations scenarios, mobile workspace handoffs a
 RP-1748 · Manual 835 review compares the original 837 charge, adjustment, payable total, original settlement and remittance amount against the fixed synthetic examples. Missing amounts, zero, multiple records and mismatches remain distinct. A return identifies the reversal without overwriting the original settlement. The pilot export includes the same evidence.
 
 Build and 254 tests passed. Both release settings, four offline cases at five widths, 14 Operations scenarios and 24 Demo claims passed. Confirmed mobile column alignment at 320, 390 and 430 pixels and inspected the saved 320-pixel preview. The local preview retained 1,128 claims, 82 runs and 214 Demo actions. Partner sample approval, independent amounts and real exchange validation remain open.
+
+### December 18, 2026 — F3.13 verify pilot review evidence after corrected remittance and bank returns — awaiting_review
+
+RP-1748 · A bank return and rejected 835 now remain visible under both team filters. The claim, rejection investigation, return review, pilot cards and export distinguish the unpaid claim from the original settlement. Tested both review orders, unchanged delivery, zero net paid, a single transfer and denied reconciliation. Demo verified the replacement 999 for an unmatched delivery and a later bank return. A rejected delivery remains on hold for approved FinThrive correction instructions.
+
+Local build and 254 tests passed, as did isolated Finance review, both 835 triggers, 14 Operations scenarios, all 24 Demo claims and phone interactions at 320, 390 and 430 pixels. Saved preview retained 1,128 claims across 82 runs, 214 Demo actions and 12 generated steps. Synthetic only. No partner submission or money movement.

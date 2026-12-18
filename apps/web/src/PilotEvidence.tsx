@@ -82,7 +82,8 @@ export function PilotEvidence({
                 </strong>
                 <b>{item.status}</b>
                 <span>{item.next}</span>
-                {item.returned && <strong>Bank return recorded. The original settlement was reversed.</strong>}
+                <span>835 response · {item.reply}</span>
+                {item.returned && <strong>Bank return recorded. Check the payment register for the net balance.</strong>}
                 <table aria-label={item.type + ' sample comparison'}>
                   <thead>
                     <tr><th scope="col">Source</th><th scope="col">Expected</th><th scope="col">Observed</th></tr>

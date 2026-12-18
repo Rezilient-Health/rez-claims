@@ -333,6 +333,34 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
             'finance',
           ),
         );
+        const returnReference = randomUUID();
+        await store.operate({
+          action: 'return_payment', id: second.id, version: reviewed.c.version, reference: returnReference,
+        });
+        const combined = (await getSecond()).c;
+        const caseWithReturn = manualRemittance(await snapshot()).cases[1];
+        assert.equal(caseWithReturn.returned, true);
+        assert.equal(caseWithReturn.reply, early ? 'TA1 rejected' : '999 rejected');
+        assert.equal(caseWithReturn.next, 'Review bank return · Await 835 correction instructions');
+        await store.operate({
+          action: 'review_return',
+          id: second.id,
+          version: combined.version,
+          settlementReference: combined.events.find((e) => e.action === 'SETTLE').bank_reference,
+          returnReference,
+          amount: 40000,
+        });
+        const finalCase = manualRemittance(await snapshot()).cases[1];
+        assert.equal(finalCase.status, 'Check evidence');
+        assert.equal(finalCase.next, 'Return reviewed · Unpaid · Finance follow-up required · Await 835 correction instructions');
+        const final = (await getSecond()).c;
+        assert.deepEqual(final.documents, rejected.c.documents);
+        assert.equal(final.events.filter((e) => e.action === 'INITIATE').length, 1);
+        assert.equal(final.events.filter((e) => e.action === 'RECONCILE').length, 0);
+        assert.equal((await store.registeredReport(batch)).totals.net, 0);
+        await assert.rejects(store.command(
+          { action: 'reconcile', id: second.id, version: final.version }, 'finance',
+        ));
         console.log(
           trigger,
           '14 baselines, duplicate resolution, 11 faults, repeated replies, returns and rejected facility 835 passed.',

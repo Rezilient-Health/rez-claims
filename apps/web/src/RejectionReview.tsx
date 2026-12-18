@@ -23,11 +23,14 @@ export function RejectionReview({
   const file = claim.documents.find((d) => d.kind === '835');
   const response = file?.response;
   const settled = claim.events.find((e) => e.action === 'SETTLE');
+  const returned = claim.events.find((e) => e.action === 'PAYMENT_RETURNED');
   const reviewed = rejectionReview(claim);
   if (
     blocked ||
     claim.responseIssue ||
     claim.bankIssue ||
+    (returned && (!settled?.amount || settled.amount !== returned.amount ||
+      settled.amount !== claim.review?.total || !returned.evidence_ref)) ||
     !file?.sha256 ||
     !file.sentAt ||
     !file.respondedAt ||
@@ -66,8 +69,18 @@ export function RejectionReview({
         </div>
         <div>
           <strong>Bank payment</strong>
-          <span>{settled ? 'Settled' : 'Awaiting settlement'}</span>
-          <span>{settled?.amount != null ? money(settled.amount) : 'Check with Finance'}</span>
+          {returned ? (
+            <>
+              <span>Returned · Unpaid</span>
+              <span>Original settlement · {money(file.summary.amount)}</span>
+              <span>Net paid · $0.00</span>
+            </>
+          ) : (
+            <>
+              <span>{settled ? 'Settled' : 'Awaiting settlement'}</span>
+              <span>{settled?.amount != null ? money(settled.amount) : 'Check with Finance'}</span>
+            </>
+          )}
         </div>
       </div>
       <details>
@@ -76,6 +89,7 @@ export function RejectionReview({
         <p>SHA-256 · {digest}</p>
         <p>Claim and trace · {file.summary.trace}</p>
         {settled?.bank_reference && <p>Settlement reference · {settled.bank_reference}</p>}
+        {returned && <p>Return reference · {returned.evidence_ref}</p>}
       </details>
       <p>
         Reconciliation stays blocked. Preserve this delivery and obtain correction instructions from

@@ -76,7 +76,6 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
       checks.push(task('Remittance', 'admin', c.missingAcceptance ? 'Verify 999 acceptance' : 'Verify 835 history'));
     return checks;
   }
-  if (returned) return [task('Reconciliation', 'finance', 'Follow up on return')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Failed'))
     return [task('Intake', 'admin', 'Review failed delivery')];
   if (c.claim === 'REJECTED') return [task('Intake', 'admin', 'Review rejection')];
@@ -119,6 +118,8 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
     );
   else if (c.remit !== 'ACKNOWLEDGED' && (remit || c.payment === 'SETTLED'))
     tasks.push(task('Remittance', 'automation', 'Publish 835'));
+  // Returning a bank transfer does not close the clearinghouse investigation.
+  if (returned) return [...tasks, task('Reconciliation', 'finance', 'Follow up on return')];
   switch (c.payment) {
     case 'NONE':
       tasks.push(task('Payment', 'finance', 'Reserve funds'));

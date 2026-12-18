@@ -264,6 +264,17 @@ function compareSample(expected: (typeof examples)[number], claim?: Claim) {
   ];
 }
 
+function sampleReply(claim?: Claim) {
+  const files = claim?.documents.filter((file) => file.kind === '835') ?? [];
+  if (claim?.responseIssue || files.length > 1) return 'Verify 835 history';
+  const response = files[0]?.response;
+  if (!response) return claim?.pendingReply ? 'Archived · Confirmation pending' : 'Pending';
+  if (response === '999_ACCEPTED')
+    return claim?.remit === 'ACKNOWLEDGED' ? '999 accepted' : 'Verify 835 history';
+  if (claim?.remit !== 'REJECTED') return 'Verify 835 history';
+  return response === '999_REJECTED' ? '999 rejected' : 'TA1 rejected';
+}
+
 export function manualRemittance(batch: LocalRuns[number]) {
   const readiness = reviewReadiness(batch);
   const baseline =
@@ -280,6 +291,7 @@ export function manualRemittance(batch: LocalRuns[number]) {
     const result = (status: 'Pending' | 'Check evidence' | 'Verified locally', next: string) => ({
       ...expected,
       comparison: compareSample(expected, c),
+      reply: sampleReply(c),
       returned: !!c?.events.some((event) => event.action === 'PAYMENT_RETURNED'),
       status,
       next,
