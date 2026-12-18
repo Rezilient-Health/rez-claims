@@ -130,8 +130,6 @@
 }
 .investigation-plan {
   margin: 14px 0;
-  padding-top: 10px;
-  border-top: 1px solid #c9dcff;
 }
 .investigation-plan ul {
   padding-left: 18px;
@@ -156,4 +154,75 @@
   background: white;
   color: #174bd1;
   border: 1px solid #c9dcff;
+}
+.ai-evidence {
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.ai-evidence p {
+  margin: 6px 0 10px;
+}
+.investigation .ai-evidence .evidence-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #edf4ff;
+  color: #1748b4;
+  border: 1px solid #bed4ff;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-weight: 600;
+  width: 100%;
+  cursor: pointer;
+}
+.ai-evidence summary {
+  padding: 12px 0;
+  color: #1748b4;
+  cursor: pointer;
+}
+.ai-evidence .evidence-service {
+  margin: 14px 0;
+  padding-top: 12px;
+  border-top: 1px solid #d9e4f4;
+}
+.evidence-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.evidence-pair > div {
+  background: #f2f6fc;
+  padding: 12px;
+  border-radius: 8px;
+}
+.ai-evidence dl {
+  margin: 4px 0;
+}
+.ai-evidence dl > div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #e1e9f4;
+  padding: 5px 0;
+}
+.ai-evidence dd {
+  margin: 0;
+}
+.ai-evidence .check-fail {
+  color: #a02631;
+  font-weight: 600;
+}
+.ai-evidence .check-pass {
+  color: #166344;
+}
+.decision-check {
+  padding: 12px 14px 4px;
+  background: #f4f7fc;
+  border-radius: 8px;
+  margin-top: 14px;
+}
+
+.ai-evidence dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
 }

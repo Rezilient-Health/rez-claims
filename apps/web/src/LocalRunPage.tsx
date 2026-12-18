@@ -767,13 +767,15 @@ export function LocalRunPage() {
                         c.personId,
                         c.claim,
                         c.submission?.source.sha256,
-                        c.submission?.lines.map((line) => line.serviceDate).join(),
+                        JSON.stringify(c.submission?.lines),
+                        JSON.stringify(c.updates),
                         c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
                         JSON.stringify(c.review),
                       ].join('-')}
                       context={{
                         kind: 'local',
                         claim: c,
+                        earlier: rows.find(r=>r.id===c.duplicateOf),
                         role,
                         disabled: mutation.isPending || query.isError || session.isError,
                         submit: (command) => mutation.mutate(command),

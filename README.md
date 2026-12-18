@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.18 preserve reviewer queue context through claim work · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D4.12 compare claim evidence before assisted decisions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D4.11 show the assisted workflow in the claim next step | E2.18 preserve reviewer queue context through claim work · awaiting_review | Review filtered returns and escalation closure with pilot reviewers | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
+| E2.18 preserve reviewer queue context through claim work | D4.12 compare claim evidence before assisted decisions · awaiting_review | Review the evidence comparison and resume the queued E2.19 timing work | E2.19 distinguish escalation age from current team wait |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

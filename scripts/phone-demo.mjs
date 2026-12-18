@@ -89,6 +89,14 @@ try {
           assert.deepEqual(demo.list(), saved);
           await tap(nextCard.getByRole('button', { name: 'Escalate with AI' }), 'Escalate with AI');
           await page.getByText(/Scripted claim evidence/).waitFor();
+          await planStep('Show evidence');
+          const evidence = page.locator('.ai-evidence');
+          await evidence.getByText('Line 1 · Facility visit').waitFor();
+          await evidence.getByText('$840.00 allowed').waitFor();
+          await evidence.getByText('$220.00 allowed').waitFor();
+          await evidence.getByText(/if all lines reconcile/).waitFor();
+          assert.deepEqual(demo.list(), saved);
+          await planStep('Hide evidence');
           await planStep('Decline suggestion');
           await page.getByText(/Suggestion declined/).waitFor();
           await planStep('Review suggestion again');

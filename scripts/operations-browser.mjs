@@ -92,6 +92,9 @@ try {
   };
   await button('Investigate with AI').click();
   await plan.locator('.investigation-note').waitFor();
+  await button('Show evidence').click();
+  await plan.getByText('Pricing unavailable at this step').first().waitFor();
+  assert.equal(await button('Approve suggestion').count(), 0);
   await p.getByText(/Prepared with Codex CLI/).waitFor();
   await closePlan();
   await button('Close').click();
@@ -1111,11 +1114,49 @@ try {
       await check();
     }
   }
+  for (const [scenario, expected] of [
+    ['unknown-provider', 'Provider'],
+    ['below-rate', '$125.00 per unit'],
+    ['zero-pay', '$0.00 calculated'],
+    ['multi-line', 'Line 2'],
+  ]) {
+    const row = original[0].claims.find((c) => c.scenario === scenario);
+    await p.goto(root + '/runs?batch=' + run + '&claim=' + row.id);
+    await p.locator('.ai-launch').click();
+    await button('Show evidence').click();
+    const evidence = plan.locator('.ai-evidence');
+    await evidence.getByText(expected, { exact: false }).first().waitFor();
+    if (scenario === 'unknown-provider') {
+      await evidence
+        .locator('dl > div')
+        .filter({ hasText: 'Provider' })
+        .getByText('Failed')
+        .waitFor();
+      await evidence.getByText(/cannot establish eligibility/).waitFor();
+    }
+    assert.equal(await evidence.locator('.evidence-service').count(), row.submission.lines.length);
+    await closePlan();
+  }
   const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
   await p.goto(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   const savedPlan = await snapshotRun();
   await button('Escalate with AI').click();
   await plan.getByText('Escalate to Pricing.').waitFor();
+  await button('Show evidence').click();
+  const proof = plan.locator('.ai-evidence');
+  await proof.getByText('ABSENT × 1').waitFor();
+  await proof.getByText('No recorded rate').waitFor();
+  await proof.getByText('Payable pending').waitFor();
+  await proof.getByText(/if you can identify a matching rate/).waitFor();
+  assert.equal(await proof.locator('.check-pass').count(), 5);
+  await proof.locator('summary').filter({ hasText: 'Source references' }).click();
+  for (const ref of [
+    heldClaim.submission.source.sha256,
+    heldClaim.review.roster,
+    heldClaim.review.schedule,
+  ])
+    await proof.getByText(ref, { exact: false }).waitFor();
+  assert.deepEqual(await snapshotRun(), savedPlan);
   // Measure the drawer once its slide-in transition has finished.
   await plan.evaluate((el) =>
     Promise.all(el.getAnimations().map((animation) => animation.finished)),
@@ -1135,6 +1176,8 @@ try {
   await button('Investigate with AI').waitFor();
   await button('Investigate with AI').click();
   await plan.getByText(/Assisted updates paused/).waitFor();
+  await button('Show evidence').click();
+  await proof.getByText('No matching dated check').waitFor();
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Send escalation to Pricing').count(), 0);
   await p.unroute(runPath, alteredSnapshot);

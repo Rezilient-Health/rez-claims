@@ -341,6 +341,7 @@ export function Demo() {
             </div>
             <h1>{claim.id}</h1>
             <InvestigationPreview
+              claim={claim}
               key={claim.id}
               reasons={
                 !claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage)

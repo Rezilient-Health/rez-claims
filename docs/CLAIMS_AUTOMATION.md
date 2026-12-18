@@ -14,6 +14,12 @@ The offline refresh makes one attempt with a two-minute timeout and accepts at m
 
 These are local execution and file limits. They do not impose a provider token or spending cap. This authoring script does not write clinical decision records. Runtime inference, live budgets and production logging remain separate decisions.
 
+## Compare evidence before deciding
+
+Choose **Show evidence** in the investigation. Compare each parsed 837 line with its recorded service date, code, modifiers, units, billed amount, schedule rate, adjustment and calculated amount. Check the dated coverage, provider, employer, engagement and Raleigh results. **Source references** identifies the receipt, 837 digest, roster and fee schedule. A missing rate leaves the payable pending. A zero calculation is a separate finding. A calculated amount alone cannot establish coverage.
+
+**How to decide** explains when the proposed step fits and what would contradict it. Verify the original source when records disagree. Decline a suggestion that conflicts with the evidence and continue manual review. Opening or closing the comparison authorizes nothing. Demo uses scripted amounts and only displays pricing after that walkthrough step. The local analysis uses the recorded synthetic checks and deterministic comparisons. The offline CLI guide is separate.
+
 ## Review confirmed actions
 
 In Local Claims, expand **Review team** and choose **Evidence at confirmation** on a new AI-assisted referral or note. Operations history shows the same entry. It records the review revision, acting role, 837 fingerprint, roster ID and schedule ID checked at confirmation. The references identify the inputs used at that moment. They do not prove coverage or establish a payable rate. Older entries without these references stay unlabeled. Manual actions, declined suggestions and closed drafts never receive an assisted evidence record.

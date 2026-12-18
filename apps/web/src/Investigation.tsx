@@ -1,3 +1,5 @@
+import { InvestigationEvidence } from './InvestigationEvidence.js';
+import type { Claim } from '@rez-claims/contracts';
 import { Drawer } from '@mui/material';
 import {
   investigationSummary,
@@ -52,13 +54,13 @@ export function useAssistance() {
   return { enabled, control };
 }
 
-export function InvestigationPreview({ reasons }: { reasons: string[] }) {
+export function InvestigationPreview({ reasons, claim }: { reasons: string[]; claim: Claim }) {
   const { enabled, control } = useAssistance();
   if (!reasons.some((r) => Object.hasOwn(guides, aliases.get(r) ?? r))) return null;
   return (
     <>
       {control}
-      {enabled && <Investigation reasons={reasons} />}
+      {enabled && <Investigation reasons={reasons} preview={claim} />}
     </>
   );
 }
@@ -66,9 +68,11 @@ export function InvestigationPreview({ reasons }: { reasons: string[] }) {
 export function Investigation({
   reasons,
   context,
+  preview,
 }: {
   reasons: string[];
   context?: InvestigationContext;
+  preview?: Claim;
 }) {
   const topics = [...new Set(reasons.map((r) => aliases.get(r) ?? r))].filter(
     (r): r is keyof typeof guides => Object.hasOwn(guides, r),
@@ -114,6 +118,9 @@ export function Investigation({
               Close investigation
             </button>
           </div>
+          {context && <InvestigationPlan context={context} close={close} />}
+          {preview && <InvestigationEvidence source={preview} />}
+          <h3>Investigation guide</h3>
           {topics.map((key) => (
             <div className="investigation-note" key={key}>
               <b>{guides[key].question}</b>
@@ -125,7 +132,6 @@ export function Investigation({
               </p>
             </div>
           ))}
-          {context && <InvestigationPlan context={context} close={close} />}
           <small>Prepared with Codex CLI for this sample scenario · Reviewer decides</small>
         </div>
       </Drawer>

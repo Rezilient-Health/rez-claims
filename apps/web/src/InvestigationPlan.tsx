@@ -1,3 +1,4 @@
+import { InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
 import { useState } from 'react';
 import {
   allowed,
@@ -18,48 +19,11 @@ export type InvestigationContext =
   | {
       kind: 'local';
       claim: Local;
+      earlier: Local | undefined;
       role: Operator;
       disabled: boolean;
       submit: (command: Update) => void;
     };
-
-function localFindings(c: Local) {
-  const evidence = c.review?.evidence ?? [];
-  const lines = c.review?.lines ?? [];
-  const flags = [
-    ['Engagement', evidence.filter((e) => !e.engaged).length],
-    ['Raleigh eligibility', evidence.filter((e) => !e.raleigh).length],
-    ['Coverage', evidence.filter((e) => !e.covered).length],
-    ['Provider listing', evidence.filter((e) => !e.providerListed).length],
-    ['Employer', evidence.filter((e) => !e.employerActive).length],
-  ] as const;
-  const findings = [
-    c.submission
-      ? 'Original ' + c.submission.type + ' available.'
-      : 'Original claim unavailable. Verify intake.',
-    evidence.length
-      ? 'Service dates checked for eligibility and provider listing · ' + evidence.length
-      : 'Eligibility evidence unavailable.',
-    ...flags.flatMap(([name, count]) =>
-      count ? [name + ' needs review on ' + count + ' date(s).'] : [],
-    ),
-    lines.length
-      ? 'Service lines · ' +
-        lines.length +
-        ' total, ' +
-        lines.filter((l) => l.hold || l.paid === null).length +
-        ' held or unpriced.'
-      : 'Pricing evidence unavailable.',
-  ];
-  if (c.reasons.includes('POTENTIAL_DUPLICATE'))
-    findings.push(
-      c.duplicateOf
-        ? 'Earlier submission linked. Compare both encounters.'
-        : 'Earlier submission missing. Keep the hold.',
-    );
-  if (c.escalated) findings.push('Current specialist · ' + human(c.owner ?? 'Unassigned'));
-  return findings;
-}
 
 function planState(context: InvestigationContext) {
   const local = context.kind === 'local' ? context.claim : undefined;
@@ -74,7 +38,7 @@ function planState(context: InvestigationContext) {
       !!local.responseIssue ||
       !local.submission ||
       !local.review ||
-      !local.review.lines.length ||
+      !pricingMatches(local) ||
       !local.personId ||
       local.scenario === 'possible-duplicate' ||
       local.documents.some((d) => !d.sent || d.kind === '835') ||
@@ -149,20 +113,6 @@ export function InvestigationPlan({
     demoEscalation,
     proposal,
   } = planState(context);
-  const findings = local
-    ? localFindings(local)
-    : demo
-      ? [
-          'Sample ' + demo.type + ' claim · ' + demo.lines.length + ' service lines.',
-          'Recorded stage · ' +
-            (demo.stage === 'held'
-              ? 'Specialist hold'
-              : demo.stage === 'review'
-                ? 'Reviewer decision'
-                : 'Intake escalation'),
-          demo.evidence,
-        ]
-      : [];
   const confirm = demoEscalation
     ? 'Send demo escalation'
     : local && canSend
@@ -192,17 +142,28 @@ export function InvestigationPlan({
       <p>
         {demo
           ? 'Demo · Scripted claim evidence. Actions stay in this walkthrough.'
-          : 'Local Claims · Checks use the current synthetic claim. Only the assigned role can update an open escalation.'}{' '}
+          : 'Local Claims · Recorded synthetic checks.'}{' '}
         No live AI request.
       </p>
-      <strong>Evidence reviewed</strong>
-      <ul>
-        {findings.map((f) => (
-          <li key={f}>{f}</li>
-        ))}
-      </ul>
       <strong>Suggested action</strong>
       <p>{proposal}</p>
+      <InvestigationEvidence
+        source={context.claim}
+        earlier={context.kind === 'local' ? context.earlier : undefined}
+        decision={
+          blocked || !authorized
+            ? undefined
+            : demoEscalation
+              ? 'if a specialist needs to verify the sample finding before this claim can proceed.'
+              : local && canSend
+                ? local.escalated
+                  ? 'if the draft note accurately describes the remaining check for the assigned team.'
+                  : owner === 'BENEFITS'
+                    ? 'if the dated roster discrepancy needs Benefits to verify coverage or the provider.'
+                    : 'if Pricing needs to verify which rate applies to the submitted service and date.'
+                : 'if the proposed manual check addresses the remaining question.'
+        }
+      />
       {local && canSend && <p>Draft note · {note}</p>}
       {blocked ? (
         <p role="status">
@@ -215,7 +176,7 @@ export function InvestigationPlan({
         <>
           {step === 'review' && (
             <>
-              <p>Approval prepares this step only. Declining leaves the claim unchanged.</p>
+              <p>This decision applies only to the suggested step. The claim remains unchanged.</p>
               <div className="plan-actions">
                 <button type="button" disabled={context.disabled} onClick={() => set('approved')}>
                   Approve suggestion
