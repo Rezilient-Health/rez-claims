@@ -18,12 +18,69 @@ await browserSandbox((lab) =>
     const returnReference = randomUUID();
     const amount = first.review.total;
     for (const action of ['approve', 'reserve', 'initiate']) await move(action);
-    await move('settle', { bankReference: settlementReference, confirmedCents: amount });
+    const settle = () =>
+      move('settle', { bankReference: settlementReference, confirmedCents: amount });
+    await move('settle', { bankReference: randomUUID(), confirmedCents: amount - 1 });
+    // Change only the audit copy. The corresponding ledger entry remains intact.
+    async function challenge(action, command) {
+      const before = await claim();
+      const change = async (from, to) =>
+        assert.equal(
+          (
+            await lab.db.query(
+              "UPDATE audit_events SET action=$3 WHERE entity='local_claim' AND entity_id=$1 AND action=$2",
+              [id, from, to],
+            )
+          ).rowCount,
+          1,
+        );
+      await change(action, 'MISSING');
+      assert.equal((await claim()).bankIssue, true);
+      await assert.rejects(command(), /BANK_EVIDENCE_MISMATCH/);
+      assert.equal((await claim()).version, before.version);
+      await change('MISSING', action);
+      assert.equal((await claim()).bankIssue, undefined);
+    }
+    await challenge('INITIATE', settle);
+    await challenge('BANK_MISMATCH', settle);
+    await settle();
     await worker.tick();
     await move('acknowledge', {
       documentId: (await claim()).documents.find((d) => d.kind === '835').id,
       response: '999_ACCEPTED',
     });
+    await challenge('SETTLE', () => move('reconcile'));
+    const duplicate = await lab.db.query(
+      `INSERT INTO audit_events(actor,entity,entity_id,action,at)
+      SELECT actor,entity,entity_id,action,at FROM audit_events WHERE entity_id=$1 AND action='SETTLE' RETURNING id`,
+      [id],
+    );
+    assert.equal(duplicate.rowCount, 1);
+    await assert.rejects(move('reconcile'), /BANK_EVIDENCE_MISMATCH/);
+    await lab.db.query('DELETE FROM audit_events WHERE id=$1', [duplicate.rows[0].id]);
+    for (const [bad, restore] of [
+      ["actor='unexpected'", "actor='local bank'"],
+      [
+        "employee_role='reviewer',employee_id=gen_random_uuid()",
+        'employee_role=NULL,employee_id=NULL',
+      ],
+    ]) {
+      const alter = (fields) =>
+        lab.db.query(
+          'UPDATE audit_events SET ' + fields + " WHERE entity_id=$1 AND action='SETTLE'",
+          [id],
+        );
+      await alter(bad);
+      assert.equal((await claim()).bankIssue, true);
+      assert.ok(
+        (await store.worklist({ kind: 'BANK_HISTORY_CONFLICT' })).items.some(
+          (item) => item.claim === id,
+        ),
+      );
+      await assert.rejects(store.registeredReport(batch), /BANK_EVIDENCE_MISMATCH/);
+      await assert.rejects(move('reconcile'), /BANK_EVIDENCE_MISMATCH/);
+      await alter(restore);
+    }
     await move('reconcile');
     const paid = await claim();
     const cmd = OpsCommand.parse({
@@ -34,6 +91,7 @@ await browserSandbox((lab) =>
       returnReference,
       amount,
     });
+    await challenge('RECONCILE', settle);
     await assert.rejects(store.operate(cmd), /BANK_EVIDENCE_MISMATCH/);
     await store.operate({
       action: 'return_payment',
@@ -42,6 +100,7 @@ await browserSandbox((lab) =>
       reference: returnReference,
     });
     await assert.rejects(store.operate(cmd), /RETURN_REVIEW_CONFLICT/);
+    await challenge('PAYMENT_RETURNED', settle);
     const returned = await claim();
     cmd.version = returned.version;
     for (const wrong of [

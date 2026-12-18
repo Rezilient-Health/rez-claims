@@ -739,6 +739,21 @@ try {
   await p.getByText('Repeated reference', { exact: true }).nth(1).waitFor();
   assert.equal(await button('Record settlement').count(), 0);
   await button('Clear statement').click();
+  const importRow = (trace) =>
+    p.getByLabel('Import synthetic settlement CSV').setInputFiles({
+      name: 'late.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'trace,bankReference,amountCents\n' + trace + ',' + crypto.randomUUID() + ',12500',
+      ),
+    });
+  await importRow(crypto.randomUUID());
+  await p
+    .getByText(/Keep funds reserved. Ask Finance/)
+    .first()
+    .waitFor();
+  assert.equal(await button('Record settlement').count(), 0);
+  await button('Clear statement').click();
   await button('Generate sample statement').click();
   await p.getByText('Matched', { exact: true }).waitFor();
   p.once('dialog', (d) => d.accept());
@@ -753,6 +768,9 @@ try {
   ]);
   assert.ok(settlement.ok(), 'Settlement request failed with HTTP ' + settlement.status());
   await p.getByText('Already posted', { exact: true }).waitFor();
+  await importRow(claimId);
+  await p.getByText('Conflicting settlement', { exact: true }).waitFor();
+  assert.equal(await button('Record settlement').count(), 0);
   const pilotUrl = root + '/operations?tab=Tests&run=' + run;
   await p.goto(pilotUrl);
   await evidence.getByText('Await 835 response', { exact: true }).waitFor({ timeout: 65000 });

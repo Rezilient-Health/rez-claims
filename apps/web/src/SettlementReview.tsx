@@ -28,9 +28,11 @@ export function SettlementReview({
   const [csv, set] = useState('');
   const report = paymentRegister(batch);
   const payments = report.rows.map((row) => {
-    const instruction = batch.claims.find((c) => c.id === row.trace)?.bankDispatch;
+    const claim = batch.claims.find((c) => c.id === row.trace);
+    const instruction = claim?.bankDispatch;
     return {
       ...row,
+      bankIssue: claim?.bankIssue,
       expectedReference: instruction?.state === 'ACCEPTED' ? instruction.reference : undefined,
     };
   });
@@ -117,6 +119,21 @@ export function SettlementReview({
                   <small> · Bank {r.bankReference.slice(0, 8)}</small>
                 </span>
                 <b>{r.status}</b>
+                {r.status === 'Check bank history' && (
+                  <span>Finance must verify the bank events and audit trail before posting.</span>
+                )}
+                {r.status === 'Conflicting settlement' && (
+                  <span>
+                    This claim already has a different settlement. Compare the original bank
+                    reference with this statement before taking further action.
+                  </span>
+                )}
+                {r.status === 'Payment returned' && (
+                  <span>
+                    The bank returned this payment. Keep the original settlement and review the
+                    return with Finance.
+                  </span>
+                )}
                 {r.status === 'Reference in use' && (
                   <span>
                     <button
@@ -184,6 +201,9 @@ export function SettlementReview({
             .map((r) => (
               <div className="op-line" key={r.trace}>
                 Missing from statement · {r.trace.slice(0, 8)} · {money(r.approvedCents)}
+                <span>
+                  Keep funds reserved. Ask Finance to verify the bank confirmation before settling.
+                </span>
               </div>
             ))}
           {ready.map((r) => (

@@ -23,6 +23,18 @@ test('settlement preview refuses conflicting, unknown or ineligible payments', (
   assert.deepEqual(check([row.replace(/12500$/, '12501')]), ['Amount mismatch']);
   assert.deepEqual(check([row], 'SETTLED', ref), ['Already posted']);
   assert.deepEqual(check([row], 'INITIATED', '', [ref]), ['Reference in use']);
+  assert.deepEqual(check([row], 'SETTLED', other), ['Conflicting settlement']);
+  assert.deepEqual(check([row], 'RECONCILED', other), ['Conflicting settlement']);
+  assert.deepEqual(check([row], 'RETURNED', ref), ['Payment returned']);
+  assert.deepEqual(check([row], 'SETTLED'), ['Check bank history']);
+  assert.equal(
+    matchSettlements(
+      [settlementHeader, row].join('\n'),
+      [{ trace, reference: '', approvedCents: 12500, payment: 'INITIATED', bankIssue: true }],
+      [],
+    )[0]?.status,
+    'Check bank history',
+  );
   assert.deepEqual(check([row], 'RESERVED'), ['Not awaiting settlement']);
   assert.throws(() => check([row + 'x']));
 });

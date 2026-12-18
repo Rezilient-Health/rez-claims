@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.25 verify saved simulation history against the active preview before handoff |
-| Current item | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
+| Previous item | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
+| Current item | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 096d114 |
-| Scope / paths | Demo recovery drill, verified snapshot handling, two-reviewer browser checks and operations instructions. No live commands. |
-| Next concrete step | Review the Demo backup and restore instructions and the next payment evidence checks. |
-| Next item in phase | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
-| Next queued package | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
+| Branch / base | feat/patient-link-alerts / 85d4bbe |
+| Scope / paths | Local PostgreSQL bank evidence, settlement match and Operations UI, isolated ledger and browser tests. No external connections. |
+| Next concrete step | Review the Finance hold and conflicting statement guidance. |
+| Next item in phase | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
+| Next queued package | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.26 evidence below. |
+| Verification | See dated F2.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1139,3 +1139,7 @@ Extracted in-memory replay from the API. Added npm run demo:verify, synthetic mi
 ### December 18, 2026 — G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate — awaiting_review
 
 Added fingerprinted, exclusive Demo snapshots and disposable recovery checks in scripts/demo-recovery.mjs, plus operator instructions. Verified a temporary copy of the running journal for 24 claims and rejected stale revisions on all eight with history. No retained backup or running volume changes. npm run check passed 180 tests, including nine independent decision checkpoints, damaged snapshot and changed fixture checks. Two-reviewer Chromium recovery resumed a lost provider response with exactly one confirmation. All 24 Demo scenarios passed. Human verification remains open.
+
+### December 18, 2026 — F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts — awaiting_review
+
+Local bank checks now require one audit per financial event with matching actor, valid employee attribution and a bounded event revision. Identical timestamps were unreliable in the drill, so event order uses revisions. Added guidance for late, missing and returned statement rows. Build and 12 contract tests passed. Disposable PostgreSQL passed repeated fault and return checks and bank dispatch recovery. Desktop and mobile Operations passed for all 14 scenarios. Repeat the browser test with the final revision check during E2.34. Active services have not been redeployed.

@@ -5,6 +5,7 @@ type Payment = {
   approvedCents: number;
   payment: string;
   reference: string;
+  bankIssue?: boolean | undefined;
   expectedReference?: string | undefined;
 };
 const line = z.tuple([
@@ -47,23 +48,28 @@ export function matchSettlements(csv: string, payments: Payment[], used: string[
     known = new Set(used.map((r) => r.toLowerCase()));
   return input.map(({ trace, bankReference, amountCents }, i) => {
     const payment = payments.find((p) => p.trace === trace);
-    const status = traces.has(trace)
-      ? 'Repeated trace'
-      : refs.has(bankReference)
-        ? 'Repeated reference'
-        : !payment
-          ? 'Unknown trace'
-          : payment.approvedCents !== amountCents
-            ? 'Amount mismatch'
-            : payment.expectedReference && payment.expectedReference !== bankReference
-              ? 'Bank reference mismatch'
-              : payment.reference === bankReference
-                ? 'Already posted'
-                : known.has(bankReference)
-                  ? 'Reference in use'
-                  : payment.payment !== 'INITIATED'
-                    ? 'Not awaiting settlement'
-                    : 'Matched';
+    function classify() {
+      if (traces.has(trace)) return 'Repeated trace';
+      if (refs.has(bankReference)) return 'Repeated reference';
+      if (!payment) return 'Unknown trace';
+      if (payment.bankIssue) return 'Check bank history';
+      if (payment.approvedCents !== amountCents) return 'Amount mismatch';
+      if (payment.reference) {
+        if (payment.reference !== bankReference) return 'Conflicting settlement';
+        return payment.payment === 'RETURNED' ? 'Payment returned' : 'Already posted';
+      }
+      if (payment.expectedReference && payment.expectedReference !== bankReference)
+        return 'Bank reference mismatch';
+      if (known.has(bankReference)) return 'Reference in use';
+      if (
+        payment.payment === 'SETTLED' ||
+        payment.payment === 'RECONCILED' ||
+        payment.payment === 'RETURNED'
+      )
+        return 'Check bank history';
+      return payment.payment === 'INITIATED' ? 'Matched' : 'Not awaiting settlement';
+    }
+    const status = classify();
     return {
       trace,
       bankReference,

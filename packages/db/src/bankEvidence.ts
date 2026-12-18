@@ -30,8 +30,23 @@ export async function bankIssues(
       FROM audit_events
       WHERE entity='local_claim' AND entity_id=c.id AND action='BANK_DISPATCH_AUTHORIZED'
     ) dispatch ON TRUE
+    -- The action is unique per claim. The two inserts can have different
+    -- timestamps, so use the journal revision for ordering.
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS total, count(DISTINCT t.action) AS actions,
+        bool_and(e.id IS NOT NULL AND e.actor=t.actor
+          AND e.revision<=c.version AND
+          ((t.employee_id IS NULL AND t.employee_role IS NULL) OR
+           (t.employee_id IS NOT NULL AND t.employee_role IS NOT DISTINCT FROM 'finance'))) AS valid
+      FROM audit_events t
+      LEFT JOIN local_events e ON e.claim_id=t.entity_id AND e.action=t.action
+      WHERE t.entity='local_claim' AND t.entity_id=c.id AND t.action IN
+        ('INITIATE','BANK_MISMATCH','SETTLE','RECONCILE','PAYMENT_RETURNED','RETURN_REVIEWED')
+    ) evidence ON TRUE
     WHERE TRUE ${filter} AND (
-      ((d.claim_id IS NULL AND dispatch.authorizations=0) OR
+      evidence.total=num_nonnulls(i.id,m.id,s.id,f.id,b.id,v.id)
+      AND evidence.total=evidence.actions AND (evidence.total=0 OR evidence.valid)
+      AND ((d.claim_id IS NULL AND dispatch.authorizations=0) OR
         (d.claim_id IS NOT NULL AND dispatch.authorizations=1 AND dispatch.authorized
           AND d.amount=r.amount AND r.revision<=d.version
           AND to_jsonb(d.amount)=c.review->'total' AND c.claim_state='APPROVED'
@@ -52,17 +67,9 @@ export async function bankIssues(
       AND (b.id IS NULL OR (b.actor='simulated finance' AND b.actor_id=${syntheticApprover}::uuid
         AND b.evidence_ref IS NOT NULL AND b.amount=s.amount AND b.revision>COALESCE(f.revision,s.revision)
         AND NOT EXISTS (SELECT FROM local_events x WHERE x.bank_reference=b.evidence_ref)))
-      AND (v.id IS NOT NULL OR NOT EXISTS (SELECT FROM audit_events t
-        WHERE t.entity='local_claim' AND t.entity_id=c.id AND t.action='RETURN_REVIEWED'))
       AND (v.id IS NULL OR (b.id IS NOT NULL AND v.actor='simulated finance'
         AND v.actor_id=${syntheticApprover}::uuid AND v.amount=b.amount
-        AND v.revision>b.revision AND v.revision<=c.version
-        AND v.evidence_ref=b.evidence_ref AND v.bank_reference IS NULL
-        AND (SELECT count(*)=1 AND bool_and(t.actor=v.actor AND
-          ((t.employee_id IS NULL AND t.employee_role IS NULL) OR
-           (t.employee_id IS NOT NULL AND t.employee_role IS NOT DISTINCT FROM 'finance')))
-          FROM audit_events t WHERE t.entity='local_claim' AND t.entity_id=c.id
-            AND t.action='RETURN_REVIEWED')))
+        AND v.revision>b.revision AND v.evidence_ref=b.evidence_ref AND v.bank_reference IS NULL))
       AND NOT EXISTS (SELECT FROM local_events x WHERE x.action='PAYMENT_RETURNED'
         AND x.evidence_ref IN (m.bank_reference,s.bank_reference))
     ) IS NOT TRUE`;
