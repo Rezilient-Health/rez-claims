@@ -34,6 +34,7 @@ test('preview persists one competing update and prevents clearing unresolved hol
   );
   for (const injected of [
     { generated: true },
+    { snapshot: {} },
     { transition: { run: 3 } },
     { at: new Date().toISOString() },
   ]) {

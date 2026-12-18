@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.24 review the audit trail from each claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.25 retain the exact Demo evidence used for remediation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.23 resolve Demo exceptions at the failed check |
-| Current item | E2.24 review the audit trail from each claim |
+| Previous item | E2.24 review the audit trail from each claim |
+| Current item | E2.25 retain the exact Demo evidence used for remediation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4d361e9 |
-| Scope / paths | Demo history projection, local claim events, claim timeline, audit links and browser checks. |
-| Next concrete step | Review the claim audit drawer and capture the evidence behind new Demo remediation decisions |
-| Next item in phase | E2.25 retain the exact Demo evidence used for remediation |
-| Next queued package | E2.25 retain the exact Demo evidence used for remediation |
+| Branch / base | feat/patient-link-alerts / 85ae7fe |
+| Scope / paths | Synthetic Demo evidence, server-side snapshot persistence and reviewer audit comparisons. No production pricing or live requests. |
+| Next concrete step | Review decision evidence and verify competing reviewer handoffs |
+| Next item in phase | E2.26 prevent stale Demo decisions during reviewer handoffs |
+| Next queued package | E2.26 prevent stale Demo decisions during reviewer handoffs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.24 evidence below. |
+| Verification | See dated E2.25 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1051,3 +1051,7 @@ Untouched Demo escalations use generated intake and referral events. Saved histo
 ### December 17, 2026 — E2.24 review the audit trail from each claim — awaiting_review
 
 Added searchable claim timelines, Demo run and transition history, local review notes, evidence references, document events and an authorized link to the claim-specific Operations audit search. The stale running API offered only Resolve hold. Verified all 117 stored Demo actions by read-only replay, restarted the synthetic API and confirmed the actual WM-10479 timeline showed both reopens, roster request, confirmation and pricing. Added command mismatch feedback. npm run check passed 166 tests including HTTP request, stale revision and history restoration checks. Isolated Operations browser and Demo phone workflows passed at 320, 390 and 430 pixels. Demo has no authenticated actor or tamper-proof retention. The timeline cannot recreate missing past evidence. Role-restricted Operations audit remains separate. Human review pending.
+
+### December 17, 2026 — E2.25 retain the exact Demo evidence used for remediation — awaiting_review
+
+Added server-recorded Demo provider, coverage and fee schedule snapshots with the request revision, original finding, submitted fields and effective response. Older decisions show when evidence is unavailable. Missing or inconsistent responses cannot unlock pricing. npm run check passed 168 tests and the browser compared restored reject and confirm evidence to the live provider panel. The independent Demo passed at 320, 390 and 430 pixels. Verified 137 saved actions before restarting the local synthetic API. Only simulated records are used. Human review remains pending.

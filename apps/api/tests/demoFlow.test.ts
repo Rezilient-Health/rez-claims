@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -103,13 +103,27 @@ test('eligibility and missing rate exceptions require resolution before pricing 
     ] as const)
       assert.equal(attempt(invalid), false);
     run(request);
+    const snapshot = get().history.at(-1)?.snapshot;
+    assert.ok(snapshot);
+    assert.equal(snapshot.claim, get().id);
+    assert.equal(
+      snapshot.record,
+      index === 2 ? 'coverage history' : index === 3 ? 'provider roster' : 'fee schedule',
+    );
+    assert.equal(snapshot.response.allowedCents, index === 5 ? 13500 : null);
+    assert.equal(snapshot.serviceDate, get().serviceDate);
     replay();
     assert.equal(attempt('Approve claim'), false);
     assert.equal(attempt('Resolve hold'), false);
     run(reject);
+    assert.deepEqual(get().history.at(-1)?.snapshot, snapshot);
     assert.equal(get().resolved, false);
     assert.equal(attempt(confirm), false);
     run(request, confirm);
+    const latest = get().history.at(-1)?.snapshot;
+    assert.ok(latest);
+    assert.deepEqual(latest, get().history.at(-2)?.snapshot);
+    assert.equal(latest.requestRevision, snapshot.requestRevision + 2);
     assert.equal(get().history.at(-1)?.transition?.before, 'held');
     assert.equal(get().history.at(-1)?.transition?.after, 'pricing');
     assert.equal(get().history.at(-1)?.generated, undefined);
@@ -422,4 +436,65 @@ test('preloaded duplicate referrals have already passed intake and stop at revie
     assert.equal(get().stage, 'review');
     replay();
   }
+});
+
+test('an expired saved response is viewable and rejectable, never confirmable', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'expired-record-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const id = 'WM-10479';
+  const initial = createPreview(dir);
+  assert.ok(initial.update({ id, revision: 4, action: 'Request updated provider roster' }));
+  const path = join(dir, 'review-history.json');
+  const original = JSON.parse(readFileSync(path, 'utf8'));
+  const event = original.at(-1);
+  event.snapshot.response.through = '2026-12-07';
+  writeFileSync(path, JSON.stringify(original));
+  const restored = createPreview(dir);
+  const row = () => restored.list().find((c) => c.id === id)!;
+  assert.equal(row().history.at(-1)?.snapshot?.response.through, '2026-12-07');
+  assert.deepEqual(row().flowActions, ['Reject provider match']);
+  assert.equal(restored.update({ id, revision: 5, action: 'Confirm provider match' }), false);
+  assert.ok(restored.update({ id, revision: 5, action: 'Reject provider match' }));
+  assert.equal(row().stage, 'held');
+  assert.equal(row().history.at(-1)?.snapshot?.response.through, '2026-12-07');
+  const changed = JSON.parse(readFileSync(path, 'utf8'));
+  changed.at(-1).snapshot.response.through = '2026-12-31';
+  writeFileSync(path, JSON.stringify(changed));
+  assert.throws(() => createPreview(dir), /INVALID_PREVIEW_HISTORY/);
+});
+
+test('older decisions replay without snapshots and pending requests require fresh evidence', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'legacy-reference-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const id = 'WM-10479';
+  const path = join(dir, 'review-history.json');
+  const actions = [
+    'Archive file',
+    'Accept interchange',
+    'Accept claim',
+    'Check eligibility',
+    'Request updated provider roster',
+    'Confirm provider match',
+  ];
+  const history = actions.map((action, revision) => ({
+    id,
+    revision,
+    action,
+    at: new Date().toISOString(),
+  }));
+  writeFileSync(path, JSON.stringify(history));
+  const confirmed = createPreview(dir)
+    .list()
+    .find((c) => c.id === id)!;
+  assert.equal(confirmed.stage, 'pricing');
+  assert.ok(confirmed.history.every((e) => !e.snapshot));
+  writeFileSync(path, JSON.stringify(history.slice(0, -1)));
+  const pending = createPreview(dir);
+  assert.deepEqual(pending.list().find((c) => c.id === id)?.flowActions, [
+    'Request updated provider roster',
+  ]);
+  assert.equal(pending.update({ id, revision: 5, action: 'Confirm provider match' }), false);
+  assert.ok(pending.update({ id, revision: 5, action: 'Request updated provider roster' }));
+  assert.ok(pending.update({ id, revision: 6, action: 'Confirm provider match' }));
+  assert.deepEqual(createPreview(dir).list(), pending.list());
 });

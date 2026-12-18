@@ -89,10 +89,32 @@ export const ReviewCommand = z.strictObject({
     .optional(),
 });
 export type Command = z.infer<typeof ReviewCommand>;
+const DemoReferenceKey = z.strictObject({
+  subject: z.string().min(1).max(80),
+  context: z.string().min(1).max(80),
+});
+export const DemoReferenceSnapshot = z.strictObject({
+  version: z.literal(1),
+  claim: ReviewCommand.shape.id,
+  run: z.int().positive(),
+  requestRevision: ReviewCommand.shape.revision,
+  record: z.enum(['provider roster', 'coverage history', 'fee schedule']),
+  submitted: DemoReferenceKey,
+  serviceDate: z.iso.date(),
+  original: z.string().min(1).max(160),
+  response: DemoReferenceKey.extend({
+    from: z.iso.date(),
+    through: z.iso.date(),
+    allowedCents: z.int().positive().nullable(),
+  }),
+});
+export type DemoReferenceSnapshot = z.infer<typeof DemoReferenceSnapshot>;
+
 // Commands cannot supply provenance or override the transition projected by the server.
 export const ReviewEvent = ReviewCommand.extend({
   at: z.iso.datetime(),
   generated: z.literal(true).optional(),
+  snapshot: DemoReferenceSnapshot.optional(),
 });
 const RecordedStep = ReviewEvent.extend({
   transition: z
@@ -199,11 +221,64 @@ export function demoResolution(c: Claim) {
     last !== issue.reject
   )
     return null;
-  return { ...issue, received: last === issue.request, rejected: last === issue.reject };
+  const snapshot = last === issue.request ? c.history.at(-1)?.snapshot : undefined;
+  return {
+    ...issue,
+    snapshot,
+    received: !!snapshot,
+    missing: last === issue.request && !snapshot,
+    rejected: last === issue.reject,
+  };
 }
 
 export function demoBillingProvider(c: Claim) {
   return 'DEMO-' + c.facility.toUpperCase().replaceAll(' ', '-');
+}
+
+export function demoReferenceInput(c: Claim) {
+  const provider = c.reason === 'Provider unmatched';
+  const coverage = c.reason === 'Eligibility gap';
+  return {
+    record: provider
+      ? ('provider roster' as const)
+      : coverage
+        ? ('coverage history' as const)
+        : ('fee schedule' as const),
+    submitted: {
+      subject: provider ? demoBillingProvider(c) : coverage ? c.member : c.lines[0]!.label,
+      context: provider ? c.facility : coverage ? c.employer : c.type,
+    },
+    original: provider
+      ? 'No active provider entry for this facility.'
+      : coverage
+        ? 'Coverage ended November 30, 2026, before this visit.'
+        : 'No effective entry for the submitted service.',
+    serviceDate: c.serviceDate,
+  };
+}
+
+export function matchesDemoReference(c: Claim, s: DemoReferenceSnapshot) {
+  const input = demoReferenceInput(c);
+  return (
+    s.claim === c.id &&
+    s.run === c.run &&
+    s.record === input.record &&
+    s.requestRevision === c.history.at(-1)?.revision &&
+    s.serviceDate === input.serviceDate &&
+    s.response.from <= s.serviceDate &&
+    s.response.through >= s.serviceDate &&
+    s.submitted.subject === input.submitted.subject &&
+    s.submitted.context === input.submitted.context &&
+    s.response.subject === s.submitted.subject &&
+    s.response.context === s.submitted.context &&
+    s.response.allowedCents === (s.record === 'fee schedule' ? c.pricedLines[0]?.allowed : null)
+  );
+}
+
+export function isDemoReferenceAction(action: Action) {
+  return Object.values(resolutions).some(
+    (issue) => issue.request === action || issue.confirm === action || issue.reject === action,
+  );
 }
 
 // Older walkthroughs allowed a reviewer to reopen an exception at receipt.

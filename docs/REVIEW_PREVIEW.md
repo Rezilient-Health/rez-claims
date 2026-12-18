@@ -6,6 +6,10 @@
 
 Open **Audit trail** on the selected claim. Search for an action such as Reopen or Reject, choose oldest or newest first, or narrow the history to a single run. Reopening keeps the same run. Restarting the Demo or resubmitting a correction begins a new one. Each recorded transition retains its revision, time and outcome. An 837 received date without a timestamp is shown as a date.
 
+For new provider, coverage and fee schedule requests, expand **Evidence at request** or **Evidence at decision** to see the submitted fields, original finding and dated response. Each comparison identifies the request revision. Rejecting a response and requesting a new one preserves both versions. The fee schedule example includes the sample allowed amount for the affected service. These records are scripted and do not verify a live roster, coverage file or contract.
+
+Earlier actions without a saved comparison say so in the timeline. A pending request with missing evidence needs a new response. A response outside the service date or inconsistent with the claim can only be rejected. Rejection keeps the hold active.
+
 Generated intake steps are labeled separately from walkthrough actions. Demo records confirmed AI referrals and accepted changes, including requests for evidence and rejected matches. It has no authenticated employee identity and does not log opening a panel or dismissing an unsubmitted suggestion. This local rehearsal record has no production retention or tamper-resistance guarantee.
 
 ## Resolve the displayed exception

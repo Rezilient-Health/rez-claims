@@ -140,6 +140,8 @@ try {
   await intakeCard.getByText(/proposed match was rejected/).waitFor();
   await assist.click();
   await requestRoster.click();
+  await button('Confirm provider match').waitFor();
+  const liveResponse = await intakeCard.locator('.resolution-records').innerText();
   await button('Confirm provider match').click();
   await button('Price claim').waitFor();
   assert.equal(await button('Approve claim').count(), 0);
@@ -148,6 +150,22 @@ try {
   const trail = p.getByRole('dialog', { name: 'Claim audit trail' });
   await trail.getByText('Reject provider match', { exact: true }).waitFor();
   await trail.getByText('Escalated → Line pricing').waitFor();
+  for (const [action, revision] of [
+    ['Reject provider match', 4],
+    ['Confirm provider match', 6],
+  ]) {
+    const item = trail.locator('li').filter({ hasText: action });
+    const details = item.getByText('Evidence at decision', { exact: true });
+    await details.click();
+    await item.getByText('Demo · Request revision ' + revision + ' · Run 1').waitFor();
+    assert.equal(await item.locator('.resolution-records').innerText(), liveResponse);
+    await trail.evaluate(
+      async (node) =>
+        await Promise.all(node.getAnimations().map((animation) => animation.finished)),
+    );
+    await checkPhonePanel(p, trail);
+    await details.click();
+  }
   assert.equal(await trail.getByText(/Generated Demo step/).count(), 4);
   await trail.getByLabel('Search claim audit trail').fill('reject');
   assert.equal(await trail.locator('li').count(), 1);

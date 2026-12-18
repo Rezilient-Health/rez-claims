@@ -1,11 +1,49 @@
 import {
-  demoBillingProvider,
+  demoReferenceInput,
+  matchesDemoReference,
+  type DemoReferenceSnapshot,
   demoResolution,
   type Claim,
   type Action,
 } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import './demoResolution.css';
+
+export function ReferenceComparison({
+  input,
+  response,
+}: {
+  input: ReturnType<typeof demoReferenceInput>;
+  response?: DemoReferenceSnapshot['response'];
+}) {
+  return (
+    <div className="resolution-records">
+      <div>
+        <b>Submitted 837</b>
+        <span>{input.submitted.subject}</span>
+        <span>{input.submitted.context}</span>
+        <span>Service date · {input.serviceDate}</span>
+      </div>
+      <div>
+        <b>Original {input.record}</b>
+        <span>{input.original}</span>
+      </div>
+      {response && (
+        <div>
+          <b>Updated {input.record}</b>
+          <span>{response.subject}</span>
+          <span>{response.context}</span>
+          <span>
+            Effective {response.from} through {response.through}
+          </span>
+          {response.allowedCents !== null && (
+            <span>Sample rate · {money(response.allowedCents)}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function DemoResolution({
   claim: c,
@@ -20,7 +58,13 @@ export function DemoResolution({
 }) {
   const issue = demoResolution(c);
   if (!issue) return null;
-  const expected = issue.received ? [issue.confirm, issue.reject] : [issue.request];
+  const snapshot = issue.snapshot;
+  const matches = snapshot && matchesDemoReference(c, snapshot);
+  const expected = snapshot
+    ? matches
+      ? [issue.confirm, issue.reject]
+      : [issue.reject]
+    : [issue.request];
   if (!expected.every((action) => c.flowActions.includes(action)))
     return (
       <p role="alert">
@@ -28,23 +72,13 @@ export function DemoResolution({
         service updates. The hold is still active.
       </p>
     );
-  const provider = c.reason === 'Provider unmatched';
-  const coverage = c.reason === 'Eligibility gap';
-  const record = provider ? 'provider roster' : coverage ? 'coverage history' : 'fee schedule';
-  const subject = provider ? demoBillingProvider(c) : coverage ? c.member : c.lines[0]!.label;
-  const context = provider ? c.facility : coverage ? c.employer : c.type;
-  const original = provider
-    ? 'No active provider entry for this facility.'
-    : coverage
-      ? 'Coverage ended November 30, 2026, before this visit.'
-      : 'No effective entry for the submitted service.';
-  const correction = provider
-    ? 'The billing provider and facility match.'
-    : coverage
-      ? 'The member and employer match an active enrollment.'
-      : 'The service and claim type match a sample rate of ' +
-        money(c.pricedLines[0]!.allowed) +
-        '.';
+  const input = snapshot ?? demoReferenceInput(c);
+  const correction =
+    input.record === 'provider roster'
+      ? 'The billing provider and facility match.'
+      : input.record === 'coverage history'
+        ? 'The member and employer match an active enrollment.'
+        : 'The service, claim type and sample rate match.';
   return (
     <section
       className={assisted ? 'demo-resolution assisted' : 'demo-resolution'}
@@ -52,34 +86,21 @@ export function DemoResolution({
     >
       <strong>{assisted ? 'AI recommendation' : 'What happens next'}</strong>
       <p>
-        {issue.received
-          ? correction +
-            ' The service date falls within the effective period. Confirm the match to resume pricing or reject it to keep the hold.'
-          : (issue.rejected ? 'The proposed match was rejected. ' : '') +
-            'Request an updated ' +
-            record +
-            ' for the service date. Pricing and payment remain on hold.'}
+        {snapshot
+          ? matches
+            ? correction +
+              ' The service date falls within the effective period. Confirm the match to resume pricing or reject it to keep the hold.'
+            : 'The response does not match the current claim or effective dates. Reject it and request updated evidence. Pricing remains on hold.'
+          : (issue.missing
+              ? 'The earlier request has no saved response. '
+              : issue.rejected
+                ? 'The proposed match was rejected. '
+                : '') +
+            'Request updated ' +
+            input.record +
+            ' information for the service date. Pricing and payment remain on hold.'}
       </p>
-      <div className="resolution-records">
-        <div>
-          <b>Submitted 837</b>
-          <span>{subject}</span>
-          <span>{context}</span>
-          <span>Service date · {c.serviceDate}</span>
-        </div>
-        <div>
-          <b>Original {record}</b>
-          <span>{original}</span>
-        </div>
-        {issue.received && (
-          <div>
-            <b>Updated {record}</b>
-            <span>{subject}</span>
-            <span>{context}</span>
-            <span>Effective Dec 1–31, 2026</span>
-          </div>
-        )}
-      </div>
+      <ReferenceComparison input={input} response={snapshot?.response} />
       <small>
         Demo · {issue.team} ·{' '}
         {issue.received ? 'Simulated response' : 'Requests use sample records only'}
@@ -87,9 +108,11 @@ export function DemoResolution({
       <div className="actions">
         {issue.received ? (
           <>
-            <button disabled={busy} onClick={() => submit(issue.confirm)}>
-              {issue.confirm}
-            </button>
+            {matches && (
+              <button disabled={busy} onClick={() => submit(issue.confirm)}>
+                {issue.confirm}
+              </button>
+            )}
             <button disabled={busy} onClick={() => submit(issue.reject)}>
               {issue.reject}
             </button>

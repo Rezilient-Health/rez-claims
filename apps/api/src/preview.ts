@@ -3,6 +3,9 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   demoResolution,
+  demoReferenceInput,
+  DemoReferenceSnapshot,
+  matchesDemoReference,
   demoCompanionVisit,
   demoDelivery,
   disputedDelivery,
@@ -165,6 +168,8 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
   const issue = demoResolution(claim);
   if (issue) {
     if (!issue.received) return { [issue.request]: 'held' };
+    if (!issue.snapshot || !matchesDemoReference(claim, issue.snapshot))
+      return { [issue.reject]: 'held' };
     return { [issue.confirm]: 'pricing', [issue.reject]: 'held' };
   }
   if (patientHold(claim)) {
@@ -268,14 +273,47 @@ export function createPreview(directory: string) {
           ? demoDelivery(claim)
           : undefined;
     if (event.replyDelivery !== expectedReply) return false;
-    // Existing local histories predate the evidence exchange. Replay only.
-    const legacyResolution = !persist && event.action === 'Resolve hold' && demoResolution(claim);
-    const legacyRestart = !persist && event.action === 'Restart demo' && demoResolution(claim);
-    const destination = legacyResolution
-      ? 'pricing'
-      : legacyRestart
-        ? 'receipt'
-        : flow(claim, claims)[event.action];
+    const issue = demoResolution(claim);
+    const request = issue && event.action === issue.request;
+    const decision = issue && (event.action === issue.confirm || event.action === issue.reject);
+    if (persist && request) {
+      const input = demoReferenceInput(claim);
+      event.snapshot = DemoReferenceSnapshot.parse({
+        version: 1,
+        claim: claim.id,
+        run: claim.run,
+        requestRevision: event.revision,
+        ...input,
+        response: {
+          ...input.submitted,
+          from: '2026-12-01',
+          through: '2026-12-31',
+          allowedCents: input.record === 'fee schedule' ? claim.pricedLines[0]?.allowed : null,
+        },
+      });
+    } else if (persist && decision) {
+      if (!issue.snapshot) return false;
+      event.snapshot = issue.snapshot;
+    }
+    if (
+      event.snapshot &&
+      ((!request && !decision) ||
+        event.snapshot.claim !== claim.id ||
+        event.snapshot.run !== claim.run ||
+        (request && event.snapshot.requestRevision !== event.revision))
+    )
+      return false;
+    if (decision && JSON.stringify(event.snapshot) !== JSON.stringify(issue.snapshot)) return false;
+
+    // Old persisted actions can replay without inventing missing evidence.
+    // Current submissions always use the live transition checks above.
+    let destination = flow(claim, claims)[event.action];
+    if (!persist && issue) {
+      if (event.action === 'Resolve hold') destination = 'pricing';
+      if (event.action === 'Restart demo') destination = 'receipt';
+      if ((issue.received || issue.missing) && decision)
+        destination = event.action === issue.confirm ? 'pricing' : 'held';
+    }
     if (!destination && !available(claim).includes(event.action)) return false;
     if (event.action === 'Approve claim' || event.action === 'Send remittance') {
       const paid = claim.pricedLines.reduce((sum, l) => sum + l.allowed, 0);

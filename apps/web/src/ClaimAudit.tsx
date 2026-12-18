@@ -1,3 +1,5 @@
+import { isDemoReferenceAction } from '@rez-claims/contracts';
+import { ReferenceComparison } from './DemoResolution.js';
 import { Drawer } from '@mui/material';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -43,6 +45,19 @@ function demoEntries(c: Claim): Entry[] {
         : e.assisted
           ? 'Demo · AI-assisted referral'
           : 'Demo action',
+      evidence: e.snapshot ? (
+        <details>
+          <summary>
+            Evidence at {e.snapshot.requestRevision === e.revision ? 'request' : 'decision'}
+          </summary>
+          <small>
+            Demo · Request revision {e.snapshot.requestRevision} · Run {e.snapshot.run}
+          </small>
+          <ReferenceComparison input={e.snapshot} response={e.snapshot.response} />
+        </details>
+      ) : isDemoReferenceAction(e.action) ? (
+        <small>Evidence was not saved for this earlier action.</small>
+      ) : null,
       detail: (
         <>
           {state && <span>{state}</span>}
