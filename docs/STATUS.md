@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.32 restore main review queue availability and verify refresh recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.33 show role counts below the main review queue status cards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.6 expose per-case source and response comparisons in the generated manual review packet |
-| Current item | H2.32 restore main review queue availability and verify refresh recovery |
+| Previous item | H2.32 restore main review queue availability and verify refresh recovery |
+| Current item | H2.33 show role counts below the main review queue status cards |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3b8ab84 |
-| Scope / paths | Main queue availability takes priority over F3.7 per Richard. Check API and web versions, safe offline behavior and aggregate local run counts. Preserve saved data and Demo history. |
-| Next concrete step | Review queue recovery in the refreshed local app and resume F3.7 manual 835 evidence checks |
+| Branch / base | feat/patient-link-alerts / 8154da9 |
+| Scope / paths | Main review queue, journey styles, browser tests and handoff docs. Use existing task ownership for role counts. |
+| Next concrete step | Review the role filters and resume F3.7 manual remittance evidence |
 | Next item in phase | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 | Next queued package | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.32 evidence below. |
+| Verification | See dated H2.33 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1255,3 +1255,7 @@ Generated review.html alongside the synthetic JSON examples. The page uses the R
 ### December 18, 2026 — H2.32 restore main review queue availability and verify refresh recovery — awaiting_review
 
 The older Compose API omitted claim revisions. Reads varied from 173 ms to 12.7 s. The exact original failure was not captured. Updated the read-only queue query, bounded transient fallback and access checks in Queue.tsx, extended the overview read window only, and added a real overview probe to local-health. npm run build, npm test (188 tests) and scripts/isolated-operations.mjs passed. Corrected the browser test to require access denial to persist across a following transport error. Rebuilt and replaced only local API and web with Compose, preserving worker and volumes. Demo backup and fingerprint verification passed for 197 saved actions and 12 generated steps. Chromium verified HTTP 200 on load and refresh, 10 rows at 1440/320/390/430 px and opened a claim. First cold page render took 9.8 s. Local health reported 1128 claims, 82 runs, 863 ms overview and review status for synthetic alerts and one funding wait. No live deployment or partner activity. Human review pending.
+
+### December 18, 2026 — H2.33 show role counts below the main review queue status cards — awaiting_review
+
+Replaced the separate team and stage panel with role counts below the four status cards. Each role counts each matching claim once, including independent Finance and Operations tasks. Preserved team and stage links and command permissions. Updated Queue.tsx, journey.css, operations-browser.mjs and workspace documentation. The web build and isolated Operations browser suite passed on desktop and mobile across 14 scenarios. Rebuilt only the local web service. Chromium verified all six role counts against filtered lists, combined Pricing and Escalated filters, automatic refresh and claim navigation across 1,128 synthetic claims in 82 runs. Checked widths from 320 to 1440 pixels. Human review pending.

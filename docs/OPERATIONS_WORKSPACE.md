@@ -330,7 +330,7 @@ Use **Check bank history** in the main review queue or **Run tools → Open work
 
 ## Role handoffs
 
-Use **Work by role** on the main review queue. Choose a team and a stage, or use **My team** in a simulated employee session. Open a claim to see the current work and return through **Review queue** to restore your filters. **Operations → Claims** shows the same responsibilities. Changing a filter never changes permissions, assignments or claim status.
+The main review queue opens with four status cards. Select a role below the cards to filter by responsibility. Counts reflect other active filters. Each claim counts once per responsible role and once in **All roles**, which also includes completed claims. Team and stage links still narrow the claim list. Choose **Clear filters** to return to all claims. Open a claim to see the current work and return through **Review queue** to restore your filters. **Operations → Claims** shows the same responsibilities. Changing a filter never changes permissions, assignments or claim status.
 
 | Work | Responsible team |
 | --- | --- |
@@ -340,4 +340,4 @@ Use **Work by role** on the main review queue. Choose a team and a stage, or use
 | Review assigned escalations | Benefits or Pricing |
 | Reserve funds, review the payout, check settlement, reconcile and follow up on returns | Finance |
 
-A single claim can appear under both Payment and Remittance. For example, Finance can verify settlement while Operations matches the 835 response. Both filters must match the same task. All stages counts each claim once. The team and stage counts reflect the employer selection before search, status and reason filters. Completed claims have no pending team. Observers can inspect work. Server permissions and run checks govern each action.
+A single claim can appear under both Payment and Remittance. For example, Finance can verify settlement while Operations matches the 835 response. A link with both a team and a stage matches claims where the same task satisfies both filters. Completed claims have no pending team. Observers can inspect work. Server permissions and run checks govern each action.

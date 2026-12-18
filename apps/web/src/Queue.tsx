@@ -1,4 +1,4 @@
-import { claimTasks, teamNames, phases, taskLabel, roleLabel } from './claimTasks.js';
+import { claimTasks, teamNames, phases, taskLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
@@ -116,16 +116,17 @@ export function Queue({ activity }: { activity: boolean }) {
   const team = params.get('team') ?? '';
   const stage = params.get('stage') ?? '';
   const tasks = new Map(all.map((r) => [r.id, claimTasks(r)]));
-  const matches = (r: CaseRow, selectedTeam: string, selectedStage: string) =>
-    tasks
-      .get(r.id)!
-      .some(
-        (t) =>
-          (!selectedTeam || t.team === selectedTeam) &&
-          (!selectedStage || t.stage === selectedStage),
-      );
   const cohort = employer ? all.filter((r) => r.coverageLabel === employer) : all;
-  const scoped = cohort.filter((r) => matches(r, team, stage));
+  const matchesRole = (r: CaseRow, role: string) =>
+    (!role && !stage) ||
+    tasks.get(r.id)!.some((t) => (!role || t.team === role) && (!stage || t.stage === stage));
+  const scoped = cohort.filter((r) => matchesRole(r, team));
+  const linkedFilters = [
+    team && (Object.entries(teamNames).find(([key]) => key === team)?.[1] ?? 'Unknown team'),
+    stage && (phases.find((name) => name === stage) ?? 'Unknown stage'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const escalations = status === 'Escalated';
   const owner = escalations ? (params.get('owner') ?? '') : '';
   const wait = escalations ? (params.get('wait') ?? '') : '';
@@ -136,28 +137,29 @@ export function Queue({ activity }: { activity: boolean }) {
       { search, status, reason, owner, wait, clock, employer, team, stage, page: '0', ...values },
       { replace: true },
     );
-  const rows = scoped
-    .filter(
-      (r) =>
-        (!status || names[group(r)] === status) &&
-        (!owner || r.owner === owner) &&
-        order.matches(r) &&
-        (!reason || reasons(r).includes(reason)) &&
-        [
-          r.id,
-          r.reference,
-          r.batch,
-          r.member,
-          r.coverageLabel,
-          r.receipt,
-          r.scenario,
-          ...r.reasons,
-          ...reasons(r).map(label),
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-    )
+  const candidates = cohort.filter(
+    (r) =>
+      (!status || names[group(r)] === status) &&
+      (!owner || r.owner === owner) &&
+      order.matches(r) &&
+      (!reason || reasons(r).includes(reason)) &&
+      [
+        r.id,
+        r.reference,
+        r.batch,
+        r.member,
+        r.coverageLabel,
+        r.receipt,
+        r.scenario,
+        ...r.reasons,
+        ...reasons(r).map(label),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const rows = candidates
+    .filter((r) => matchesRole(r, team))
     .sort((a, b) =>
       escalations ? order.compare(a, b) || a.id.localeCompare(b.id) : b.at.localeCompare(a.at),
     );
@@ -169,60 +171,6 @@ export function Queue({ activity }: { activity: boolean }) {
     <div className="ops review-home">
       {refreshNotice}
       {note && <ReviewNote row={note} close={() => show(undefined)} />}
-      <section className="panel task-filter" aria-label="Work by role and stage">
-        <div className="task-teams">
-          <strong>Work by role</strong>
-          <select
-            aria-label="Responsible team"
-            value={team}
-            onChange={(e) =>
-              change({ team: e.target.value, owner: '', status: '', wait: '', clock: '' })
-            }
-          >
-            <option value="">All teams</option>
-            {Object.entries(teamNames).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name} · {cohort.filter((r) => matches(r, value, stage)).length}
-              </option>
-            ))}
-          </select>
-          {data.role === 'observer' ? (
-            <span>Observer · Read only</span>
-          ) : (
-            data.role !== 'sandbox' && (
-              <button
-                className="claim-button"
-                aria-pressed={team === data.role}
-                onClick={() =>
-                  change({
-                    team: data.role,
-                    stage: '',
-                    owner: '',
-                    status: '',
-                    wait: '',
-                    clock: '',
-                    search: '',
-                    reason: '',
-                  })
-                }
-              >
-                My team · {roleLabel(data.role)}
-              </button>
-            )
-          )}
-        </div>
-        <div className="task-stages" role="group" aria-label="Flow stage">
-          {['', ...phases].map((value) => (
-            <button
-              key={value}
-              aria-pressed={stage === value}
-              onClick={() => change({ stage: value, status: '', owner: '', wait: '', clock: '' })}
-            >
-              {value || 'All stages'} <b>{cohort.filter((r) => matches(r, team, value)).length}</b>
-            </button>
-          ))}
-        </div>
-      </section>
       <div className="cards">
         {names.map((name, i) => (
           <button
@@ -238,6 +186,17 @@ export function Queue({ activity }: { activity: boolean }) {
               {name}
               <b>{scoped.filter((r) => group(r) === i).length}</b>
             </span>
+          </button>
+        ))}
+      </div>
+      <div className="queue-roles" role="group" aria-label="Claims by role">
+        {Object.entries({ '': 'All roles', ...teamNames }).map(([key, name]) => (
+          <button
+            key={key}
+            aria-pressed={team === key}
+            onClick={() => change({ team: team === key ? '' : key })}
+          >
+            {name} <b>{candidates.filter((r) => matchesRole(r, key)).length}</b>
           </button>
         ))}
       </div>
@@ -278,8 +237,9 @@ export function Queue({ activity }: { activity: boolean }) {
         )}
         <div className="tools">
           <h2>
-            {status || 'All claims'} <em>{rows.length}</em>
+            {status || linkedFilters || 'All claims'} <em>{rows.length}</em>
           </h2>
+          {status && linkedFilters && <span>{linkedFilters}</span>}
           <input
             type="search"
             aria-label="Search claims"

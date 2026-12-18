@@ -138,6 +138,58 @@
 .run-layout .run-detail small {
   margin-top: 6px;
 }
+.review-home .cards {
+  margin-bottom: 14px;
+}
+.queue-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.queue-roles button {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: white;
+  border: 1px solid #d7e3ee;
+  color: #314b67;
+  font-size: 13px;
+  font-weight: 600;
+}
+.queue-roles b {
+  font-variant-numeric: tabular-nums;
+  color: #215dc3;
+}
+.queue-roles button:hover {
+  border-color: #215dc3;
+}
+.queue-roles button[aria-pressed='true'] {
+  color: white;
+  background: #001d40;
+  border-color: #001d40;
+}
+.queue-roles button[aria-pressed='true'] b {
+  color: inherit;
+}
+@media (max-width: 650px) {
+  .queue-roles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .queue-roles button {
+    justify-content: space-between;
+    text-align: left;
+  }
+  .queue-roles button:first-child {
+    grid-column: 1/-1;
+  }
+}
 .review-home tbody tr {
   cursor: pointer;
 }
@@ -280,49 +332,11 @@
   color: #52677a;
 }
 
-.task-filter {
-  padding: 16px 20px;
-  margin-bottom: 16px;
-}
-.task-teams,
-.task-stages,
 .claim-tasks footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-.task-teams select {
-  width: auto;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 44px;
-}
-.task-teams button {
-  margin-left: auto;
-}
-.task-stages {
-  margin-top: 12px;
-  gap: 6px;
-}
-.task-stages button {
-  flex: 1 0 auto;
-  min-height: 44px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--rez-primary);
-  background: #f0f5fb;
-  font-size: 13px;
-}
-.task-stages b {
-  margin-left: 4px;
-}
-.task-stages button[aria-pressed='true'] {
-  color: white;
-  background: var(--rez-action-blue);
-}
-.task-stages button:hover {
-  box-shadow: inset 0 0 0 1px var(--rez-action-blue);
 }
 .claim-tasks {
   display: grid;
@@ -352,23 +366,6 @@
   justify-content: space-between;
   font-size: 13px;
 }
-@media (max-width: 640px) {
-  .task-stages {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .task-teams > * {
-    width: 100%;
-  }
-  .task-teams select {
-    width: 100%;
-  }
-  .task-stages button {
-    padding: 6px 2px;
-    overflow-wrap: anywhere;
-  }
-}
-
 @media (min-width: 1100px) {
   main.runs:has(.run-layout) {
     max-width: 1600px;

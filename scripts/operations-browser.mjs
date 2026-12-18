@@ -507,9 +507,23 @@ try {
     failure = 0;
     await queue.locator('tbody tr').first().waitFor({ timeout: 18000 });
     await queue.unroute('**/api/operations');
-    const teams = queue.getByLabel('Responsible team');
-    await teams.selectOption('admin');
-    await queue.getByRole('button', { name: /^Intake ·? ?[0-9]/ }).tap();
+    assert.equal(await queue.locator('.task-filter').count(), 0);
+    assert.equal(await queue.getByText('Work by role').count(), 0);
+    assert.equal(await queue.locator('.review-home > .cards > button').count(), 4);
+    const roles = queue.getByRole('group', { name: 'Claims by role' });
+    assert.equal(await roles.getByRole('button').count(), 7);
+    const opsRole = roles.getByRole('button', { name: /^Operations / });
+    await opsRole.tap();
+    assert.equal(await opsRole.getAttribute('aria-pressed'), 'true');
+    await queue
+      .getByRole('heading', {
+        name: 'Operations ' + (await opsRole.locator('b').innerText()),
+        exact: true,
+      })
+      .waitFor();
+    await roles.getByRole('button', { name: /^All roles / }).tap();
+    await queue.goto(root + '/?team=admin&stage=Intake');
+    await queue.getByRole('heading', { name: /Operations · Intake/ }).waitFor();
     const liveSearch = queue.getByLabel('Search claims');
     await liveSearch.pressSequentially(invalid.receipt);
     assert.equal(await liveSearch.inputValue(), invalid.receipt);
@@ -535,7 +549,7 @@ try {
     await queue.getByLabel('Employer coverage').waitFor();
     assert.equal(await queue.getByLabel('Employer coverage').inputValue(), 'Missing identity');
     assert.equal(await queue.getByLabel('Search claims').inputValue(), invalid.receipt);
-    assert.equal(await teams.inputValue(), 'admin');
+    assert.equal(new URL(queue.url()).searchParams.get('team'), 'admin');
     assert.equal(new URL(queue.url()).searchParams.get('stage'), 'Intake');
     await queue.getByRole('button', { name: 'Clear filters' }).tap();
     await queue.getByRole('button', { name: 'Next page' }).tap();
@@ -756,9 +770,10 @@ try {
     await work.getByText('Match 835 response', { exact: true }).waitFor();
     await p.goto(root + '/?search=' + claimId + '&team=finance&stage=Payment');
     await p.locator('tbody tr').getByText('Finance · Verify settlement').waitFor();
-    await p.getByRole('button', { name: /^Remittance 0$/ }).click();
+    await p.goto(root + '/?search=' + claimId + '&team=finance&stage=Remittance');
+    await p.getByText('No matching claims.').waitFor();
     assert.equal(await p.locator('tbody tr').count(), 0);
-    await p.getByLabel('Responsible team').selectOption('admin');
+    await p.getByRole('button', { name: /^Operations 1$/ }).click();
     await p.locator('tbody tr').getByText('Operations · Match 835 response').waitFor();
   }
   await p.goto(root + '/operations?tab=Payments&run=' + run);
