@@ -233,3 +233,17 @@
   min-height: 44px;
   margin-top: 10px;
 }
+
+.specialist-finding textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid #c9dcff;
+  border-radius: 8px;
+  background: #f4f8ff;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}

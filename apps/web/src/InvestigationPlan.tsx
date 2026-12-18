@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import {
   allowed,
   investigationDraft,
+  investigationPrefix,
   ownsEscalation,
   type Claim,
   type LocalRuns,
@@ -10,6 +11,7 @@ import {
   type Operator,
 } from '@rez-claims/contracts';
 import { Link } from 'react-router-dom';
+import { remittanceGuidance } from './remittanceProblem.js';
 import { human, notes, suggestedRoles } from './ReviewReason.js';
 
 type Local = LocalRuns[number]['claims'][number];
@@ -39,30 +41,42 @@ export type InvestigationContext =
       submit: (command: Update) => void;
     };
 
+function investigationBlocker(c: Local) {
+  if (c.referenceIssues?.length || !c.personId)
+    return 'Operations must verify the patient link and reference records against the original claim.';
+  if (c.acknowledgmentIssue)
+    return 'Operations must compare the original receipt with the intake acknowledgments.';
+  if (c.responseIssue)
+    return (
+      remittanceGuidance(c.responseProblem)[1] +
+      (c.missingAcceptance ? ' Operations must also locate the original 999.' : '')
+    );
+  if (c.bankIssue || c.approvalAuditIssue || c.payment !== 'NONE')
+    return 'Finance must verify the approval and payment history before further review.';
+  if (c.documents.some((d) => !d.sent || d.failed || d.kind === '835'))
+    return 'Operations must check document delivery and the outbound history.';
+  if (!c.submission || !c.review || !pricingMatches(c))
+    return 'Compare the original 837 with the recorded service lines in Operations.';
+  if (
+    !c.review.evidence?.length ||
+    c.review.evidence.length !== c.submission.lines.length ||
+    c.submission.lines.some((l, i) => l.serviceDate !== c.review?.evidence?.[i]?.date)
+  )
+    return 'Verify the dated roster with Benefits for each service line before proceeding.';
+  if (c.scenario === 'possible-duplicate')
+    return 'A claims reviewer must compare both encounters before clearing the duplicate flag.';
+  // A missing fee entry also produces the derived PRICING_REQUIRED hold.
+  if (c.reasons.filter((r) => r !== 'PRICING_REQUIRED').length > 1)
+    return 'Review each open finding with the assigned team before choosing a referral.';
+}
+
 function planState(context: InvestigationContext) {
   const local = context.kind === 'local' ? context.claim : undefined;
   const demo = context.kind === 'demo' ? context.claim : undefined;
   const draft = local && investigationDraft(local.reasons, local.escalated, local.owner);
   const owner = draft?.owner;
-  const blocked =
-    !!local &&
-    (!!local.referenceIssues?.length ||
-      !!local.acknowledgmentIssue ||
-      !!local.bankIssue ||
-      !!local.approvalAuditIssue ||
-      local.payment !== 'NONE' ||
-      !!local.responseIssue ||
-      !local.submission ||
-      !local.review ||
-      !pricingMatches(local) ||
-      !local.personId ||
-      local.scenario === 'possible-duplicate' ||
-      local.documents.some((d) => !d.sent || d.failed || d.kind === '835') ||
-      !local.review.evidence?.length ||
-      local.review.evidence.length !== local.submission.lines.length ||
-      local.submission.lines.some((l, i) => l.serviceDate !== local.review?.evidence?.[i]?.date) ||
-      // A missing fee entry also produces the derived PRICING_REQUIRED hold.
-      local.reasons.filter((reason) => reason !== 'PRICING_REQUIRED').length > 1);
+  const blocker = local && investigationBlocker(local);
+  const blocked = !!blocker;
   const authorized =
     context.kind === 'demo' ||
     (context.claim.escalated
@@ -77,8 +91,7 @@ function planState(context: InvestigationContext) {
       if (demoEscalation) return 'Ask a specialist to review this claim.';
       return context.review?.proposal ?? 'Check the claim evidence with the assigned team.';
     }
-    if (blocked)
-      return 'Unable to resolve from the available evidence. Verify the flagged checks manually.';
+    if (blocker) return 'Unable to resolve from the available evidence. ' + blocker;
     if (context.editing) return 'Continue your specialist note. Your draft has been preserved.';
     if (context.saved)
       return 'Specialist note saved. Keep the escalation open until the team verifies the finding.';
@@ -146,6 +159,9 @@ export function InvestigationPlan({
     demoEscalation,
     proposal,
   } = planState(context);
+  const displayNote = step === 'review' && note?.startsWith(investigationPrefix)
+    ? note.slice(investigationPrefix.length)
+    : note;
   const confirm = demoEscalation
     ? 'Send demo escalation'
     : local && canSend
@@ -189,13 +205,26 @@ export function InvestigationPlan({
   }
   const fallback = context.kind === 'local' && (
     <div className="plan-actions">
-      {local?.claim === 'HELD' && (
+      {local &&
+      (local.responseIssue ||
+        local.bankIssue ||
+        local.approvalAuditIssue ||
+        local.payment !== 'NONE') ? (
         <Link
           className="claim-button"
-          to={'/operations?tab=Exceptions&run=' + context.batch + '&claim=' + local.id}
+          to={'/operations?tab=Payments&run=' + context.batch + '&claim=' + local.id}
         >
-          Review exception
+          Review payment evidence
         </Link>
+      ) : (
+        local?.claim === 'HELD' && (
+          <Link
+            className="claim-button"
+            to={'/operations?tab=Exceptions&run=' + context.batch + '&claim=' + local.id}
+          >
+            Review exception
+          </Link>
+        )
       )}
       <button type="button" onClick={close}>
         {local?.escalated && authorized ? 'Review specialist options' : 'Continue manual review'}
@@ -247,10 +276,22 @@ export function InvestigationPlan({
       {context.kind === 'demo' && context.notice}
       {local && canSend && authorized && step !== 'declined' && (
         <section className="specialist-finding">
-          <strong>{local.escalated ? 'Proposed specialist note' : 'Draft note'}</strong>
-          <p>{note}</p>
-          {local.escalated && (
-            <p>Saving records a follow-up for {human(owner!)}. No outside request is sent.</p>
+          {local.escalated ? (
+            <>
+              <label>
+                <strong>Specialist note draft</strong>
+                <textarea value={displayNote} rows={6} readOnly />
+              </label>
+              <small>
+                {step === 'approved' ? 'Ready to save' : 'Preview only'} · Saving keeps this
+                escalation with {human(owner!)}. No outside request is sent.
+              </small>
+            </>
+          ) : (
+            <>
+              <strong>Draft note</strong>
+              <p>{displayNote}</p>
+            </>
           )}
         </section>
       )}

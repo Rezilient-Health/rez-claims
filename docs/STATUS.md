@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.47 show the evidence behind 835 verification holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.38 show specialist drafts in the investigation and guide unresolved checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.46 harden concurrent review queue and register reads |
-| Current item | H2.47 show the evidence behind 835 verification holds |
+| Previous item | H2.47 show the evidence behind 835 verification holds |
+| Current item | E2.38 show specialist drafts in the investigation and guide unresolved checks |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 32cb20d |
-| Scope / paths | Read-only remittance diagnostics, Operations alert handoff, local claims and synthetic recovery tests. Preserve original verification gates. No historical repairs or retransmission. |
-| Next concrete step | Verify unresolved specialist guidance and the combined local deployment. |
-| Next item in phase | E2.38 show specialist drafts in the investigation and guide unresolved checks |
-| Next queued package | E2.38 show specialist drafts in the investigation and guide unresolved checks |
+| Branch / base | feat/patient-link-alerts / 23ab62a |
+| Scope / paths | Local investigation drawer, scoped specialist follow-up and isolated Operations tests. Maintain manual text and human write gates. |
+| Next concrete step | Review specialist follow-up with Benefits and Pricing and confirm the outstanding pilot inputs. |
+| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.47 evidence below. |
+| Verification | See dated E2.38 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1479,3 +1479,7 @@ Queue and payment CSV reads share only matching pre-read work, verify current ac
 ### December 18, 2026 — H2.47 show the evidence behind 835 verification holds — awaiting_review
 
 Updated the response contract, database checks, team routing, Operations and read-only smoke coverage. Build and 211 tests passed. Isolated synthetic remittance conflict, remittance packet and alert browser tests passed. Two of three saved authorization conflicts also lack 999 evidence. No historical changes, retransmissions or release. Combined local deployment and saved workspace verification follow in E2.38.
+
+### December 18, 2026 — E2.38 show specialist drafts in the investigation and guide unresolved checks — awaiting_review
+
+Updated Local Claims investigation, guidance and Operations tests. A read-only draft precedes approval. Manual edits and saved findings stay separate. Missing evidence leads to a specific check with the responsible team. Demo stays scripted. Build, isolated PostgreSQL investigation gates, Operations including phone layouts, report and replay drills, all 24 Demo scenarios and registered-report tests passed. An initial browser timeout and a drawer measurement during animation were superseded by a full passing run after waiting for the transition. Refreshed API and web locally. Verified saved Demo history and 1,128 claims across 82 runs read-only. The saved escalation with a draft matched on approval at desktop after checking 320, 390 and 430 px. The other had a saved note. H2.47 verified three authorization conflicts including two missing acceptances. All 45 register holds preserved. No live AI, partner action, historical update or release. Human review pending.

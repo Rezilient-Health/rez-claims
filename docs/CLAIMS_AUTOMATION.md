@@ -50,7 +50,7 @@ A plan decision lasts only on the current screen. Reconsider it before confirmin
 
 ### Work an unresolved escalation
 
-In **Local Claims**, open an escalation as the assigned specialist. Select **Investigate with AI** and compare **Show evidence** with the proposed specialist note. The finding should identify what is missing and who needs to verify it. For example, a provider mismatch needs a dated roster from Benefits. A missing rate needs a schedule entry from Pricing. No request leaves the application.
+In **Local Claims**, open an escalation as the assigned specialist. Select **Investigate with AI** and compare **Show evidence** with the read-only **Specialist note draft**. The acceptance wording appears only after **Approve suggestion**. If the evidence is incomplete, follow the check shown in the drawer. Open **Review exception** for a held claim. For claims already in payment, use the separate Operations payment and 835 checks. The finding should identify what is missing and who needs to verify it. For example, a provider mismatch needs a dated roster from Benefits. A missing rate needs a schedule entry from Pricing. No request leaves the application.
 
 1. **Approve suggestion** fills **Specialist note** with the proposed wording. Close the investigation to inspect the same draft in the claim sidebar. No write occurs at this point.
 2. Choose **Save specialist note** in either place to record the finding and evidence references. The claim remains escalated. Reopening the claim shows the saved note. Choose **Write follow-up** for an independent update, transfer or return.

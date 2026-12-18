@@ -1483,6 +1483,8 @@ try {
   await button('Investigate with AI').waitFor();
   await button('Investigate with AI').click();
   await plan.getByText(/Assisted updates paused/).waitFor();
+  await plan.getByText(/Verify the dated roster with Benefits/).waitFor();
+  assert.equal(await plan.getByLabel('Specialist note draft').count(), 0);
   await button('Show evidence').click();
   await proof.getByText('No matching dated check').waitFor();
   assert.equal(await button('Approve suggestion').count(), 0);
@@ -1552,14 +1554,24 @@ try {
   await specialistField.fill('');
   await button('Investigate with AI').click();
   await plan.getByText(/Unresolved · Pricing/).waitFor();
-  const finding = await plan.locator('.specialist-finding p').first().innerText();
-  assert.match(finding, /No applicable rate was found/);
+  const previewNote = plan.getByLabel('Specialist note draft');
+  const proposedNote = await previewNote.inputValue();
+  assert.doesNotMatch(proposedNote, /plan accepted/i);
+  assert.equal(await previewNote.isEditable(), false);
+  assert.deepEqual(await snapshotRun(), beforeFinding);
+  await plan.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)),
+  );
+  await checkPhonePanel(p, plan);
+  assert.match(proposedNote, /No applicable rate was found/);
   await button('Decline suggestion').click();
   await closePlan();
   assert.equal(await specialistField.inputValue(), '');
   await button('Investigate with AI').click();
   await button('Approve suggestion').click();
   await plan.getByText(/Specialist note filled in/).waitFor();
+  const finding = await previewNote.inputValue();
+  assert.equal(finding, 'Investigation plan accepted. ' + proposedNote);
   await closePlan();
   assert.equal(await specialistField.inputValue(), finding);
   assert.equal(await specialistField.isEditable(), false);

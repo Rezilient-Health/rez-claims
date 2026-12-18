@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.47 show the evidence behind 835 verification holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.38 show specialist drafts in the investigation and guide unresolved checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E2.38** — Preview the specialist field in the drawer, explain why assisted work stops and guide the reviewer to the next check without making an automatic update.
 - [x] **H2.47** — Distinguish missing posting actors, publication and reply gaps on held remittances and link to scoped Finance and Operations evidence. Test isolated faults and inspect saved records read-only.
 - [x] **H2.46** — Measure concurrent queue and payment reads, reduce repeated snapshot work and verify access changes and failures with isolated tests.
 - [x] **H2.45** — Show pending 999, TA1, 277CA and 835 deliveries and route overdue reviews by current escalation or technical hold before pagination. Verify transfer and recovery on synthetic claims.
