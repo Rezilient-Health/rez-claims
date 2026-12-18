@@ -48,6 +48,8 @@ import './localRun.css';
 import './journey.css';
 
 const recovery: Record<IntakeStage, string> = {
+  REPLAY_CHECK:
+    'Reprocessing paused. Ask Operations to verify the original exception and the replay start in Audit before retrying.',
   SOURCE_CHECK:
     'The generated input could not be prepared or verified. Check the original fixture and folder permissions.',
   LIST_INPUT: 'The worker could not list inbound files. Check the inbound connection.',
@@ -710,13 +712,20 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
             {batch.claims.length} of {batch.expectedClaims} submissions linked. Retry after
             resolving the issue. Original files stay unchanged.
           </p>
-          <button
-            className="run-button"
-            disabled={mutation.isPending || query.isError || !allowed(role, 'retry')}
-            onClick={() => mutation.mutate({ action: 'retry', id: batch.id })}
-          >
-            Retry run
-          </button>
+          <div className="run-actions">
+            {session.data && !session.isError && ['admin', 'observer', 'sandbox'].includes(role) && (
+              <Link className="claim-button" to={'/operations?tab=Audit&run=' + batch.id}>
+                Review run audit
+              </Link>
+            )}
+            <button
+              className="run-button"
+              disabled={mutation.isPending || query.isError || !allowed(role, 'retry')}
+              onClick={() => mutation.mutate({ action: 'retry', id: batch.id })}
+            >
+              Retry run
+            </button>
+          </div>
         </div>
       )}
       {batch && !batch.ready && !batch.problem && (

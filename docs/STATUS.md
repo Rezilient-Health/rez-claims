@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.48 verify restored specialist follow-up and duplicate protection · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.49 verify linked claim reprocessing across backup and restart · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.39 prevent repeat assisted findings across specialist follow-up |
-| Current item | H2.48 verify restored specialist follow-up and duplicate protection |
+| Previous item | H2.48 verify restored specialist follow-up and duplicate protection |
+| Current item | H2.49 verify linked claim reprocessing across backup and restart |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / fe6ae70 |
-| Scope / paths | Recovery manifest, isolated PostgreSQL fixtures, Operations recovery status and runbook. Preserve older verification scopes and independent Demo. |
-| Next concrete step | Verify linked exception reprocessing after restore, including source records, actor history and duplicate replay prevention. H2.41 still needs pilot owner decisions. |
-| Next item in phase | H2.49 verify linked claim reprocessing across backup and restart |
-| Next queued package | H2.49 verify linked claim reprocessing across backup and restart |
+| Branch / base | feat/patient-link-alerts / 217d34e |
+| Scope / paths | Local replay worker, audit checks and isolated PostgreSQL restore tests. Preserve original claims, archives, Demo and payment gates. |
+| Next concrete step | Bind new replay starts to their specific original receipt and reference version so a different eligible source cannot silently replace them. H2.41 still requires pilot decisions. |
+| Next item in phase | H2.50 protect replay source and reference history |
+| Next queued package | H2.50 protect replay source and reference history |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.48 evidence below. |
+| Verification | See dated H2.49 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1491,3 +1491,7 @@ Updated contracts, database, Local Claims, investigation guidance and tests. The
 ### December 18, 2026 — H2.48 verify restored specialist follow-up and duplicate protection — awaiting_review
 
 Extended synthetic recovery to version 6 with an independent Benefits case. The restored claim keeps the manual finding, original evidence and both transfers. Pricing cannot act after transfer back. Benefits cannot repeat the assisted finding. The verifier checks history before and after both attempts and after two worker passes. Updated recovery scripts, status contract, Operations panel and runbook. Build, 213 tests, 24 Demo scenarios, isolated handoff checks including five new evidence faults and version 3–5 compatibility passed. Prepared a new ignored synthetic backup and verified it separately. Local API and web refreshed. Verified the version 6 panel at 320, 390, 430, 660, 1024 and 1440 pixels. Saved Demo history and read-only 1,128-claim smoke passed. All 45 register holds preserved. No saved claims changed, live integrations or launch approval.
+
+### December 18, 2026 — H2.49 verify linked claim reprocessing across backup and restart — awaiting_review
+
+Added replay checks to the local worker and a run-specific Audit button to stopped runs. Corrected Inspect stopped run navigation. Added scripts/replay-restore.mjs to test:restore and extended the isolated browser drill. Build, 213 tests, 24 Demo cases, all three restore scripts and isolated Operations passed. Restored a corrected envelope and pending rate exception. Missing and duplicate starts, wrong role and missing link stopped processing before files changed. The same run resumed after evidence restoration and repeated commands retained one matching receipt and audit start. Current audit links use the stored batch pointer, so swapping it to another eligible original still needs independent detection. Refreshed local API, web and worker after checking no pending runs. Read-only checks passed on 1,128 claims in 82 runs at 320, 660 and 1440 pixels. All 45 disputed registers remain held. Saved Demo history verified. No historical edits, partner activity or live payout. Human review pending.

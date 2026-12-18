@@ -464,6 +464,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const isReplayTarget = info?.replay && focus &&
     rows.some((row) => row.id === info.replay && row.scenario === focus.scenario);
   const canBrowse = allowed(role, 'register_employer');
+  const auditTarget = focus?.id ?? (requestedRun && !params.get('claim') &&
+    params.getAll('run').length === 1 && info?.id === requestedRun ? requestedRun : '');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
     ['Received today', String(volumes[0]), 'Claims'],
@@ -1502,7 +1504,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
       {tab === 'Reports' && !index.isError && <Reports data={data} />}
       {tab === 'Audit' &&
         (mayAudit ? (
-          <Audit key={focus?.id} data={data} claimId={focus?.id} />
+          !auditTarget && (requestedRun || params.get('claim')) ? (
+            <p role="alert">Audit record unavailable. Check the run or claim ID.</p>
+          ) : (
+            <Audit key={auditTarget} data={data} initialSearch={auditTarget} />
+          )
         ) : (
           <p role="alert">Audit access requires an admin or observer role.</p>
         ))}

@@ -201,6 +201,7 @@ export const LocalReview = z.object({
 });
 export type LocalReview = z.infer<typeof LocalReview>;
 export const IntakeStage = z.enum([
+  'REPLAY_CHECK',
   'SOURCE_CHECK',
   'LIST_INPUT',
   'READ_INPUT',

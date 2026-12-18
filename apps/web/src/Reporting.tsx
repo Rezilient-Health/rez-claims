@@ -236,9 +236,9 @@ const pricingActivity = new Map([
   ['JOB_DEAD', 'Pricing stopped after final attempt'],
 ]);
 
-export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string }) {
-  const [text, type] = useState(claimId);
-  const [search, find] = useState(claimId);
+export function Audit({ data, initialSearch }: { data: Overview; initialSearch: string }) {
+  const [text, type] = useState(initialSearch);
+  const [search, find] = useState(initialSearch);
   const [pages, page] = useState<string[]>([]);
   const cursor = pages.at(-1);
   const result = useQuery({

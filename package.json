@@ -23,7 +23,7 @@
     "recovery:prepare": "node scripts/recovery-handoff.mjs prepare",
     "recovery:verify": "node scripts/recovery-handoff.mjs verify",
     "test:handoff": "node scripts/recovery-handoff.test.mjs",
-    "test:restore": "node scripts/recovery.mjs && node scripts/dispatch-restore.mjs",
+    "test:restore": "node scripts/recovery.mjs && node scripts/dispatch-restore.mjs && node scripts/replay-restore.mjs",
     "test:load": "node scripts/contention.mjs",
     "s3:demo": "node scripts/synthetic-exchange.mjs",
     "check": "npm run build && npm test",

@@ -121,6 +121,12 @@ Choose **Suggested team** to filter all matching alerts before pagination. Revie
 
 Simultaneous team requests can share one database snapshot when the session, workspace, thresholds, run and page match. Each request still checks access. Later refreshes read new evidence. On a quiet local workspace, `node scripts/local-review-smoke.mjs` compares three rounds of concurrent team totals with the full count using a one-minute review threshold for those requests only. If totals change, check for new activity or a threshold crossing before investigating routing.
 
+### Reprocessing paused
+
+In **Replay comparison**, choose **Inspect stopped run**. If the replay check failed, use **Review run audit** to search by run ID even when intake has not created any replacement receipts. Compare the original exception, the replay start and the intended reference version with the retained records. Confirm there is exactly one start from the local operator. An individually attributed start must belong to an administrator. Legacy sandbox starts can have no individual attribution.
+
+Keep the run paused when records conflict or the original no longer qualifies. Preserve the original and recover the matching evidence in isolation. Do not construct a missing event or launch another replay as a workaround. Once the evidence is verified, an administrator can retry the same run. The worker checks it again before preparing any files. Repeating an identical start with the same run ID is idempotent. A new run ID requests a separate rehearsal.
+
 ## Isolated drills
 
 With the local Compose database running, build the current workspace before using these commands. The scripts connect to the local test stack on loopback port 54329, create UUID-named drill databases and temporary file trees, and remove just those resources in cleanup. They do not restore over the working database. On interruption inspect the generated drill databases before cleanup.
@@ -130,6 +136,7 @@ With the local Compose database running, build the current workspace before usin
 
 - `npm run test:load -- 15` exercises 210 submissions. The argument selects 1–100 batches of 14. Each batch includes four competing commands for each of approval, reservation, initiation and settlement. Look for zero dead letters and one remittance per batch.
 - `npm run test:restore` stops its generated workload after settlement, dumps PostgreSQL to memory and restores into a second database. It compares the corresponding file hashes and deliberately changes one fee entry, then one roster hash in the disposable restore. Each fault must flag 11 claims and prevent reservation and 835 publication without consuming an approval. The test restores each original value, verifies cleared alerts and unchanged claim records, then replays the confirmation and confirms exactly one 835 publishes. It does not create a retained backup of the shared environment.
+- The restore suite includes `node scripts/replay-restore.mjs`. It restores a corrected envelope and a pending pricing exception. It checks that original records and archived bytes survive, that the same audit event links only the corresponding claims, and that missing or duplicate starts, an incorrect employee role and a detached source link stop file preparation. The test changes only the disposable restore.
 - The restore suite also runs `node scripts/dispatch-restore.mjs`. A separate loopback bank accepts a simulated $125 instruction while the claims service loses its reply. After restore, the reviewer cannot trigger a bank lookup. Finance can check the existing authorization. A missing result keeps funds reserved. Two simultaneous checks must produce one initiation, and settlement requires a confirmed bank record. The drill verifies one bank submission, one published 835 with a matching file hash and one reconciliation under each timing option.
 - `node scripts/reference-drill.mjs` tests isolated proposal import, conflict handling and repricing with a new version.
 

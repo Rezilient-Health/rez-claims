@@ -2358,10 +2358,32 @@ export function createLocalClaims(
         })),
       );
     },
-    async replayScenario(id: string) {
-      return (
-        await db.local_claims.findUniqueOrThrow({ where: { id }, select: { scenario: true } })
-      ).scenario;
+    async replayScenario(batch: string, source: string | null) {
+      // A missing source link must not turn a restored replay into an ordinary run.
+      const starts = await db.audit_events.findMany({
+        where: { entity: 'local_batch', entity_id: batch, action: 'REPLAY_STARTED' },
+        select: { actor: true, employee_id: true, employee_role: true },
+        take: 2,
+      });
+      if (!source && !starts.length) return undefined;
+      const [start] = starts;
+      if (
+        !source ||
+        starts.length !== 1 ||
+        start?.actor !== 'local operator' ||
+        (start.employee_id ? start.employee_role !== 'admin' : start.employee_role !== null)
+      ) throw Error('INVALID_REPLAY');
+      const original = await db.local_claims.findUniqueOrThrow({
+        where: { id: source },
+        select: { scenario: true, batch_id: true, claim_state: true, reasons: true },
+      });
+      if (
+        original.batch_id === batch ||
+        !['HELD', 'REJECTED'].includes(original.claim_state) ||
+        original.scenario === 'exact-duplicate' ||
+        original.reasons.includes('EXACT_DUPLICATE')
+      ) throw Error('INVALID_REPLAY');
+      return original.scenario;
     },
     pending: () =>
       db.local_batches.findMany({

@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { checkPhonePanel } from './phone-layout.mjs';
 
 // Called only with the disposable store and preview created by isolated-operations.
-export async function verifyReplays(store) {
+export async function verifyReplays(store, db, worker, stopPolling) {
   const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT);
   const browser = await chromium.launch();
   try {
@@ -144,6 +144,43 @@ export async function verifyReplays(store) {
     } finally {
       api.close();
     }
+    // Pause the isolated worker before damaging one generated start event.
+    await stopPolling();
+    const id = randomUUID();
+    await store.command({ action: 'start', id, trigger: 'SETTLEMENT', replayOf: find('unlisted').id });
+    const change = async (from, to) => {
+      const result = await db.query(
+        "UPDATE audit_events SET action=$3 WHERE entity='local_batch' AND entity_id=$1 AND action=$2",
+        [id, from, to],
+      );
+      assert.equal(result.rowCount, 1);
+    };
+    await change('REPLAY_STARTED', 'UNVERIFIED_START');
+    for (let i = 0; i < 12 && (await store.pending()).length; i++) await worker.tick();
+    await page.goto(root + '/operations?tab=Claims&run=' + id);
+    await page.getByRole('link', { name: 'Inspect stopped run' }).click();
+    const stopped = page.getByRole('alert').filter({ hasText: 'Reprocessing paused' });
+    await stopped.waitFor();
+    await checkPhonePanel(page, stopped);
+    await stopped.getByRole('link', { name: 'Review run audit' }).click();
+    await page.getByText('Stopped at replay check', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Search audit history').inputValue(), id);
+    assert.equal(await page.getByText('Replay started', { exact: true }).count(), 0);
+    await change('UNVERIFIED_START', 'REPLAY_STARTED');
+    await page.reload();
+    await page.getByRole('link', { name: 'Compare replay' }).click();
+    await page.getByRole('link', { name: 'Inspect stopped run' }).click();
+    const retry = page.waitForResponse((res) =>
+      res.url().endsWith('/api/local-runs') && res.request().method() === 'POST',
+    );
+    await stopped.getByRole('button', { name: 'Retry run' }).click();
+    assert.ok((await retry).ok());
+    for (let i = 0; i < 12 && (await store.pending()).length; i++) await worker.tick();
+    const [resumed] = await store.list(undefined, id);
+    assert.equal(resumed.ready, true);
+    assert.equal(resumed.claims.find((c) => c.scenario === 'unlisted').claim, 'HELD');
+    assert.deepEqual(await original(), before);
+    console.log('Stopped replay opened the scoped audit and resumed after evidence recovery.');
     console.log(
       'Corrected and still-held replays linked matching claims. Siblings isolated, duplicate blocked, originals unchanged.',
     );

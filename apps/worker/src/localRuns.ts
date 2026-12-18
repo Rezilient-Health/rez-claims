@@ -161,13 +161,11 @@ export async function localRuns(
     async tick() {
       if (!lab) await claims.scheduledTick();
       for (const b of await claims.pending()) {
-        const progress: { stage: IntakeStage } = { stage: 'SOURCE_CHECK' };
+        const progress: { stage: IntakeStage } = { stage: 'REPLAY_CHECK' };
         try {
-          await prepare(
-            b.id,
-            progress,
-            b.replay_of ? await claims.replayScenario(b.replay_of) : undefined,
-          );
+          const correction = await claims.replayScenario(b.id, b.replay_of);
+          progress.stage = 'SOURCE_CHECK';
+          await prepare(b.id, progress, correction);
         } catch (error) {
           await claims.block(
             b.id,

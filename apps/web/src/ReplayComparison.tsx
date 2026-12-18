@@ -54,7 +54,7 @@ export function ReplayComparison({
             <div>
               <b>Replay · {run.id.slice(0, 8)}</b>
               {run.problem ? (
-                <Link className="claim-button" to={'/operations?tab=Tests&run=' + run.id}>
+                <Link className="claim-button" to={'/runs?batch=' + run.id}>
                   Inspect stopped run
                 </Link>
               ) : !run.ready ? (

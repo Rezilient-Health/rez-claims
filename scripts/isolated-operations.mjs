@@ -7,7 +7,7 @@ import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
 
 // Serve the built web preview with a fresh, local-only API and database.
-await browserSandbox(async ({ url, root }) => {
+await browserSandbox(async ({ url, root, db }) => {
   console.log('Temporary Operations database', new URL(url).pathname.slice(1));
   const store = createLocalClaims(url);
   const intake = createReceiptStore(url);
@@ -41,7 +41,10 @@ await browserSandbox(async ({ url, root }) => {
       await import('./report-browser.mjs');
     }
     const { verifyReplays } = await import('./replay-browser.mjs');
-    await verifyReplays(store);
+    await verifyReplays(store, db, worker, async () => {
+      running = false;
+      await loop;
+    });
   } finally {
     running = false;
     await web?.close();
