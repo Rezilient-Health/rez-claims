@@ -618,3 +618,24 @@
   color: var(--rez-action-blue);
   font-weight: 600;
 }
+
+.ops .evidence-reasons {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.evidence-reasons div {
+  margin-top: 4px;
+  color: #52677a;
+}
+.reservation-review {
+  margin: 16px 0;
+  padding: 16px;
+  background: #f4f8ff;
+  border-radius: 10px;
+}
+.reservation-review h3 {
+  margin: 0;
+}
+.ops .reservation-review .op-line {
+  padding: 12px 0;
+}

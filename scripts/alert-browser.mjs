@@ -1,6 +1,7 @@
 import { readinessSummary } from '@rez-claims/domain/review-readiness';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { createApiServer } from '@rez-claims/api';
 import { createReceiptStore } from '@rez-claims/db';
@@ -36,7 +37,12 @@ await browserSandbox((lab) =>
     const receipts = createReceiptStore(lab.url);
     const server = createApiServer(undefined, receipts, store);
     const browser = await chromium.launch();
+    let web;
     try {
+      web = await preview({
+        configFile: false, root: 'apps/web', preview: { host: '127.0.0.1', port: 0 },
+      });
+      const root = 'http://127.0.0.1:' + web.httpServer.address().port;
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
       const api = 'http://127.0.0.1:' + server.address().port;
@@ -55,7 +61,7 @@ await browserSandbox((lab) =>
           response: await route.fetch({ url: api + url.pathname + url.search }),
         });
       });
-      await page.goto('http://127.0.0.1:4311/operations');
+      await page.goto(root + '/operations');
       const panel = page.locator('details').filter({ has: page.getByLabel('Suggested team') });
       const count = (n) => panel.getByText('Operational alerts · ' + n, { exact: true });
       await count(44).tap();
@@ -130,11 +136,34 @@ await browserSandbox((lab) =>
         "UPDATE local_events SET actor_id=$2 WHERE claim_id=$1 AND action='RESERVE'",
         [rows[1].id, actor],
       );
+      const checkPayment = async (issue, total) => {
+        await page.goto(root + '/operations?tab=Reports');
+        const panel = page.getByRole('region', { name: 'Payment evidence', exact: true });
+        const filter = panel.getByLabel('Filter payment evidence');
+        await filter.selectOption(issue);
+        await panel.getByText('Showing 1 of ' + total + ' claim').waitFor();
+        assert.equal(await panel.locator('.op-line').count(), 1);
+        assert.equal(await page.getByRole('button', { name: 'Download daily CSV' }).count(), 0);
+        await checkPhonePanel(page, panel);
+        await panel.getByRole('link', { name: 'Check payment' }).tap();
+        const params = new URL(page.url()).searchParams;
+        assert.equal(params.get('claim'), rows[1].id);
+        assert.equal(params.get('run'), ids[1]);
+        const review = page.getByRole('region', { name: 'Finance evidence review' });
+        await review.waitFor({ timeout: 10000 });
+        await checkPhonePanel(page, review);
+        return review;
+      };
       await setActor(null);
       const noActor = await reservationRow(rows[1]);
       assert.equal(noActor.missingPaymentActor, true);
       assert.equal(noActor.missingBatchApproval, undefined);
       assert.equal(noActor.reservationIssue, true);
+      const actorReview = await checkPayment('Approval or reservation actor ID missing', 1);
+      await actorReview.locator('.op-line').filter({ hasText: 'Reservation' })
+        .getByText('Actor ID missing').waitFor();
+      await actorReview.locator('.op-line').filter({ hasText: 'Approval' })
+        .getByText('Actor ID recorded').waitFor();
       await setActor(savedActor.rows[0].actor_id);
       assert.equal((await reservationRow(rows[1])).missingPaymentActor, undefined);
       const duplicate = (await store.list(undefined, ids[0]))[0].claims.find(
@@ -157,7 +186,7 @@ await browserSandbox((lab) =>
         assert.equal(response.status, 409);
         assert.deepEqual(await response.json(), { error: 'unverified_totals' });
       }
-      await page.goto('http://127.0.0.1:4311/operations?alerts=0&alertTeam=Operations');
+      await page.goto(root + '/operations?alerts=0&alertTeam=Operations');
       const warning = panel.getByRole('button', { name: /Duplicate evidence mismatch/ });
       await warning.waitFor();
       await checkPhonePanel(page, panel);
@@ -199,7 +228,7 @@ await browserSandbox((lab) =>
           /INVALID_GROUP_TRACE/,
         );
       }
-      await page.goto('http://127.0.0.1:4311/operations?alerts=0&alertTeam=Finance');
+      await page.goto(root + '/operations?alerts=0&alertTeam=Finance');
       await count(2).waitFor();
       await panel.getByRole('button', { name: /Reservation mismatch/ }).tap();
       await page
@@ -212,6 +241,9 @@ await browserSandbox((lab) =>
       await page.getByRole('link', { name: 'Review reservation details' }).tap();
       await page.getByText('Approval list unavailable', { exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('run'), ids[1]);
+      const batchReview = await checkPayment('Batch approval list missing', 2);
+      await batchReview.getByText('Batch approval list missing.').waitFor();
+      await batchReview.getByText(/Reservation trace .*Batch unverified/).waitFor();
       assert.deepEqual(await store.alerts({ team: 'Finance' }), finance);
       console.log('Verified blocked payments for both missing and conflicting approval evidence.');
 
@@ -220,6 +252,7 @@ await browserSandbox((lab) =>
       );
     } finally {
       await browser.close();
+      await web?.close();
       server.closeAllConnections();
       server.close();
       await receipts.close();

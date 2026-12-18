@@ -1,3 +1,4 @@
+import { PaymentEvidence } from './PaymentEvidence.js';
 import { CsvDownload } from './CsvDownload.js';
 import { RegisteredPayments } from './RegisteredPayments.js';
 import { ReportLab } from './ReportLab.js';
@@ -96,24 +97,7 @@ export function Reports({ data }: { data: Overview }) {
         </p>
       )}
       {finance && evidence.length > 0 && (
-        <section className="panel" aria-label="Payment evidence">
-          <h2>Payment evidence</h2>
-          <p>
-            Finance checks approvals and reservations. Operations checks intake acknowledgments and
-            835 history.
-          </p>
-          {evidence.map(({ row, reasons }) => (
-            <div className="op-line" key={row.id}>
-              <strong>{reasons.join(' · ')}</strong>
-              <span>
-                {human(row.scenario.replaceAll('-', ' '))} · {row.id.slice(0, 8)}
-              </span>
-              <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
-                Review claim
-              </Link>
-            </div>
-          ))}
-        </section>
+        <PaymentEvidence key={data.role + params.toString()} evidence={evidence} />
       )}
       {finance && holds.length > 0 && (
         <section className="panel" aria-label="Bank holds">

@@ -1,3 +1,4 @@
+import { ReservationReview } from './PaymentEvidence.js';
 import { paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, taskLabel } from './claimTasks.js';
@@ -1143,7 +1144,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   <small>
                     Run {short(batch.id)} · Claim {short(c.id)}
                   </small>
-                  <h2>{payment.verification}</h2>
+                  <h2>{focus.reservationIssue || focus.approvalAuditIssue ? 'Needs verification' : payment.verification}</h2>
                 </div>
                 <ClaimAudit key={c.id} local={c} batch={batch} role={role} />
               </div>
@@ -1159,6 +1160,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 </span>
               </div>
               <p>Payment trace · {payment.trace}</p>
+              <ReservationReview row={focus} batch={batch} claim={c} />
               {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
                 <ApprovalAuditHold role={role} />
               )}

@@ -12,7 +12,9 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 
 ### Investigate payment evidence flags
 
-The health check counts affected claims. A single claim can appear under several checks. Do not add the counts together. Open **Operations → Reports → Payment evidence** to find affected claims. Review stays required while approval, reservation or remittance evidence is disputed.
+The health check counts affected claims. A single claim can appear under several checks. Do not add the counts together. Open **Operations → Reports → Payment evidence** to find affected claims. Choose **Missing batch approval** or **Missing actor ID** to narrow the list. Counts reflect the selected source and receipt dates. Filtering evidence cannot change the totals or unlock a download.
+
+Use **Check payment** for the exact claim and run. In **Finance review**, compare the approval and reservation timestamps, recorded amounts and actor ID availability with **Audit trail**. A recorded actor ID alone does not verify the approval. **View payment batch** opens the run for comparison with the original approval list. If the claim and run cannot be verified together, refresh before proceeding. Review stays required while approval, reservation or remittance evidence is disputed.
 
 - **Batch approval list missing** means the reservation refers to a group with no matching approval list in its own run. Compare the original run, trace and group approval audit. An approval from a different run cannot substitute for that list.
 - **Approval or reservation actor ID missing** means a posting lacks the recorded identity needed to verify who performed that step. Check the original approval and reservation history. Do not assign the current operator to an earlier posting.
