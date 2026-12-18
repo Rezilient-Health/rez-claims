@@ -26,6 +26,8 @@ export function queueNavigation(
       'wait',
       'clock',
       'employer',
+      'team',
+      'stage',
       'page',
     ]) {
       const value = params.get(name);

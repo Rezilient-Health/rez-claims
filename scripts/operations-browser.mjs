@@ -473,6 +473,9 @@ try {
   try {
     const invalid = original[0].claims.find((c) => c.scenario === 'bad-isa');
     await queue.goto(root + '/');
+    const teams = queue.getByLabel('Responsible team');
+    await teams.selectOption('admin');
+    await queue.getByRole('button', { name: /^Intake ·? ?[0-9]/ }).tap();
     const liveSearch = queue.getByLabel('Search claims');
     await liveSearch.pressSequentially(invalid.receipt);
     assert.equal(await liveSearch.inputValue(), invalid.receipt);
@@ -486,6 +489,10 @@ try {
     await checkPhonePanel(queue, queue.locator('.live-list'), 6);
     await queue.locator('tbody tr td a').first().tap();
     await queue.locator('.claim-evidence .identity > summary').waitFor();
+    await queue
+      .getByRole('region', { name: 'Claim responsibilities' })
+      .getByText('Review rejection')
+      .waitFor();
     await queue.locator('summary').filter({ hasText: 'Submissions' }).click();
     await queue.getByLabel('Employer coverage').selectOption('Missing identity');
     await queue.getByText('Submissions · 1', { exact: true }).waitFor();
@@ -494,6 +501,8 @@ try {
     await queue.getByLabel('Employer coverage').waitFor();
     assert.equal(await queue.getByLabel('Employer coverage').inputValue(), 'Missing identity');
     assert.equal(await queue.getByLabel('Search claims').inputValue(), invalid.receipt);
+    assert.equal(await teams.inputValue(), 'admin');
+    assert.equal(new URL(queue.url()).searchParams.get('stage'), 'Intake');
     await queue.getByRole('button', { name: 'Clear filters' }).tap();
     await queue.getByRole('button', { name: 'Next page' }).tap();
     await queue.locator('.live-list footer').filter({ hasText: /11–/ }).waitFor();
@@ -691,9 +700,20 @@ try {
   ]);
   assert.equal(initiation.status(), 200, 'Synthetic payout initiation failed');
   await button('Simulate settlement').waitFor();
+  const work = p.getByRole('region', { name: 'Claim responsibilities' });
+  await work.getByText('Verify settlement', { exact: true }).waitFor();
   // An initiation-triggered 835 publication advances the claim revision.
   if (original[0].trigger === 'INITIATION')
     await button('Simulate matching 999').waitFor({ timeout: 45000 });
+  if (original[0].trigger === 'INITIATION') {
+    await work.getByText('Match 835 response', { exact: true }).waitFor();
+    await p.goto(root + '/?search=' + claimId + '&team=finance&stage=Payment');
+    await p.locator('tbody tr').getByText('Finance · Verify settlement').waitFor();
+    await p.getByRole('button', { name: /^Remittance 0$/ }).click();
+    assert.equal(await p.locator('tbody tr').count(), 0);
+    await p.getByLabel('Responsible team').selectOption('admin');
+    await p.locator('tbody tr').getByText('Operations · Match 835 response').waitFor();
+  }
   await p.goto(root + '/operations?tab=Payments&run=' + run);
   const duplicate = crypto.randomUUID();
   const statement = [

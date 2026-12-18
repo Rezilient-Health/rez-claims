@@ -126,7 +126,9 @@ function describe(c: Claim): [string, string, string] {
         'FinThrive dropped an ' +
           (c.type === 'Professional' ? '837P' : '837I') +
           ' claim in S3 for Rezilient to process on behalf of WakeMed. The file is waiting to be archived.',
-        'Preserve the original bytes and verify the copy before checking the envelope.',
+        'Archive the original ' +
+          (c.type === 'Professional' ? '837P' : '837I') +
+          ' from FinThrive and verify the copy before validating the file.',
       ];
     case 'gateway':
       return [
@@ -573,7 +575,7 @@ export function ClaimFlow({
             <p>{summary}</p>
           </div>
           {notice(c.id)}
-          {(escalatedReceipt || canInvestigate) && assistance.control}
+          {assistance.control}
           <div className={'next-step ' + (held ? 'caution' : '')}>
             {issue ? (
               <DemoResolution claim={c} assisted={assistance.enabled} submit={submit} busy={busy} />
@@ -622,6 +624,16 @@ export function ClaimFlow({
                 }}
                 reasons={[c.resolved ? 'Manual review' : c.reason]}
               />
+            ) : assistance.enabled ? (
+              <div className="ai-next" aria-live="polite">
+                <div>
+                  <strong>AI recommendation</strong>
+                  <p>{next}</p>
+                  <span className="guide-source">
+                    Demo guidance · {c.id} · Run {c.run} · {stageLabel(c.stage)}
+                  </span>
+                </div>
+              </div>
             ) : (
               <>
                 <strong>What happens next</strong>

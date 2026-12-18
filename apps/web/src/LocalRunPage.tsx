@@ -1,3 +1,4 @@
+import { TaskPanel } from './TaskPanel.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
@@ -815,7 +816,9 @@ export function LocalRunPage() {
                   role={session.isError ? undefined : session.data}
                 />
                 {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
-                {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
+                {session.data && !session.isError && (
+                  <TaskPanel claim={c} batch={batch} role={role} />
+                )}
                 {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
                   {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (

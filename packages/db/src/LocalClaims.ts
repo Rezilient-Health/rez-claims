@@ -1143,6 +1143,7 @@ export function createLocalClaims(
                 kind: true,
                 failed_at: true,
                 response_failed_at: true,
+                requested_response: true,
                 sent_at: true,
               },
             }),
@@ -1259,6 +1260,7 @@ export function createLocalClaims(
               docs: (docsByClaim.get(c.id) ?? []).map((d) => ({
                 id: d.id,
                 kind: d.kind,
+                ...(d.requested_response ? { requested: true } : {}),
                 state:
                   d.failed_at || d.response_failed_at ? 'Failed' : d.sent_at ? 'Sent' : 'Queued',
               })),

@@ -1,3 +1,4 @@
+import { claimTasks, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
@@ -1015,6 +1016,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           <td data-field="Received">{stamp(r.at)}</td>
                           <td data-field={tab === 'Files' ? 'Inbound / archive' : 'Claim'}>
                             {tab === 'Files' ? preview(r) : human(r.claim)}
+                            {tab === 'Claims' &&
+                              claimTasks(r).map((t) => <small key={t.stage}>{taskLabel(t)}</small>)}
                           </td>
                           <td
                             data-field={
@@ -1154,7 +1157,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
             {batch && (
               <>
                 <div className="op-line">
-                  SYN-E · Employer-funded claims · {group.length} awaiting reservation <b>{money(total)}</b>
+                  SYN-E · Employer-funded claims · {group.length} awaiting reservation{' '}
+                  <b>{money(total)}</b>
                 </div>
                 <div className="tools">
                   <button

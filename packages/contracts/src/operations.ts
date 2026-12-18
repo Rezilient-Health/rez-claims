@@ -189,7 +189,14 @@ export const Overview = z.object({
       bank: z.array(z.string()),
       returnReference: z.uuid().nullish(),
       returned: z.boolean(),
-      docs: z.array(z.object({ id: z.uuid(), kind: z.string(), state: z.string() })),
+      docs: z.array(
+        z.object({
+          id: z.uuid(),
+          kind: z.string(),
+          state: z.string(),
+          requested: z.boolean().optional(),
+        }),
+      ),
     }),
   ),
 });

@@ -2,6 +2,10 @@
 
 **Current status** · Local synthetic processing only. Demo offers prepared CLI guidance on request. Runtime AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
 
+## Restarting a walkthrough
+
+**Restart demo** creates a fresh run and keeps the AI switch at its current setting. With guidance enabled, intake starts with a scripted recommendation to archive the new 837. The card follows the current run and stage. A specific investigation or referral becomes available at a supported review or hold. With guidance disabled, manual actions remain available. Prior decisions stay in the audit trail. Neither mode calls a live model or authorizes a payment.
+
 ## Show investigation guidance
 
 Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. In **Details**, choose **Investigate with AI** to preview the guide. Open the claim to work on it. On a supported review or hold, turning the switch on immediately replaces **What happens next** with **AI recommendation**, including the proposed step and action button. Turning it off restores the manual instructions. Choose **Escalate with AI** to review a possible referral or **Investigate with AI** to check an existing escalation or blocked case. Closing the panel discards unsaved suggestions. Manual controls remain available. A saved preference never authorizes a claim action.

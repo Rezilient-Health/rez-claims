@@ -315,3 +315,17 @@ Recorded ledger values remain visible for investigation. Affected settlements ca
 The isolated recovery drill checks missing confirmation and return references, a return reference reused from a settlement, an incorrect return actor, an incorrect reconciliation actor and an inconsistent discrepancy amount. Only disposable restored fixtures are changed by the drill.
 
 Use **Check bank history** in the main review queue or **Run tools → Open worklist**. Operations lists the issue under **Exceptions → Finance**. The **Bank history conflict** alert opens the affected claim. **Files and history** shows the confirmation and return references separately. A valid amount discrepancy with an intact record still follows the ordinary correction workflow. A conflicting history suppresses the correction and reconciliation prompts until Finance verifies the original postings.
+
+## Role handoffs
+
+Use **Work by role** on the main review queue. Choose a team and a stage, or use **My team** in a simulated employee session. Open a claim to see the current work and return through **Review queue** to restore your filters. **Operations → Claims** shows the same responsibilities. Changing a filter never changes permissions, assignments or claim status.
+
+| Work | Responsible team |
+| --- | --- |
+| Publish queued files and verify queued responses | Automation |
+| Check failed deliveries, intake rejections and 835 responses | Operations (admin session) |
+| Review pricing, investigate holds and request specialist review | Claims reviewer |
+| Review assigned escalations | Benefits or Pricing |
+| Reserve funds, review the payout, check settlement, reconcile and follow up on returns | Finance |
+
+A single claim can appear under both Payment and Remittance. For example, Finance can verify settlement while Operations matches the 835 response. Both filters must match the same task. All stages counts each claim once. The team and stage counts reflect the employer selection before search, status and reason filters. Completed claims have no pending team. Observers can inspect work. Server permissions and run checks govern each action.

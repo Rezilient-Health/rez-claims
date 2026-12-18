@@ -280,6 +280,20 @@ try {
       page.once('dialog', (d) => d.accept());
       await tap(page.getByRole('button', { name: 'Restart demo' }), 'Start a fresh walkthrough');
       await page.getByRole('button', { name: 'Archive file' }).waitFor();
+      const restartedSwitch = page.getByRole('switch', { name: 'Show AI investigation guidance' });
+      const guidance = page.locator('.next-step');
+      await guidance.getByText('AI recommendation').waitFor();
+      await guidance.getByText(/Archive the original 837I/).waitFor();
+      await guidance.getByText(/Run 2/).waitFor();
+      assert.equal(await restartedSwitch.getAttribute('aria-checked'), 'true');
+      assert.equal(await guidance.getByRole('button', { name: 'Escalate with AI' }).count(), 0);
+      await tap(restartedSwitch, 'Disable after restart');
+      await guidance.getByText('What happens next').waitFor();
+      await page.reload();
+      await guidance.getByText('What happens next').waitFor();
+      assert.equal(await restartedSwitch.getAttribute('aria-checked'), 'false');
+      await tap(restartedSwitch, 'Restore after restart');
+      await guidance.getByText('AI recommendation').waitFor();
       await tap(
         page.getByRole('button', { name: 'Audit trail', exact: true }),
         'Open claim history',

@@ -1,6 +1,6 @@
 # rez-claims
 
-**G1.18 show responsibility for Demo claim actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.32 organize the Operations queue and claim workflow by responsible role · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles | G1.18 show responsibility for Demo claim actions · awaiting_review | Verify Demo handoffs and confirm production role mappings | E2.32 organize the Operations queue and claim workflow by responsible role |
+| G1.18 show responsibility for Demo claim actions | E2.32 organize the Operations queue and claim workflow by responsible role · awaiting_review | Review role handoffs and the restart experience in the local preview | F2.11 guide Operations through rejected 835 responses |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -19,6 +19,8 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
 
 On a phone, use the section picker under **Operations**. Queue and payment rows show labeled fields. In **Demo**, open **View steps** to see the full claim sequence.
+
+Use **Work by role** on the [Review queue](http://127.0.0.1:4311/) to select a team and stage. See [role handoffs](docs/OPERATIONS_WORKSPACE.md#role-handoffs) for simultaneous bank and remittance work. In Demo, the AI switch stays visible when restarting. Guidance follows the new run.
 
 The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. Expand **Claims identity** for the stable synthetic person ID. See [private schedule review](docs/OPERATIONS_WORKSPACE.md#proposed-schedule-review) for proposed workbook review. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
 

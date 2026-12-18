@@ -419,3 +419,9 @@
   color: #526980;
   font-weight: 400;
 }
+
+.guide-source {
+  font-size: 12px;
+  color: #506680;
+  overflow-wrap: anywhere;
+}

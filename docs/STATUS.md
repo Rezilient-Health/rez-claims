@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.18 show responsibility for Demo claim actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.32 organize the Operations queue and claim workflow by responsible role · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles |
-| Current item | G1.18 show responsibility for Demo claim actions |
+| Previous item | G1.18 show responsibility for Demo claim actions |
+| Current item | E2.32 organize the Operations queue and claim workflow by responsible role |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 1032f41 |
-| Scope / paths | Demo role labels, claim flow, activity, queue, audit history, browser and phone verification. Presentation roles only. |
-| Next concrete step | Verify Demo handoffs and confirm production role mappings |
-| Next item in phase | E2.32 organize the Operations queue and claim workflow by responsible role |
-| Next queued package | E2.32 organize the Operations queue and claim workflow by responsible role |
+| Branch / base | feat/patient-link-alerts / a8e6061 |
+| Scope / paths | Operational role and stage filters, shared queue and claim routing, browser checks. Keep permission checks independent. Include Demo restart guidance and phone coverage. |
+| Next concrete step | Review role handoffs and the restart experience in the local preview |
+| Next item in phase | F2.11 guide Operations through rejected 835 responses |
+| Next queued package | F2.11 guide Operations through rejected 835 responses |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.18 evidence below. |
+| Verification | See dated E2.32 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1089,3 +1089,9 @@ Verification included npm run check (171 passing), isolated Operations browser t
 ### December 17, 2026 — G1.18 show responsibility for Demo claim actions — awaiting_review
 
 Added simulated responsibility in the claim, steps, queue, activity and searchable audit. The role follows the action and preserves generated and assisted markers. Verified the web build, all 24 Demo claims, demo-handoff and phone-demo at 320, 390 and 430 px. No employee identities inferred or permissions changed.
+
+### December 17, 2026 — E2.32 organize the Operations queue and claim workflow by responsible role — awaiting_review
+
+Added a shared task view for Operations claims, the main queue and local claim details. Team and stage filters preserve queue navigation. Parallel settlement and remittance work is visible, including queued response processing. Existing server-side permissions remain authoritative. Demo keeps the AI switch at intake on restart and shows scripted, stage-specific guidance without inheriting a decision from the previous run.
+
+Verification included npm run check (171 tests), isolated PostgreSQL and Operations browser checks for 14 scenarios, 24 Demo claim walkthroughs, demo-handoff and phone-demo at 320, 390 and 430 px. Read-only checks confirmed the queue fit at 320 and 1280 px and the preview replayed 166 saved actions over 24 claims before the API reload. No live AI or external transfers. Production roles and employee authentication still need approval.

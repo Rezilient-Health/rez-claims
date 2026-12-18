@@ -1,3 +1,4 @@
+import { claimTasks, teamNames, phases, taskLabel, roleLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
@@ -77,7 +78,19 @@ export function Queue({ activity }: { activity: boolean }) {
     new Set(all.flatMap((r) => (r.coverageLabel ? [r.coverageLabel] : []))),
   ).sort();
   const employer = params.get('employer') ?? '';
-  const scoped = employer ? all.filter((r) => r.coverageLabel === employer) : all;
+  const team = params.get('team') ?? '';
+  const stage = params.get('stage') ?? '';
+  const tasks = new Map(all.map((r) => [r.id, claimTasks(r)]));
+  const matches = (r: CaseRow, selectedTeam: string, selectedStage: string) =>
+    tasks
+      .get(r.id)!
+      .some(
+        (t) =>
+          (!selectedTeam || t.team === selectedTeam) &&
+          (!selectedStage || t.stage === selectedStage),
+      );
+  const cohort = employer ? all.filter((r) => r.coverageLabel === employer) : all;
+  const scoped = cohort.filter((r) => matches(r, team, stage));
   const escalations = status === 'Escalated';
   const owner = escalations ? (params.get('owner') ?? '') : '';
   const wait = escalations ? (params.get('wait') ?? '') : '';
@@ -85,7 +98,7 @@ export function Queue({ activity }: { activity: boolean }) {
   const order = waitOrder(clock, wait, now);
   const change = (values: Record<string, string>) =>
     set(
-      { search, status, reason, owner, wait, clock, employer, page: '0', ...values },
+      { search, status, reason, owner, wait, clock, employer, team, stage, page: '0', ...values },
       { replace: true },
     );
   const rows = scoped
@@ -120,6 +133,60 @@ export function Queue({ activity }: { activity: boolean }) {
   return (
     <div className="ops review-home">
       {note && <ReviewNote row={note} close={() => show(undefined)} />}
+      <section className="panel task-filter" aria-label="Work by role and stage">
+        <div className="task-teams">
+          <strong>Work by role</strong>
+          <select
+            aria-label="Responsible team"
+            value={team}
+            onChange={(e) =>
+              change({ team: e.target.value, owner: '', status: '', wait: '', clock: '' })
+            }
+          >
+            <option value="">All teams</option>
+            {Object.entries(teamNames).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name} · {cohort.filter((r) => matches(r, value, stage)).length}
+              </option>
+            ))}
+          </select>
+          {data.role === 'observer' ? (
+            <span>Observer · Read only</span>
+          ) : (
+            data.role !== 'sandbox' && (
+              <button
+                className="claim-button"
+                aria-pressed={team === data.role}
+                onClick={() =>
+                  change({
+                    team: data.role,
+                    stage: '',
+                    owner: '',
+                    status: '',
+                    wait: '',
+                    clock: '',
+                    search: '',
+                    reason: '',
+                  })
+                }
+              >
+                My team · {roleLabel(data.role)}
+              </button>
+            )
+          )}
+        </div>
+        <div className="task-stages" role="group" aria-label="Flow stage">
+          {['', ...phases].map((value) => (
+            <button
+              key={value}
+              aria-pressed={stage === value}
+              onClick={() => change({ stage: value, status: '', owner: '', wait: '', clock: '' })}
+            >
+              {value || 'All stages'} <b>{cohort.filter((r) => matches(r, team, value)).length}</b>
+            </button>
+          ))}
+        </div>
+      </section>
       <div className="cards">
         {names.map((name, i) => (
           <button
@@ -144,6 +211,8 @@ export function Queue({ activity }: { activity: boolean }) {
           onClick={() =>
             change({
               status: 'Escalated',
+              team: '',
+              stage: '',
               owner: data.role.toUpperCase(),
               wait: '',
               reason: '',
@@ -152,7 +221,7 @@ export function Queue({ activity }: { activity: boolean }) {
           }
         >
           My {human(data.role.toUpperCase())} escalations ·{' '}
-          {scoped.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
+          {cohort.filter((r) => r.escalated && r.owner === data.role.toUpperCase()).length}
         </button>
       )}
       <section className="panel claim-list live-list">
@@ -210,7 +279,7 @@ export function Queue({ activity }: { activity: boolean }) {
                 </option>
               ))}
           </select>
-          {(status || reason || search || employer) && (
+          {(status || reason || search || employer || team || stage) && (
             <button className="link" onClick={() => set({})}>
               Clear filters
             </button>
@@ -268,6 +337,9 @@ export function Queue({ activity }: { activity: boolean }) {
                             r.claim === 'REVIEW'
                           ? 'Review paused'
                           : human(r.payment === 'NONE' ? r.claim : r.payment)}
+                    {tasks.get(r.id)!.map((t) => (
+                      <small key={t.stage}>{taskLabel(t)}</small>
+                    ))}
                   </td>
                   <td>
                     <ReviewBadge row={r} open={() => show(r)} />
