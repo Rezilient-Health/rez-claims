@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.37 trace a replay from either claim in the signed audit history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.43 show pricing retry evidence and link job history to the claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.43** — Use the recorded dead-letter time, expose attempt counts and safe failure categories in Engineering alerts, and include job events in the claim audit search.
 - [x] **E2.37** — Include recorded replay starts in both claim searches, show the reference versions and preserve role checks, pagination and sibling isolation.
 - [x] **E2.36** — Show the matching replay outcome and link to its claim or remaining exception. Keep sibling scenarios separate and enforce exact duplicate replay exclusion on the server.
 - [x] **G3.34** — Isolate payment export reads from enrollment lookups, bound recovery of connection failures and verify unresolved evidence and session changes still block downloads.

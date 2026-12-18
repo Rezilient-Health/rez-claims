@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.37 trace a replay from either claim in the signed audit history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.43 show pricing retry evidence and link job history to the claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.36 compare a replay with its originating claim and route the next action |
-| Current item | E2.37 trace a replay from either claim in the signed audit history |
+| Previous item | E2.37 trace a replay from either claim in the signed audit history |
+| Current item | H2.43 show pricing retry evidence and link job history to the claim |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 56b339a |
-| Scope / paths | Database audit projection, AuditPage schema, Operations audit UI, replay drill and guide. Existing events and claim associations only. No historical writes or inferred employee identities. |
-| Next concrete step | Review remaining handoff requirements and independent synthetic work. Keep controlled pilot references with their owners. |
+| Branch / base | feat/patient-link-alerts / 72b68cf |
+| Scope / paths | Alert contract, LocalClaims, Operations alert panel, audit search, isolated PostgreSQL and browser drill. Synthetic job faults only. No manual release, redrive or external notification. |
+| Next concrete step | Review retry evidence in Engineering alerts and confirm pilot inputs with the named owners. |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.37 evidence below. |
+| Verification | See dated H2.43 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1459,3 +1459,7 @@ Operations, ReplayComparison, claim audit labels, styles and LocalClaims now dis
 ### December 18, 2026 — E2.37 trace a replay from either claim in the signed audit history — awaiting_review
 
 Updated LocalClaims, AuditPage, Operations audit history, styles, replay browser tests and guide. Both claims find the same recorded replay event in one repeatable-read snapshot. Reference versions, initiating actor and matching IDs are shown without adding history. Build, 207 workspace tests, isolated PostgreSQL Operations and report browser, signed role and replay tests, desktop/mobile audit and all 24 Demo scenarios passed. Duplicate request, sibling exclusion, cursor and observer versus reviewer permissions verified. Refreshed local API and web only. Both saved replays matched from both sides. Read-only smoke verified 1,128 claims in 82 runs, all 45 disputed registers stayed blocked and Demo history was unchanged. No migration or external action. H2.41 remains open.
+
+### December 18, 2026 — H2.43 show pricing retry evidence and link job history to the claim — awaiting_review
+
+Engineering alerts show pricing attempts, retry limits and safe failure categories. Exhausted jobs use the recorded failure time and label fallback timing. Full claim ID searches include job events. Added scripts/pricing-job-browser.mjs to CI. TypeScript and web builds, 207 tests, isolated PostgreSQL pricing recovery, alerts and desktop/mobile Operations including specialist note follow-up, and 24 Demo scenarios passed. Refreshed local API and web only. Demo verification and read-only smoke passed at 320, 660 and 1440 pixels with 1,128 claims across 82 runs. All 45 incomplete payment registers remain held. No live connections, job redrive or financial release. Human review pending.

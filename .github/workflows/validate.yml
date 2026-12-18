@@ -68,6 +68,7 @@ jobs:
       - run: node scripts/pilot-evidence.mjs
       - run: node scripts/registered-report-browser.mjs
       - run: node scripts/alert-browser.mjs
+      - run: node scripts/pricing-job-browser.mjs
       - run: node scripts/phone-demo.mjs
       - run: node scripts/demo-handoff.mjs
       - run: node scripts/demo-scenarios.mjs

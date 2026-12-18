@@ -45,6 +45,27 @@ function missingIdentity(row: Alerts['rows'][number]) {
     : 'Reservation actor ID missing';
 }
 
+function jobEvidence(job: NonNullable<Alerts['rows'][number]['job']>) {
+  const stage =
+    job.status === 'READY'
+      ? 'Waiting for a worker'
+      : job.status === 'RUNNING'
+        ? 'Worker has not finished'
+        : 'Pricing stopped';
+  const failure =
+    job.lastFailure === 'LEASE_EXPIRED'
+      ? 'Worker lease expired'
+      : job.lastFailure === 'TRANSIENT'
+        ? 'Temporary processing failure'
+        : '';
+  return (
+    <small>
+      {stage} · Attempts used {job.attempts} of {job.limit}
+      {failure && ' · Last failure · ' + failure}
+    </small>
+  );
+}
+
 const storage = 'synthetic-alert-settings';
 function initial() {
   try {
@@ -211,7 +232,11 @@ export function AlertPanel({
                 </b>
                 <span>
                   {alertTeams[row.kind]} · Run {row.batch.slice(0, 6)} ·{' '}
+                  {row.kind === 'Dead letter' && !row.job?.deadLetterRecorded
+                    ? 'Failure time missing · Claim received '
+                    : ''}
                   {new Date(row.since).toLocaleString()}
+                  {row.job && jobEvidence(row.job)}
                   <small>
                     {missingIdentity(row)
                       ? 'Check the original posting and audit trail. Keep payment paused.'

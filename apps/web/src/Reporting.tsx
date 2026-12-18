@@ -227,6 +227,15 @@ export function Reports({ data }: { data: Overview }) {
     </>
   );
 }
+const pricingActivity = new Map([
+  ['JOB_QUEUED', 'Queued for pricing'],
+  ['JOB_STARTED', 'Pricing attempt started'],
+  ['JOB_RETRY', 'Pricing retry scheduled'],
+  ['JOB_RECOVERED', 'Expired pricing lease recovered'],
+  ['JOB_DONE', 'Pricing completed'],
+  ['JOB_DEAD', 'Pricing stopped after final attempt'],
+]);
+
 export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string }) {
   const [text, type] = useState(claimId);
   const [search, find] = useState(claimId);
@@ -286,7 +295,11 @@ export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string
                 <small className="audit-employee">Employee · {row.employee_id}</small>
               )}
             </span>
-            <strong>{human(row.action)}</strong>
+            <strong>
+              {row.entity === 'claim_job'
+                ? (pricingActivity.get(row.action) ?? human(row.action))
+                : human(row.action)}
+            </strong>
             {row.replay ? (
               <div className="audit-replay">
                 <span>

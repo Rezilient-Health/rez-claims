@@ -212,6 +212,15 @@ The hold guide suggests Benefits for eligibility and roster questions and Pricin
 
 In **Local claims → Run tools → Operational alerts**, choose **Selected run** to check the current run without paging through older alerts. The count and pages use the same scope. Switching runs returns to **All runs**. The choice is temporary and does not acknowledge or remove alerts.
 
+### Investigate a stalled pricing job
+
+In **Operational alerts**, select **Engineering**. A stalled job shows whether it is waiting for a worker or a worker has already started it. The attempt count includes any active attempt. The last failure describes a previous attempt when one is recorded. An expired lease can be recovered automatically. A dead letter means the attempts are exhausted and pricing has stopped. The time comes from the dead-letter record. When that record is missing, the alert explicitly labels the fallback as the claim receipt time.
+
+Open the claim, then use **Audit trail → View signed and service audit records** in an authorized session. Searching the claim ID includes its pricing job events. Check for completion and prior effects before deciding on a separate replay. Viewing an alert leaves its reporting status unchanged. The read-only UI never clears the hold or requeues an exhausted job.
+
+Run `node scripts/pricing-job-browser.mjs` against the disposable lab after a workspace build to exercise waiting, lost leases, retry exhaustion, restart, mobile navigation and claim history.
+
+
 ## Check service dates against schedules
 
 In **Operations → Reference data → Schedule dates**, administrators and sandbox users can select a completed local run. Expand a claim for each distinct service date, its line count and the signed schedule references. **Open claim** returns to the original review. Use **Refresh dates** after the catalog changes.

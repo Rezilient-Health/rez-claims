@@ -87,6 +87,15 @@ export const Alerts = z.object({
       z
         .object({
           kind: AlertKind,
+          job: z
+            .strictObject({
+              status: z.enum(['READY', 'RUNNING', 'DEAD']),
+              attempts: z.int().min(0).max(30),
+              limit: z.int().min(1).max(30),
+              lastFailure: z.enum(['LEASE_EXPIRED', 'TRANSIENT']).nullable(),
+              deadLetterRecorded: z.boolean(),
+            })
+            .optional(),
           missingApproval: z.literal(true).optional(),
           missingActors: z
             .union([
@@ -97,6 +106,12 @@ export const Alerts = z.object({
           batch: z.uuid(),
           claim: z.uuid().nullable(),
           since: z.iso.datetime(),
+        })
+        .refine(({ job, kind, claim }) => {
+          if (!job) return kind !== 'Dead letter' && kind !== 'Job stalled';
+          if (!claim || job.attempts > job.limit) return false;
+          if (kind === 'Dead letter') return job.status === 'DEAD' && job.attempts === job.limit;
+          return kind === 'Job stalled' && job.status !== 'DEAD';
         })
         .refine(
           (row) =>

@@ -108,6 +108,9 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
         SELECT b.id ${replayJoin}
         WHERE src.id = ${search}::uuid OR dest.id = ${search}::uuid`
     : [];
+  const pricing = identifier
+    ? await tx.local_claims.findUnique({ where: { id: search }, select: { job_id: true } })
+    : null;
   const rows = await tx.audit_events.findMany({
     where: {
       OR: [
@@ -115,6 +118,7 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
         { action: query },
         { entity: query },
         ...(identifier ? [{ entity_id: search }, { employee_id: search }] : []),
+        ...(pricing?.job_id ? [{ entity: 'claim_job', entity_id: pricing.job_id }] : []),
         ...(linked.length
           ? [
               {
@@ -1957,7 +1961,7 @@ export function createLocalClaims(
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
  SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
- j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
+ j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,dl.created_at dead_at,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='BANK_MISMATCH') AS mismatch,
@@ -1969,6 +1973,7 @@ export function createLocalClaims(
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
  LEFT JOIN claim_jobs j ON j.id=c.job_id
+ LEFT JOIN dead_letters dl ON dl.job_id=j.id
  ), all_issues AS (
  SELECT b.id batch,NULL::uuid claim,CASE WHEN b.problem IS NOT NULL THEN 'Run stopped' ELSE 'Exchange offline' END kind,
  COALESCE(b.exchange_tick,b.created_at) since FROM local_batches b CROSS JOIN cutoff
@@ -1983,7 +1988,7 @@ export function createLocalClaims(
  SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
  ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
  ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
- ('Dead letter',CASE WHEN job_state='DEAD' THEN received END),
+ ('Dead letter',CASE WHEN job_state='DEAD' THEN COALESCE(dead_at,received) END),
  ('Response overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received IS NULL AND sent_at<response_due THEN sent_at END),
  ('835 confirmation overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received<response_due THEN reply_received END),
  ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
@@ -2010,6 +2015,13 @@ export function createLocalClaims(
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
  jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ || CASE WHEN kind IN ('Dead letter','Job stalled') THEN jsonb_build_object('job',(
+   SELECT jsonb_build_object('status',j.status,'attempts',j.attempts,'limit',j.max_attempts,
+     'lastFailure',j.last_error,'deadLetterRecorded',dl.job_id IS NOT NULL)
+   FROM local_claims c JOIN claim_jobs j ON j.id=c.job_id
+   LEFT JOIN dead_letters dl ON dl.job_id=j.id
+   WHERE c.id=page.claim AND c.batch_id=page.batch
+ )) ELSE '{}'::jsonb END
  || CASE WHEN kind='Reservation mismatch' AND EXISTS (
  SELECT FROM blocked b WHERE b.batch_id=page.batch AND b.claim_id=page.claim AND b.missing_approval
  ) THEN '{"missingApproval":true}'::jsonb ELSE '{}'::jsonb END
