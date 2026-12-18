@@ -60,7 +60,7 @@ export async function checkReplyAudit({ root, url, store, id, claim, receiptId, 
   }
 }
 
-export async function checkPendingReply({ operators, id, claim, command, withdrawAudit, restoreAudit }) {
+export async function checkPendingReply({ operators, id, claim, command, withdrawAudit, restoreAudit, mobile }) {
   const web = await preview({
     configFile: false,
     root: 'apps/web',
@@ -75,12 +75,34 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
     for (const role of ['finance', 'admin']) {
       const { jwt } = await operators.issue(role);
-      const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+      const compact = mobile && role === 'admin';
+      const page = await browser.newPage(compact
+        ? { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1440, height: 960 } });
       page.setDefaultTimeout(7000);
       await page.route(origin + '/api/**', (route) => route.continue({
         headers: { ...route.request().headers(), authorization: 'Bearer ' + jwt },
       }));
-      await page.goto(origin + '/runs?batch=' + id + '&claim=' + claim.id);
+      const openDrawer = async () => {
+        if (compact) await page.getByRole('button', { name: 'Claim actions', exact: true }).tap();
+      };
+      if (role === 'admin') {
+        await page.goto(origin + '/operations?alerts=0&alertTeam=Operations');
+        const alerts = page.locator('.operational-alerts');
+        const late = alerts.getByRole('button', { name: /835 confirmation overdue/ });
+        await late.waitFor();
+        assert.equal(await alerts.getByText('Response overdue', { exact: true }).count(), 0);
+        await checkPhonePanel(page, alerts);
+        await late.click();
+        const detail = page.locator('.op-detail');
+        await detail.getByRole('region', { name: 'Archived 835 reply' }).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
+        await detail.getByRole('link', { name: 'Open claim', exact: true }).click();
+        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
+        await openDrawer();
+      } else {
+        await page.goto(origin + '/runs?batch=' + id + '&claim=' + claim.id);
+      }
       const panel = page.getByRole('region', { name: 'Archived 835 reply' }).first();
       await panel.getByText('Compare reply and sent 835').click();
       for (const value of [command.receiptId, command.documentId, claim.id])
@@ -90,6 +112,11 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
       if (role === 'finance') {
         assert.equal(await record.count(), 0);
         await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+        await page.getByRole('button', { name: /Open worklist/ }).click();
+        const work = page.locator('.worklist');
+        await work.getByLabel('Needs attention').selectOption('CONFIRM_835_REPLY');
+        await work.getByText('1 matching items · Oldest first').waitFor();
+        await work.getByRole('button', { name: /Confirm 835 reply/ }).waitFor();
         const register = page.locator('.payment-register');
         await register.locator('summary').click();
         await register.getByLabel('Payment view').selectOption({ label: '835 reply to confirm' });
@@ -137,6 +164,7 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
             assert.equal(await page.getByText(/Simulate matching 999|Reject with (999|TA1)/).count(), 0);
             await restoreAudit();
             await page.reload();
+            await openDrawer();
             await record.waitFor();
           }
         }

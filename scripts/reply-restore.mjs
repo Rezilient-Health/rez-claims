@@ -8,7 +8,7 @@ import { archiveDatabase, sandbox } from './recovery-lab.mjs';
 
 // Restore only freshly generated loopback databases. Keep all exchange and bank
 // clients disconnected so a restored worker cannot reissue an external effect.
-export async function restoreReply({ name, root, id, claim, response, receiptId, hash, pending = false }) {
+export async function restoreReply({ name, root, id, claim, response, receiptId, hash, pending = false, mobile = false }) {
   if (process.env.CLAIMS_RESTORE_LOCAL_PORT && process.env.CLAIMS_RESTORE_LOCAL_PORT !== '54329')
     throw Error('EXCHANGE_RESTORE_PORT_MISMATCH');
   const dump = archiveDatabase('pg_dump', name, ['-Fc', '--no-owner', '--no-acl']);
@@ -103,6 +103,13 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
             assert.deepEqual(await snapshot(), claim);
             if (process.argv.includes('--browser') && response === '999_REJECTED') {
               const { checkPendingReply } = await import('./reply-audit-browser.mjs');
+              // Age the isolated copy only. The same receipt and response
+              // must remain attached across the alert, drawer and recovery.
+              await db.query("UPDATE local_documents SET sent_at=now()-interval '3 hours' WHERE id=$1",
+                [command.documentId]);
+              await db.query("UPDATE inbound_files SET received_at=now()-interval '90 minutes' WHERE receipt_id=$1",
+                [receiptId]);
+              const beforeReview = await snapshot();
               const withdrawAudit = async () => {
                 const removed = await db.query(
                   `CREATE TEMP TABLE pending_audit AS
@@ -120,9 +127,12 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
                 assert.equal(disputed.payment, claim.payment);
                 assert.deepEqual(disputed.events, claim.events);
                 await db.query('INSERT INTO audit_events SELECT * FROM pending_audit; DROP TABLE pg_temp.pending_audit');
-                assert.deepEqual(await snapshot(), claim);
+                assert.deepEqual(await snapshot(), beforeReview);
               };
-              await checkPendingReply({ operators, id, claim, command, withdrawAudit, restoreAudit });
+              await checkPendingReply({ operators, id, claim, command, withdrawAudit, restoreAudit, mobile });
+              const remaining = await store.alerts({ team: 'Operations', batch: id });
+              assert.ok(!remaining.rows.some((a) => a.kind === '835 confirmation overdue'));
+              assert.ok(remaining.rows.some((a) => a.kind === 'Response rejected' && a.claim === claim.id));
             } else await operators.run('admin', command);
             const recorded = await snapshot();
             assert.equal(recorded.payment, 'INITIATED');

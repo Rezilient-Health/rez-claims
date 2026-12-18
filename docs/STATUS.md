@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.50 distinguish an archived reply from a missing reply in remittance aging alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.51 verify stale response alerts and the signed administrator handoff on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
-| Current item | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
+| Previous item | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
+| Current item | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / bc57eff |
-| Scope / paths | Synthetic 835 receipt timing and operational routing in contracts, database, web and exchange tests. Keep existing configurable thresholds and administrator approval. |
-| Next concrete step | Exercise alert navigation, worklist selection and administrator confirmation on a phone |
-| Next item in phase | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
-| Next queued package | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
+| Branch / base | feat/patient-link-alerts / 71bba72 |
+| Scope / paths | Restored HTTP/SFTP synthetic claims and Playwright administrator workflow, with failure and recovery checks. No contact with live services. |
+| Next concrete step | Measure paired refreshes and reduce avoidable overlapping reads without reusing stale authorization or evidence |
+| Next item in phase | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
+| Next queued package | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.50 evidence below. |
+| Verification | See dated F2.51 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1375,3 +1375,7 @@ Overview, daily reports and local health now distinguish missing batch lists fro
 ### December 18, 2026 — F2.50 distinguish an archived reply from a missing reply in remittance aging alerts — awaiting_review
 
 Separate missing and archived response states in the Operations alerts and local worklist. The existing response limit now measures pending confirmation from the verified inbound receipt. TypeScript and web builds, npm test (198 tests) and all six test:exchange -- --restore --browser drills passed including a late publication, fresh receipt, overdue review, Finance exclusion and threshold adjustment. No live partner exchange. Human review pending.
+
+### December 18, 2026 — F2.51 verify stale response alerts and the signed administrator handoff on mobile — awaiting_review
+
+Extended the disposable reply restore drill with aged evidence, signed administrator navigation from Operations and a Finance worklist check. npm run test:exchange -- --restore --browser passed all six cases. HTTP desktop and SFTP touch sessions opened the intended claim, rejected the stale submission with HTTP 409, recovered the verified audit, then recorded one rejection. The overdue alert cleared and the rejection alert appeared. No real exchange or payment. Human review pending.

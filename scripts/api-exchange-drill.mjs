@@ -423,7 +423,7 @@ async function exercise(transport, response) {
           const { restoreReply } = await import('./reply-restore.mjs');
           await restoreReply({
             name, root, id, claim: pending, response, receiptId: delivery.receipt_id,
-            hash: listed.revision, pending: true,
+            hash: listed.revision, pending: true, mobile: !!ssh,
           });
         }
         await move('acknowledge', ack);
