@@ -289,6 +289,46 @@ try {
   ]);
   assert.ok(settlement.ok(), 'Settlement request failed with HTTP ' + settlement.status());
   await p.getByText('Already posted', { exact: true }).waitFor();
+  const pilotUrl = root + '/operations?tab=Tests&run=' + run;
+  await p.goto(pilotUrl);
+  await evidence.getByText('Await 835 response', { exact: true }).waitFor({ timeout: 65000 });
+  const paidReport = await downloadEvidence();
+  const paid = paidReport.scenarios.find((s) => s.scenario === 'professional');
+  assert.equal(paidReport.approvals, 1);
+  assert.equal(paidReport.reconciled, 0);
+  assert.equal(paid.payableCents, 12500);
+  assert.equal(paid.payment, 'SETTLED');
+  assert.equal(paid.remittance, 'SENT');
+  assert.equal(paid.next, 'Await 835 response');
+  const detailPath = '**/api/local-runs?batch=' + run;
+  // Change only the browser response. Preserve durable settlement and remittance evidence.
+  await p.route(detailPath, async (route) => {
+    assert.equal(route.request().method(), 'GET');
+    const response = await route.fetch();
+    const json = await response.json();
+    const claim = json[0].claims.find((c) => c.id === claimId);
+    claim.bankIssue = true;
+    claim.responseIssue = true;
+    await route.fulfill({ response, json });
+  });
+  try {
+    await p.reload();
+    await evidence.getByText('Check bank evidence · Verify the 835 response').waitFor();
+    const exception = (await downloadEvidence()).scenarios.find(
+      (s) => s.scenario === 'professional',
+    );
+    assert.equal(exception.baseline, 'Passed');
+    assert.deepEqual(exception.issues, ['Check bank evidence', 'Verify the 835 response']);
+    assert.equal(exception.next, exception.issues.join(' · '));
+  } finally {
+    await p.unroute(detailPath);
+  }
+  await p.reload();
+  await evidence.getByText('Await 835 response', { exact: true }).waitFor();
+  assert.deepEqual((await downloadEvidence()).scenarios, paidReport.scenarios);
+  console.log(
+    'Pilot handoff verified settlement, outstanding 835 response and isolated evidence errors.',
+  );
   await tab('Exceptions');
   await p.getByRole('button', { name: /^Reviewer ·/ }).click();
   assert.equal(new URL(p.url()).searchParams.get('team'), 'Reviewer');

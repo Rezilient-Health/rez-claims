@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.14 include recovery checks in the pilot evidence handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H1.15 verify payment exceptions in the exported handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.25 verify recovery status refresh, failed checks and access boundaries on mobile |
-| Current item | H1.14 include recovery checks in the pilot evidence handoff |
+| Previous item | H1.14 include recovery checks in the pilot evidence handoff |
+| Current item | H1.15 verify payment exceptions in the exported handoff |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/pilot-evidence-handoff / 2bb9ae2 |
-| Scope / paths | RP-1754 · Operations Tests, recovery query, isolated browser checks and synthetic evidence docs. No production data or approvals. |
-| Next concrete step | Verify bank and remittance exceptions in the handoff |
-| Next item in phase | H1.15 verify payment exceptions in the exported handoff |
-| Next queued package | H1.15 verify payment exceptions in the exported handoff |
+| Branch / base | test/pilot-payment-evidence / fcd86a3 |
+| Scope / paths | RP-1754 · scripts/operations-browser.mjs and evidence docs. Browser-only synthetic payment errors. No live Stripe access. |
+| Next concrete step | Review the local evidence. G1.13 needs a provisioned Stripe test account and Finance confirmation. |
+| Next item in phase | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
+| Next queued package | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.14 evidence below. |
+| Verification | See dated H1.15 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -795,3 +795,7 @@ RP-1755. Codex ran node scripts/recovery-status-browser.mjs successfully in Chro
 ### December 17, 2026 — H1.14 include recovery checks in the pilot evidence handoff — awaiting_review
 
 RP-1754. Codex added a local JSON snapshot in Operations Tests with all 14 baseline cases, follow-up and the independent recovery result. npm run check passed 140 tests. Isolated PostgreSQL and Chromium verified a filtered download, mobile layouts, full Demo and Operations. The first mobile check caught a small control. Rerun passed with a 44px minimum. Unsigned simulation only. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H1.15 verify payment exceptions in the exported handoff — awaiting_review
+
+RP-1754. Codex ran scripts/isolated-operations.mjs with disposable PostgreSQL and Chromium. The download showed $125 settled and the 835 awaiting response. Browser-only bank and response errors preserved the passing intake result and both issues. Reload restored the original evidence. Full Demo and Operations passed. Mobile payment and recovery scripts passed on a separate rerun after an initial preview timeout. Stripe responses were mocked. No external transfer or acceptance. C2.5, D2.4, G1.13 and partner validation remain open.

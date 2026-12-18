@@ -161,3 +161,5 @@ The mobile recovery regression runs with `node scripts/recovery-status-browser.m
 In [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), select a baseline local run and choose **Download all scenarios (JSON)**. The report includes all 14 scenarios even when the view is filtered. Each row separates intake checks from current approval, payment, 835 and follow-up information. Amounts are integer cents. Pending and failed cases stay visible. The run UUID and export time identify the snapshot.
 
 The independent recovery result describes the last recorded synthetic drill. It can be empty, unavailable, failed or verified. Check its timestamp and version before citing it. A version 1 result covers archive recovery only. Version 2 also verifies simulated settlement and 835 continuity. The download is an unsigned reviewer aid. It grants no authority to release payments or accept a production gate.
+
+The isolated Operations browser test downloads a settled $125 scenario while its 835 response is outstanding. It injects bank and response errors in the browser only, verifies both follow-up actions, then checks that reloading restores the original evidence.
