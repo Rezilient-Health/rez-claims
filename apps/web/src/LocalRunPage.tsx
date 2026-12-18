@@ -868,6 +868,7 @@ export function LocalRunPage() {
                   local
                   open={drawerClaim === c.id}
                   setOpen={(open) => showActions(open ? c.id : '')}
+                  evidence={checks && checkPanel.detail(checks)}
                   clearCheck={checkPanel.clear}
                   context={readable(c.scenario) + ' · ' + c.id.slice(0, 8)}
                   title={journey(c, batch).title}
@@ -1260,7 +1261,6 @@ export function LocalRunPage() {
                         )}
                       </ManualReview>
                     )}
-                    {checks && checkPanel.detail(checks)}
                   </div>
                 </WorkflowPanel>
                 <div className="claim-record">

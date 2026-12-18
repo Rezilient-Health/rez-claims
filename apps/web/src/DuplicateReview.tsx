@@ -87,11 +87,12 @@ export function LocalDuplicate({ claim, rows }: { claim: Row; rows: Row[] }) {
   );
 }
 
-export function DemoDuplicate({ claim }: { claim: Claim }) {
+export function DemoDuplicate({ claim, includeResolved = false }: { claim: Claim; includeResolved?: boolean }) {
   const exact = ['rejected','duplicateClosed'].includes(claim.stage);
   if (
     !exact &&
-    !(claim.reason === 'Potential duplicate' && ['review', 'held'].includes(claim.stage))
+    !(claim.reason === 'Potential duplicate' &&
+      ((includeResolved && claim.resolved) || ['review', 'held'].includes(claim.stage)))
   )
     return null;
   const current = {

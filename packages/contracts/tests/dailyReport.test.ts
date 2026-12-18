@@ -18,6 +18,7 @@ const row = (batch: string, at: string): CaseRow => ({
   id: randomUUID(),
   batch,
   receipt: randomUUID(),
+  version: 1,
   scenario: 'professional',
   at,
   reference: 'SYN-REF',

@@ -180,6 +180,7 @@ try {
           );
           const checkDetail = actions.getByRole('region', { name: 'Review check details' });
           await checkDetail.getByText(/Total allowed/).waitFor();
+          assert.equal(await checkDetail.evaluate((el) => el.closest('.next-step') === null), true);
           await closeActions();
           assert.ok(await checks.evaluate((el) => el.open));
           await tap(checks.locator('summary'), 'Close review checks');

@@ -1098,6 +1098,7 @@ export function createLocalClaims(
                   select: {
                     id: true,
                     receipt_id: true,
+                    version: true,
                     person_id: true,
                     scenario: true,
                     owner: true,
@@ -1278,6 +1279,7 @@ export function createLocalClaims(
               id: c.id,
               batch: b.id,
               receipt: c.receipt_id,
+              version: c.version,
               scenario: c.scenario,
               at: c.receipt.received_at.toISOString(),
               billed: claim?.billedCents ?? null,

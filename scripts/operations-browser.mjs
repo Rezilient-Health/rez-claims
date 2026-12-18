@@ -586,6 +586,9 @@ try {
   await checks.getByText('Eligibility and pricing', { exact: true }).click();
   const details = p.getByRole('region', { name: 'Review check details' });
   await details.getByText(/Recorded total/).waitFor();
+  await details.getByText('Submitted 837').first().waitFor();
+  await details.getByText('Fee schedule').first().waitFor();
+  assert.equal(await details.evaluate((el) => el.closest('.next-step') === null), true);
   await button('Close claim actions').click();
   await p.locator('.local-drawer').waitFor({ state: 'detached' });
   assert.ok(await checks.evaluate((el) => el.open));

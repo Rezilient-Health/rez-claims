@@ -8,7 +8,7 @@ On a wide screen, the right sidebar shows the current step, acting role and avai
 
 ### Inspect and arrange claim evidence
 
-Expand **Review checks** in the main column. Select an intake, pricing, exception or approval row to see its supporting records below the recommendation or manual actions. On smaller screens the row opens the drawer. Close it to return to the expanded card. Inspecting a row never updates a claim.
+Expand **Review checks** in the main column. Select an intake, pricing, exception or approval row to see its supporting records in a separate card below the AI or manual workflow. Closing that evidence card leaves the workflow open. On smaller screens the row opens the drawer. Close it to return to the expanded card. Inspecting a row never updates a claim.
 
 Drag a card header onto another card to move it to that position. On touchscreens, use the blue icon to drag without scrolling. With a keyboard, focus the card header and press an arrow key. An expanded card temporarily uses the full first row. Collapsing it restores the chosen order.
 
@@ -127,6 +127,12 @@ In **Operations → Payments**, choose the run with the bank return. Compare bot
 The claim audit trail and register retain the review. Net paid stays zero, the full amount remains outstanding and the Finance worklist keeps the return open. The review preserves the original 835 and makes no bank request. Replacement payment and remittance correction require an approved policy.
 
 ## Show the review checks
+
+Open [WM-10472](http://127.0.0.1:4311/demo/flow?claim=WM-10472) at its duplicate hold. Select **Review checks → Exception history**. The separate card identifies the matching member, provider and service date. Compare the two example visits at 9 AM and 3 PM, the submitted services and the billed amounts. Opening evidence leaves the decision with the reviewer.
+
+After a restart, select **999 and 277CA**. The 837 is available immediately. Archiving precedes syntax validation, and claim intake follows file acceptance. Response buttons appear only for documents recorded in this run. For provider, eligibility and rate exceptions, compare the original record with the returned sample record and its effective dates. The comparison stays available after resolution.
+
+In local claims, review the receipt and interchange controls, publication results, service lines, rate basis and dated roster checks. Missing or disputed acknowledgments require verification. The local evidence comes from the selected synthetic run.
 
 Open [WM-10481](http://127.0.0.1:4311/demo/flow?claim=WM-10481) after pricing. Expand **Review checks** to show the current run's 999 and 277CA, pricing progress, exception history and reviewer approval. Escalate, resolve and return to review. The escalation stays visible while approval remains pending. After approval, reopen the checklist to show the recorded outcome. Restarting the walkthrough begins a new checklist while retaining earlier events in history.
 

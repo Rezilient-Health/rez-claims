@@ -1,4 +1,4 @@
-import { payoutReview } from '@rez-claims/contracts';
+import { paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
@@ -306,12 +306,22 @@ export function Operations({ simulation }: { simulation: boolean }) {
       : undefined;
   const paymentCurrent =
     payment &&
+    batch &&
+    c &&
     focus &&
-    payment.approvedCents === focus.amount &&
-    payment.payment === (focus.returned ? 'RETURNED' : focus.payment) &&
-    payment.returnReference === (focus.returnReference ?? '') &&
-    payment.remittance === focus.remit &&
-    (!payment.reference || focus.bank.includes(payment.reference));
+    paymentRecordsAgree(batch.id, c, focus) &&
+    payment.approvedCents === focus.amount;
+  const paymentRows = new Map(
+    rows.filter((row) => row.batch === batch?.id).map((row) => [row.id, row]),
+  );
+  const paymentBlocked = (claim: LocalRuns[number]['claims'][number]) =>
+    !batch ||
+    !info ||
+    stale ||
+    !paymentRecordsAgree(batch.id, claim, paymentRows.get(claim.id)) ||
+    !!paymentRows.get(claim.id)?.reservationIssue ||
+    !!claim.bankIssue ||
+    traceBlocked(batch, claim.id);
   const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
@@ -421,6 +431,13 @@ export function Operations({ simulation }: { simulation: boolean }) {
     batch?.claims.filter(
       (x) => x.claim === 'APPROVED' && ['NONE', 'AWAITING_FUNDS'].includes(x.payment),
     ) ?? [];
+  const missingApproval = [...paymentRows.values()].some(
+    (row) =>
+      row.claim === 'APPROVED' &&
+      ['NONE', 'AWAITING_FUNDS'].includes(row.payment) &&
+      !group.some((claim) => claim.id === row.id),
+  );
+  const incompleteGroup = missingApproval || group.some(paymentBlocked);
   const invalidAcknowledgment = group.some((x) => x.acknowledgmentIssue);
   const invalidReference = group.some((x) => x.referenceIssues?.length);
   const invalidResult = group.some(
@@ -1140,14 +1157,14 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {focus.returned && !batch.s3Demo ? (
                 <ReturnReview
-                  key={c.id + '-' + c.version}
+                  key={c.id + '-' + c.version + '-' + paymentBlocked(c)}
                   claim={c}
                   send={send}
                   authorized={
                     allowed(role, 'review_return') && !info.revoked.includes('payment_approver')
                   }
                   disabled={!can('review_return')}
-                  blocked={traceBlocked(batch, c.id) || !!c.bankIssue || !!focus.bankIssue}
+                  blocked={paymentBlocked(c)}
                 />
               ) : payment.reference ? (
                 <p>Bank confirmation · {payment.reference}</p>
@@ -1194,6 +1211,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     disabled={
                       !can('group') ||
                       !group.length ||
+                      incompleteGroup ||
                       invalidAcknowledgment ||
                       invalidReference ||
                       invalidResult ||
@@ -1230,6 +1248,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       ? 'Funding needed. Request funds through the bank controls.'
                       : 'Only approved unpaid claims qualify. Insufficient funds block the entire batch.'}
                 </p>
+                {incompleteGroup && (
+                  <p role="alert">
+                    Reservation paused. Refresh Operations and verify the approved claims against
+                    the selected run.
+                  </p>
+                )}
                 {invalidAcknowledgment && (
                   <p role="alert">
                     Reservation paused. Check intake acknowledgments for the affected claims.
@@ -1250,6 +1274,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 {batch.claims
                   .filter((x) => x.claim === 'APPROVED')
                   .map((x) => {
+                    const blocked = paymentBlocked(x);
+                    const current = paymentRecordsAgree(batch.id, x, paymentRows.get(x.id));
                     const returned = x.events.find((e) => e.action === 'PAYMENT_RETURNED');
                     const trace = x.events.find((e) => e.action === 'RESERVE')?.evidence_ref;
                     return (
@@ -1293,9 +1319,15 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           · {trace && 'Batch ' + short(trace) + ' · '}
                           {returned ? 'RETURNED' : x.payment} · {x.remit}
                         </span>
+                        {!current && (
+                          <p role="alert">
+                            Payment records differ. Refresh Operations before reviewing this
+                            payment.
+                          </p>
+                        )}
                         {returned && !batch.s3Demo && (
                           <ReturnReview
-                            key={x.id + '-' + x.version}
+                            key={x.id + '-' + x.version + '-' + blocked}
                             claim={x}
                             send={send}
                             authorized={
@@ -1304,10 +1336,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
                               !info.revoked.includes('payment_approver')
                             }
                             disabled={!can('review_return')}
-                            blocked={traceBlocked(batch, x.id) || !!x.bankIssue}
+                            blocked={blocked}
                           />
                         )}
                         {!returned &&
+                          !blocked &&
                           !batch.s3Demo &&
                           ['SETTLED', 'RECONCILED'].includes(x.payment) &&
                           (x.bankDispatch ? (
@@ -1315,6 +1348,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
                               className="tools dispatch-return"
                               onSubmit={(e) => {
                                 e.preventDefault();
+                                if (
+                                  !can('return_payment') ||
+                                  info?.revoked.includes('payment_approver')
+                                )
+                                  return;
                                 const reference = String(
                                   new FormData(e.currentTarget).get('reference'),
                                 )
@@ -1346,8 +1384,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
                               <button
                                 className="run-button"
                                 disabled={
-                                  traceBlocked(batch, x.id) ||
-                                  !!x.bankIssue ||
                                   !can('return_payment') ||
                                   !!info?.revoked.includes('payment_approver')
                                 }
@@ -1359,8 +1395,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             <button
                               className="claim-button"
                               disabled={
-                                traceBlocked(batch, x.id) ||
-                                !!x.bankIssue ||
                                 !can('return_payment') ||
                                 !!info?.revoked.includes('payment_approver')
                               }

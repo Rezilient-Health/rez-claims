@@ -155,6 +155,20 @@ try {
       await page.goto(root + c.id);
       await card.waitFor();
       if (c.stage === 'receipt') {
+        const checks = page.locator('.review-checks');
+        await checks.locator('summary').click();
+        await checks.getByRole('button', { name: /999 and 277CA/ }).click();
+        const evidence = page.locator('aside.workflow-panel > .check-detail');
+        await evidence.getByText(/999 · Pending technical validation/).waitFor();
+        await evidence.getByText(/277CA · Waiting for file acceptance/).waitFor();
+        assert.ok((await evidence.innerText()).includes(c.facility));
+        assert.ok(
+          (
+            await evidence.getByRole('link', { name: 'Review submitted 837' }).getAttribute('href')
+          ).includes(c.id + '-' + c.run + '-837'),
+        );
+        await button('Close check details').click();
+        await checks.locator('summary').click();
         for (const name of presentationActions.slice(0, 4)) await click(name);
       }
       const pair = {
@@ -163,7 +177,23 @@ try {
         'Rate missing': ['Request fee schedule entry', 'Confirm schedule entry'],
       }[c.reason];
       if (c.reason === 'Rate missing') await click('Price claim');
-      if (pair) for (const name of pair) await click(name);
+      if (pair) {
+        for (const name of pair) await click(name);
+        const checks = page.locator('.review-checks');
+        await checks.locator('summary').click();
+        await checks.getByRole('button', { name: /Exception history/ }).click();
+        const evidence = page.locator('aside.workflow-panel > .check-detail');
+        await evidence
+          .getByText(/^Original /)
+          .first()
+          .waitFor();
+        await evidence
+          .getByText(/^Updated /)
+          .first()
+          .waitFor();
+        await button('Close check details').click();
+        await checks.locator('summary').click();
+      }
       if (c.stage === 'receipt' || pair) await click('Price claim');
       const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
       await toggle.waitFor();
@@ -181,6 +211,15 @@ try {
           assert.equal(await panel.getByRole('button', { name: 'Approve claim' }).count(), 0);
           assert.deepEqual(current(), before);
         };
+        const evidenceChecks = page.locator('.review-checks');
+        await evidenceChecks.locator('summary').click();
+        await evidenceChecks.getByRole('button', { name: /Exception history/ }).click();
+        const evidence = page.locator('aside.workflow-panel > .check-detail');
+        await evidence.getByText(/Checked in at 9 AM/).waitFor();
+        await evidence.getByText(/Checked in at 3 PM/).waitFor();
+        assert.ok((await evidence.innerText()).includes(c.evidence));
+        await button('Close check details').click();
+        await evidenceChecks.locator('summary').click();
         await decline();
         assert.equal(await panel.getByRole('button', { name: 'Escalate review' }).count(), 0);
         await panel.getByRole('link', { name: 'Keep on hold and return to queue' }).click();
@@ -283,12 +322,14 @@ try {
         await handle.press('ArrowLeft');
         assert.deepEqual(await order(), ['identity', 'review-checks', 'rates']);
         await checks.locator('summary').click();
-        const detail = card.getByRole('region', { name: 'Review check details' });
+        const detail = page.locator('aside.workflow-panel > .check-detail');
         for (const check of await checks.locator('.check-row').all()) {
           await check.click();
           await detail.waitFor();
+          const actionBox = await page.locator('.workflow-actions').boundingBox();
+          assert.ok((await detail.boundingBox()).y > actionBox.y + actionBox.height);
           assert.equal(
-            await detail.locator('b').innerText(),
+            await detail.locator(':scope > b').innerText(),
             await check.locator('span').innerText(),
           );
           assert.ok(await checks.evaluate((el) => el.open));

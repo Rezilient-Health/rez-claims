@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.31 verify consistent payment evidence in claim audit exports and Finance statement review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.32 verify individual payment and return actions on Operations when the run and overview disagree · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
-| Current item | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
+| Previous item | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
+| Current item | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / d859afe |
-| Scope / paths | Role-limited synthetic payment history CSV, Finance settlement preview, independent Demo and signed browser checks. No live data or payment submission. |
-| Next concrete step | Review the claim payment CSV and statement holds with Finance and Operations |
-| Next item in phase | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
-| Next queued package | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
+| Branch / base | feat/patient-link-alerts / 13dc3bd |
+| Scope / paths | Review checks in Demo and Local claims, workflow sidebar and mobile drawer, Operations payment evidence, contracts, database overview and browser tests. No external payments. |
+| Next concrete step | Review WM-10472 intake and duplicate evidence, then verify the Finance hold and recovery when payment records disagree |
+| Next item in phase | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
+| Next queued package | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.31 evidence below. |
+| Verification | See dated F2.32 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1219,3 +1219,7 @@ The full payment register checks its entire run again through a no-store CSV end
 ### December 18, 2026 — F2.31 verify consistent payment evidence in claim audit exports and Finance statement review — awaiting_review
 
 Local audit roles can export one verified synthetic claim payment history after settlement and 835 publication. The API checks access, run membership and evidence before supplying a CSV. The statement preview pauses conflicting approvals. Signed mobile testing verified the blocked action, denied Finance export, wrong claim scope, changed evidence, restored download and return references. The independent Demo retains its JSON workflow. Evidence cards in df95b1a use the blue icon for touch dragging and the header for keyboard movement. Build and 187 tests passed. Isolated Operations checks, 24 Demo scenarios and touch checks at 320, 390 and 430 px passed. Synthetic data only. External identity and partner gates remain open.
+
+### December 18, 2026 — F2.32 verify individual payment and return actions on Operations when the run and overview disagree — awaiting_review
+
+Demo and Local claims now open Review checks in a separate sidebar card or phone drawer. Intake shows the source and response sequence. Pricing compares submitted services with recorded results. Exception history keeps the current run’s comparison and decision events. See docs/REVIEW_PREVIEW.md. Operations compares overview and run revisions, references and holds before enabling payment and return actions. Older snapshots without revisions need a refreshed API before Finance actions can resume. npm run typecheck and npm run check passed (187 tests). scripts/demo-scenarios.mjs passed all 24 claims and scripts/demo-handoff.mjs passed. scripts/phone-demo.mjs passed at 320, 390 and 430 pixels. scripts/isolated-operations.mjs covered 14 local scenarios and scripts/bank-review-browser.mjs verified stale revision blocking and recovery in disposable PostgreSQL. Synthetic only. Awaiting human review.

@@ -175,6 +175,7 @@ export const Overview = z.object({
       id: z.uuid(),
       batch: z.uuid(),
       receipt: z.uuid(),
+      version: z.int().nonnegative().optional(),
       scenario: z.enum(scenarios),
       at: z.string(),
       reference: z.string(),

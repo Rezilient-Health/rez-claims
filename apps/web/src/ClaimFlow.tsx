@@ -771,6 +771,7 @@ export function ClaimFlow({
           key={c.id}
           open={drawer}
           setOpen={setDrawer}
+          evidence={checks && checkPanel.detail(checks)}
           clearCheck={checkPanel.clear}
           revision={c.history.length}
           notice={notice(c.id)}
@@ -880,7 +881,6 @@ export function ClaimFlow({
               ) : (
                 actions
               ))}
-            {checks && checkPanel.detail(checks)}
           </div>
         </WorkflowPanel>
       </div>

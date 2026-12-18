@@ -7,6 +7,7 @@ import './workflowPanel.css';
 export function WorkflowPanel({
   children,
   local = false,
+  evidence,
   clearCheck,
   title,
   context,
@@ -18,6 +19,7 @@ export function WorkflowPanel({
 }: {
   children: ReactNode;
   local?: boolean;
+  evidence: ReactNode;
   clearCheck: () => void;
   title: string;
   context: string;
@@ -44,7 +46,7 @@ export function WorkflowPanel({
     if (!compact && open) setOpen(false);
   }, [compact, open, setOpen]);
   useEffect(() => {
-    const panel = start.current?.parentElement;
+    const panel = start.current?.closest('.workflow-panel');
     if (panel) panel.scrollTop = 0;
   }, [revision]);
   function dismiss() {
@@ -86,12 +88,17 @@ export function WorkflowPanel({
           }}
         >
           {body}
+          {evidence}
         </Drawer>
       ) : local ? (
-        slot
+        <div className="local-workflow-stack">
+          {slot}
+          {evidence}
+        </div>
       ) : (
-        <aside aria-label="Claim actions" className="workflow-panel panel flow-detail">
-          {body}
+        <aside aria-label="Claim actions" className="workflow-panel workflow-stack flow-detail">
+          <div className="panel workflow-actions">{body}</div>
+          {evidence}
         </aside>
       )}
     </>

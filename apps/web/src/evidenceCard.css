@@ -144,6 +144,7 @@
   color: #174bd1;
 }
 .check-detail {
+  overflow-wrap: anywhere;
   margin-top: 14px;
   padding: 14px;
   background: white;
@@ -152,7 +153,7 @@
   line-height: 1.5;
   scroll-margin-top: 150px;
 }
-.check-detail > div {
+.check-detail > div:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;

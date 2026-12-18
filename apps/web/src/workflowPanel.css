@@ -6,10 +6,16 @@
   color: var(--rez-primary);
   font-size: 14px;
 }
-.workflow-panel.panel {
+.workflow-panel.workflow-stack {
+  min-width: 0;
+  padding: 0;
   position: sticky;
   top: 14px;
   max-height: calc(100dvh - 28px);
+}
+.workflow-stack .workflow-actions {
+  padding: 0 16px 16px;
+  overflow: visible;
 }
 .workflow-title {
   display: flex;

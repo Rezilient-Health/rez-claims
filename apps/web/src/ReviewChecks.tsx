@@ -1,9 +1,20 @@
-import { demoResolution, type Claim, type LocalRuns } from '@rez-claims/contracts';
+import { Link } from 'react-router-dom';
+import { DemoServiceEvidence, ServiceEvidence } from './InvestigationEvidence.js';
+import { DemoDuplicate, LocalDuplicate } from './DuplicateReview.js';
+import { ReferenceComparison } from './DemoResolution.js';
+import { AcknowledgmentWarnings } from './IntakeResponses.js';
+import { label as reasonLabel, notes, human } from './ReviewReason.js';
+import {
+  demoReferenceInput,
+  demoResolution,
+  type Claim,
+  type LocalRuns,
+} from '@rez-claims/contracts';
 import { reviewReadiness } from '@rez-claims/domain/review-readiness';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { EvidenceCard } from './EvidenceCard.js';
 import { Icon } from './Icon.js';
-import { documents, money, totals } from './demoModel.js';
+import { documents, money, totals, reviewUrl } from './demoModel.js';
 import { eventRole } from './demoRoles.js';
 
 type Check = { label: string; detail: ReactNode };
@@ -81,71 +92,107 @@ export function localChecks(batch: LocalRuns[number], id: string): Group {
       note: 'Rule checks are unavailable.',
     };
   const c = row.claim;
+  const source = c.submission;
+  const reasons = c.reasons.map((code) => (
+    <p key={code}>
+      <strong>{reasonLabel(code)}</strong> {notes[code]?.[1]}
+    </p>
+  ));
+  const responses = c.documents.filter((d) => d.kind !== '835');
   const intake = (
     <>
-      {c.documents
-        .filter((d) => d.kind !== '835')
-        .map((d) => (
-          <p key={d.id}>
-            {d.kind} ·{' '}
-            {d.failed
-              ? 'Delivery failed'
-              : !d.sent
-                ? 'Delivery pending'
-                : d.acknowledgment?.accepted
-                  ? 'Accepted'
-                  : 'Check acknowledgment'}
-          </p>
-        ))}
+      <AcknowledgmentWarnings claim={c} />
+      {c.acknowledgmentIssue && <p>Response verification failed. Intake results are withheld.</p>}
+      {!row.accepted && reasons}
+      {source && (
+        <p>
+          {source.type} · {source.claimReference} · {money(source.billedCents)} billed
+          <br />
+          Interchange {source.source.interchange} · Group {source.source.group} · Transaction{' '}
+          {source.source.transaction}
+        </p>
+      )}
       <p>Receipt · {c.receipt}</p>
+      {row.accepted &&
+        ['999', '277CA']
+          .filter((kind) => !responses.some((d) => d.kind === kind))
+          .map((kind) => <p key={kind}>{kind} · Missing response</p>)}
+      {responses.map((d) => {
+        const ack = c.acknowledgmentIssue ? undefined : d.acknowledgment;
+        return (
+          <section key={d.id}>
+            <strong>
+              {d.kind} · {ack ? (ack.accepted ? 'Accepted' : 'Rejected') : 'Unverified'}
+            </strong>
+            <p>
+              {d.failed
+                ? 'Delivery failed'
+                : !d.sent
+                  ? 'Delivery pending'
+                  : d.sentAt
+                    ? 'Published · ' + new Date(d.sentAt).toLocaleString()
+                    : 'Publication time missing'}
+            </p>
+            {ack?.errors.map((code) => (
+              <p key={code}>
+                {reasonLabel(code)} · {notes[code]?.[1]}
+              </p>
+            ))}
+          </section>
+        );
+      })}
+      {!row.accepted && <LocalDuplicate claim={c} rows={batch.claims} />}
     </>
   );
   const pricing = (
     <>
-      <p>
-        {c.review?.eligible
-          ? 'Member and provider verified'
-          : 'Eligibility or provider verification incomplete'}
-      </p>
-      {c.review?.lines.map((l, i) => (
-        <p key={i}>
-          {l.code || 'Line ' + (i + 1)} × {l.units} · {money(l.billed)} billed ·{' '}
-          {l.paid == null ? 'Pricing pending' : money(l.paid) + ' payable'}
-        </p>
-      ))}
+      {reasons}
+      <ServiceEvidence claim={c} />
       <p>Recorded total · {c.review?.total == null ? 'Pending' : money(c.review.total)}</p>
     </>
   );
   const history = (
     <>
+      {reasons}
+      <LocalDuplicate claim={c} rows={batch.claims} />
+      {c.updates.map((u) => (
+        <p key={u.revision}>
+          {human(u.action)} · {human(u.owner)} · {u.note}
+        </p>
+      ))}
       {c.events.map((e, i) => (
         <p key={i}>
           {e.action.replaceAll('_', ' ').toLowerCase()} · {e.actor} ·{' '}
           {new Date(e.at).toLocaleString()}
+          {e.amount != null && ' · ' + money(e.amount)}
         </p>
       ))}
     </>
   );
   const rows: Check[] = row.issues.map((label) => ({
     label,
-    detail: /intake|acknowledgment/i.test(label) ? (
-      intake
-    ) : /identity|patient/i.test(label) ? (
-      <p>
-        Check the patient link against the original submission before proceeding. Receipt ·{' '}
-        {c.receipt}
-      </p>
-    ) : /history|duplicate/i.test(label) ? (
-      history
-    ) : (
-      pricing
-    ),
+    detail:
+      label === 'Check intake history' ? (
+        history
+      ) : /intake|acknowledgment/i.test(label) ? (
+        intake
+      ) : /identity|patient/i.test(label) ? (
+        <p>
+          {c.personId ? 'Linked patient · ' + c.personId : 'No claims patient linked'}
+          <br />
+          Submitted claim · {source?.claimReference ?? 'Unavailable'}
+          <br />
+          Receipt · {c.receipt}
+        </p>
+      ) : /history|duplicate/i.test(label) ? (
+        history
+      ) : (
+        pricing
+      ),
   }));
-  if (row.candidate)
-    rows.push(
-      { label: 'Intake responses', detail: intake },
-      { label: 'Eligibility and pricing', detail: pricing },
-    );
+  if (!row.issues.some((issue) => /intake responses|intake rejected|acknowledgment/i.test(issue)))
+    rows.push({ label: 'Intake responses', detail: intake });
+  if (row.candidate) rows.push({ label: 'Eligibility and pricing', detail: pricing });
   rows.push({ label: 'Recorded outcome · ' + row.observed, detail: history });
   return {
     rows,
@@ -174,16 +221,50 @@ export function demoChecks(claim: Claim): Group {
   const accepted = ['999', '277CA'].every((kind) =>
     docs.some((d) => d.kind === kind && d.status === 'Accepted'),
   );
-  const intake = docs.length ? (
+  const archive = history.find((e) => e.action === 'Archive file');
+  const rejected = docs.find((d) => d.status === 'Rejected');
+  const syntax = docs.some((d) => d.kind === '999' && d.status === 'Accepted');
+  const intake = (
     <>
+      <p>
+        {rejected
+          ? claim.evidence
+          : accepted
+            ? 'File syntax passed and the claim was accepted for processing.'
+            : syntax
+              ? 'The file passed syntax checks. Claim intake is pending.'
+              : archive
+                ? 'The archived file is awaiting technical validation.'
+                : 'Archive the received 837 before technical validation can begin.'}
+      </p>
+      <strong>
+        {claim.type === 'Professional' ? '837P' : '837I'} · {claim.id} · Run {claim.run}
+      </strong>
+      <p>
+        {claim.facility} · Service date {claim.serviceDate}
+        <br />
+        {money(claim.lines.reduce((sum, l) => sum + l.billed, 0))} billed
+      </p>
+      {archive && <p>Archived · {new Date(archive.at).toLocaleString()}</p>}
+      <Link className="claim-button" to={reviewUrl(claim)}>
+        Review submitted 837
+      </Link>
       {docs.map((d) => (
-        <p key={d.kind}>
-          {d.kind} · {d.status} · {new Date(d.at).toLocaleString()}
-        </p>
+        <section key={d.kind}>
+          <p>
+            {d.kind} · {d.status} · {new Date(d.at).toLocaleString()}
+          </p>
+          <Link className="claim-button" to={reviewUrl(claim, d.kind)}>
+            Review {d.kind}
+          </Link>
+        </section>
       ))}
+      {!rejected && !syntax && <p>999 · Pending technical validation</p>}
+      {!rejected && !accepted && (
+        <p>277CA · {syntax ? 'Awaiting claim intake' : 'Waiting for file acceptance'}</p>
+      )}
+      {rejected?.kind === '277CA' && <DemoDuplicate claim={claim} />}
     </>
-  ) : (
-    <p>No intake responses recorded for this run.</p>
   );
   if (['duplicateClosed', 'rejected', 'quarantine'].includes(claim.stage)) {
     const envelope = claim.stage === 'quarantine';
@@ -209,23 +290,30 @@ export function demoChecks(claim: Claim): Group {
         e.action,
       ),
   );
-  const exception = claim.reason !== 'Manual review' || events.length > 0;
+  const issue = demoResolution(claim);
+  const finding =
+    claim.reason !== 'Manual review' &&
+    (claim.stage === 'held' || claim.stage === 'review' || claim.resolved);
+  const exception = finding || events.length > 0;
+  const snapshot = [...history]
+    .reverse()
+    .find((e) => e.snapshot?.claim === claim.id && e.snapshot.run === claim.run)?.snapshot;
   const approval = history.find((e) => e.action === 'Approve claim');
   const finance = history.find((e) => e.action === 'Approve payment');
   const priced =
-    history.some((e) => e.action === 'Price claim') &&
-    !demoResolution(claim) &&
-    claim.stage !== 'pricing';
-  function record(e: Claim['history'][number]) {
+    history.some((e) => e.action === 'Price claim') && !issue && claim.stage !== 'pricing';
+  function record(e: Claim['history'][number], reason?: string) {
     return (
       <p key={e.revision}>
+        {reason && <strong>{reason} · </strong>}
         {e.action} · {eventRole(e)} · {new Date(e.at).toLocaleString()}
       </p>
     );
   }
   const amount = totals(claim);
   return {
-    heading: 'Demo walkthrough · Run ' + claim.run,
+    heading:
+      'Demo walkthrough · Run ' + claim.run + (claim.stage === 'held' ? ' · ' + claim.reason : ''),
     finding: approval
       ? 'Approval recorded'
       : !accepted
@@ -234,21 +322,36 @@ export function demoChecks(claim: Claim): Group {
           ? 'Manual review needed'
           : 'Approval pending',
     rows: [
-      { label: '999 and 277CA · ' + (accepted ? 'Accepted' : 'Check intake'), detail: intake },
+      {
+        label:
+          '999 and 277CA · ' +
+          (accepted
+            ? 'Accepted'
+            : syntax
+              ? 'Claim intake pending'
+              : archive
+                ? 'File validation pending'
+                : 'Archive pending'),
+        detail: intake,
+      },
       {
         label: 'Sample pricing · ' + (priced ? 'Recorded' : 'Pending'),
-        detail: priced ? (
+        detail: (
           <>
-            {claim.pricedLines.map((l, i) => (
-              <p key={i}>
-                {l.label} · {money(l.billed)} billed · {money(l.adjustment)} adjusted ·{' '}
-                {money(l.allowed)} allowed
+            {!priced && (
+              <p>
+                {issue
+                  ? claim.reason + ' · ' + claim.evidence
+                  : !accepted
+                    ? 'Pricing waits for intake acceptance.'
+                    : claim.stage === 'eligibility'
+                      ? 'Verify eligibility and the provider before pricing.'
+                      : 'No pricing result recorded for this run.'}
               </p>
-            ))}
-            <p>Total allowed · {money(amount.allowed)}</p>
+            )}
+            <DemoServiceEvidence claim={claim} priced={priced} />
+            {priced && <p>Total allowed · {money(amount.allowed)}</p>}
           </>
-        ) : (
-          <p>Pricing has not completed for this run. No final amount is available.</p>
         ),
       },
       {
@@ -258,14 +361,25 @@ export function demoChecks(claim: Claim): Group {
             : exception
               ? 'Exception history requires manual review'
               : 'No exception recorded this run',
-        detail: events.length ? (
-          <>{events.map(record)}</>
-        ) : (
-          <p>
-            {exception
-              ? claim.reason + ' · ' + claim.evidence
-              : 'No escalation appears in this run’s audit history.'}
-          </p>
+        detail: (
+          <>
+            {finding && (
+              <p>
+                <strong>{claim.reason}</strong> · {claim.evidence}
+              </p>
+            )}
+            {(snapshot || issue) && (
+              <ReferenceComparison
+                input={snapshot ?? demoReferenceInput(claim)}
+                response={snapshot?.response}
+              />
+            )}
+            {finding && !claim.flowActions.includes('Restore earlier 837') && (
+              <DemoDuplicate claim={claim} includeResolved />
+            )}
+            {!exception && <p>No escalation appears in this run’s audit history.</p>}
+            {events.map((e) => record(e, e.transition?.reason))}
+          </>
         ),
       },
       {
@@ -278,8 +392,14 @@ export function demoChecks(claim: Claim): Group {
           </>
         ) : (
           <p>
-            No reviewer approval is recorded for this run. Resolve outstanding checks before
-            approval.
+            No reviewer approval is recorded for this run.{' '}
+            {!accepted
+              ? 'Complete intake first.'
+              : claim.stage === 'held'
+                ? 'Resolve the hold · ' + claim.reason
+                : !priced
+                  ? 'Pricing is pending.'
+                  : 'Awaiting claims reviewer decision · ' + money(amount.allowed)}
           </p>
         ),
       },

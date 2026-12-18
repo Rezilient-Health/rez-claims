@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createLocalClaims } from '@rez-claims/db';
-import { paymentRegister, registerCSV } from '@rez-claims/contracts';
+import { paymentRecordsAgree, paymentRegister, registerCSV } from '@rez-claims/contracts';
 import { mockBank } from '@rez-claims/integrations';
 import { operatorLab } from './operator-lab.mjs';
 import { browserSandbox } from './lab-db.mjs';
@@ -84,6 +84,7 @@ await browserSandbox((lab) =>
       const button = (name) => page.getByRole('button', { name, exact: true });
       const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
       const commands = [];
+      let stalePayment = false;
       let activeJwt = finance.jwt;
       await page.route('**/api/**', async (route) => {
         const request = route.request(),
@@ -91,10 +92,16 @@ await browserSandbox((lab) =>
         const cmd = request.method() === 'POST' ? request.postDataJSON() : undefined;
         if (cmd) commands.push(cmd);
         const response = await api.request(activeJwt, cmd, url.pathname.slice(5) + url.search);
+        let body = await response.text();
+        if (stalePayment && url.pathname === '/api/operations' && !cmd && response.ok) {
+          const overview = JSON.parse(body);
+          overview.rows.find((r) => r.id === first.id).version--;
+          body = JSON.stringify(overview);
+        }
         await route.fulfill({
           status: response.status,
           headers: Object.fromEntries(response.headers),
-          body: await response.text(),
+          body,
         });
       });
       const status = page.locator('.dispatch-status');
@@ -383,6 +390,29 @@ await browserSandbox((lab) =>
         0,
       );
       await checkPhonePanel(page, form);
+      const settledClaim = (await snapshot(0)).claims.find((r) => r.id === first.id);
+      const settledRow = (await store.overview()).rows.find((r) => r.id === first.id);
+      assert.ok(paymentRecordsAgree(ids[0], settledClaim, settledRow));
+      for (const change of [
+        { version: undefined },
+        { receipt: randomUUID() },
+        { returnReference: randomUUID() },
+        { bank: [] },
+        { approvalAuditIssue: true },
+      ])
+        assert.equal(
+          paymentRecordsAgree(ids[0], settledClaim, { ...settledRow, ...change }),
+          false,
+        );
+      const beforeRefresh = commands.length;
+      stalePayment = true;
+      await button('Refresh').tap();
+      await page.getByText(/Payment records differ/).waitFor({ timeout: 8000 });
+      assert.equal(await form.count(), 0);
+      stalePayment = false;
+      await button('Refresh').tap();
+      await form.waitFor();
+      assert.equal(commands.length, beforeRefresh);
       bank.returnFunds(first.id);
       const returned = await bank.client.lookup(payment);
       await form.getByLabel('Return reference').fill(returned.returnReference);

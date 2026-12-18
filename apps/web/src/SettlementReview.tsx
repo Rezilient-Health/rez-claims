@@ -3,6 +3,7 @@ import { traceBlocked } from './ReservationGroups.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  paymentRecordsAgree,
   postedReferences,
   matchSettlements,
   paymentRegister,
@@ -42,12 +43,8 @@ export function SettlementReview({
     const stale =
       !claim ||
       !summary ||
-      summary.claim !== claim.claim ||
-      summary.payment !== claim.payment ||
-      summary.amount !== row.approvedCents ||
-      summary.remit !== claim.remit ||
-      summary.returned !== (row.payment === 'RETURNED') ||
-      summary.dispatchOutcome !== instruction?.state;
+      !paymentRecordsAgree(batch.id, claim, summary) ||
+      summary.amount !== row.approvedCents;
     const hold = approvalHold
       ? 'Check approval audit'
       : stale
