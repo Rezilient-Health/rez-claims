@@ -60,7 +60,7 @@ export async function checkReplyAudit({ root, url, store, id, claim, receiptId, 
   }
 }
 
-export async function checkPendingReply({ operators, id, claim, command }) {
+export async function checkPendingReply({ operators, id, claim, command, withdrawAudit, restoreAudit }) {
   const web = await preview({
     configFile: false,
     root: 'apps/web',
@@ -92,14 +92,33 @@ export async function checkPendingReply({ operators, id, claim, command }) {
       } else {
         await record.waitFor();
         await checkPhonePanel(page, panel);
-        page.once('dialog', (dialog) => dialog.accept());
-        const posted = page.waitForResponse((res) =>
-          res.url().endsWith('/api/local-runs') && res.request().method() === 'POST');
-        await record.click();
-        const result = await posted;
-        assert.deepEqual(result.request().postDataJSON(), command);
-        assert.equal(result.status(), 200);
-        await record.waitFor({ state: 'detached' });
+        // Interrupt the first POST after confirmation so background polling
+        // cannot clear the pending action before the stale request is sent.
+        let interrupt = true;
+        await page.route(origin + '/api/local-runs', async (route) => {
+          if (interrupt && route.request().method() === 'POST') {
+            interrupt = false;
+            await withdrawAudit();
+          }
+          await route.fallback();
+        });
+        for (const status of [409, 200]) {
+          page.once('dialog', (dialog) => dialog.accept());
+          const posted = page.waitForResponse((res) =>
+            res.url().endsWith('/api/local-runs') && res.request().method() === 'POST');
+          await record.click();
+          const result = await posted;
+          assert.deepEqual(result.request().postDataJSON(), command);
+          assert.equal(result.status(), status);
+          await record.waitFor({ state: 'detached' });
+          if (status === 409) {
+            await page.getByText('835 response · Verification required').first().waitFor();
+            assert.equal(await page.getByText(/Simulate matching 999|Reject with (999|TA1)/).count(), 0);
+            await restoreAudit();
+            await page.reload();
+            await record.waitFor();
+          }
+        }
       }
       await page.close();
     }

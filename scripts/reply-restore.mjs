@@ -103,7 +103,26 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
             assert.deepEqual(await snapshot(), claim);
             if (process.argv.includes('--browser') && response === '999_REJECTED') {
               const { checkPendingReply } = await import('./reply-audit-browser.mjs');
-              await checkPendingReply({ operators, id, claim, command });
+              const withdrawAudit = async () => {
+                const removed = await db.query(
+                  `CREATE TEMP TABLE pending_audit AS
+                   WITH removed AS (
+                     DELETE FROM audit_events WHERE entity_id=$1 AND action='FILE_ARCHIVED'
+                     RETURNING *
+                   ) SELECT * FROM removed`, [receiptId],
+                );
+                assert.equal(removed.rowCount, 1);
+              };
+              const restoreAudit = async () => {
+                const disputed = await snapshot();
+                assert.equal(disputed.responseIssue, true);
+                assert.equal(disputed.pendingReply, undefined);
+                assert.equal(disputed.payment, claim.payment);
+                assert.deepEqual(disputed.events, claim.events);
+                await db.query('INSERT INTO audit_events SELECT * FROM pending_audit; DROP TABLE pg_temp.pending_audit');
+                assert.deepEqual(await snapshot(), claim);
+              };
+              await checkPendingReply({ operators, id, claim, command, withdrawAudit, restoreAudit });
             } else await operators.run('admin', command);
             const recorded = await snapshot();
             assert.equal(recorded.payment, 'INITIATED');
