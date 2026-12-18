@@ -57,6 +57,8 @@ Each disposable exchange uses a temporary JWT issuer and an in-memory session re
 | Finance | Reserve, initiate, settle, reconcile and record the return |
 | Observer | Cannot start a batch |
 
+The synthetic verifier in `apps/api/src/employeeAccess.ts` accepts only the disposable lab issuer and audience. Each signed employee session has an independent random workspace key and a maximum five-minute lifetime. The session response contains the role, expiration, mode and workspace key. The key separates cached views and cannot authenticate a request. The server checks the signed credential against the registry on every protected request. It rejects missing, expired or malformed session metadata. The lab lifetime and group names apply only to generated fixtures.
+
 The operator rehearsal leaves the default browser sandbox and Demo unchanged. User sign-in, identity lifecycle, persistent session storage and actor-level audit attribution still require implementation and review.
 
 ## Test an unsaved route

@@ -164,7 +164,11 @@ test('comparison downloads verify both runs and recheck employee access on every
         baseline: report(baseline, reversal),
       }),
     },
-    async () => (admin ? 'admin' : 'reviewer'),
+    async () => ({
+      role: admin ? 'admin' : 'reviewer',
+      workspaceKey: crypto.randomUUID(),
+      expiresAt: Date.now() + 60000,
+    }),
   );
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

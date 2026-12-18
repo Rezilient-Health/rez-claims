@@ -12,6 +12,12 @@ export const Operator = z.enum([
   'observer',
 ]);
 export type Operator = z.infer<typeof Operator>;
+export const ManagedEmployee = z.strictObject({
+  role: Operator.exclude(['sandbox']),
+  expiresAt: z.int().positive(),
+  workspaceKey: z.uuidv4(),
+});
+export type ManagedEmployee = z.infer<typeof ManagedEmployee>;
 export function ownsEscalation(role: Operator, owner: string | null) {
   return (
     (owner === 'PRICING' || owner === 'BENEFITS') &&

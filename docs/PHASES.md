@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.14 explain missing approval evidence on reservation alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.10 bind signed employee sessions to a distinct workspace and expiry · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [ ] **E1.11** — Exercise employee replacement and revocation on mobile with signed sessions.
+- [x] **E1.10** — Verify signed synthetic employee credentials and enforce session-specific expiry and workspace isolation.
 - [x] **G1.14** — Explain missing approval evidence on reservation alerts.
 - [x] **H2.28** — Preserve the alert queue when returning from claim review.
 - [x] **H2.27** — Verify filtered alerts across runs and mobile claim navigation.

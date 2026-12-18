@@ -110,7 +110,10 @@ function Workspace() {
             </NavLink>
           </nav>
           {session.data && !session.isError && (
-            <EmployeeSession key={session.data.role} session={session.data} />
+            <EmployeeSession
+              key={session.data.workspaceKey ?? session.data.role}
+              session={session.data}
+            />
           )}
         </div>
       </header>
@@ -132,7 +135,12 @@ function Workspace() {
           key={
             publicDemo
               ? 'demo'
-              : JSON.stringify([session.data?.mode, session.data?.role, session.data?.expiresAt])
+              : JSON.stringify([
+                  session.data?.mode,
+                  session.data?.role,
+                  session.data?.expiresAt,
+                  session.data?.workspaceKey,
+                ])
           }
         >
           <Routes>

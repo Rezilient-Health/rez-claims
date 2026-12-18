@@ -48,3 +48,46 @@ for (const mode of ['sandbox', 'reviewer'] as const)
     assert.equal((await read(resumed)).status, 401);
     assert.equal((await read(next)).status, 401);
   });
+
+test('managed employee sessions disclose only the role, expiry and workspace boundary', async (t) => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const workspaceKey = crypto.randomUUID();
+  const employee = { role: 'reviewer' as const, workspaceKey, expiresAt: now + 30000 };
+  let current: unknown = employee;
+  const server = createApiServer(
+    undefined,
+    undefined,
+    undefined,
+    async () => current as typeof employee,
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const url = 'http://127.0.0.1:' + addr.port + '/api/';
+  const response = await fetch(url + 'session');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { mode: 'managed', ...employee });
+  for (current of [
+    'admin',
+    null,
+    { ...employee, role: 'sandbox' },
+    { ...employee, role: 'partner' },
+    { ...employee, workspaceKey: 'invalid' },
+    { ...employee, sub: 'synthetic' },
+    { ...employee, expiresAt: null },
+  ]) {
+    const denied = await fetch(url + 'operator');
+    assert.equal(denied.status, 401);
+    assert.deepEqual(await denied.json(), { error: 'unauthorized' });
+  }
+  current = employee;
+  t.mock.timers.tick(30000);
+  assert.equal((await fetch(url + 'session')).status, 401);
+  assert.equal((await fetch(url + 'operator')).status, 401);
+});

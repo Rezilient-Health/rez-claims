@@ -1,9 +1,9 @@
-import { labGroups, mapLabEmployee } from '@rez-claims/domain/employee-mapping';
+import { labGroups } from '@rez-claims/domain/employee-mapping';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
-import { generateKeyPair, SignJWT, jwtVerify } from 'jose';
-import { createApiServer } from '@rez-claims/api';
+import { generateKeyPair, SignJWT } from 'jose';
+import { createApiServer, syntheticEmployeeAccess } from '@rez-claims/api';
 
 // Ephemeral issuer for the disposable drill. No credential endpoint or persistent key.
 export async function operatorLab(store) {
@@ -28,28 +28,17 @@ export async function operatorLab(store) {
     })
       .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt' })
       .sign(privateKey);
-    sessions.set(jti, { sub, role });
+    sessions.set(jti, { sub, role, workspaceKey: randomUUID() });
     return {
       jwt,
-      changeRole: (newRole) => sessions.set(jti, { sub, role: newRole }),
+      changeRole: (newRole) => {
+        if (sessions.has(jti))
+          sessions.set(jti, { sub, role: newRole, workspaceKey: randomUUID() });
+      },
       revoke: () => sessions.delete(jti),
     };
   }
-  async function verify(header) {
-    if (!header?.startsWith('Bearer ')) return null;
-    const { payload } = await jwtVerify(header.slice(7), publicKey, {
-      issuer,
-      audience,
-      algorithms: ['ES256'],
-      typ: 'at+jwt',
-      maxTokenAge: '5m',
-      requiredClaims: ['exp', 'sub', 'jti', 'iat'],
-    });
-    const session = sessions.get(payload.jti);
-    if (!session || session.sub !== payload.sub) return null;
-    const { role } = mapLabEmployee(payload.kind, payload.groups);
-    return role === session.role ? role : null;
-  }
+  const verify = syntheticEmployeeAccess(publicKey, (id) => sessions.get(id));
   const server = createApiServer(undefined, undefined, store, verify);
   const close = () => {
     sessions.clear();
@@ -86,6 +75,7 @@ export async function operatorLab(store) {
       (await issue('sandbox')).jwt,
       (await issue('partner')).jwt,
       (await issue('finance', { exp: 1 })).jwt,
+      (await issue('admin', { exp: Math.floor(Date.now() / 1000) + 3600 })).jwt,
       (await issue('admin', { aud: 'other' })).jwt,
       (await issue('admin', { iss: 'other' })).jwt,
     ]) {

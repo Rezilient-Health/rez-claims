@@ -20,6 +20,7 @@ import {
   createFrameworkStatus,
   IntakeResponse,
   Operator,
+  ManagedEmployee,
   AuditFilter,
   AuditPage,
   Connections,
@@ -97,7 +98,8 @@ export function createApiServer(
     list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
     command(command: LocalCommand, role: Operator): Promise<void>;
   },
-  access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
+  access:
+    Operator | ((authorization: string | undefined) => Promise<ManagedEmployee | null>) = 'sandbox',
   rehearsal = paymentRehearsal(),
   recoveryFolder?: string,
 ) {
@@ -115,6 +117,7 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
       let role: Operator;
+      let employee: ManagedEmployee | undefined;
       if (lab) {
         const session = lab(request, response);
         if (session && 'changed' in session) return send(200, { ok: true });
@@ -130,14 +133,15 @@ export function createApiServer(
           return send(401, { error: 'signed_out' });
         role = session?.role ?? 'observer';
       } else if (typeof access === 'function') {
-        const resolved = Operator.safeParse(
+        const resolved = ManagedEmployee.safeParse(
           await access(request.headers.authorization).catch(() => null),
         );
-        if (!resolved.success || resolved.data === 'sandbox') {
+        if (!resolved.success || resolved.data.expiresAt <= Date.now()) {
           response.setHeader('WWW-Authenticate', 'Bearer');
           return send(401, { error: 'unauthorized' });
         }
-        role = resolved.data;
+        employee = resolved.data;
+        role = employee.role;
       } else role = access;
       if (request.url === '/api/recovery-status') {
         if (!lab) return send(404, { error: 'unavailable' });
@@ -167,7 +171,7 @@ export function createApiServer(
         return result ? send(200, result) : send(409, { error: 'rehearsal_unavailable' });
       }
       if (request.method === 'GET' && request.url === '/api/session')
-        return send(200, { mode: 'managed', role, expiresAt: null });
+        return send(200, { mode: 'managed', ...(employee ?? { role, expiresAt: null }) });
       if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
         response.setHeader('Cache-Control', 'no-store');
         return send(200, await runHoldChecks());

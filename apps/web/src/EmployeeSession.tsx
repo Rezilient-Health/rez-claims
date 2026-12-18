@@ -5,6 +5,7 @@ import { Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
 const employeeSession = z.object({
+  workspaceKey: z.uuidv4().optional(),
   mode: z.enum(['simulation', 'managed']),
   role: Operator.nullable(),
   expiresAt: z.number().int().positive().nullable(),
