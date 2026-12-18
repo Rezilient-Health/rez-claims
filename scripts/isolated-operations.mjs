@@ -37,6 +37,7 @@ await browserSandbox(async ({ url, root }) => {
     });
     process.env.CLAIMS_DRILL_PORT = String(web.httpServer.address().port);
     await import('./operations-browser.mjs');
+    await import('./report-browser.mjs');
   } finally {
     running = false;
     await web?.close();

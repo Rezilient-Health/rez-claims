@@ -75,6 +75,10 @@ Open Operations → Reports → Audience preview. Each preview and CSV request u
 
 Employer rows aggregate by site and system. People and encounter counts are distinct within each row, so use the on-screen overall counts for a person who attended multiple sites. Missing benchmark values leave savings blank. Carrier rows include fictional claim, encounter and person identifiers. Payment dates select the original payment cohort. Later returns affect that cohort only through the selected end date. These test grants do not provision external logins or authorize delivery to an employer or carrier.
 
+**Check the sample savings calculation** in Operations → Reports → Audience preview. Select SYN-A, all sites, service dates and calendar year 2026. The fictional SYN-REFERENCE-2026 baseline covers two of three claims. North shows $195.00 in reference amounts less $150.00 allowed, or $45.00 in sample savings. Its $100.00 contractual discount is billed less allowed. South has no reference amount, so South and the combined report suppress savings. A zero reference counts as present and a negative difference stays negative. Bank returns affect net paid without changing the allowed comparison.
+
+The employer sample CSV includes `benchmarkSource`, `benchmarkClaims` and `benchmarkCents` for each site and system. A blank benchmark total or savings means incomplete coverage. Do not sum available site savings into an employer total when another site is incomplete. The preview checks the group, audience, location, date basis and inclusive dates against the response before displaying results or offering a download. Registered employer reporting remains separate and has no approved savings baseline.
+
 ## Registered group payment checks
 
 ### Bank holds in Operations reports

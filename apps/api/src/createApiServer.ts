@@ -388,7 +388,7 @@ export function createApiServer(
           const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
             '-',
           );
-          return csv(name, reportCsv(report, q));
+          return csv(name, reportCsv(report));
         }
         return send(200, report);
       }

@@ -36,14 +36,23 @@ const amounts = {
   returned: value,
   net: z.int(),
 };
-const totals = z.strictObject({
-  ...amounts,
-  people: value,
-  encounters: value,
-  claims: value,
-  discount: value,
-  savings: z.int().nullable(),
-});
+const totals = z
+  .strictObject({
+    ...amounts,
+    people: value,
+    encounters: value,
+    claims: value,
+    discount: value,
+    benchmarkClaims: value,
+    benchmarkCents: value.nullable(),
+    savings: z.int().nullable(),
+  })
+  .refine((t) => {
+    if (t.benchmarkClaims > t.claims || t.discount !== t.billed - t.allowed) return false;
+    if (!t.claims || t.benchmarkClaims !== t.claims)
+      return t.benchmarkCents === null && t.savings === null;
+    return t.benchmarkCents !== null && t.savings === t.benchmarkCents - t.allowed;
+  });
 export const ReportLine = z.strictObject({
   ...amounts,
   person: key,
@@ -57,6 +66,11 @@ export const ReportLine = z.strictObject({
 });
 export type ReportLine = z.infer<typeof ReportLine>;
 const summary = {
+  benchmarkSource: z.literal('SYN-REFERENCE-2026'),
+  basis: ReportRequest.shape.basis,
+  site: ReportRequest.shape.site,
+  from: ReportRequest.shape.from,
+  through: ReportRequest.shape.through,
   group,
   totals,
   bySite: z.array(z.strictObject({ site: key, system: key, totals })),

@@ -2,7 +2,7 @@ import { checkPhonePanel } from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const root = 'http://127.0.0.1:4311';
+const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT || '4311');
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({
@@ -34,11 +34,19 @@ try {
     await download.delete();
     return csv;
   };
-  assert.doesNotMatch(
-    await exportText('Download employer sample CSV'),
-    /SYN-P1|person,|encounter,/,
-  );
+  await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor();
+  await lab.getByText('Benchmark coverage · 0 of 1 claims').waitFor();
+  await lab.getByText('Benchmark $195.00 · Allowed $150.00').waitFor();
+  const employer = await exportText('Download employer sample CSV');
+  assert.doesNotMatch(employer, /SYN-P1|person,|encounter,/);
+  const [header, north, south] = employer.trim().split('\r\n').map((row) => row.split(','));
+  assert.deepEqual(header.slice(-3), ['benchmarkSource', 'benchmarkClaims', 'benchmarkCents']);
+  assert.deepEqual(north.slice(-3), ['SYN-REFERENCE-2026', '2', '19500']);
+  assert.equal(north[header.indexOf('savings')], '4500');
+  assert.deepEqual(south.slice(-3), ['SYN-REFERENCE-2026', '0', '']);
+  assert.equal(south[header.indexOf('savings')], '');
   await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor({ state: 'detached' });
   await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
   await lab.getByLabel('Preview audience').selectOption('carrier');
   await lab.getByText('SYN-P1 · SYN-C1').waitFor();
@@ -59,6 +67,16 @@ try {
   await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
   const scoped = await exportText('Download carrier sample CSV');
   assert.match(scoped, /SYN-B,payment,2026-01-21,2026-01-21,north/);
+  await p.route('**/api/sample-report?*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), basis: 'service' } });
+  }, { times: 1 });
+  await lab.getByLabel('Period end').fill('2026-01-22');
+  await lab.getByText('Report unavailable. Verify your access.').waitFor();
+  assert.equal(await lab.getByRole('button', { name: /Download/ }).count(), 0);
+  assert.doesNotMatch(await lab.innerText(), /SYN-P3/);
+  await lab.getByLabel('Period end').fill('2026-01-21');
+  await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
   const second = await context.newPage();
   await second.goto(root + '/demo/queue');
   const signIn = async (role) => {
@@ -114,6 +132,7 @@ try {
   assert.equal((await p.request.get(path)).status(), 403);
   const releaseEmployer = await holdExport('employer');
   await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor({ state: 'detached' });
   await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
   await releaseEmployer();
   await signIn('finance');

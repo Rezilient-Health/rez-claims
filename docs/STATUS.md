@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.42 surface outstanding pilot decisions in Operations and the evidence export · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.33 explain savings coverage by employer site and period · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.32 verify deployed reconciliation and approval holds against saved history |
-| Current item | H2.42 surface outstanding pilot decisions in Operations and the evidence export |
+| Previous item | H2.42 surface outstanding pilot decisions in Operations and the evidence export |
+| Current item | G3.33 explain savings coverage by employer site and period |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 01da9d8 |
-| Scope / paths | PilotEvidence, pilot review checklist, Operations browser and readiness docs. Synthetic evidence only. H2.41 requires human input and remains open. |
-| Next concrete step | Collect controlled evidence references for decisions 1–11 and H2.3 from the responsible reviewers. Keep unassigned roles open. |
+| Branch / base | feat/patient-link-alerts / 3010b72 |
+| Scope / paths | Report lab contracts, domain, API, browser and reporting docs. Isolated synthetic baseline only. Registered groups continue to require approved benchmarks. |
+| Next concrete step | Obtain an approved benchmark, date basis and exclusions before applying savings to registered groups. Continue reviewing the remaining phase gates against local evidence. |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.42 evidence below. |
+| Verification | See dated G3.33 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1439,3 +1439,7 @@ Operations desktop and mobile plus 24 independent Demo scenarios passed. Refresh
 ### December 18, 2026 — H2.42 surface outstanding pilot decisions in Operations and the evidence export — awaiting_review
 
 Operations Tests and the scenario JSON now share six pending pilot reviews covering decisions 1–11 and H2.3. Updated docs/READINESS.md and scripts/operations-browser.mjs. TypeScript build, web build, both pilot triggers, isolated PostgreSQL desktop and mobile Operations including specialist notes and unresolved follow-up, and all 24 Demo scenarios passed. Refreshed only the local web container. Read-only checks passed at 320, 660 and 1440 pixels with 1,128 claims in 82 runs, 214 saved Demo actions and 12 generated steps. All 45 incomplete historical registers remain held. H2.41 awaits external decisions. No acceptance granted or partner contact.
+
+### December 18, 2026 — G3.33 explain savings coverage by employer site and period — awaiting_review
+
+Updated report lab contracts, calculation, API, web preview, browser drills and docs/EMPLOYER_SCENARIOS.md. Employer sample CSV records the fictional source, coverage count and comparable total per site. Incomplete cohorts suppress savings. TypeScript and web build, 204 tests, isolated PostgreSQL Operations, report and registered employer browser drills, and all 24 Demo claims passed. Verified mismatched basis suppression, mobile role and site changes, partial coverage, negative differences and overflow. Refreshed local API and web only. Demo history verification, report browser and read-only smoke passed with 1,128 claims in 82 runs at 320, 660 and 1440 pixels. All 45 historical disputed registers remain held. Registered savings require business approval. H2.41 remains open.

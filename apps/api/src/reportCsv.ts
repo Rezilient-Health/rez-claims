@@ -1,5 +1,5 @@
-import type { RegisteredReport, ReportResult, ReportRequest } from '@rez-claims/contracts';
-export function reportCsv(report: ReportResult, q: ReportRequest) {
+import type { RegisteredReport, ReportResult } from '@rez-claims/contracts';
+export function reportCsv(report: ReportResult) {
   const header = ['group', 'basis', 'from', 'through', 'siteFilter', 'site', 'system'];
   const identity = ['person', 'encounter', 'claim', 'service', 'payment', 'returnDate'] as const;
   const financial = [
@@ -13,7 +13,7 @@ export function reportCsv(report: ReportResult, q: ReportRequest) {
     'net',
   ] as const;
   const counts = ['people', 'encounters', 'claims', 'discount', 'savings'] as const;
-  const prefix = [report.group, q.basis, q.from, q.through, q.site];
+  const prefix = [report.group, report.basis, report.from, report.through, report.site];
   const rows =
     report.audience === 'carrier'
       ? [
@@ -27,13 +27,23 @@ export function reportCsv(report: ReportResult, q: ReportRequest) {
           ]),
         ]
       : [
-          [...header, ...counts, ...financial],
+          [
+            ...header,
+            ...counts,
+            ...financial,
+            'benchmarkSource',
+            'benchmarkClaims',
+            'benchmarkCents',
+          ],
           ...report.bySite.map((r) => [
             ...prefix,
             r.site,
             r.system,
             ...counts.map((k) => r.totals[k]),
             ...financial.map((k) => r.totals[k]),
+            report.benchmarkSource,
+            r.totals.benchmarkClaims,
+            r.totals.benchmarkCents,
           ]),
         ];
   // Keys, dates, enums and integer cents have been checked by the strict schemas.

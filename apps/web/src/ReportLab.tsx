@@ -10,6 +10,26 @@ import {
 import { money } from './demoModel.js';
 
 const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
+function Benchmark({ totals }: { totals: ReportResult['totals'] }) {
+  return (
+    <div>
+      <span>
+        Benchmark coverage · {totals.benchmarkClaims} of {totals.claims} claims
+      </span>
+      {totals.benchmarkCents === null || totals.savings === null ? (
+        <div>Savings unavailable · missing benchmark</div>
+      ) : (
+        <>
+          <div>
+            Benchmark {money(totals.benchmarkCents)} · Allowed {money(totals.allowed)}
+          </div>
+          <strong>Sample benchmark less allowed {signed(totals.savings)}</strong>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ReportLab({ role }: { role: Operator }) {
   const [notice, notify] = useState('');
   function set(value: ReportRequest) {
@@ -34,7 +54,8 @@ export function ReportLab({ role }: { role: Operator }) {
       const r = await fetch('/api/sample-report?' + new URLSearchParams(q), { signal });
       if (!r.ok) throw Error();
       const parsed = ReportResult.parse(await r.json());
-      if (parsed.group !== q.group || parsed.audience !== q.audience) throw Error();
+      if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))
+        throw Error();
       return parsed;
     },
   });
@@ -155,12 +176,13 @@ export function ReportLab({ role }: { role: Operator }) {
           </div>
           <div className="op-line">
             <span>Contract discount {money(t.discount)}</span>
-            <span>
-              {t.savings === null
-                ? 'Savings unavailable · missing benchmark'
-                : 'Sample benchmark less allowed ' + signed(t.savings)}
-            </span>
+            <span>Sample baseline · {data.benchmarkSource}</span>
           </div>
+          <p>
+            Savings compare the fictional reference amount with allowed charges for the same claims.
+            Each total requires a benchmark for every claim. Returns affect net paid only.
+          </p>
+          <Benchmark totals={t} />
           {data.bySite.map((s) => (
             <div className="op-line" key={s.site + s.system}>
               <strong>
@@ -169,6 +191,7 @@ export function ReportLab({ role }: { role: Operator }) {
               <span>
                 Claims {s.totals.claims} · Lines {s.totals.lines} · Net paid {signed(s.totals.net)}
               </span>
+              {data.bySite.length > 1 && <Benchmark totals={s.totals} />}
             </div>
           ))}
           {data.audience === 'carrier' &&

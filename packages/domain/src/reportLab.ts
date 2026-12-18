@@ -55,6 +55,8 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     const included = q.basis === 'service' ? within(c.service) : !!pay[0] && within(pay[0].date);
     if (!included) continue;
     const { group, benchmark, ...fields } = c;
+    if (benchmark !== null && (!Number.isSafeInteger(benchmark) || benchmark < 0))
+      throw Error('INVALID_BENCHMARK');
     benchmarks.set(c.claim, benchmark);
     selected.add(c.claim);
     const gross = pay[0]?.cents ?? 0,
@@ -76,7 +78,11 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     ) => rows.reduce((n, r) => n + r[k], 0);
     const billed = sum('billed'),
       allowed = sum('allowed');
-    const complete = rows.length > 0 && rows.every((r) => benchmarks.get(r.claim) != null);
+    const covered = rows.filter((r) => benchmarks.get(r.claim) != null);
+    const benchmarkCents =
+      covered.length && covered.length === rows.length
+        ? covered.reduce((n, r) => n + benchmarks.get(r.claim)!, 0)
+        : null;
     return {
       people: new Set(rows.map((r) => r.person)).size,
       encounters: new Set(rows.map((r) => r.encounter)).size,
@@ -90,7 +96,9 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
       returned: sum('returned'),
       net: sum('net'),
       discount: billed - allowed,
-      savings: complete ? rows.reduce((n, r) => n + benchmarks.get(r.claim)!, 0) - allowed : null,
+      benchmarkClaims: covered.length,
+      benchmarkCents,
+      savings: benchmarkCents === null ? null : benchmarkCents - allowed,
     };
   }
   const totals = summarize(detail);
@@ -105,7 +113,7 @@ export function projectReport(request: ReportRequest, claims: Source[], journal:
     ...pair,
     totals: summarize(detail.filter((d) => d.site === pair.site && d.system === pair.system)),
   }));
-  const common = { group: q.group, totals, bySite, ledgerNet };
+  const common = { ...q, benchmarkSource: 'SYN-REFERENCE-2026', totals, bySite, ledgerNet };
   return ReportResult.parse(
     q.audience === 'carrier'
       ? { ...common, audience: 'carrier', detail }

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ReportResult } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { sampleReport, projectReport } from '@rez-claims/domain';
 
@@ -25,6 +26,8 @@ test('RP-01 and RP-03 count people, visits, lines and postings once and reconcil
     returned: 10000,
     net: 3000,
     discount: 18000,
+    benchmarkClaims: 2,
+    benchmarkCents: null,
     savings: null,
   });
   assert.equal(summary.ledgerNet, 3000);
@@ -42,6 +45,7 @@ test('RP-01 and RP-03 count people, visits, lines and postings once and reconcil
 });
 test('RP-02 discounts are distinct from benchmark comparisons and incomplete benchmarks suppress totals', () => {
   const north = sampleReport({ ...q, site: 'north' });
+  assert.equal(north.totals.benchmarkCents, 19500);
   assert.equal(north.totals.savings, 4500);
   assert.equal(north.totals.discount, 10000);
   assert.equal(sampleReport({ ...q, site: 'south' }).totals.savings, null);
@@ -81,8 +85,48 @@ test('unbalanced claims, orphan payments and duplicate conflicts stop the report
     date: q.from,
     cents: 250,
   };
+  for (const benchmark of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN])
+    assert.throws(() => projectReport(q, [{ ...claim, benchmark }], []), /INVALID_BENCHMARK/);
+  const zero = projectReport(q, [{ ...claim, benchmark: 0 }], []);
+  assert.equal(zero.totals.savings, -300);
+  assert.equal(zero.totals.benchmarkClaims, 1);
   assert.throws(() => projectReport(q, [{ ...claim, member: 51 }], []));
   assert.throws(() => projectReport(q, [], [post]));
   assert.throws(() => projectReport(q, [claim], [post, { ...post, cents: 200 }]));
   assert.throws(() => projectReport(q, [claim], [{ ...post, kind: 'returned' }]));
+});
+
+test('RP-02 rejects partial savings, inaccurate differences and overflowing benchmark totals', () => {
+  const all = sampleReport(q);
+  const north = sampleReport({ ...q, site: 'north' });
+  for (const [report, changes] of [
+    [all, { savings: 4500 }],
+    [all, { benchmarkCents: 19500 }],
+    [north, { savings: 4501 }],
+    [north, { benchmarkClaims: 3 }],
+    [north, { discount: 4500 }],
+  ] as const) {
+    assert.equal(
+      ReportResult.safeParse({ ...report, totals: { ...report.totals, ...changes } }).success,
+      false,
+    );
+  }
+  assert.equal(sampleReport({ ...q, through: q.from }).totals.savings, null);
+  const source = {
+    group: q.group,
+    person: 'SYN-P1',
+    encounter: 'SYN-E1',
+    site: 'SYN-NORTH',
+    system: 'SYN-X',
+    service: q.from,
+    lines: 1,
+    billed: 500,
+    allowed: 300,
+    member: 50,
+    liability: 250,
+    benchmark: Number.MAX_SAFE_INTEGER,
+  };
+  assert.throws(() =>
+    projectReport(q, [{ ...source, claim: 'SYN-C1' }, { ...source, claim: 'SYN-C2' }], []),
+  );
 });
