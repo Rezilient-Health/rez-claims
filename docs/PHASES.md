@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.30 flag broken synthetic patient links before claim approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.26 rehearse a patient link escalation in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **C2.26** — Show a persisted Demo hold, source comparison and separate reviewer approval without changing patient records.
 - [x] **H2.30** — Surface missing or mismatched patient links on the affected claim and in Operations alerts, then verify safe recovery.
 - [x] **H2.29** — Extend the synthetic handoff, verify restored family and repeat-visit links and show version-specific evidence in Operations.
 - [x] **C2.25** — Detect changes between directory and visit pages and require an explicit refresh before presenting shifted records.

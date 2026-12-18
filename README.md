@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.30 flag broken synthetic patient links before claim approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.26 rehearse a patient link escalation in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.29 recover family identities and paged claim histories alongside the pending remittance | H2.30 flag broken synthetic patient links before claim approval · awaiting_review | Rehearse a patient link mismatch and recovery in the independent Demo | H2.2 complete the employee pilot once access and retention controls are approved |
+| H2.30 flag broken synthetic patient links before claim approval | C2.26 rehearse a patient link escalation in Demo · awaiting_review | Review the optional WM-10481 patient hold in Demo and confirm the escalation wording | C2.5 determine organization ownership and future MPI matching with Richard |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

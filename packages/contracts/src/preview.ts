@@ -38,6 +38,9 @@ export const ReviewAction = z.enum([
   'Price claim',
   'Resolve hold',
   'Escalate review',
+  'Simulate patient mismatch',
+  'Compare 837 and registry',
+  'Confirm original patient link',
   'Approve claim',
   'Prepare payment run',
   'Confirm funding',
@@ -93,3 +96,20 @@ export const PreviewClaim = z.object({
 });
 export type Claim = z.infer<typeof PreviewClaim>;
 export const PreviewQueue = z.array(PreviewClaim);
+
+// The walkthrough has exactly two encounters per generated person. This is
+// evidence for a scripted exercise only, never a patient matching algorithm.
+export function demoCompanionVisit(claim: Claim, claims: Claim[]) {
+  const visits = claims.filter(
+    (other) => other.id !== claim.id && other.patient.id === claim.patient.id,
+  );
+  const other = visits[0];
+  return visits.length === 1 &&
+    other &&
+    other.patient.name === claim.patient.name &&
+    other.member === claim.member &&
+    other.submittedPayerId === claim.submittedPayerId &&
+    other.serviceDate !== claim.serviceDate
+    ? other
+    : undefined;
+}

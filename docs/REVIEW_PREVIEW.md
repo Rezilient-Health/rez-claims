@@ -4,6 +4,12 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Show a patient link escalation
+
+Open WM-10481 in **Demo → Review queue**. Advance through pricing until **Approve claim** is available. Choose **Simulate patient mismatch**. Return to the queue and reopen the escalated row marked **Check patient link**. The proposed link relies on shared subscriber coverage.
+
+Choose **Compare 837 and registry**. Compare the submitted details with the separate visit WM-10469 for the same fictional patient. Choose **Confirm original patient link** to discard the proposed link. The reviewer still needs to approve the claim before starting the payment run. Both actions are recorded in Demo history. The exercise leaves the Operations registry unchanged and makes no MPI or payer request.
+
 ## Show two visits for one patient
 
 Search **Demo → Review queue** for `Sam Example` or `DEMO-PT-1002`. Open **Details** on WM-10481 and WM-10469. Compare the patient ID, the two claim IDs and the service dates. Open the claim flow, then **Review 837**. Once a simulated remittance has been sent, use **Review 835** in Payments or Outbound. The patient card is internal context from the walkthrough. The submitted payer comes from the simulated 837. Neither a bank transfer nor an 835 verifies patient identity or coverage.

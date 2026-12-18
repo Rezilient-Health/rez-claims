@@ -266,7 +266,9 @@ export function Demo() {
                             {c.stage === 'receipt'
                               ? 'Review escalation'
                               : c.stage === 'held'
-                                ? 'Resolve hold'
+                                ? c.reason === 'Check patient link'
+                                  ? 'Operations · Verify original 837'
+                                  : 'Resolve hold'
                                 : 'Review correction'}
                           </small>
                         )}

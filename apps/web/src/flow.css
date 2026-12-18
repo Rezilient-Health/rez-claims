@@ -255,3 +255,11 @@
     display: none;
   }
 }
+
+.next-step .link-comparison {
+  margin-block: 12px;
+  background: white;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { Action } from '@rez-claims/contracts';
+import { demoCompanionVisit, type Action } from '@rez-claims/contracts';
 import { createPreview } from '@rez-claims/api';
 
 function fixture(t: TestContext, index: number) {
@@ -101,4 +101,48 @@ test('quarantine and intake rejection require a new submission before pricing', 
   assert.equal(get().stage, 'receipt');
   assert.equal(get().run, 3);
   replay();
+});
+
+test('Demo patient mismatch survives replay and requires comparison before separate approval', (t) => {
+  const { get, attempt, run, replay } = fixture(t, 1);
+  const original = get();
+  assert.equal(attempt('Simulate patient mismatch'), false);
+  run(...toEligibility, 'Check eligibility', 'Price claim', 'Simulate patient mismatch');
+  assert.equal(get().reason, 'Check patient link');
+  assert.equal(get().status, 'Escalated');
+  assert.equal(attempt('Confirm original patient link'), false);
+  replay();
+  for (const step of [0, 1]) {
+    if (step) run('Compare 837 and registry');
+    for (const action of [
+      'Approve claim',
+      'Resolve hold',
+      'Restart demo',
+      'Prepare payment run',
+      'Send remittance',
+    ] as const)
+      assert.equal(attempt(action), false);
+    replay();
+  }
+  run('Confirm original patient link');
+  assert.equal(get().stage, 'review');
+  assert.deepEqual(get().patient, original.patient);
+  assert.equal(get().reason, original.reason);
+  assert.equal(attempt('Prepare payment run'), false);
+  run('Approve claim');
+  replay();
+});
+
+test('Demo comparison requires a unique second encounter with consistent evidence', (t) => {
+  const claim = fixture(t, 1).get();
+  const other = fixture(t, 13).get();
+  assert.equal(demoCompanionVisit(claim, [claim, other]), other);
+  for (const visits of [
+    [claim],
+    [other, other],
+    [{ ...other, member: 'other' }],
+    [{ ...other, serviceDate: claim.serviceDate }],
+  ]) {
+    assert.equal(demoCompanionVisit(claim, visits), undefined);
+  }
 });

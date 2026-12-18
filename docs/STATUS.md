@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.30 flag broken synthetic patient links before claim approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.26 rehearse a patient link escalation in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.29 recover family identities and paged claim histories alongside the pending remittance |
-| Current item | H2.30 flag broken synthetic patient links before claim approval |
+| Previous item | H2.30 flag broken synthetic patient links before claim approval |
+| Current item | C2.26 rehearse a patient link escalation in Demo |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / b2fe91c |
-| Scope / paths | Local claim and registry evidence, alert contract, reviewer and Operations UI, remittance and browser tests. Synthetic routing only. |
-| Next concrete step | Rehearse a patient link mismatch and recovery in the independent Demo |
-| Next item in phase | H2.2 complete the employee pilot once access and retention controls are approved |
-| Next queued package | H2.2 complete the employee pilot once access and retention controls are approved |
+| Branch / base | feat/patient-link-alerts / fbad38b |
+| Scope / paths | Independent Demo preview contract, history, claim flow, queue and touch tests. Synthetic examples only. |
+| Next concrete step | Review the optional WM-10481 patient hold in Demo and confirm the escalation wording |
+| Next item in phase | C2.5 determine organization ownership and future MPI matching with Richard |
+| Next queued package | C2.5 determine organization ownership and future MPI matching with Richard |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.30 evidence below. |
+| Verification | See dated C2.26 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -941,3 +941,9 @@ H2.29. Added synthetic family staging and verification in scripts/registry-backu
 Added a synthetic patient link warning across local review, Operations, alerts and payment evidence. The registry checks the generated patient and submitted payer. Affected approved claims block registered employer snapshots and comparisons. File details withhold the suspect registry ID. The independent Demo explains verification in the identity panel. Operations is a suggested contact only. No identity ownership, correction rights or MPI link are implied.
 
 `npm run check` passed 149 tests. `npm run test:remittance` verified missing and swapped links, wrong payer, approval and reservation blocks, report protection and recovery for 837P and 837I at both 835 triggers. `scripts/mixed-receipt-drill.mjs --browser`, `scripts/isolated-operations.mjs` and `scripts/phone-demo.mjs` passed with disposable synthetic data. Browser responses simulated the warning separately from database fault injection. All 18 touch actions and both documents passed at 320, 390 and 430 CSS pixels. Local preview returned 1,128 rows with zero patient alerts after restart. The pg client concurrency deprecation remains. Physical device and employee review are pending.
+
+### December 17, 2026 — C2.26 rehearse a patient link escalation in Demo — awaiting_review
+
+Added three recorded Demo actions in the preview contract and API, a queue warning, comparison and return to review in ClaimFlow, and updated the walkthrough in REVIEW_PREVIEW. Only an approval-ready sample with a unique matching second visit can enter the exercise. The hold survives replay, prevents generic resolution and payment, and leaves both generated patient records unchanged. The second encounter illustrates a scripted match only. No real identity, eligibility or payer decision is made.
+
+`npm run check` passed 151 tests including replay, bypass and ambiguous visit checks. `node scripts/phone-demo.mjs` passed the original 18 actions plus the optional hold, queue return, comparison with WM-10469, separate approval and both documents at 320, 390 and 430 CSS pixels. `node scripts/isolated-operations.mjs` passed the original presentation and desktop and mobile Operations checks using a disposable database. The local API was refreshed and WM-10481 was at review with the exercise available. Existing history was preserved. The prior pg warning remains. Physical device testing and human review are pending.

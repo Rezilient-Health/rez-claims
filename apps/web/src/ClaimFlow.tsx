@@ -2,7 +2,13 @@ import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
 import { Investigation } from './Investigation.js';
 import { Link } from 'react-router-dom';
-import type { Action, Claim, Command, DemoStage } from '@rez-claims/contracts';
+import {
+  demoCompanionVisit,
+  type Action,
+  type Claim,
+  type Command,
+  type DemoStage,
+} from '@rez-claims/contracts';
 import { DemoBank } from './DemoBank.js';
 import {
   reviewUrl,
@@ -63,7 +69,19 @@ const resolutions: Record<string, string> = {
 };
 function describe(c: Claim): [string, string, string] {
   const amount = money(totals(c).allowed);
-  const resolution = resolutions[c.reason]!;
+  if (c.stage === 'held' && c.reason === 'Check patient link') {
+    return [
+      'Operations',
+      c.evidence,
+      c.flowActions.includes('Compare 837 and registry')
+        ? 'Compare the individual member and submitted payer on the original 837 with the synthetic registry for this service date.'
+        : 'The individual details match the original record. Discard the proposed link and return this claim to the reviewer. Approval is still required.',
+    ];
+  }
+  const resolution =
+    c.history.at(-1)?.action === 'Confirm original patient link'
+      ? 'Operations verified the original patient link.'
+      : resolutions[c.reason]!;
   switch (c.stage) {
     case 'receipt':
       return [
@@ -232,6 +250,7 @@ export function ClaimFlow({
     claims.find((row) => row.id === id) ??
     claims.find((row) => row.reason === 'Manual review') ??
     claims[0]!;
+  const otherVisit = demoCompanionVisit(c, claims);
   const [showSteps, toggleSteps] = useState(false);
   const escalatedReceipt = c.status === 'Escalated' && c.stage === 'receipt';
   const [owner, summary, next] = escalatedReceipt
@@ -351,6 +370,22 @@ export function ClaimFlow({
           )}
           <div className={'next-step ' + (held ? 'caution' : '')}>
             <strong>What happens next</strong>
+            {otherVisit && c.flowActions.includes('Confirm original patient link') && (
+              <div className="link-comparison">
+                <strong>Original 837 · {c.serviceDate}</strong>
+                <p>
+                  {c.patient.name} · {c.member} · {c.submittedPayerId}
+                </p>
+                <strong>Demo registry · {otherVisit.patient.id}</strong>
+                <p>
+                  {otherVisit.patient.name} · {otherVisit.member} · {otherVisit.submittedPayerId}
+                </p>
+                <p>
+                  Other visit · {otherVisit.id} · {otherVisit.serviceDate}
+                </p>
+                <small>Simulated match · MPI disconnected · Payer unverified</small>
+              </div>
+            )}
             <p>{next}</p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">

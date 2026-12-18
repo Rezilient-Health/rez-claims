@@ -1,7 +1,13 @@
 import { assertBalanced } from '@rez-claims/domain';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PreviewQueue, ReviewEvent, type Claim, type Command } from '@rez-claims/contracts';
+import {
+  demoCompanionVisit,
+  PreviewQueue,
+  ReviewEvent,
+  type Claim,
+  type Command,
+} from '@rez-claims/contracts';
 
 const scenarios = [
   [
@@ -29,7 +35,20 @@ const scenarios = [
 function samples(): Claim[] {
   // Each synthetic person has two encounters, three days apart. Keep this
   // fixture namespace separate from the Operations registry and file intake.
-  const names = ['Robin', 'Sam', 'Casey', 'Jo', 'Jordan', 'Drew', 'Kai', 'Alex', 'Taylor', 'Morgan', 'Lee', 'Jamie'];
+  const names = [
+    'Robin',
+    'Sam',
+    'Casey',
+    'Jo',
+    'Jordan',
+    'Drew',
+    'Kai',
+    'Alex',
+    'Taylor',
+    'Morgan',
+    'Lee',
+    'Jamie',
+  ];
   return Array.from({ length: 24 }, (_, i) => {
     const person = i % names.length;
     const [reason, evidence] = scenarios[[0, 4, 1, 2, 4, 3, 4, 0, 1, 4][i % 10]!]!;
@@ -125,8 +144,22 @@ const transitions: Record<Claim['stage'], Transitions> = {
   rejected: { 'Resubmit correction': 'receipt' },
 };
 
-function flow(claim: Claim): Transitions {
+function patientHold(c: Claim) {
+  const action = c.history.at(-1)?.action;
+  return (
+    c.stage === 'held' &&
+    (action === 'Simulate patient mismatch' || action === 'Compare 837 and registry')
+  );
+}
+
+function flow(claim: Claim, claims: Claim[]): Transitions {
   if (claim.stage === 'receipt') return transitions.receipt;
+  if (patientHold(claim)) {
+    if (!demoCompanionVisit(claim, claims)) return {};
+    return claim.history.at(-1)?.action === 'Simulate patient mismatch'
+      ? { 'Compare 837 and registry': 'held' }
+      : { 'Confirm original patient link': 'review' };
+  }
   let next = transitions[claim.stage];
   if (claim.stage === 'held' && claim.history.at(-1)?.action !== 'Escalate review') {
     next = { 'Resolve hold': 'pricing' };
@@ -142,6 +175,8 @@ function flow(claim: Claim): Transitions {
       next = { 'Resolve hold': 'review', 'Escalate review': 'held' };
     }
   }
+  if (next['Approve claim'] && demoCompanionVisit(claim, claims))
+    next = { ...next, 'Simulate patient mismatch': 'held' };
   // Keep an approved reservation visible until the simulated payment reconciles.
   if (
     ['initiation', 'remittance', 'acknowledgment', 'settlement', 'reconciliation'].includes(
@@ -165,7 +200,7 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
     claim.status = 'Pending';
   } else if (action === 'Archive file') {
     claim.status = 'Pending';
-  } else if (action === 'Resolve hold') {
+  } else if (action === 'Resolve hold' || action === 'Confirm original patient link') {
     claim.resolved = true;
     claim.status = destination === 'pricing' ? 'Pending' : 'In review';
   } else if (destination === 'review') {
@@ -185,7 +220,7 @@ export function createPreview(directory: string) {
   function apply(event: Claim['history'][number], persist: boolean) {
     const claim = claims.find((row) => row.id === event.id);
     if (!claim || event.revision !== claim.history.length) return false;
-    const destination = flow(claim)[event.action];
+    const destination = flow(claim, claims)[event.action];
     if (!destination && !available(claim).includes(event.action)) return false;
     if (event.action === 'Approve claim' || event.action === 'Send remittance') {
       const paid = claim.pricedLines.reduce((sum, l) => sum + l.allowed, 0);
@@ -230,7 +265,19 @@ export function createPreview(directory: string) {
   return {
     list: () =>
       PreviewQueue.parse(
-        claims.map((c) => ({ ...c, actions: available(c), flowActions: Object.keys(flow(c)) })),
+        claims.map((c) => ({
+          ...c,
+          ...(patientHold(c)
+            ? {
+                reason: 'Check patient link',
+                resolved: false,
+                evidence:
+                  'The proposed registry link uses shared subscriber coverage. It could belong to another person. Operations must verify the individual before approval or payment.',
+              }
+            : {}),
+          actions: available(c),
+          flowActions: Object.keys(flow(c, claims)),
+        })),
       ),
     update: (command: Command) => apply({ ...command, at: new Date().toISOString() }, true),
   };

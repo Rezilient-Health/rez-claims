@@ -55,8 +55,25 @@ try {
       await tap(page.getByRole('button', { name: /View steps/ }), 'View stages');
       assert.equal(await page.locator('#flow-stages li:visible').count(), 14);
       await tap(page.getByRole('button', { name: /Hide steps/ }), 'Hide stages');
-      for (const action of presentationActions)
+      for (const action of presentationActions) {
+        if (action === 'Approve claim') {
+          const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
+          await command('Simulate patient mismatch');
+          await page.getByText('Escalated · Check patient link').waitFor();
+          await page.goto(root + '/queue');
+          await page.getByText('Operations · Verify original 837').waitFor();
+          await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Reopen mismatch');
+          await command('Compare 837 and registry');
+          await page
+            .locator('.link-comparison')
+            .getByText(/Other visit · WM-10469/)
+            .waitFor();
+          assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
+          await command('Confirm original patient link');
+          await page.getByText(/Operations verified the original patient link/).waitFor();
+        }
         await tap(page.getByRole('button', { name: action, exact: true }), action);
+      }
       await tap(page.getByRole('link', { name: 'View payments' }), 'View payments');
       assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
       const row = page.locator('.pipeline li').filter({ hasText: 'WM-10481' });
@@ -75,7 +92,10 @@ try {
         .waitFor();
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 837');
       assert.deepEqual(errors, []);
-      console.log(width + 'px touch workflow passed for all 18 actions and both documents');
+      console.log(
+        width +
+          'px touch workflow passed for 18 actions, patient hold and recovery and both documents',
+      );
     } finally {
       await page.close();
       await rm(dir, { recursive: true, force: true });
