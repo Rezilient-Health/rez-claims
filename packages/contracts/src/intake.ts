@@ -39,6 +39,21 @@ const MixedFile = z.object({
         claimReference: CanonicalClaim.shape.claimReference,
         transaction: z.string().min(1),
         segment: z.int().positive(),
+        intake: z.object({
+          status: z.enum(['passed', 'held', 'rejected']),
+          reasons: z.array(
+            z.enum([
+              'INVALID_CLAIM',
+              'PAYER_MISMATCH',
+              'INVALID_FILING_INDICATOR',
+              'INVALID_NPI_CHECKSUM',
+              'CHARGE_MISMATCH',
+              'EXACT_DUPLICATE',
+              'POTENTIAL_DUPLICATE',
+            ]),
+          ),
+          matchedSegment: z.int().positive().nullable(),
+        }),
         billedCents: CanonicalClaim.shape.billedCents,
         lines: CanonicalClaim.shape.lines,
       }),

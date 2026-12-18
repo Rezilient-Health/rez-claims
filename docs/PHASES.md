@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.13 review per-claim intake checks before mixed shadow routing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.13** — Apply intake checks in archived order before routing, isolate duplicate and invalid claims, and show outcomes in receipt detail.
 - [x] **B2.12** — Import a known generated original and duplicate through local archive verification, test repeat execution and open both in File intake.
 - [x] **B2.11** — Provide checked receipt summaries and individual service lines for mixed files and duplicate deliveries on mobile and desktop.
 - [x] **B2.10** — Re-read mixed archives and verify every saved claim and identity link before startup without creating or repairing records.

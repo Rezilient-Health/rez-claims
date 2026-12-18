@@ -657,3 +657,6 @@ h3 {
   min-height: 44px;
   min-width: 44px;
 }
+.indexed-claims .intake-result {display:block; color:#176449; font-size:14px; margin-top:4px}
+.indexed-claims .intake-result.held {color:#854408}
+.indexed-claims .intake-result.rejected {color:#b21c36}

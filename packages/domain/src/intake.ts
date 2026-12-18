@@ -39,3 +39,42 @@ export function intakeChecks(input: unknown, payer: string, prior: readonly Cano
   const possible = !errors.length && similar.some((p) => services(p) === services(c));
   return { errors, holds: possible ? ['POTENTIAL_DUPLICATE'] : [] };
 }
+
+// Synthetic shadow scope is one original receipt. Transport replays are excluded
+// before this step. Only claims passing intake can establish duplicate history.
+export function mixedIntake(claims: readonly CanonicalClaim[], payer: string) {
+  const first = claims[0]?.source;
+  const references = new Map<string, CanonicalClaim>();
+  const encounters = new Map<string, CanonicalClaim>();
+  let previous = 0;
+  return claims.map((claim) => {
+    const source = claim.source;
+    if (
+      source.receiptId !== first?.receiptId ||
+      source.sha256 !== first.sha256 ||
+      source.interchange !== first.interchange ||
+      source.claimSegment <= previous
+    )
+      throw Error('INVALID_MIXED_SEQUENCE');
+    previous = source.claimSegment;
+    const match = [claim.memberId, claim.billingNpi, dates(claim)];
+    const ref = JSON.stringify([...match, claim.claimReference]);
+    const encounter = JSON.stringify([...match, services(claim)]);
+    const prior = references.get(ref) ?? encounters.get(encounter);
+    const { errors, holds } = intakeChecks(claim, payer, prior ? [prior] : []);
+    if (!errors.length) {
+      references.set(ref, claim);
+      if (!encounters.has(encounter)) encounters.set(encounter, claim);
+    }
+    return {
+      status: errors.length
+        ? ('rejected' as const)
+        : holds.length
+          ? ('held' as const)
+          : ('passed' as const),
+      reasons: errors.length ? errors : holds,
+      matchedSegment:
+        errors.includes('EXACT_DUPLICATE') || holds.length ? prior!.source.claimSegment : null,
+    };
+  });
+}

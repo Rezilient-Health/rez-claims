@@ -1,3 +1,4 @@
+import { mixedIntake } from '@rez-claims/domain';
 import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
@@ -212,9 +213,11 @@ export function createReceiptStore(url: string) {
           }),
         );
         await mixedIndex(db, 'verify')(original, receipt.sha256, bytes.length, claims);
+        const decisions = mixedIntake(claims, 'SYN-P');
         return ReceivedFile.parse({
           format: 'MIXED_837',
-          claims: claims.map((c) => ({
+          claims: claims.map((c, i) => ({
+            intake: decisions[i],
             type: c.type,
             claimReference: c.claimReference,
             transaction: c.source.transaction,

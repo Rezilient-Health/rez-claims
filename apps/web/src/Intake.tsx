@@ -1,4 +1,4 @@
-import { label as reasonLabel, human } from './ReviewReason.js';
+import { label as reasonLabel, human, notes } from './ReviewReason.js';
 import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -285,10 +285,27 @@ export function FileDetail({
             <details key={claim.segment}>
               <summary>
                 Claim {claim.claimReference} · {claim.type} · {money(claim.billedCents)}
+                <span className={'intake-result ' + claim.intake.status}>
+                  {claim.intake.status === 'passed'
+                    ? 'Intake passed'
+                    : claim.intake.status === 'held'
+                      ? 'Reviewer hold'
+                      : 'Rejected at intake'}
+                  {claim.intake.reasons.length > 0 && ' · ' + reasonLabel(claim.intake.reasons[0])}
+                </span>
               </summary>
               <p>
                 Transaction {claim.transaction} · Claim segment {claim.segment}
               </p>
+              {claim.intake.reasons.map((reason) => (
+                <p key={reason}>
+                  {notes[reason]?.[1] ?? reasonLabel(reason)} <strong>Next step</strong> ·{' '}
+                  {notes[reason]?.[2] ?? 'Review the original claim.'}
+                </p>
+              ))}
+              {claim.intake.matchedSegment !== null && (
+                <p>Earlier match · Claim segment {claim.intake.matchedSegment} in this file</p>
+              )}
               {claim.lines.map((line) => (
                 <p key={line.lineNo}>
                   <strong>

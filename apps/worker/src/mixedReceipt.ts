@@ -1,6 +1,6 @@
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { syntheticRouter, routingOwner } from '@rez-claims/domain';
+import { mixedIntake, syntheticRouter, routingOwner } from '@rez-claims/domain';
 import { decodeSyntheticBatch } from './fixtureDecoder.js';
 
 type Assignment = {
@@ -32,7 +32,19 @@ export async function previewMixedReceipt(
   if (decoded.status === 'duplicate') return decoded;
   const { claims } = decoded;
   const resolve = syntheticRouter(directory);
-  const rows = claims.map((claim) => {
+  const decisions = mixedIntake(claims, 'SYN-P');
+  const rows = claims.map((claim, i) => {
+    const intake = decisions[i]!;
+    if (intake.status === 'rejected') return { claim, status: 'rejected' as const, intake };
+    if (intake.status === 'held')
+      return {
+        claim,
+        status: 'held' as const,
+        intake,
+        reason: intake.reasons[0]!,
+        owner: 'Reviewer',
+        evidence: [],
+      };
     const candidates = assignments.filter(
       (a) => a.receiptId === receiptId && a.claimSegment === claim.source.claimSegment,
     );

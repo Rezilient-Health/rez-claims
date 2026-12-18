@@ -8,7 +8,7 @@ export { InboundReceiptPoller } from './files/InboundReceiptPoller.js';
 export { checkEligibility } from './eligibility.js';
 export { publishSyntheticProbe } from './files/localDelivery.js';
 export { assertBalanced } from './balance.js';
-export { intakeChecks, validNpiChecksum } from './intake.js';
+export { mixedIntake, intakeChecks, validNpiChecksum } from './intake.js';
 export { syntheticAdvisor, samplePilot, type Audit } from './advice.js';
 export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';

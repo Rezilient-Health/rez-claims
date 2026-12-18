@@ -37,6 +37,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate) {
       for (const claim of ['Claim A · 837P', 'Claim B · 837P', 'Claim C · 837I']) {
         await dialog.locator('summary').filter({ hasText: claim }).tap();
       }
+      assert.equal(await dialog.getByText('Intake passed').count(), 3);
       await dialog.getByText('Line 2 · LAB').waitFor();
       await dialog.getByText('Transaction 02 · Claim segment 11').waitFor();
       assert.equal(await dialog.locator('pre').count(), 0);
