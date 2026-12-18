@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.40 retain synthetic acknowledgment receipt links for audit after restart · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.41 surface verified 835 reply receipt details in the claim audit view · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.41** — Show claim, receipt and remittance references together and hide disputed evidence on desktop and mobile.
 - [x] **F2.40** — Record response receipt IDs with claim events and detect missing or conflicting archived evidence before reconciliation.
 - [x] **F2.39** — Run accepted 999, rejected 999 and rejected TA1 replies through both transports with duplicate, conflict and role checks.
 - [x] **F2.38** — Bind synthetic replies to the archived original receipt, published 835 digest, document ID and claim trace.

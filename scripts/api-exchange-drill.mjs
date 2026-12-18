@@ -428,6 +428,10 @@ async function exercise(transport, response) {
       }
       worker = await localRuns(url, root, lab);
       assert.deepEqual(await claim(), intact);
+      if (!ssh && response === '999_REJECTED' && process.argv.includes('--browser')) {
+        const { checkReplyAudit } = await import('./reply-audit-browser.mjs');
+        await checkReplyAudit({ root, url, store, id, claim: intact, receiptId, setEvidence });
+      }
       if (response !== '999_ACCEPTED') {
         const rejected = await claim();
         assert.equal(rejected.payment, 'SETTLED');

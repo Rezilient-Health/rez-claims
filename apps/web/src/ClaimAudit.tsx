@@ -95,27 +95,82 @@ function demoEntries(c: Claim): Entry[] {
   return entries;
 }
 
-function localEntries(c: Batch['claims'][number]): Entry[] {
-  const entries: Entry[] = c.events.map((e) => ({
-    at: e.at,
-    revision: e.revision,
-    title: human(e.action),
-    actor: human(e.actor),
-    detail: (
-      <>
-        {e.amount !== null && <span>{money(e.amount)}</span>}
-        {e.resolution && <span>{human(e.resolution)}</span>}
-      </>
-    ),
-    evidence: (e.actor_id || e.bank_reference || e.evidence_ref) && (
-      <details>
-        <summary>References</summary>
-        {e.actor_id && <span>Actor · {e.actor_id}</span>}
-        {e.bank_reference && <span>Bank confirmation · {e.bank_reference}</span>}
-        {e.evidence_ref && <span>Evidence · {e.evidence_ref}</span>}
-      </details>
-    ),
-  }));
+function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
+  const remit = c.documents.find((doc) => doc.kind === '835');
+  const entries: Entry[] = c.events.map((e) => {
+    if (['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'].includes(e.action)) {
+      const [kind, result] = e.action.split('_');
+      const disputed =
+        c.responseIssue ||
+        !remit?.sent ||
+        remit.response !== e.action ||
+        !remit.sha256 ||
+        remit.summary?.trace !== c.id ||
+        (e.actor === 'synthetic exchange' && !e.evidence_ref);
+      return {
+        at: e.at,
+        revision: e.revision,
+        title: '835 response · ' + kind + (result === 'ACCEPTED' ? ' accepted' : ' rejected'),
+        actor:
+          e.actor === 'synthetic exchange'
+            ? 'Simulated file exchange'
+            : s3
+              ? 'S3 demo'
+              : 'Simulated gateway',
+        detail: disputed ? (
+          <span>
+            Response evidence needs verification. Check the original 835 and reply before
+            reconciliation.
+          </span>
+        ) : (
+          <span>
+            {result === 'ACCEPTED'
+              ? 'The reply confirms file acceptance. Check bank settlement separately.'
+              : 'The reply rejected the remittance. Review the original 835 before any correction.'}
+          </span>
+        ),
+        evidence: !disputed && remit && (
+          <details>
+            <summary>835 and reply evidence</summary>
+            {e.evidence_ref && <span>Reply receipt · {e.evidence_ref}</span>}
+            <span>835 document · {remit.id}</span>
+            <span>Claim trace · {c.id}</span>
+            <span>835 SHA-256 · {remit.sha256}</span>
+            {remit.sentAt && (
+              <span>
+                Published · <Stamp at={remit.sentAt} />
+              </span>
+            )}
+            {remit.respondedAt && (
+              <span>
+                Response recorded · <Stamp at={remit.respondedAt} />
+              </span>
+            )}
+          </details>
+        ),
+      };
+    }
+    return {
+      at: e.at,
+      revision: e.revision,
+      title: human(e.action),
+      actor: human(e.actor),
+      detail: (
+        <>
+          {e.amount !== null && <span>{money(e.amount)}</span>}
+          {e.resolution && <span>{human(e.resolution)}</span>}
+        </>
+      ),
+      evidence: (e.actor_id || e.bank_reference || e.evidence_ref) && (
+        <details>
+          <summary>References</summary>
+          {e.actor_id && <span>Actor · {e.actor_id}</span>}
+          {e.bank_reference && <span>Bank confirmation · {e.bank_reference}</span>}
+          {e.evidence_ref && <span>Evidence · {e.evidence_ref}</span>}
+        </details>
+      ),
+    };
+  });
   const dispatch = c.bankDispatch;
   if (dispatch) {
     entries.push({
@@ -193,7 +248,8 @@ function localEntries(c: Batch['claims'][number]): Entry[] {
     };
     add(d.sentAt, 'Published');
     add(d.failedAt, 'Delivery failed');
-    add(d.respondedAt, d.response ? human(d.response) : 'Response received');
+    if (d.kind !== '835' || !c.events.some((event) => event.action === d.response))
+      add(d.respondedAt, d.response ? human(d.response) : 'Response received');
   }
   return entries.sort(
     (a, b) =>
@@ -216,7 +272,7 @@ function Timeline(props: Source) {
   const [search, type] = useState('');
   const [oldest, sort] = useState(false);
   const demo = 'demo' in props;
-  const entries = demo ? demoEntries(props.demo) : localEntries(props.local);
+  const entries = demo ? demoEntries(props.demo) : localEntries(props.local, props.batch.s3Demo);
   const shown = entries.filter(
     (e) =>
       (!selected || String(e.run) === selected) &&

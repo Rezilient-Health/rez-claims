@@ -68,6 +68,12 @@ Demo submits the claim revision shown to the reviewer. If another reviewer acts 
 
 Run `node scripts/demo-handoff.mjs` after the web build to exercise this behavior in two isolated browser sessions with a temporary Demo history.
 
+## Trace an 835 response in Operations
+
+Open **Audit trail** on the local claim and search for **835 response**. Expand **835 and reply evidence** to compare the document ID, claim trace, file checksum and the times of publication and response. A reply received in the isolated API or SFTP rehearsal also shows its receipt ID. The simulated gateway can record a manual acknowledgment without a file receipt.
+
+If the entry says **Response evidence needs verification**, check the original 835 and reply before reconciliation. The drawer withholds disputed references. A 999 acceptance confirms file acceptance. Finance still checks the bank settlement separately.
+
 ## Follow one claim across runs
 
 Open **Audit trail** on the selected claim. Search for an action such as Reopen or Reject, choose oldest or newest first, or narrow the history to a single run. Reopening keeps the same run. Restarting the Demo or resubmitting a correction begins a new one. Each recorded transition retains its revision, time and outcome. An 837 received date without a timestamp is shown as a date.

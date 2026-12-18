@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.40 retain synthetic acknowledgment receipt links for audit after restart · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.41 surface verified 835 reply receipt details in the claim audit view · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.39 verify rejected and conflicting 835 responses through both isolated transports |
-| Current item | F2.40 retain synthetic acknowledgment receipt links for audit after restart |
+| Previous item | F2.40 retain synthetic acknowledgment receipt links for audit after restart |
+| Current item | F2.41 surface verified 835 reply receipt details in the claim audit view |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ac065a2 |
-| Scope / paths | Local claims persistence and lab exchange tests. Bind the exact synthetic 835 reply receipt while preserving manual and S3 behavior. No schema migration or partner access. |
-| Next concrete step | Review audit and startup evidence and present reply details in the audit drawer |
-| Next item in phase | F2.41 surface verified 835 reply receipt details in the claim audit view |
-| Next queued package | F2.41 surface verified 835 reply receipt details in the claim audit view |
+| Branch / base | feat/patient-link-alerts / 99ab27b |
+| Scope / paths | Claim audit drawer, isolated API and browser exchange checks. Keep the independent Demo history and avoid showing disputed receipt IDs. |
+| Next concrete step | Address five npm audit findings in the Prisma dependency tree before updating the local app |
+| Next item in phase | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
+| Next queued package | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.40 evidence below. |
+| Verification | See dated F2.41 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1331,3 +1331,7 @@ All six lab combinations passed in scripts/api-exchange-drill.mjs. Generated 999
 ### December 18, 2026 — F2.40 retain synthetic acknowledgment receipt links for audit after restart — awaiting_review
 
 Database and worker bind the original loopback reply receipt to the acknowledgment event. Missing or substituted references flag response disputes. Lab startup verifies archive bytes. Six HTTP and SFTP rehearsals passed wrong-result rejection, missing links, incorrect links, missing archived bytes, restoration and restart. Database integration, local timings, simulated S3, concurrent-workers, receipt restart and desktop and mobile Operations passed. Manual acknowledgments and S3 retain their own evidence models. No live connection or deployment. Human review pending.
+
+### December 18, 2026 — F2.41 surface verified 835 reply receipt details in the claim audit view — awaiting_review
+
+Claim audit now combines the 835 response and verified reply references and suppresses disputed links. Browser verification ran against an actual isolated loopback rejection, including 320, 390 and 430 pixel widths and a removed receipt reference. All six exchange runs, 196 workspace tests, desktop/mobile Operations, 24 Demo cases and Demo handoff passed. The image build reported five high-severity npm dependency findings. Application rollout pending patch verification. Human review open.

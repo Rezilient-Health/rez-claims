@@ -48,8 +48,8 @@ jobs:
       - run: node scripts/employer-history.mjs
       - run: node scripts/line-proposal-drill.mjs
       - run: node scripts/schedule-drill.mjs
-      - run: npm run test:exchange
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:exchange -- --browser
       - run: npm run test:remittance -- --browser
       - run: npm run test:restore
       - run: npm run test:handoff
