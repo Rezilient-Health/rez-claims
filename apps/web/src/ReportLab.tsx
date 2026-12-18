@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -46,12 +47,13 @@ export function ReportLab({ role }: { role: Operator }) {
   });
   const permitted = mayPreviewReport(role, q);
   const valid = ReportRequest.safeParse(q).success;
+  const { read: readEvidence } = useWorkspaceEvidence();
   const result = useQuery({
     queryKey: ['sample-report', role, q],
     enabled: permitted && valid,
     retry: false,
     queryFn: async ({ signal }) => {
-      const r = await fetch('/api/sample-report?' + new URLSearchParams(q), { signal });
+      const r = await readEvidence('/api/sample-report?' + new URLSearchParams(q), { signal });
       if (!r.ok) throw Error();
       const parsed = ReportResult.parse(await r.json());
       if ((Object.keys(q) as (keyof ReportRequest)[]).some((key) => parsed[key] !== q[key]))

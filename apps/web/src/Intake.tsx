@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { PatientHistoryLink } from './Patients.js';
 import { label as reasonLabel, human, notes } from './ReviewReason.js';
 import { money } from './demoModel.js';
@@ -7,18 +8,17 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
-async function readReceipts() {
-  const response = await fetch('/api/intake');
-  if (!response.ok) throw new Error('Intake unavailable');
-  return IntakeResponse.parse(await response.json()).receipts;
-}
-
 const filters = ['All receipts', 'Unique files', 'Duplicates'] as const;
 
 export function Intake({ canBrowse }: { canBrowse: boolean }) {
+  const { read } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: ['intake', 'receipts'],
-    queryFn: readReceipts,
+    queryFn: async ({ signal }) => {
+      const response = await read('/api/intake', { signal });
+      if (!response.ok) throw new Error('Intake unavailable');
+      return IntakeResponse.parse(await response.json()).receipts;
+    },
     refetchInterval: 10000,
     retry: 1,
   });
@@ -227,19 +227,23 @@ export function FileDetail({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const { read, confirm } = useWorkspaceEvidence();
   const [raw, setRaw] = useState(false);
   const query = useQuery({
     queryKey: ['received-file', row.id],
-    queryFn: async () => {
-      const res = await fetch('/api/intake/' + row.id);
+    queryFn: async ({ signal }) => {
+      const res = await read('/api/intake/' + row.id, { signal });
       if (!res.ok) throw Error('Unavailable');
-      return ReceivedFile.nullable().parse(await res.json());
+      const detail = ReceivedFile.nullable().parse(await res.json());
+      await confirm(signal);
+      return detail;
     },
     retry: false,
     gcTime: 0,
   });
-  const mixed = query.data?.format === 'MIXED_837' ? query.data : null;
-  const file = query.data?.format === 'MIXED_837' ? undefined : query.data;
+  const verified = query.isError ? undefined : query.data;
+  const mixed = verified?.format === 'MIXED_837' ? verified : null;
+  const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
   const [patient, choosePatient] = useState('');
   const people = new Map(

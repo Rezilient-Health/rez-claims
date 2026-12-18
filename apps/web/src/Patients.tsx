@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -44,12 +45,13 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
           historyPage: page,
         }
       : { mode: 'claim', claim: fromClaim, historyPage: page, revision };
+  const { read: readEvidence } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: ['operations', 'patients', request],
     queryFn: async ({ signal }) => {
       if (request.mode === 'claim' && !RegistryClaimId.safeParse(request.claim).success)
         return null;
-      const response = await fetch('/api/patients/search', {
+      const response = await readEvidence('/api/patients/search', {
         method: 'POST',
         signal,
         headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },

@@ -1,5 +1,16 @@
 import { createContext, useContext } from 'react';
 
+export const WorkspaceEvidence = createContext<{
+  read: (path: string, options?: RequestInit) => Promise<Response>;
+  confirm: (signal: AbortSignal) => Promise<void>;
+} | null>(null);
+
+export function useWorkspaceEvidence() {
+  const evidence = useContext(WorkspaceEvidence);
+  if (!evidence) throw Error('Employee workspace unavailable');
+  return evidence;
+}
+
 type Submit = (path: string, options: RequestInit) => Promise<Response>;
 export const WorkspaceSubmit = createContext<Submit | null>(null);
 export function useWorkspaceSubmit() {

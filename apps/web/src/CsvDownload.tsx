@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { useState, useLayoutEffect, useRef } from 'react';
 
 type Props = {
@@ -16,6 +17,7 @@ export function CsvDownload(props: Props) {
 }
 
 function DownloadButton({ path, filename, label, notify, refresh, expected, className }: Props) {
+  const { read, confirm } = useWorkspaceEvidence();
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => pending.current?.abort(), []);
@@ -26,7 +28,7 @@ function DownloadButton({ path, filename, label, notify, refresh, expected, clas
     setBusy(true);
     notify('');
     try {
-      const res = await fetch(path, {
+      const res = await read(path, {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
@@ -58,6 +60,8 @@ function DownloadButton({ path, filename, label, notify, refresh, expected, clas
           return;
         }
       }
+      await confirm(controller.signal);
+      if (controller.signal.aborted) return;
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       link.href = url;

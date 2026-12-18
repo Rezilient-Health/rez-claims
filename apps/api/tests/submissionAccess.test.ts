@@ -185,3 +185,28 @@ test('replacement simulated reviewer must act from a fresh workspace', async (t)
   assert.equal((await send(current)).status, 200);
   assert.deepEqual(lab.writes, [[approve, 'reviewer', undefined]]);
 });
+
+test('stale evidence reads fail before querying intake or the payment register', async (t) => {
+  const scopeHeader = 'x-claims-workspace';
+  const lab = await fixture(t, 'sandbox');
+  const first = await lab.login('admin');
+  const original = await (await fetch(lab.root + 'session', { headers: { cookie: first } })).json();
+  const replacement = await lab.login('admin', first);
+  for (const path of [
+    'intake/' + id,
+    'local-runs?batch=' + id,
+    'payment-register.csv?batch=' + id,
+    'payment-audit.csv?batch=' + id + '&claim=' + id,
+    'operations',
+    'operator',
+  ]) {
+    const response = await fetch(lab.root + path, {
+      headers: { cookie: replacement, [scopeHeader]: 'admin:' + original.workspaceKey },
+    });
+    assert.equal(response.status, 401, path);
+    assert.equal(response.headers.has('content-disposition'), false);
+    assert.deepEqual(await response.json(), { error: 'workspace_changed' });
+  }
+  const fresh = await fetch(lab.root + 'operator', { headers: { cookie: replacement } });
+  assert.deepEqual(await fresh.json(), { role: 'admin' });
+});

@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { remittanceGuidance } from './remittanceProblem.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
@@ -139,6 +140,7 @@ export function AlertPanel({
   }
   const [selectedOnly, scope] = useState(false);
   const selected = selectedOnly ? batch : undefined;
+  const { read: readEvidence } = useWorkspaceEvidence();
   const alerts = useQuery({
     queryKey: ['local-runs', 'alerts', settings, selected, team],
     refetchInterval: 15000,
@@ -147,7 +149,7 @@ export function AlertPanel({
       const params = new URLSearchParams(settings);
       if (team) params.set('team', team);
       if (selected) params.set('batch', selected);
-      const r = await fetch('/api/local-alerts?' + params);
+      const r = await readEvidence('/api/local-alerts?' + params);
       if (!r.ok) throw Error();
       return Alerts.parse(await r.json());
     },

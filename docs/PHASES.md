@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.58 verify cancellation and recovery in the browser after session changes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.59 verify role changes during file and payment evidence review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.59** — Bind evidence reads to the displayed workspace and recheck access before opening received files or saving report downloads. Test late mobile handoffs.
 - [x] **H2.58** — Bind pending browser decisions to the displayed workspace and require a fresh decision after access changes. Verify mobile recovery and audit attribution.
 - [x] **H2.57** — Recheck the original session before dispatching synthetic actions and prove delayed requests cannot apply after sign-out or role changes. Require an explicit save after reconnecting for employer and reference drafts.
 - [x] **H2.56** — Recheck session, employee, workspace and role after delayed reporting, registry, audit and claim reads. Verify revocation and recovery.

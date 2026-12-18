@@ -1,4 +1,4 @@
-import { immediateCommand, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
@@ -45,10 +45,11 @@ export function Employers({
   const [selected, select] = useState('');
   const [error, setError] = useState('');
   const key = ['operations', 'employers'];
+  const { read: readEvidence } = useWorkspaceEvidence();
   const directory = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const response = await fetch('/api/employers');
+      const response = await readEvidence('/api/employers');
       if (response.status === 409) throw Error('employer_history');
       if (!response.ok) throw Error();
       return EmployerDirectory.parse(await response.json());

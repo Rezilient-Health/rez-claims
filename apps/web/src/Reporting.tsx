@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { PaymentEvidence } from './PaymentEvidence.js';
 import { CsvDownload } from './CsvDownload.js';
 import { RegisteredPayments } from './RegisteredPayments.js';
@@ -241,10 +242,11 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
   const [search, find] = useState(initialSearch);
   const [pages, page] = useState<string[]>([]);
   const cursor = pages.at(-1);
+  const { read: readEvidence } = useWorkspaceEvidence();
   const result = useQuery({
     queryKey: ['audit', search, cursor],
     queryFn: async () => {
-      const res = await fetch(
+      const res = await readEvidence(
         '/api/audit?' + new URLSearchParams({ search, ...(cursor ? { cursor } : {}) }),
       );
       if (!res.ok) throw Error();

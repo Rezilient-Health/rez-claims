@@ -134,13 +134,10 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         reads++;
         return route.abort();
       });
-      await page.route('**/api/session', (route) =>
-        route.fulfill({ json: { mode: 'simulation', role: 'reviewer', expiresAt: null } }),
-      );
-      await page.route('**/api/operations', async (route) => {
-        const data = await (await route.fetch()).json();
-        await route.fulfill({ json: { ...data, role: 'reviewer' } });
+      const signIn = await page.request.post(origin + '/api/session', {
+        headers: { 'x-synthetic-operator': 'reviewer', 'x-synthetic-run': '1' },
       });
+      assert.equal(signIn.status(), 200);
       await page.goto(origin + '/demo/intake?receipt=' + familyId);
       await filter.selectOption({ label: 'Avery Example (1)' });
       await dialog.locator('summary').tap();

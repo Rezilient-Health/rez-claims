@@ -20,7 +20,7 @@ import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, reservationProblem, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
-import { immediateCommand, useWorkspaceSubmit, postCommand } from './commandAccess.js';
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
@@ -185,13 +185,14 @@ function EvidenceSection({
 }
 
 const review = (c: CaseRow) => '/runs?batch=' + c.batch + '&claim=' + c.id;
-async function read(url: string) {
-  const r = await fetch('/api/' + url, { cache: 'no-store' });
-  if (!r.ok) throw Error();
-  return r.json();
-}
 type Action = OpsCommand | LocalCommand;
 export function Operations({ simulation }: { simulation: boolean }) {
+  const { read: readEvidence } = useWorkspaceEvidence();
+  async function read(url: string, signal: AbortSignal) {
+    const r = await readEvidence('/api/' + url, { signal });
+    if (!r.ok) throw Error();
+    return r.json();
+  }
   const goTo = useNavigate();
   const location = useLocation();
   const [params, navigate] = useSearchParams();
@@ -207,7 +208,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const index = useQuery({
     ...immediateCommand,
     queryKey: ['operations'],
-    queryFn: async () => Overview.parse(await read('operations')),
+    queryFn: async ({ signal }) => Overview.parse(await read('operations', signal)),
     refetchInterval: (q) => {
       const selected = q.state.data?.runs.find((item) => item.id === params.get('run'));
       if (selected?.replay && !selected.ready && !selected.problem && tab === 'Claims') return 2500;
@@ -234,8 +235,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
     ...immediateCommand,
     queryKey: ['operations', run],
     enabled: !!run && (['Payments', 'Tests', 'Employers'].includes(tab) || !!focus),
-    queryFn: async () => {
-      const results = LocalRuns.parse(await read('local-runs?batch=' + run));
+    queryFn: async ({ signal }) => {
+      const results = LocalRuns.parse(await read('local-runs?batch=' + run, signal));
       if (results.length > 1 || (results.length && results[0]?.id !== run))
         throw Error('Unexpected run response');
       return results[0] ?? null;
@@ -248,13 +249,13 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const receipts = useQuery({
     queryKey: ['intake', 'receipts'],
     enabled: tab === 'Files' || (!!focus && !paymentFocus),
-    queryFn: async () => IntakeResponse.parse(await read('intake')).receipts,
+    queryFn: async ({ signal }) => IntakeResponse.parse(await read('intake', signal)).receipts,
     refetchInterval: 15000,
   });
   const versions = useQuery({
     queryKey: ['local-references'],
     enabled: (!!focus && !paymentFocus) || tab === 'Reference data',
-    queryFn: async () => Reference.array().parse(await read('local-references')),
+    queryFn: async ({ signal }) => Reference.array().parse(await read('local-references', signal)),
   });
   const stale = index.isError || (detail.isEnabled && detail.isError);
   const mutation = useMutation({

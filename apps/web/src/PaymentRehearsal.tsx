@@ -1,4 +1,4 @@
-import { useWorkspaceSubmit } from './commandAccess.js';
+import { useWorkspaceEvidence, useWorkspaceSubmit } from './commandAccess.js';
 import { useEffect, useState } from 'react';
 import { TestPayment } from '@rez-claims/contracts';
 
@@ -14,13 +14,14 @@ const messages = {
 };
 
 export function PaymentRehearsal({ finance }: { finance: boolean }) {
+  const { read: readEvidence } = useWorkspaceEvidence();
   const submitAction = useWorkspaceSubmit();
   const [data, set] = useState<TestPayment>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/payment-rehearsal', { signal: controller.signal })
+    readEvidence('/api/payment-rehearsal', { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw Error();
         const current = TestPayment.parse(await res.json());

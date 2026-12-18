@@ -1,7 +1,7 @@
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
-import { WorkspaceSubmit } from './commandAccess.js';
+import { WorkspaceEvidence, WorkspaceSubmit } from './commandAccess.js';
 import { allowed, commandWorkspace, type Operator } from '@rez-claims/contracts';
-import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
+import { EmployeeSession, employeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
@@ -93,7 +93,7 @@ function ScopedWorkspace({
 }: {
   children: ReactNode;
   scope: string | undefined;
-  onRejected: () => void;
+  onRejected: (reason: 'read' | 'action') => void;
 }) {
   const [queries] = useState(() => new QueryClient());
   const active = useRef(false);
@@ -101,26 +101,50 @@ function ScopedWorkspace({
     active.current = true;
     return () => { active.current = false; };
   }, []);
-  async function submit(path: string, options: RequestInit) {
+  async function request(path: string, options: RequestInit, reason: 'read' | 'action') {
     if (!active.current || !scope) throw Error('Employee workspace unavailable');
     const headers = new Headers(options.headers);
     headers.set('X-Claims-Workspace', scope);
     const response = await fetch(path, { ...options, headers });
     // A late response from a previous workspace must not reset a new review.
     if (!active.current) throw Error('Workspace closed. Check the action history.');
-    if (response.status === 401) onRejected();
+    if (response.status === 401 && !options.signal?.aborted) onRejected(reason);
     return response;
   }
+  const evidence = {
+    read: (path: string, options: RequestInit = {}) =>
+      request(path, { ...options, cache: 'no-store' }, 'read'),
+    async confirm(signal: AbortSignal) {
+      // The session may have changed after the server sent the file, before
+      // the browser finished receiving it. Never release a file on a failed check.
+      signal.throwIfAborted();
+      if (!active.current || !scope) throw Error('Workspace closed');
+      const response = await fetch('/api/session', { signal, cache: 'no-store' });
+      const latest = response.ok ? employeeSession.parse(await response.json()) : null;
+      signal.throwIfAborted();
+      if (!active.current) throw Error('Workspace closed');
+      if (
+        !latest?.role ||
+        commandWorkspace(latest.role, latest.workspaceKey) !== scope ||
+        (latest.expiresAt !== null && latest.expiresAt <= Date.now())
+      ) {
+        if (response.ok || response.status === 401) onRejected('read');
+        throw Error('Employee access unverified');
+      }
+    },
+  };
   return (
-    <WorkspaceSubmit.Provider value={submit}>
-      <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+    <WorkspaceSubmit.Provider value={(path, options) => request(path, options, 'action')}>
+      <WorkspaceEvidence.Provider value={evidence}>
+        <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+      </WorkspaceEvidence.Provider>
     </WorkspaceSubmit.Provider>
   );
 }
 
 function Workspace() {
   const session = useEmployeeSession();
-  const [interrupted, interrupt] = useState(false);
+  const [interrupted, interrupt] = useState<'read' | 'action' | null>(null);
   const location = useLocation();
   const demo = useMatch('/demo/*');
   const publicDemo = demo && demo.pathname !== '/demo/intake';
@@ -135,7 +159,7 @@ function Workspace() {
   const queue = queueNavigation(workspace, location);
   const role = session.data?.role;
   const scope = role && !publicDemo ? commandWorkspace(role, session.data?.workspaceKey) : undefined;
-  useLayoutEffect(() => interrupt(false), [location.pathname]);
+  useLayoutEffect(() => interrupt(null), [location.pathname]);
   return (
     <QueueNavigation.Provider value={queue}>
       <header>
@@ -169,8 +193,12 @@ function Workspace() {
       </header>
       {!publicDemo && interrupted && (
         <div className="session-interrupted" role="alert">
-          <span>Access changed. The action was declined. Review the current status before submitting again.</span>
-          <button className="claim-button" onClick={() => interrupt(false)}>Dismiss</button>
+          <span>
+            {interrupted === 'action'
+              ? 'Access changed. The action was declined. Review the current status before submitting again.'
+              : 'Access changed. Open the record again to review it in your current session.'}
+          </span>
+          <button className="claim-button" onClick={() => interrupt(null)}>Dismiss</button>
         </div>
       )}
       {!publicDemo && session.isPaused && !session.data ? (
@@ -190,8 +218,8 @@ function Workspace() {
         <ScopedWorkspace
           key={workspace}
           scope={scope}
-          onRejected={() => {
-            interrupt(true);
+          onRejected={(reason) => {
+            interrupt(reason);
             void client.resetQueries({ queryKey: ['employee-session'] });
           }}
         >

@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -21,10 +22,11 @@ const labels: Record<string, string> = {
 
 type Match = { row: CaseRow; reference: string };
 function OtherRun({ row, reference }: Match) {
+  const { read: readEvidence } = useWorkspaceEvidence();
   const result = useQuery({
     queryKey: ['operations', 'bank-lookup', row.batch],
     queryFn: async () => {
-      const res = await fetch('/api/local-runs?batch=' + row.batch, { cache: 'no-store' });
+      const res = await readEvidence('/api/local-runs?batch=' + row.batch, { cache: 'no-store' });
       if (!res.ok) throw Error();
       const runs = LocalRuns.parse(await res.json());
       if (runs.length !== 1 || runs[0]?.id !== row.batch) throw Error();

@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -320,6 +321,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
   );
 }
 function usePaymentReport(batch?: string, baseline?: string, period?: ServicePeriod) {
+  const { read: readEvidence } = useWorkspaceEvidence();
   return useQuery({
     queryKey: ['operations', 'registered-report', batch, baseline, period],
     enabled: !!batch,
@@ -329,7 +331,7 @@ function usePaymentReport(batch?: string, baseline?: string, period?: ServicePer
     queryFn: async ({ signal }) => {
       if (!batch) throw Error();
       const params = new URLSearchParams({ batch, ...period, ...(baseline ? { baseline } : {}) });
-      const response = await fetch('/api/registered-report?' + params, { signal });
+      const response = await readEvidence('/api/registered-report?' + params, { signal });
       if (!response.ok) throw Error();
       const json = await response.json();
       const pair = baseline

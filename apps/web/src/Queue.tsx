@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { receiptAge, ReceiptAge } from './ReceiptAge.js';
 import { claimTasks, reservationHold, teamNames, phases, taskLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
@@ -27,6 +28,7 @@ const url = (r: CaseRow) => '/runs?batch=' + r.batch + '&claim=' + r.id;
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 export function Queue({ activity, role }: { activity: boolean; role: Operator | null | undefined }) {
+  const { read: readEvidence } = useWorkspaceEvidence();
   const now = useReviewTime();
   const [params, set] = useSearchParams();
   const go = useNavigate();
@@ -44,7 +46,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
     // Preserve filters in history, but reload claim data after leaving the queue.
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const res = await fetch('/api/operations', {
+      const res = await readEvidence('/api/operations', {
         signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]),
         cache: 'no-store',
       });

@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ScheduleLines, type Reference } from '@rez-claims/contracts';
@@ -22,11 +23,12 @@ export function DraftPricing({
 }) {
   const [open, show] = useState(false);
   const [filter, set] = useState('All claims');
+  const { read: readEvidence } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: ['schedule-lines', batch],
     enabled: open,
     queryFn: async () => {
-      const res = await fetch('/api/schedule-lines?batch=' + batch, { cache: 'no-store' });
+      const res = await readEvidence('/api/schedule-lines?batch=' + batch, { cache: 'no-store' });
       if (!res.ok) throw Error('unavailable');
       const data = ScheduleLines.parse(await res.json());
       if (data.batch !== batch) throw Error('wrong batch');

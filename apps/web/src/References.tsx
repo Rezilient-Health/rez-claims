@@ -1,4 +1,4 @@
-import { immediateCommand, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Reference, referenceRows, referenceTemplate } from '@rez-claims/contracts';
@@ -10,10 +10,11 @@ export function References({ value, choose }: { value: string; choose: (value: s
   const client = useQueryClient();
   const [text, set] = useState(pretty(base));
   const [compare, setCompare] = useState('');
+  const { read: readEvidence } = useWorkspaceEvidence();
   const versions = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const r = await fetch('/api/local-references');
+      const r = await readEvidence('/api/local-references');
       if (!r.ok) throw Error();
       return Reference.array().parse(await r.json());
     },

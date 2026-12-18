@@ -19,7 +19,7 @@ import { IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
-import { immediateCommand, useWorkspaceSubmit, postCommand } from './commandAccess.js';
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand } from './commandAccess.js';
 import { useAssistance } from './Investigation.js';
 import { useContext, useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
@@ -131,11 +131,12 @@ const key = ['local-runs'];
 export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const { back } = useContext(QueueNavigation);
   const assistance = useAssistance();
+  const { read: readEvidence } = useWorkspaceEvidence();
   const session = useQuery({
     queryKey: ['operator'],
     ...immediateCommand,
     queryFn: async () => {
-      const response = await fetch('/api/operator', { cache: 'no-store' });
+      const response = await readEvidence('/api/operator', { cache: 'no-store' });
       if (!response.ok) throw Error('Operator unavailable');
       return Operator.parse((await response.json()).role);
     },
@@ -156,7 +157,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     enabled: showWork,
     refetchInterval: 10000,
     queryFn: async () => {
-      const res = await fetch('/api/local-work?' + new URLSearchParams(work));
+      const res = await readEvidence('/api/local-work?' + new URLSearchParams(work));
       if (!res.ok) throw new Error();
       return WorkPage.parse(await res.json());
     },
@@ -181,7 +182,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     queryKey: [...key, before, target],
     ...immediateCommand,
     queryFn: async () => {
-      const response = await fetch(
+      const response = await readEvidence(
         '/api/local-runs' + (target ? '?batch=' + target : before ? '?before=' + before : ''),
         { cache: 'no-store' },
       );

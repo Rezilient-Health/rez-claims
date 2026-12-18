@@ -207,11 +207,10 @@ export function createApiServer(
         employee = resolved.data;
         role = employee.role;
       } else role = access;
-      // Browser decisions must belong to the session that displayed the evidence.
+      // Bind browser evidence and decisions to the same employee workspace.
       // Direct API clients still authenticate independently without a UI workspace.
       const displayed = request.headers['x-claims-workspace'];
       if (
-        request.method === 'POST' &&
         displayed !== undefined &&
         displayed !== commandWorkspace(role, employee?.workspaceKey ?? simulationKey)
       ) return send(401, { error: 'workspace_changed' });

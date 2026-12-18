@@ -1,3 +1,4 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
 import { useQuery } from '@tanstack/react-query';
 import { comparePeriods } from '@rez-claims/domain/schedule-preview';
 import { ScheduleCoverage, type Reference } from '@rez-claims/contracts';
@@ -85,11 +86,12 @@ export function ScheduleDates({
 }
 
 function useScheduleDates(batch: string | undefined) {
+  const { read: readEvidence } = useWorkspaceEvidence();
   return useQuery({
     queryKey: ['schedule-coverage', batch],
     enabled: !!batch,
     queryFn: async () => {
-      const response = await fetch('/api/schedule-coverage?batch=' + batch, { cache: 'no-store' });
+      const response = await readEvidence('/api/schedule-coverage?batch=' + batch, { cache: 'no-store' });
       if (!response.ok) throw Error('unavailable');
       const result = ScheduleCoverage.parse(await response.json());
       if (result.batch !== batch) throw Error('wrong batch');

@@ -65,13 +65,19 @@ Run `node scripts/employee-audit.mjs` with the preview and disposable PostgreSQL
 
 ### Changing employees during a claim decision
 
-The browser sends the displayed role and workspace key in `X-Claims-Workspace` when submitting claim decisions, Operations changes, reference imports, connector tests and payment rehearsals. Named simulated sessions also receive a random key when they sign in. The default sandbox and fixed-role previews have no individual session key. The header serves only to catch stale screens. Direct API clients can omit it. Each request still uses the server's session and role checks.
+The browser sends the displayed role and workspace key in `X-Claims-Workspace` for protected claim and report reads, claim decisions, Operations changes, reference imports, connector tests and payment rehearsals. Named simulated sessions also receive a random key when they sign in. The default sandbox and fixed-role previews have no individual session key. The header serves only to catch stale screens. Direct API clients can omit it. Each request still uses the server's session and role checks.
 
 A mismatch returns 401 before dispatch. The browser closes the old workspace, checks access again and displays a notice. Verify the current claim status and evidence before making another decision. A late response from an earlier workspace cannot close the new review. If a request already reached the store, check the audit and payment history before retrying.
 
 Run `node scripts/workspace-action-browser.mjs` with the built web app and disposable PostgreSQL to test a reviewer replacement, a Finance handoff and a delayed rejection. The drill verifies the original claim stays unchanged until a fresh approval and checks the recorded employee.
 
 The signed mobile drill (`node scripts/signed-employee-browser.mjs`) uses a temporary database and a loopback gateway that supplies signed test credentials outside the browser. Two sessions share a role and expiry. The drill verifies that the second session clears the first reviewer’s search and dialog, that revocation removes the workspace on the next check, and that offline expiry removes access. This does not exercise Okta sign-in.
+
+### Receiving evidence after a session change
+
+The browser checks the active session after receiving an 837 detail or a CSV and before showing the file or starting the download. If verification fails, the contents stay hidden. If the session changes, reopen the record or request the export again in the current workspace. A previously downloaded file stays on the device.
+
+Run `node scripts/workspace-evidence-browser.mjs` with the built web app and disposable PostgreSQL. It holds a valid receipt and payment register in transit, replaces the session, tests unavailable verification, and verifies recovery on a phone-sized screen. The test uses the local session endpoint and generated data only.
 
 ## Test an unsaved route
 

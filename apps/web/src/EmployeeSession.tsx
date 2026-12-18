@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ManagedEmployee, Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
-const employeeSession = z.union([
+export const employeeSession = z.union([
   ManagedEmployee.extend({ mode: z.literal('managed') }),
   z.strictObject({
     mode: z.literal('managed'),
