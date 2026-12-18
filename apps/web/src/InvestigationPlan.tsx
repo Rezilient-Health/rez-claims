@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import {
   allowed,
+  investigationDraft,
   ownsEscalation,
   type Claim,
   type LocalRuns,
   type LocalCommand,
   type Operator,
 } from '@rez-claims/contracts';
-import { human, suggestedRoles } from './ReviewReason.js';
+import { human } from './ReviewReason.js';
 
 type Local = LocalRuns[number]['claims'][number];
-type Team = 'BENEFITS' | 'PRICING';
+
 type Update = Extract<LocalCommand, { action: 'review_update' }>;
 export type InvestigationContext =
   | { kind: 'demo'; claim: Claim; disabled: boolean; escalate: () => void }
@@ -26,6 +27,8 @@ function localFindings(c: Local) {
   const evidence = c.review?.evidence ?? [];
   const lines = c.review?.lines ?? [];
   const flags = [
+    ['Engagement', evidence.filter((e) => !e.engaged).length],
+    ['Raleigh eligibility', evidence.filter((e) => !e.raleigh).length],
     ['Coverage', evidence.filter((e) => !e.covered).length],
     ['Provider listing', evidence.filter((e) => !e.providerListed).length],
     ['Employer', evidence.filter((e) => !e.employerActive).length],
@@ -58,26 +61,12 @@ function localFindings(c: Local) {
   return findings;
 }
 
-export function InvestigationPlan({
-  context,
-  check,
-}: {
-  context: InvestigationContext;
-  check: string;
-}) {
+export function InvestigationPlan({ context }: { context: InvestigationContext }) {
   const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
   const local = context.kind === 'local' ? context.claim : undefined;
   const demo = context.kind === 'demo' ? context.claim : undefined;
-  const teams = local ? suggestedRoles(local.reasons) : [];
-  const owner: Team | undefined = local?.escalated
-    ? local.owner === 'PRICING' || local.owner === 'BENEFITS'
-      ? local.owner
-      : undefined
-    : teams.length === 1
-      ? teams[0] === 'Benefits'
-        ? 'BENEFITS'
-        : 'PRICING'
-      : undefined;
+  const draft = local && investigationDraft(local.reasons, local.escalated, local.owner);
+  const owner = draft?.owner;
   const blocked =
     !!local &&
     (!!local.referenceIssues?.length ||
@@ -87,7 +76,12 @@ export function InvestigationPlan({
       !local.submission ||
       !local.review ||
       !local.review.lines.length ||
-      (local.reasons.includes('POTENTIAL_DUPLICATE') && !local.duplicateOf) ||
+      !local.personId ||
+      local.scenario === 'possible-duplicate' ||
+      local.documents.some((d) => !d.sent || d.kind === '835') ||
+      !local.review.evidence?.length ||
+      local.review.evidence.length !== local.submission.lines.length ||
+      local.submission.lines.some((l, i) => l.serviceDate !== local.review?.evidence?.[i]?.date) ||
       // A missing fee entry also produces the derived PRICING_REQUIRED hold.
       local.reasons.filter((reason) => reason !== 'PRICING_REQUIRED').length > 1);
   const authorized =
@@ -109,8 +103,8 @@ export function InvestigationPlan({
           demo.evidence,
         ]
       : [];
-  const note = 'Investigation plan accepted. ' + check;
-  const canSend = !!owner && !blocked && note.length <= 240 && /^[a-zA-Z .,!?'-]+$/.test(note);
+  const note = draft?.note;
+  const canSend = !!draft && !blocked;
   const demoEscalation = !demo?.resolved && demo?.flowActions.includes('Escalate review');
   const proposal = demo
     ? demoEscalation
@@ -137,14 +131,17 @@ export function InvestigationPlan({
   function apply() {
     if (step !== 'approved' || !confirm || !authorized || context.disabled) return;
     if (context.kind === 'demo') context.escalate();
-    else if (owner && canSend)
+    else if (draft && canSend && local?.submission && local.review)
       context.submit({
         id: context.claim.id,
         version: context.claim.version,
         action: 'review_update',
-        operation: context.claim.escalated ? 'NOTE' : 'ESCALATE',
-        owner,
-        note,
+        ...draft,
+        investigation: {
+          source: local.submission.source.sha256,
+          roster: local.review.roster,
+          schedule: local.review.schedule,
+        },
       });
   }
   return (
@@ -164,7 +161,12 @@ export function InvestigationPlan({
       <strong>Suggested action</strong>
       <p>{proposal}</p>
       {local && canSend && <p>Draft note · {note}</p>}
-      {!authorized ? (
+      {blocked ? (
+        <p role="status">
+          Assisted updates paused. Check the original claim, service dates and review flags with the
+          assigned team.
+        </p>
+      ) : !authorized ? (
         <p>Read only. The responsible reviewer or specialist must decide.</p>
       ) : (
         <>

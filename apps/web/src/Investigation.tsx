@@ -80,7 +80,7 @@ export function Investigation({
           ))}
           {context &&
             (started ? (
-              <InvestigationPlan context={context} check={guides[first].check} />
+              <InvestigationPlan context={context} />
             ) : (
               <div className="investigation-plan">
                 <button type="button" disabled={context.disabled} onClick={() => start(true)}>

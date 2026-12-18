@@ -723,7 +723,11 @@ export function LocalRunPage() {
                     c.owner,
                     c.escalated,
                     c.duplicateOf,
+                    c.personId,
+                    c.claim,
                     c.submission?.source.sha256,
+                    c.submission?.lines.map((line) => line.serviceDate).join(),
+                    c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
                     JSON.stringify(c.review),
                   ].join('-')}
                   context={{

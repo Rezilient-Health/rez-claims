@@ -28,6 +28,12 @@ These are local execution and file limits. They do not impose a provider token o
 
 A plan decision lasts only on the current screen. Reconsider it before confirming. Changing the record or turning assistance off discards the draft. Only confirmed actions appear in history. For a missing or disputed source, verify the underlying evidence manually. No suggestion can authorize a price, decide a claim, transmit a file or move money.
 
+### What the server verifies
+
+Demo uses its own scripted transitions. In Local Claims, the Codex guide helps the reviewer interpret the issue. The proposed referral or specialist note comes from a fixed claims template. The server independently derives the allowed action, team and wording. It checks the employee role, claim version and owner, verifies the submitted source digest and pinned roster and schedule, and repeats the synthetic eligibility and pricing checks under the run lock. A referral can describe the existing hold only when the recorded checks still agree with it.
+
+If the evidence changes, reopen the current claim and review the discrepancy. Missing service dates, conflicting records and ambiguous assignments require manual investigation. An unsuccessful assisted action leaves the history unchanged. The original manual review controls remain available to authorized roles. The rehearsal in `scripts/investigation-drill.mjs` exercises competing confirmations and role, source and template changes with a disposable database.
+
 ## Where the schedule fits
 
 The 837 tells us what the provider billed. The contract establishes how to calculate the allowed amount. The eligibility roster and provider list establish whether the claim can proceed. A price alone never authorizes a payment.

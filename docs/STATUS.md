@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.7 guide escalation investigation through human approval or denial · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.8 verify assisted referrals and specialist notes against pinned evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.28 investigate bank references across payment runs |
-| Current item | D4.7 guide escalation investigation through human approval or denial |
+| Previous item | D4.7 guide escalation investigation through human approval or denial |
+| Current item | D4.8 verify assisted referrals and specialist notes against pinned evidence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 87bda1e |
-| Scope / paths | Handoff §§10–11. Codex CLI prepared guides and deterministic checks, escalation and review UI, role and replay tests. No live model or automated disposition. |
-| Next concrete step | Review the claims-only guide and assisted referral with specialists before considering live inference |
+| Branch / base | feat/patient-link-alerts / b52f80e |
+| Scope / paths | Handoff §§10–11. Use shared claims-only draft templates and locked evidence verification for local investigation actions. Preserve separate manual and Demo paths. |
+| Next concrete step | Review assisted templates and the required approval evidence with Benefits and Pricing |
 | Next item in phase | D4.2 confirm live use and investigation governance |
 | Next queued package | D4.2 confirm live use and investigation governance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D4.7 evidence below. |
+| Verification | See dated D4.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -999,3 +999,7 @@ Codex added BankLookup in SettlementReview with cross-run reference checks, a li
 ### December 17, 2026 — D4.7 guide escalation investigation through human approval or denial — awaiting_review
 
 Codex added the AI assistance header switch and investigation plan to Demo and Local Claims. AGENTS.md, docs/CLAIMS_AUTOMATION.md, docs/LOCAL_RUNS.md and docs/REVIEW_PREVIEW.md document the boundaries. Prepared Codex CLI guides and deterministic checks only. Suggestion decisions are temporary. Confirmed local referrals and owner notes use existing versioned review actions. No claim disposition, payment, live model or new permissions. npm run check passed 160 tests and five guide checks passed separately. scripts/isolated-operations.mjs verified declining, clearing the draft, versioned referral and note persistence, a different role in read-only mode and the standard Demo. Existing pg warning remains. scripts/phone-demo.mjs passed all three widths through reconciliation and return after waiting for the review stage before toggling. Read-only header checks passed from 320 to 1280px. Live governance and audit decisions remain open.
+
+### December 17, 2026 — D4.8 verify assisted referrals and specialist notes against pinned evidence — awaiting_review
+
+Codex added shared deterministic review templates in packages/contracts/src/investigation.ts, locked validation in LocalClaims and draft invalidation in the web reviewer. AGENTS.md and docs/CLAIMS_AUTOMATION.md explain the separation from Demo and offline Codex guides. No new permissions, production model, disposition or release. npm run check passed 160 tests. scripts/investigation-drill.mjs verified role and session changes, altered input and evidence, and one successful competing referral in disposable PostgreSQL. The CI workflow includes this drill. scripts/isolated-operations.mjs passed refresh invalidation, confirmation, role and full presentation checks. The existing pg warning remains. Local services healthy after refresh and scripts/phone-demo.mjs passed at 320, 390 and 430px. Live governance remains open.

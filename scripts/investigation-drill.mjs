@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { investigationDraft } from '@rez-claims/contracts';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { operatorLab } from './operator-lab.mjs';
+
+await browserSandbox((lab) =>
+  stage(lab, 1, async ({ store, ids: [batch] }) => {
+    const api = await operatorLab(store);
+    const find = async (scenario) =>
+      (await store.list(undefined, batch))[0].claims.find((c) => c.scenario === scenario);
+    function plan(c) {
+      const draft = investigationDraft(c.reasons, c.escalated, c.owner);
+      assert.ok(draft);
+      return {
+        action: 'review_update',
+        id: c.id,
+        version: c.version,
+        ...draft,
+        investigation: {
+          source: c.submission.source.sha256,
+          roster: c.review.roster,
+          schedule: c.review.schedule,
+        },
+      };
+    }
+    try {
+      const c = await find('unlisted');
+      const cmd = plan(c);
+      assert.equal(cmd.owner, 'PRICING');
+      await api.staleSession('reviewer', cmd);
+      await api.denied('finance', cmd);
+      for (const patch of [
+        { owner: 'BENEFITS' },
+        { operation: 'ASSIGN' },
+        { note: 'Please check pricing.' },
+        { investigation: undefined },
+        { investigation: { ...cmd.investigation, source: '0'.repeat(64) } },
+        { investigation: { ...cmd.investigation, roster: randomUUID() } },
+        { investigation: { ...cmd.investigation, schedule: randomUUID() } },
+      ])
+        await assert.rejects(api.run('reviewer', { ...cmd, ...patch }), /command_conflict/);
+      const altered = structuredClone(c.review);
+      altered.evidence = [];
+      const change = (review) =>
+        lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2', [review, c.id]);
+      await change(altered);
+      await assert.rejects(api.run('reviewer', cmd), /command_conflict/);
+      await change(c.review);
+      assert.deepEqual(await find('unlisted'), c);
+      const attempts = await Promise.allSettled([
+        api.run('reviewer', cmd),
+        api.run('reviewer', cmd),
+      ]);
+      assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
+      const pending = await find('unlisted');
+      const note = plan(pending);
+      assert.equal(note.operation, 'NOTE');
+      await api.denied('benefits', note);
+      await api.denied('reviewer', note);
+      await assert.rejects(
+        api.run('pricing', { ...note, operation: 'RETURN', owner: 'REVIEWER' }),
+        /command_conflict/,
+      );
+      await api.run('pricing', note);
+      await assert.rejects(api.run('pricing', note), /command_conflict/);
+      const after = await find('unlisted');
+      assert.equal(after.escalated, true);
+      assert.equal(after.claim, 'HELD');
+      assert.deepEqual(
+        after.updates.map((u) => u.acting_role),
+        ['REVIEWER', 'PRICING'],
+      );
+      assert.deepEqual(after.events, c.events);
+      assert.deepEqual(after.review, c.review);
+      assert.deepEqual(after.documents, c.documents);
+      const other = await find('unknown-provider');
+      const benefits = plan(other);
+      assert.equal(benefits.owner, 'BENEFITS');
+      await api.run('reviewer', benefits);
+      await api.run('benefits', plan(await find('unknown-provider')));
+      assert.equal((await find('unknown-provider')).payment, 'NONE');
+      assert.equal(
+        investigationDraft(['NOT_ELIGIBLE_ON_DOS', 'CODE_NOT_ON_SCHEDULE'], false, null),
+        undefined,
+      );
+      console.log(
+        'Assisted review gates passed for Pricing and Benefits, changed evidence, permissions and competing confirmations.',
+      );
+    } finally {
+      api.close();
+    }
+  }),
+);

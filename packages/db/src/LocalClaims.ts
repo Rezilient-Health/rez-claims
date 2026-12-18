@@ -42,6 +42,8 @@ import {
   type AuditFilter,
   AuditPage,
   ownsEscalation,
+  investigationDraft,
+  investigationPrefix,
   allowed,
   type Operator,
   type EmployeeAudit,
@@ -454,6 +456,36 @@ export function createLocalClaims(
         (operation === 'ASSIGN' && (owner === c.owner || (transfer && owner === 'REVIEWER')))
       )
         throw Error('INVALID_REVIEW_UPDATE');
+      if (command.investigation) {
+        const plan = investigationDraft(c.reasons, c.escalated, c.owner);
+        if (!plan || plan.operation !== operation || plan.owner !== owner || plan.note !== note)
+          throw Error('INVALID_REVIEW_UPDATE');
+        verifyClaimIdentity(c);
+        await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
+        await verifyBank(tx, id);
+        const review = LocalReview.parse(c.review);
+        const canonical = parseCanonicalClaim(c.canonical);
+        const { source, roster: rosterId, schedule: scheduleId } = command.investigation;
+        if (
+          source !== canonical.source.sha256 ||
+          canonical.source.receiptId !== c.receipt_id ||
+          review.roster !== rosterId ||
+          review.schedule !== scheduleId ||
+          c.documents.some((d) => !d.sent_at || d.kind === '835') ||
+          c.payment_state !== 'NONE' ||
+          c.scenario === 'possible-duplicate'
+        )
+          throw Error('REPRICE_REQUIRED');
+        const { schedule, reference } = await verifiedSchedule(tx, batch_id, scheduleId);
+        const roster = await verifiedRoster(tx, reference, rosterId);
+        const fresh = priceLocal(canonical, [], roster, schedule);
+        if (
+          JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review) ||
+          JSON.stringify([...fresh.holds].sort()) !== JSON.stringify([...c.reasons].sort()) ||
+          fresh.holds.length > 0 !== (c.claim_state === 'HELD')
+        )
+          throw Error('REPRICE_REQUIRED');
+      } else if (note.startsWith(investigationPrefix)) throw Error('INVALID_REVIEW_UPDATE');
       const revision = c.version + 1;
       const actingRole = specialist ? c.owner! : 'REVIEWER';
       await tx.local_claims.update({

@@ -51,6 +51,13 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('review_update'),
+    investigation: z
+      .strictObject({
+        source: z.string().regex(/^[a-f0-9]{64}$/),
+        roster: z.uuid(),
+        schedule: z.uuid(),
+      })
+      .optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
     operation: z.enum(['ASSIGN', 'NOTE', 'ESCALATE', 'RETURN']),

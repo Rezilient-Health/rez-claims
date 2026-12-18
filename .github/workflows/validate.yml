@@ -69,6 +69,7 @@ jobs:
       - run: node scripts/employee-browser.mjs
       - run: node scripts/signed-employee-browser.mjs
       - run: node scripts/employee-audit.mjs
+      - run: node scripts/investigation-drill.mjs
       - run: node scripts/bank-review-browser.mjs
       - run: node scripts/payment-rehearsal-browser.mjs
       - run: node scripts/recovery-status-browser.mjs
