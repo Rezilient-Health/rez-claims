@@ -192,8 +192,8 @@ try {
                 const box = el.getBoundingClientRect();
                 return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
               });
-            const from = await point('.review-checks .move-evidence');
-            const to = await point('.rates .move-evidence');
+            const from = await point('.review-checks .evidence-icon');
+            const to = await point('.rates .evidence-icon');
             for (const [type, touchPoints] of [
               ['touchStart', [from]],
               ['touchMove', [to]],

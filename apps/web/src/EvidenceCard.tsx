@@ -29,9 +29,23 @@ export function EvidenceCard({
       }}
     >
       <summary
+        aria-description={controls ? 'Drag the icon or use arrow keys to reorder.' : undefined}
+        onKeyDown={(e) => {
+          if (!controls || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+          const delta = ['ArrowUp', 'ArrowLeft'].includes(e.key)
+            ? -1
+            : ['ArrowDown', 'ArrowRight'].includes(e.key)
+              ? 1
+              : 0;
+          if (delta) {
+            e.preventDefault();
+            e.currentTarget.closest('details')!.open = false;
+            controls.shift(kind, delta);
+          }
+        }}
         onPointerDown={(e) => {
           moved.current = false;
-          if (e.pointerType === 'mouse' || (e.target as Element).closest('.move-evidence'))
+          if (e.pointerType === 'mouse' || (e.target as Element).closest('.evidence-icon'))
             controls?.start(e, kind);
         }}
         onPointerMove={controls?.move}
@@ -40,8 +54,7 @@ export function EvidenceCard({
         }}
         onPointerCancel={controls?.cancel}
         onClick={(e) => {
-          if ((e.detail && moved.current) || (e.target as Element).closest('.move-evidence'))
-            e.preventDefault();
+          if (e.detail && moved.current) e.preventDefault();
           moved.current = false;
         }}
       >
@@ -52,37 +65,6 @@ export function EvidenceCard({
           <b>{title}</b>
           <small>{finding}</small>
         </span>
-        {controls && (
-          <button
-            type="button"
-            className="move-evidence"
-            aria-label={'Move ' + title}
-            title="Drag to reorder or use arrow keys"
-            onClick={(e) => e.preventDefault()}
-
-            onKeyDown={(e) => {
-              const delta = ['ArrowUp', 'ArrowLeft'].includes(e.key)
-                ? -1
-                : ['ArrowDown', 'ArrowRight'].includes(e.key)
-                  ? 1
-                  : 0;
-              if (delta) {
-                e.preventDefault();
-                e.currentTarget.closest('details')!.open = false;
-                controls.shift(kind, delta);
-              }
-            }}
-          >
-            <svg viewBox="0 0 16 24" width="16" height="24" aria-hidden="true">
-              {[5, 12, 19].flatMap((y) =>
-                [5, 11].map((x) => (
-                  <circle key={x + '-' + y} cx={x} cy={y} r="1.7" fill="currentColor" />
-                )),
-              )}
-            </svg>
-          </button>
-        )}
-        <Icon name="next" />
       </summary>
       <div className="evidence-body">{children}</div>
     </details>

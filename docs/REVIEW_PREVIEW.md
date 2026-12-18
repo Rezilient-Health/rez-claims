@@ -10,7 +10,7 @@ On a wide screen, the right sidebar shows the current step, acting role and avai
 
 Expand **Review checks** in the main column. Select an intake, pricing, exception or approval row to see its supporting records below the recommendation or manual actions. On smaller screens the row opens the drawer. Close it to return to the expanded card. Inspecting a row never updates a claim.
 
-Drag a card header onto another card to move it to that position. On touchscreens, use the six-dot handle to drag without scrolling. With a keyboard, focus the handle and press an arrow key. An expanded card temporarily uses the full first row. Collapsing it restores the chosen order.
+Drag a card header onto another card to move it to that position. On touchscreens, use the blue icon to drag without scrolling. With a keyboard, focus the card header and press an arrow key. An expanded card temporarily uses the full first row. Collapsing it restores the chosen order.
 
 Demo and Local Claims share this browser preference. The saved order contains only card names. Until authenticated profiles are available, anyone using the same browser profile sees the same arrangement.
 

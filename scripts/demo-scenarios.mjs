@@ -273,7 +273,8 @@ try {
           page
             .locator('.evidence-grid > details')
             .evaluateAll((cards) => cards.map((card) => card.dataset.evidence));
-        const handle = button('Move Review checks');
+        const handle = checks.locator('summary');
+        assert.equal(await page.locator('.evidence-card > summary > :is(svg,button)').count(), 0);
         await handle.dragTo(page.locator('.rates > summary'));
         assert.deepEqual(await order(), ['identity', 'rates', 'review-checks']);
         await page.reload();
