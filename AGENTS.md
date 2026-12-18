@@ -26,6 +26,16 @@ Richard authorized starting the app/framework on December 16, 2026. Begin with A
 
 Use explicit item IDs such as `A1.1`; do not confuse phase work packages (`WP A1`) with pipeline steps (`S3/A1`). No fabricated test results, owners, approvals, or dates. Do not auto-start implementation merely because a next item exists.
 
+## Claims delivery tracking
+
+Use [RP-1718](https://rezilient.atlassian.net/browse/RP-1718) and the [Claims integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329). Keep the Wearables pages and RP-719 separate. Follow Richard’s `jira-claims`, `jira-ticket-format` and `jira-posting` skills for the issue map, work status format, approval and posting through his Jira profile.
+
+- At session start, read the publication checkpoints in [STATUS](docs/STATUS.md#jira-tracking). Check Git ancestry and compare commits since each checkpoint with the live issue comments and Confluence history. A pending draft does not count as publication.
+- For each meaningful build commit, put the owning RP key in the commit or handoff. Record the short SHA, behavior, verification, remaining gaps and next step. Keep one neutral **Work status** comment per ticket per Denver day. Preserve earlier rows and unresolved actions when editing. Group related changes for approval. Recheck the current comment before posting and verify the author, body and comment ID afterward.
+- Update the owning subtask as work progresses. Summarize milestones, cross-team blockers and approval changes on the phase task and epic. Never infer a status transition, sign-off, merge or deployment from local code.
+- When a build milestone changes, update the existing Integration page. Keep next steps first, then dated entries newest first with Jira links, selected commits, validation results and unresolved decisions. Preserve earlier entries. Verify the published page version and links.
+- Before handoff, record the latest verified checkpoints and any pending notes or page edits in STATUS. Skip unchanged issues and tracking-only commits. Keep claim data, private rates, credentials and internal connection details out of both systems.
+
 ## Build guardrails
 
 - Integer cents only; deterministic pricing and balancing. Claude never calculates or sets money and its output is advisory and validated.

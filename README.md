@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.53 reconcile claims delivery history with Jira and Confluence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,9 +10,9 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.40 filter both review queues by receipt age | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds · awaiting_review | Reconcile commits and acceptance gaps with RP-1718 and the Confluence timeline | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds | H2.53 reconcile claims delivery history with Jira and Confluence · awaiting_review | After exact note approval, recheck live comments, publish approved notes through Richard’s Jira profile and verify each comment ID | H2.41 review unresolved pilot inputs with the named acceptance owners |
 
-[Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
+[Claims timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 [AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** in that card, review the evidence, then approve or decline the suggestion. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
 

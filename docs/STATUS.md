@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.53 reconcile claims delivery history with Jira and Confluence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,22 +8,29 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.40 filter both review queues by receipt age |
-| Current item | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
+| Previous item | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
+| Current item | H2.53 reconcile claims delivery history with Jira and Confluence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / a82d787 |
-| Scope / paths | Queue, Operations, reviewer guidance, isolated browser and local read-only tests. Do not modify financial records. |
-| Next concrete step | Reconcile commits and acceptance gaps with RP-1718 and the Confluence timeline |
+| Branch / base | feat/patient-link-alerts / c275d02 |
+| Scope / paths | RP-1718 hierarchy, Integration timeline, AGENTS and handoff. Jira comments require exact approval via jira-posting. Keep workbooks, PHI and credentials out. |
+| Next concrete step | After exact note approval, recheck live comments, publish approved notes through Richard’s Jira profile and verify each comment ID |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.41 evidence below. |
+| Verification | See dated H2.53 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
 
 [RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 31 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
+
+### Publication checkpoints
+
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 1 published and verified December 18, 2026. Selected milestones from December 16 through `c275d02`. Local commits and synthetic checks only.
+- Jira · December 18 catch-up notes through `c275d02` prepared for RP-1718 through RP-1757. All 40 rendered successfully in dry runs. Awaiting approval. No published comment checkpoint yet. The local draft is kept outside Git in `.local/jira-claims/2026-12-18/RP-1718-work-status.md`.
+
+Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
 ## External inputs
 
@@ -1515,3 +1522,7 @@ Added shared calendar-day receipt filtering in both queues, separate from team a
 ### December 18, 2026 — E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds — awaiting_review
 
 Queue, claim responsibilities and Operations now direct reservation conflicts to Finance and preserve independent evidence checks. Browser checks passed for queue navigation, alerts, concurrent 835 conflicts, bank recovery, all 14 local cases, reports, replays and 24 Demo scenarios. Web build passed with existing bundle warning. Refreshed web only. Local read-only checks matched 42 missing batch approvals and three missing posting identities by full ID across Finance pages at 320, 660 and 1440 pixels. Saved workspace retained 82 runs, 1,128 claims and 214 Demo actions. No changes to ledger or access.
+
+### December 18, 2026 — H2.53 reconcile claims delivery history with Jira and Confluence — awaiting_review
+
+Published and read back Integration page 251363329 version 1 under Integrations with 22 commit references, next steps and dated milestones. Updated README and AGENTS with the claims-only tracking cadence. Checked the RP-1718 hierarchy, eight phase tasks and 31 subtasks. All assigned to Richard Fong with integrations label. No existing comments found. Verified 77 Git references across 40 dry-run notes and checked both rendered tables per note. Jira posting awaits content approval. No Jira field changes, production access or financial actions.
