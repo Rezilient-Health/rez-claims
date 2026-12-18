@@ -202,6 +202,8 @@ In [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), select a 
 
 The independent recovery result describes the last recorded synthetic drill. It can be empty, unavailable, failed or verified. Check its timestamp and version before citing it. A version 1 result covers archive recovery only. Version 2 also verifies simulated settlement and 835 continuity. Version 3 includes the family history checks. Version 4 adds the open escalation checks. The download is an unsigned reviewer aid. It grants no authority to release payments or accept a production gate.
 
-The isolated Operations browser test downloads a settled $125 scenario while its 835 response is outstanding. It injects bank and response errors in the browser only, verifies both follow-up actions, then checks that reloading restores the original evidence.
+The isolated Operations browser test downloads a settled $125 scenario while its 835 response is outstanding. A browser-only 999 rejection checks that the panel and download direct Operations to confirm the archived reply without exposing the receipt ID. The test also injects bank and response errors, verifies both follow-up actions, then checks that reloading restores the original evidence.
+
+The pilot and manual review show an archived 999 acceptance, 999 rejection or TA1 rejection as pending confirmation. Finance still needs to confirm settlement when the 835 was released at initiation and settlement is outstanding. A disputed or mismatched reply requires verification. The exchange drill exercises archived synthetic replies over loopback HTTP and SFTP. No pilot action acknowledges the reply or releases funds.
 
 Run `node scripts/alert-browser.mjs` with the local preview and disposable PostgreSQL available. The drill creates two fresh runs and checks 44 mixed alerts, suggested-team filters, paging, small-screen controls and the specific claim opened. The API receives read requests only from this browser.

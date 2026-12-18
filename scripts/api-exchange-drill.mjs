@@ -11,6 +11,7 @@ import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { sftpLab, mockBank } from '@rez-claims/integrations';
 import { operatorLab } from './operator-lab.mjs';
+import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
@@ -386,6 +387,14 @@ async function exercise(transport, response) {
         const ack = { ...await verify(c), receiptId: delivery.receipt_id };
         const pending = { ...c, pendingReply: ack };
         assert.deepEqual(await claim(), pending);
+        const pilotPending = pilotEvidence(await get()).find((r) => r.c?.id === c.id);
+        const replyLabel = {
+          '999_ACCEPTED': '999 acceptance',
+          '999_REJECTED': '999 rejection',
+          TA1_REJECTED: 'TA1 rejection',
+        }[response];
+        assert.equal(pilotPending.next,
+          'Operations · Confirm archived ' + replyLabel + ' · Finance · Confirm settlement');
         const registerRow = async () => paymentRegister(await get()).rows.find((r) => r.trace === c.id);
         const overview = await store.overview();
         const summary = overview.rows.find((row) => row.id === c.id);

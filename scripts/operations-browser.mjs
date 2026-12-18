@@ -865,6 +865,29 @@ try {
   await p.goto(pilotUrl);
   const detailPath = '**/api/local-runs?batch=' + run;
   // Change only the browser response. Preserve durable settlement and remittance evidence.
+  const replyReceipt = crypto.randomUUID();
+  await p.route(detailPath, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const claim = json[0].claims.find((c) => c.id === claimId);
+    claim.pendingReply = {
+      documentId: claim.documents.find((d) => d.kind === '835').id,
+      response: '999_REJECTED', receiptId: replyReceipt,
+    };
+    await route.fulfill({ response, json });
+  });
+  try {
+    await p.reload();
+    const next = 'Operations · Confirm archived 999 rejection';
+    await evidence.getByText(next, { exact: true }).waitFor();
+    const pending = await downloadEvidence();
+    assert.equal(pending.scenarios.find((s) => s.scenario === 'professional').next, next);
+    assert.equal(pending.reconciled, 0);
+    assert.ok(!JSON.stringify(pending).includes(replyReceipt));
+    await checkPhonePanel(p, evidence);
+  } finally {
+    await p.unroute(detailPath);
+  }
   await p.route(detailPath, async (route) => {
     assert.equal(route.request().method(), 'GET');
     const response = await route.fetch();

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.37 verify queue refresh recovery during interrupted browser navigation |
-| Current item | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
+| Previous item | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
+| Current item | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 75152b0 |
-| Scope / paths | Isolated Operations and Demo rehearsals, local web-only refresh, read-only verification. Synthetic data only. |
-| Next concrete step | Correct pending reply follow-up in pilot evidence and verify the handoff for both release settings |
-| Next item in phase | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
-| Next queued package | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
+| Branch / base | feat/patient-link-alerts / 3a7acca |
+| Scope / paths | Pilot and manual evidence projections, synthetic comparisons and browser exports. No sign-off or live instructions. |
+| Next concrete step | Compare recorded local evidence with outstanding release decisions and partner tests |
+| Next item in phase | H2.40 review pilot coverage for the remaining partner and human acceptance gates |
+| Next queued package | H2.40 review pilot coverage for the remaining partner and human acceptance gates |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.38 evidence below. |
+| Verification | See dated H2.39 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1395,3 +1395,7 @@ Queue now reloads after navigation, verifies the active role, limits stale data 
 ### December 18, 2026 — H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures — awaiting_review
 
 Isolated operations-browser passed all tabs, 14 scenario routes, hold resolution, 835 rejection and return persistence with temporary PostgreSQL. All 24 Demo workflows passed independently. Refreshed only the Compose web container. Read-only queue and evidence checks passed at 320/660/1440 pixels for 1128 claims in 82 runs. demo:verify verified 214 saved actions and 12 generated steps, up from 204 saved actions in the earlier check. No journal reset or attribution inferred. Human review pending.
+
+### December 18, 2026 — H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios — awaiting_review
+
+Pilot and manual review now distinguish missing, disputed and archived 835 replies. Operations confirms the reply and Finance sees any outstanding settlement. TypeScript and web build, 199 workspace tests, both pilot timing drills, isolated Operations desktop and mobile including JSON export, and all six loopback HTTP/SFTP exchange and restore cases passed. Browser injection covers the rejection display. The exchange tests use archived synthetic receipts. No live acknowledgment, funds or partner acceptance. Local web refresh verification follows in H2.40.

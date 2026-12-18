@@ -14,7 +14,12 @@ export function pilotFollowUp(c: Claim, trigger: string) {
   if (c.bankDispatch?.state === 'REJECTED')
     problems.push(payoutReview(c) ? 'Keep rejected payout on hold' : 'Review rejected payout');
   if (c.bankIssue) problems.push('Check bank evidence');
-  if (c.responseIssue || doc?.responseFailed) problems.push('Verify the 835 response');
+  const pending = c.pendingReply;
+  if (
+    c.responseIssue || doc?.responseFailed ||
+    (pending && (c.claim !== 'APPROVED' || c.remit !== 'SENT' || docs.length !== 1 ||
+      !doc?.sent || doc.id !== pending.documentId || doc.requested || doc.response || doc.respondedAt))
+  ) problems.push('Verify the 835 response');
   if (c.claim !== 'APPROVED') {
     if (
       c.payment !== 'NONE' ||
@@ -82,6 +87,13 @@ export function pilotFollowUp(c: Claim, trigger: string) {
   }
   if (reconciled !== !!event('RECONCILE') || (reconciled && c.remit !== 'ACKNOWLEDGED'))
     problems.push('Verify reconciliation');
+  if (pending && !problems.length) {
+    const reply = pending.response === '999_ACCEPTED' ? '999 acceptance'
+      : pending.response === '999_REJECTED' ? '999 rejection' : 'TA1 rejection';
+    const next = 'Operations · Confirm archived ' + reply +
+      (settled ? '' : ' · Finance · Confirm settlement');
+    return { problems, next };
+  }
   const next = reconciled
     ? 'Reconciled'
     : c.payment === 'NONE'

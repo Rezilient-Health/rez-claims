@@ -145,6 +145,31 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         const sent = check(await snapshot());
         assert.equal(sent.next, early ? 'Confirm settlement' : 'Await 835 response');
         const documentId = sent.c.documents.find((d) => d.kind === '835').id;
+        const checkPendingReply = async (scenario, settled) => {
+          const copy = structuredClone(await snapshot());
+          const item = copy.claims.find((claim) => claim.scenario === scenario);
+          const doc = item.documents.find((d) => d.kind === '835');
+          const result = () => pilotEvidence(copy).find((r) => r.scenario === scenario);
+          for (const [response, label] of [
+            ['999_ACCEPTED', '999 acceptance'], ['999_REJECTED', '999 rejection'],
+            ['TA1_REJECTED', 'TA1 rejection'],
+          ]) {
+            item.pendingReply = { documentId: doc.id, response, receiptId: randomUUID() };
+            const next = 'Operations · Confirm archived ' + label +
+              (settled ? '' : ' · Finance · Confirm settlement');
+            assert.equal(result().next, next);
+            assert.deepEqual(result().issues, []);
+            const manualCase = manualRemittance(copy).cases.find((c) => c.scenario === scenario);
+            assert.equal(manualCase.status, 'Pending');
+            assert.equal(manualCase.next, next);
+          }
+          item.pendingReply.documentId = randomUUID();
+          assert.equal(result().next, 'Verify the 835 response');
+          item.pendingReply.documentId = doc.id;
+          item.responseIssue = true;
+          assert.equal(result().next, 'Verify the 835 response');
+        };
+        await checkPendingReply('professional', !early);
         const reply = {
           action: 'acknowledge',
           id: sent.c.id,
@@ -246,6 +271,7 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         }
         await worker.tick();
         const facility = (await getSecond()).c;
+        await checkPendingReply('facility', true);
         await store.command(
           {
             action: 'acknowledge',
