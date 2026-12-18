@@ -211,6 +211,7 @@ try {
       }
       const paymentAction = page.getByRole('link', { name: 'View payments' });
       await paymentAction.waitFor();
+      await page.locator('.demo-transfer').getByText('Example Community Hospital').waitFor();
       for (const action of [
         paymentAction,
         page.getByRole('button', { name: 'Audit trail', exact: true }),
@@ -234,11 +235,14 @@ try {
         .getByText(/WM-10481/)
         .first()
         .waitFor();
+      await dialog.getByText(/Rezilient → S3 → FinThrive/).waitFor();
+      await dialog.getByText('Example Community Hospital', { exact: true }).first().waitFor();
       await dialog.getByText(/Unmatched 999 · 835-WM-10481-2/).waitFor();
       await dialog.getByText(/Verified replacement · 835-WM-10481-1/).waitFor();
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 835');
       await page.goto(root + '/pipeline');
       await tap(row.getByRole('button', { name: 'Review 837' }), 'Review 837');
+      await dialog.getByText(/FinThrive → S3 → Rezilient/).waitFor();
       await dialog
         .getByText(/WM-10481/)
         .first()

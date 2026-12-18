@@ -114,11 +114,23 @@ export const DemoReferenceSnapshot = z.strictObject({
 });
 export type DemoReferenceSnapshot = z.infer<typeof DemoReferenceSnapshot>;
 
+const DemoPayout = z.strictObject({
+  run: z.int().positive(),
+  trace: z.string(),
+  employer: z.literal('WakeMed'),
+  administrator: z.literal('Rezilient'),
+  clearinghouse: z.literal('FinThrive'),
+  billingProvider: z.string(),
+  payee: z.string(),
+  amount: z.int().positive(),
+});
+
 // Commands cannot supply provenance or override the transition projected by the server.
 export const ReviewEvent = ReviewCommand.extend({
   at: z.iso.datetime(),
   generated: z.literal(true).optional(),
   snapshot: DemoReferenceSnapshot.optional(),
+  payout: DemoPayout.optional(),
 });
 const RecordedStep = ReviewEvent.extend({
   transition: z
@@ -237,6 +249,38 @@ export function demoResolution(c: Claim) {
 
 export function demoBillingProvider(c: Claim) {
   return 'DEMO-' + c.facility.toUpperCase().replaceAll(' ', '-');
+}
+
+// Explicit fictional pay-to mappings for the walkthrough only. Never use these
+// to select a real bank account, or infer a recipient from the employer.
+const demoPayees = new Map([
+  [
+    'DEMO-RALEIGH-CAMPUS',
+    { Professional: 'Example Medical Group', Institutional: 'Example Regional Hospital' },
+  ],
+  [
+    'DEMO-CARY-HOSPITAL',
+    { Professional: 'Example Physician Partners', Institutional: 'Example Community Hospital' },
+  ],
+  [
+    'DEMO-NORTH-HOSPITAL',
+    { Professional: 'Example Specialty Group', Institutional: 'Example North Medical Center' },
+  ],
+]);
+export function demoPayout(c: Claim, run = c.run) {
+  const billingProvider = demoBillingProvider(c);
+  const payee = demoPayees.get(billingProvider)?.[c.type];
+  if (!payee || c.employer !== 'WakeMed') return null;
+  return DemoPayout.parse({
+    run,
+    trace: 'DEMO-' + c.id + '-' + run,
+    employer: c.employer,
+    administrator: 'Rezilient',
+    clearinghouse: 'FinThrive',
+    billingProvider,
+    payee,
+    amount: c.pricedLines.reduce((sum, line) => sum + line.allowed, 0),
+  });
 }
 
 export function demoReferenceInput(c: Claim) {

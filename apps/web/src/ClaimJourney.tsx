@@ -138,7 +138,10 @@ export function journey(c: Claim, b: Batch) {
           : 'Replenish the simulated account before reserving funds.',
       ];
     if (c.payment === 'RESERVED')
-      return ['Initiate payout', 'Funds are reserved. Start the simulated transfer to WakeMed.'];
+      return [
+        'Initiate payout',
+        'Funds are reserved. Start the simulated transfer to the approved payee on the employer’s behalf.',
+      ];
     if (c.remit === 'REJECTED')
       return [
         'Remittance rejected',

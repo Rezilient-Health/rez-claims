@@ -1154,7 +1154,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             {batch && (
               <>
                 <div className="op-line">
-                  SYN-E · WakeMed · {group.length} awaiting reservation <b>{money(total)}</b>
+                  SYN-E · Employer-funded claims · {group.length} awaiting reservation <b>{money(total)}</b>
                 </div>
                 <div className="tools">
                   <button

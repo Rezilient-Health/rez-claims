@@ -3,7 +3,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { demoRemainingChecks, demoCompanionVisit, type Action } from '@rez-claims/contracts';
+import {
+  demoPayout,
+  ReviewCommand,
+  demoRemainingChecks,
+  demoCompanionVisit,
+  type Action,
+} from '@rez-claims/contracts';
 import { createPreview } from '@rez-claims/api';
 
 function fixture(t: TestContext, index: number) {
@@ -566,6 +572,26 @@ test('all 24 Demo claims reach reconciliation through their own checks and separ
       'Reconcile payment',
     );
     assert.equal(get().stage, 'complete', id);
+    const claim = get();
+    const prepared = claim.history.find((e) => e.action === 'Prepare payment run')!;
+    const payout = prepared.payout;
+    assert.ok(payout);
+    assert.equal(payout.employer, 'WakeMed');
+    assert.equal(payout.administrator, 'Rezilient');
+    assert.equal(payout.clearinghouse, 'FinThrive');
+    assert.equal(payout.trace, 'DEMO-' + id + '-1');
+    assert.equal(
+      payout.amount,
+      claim.pricedLines.reduce((sum, line) => sum + line.allowed, 0),
+    );
+    assert.match(payout.payee, /^Example /);
+    if (id === 'WM-10472') assert.equal(payout.payee, 'Example Regional Hospital');
+    assert.equal(demoPayout({ ...claim, facility: 'Unmapped' }), null);
+    assert.equal(
+      ReviewCommand.safeParse({ id, action: prepared.action, revision: prepared.revision, payout })
+        .success,
+      false,
+    );
     for (const action of [
       'Archive file',
       'Accept claim',

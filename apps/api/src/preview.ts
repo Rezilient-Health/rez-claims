@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   demoResolution,
+  demoPayout,
   demoReferenceInput,
   DemoReferenceSnapshot,
   matchesDemoReference,
@@ -75,7 +76,7 @@ function samples(): Claim[] {
       patient: { id: 'DEMO-PT-' + (1001 + person), name: names[person] + ' Example' },
       submittedPayerId: 'SYN-P',
       member: 'MB-' + (8730 - person * 13),
-      employer: ['Oakline Group', 'Pinecrest Labs', 'Summit Works'][i % 3]!,
+      employer: 'WakeMed',
       facility: [
         'Raleigh Campus',
         'Cary Hospital',
@@ -326,6 +327,13 @@ export function createPreview(directory: string) {
         destination = event.action === issue.confirm ? 'pricing' : 'held';
     }
     if (!destination && !available(claim).includes(event.action)) return false;
+    if (event.action === 'Prepare payment run') {
+      const payout = demoPayout(claim);
+      if (!payout) return false;
+      if (persist) event.payout = payout;
+      // Existing walkthroughs predate the payee snapshot. Never backfill their audit entries.
+      if (event.payout && JSON.stringify(event.payout) !== JSON.stringify(payout)) return false;
+    } else if (event.payout) return false;
     if (event.action === 'Approve claim' || event.action === 'Send remittance') {
       const paid = claim.pricedLines.reduce((sum, l) => sum + l.allowed, 0);
       assertBalanced({

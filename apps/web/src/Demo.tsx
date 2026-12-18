@@ -447,7 +447,7 @@ export function Demo() {
               }
             />
             <p>
-              WakeMed · {claim.facility} · {claim.type}
+              WakeMed employer plan · {claim.facility} · {claim.type}
             </p>
             <aside>
               <strong>

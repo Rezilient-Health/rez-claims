@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.31 keep Finance handoffs on the selected payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.30 record Finance review of local bank returns | E2.31 keep Finance handoffs on the selected payment · awaiting_review | Review the focused Finance view and verify Operations handoffs for rejected 835 replies | F2.11 guide Operations through rejected 835 responses |
+| E2.31 keep Finance handoffs on the selected payment | G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles · awaiting_review | Review the illustrative payment route and confirm the authoritative payee directory and funding instructions | F2.11 guide Operations through rejected 835 responses |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -36,14 +36,16 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 
 ## Planned solution
 
+FinThrive drops the 837 in S3 for Rezilient. Rezilient prices the claim against the applicable fee schedule and manages payment on WakeMed’s behalf. WakeMed funds the account. The bank pays the verified provider or facility. Rezilient sends the 835 through S3 to FinThrive. The [Demo](http://127.0.0.1:4311/demo/flow?claim=WM-10472) illustrates both routes with fictional payees, sample amounts and simulated transfers.
+
 [How the fee schedule works and what can be automated](docs/CLAIMS_AUTOMATION.md)
 
 Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 
 ```mermaid
 flowchart TB
-    IN["837P / 837I inbound exchange"]
-    OUT["Outbound exchange: 999 / TA1 / 277CA / 835"]
+    IN["FinThrive → inbound S3<br/>837P / 837I"]
+    OUT["Outbound S3 → FinThrive<br/>999 / TA1 / 277CA / 835"]
     subgraph CLAIMS["rez-claims — planned launch flow"]
         subgraph WORKER["Worker — TypeScript pipeline and schedulers"]
             GATE["S1 · EDI gateway<br/>Poll, receipt, archive and verify SHA-256"]
@@ -71,6 +73,8 @@ flowchart TB
         API["Node HTTP API<br/>Roles, reviewer decisions and audit"]
     end
     BANK["External payment / bank confirmation<br/>Manual process at launch"]
+    FUNDER["WakeMed · Employer"] -->|funds claims account| BANK
+    BANK -->|claim payment| PROVIDER["Verified provider or facility payee"]
     IN --> GATE
     GATE --> RAW
     RAW --> PARSE

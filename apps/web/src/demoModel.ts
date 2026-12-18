@@ -1,3 +1,4 @@
+import { demoPayout } from '@rez-claims/contracts';
 import type { Claim, DemoStage } from '@rez-claims/contracts';
 
 export const money = (cents: number) =>
@@ -123,4 +124,8 @@ export function reviewUrl(claim: Claim, kind = '837') {
     '/demo/pipeline?' +
     new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) })
   );
+}
+
+export function paymentRoute(claim: Claim, run = claim.run) {
+  return claim.history.find((e) => e.payout?.run === run)?.payout ?? demoPayout(claim, run);
 }

@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.31 keep Finance handoffs on the selected payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G1.17** — Show WakeMed funding the account, Rezilient administering provider payment, and FinThrive exchanging the 837 and 835 through S3.
+- [ ] **F2.11** — Compare the original delivery and verified rejection with payment history, show the appropriate investigation and preserve the reconciliation block.
 - [x] **E2.31** — Carry claim and run through payment review, display matching evidence and reject mismatched handoffs before showing controls.
 - [x] **E2.30** — Match the returned amount and references under the run lock, record the human review and keep the payment unpaid and open for follow-up.
 - [x] **E2.29** — Exercise every Demo fixture and local scenario, repair missing or misleading transitions and use explicit action buttons.

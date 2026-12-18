@@ -71,6 +71,13 @@ try {
       await page.getByRole('heading', { name: 'Reconciled', exact: true }).waitFor();
       const row = demo.list().find((r) => r.id === c.id);
       assert.equal(row.stage, 'complete');
+      const payout = row.history.find((e) => e.action === 'Prepare payment run').payout;
+      const route = page.getByRole('region', { name: 'Payment route' });
+      await route.getByText('WakeMed', { exact: true }).waitFor();
+      await route.getByText(payout.payee, { exact: true }).waitFor();
+      const exchange = page.getByRole('region', { name: 'Clearinghouse file exchange' });
+      await exchange.getByText('FinThrive → S3 → Rezilient').waitFor();
+      await exchange.getByText('Rezilient → S3 → FinThrive').waitFor();
       assert.equal(row.run, 1);
       assert.equal(row.history.filter((e) => e.action === 'Record initiation').length, 1);
       assert.equal(row.history.filter((e) => e.action === 'Send remittance').length, 1);

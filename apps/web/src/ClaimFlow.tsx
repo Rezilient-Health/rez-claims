@@ -1,3 +1,4 @@
+import { paymentRoute } from './demoModel.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { DemoResolution } from './DemoResolution.js';
 import { EscalationWait } from './EscalationWait.js';
@@ -91,6 +92,7 @@ const resolutions: Record<string, string> = {
 };
 function describe(c: Claim): [string, string, string] {
   const amount = money(totals(c).allowed);
+  const payee = paymentRoute(c)?.payee ?? 'the verified provider';
   if (c.stage === 'held' && c.reason === 'Check duplicate evidence')
     return [
       'Operations',
@@ -120,9 +122,9 @@ function describe(c: Claim): [string, string, string] {
     case 'receipt':
       return [
         'EDI gateway',
-        'FinThrive delivered a WakeMed ' +
+        'FinThrive dropped an ' +
           (c.type === 'Professional' ? '837P' : '837I') +
-          ' claim. The original submission is waiting to be archived.',
+          ' claim in S3 for Rezilient to process on behalf of WakeMed. The file is waiting to be archived.',
         'Preserve the original bytes and verify the copy before checking the envelope.',
       ];
     case 'gateway':
@@ -197,18 +199,20 @@ function describe(c: Claim): [string, string, string] {
     case 'approved':
       return [
         'Payment preparer',
-        'The reviewer approved ' + amount + '. The finalized result is ready for a payment run.',
-        'Group this claim by employer and payee, then assign a trace shared by the bank and the 835.',
+        'The reviewer approved ' + amount + ' under the sample fee schedule for ' + payee + '.',
+        'Rezilient will prepare a payment to ' +
+          payee +
+          ' from WakeMed’s funded account. The transfer and 835 will share one trace.',
       ];
     case 'funding':
       return [
         'Payment preparer',
-        'The run is prepared. Compare the employer’s available balance with the full payout.',
+        'Check WakeMed’s available balance against the ' + amount + ' due to ' + payee + '.',
         'Confirm sufficient funds or simulate a shortfall. Only a funded run can go to the approver.',
       ];
     case 'shortfall':
       return [
-        'Employer funding team',
+        'WakeMed funding team',
         'Demo Bank reports insufficient funds. The full run is waiting. No partial payment or 835 is released.',
         'Simulate replenishment, then repeat the funding check before approval.',
       ];
@@ -216,24 +220,30 @@ function describe(c: Claim): [string, string, string] {
       return [
         'Payment approver',
         'The funding check passed. You are now acting as the second person in the demo, separate from the preparer.',
-        'Approve the run to reserve ' + amount + ' for WakeMed.',
+        'Reserve ' + amount + ' from WakeMed’s account for ' + payee + '.',
       ];
     case 'initiation':
       return [
         'Demo Bank',
-        'The approver reserved ' + amount + '. WakeMed has not received the funds yet.',
-        'Initiate the simulated payout. The same trace will appear on the 835 remittance.',
+        'WakeMed’s account has ' +
+          amount +
+          ' reserved for ' +
+          payee +
+          '. The transfer has not started.',
+        'Authorize Demo Bank to transfer the reserved amount to ' + payee + ' on WakeMed’s behalf.',
       ];
     case 'remittance':
       return [
         'Remittance service',
         'Demo Bank accepted the payment instruction. Line and claim totals balance. This example sends the 835 at initiation.',
-        'Send the simulated remittance to FinThrive for WakeMed and wait for its technical acknowledgment.',
+        'Rezilient will place the 835 in outbound S3 for FinThrive to pick up. The 835 reports the payment to ' +
+          payee +
+          '.',
       ];
     case 'acknowledgment':
       return [
         'EDI gateway',
-        'The 835 is in Outbound. A simulated 999 has arrived for this delivery.',
+        'FinThrive picked up the 835 from S3. A simulated 999 has arrived for this delivery.',
         'Match the control reference to the 835. Bank settlement is still outstanding.',
       ];
     case 'replyMismatch':
@@ -246,7 +256,7 @@ function describe(c: Claim): [string, string, string] {
       return [
         'Demo Bank',
         'The 999 acknowledges the 835. Funds remain reserved until the bank confirms the transfer.',
-        'Simulate settlement to credit WakeMed and record a bank reference.',
+        'Simulate settlement to credit ' + payee + ' and record a bank reference.',
       ];
     case 'bankMismatch':
       return [
@@ -295,9 +305,10 @@ function describe(c: Claim): [string, string, string] {
     case 'complete':
       return [
         'Finance reviewer',
-        'WakeMed received ' +
+        payee +
+          ' received ' +
           amount +
-          ' in the simulation. The 835 was acknowledged and the bank payment matches the remittance.',
+          ' from WakeMed’s funded account. Rezilient matched the bank settlement to the 835 acknowledged by FinThrive.',
         'Inspect the payment or outbound documents, or restart the walkthrough with a new run.',
       ];
   }
@@ -307,7 +318,7 @@ const buttonText: Partial<Record<Action, string>> = {
   'Reject interchange': 'Reject with TA1',
   'Accept claim': 'Accept & return 277CA',
   'Check eligibility': 'Verify member & provider',
-  'Record initiation': 'Pay WakeMed via Demo Bank',
+  'Record initiation': 'Pay provider via Demo Bank',
   'Confirm settlement': 'Simulate bank settlement',
   'Send remittance': 'Send simulated 835',
   'Match 999': 'Match 999 response',
@@ -638,7 +649,7 @@ export function ClaimFlow({
                 actions
               ))}
           </div>
-          {payment && <DemoBank claim={c} />}
+          {(payment || c.stage === 'approved') && <DemoBank claim={c} />}
           <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>
             <h3>Claim evidence</h3>
             <DemoDuplicate claim={c} />
@@ -730,6 +741,8 @@ export function ClaimFlow({
           )}
           {remit && (
             <aside>
+              Payee · {paymentRoute(c)?.payee} <br />
+              835 · Rezilient → S3 → FinThrive <br />
               CLP01 · {c.id} <br />
               TRN · {trace(c)} <br />
               BPR02 · {money(total.allowed)} <br />

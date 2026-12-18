@@ -328,3 +328,64 @@
   border-radius: 8px;
   padding: 10px 14px;
 }
+
+.bank .demo-transfer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  margin: 16px 0;
+  background: #12365b;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.bank .demo-transfer div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.demo-transfer div span,
+.bank .demo-exchange span {
+  font-size: 13px;
+  color: #cee1f3;
+}
+.bank .transfer-arrow {
+  color: #a7caff;
+  font-size: 24px;
+}
+.bank .schedule-total {
+  border-top: 1px solid #436080;
+  padding: 14px 0;
+}
+.bank .demo-exchange {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #436080;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.demo-exchange div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.bank {
+  container-type: inline-size;
+}
+@container (max-width: 470px) {
+  .bank .demo-transfer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .bank .transfer-arrow {
+    transform: rotate(90deg);
+    justify-self: start;
+    line-height: 1;
+  }
+  .bank .demo-exchange div {
+    flex-direction: column;
+  }
+}

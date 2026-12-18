@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.31 keep Finance handoffs on the selected payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.30 record Finance review of local bank returns |
-| Current item | E2.31 keep Finance handoffs on the selected payment |
+| Previous item | E2.31 keep Finance handoffs on the selected payment |
+| Current item | G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 0c7e5a1 |
-| Scope / paths | Operations Payments, exception and local claim navigation, focused payment evidence and browser coverage. |
-| Next concrete step | Review the focused Finance view and verify Operations handoffs for rejected 835 replies |
+| Branch / base | feat/patient-link-alerts / 8de83b4 |
+| Scope / paths | Demo payee fixtures, bank and pipeline UI, claim flow, architecture diagram and browser tests. F2.11 deferred for payment correction. |
+| Next concrete step | Review the illustrative payment route and confirm the authoritative payee directory and funding instructions |
 | Next item in phase | F2.11 guide Operations through rejected 835 responses |
 | Next queued package | F2.11 guide Operations through rejected 835 responses |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.31 evidence below. |
+| Verification | See dated G1.17 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1079,3 +1079,9 @@ Updated Operations, local claim history, register and Finance permission checks.
 ### December 17, 2026 — E2.31 keep Finance handoffs on the selected payment — awaiting_review
 
 Operations and Local claims now open a single verified payment with bank evidence, 835 status, role-checked Finance review and claim audit. No new posting permissions. npm run check passed 171 tests. Isolated Operations browser verified both entry paths, mismatched and repeated IDs, stale bank references, reload and return to the same claim. Demo scenarios, competing reviewers and 320/390/430 px touch workflows passed. Reissue and partner policy remain open.
+
+### December 17, 2026 — G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles — awaiting_review
+
+Demo now separates WakeMed funding, Rezilient administration, simulated provider payments and both FinThrive S3 directions. New runs capture the payee, amount and trace at preparation. Historical runs retain their original events. Updated the claim view, audit, pipeline, README diagram and walkthrough. Production payees and banking instructions remain unverified.
+
+Verification included npm run check (171 passing), isolated Operations browser tests across 14 scenarios, demo-scenarios across 24 claims, demo-handoff and phone-demo at 320, 390 and 430 px. Read-only replay preserved 157 actions before the local API reload. Confirmed WM-10472 shows $897.50 to Example Regional Hospital at 1280 and 320 px. No live transfers or partner file exchange.

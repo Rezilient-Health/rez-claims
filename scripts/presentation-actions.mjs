@@ -12,7 +12,7 @@ export const presentationActions = [
   'Replenish account',
   'Confirm funding',
   'Approve & reserve funds',
-  'Pay WakeMed via Demo Bank',
+  'Pay provider via Demo Bank',
   'Send simulated 835',
   'Match 999 response',
   'Simulate bank settlement',

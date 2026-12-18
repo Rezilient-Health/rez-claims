@@ -63,6 +63,12 @@ function demoEntries(c: Claim): Entry[] {
       detail: (
         <>
           {state && <span>{state}</span>}
+          {e.payout && (
+            <span>
+              {e.payout.employer} → {e.payout.payee} · {money(e.payout.amount)} · {e.payout.trace} ·
+              Administered by {e.payout.administrator}
+            </span>
+          )}
           {e.action === 'Resolve bank return' && (
             <span>
               {returnReference(c, run)} · {trace(c, run)} · Full return matched · Net paid $0.00 ·

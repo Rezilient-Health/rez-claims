@@ -2,6 +2,12 @@
 
 Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
 
+## Employer and clearinghouse roles · December 17, 2026
+
+Richard clarified the WakeMed walkthrough in conversation for G1.17. WakeMed is the employer and funds the claims account. Rezilient administers payment on WakeMed’s behalf. FinThrive drops the 837 in inbound S3 and picks up Rezilient’s 835 from outbound S3. This supersedes the earlier demo labels showing WakeMed as the recipient.
+
+The demo associates each synthetic billing provider and claim type with an illustrative payee. New payment runs record that selection. Older runs use the fixture for display and retain their original history. Production requires a verified pay-to directory and authorized banking instructions. Account structure, actual payees, file paths, 835 release timing and identity ownership remain open.
+
 ## Synthetic investigation guidance · December 17, 2026
 
 Richard selected Codex CLI for the synthetic investigation demo. Display pre-generated, synthetic Codex CLI guides with a per-browser off switch. This leaves live AI, privacy approvals, automatic finalization and monetary authority unchanged.
