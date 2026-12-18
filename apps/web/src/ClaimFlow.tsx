@@ -65,6 +65,8 @@ const stepIndex: Record<DemoStage, number> = {
   bankMismatch: 12,
   bankCorrection: 12,
   reconciliation: 13,
+  returned: 13,
+  returnReviewed: 13,
   complete: 14,
 };
 const resolutions: Record<string, string> = {
@@ -240,6 +242,18 @@ function describe(c: Claim): [string, string, string] {
         'Demo Bank confirmed the payout. Compare the settled amount, payment trace and 835 total.',
         'Reconcile the matching records to close the claim.',
       ];
+    case 'returned':
+      return [
+        'Finance reviewer',
+        c.evidence,
+        'Compare the settlement reference, payment trace and returned amount below. Record the review without sending a replacement payment.',
+      ];
+    case 'returnReviewed':
+      return [
+        'Finance reviewer',
+        'Return review recorded. The original 835 remains acknowledged and the net payment is zero.',
+        'Keep this payment on hold for Finance follow-up. Restarting the walkthrough creates a separate example and leaves this return in payment history.',
+      ];
     case 'complete':
       return [
         'Finance reviewer',
@@ -306,6 +320,8 @@ export function ClaimFlow({
     escalatedReceipt ||
     [
       'held',
+      'returned',
+      'returnReviewed',
       'replyMismatch',
       'bankMismatch',
       'bankCorrection',
@@ -471,7 +487,7 @@ export function ClaimFlow({
                       </button>
                     ),
                   )}
-              {c.stage === 'complete' && (
+              {['complete', 'returned', 'returnReviewed'].includes(c.stage) && (
                 <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
                   View payments
                 </Link>

@@ -143,8 +143,10 @@ const transitions: Record<Claim['stage'], Transitions> = {
   settlement: { 'Confirm settlement': 'reconciliation', 'Simulate bank mismatch': 'bankMismatch' },
   bankMismatch: { 'Request corrected confirmation': 'bankCorrection' },
   bankCorrection: { 'Confirm corrected settlement': 'reconciliation' },
-  reconciliation: { 'Reconcile payment': 'complete' },
-  complete: {},
+  reconciliation: { 'Reconcile payment': 'complete', 'Simulate bank return': 'returned' },
+  complete: { 'Simulate bank return': 'returned' },
+  returned: { 'Record return review': 'returnReviewed' },
+  returnReviewed: {},
   quarantine: { 'Resubmit correction': 'receipt' },
   rejected: { 'Resubmit correction': 'receipt' },
 };
@@ -198,6 +200,7 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
       'bankMismatch',
       'bankCorrection',
       'reconciliation',
+      'returned',
     ].includes(claim.stage)
   )
     return next;
@@ -223,6 +226,8 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
   } else if (destination === 'review') {
     claim.status = 'In review';
   } else if (
+    destination === 'returned' ||
+    destination === 'returnReviewed' ||
     destination === 'replyMismatch' ||
     destination === 'bankMismatch' ||
     destination === 'bankCorrection' ||
@@ -302,6 +307,14 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
+          ...(['returned', 'returnReviewed'].includes(c.stage)
+            ? {
+                reason: 'Payment returned',
+                resolved: false,
+                evidence:
+                  'Demo Bank returned the full settled amount. Finance must review the original payment and 835 before deciding what happens next.',
+              }
+            : {}),
           ...(c.stage === 'replyMismatch'
             ? {
                 reason: 'Unmatched 999',

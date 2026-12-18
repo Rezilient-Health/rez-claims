@@ -6,6 +6,8 @@ export const money = (cents: number) =>
   '.' +
   String(cents % 100).padStart(2, '0');
 export const trace = (c: Claim, run = c.run) => 'DEMO-' + c.id + '-' + run;
+export const settlementReference = (c: Claim, run = c.run) => 'SIM-' + c.id + '-' + run;
+export const returnReference = (c: Claim, run = c.run) => 'RETURN-' + c.id + '-' + run;
 export function totals(c: Claim) {
   return c.pricedLines.reduce(
     (sum, l) => ({
@@ -39,6 +41,8 @@ const labels: Record<DemoStage, string> = {
   bankMismatch: 'Bank discrepancy',
   bankCorrection: 'Correction received',
   reconciliation: 'Settled',
+  returned: 'Bank return',
+  returnReviewed: 'Return reviewed',
   complete: 'Reconciled',
 };
 export const stageLabel = (stage: DemoStage) => labels[stage];
@@ -54,6 +58,8 @@ const paymentLabels: Partial<Record<DemoStage, string>> = {
   bankMismatch: 'Finance hold',
   bankCorrection: 'Finance hold',
   reconciliation: 'Settled',
+  returned: 'Returned',
+  returnReviewed: 'Returned',
   complete: 'Reconciled',
 };
 export const paymentStatus = (c: Claim) => paymentLabels[c.stage] ?? null;
@@ -64,6 +70,10 @@ type Document = {
   at: string;
   disputed?: string;
   verified?: string;
+  settledAt?: string;
+  reconciledAt?: string;
+  returnedAt?: string;
+  reviewedAt?: string;
 };
 export function documents(c: Claim) {
   let run = 1;
@@ -82,6 +92,11 @@ export function documents(c: Claim) {
     if (action === 'Send remittance') result.push({ kind: '835', status: 'Sent', run, at });
     const remit = result.at(-1);
     if (remit?.kind !== '835' || remit.run !== run) continue;
+    if (action === 'Confirm settlement' || action === 'Confirm corrected settlement')
+      remit.settledAt = at;
+    if (action === 'Reconcile payment') remit.reconciledAt = at;
+    if (action === 'Simulate bank return') remit.returnedAt = at;
+    if (action === 'Record return review') remit.reviewedAt = at;
     if (action === 'Simulate unmatched 999' && replyDelivery) {
       remit.status = 'Unmatched 999';
       remit.disputed = replyDelivery;

@@ -168,6 +168,47 @@ try {
         .first()
         .waitFor();
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 837');
+      await page.goto(root + '/flow?claim=WM-10481');
+      await tap(
+        page.getByRole('button', { name: 'Simulate bank return' }),
+        'Return the full payment',
+      );
+      const returned = page.getByRole('region', { name: 'Bank return history' });
+      await returned.getByText('Previously reconciled').waitFor();
+      await returned.getByText('$1,060.00').waitFor();
+      const balances = page.locator('.bank-balances');
+      await balances.getByText('$5,000.00').waitFor();
+      assert.equal(await balances.getByText('$0.00').count(), 2);
+      await page.goto(root + '/queue');
+      await page.getByText('Finance · Check returned funds').waitFor();
+      await tap(
+        page.getByRole('link', { name: 'WM-10481', exact: true }),
+        'Inspect returned payment',
+      );
+      await tap(
+        page.getByRole('button', { name: 'Record return review' }),
+        'Record Finance review',
+      );
+      await returned.getByText('Review recorded').waitFor();
+      page.once('dialog', (d) => d.accept());
+      await tap(page.getByRole('button', { name: 'Restart demo' }), 'Start a fresh walkthrough');
+      await page.getByRole('button', { name: 'Archive file' }).waitFor();
+      await page.goto(root + '/pipeline?view=payments');
+      const paymentSearch = page.getByRole('searchbox', { name: 'Search payments' });
+      await paymentSearch.fill('RETURN-WM-10481-2');
+      await page.getByText('No results for this search.').waitFor();
+      await paymentSearch.fill('SIM-WM-10481-1');
+      await row.getByText('Returned', { exact: true }).waitFor();
+      await paymentSearch.fill('RETURN-WM-10481-1');
+      await row.getByText('Original payment').waitFor();
+      assert.equal(await row.count(), 1);
+      await tap(row.getByRole('button', { name: /DEMO-WM-10481-1/ }), 'Review prior return');
+      await returned.getByText('RETURN-WM-10481-1').waitFor();
+      await dialog.getByText('SIM-WM-10481-1').waitFor();
+      await tap(dialog.getByRole('button', { name: 'Close' }), 'Close return');
+      await tap(row.getByRole('button', { name: 'Review 835' }), 'Review original remittance');
+      await dialog.getByText(/Payment returned · Net paid/).waitFor();
+      await dialog.getByText(/Inbound 999 matched/).waitFor();
       await page.goto(root + '/flow?claim=WM-10482');
       const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
       for (const step of presentationActions.slice(0, 2)) await command(step);
@@ -195,7 +236,7 @@ try {
       assert.deepEqual(errors, []);
       console.log(
         width +
-          'px touch workflow passed for 999 recovery, payment correction, patient recovery, both documents and duplicate review',
+          'px touch workflow passed for 999 recovery, payment correction and return, patient recovery, both documents and duplicate review',
       );
     } finally {
       await page.close();

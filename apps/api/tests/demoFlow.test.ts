@@ -56,7 +56,7 @@ test('manual review follows the full demo flow, with no payment or settlement sk
   run('Match 999', 'Confirm settlement', 'Reconcile payment');
   assert.equal(get().stage, 'complete');
   assert.equal(get().status, 'Reviewed');
-  assert.deepEqual(get().flowActions, ['Restart demo']);
+  assert.deepEqual(get().flowActions, ['Simulate bank return', 'Restart demo']);
   replay();
   run('Restart demo');
   assert.equal(get().run, 2);
@@ -288,3 +288,55 @@ test('unmatched 999 persists until the exact current 835 delivery is verified', 
   assert.equal(get().history.filter((e) => e.action === 'Send remittance').length, 2);
   replay();
 });
+
+for (const reconciled of [false, true]) {
+  test(
+    'a full bank return preserves the original settlement ' +
+      (reconciled ? 'after' : 'before') +
+      ' reconciliation',
+    (t) => {
+      const { get, attempt, run, replay } = fixture(t, 1);
+      run(
+        ...toEligibility,
+        'Check eligibility',
+        'Price claim',
+        'Approve claim',
+        'Prepare payment run',
+        'Confirm funding',
+        'Approve payment',
+        'Record initiation',
+        'Send remittance',
+        'Match 999',
+      );
+      assert.equal(attempt('Simulate bank return'), false);
+      run('Confirm settlement');
+      if (reconciled) run('Reconcile payment');
+      assert.equal(attempt('Record return review'), false);
+      run('Simulate bank return');
+      assert.deepEqual(get().flowActions, ['Record return review']);
+      assert.equal(attempt('Restart demo'), false);
+      replay();
+      run('Record return review');
+      assert.deepEqual(get().flowActions, ['Restart demo']);
+      assert.equal(get().status, 'Escalated');
+      for (const action of [
+        'Record return review',
+        'Simulate bank return',
+        'Reconcile payment',
+        'Record initiation',
+        'Send remittance',
+      ] as const)
+        assert.equal(attempt(action), false);
+      run('Restart demo');
+      assert.equal(get().run, 2);
+      assert.equal(get().status, 'Pending');
+      assert.equal(
+        get().history.filter((e) => e.action === 'Reconcile payment').length,
+        Number(reconciled),
+      );
+      for (const action of ['Simulate bank return', 'Confirm settlement', 'Send remittance'])
+        assert.equal(get().history.filter((e) => e.action === action).length, 1);
+      replay();
+    },
+  );
+}

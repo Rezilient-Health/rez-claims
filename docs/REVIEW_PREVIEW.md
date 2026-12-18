@@ -16,6 +16,12 @@ On WM-10481, send the simulated 835 and match the 999. Choose **Simulate bank mi
 
 Choose **Request corrected confirmation**. Compare the corrected $1,060 and bank trace with the acknowledged 835. Choose **Confirm corrected settlement**, then **Reconcile payment**. The original payment and 835 remain on the same run. Finance ownership and the $10 shortfall are scripted for the walkthrough. No bank is contacted.
 
+## Review a returned payment
+
+After settlement of WM-10481, choose **Simulate bank return** either before or after reconciliation. The bank returns the entire $1,060 to the simulated account. Net paid falls to zero. The original 835 and its acknowledgment remain visible.
+
+Reopen the escalation from **Review queue** and compare the payment trace, settlement and return references. **Record return review** preserves the Finance hold. No replacement payment is issued. Choose **Restart demo** to begin a separate walkthrough. Under **Pipeline → Payments**, search by the original settlement or return reference to see the prior run and open its 835. Finance must still determine the real follow-up and remittance correction rules.
+
 ## Show the review checks
 
 Open [WM-10481](http://127.0.0.1:4311/demo/flow?claim=WM-10481) after pricing. Expand **Review checks** to show the current run's 999 and 277CA, pricing progress, exception history and reviewer approval. Escalate, resolve and return to review. The escalation stays visible while approval remains pending. After approval, reopen the checklist to show the recorded outcome. Restarting the walkthrough begins a new checklist while retaining earlier events in history.

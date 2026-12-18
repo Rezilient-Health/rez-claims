@@ -263,19 +263,23 @@ export function Demo() {
                             : c.reason}
                         {c.status === 'Escalated' && (
                           <small>
-                            {c.stage === 'replyMismatch'
-                              ? 'Operations · Match 835 delivery'
-                              : c.stage === 'bankMismatch' || c.stage === 'bankCorrection'
-                                ? 'Finance · Verify settlement'
-                                : c.stage === 'receipt'
-                                  ? 'Review escalation'
-                                  : c.stage === 'held'
-                                    ? c.reason === 'Check patient link'
-                                      ? 'Operations · Verify original 837'
-                                      : c.reason === 'Check duplicate evidence'
-                                        ? 'Operations · Restore earlier 837'
-                                        : 'Resolve hold'
-                                    : 'Review correction'}
+                            {c.stage === 'returned'
+                              ? 'Finance · Check returned funds'
+                              : c.stage === 'returnReviewed'
+                                ? 'Finance · Follow-up required'
+                                : c.stage === 'replyMismatch'
+                                  ? 'Operations · Match 835 delivery'
+                                  : c.stage === 'bankMismatch' || c.stage === 'bankCorrection'
+                                    ? 'Finance · Verify settlement'
+                                    : c.stage === 'receipt'
+                                      ? 'Review escalation'
+                                      : c.stage === 'held'
+                                        ? c.reason === 'Check patient link'
+                                          ? 'Operations · Verify original 837'
+                                          : c.reason === 'Check duplicate evidence'
+                                            ? 'Operations · Restore earlier 837'
+                                            : 'Resolve hold'
+                                        : 'Review correction'}
                           </small>
                         )}
                       </td>

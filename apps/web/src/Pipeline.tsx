@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { demoDelivery, type Claim } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 import {
+  returnReference,
+  settlementReference,
   reviewKey,
   documents,
   money,
@@ -158,6 +160,9 @@ function Detail({ row, close, currentRun, claims }: { claims: Claim[]; currentRu
                   ? 'Inbound 999 matched this delivery.'
                   : 'Awaiting a matching 999.'}
               </p>
+              {doc.returnedAt && (
+                <p>Payment returned · Net paid $0.00. This 835 shows the original amount.</p>
+              )}
               {doc.disputed && (
                 <p>
                   Unmatched 999 · {doc.disputed}
@@ -220,12 +225,14 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
     payments: claims.flatMap((claim) => {
       const payment = paymentStatus(claim);
       const runs: Row[] = [];
-      let run = 1;
-      for (const event of claim.history) {
-        if (event.action === 'Restart demo' || event.action === 'Resubmit correction') run++;
-        if (event.action === 'Reconcile payment' && run < claim.run) {
-          runs.push({ claim: { ...claim, run, stage: 'complete' }, payment: 'Reconciled' });
-        }
+      for (const doc of documents(claim)) {
+        if (doc.run >= claim.run || (!doc.reconciledAt && !doc.returnedAt)) continue;
+        const past: Claim = {
+          ...claim,
+          run: doc.run,
+          stage: doc.returnedAt ? 'returnReviewed' : 'complete',
+        };
+        runs.push({ claim: past, payment: paymentStatus(past)! });
       }
       if (payment) runs.push({ claim, payment });
       return runs.reverse();
@@ -249,6 +256,9 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
       doc?.status,
       doc?.kind === '835' && demoDelivery(claim, doc.run),
       doc?.disputed,
+      (payment === 'Returned' || doc?.returnedAt) && returnReference(claim, doc?.run),
+      (doc?.settledAt || (payment && ['Settled', 'Reconciled', 'Returned'].includes(payment))) &&
+        settlementReference(claim, doc?.run),
       doc && docNames[doc.kind],
       (payment || doc?.kind === '835') && trace(claim, doc?.run ?? claim.run),
       stageLabel(claim.stage),
@@ -302,7 +312,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
                   ? 'Patient, claim or member'
                   : outbound
                     ? 'Claim, reply or trace'
-                    : 'Claim, employer or trace'
+                    : 'Claim, trace or bank reference'
               }
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -347,6 +357,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
                       )}
                     </span>
                     <span className="pipe-amount">
+                      {payment === 'Returned' && <small>Original payment</small>}
                       {doc
                         ? date(doc.at)
                         : money(received ? submitted(claim) : totals(claim).allowed)}

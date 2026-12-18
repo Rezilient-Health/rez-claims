@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.10 recover an unmatched 999 in the independent Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.26 rehearse a full bank return before or after reconciliation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G3.26** — Verify the original payment, returned balance and 835 history through Finance review and a fresh Demo run.
 - [x] **F2.10** — Check a synthetic reply against the exact 835 delivery and retain the disputed reference through recovery.
 - [x] **G3.25** — Show a bank discrepancy, preserve the reservation and require a corrected confirmation before reconciliation.
 - [x] **D2.11** — Compare billed, recorded and hypothetical amounts with member and plan impact in Local Claims and Demo.

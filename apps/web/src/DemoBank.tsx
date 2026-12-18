@@ -1,9 +1,19 @@
 import type { Claim } from '@rez-claims/contracts';
-import { money, paymentStatus, totals, trace } from './demoModel.js';
+import {
+  settlementReference,
+  returnReference,
+  documents,
+  money,
+  paymentStatus,
+  totals,
+  trace,
+} from './demoModel.js';
 import './flow.css';
 
 export function DemoBank({ claim: c }: { claim: Claim }) {
   const amount = totals(c).allowed;
+  const returned = ['returned', 'returnReviewed'].includes(c.stage);
+  const receipt = returned && documents(c).find((d) => d.kind === '835' && d.run === c.run);
   const settled = ['reconciliation', 'complete'].includes(c.stage);
   const reserved = [
     'initiation',
@@ -30,11 +40,12 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
           Reserved<b>{money(reserved ? amount : 0)}</b>
         </div>
         <div>
-          Paid to WakeMed<b>{money(settled ? amount : 0)}</b>
+          {returned ? 'Net paid' : 'Paid to WakeMed'}
+          <b>{money(settled ? amount : 0)}</b>
         </div>
       </div>
       <div className="row">
-        <span>Payment to WakeMed</span>
+        <span>{returned ? 'Original settlement' : 'Payment to WakeMed'}</span>
         <strong>{money(amount)}</strong>
       </div>
       <div className="row">
@@ -68,12 +79,38 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
           </div>
         </section>
       )}
-      {settled && (
+      {receipt && (
+        <section aria-label="Bank return history">
+          <div className="row">
+            <span>Returned to account</span>
+            <strong>{money(amount)}</strong>
+          </div>
+          <div className="row">
+            <span>Return reference</span>
+            <code>{returnReference(c)}</code>
+          </div>
+          {(
+            [
+              ['Settled', receipt.settledAt],
+              ['Previously reconciled', receipt.reconciledAt],
+              ['Returned', receipt.returnedAt],
+              ['Review recorded', receipt.reviewedAt],
+            ] as const
+          ).map(
+            ([label, at]) =>
+              at && (
+                <div className="row" key={label}>
+                  <span>{label}</span>
+                  <time dateTime={at}>{new Date(at).toLocaleString()}</time>
+                </div>
+              ),
+          )}
+        </section>
+      )}
+      {(settled || returned) && (
         <div className="row">
           <span>Bank reference</span>
-          <code>
-            SIM-{c.id}-{c.run}
-          </code>
+          <code>{settlementReference(c)}</code>
         </div>
       )}
       {c.stage === 'shortfall' && (
