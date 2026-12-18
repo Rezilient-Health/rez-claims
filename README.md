@@ -1,6 +1,6 @@
 # rez-claims
 
-**G2.4 guide reviewers through disputed payment evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G2.5 verify reservation evidence navigation against existing synthetic history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.40 review pilot coverage for the remaining partner and human acceptance gates | G2.4 guide reviewers through disputed payment evidence · awaiting_review | Check both filtered report paths against saved synthetic claims after the web refresh | G2.5 verify reservation evidence navigation against existing synthetic history |
+| G2.4 guide reviewers through disputed payment evidence | G2.5 verify reservation evidence navigation against existing synthetic history · awaiting_review | Trace Finance alerts for an absent actor ID through the claim to its payment evidence | G2.6 check the Finance alert handoff for missing posting identities |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

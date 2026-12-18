@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G2.4 guide reviewers through disputed payment evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.5 verify reservation evidence navigation against existing synthetic history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.40 review pilot coverage for the remaining partner and human acceptance gates |
-| Current item | G2.4 guide reviewers through disputed payment evidence |
+| Previous item | G2.4 guide reviewers through disputed payment evidence |
+| Current item | G2.5 verify reservation evidence navigation against existing synthetic history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c458b8b |
-| Scope / paths | Reports and claim payment UI, mobile browser tests, runbook. H2.41 awaits external acceptance owners. Read-only synthetic history, no edits to prior approvals. |
-| Next concrete step | Check both filtered report paths against saved synthetic claims after the web refresh |
-| Next item in phase | G2.5 verify reservation evidence navigation against existing synthetic history |
-| Next queued package | G2.5 verify reservation evidence navigation against existing synthetic history |
+| Branch / base | feat/patient-link-alerts / a365d59 |
+| Scope / paths | Read-only scripts/local-review-smoke.mjs and web refresh. No seeding or writes to synthetic history. |
+| Next concrete step | Trace Finance alerts for an absent actor ID through the claim to its payment evidence |
+| Next item in phase | G2.6 check the Finance alert handoff for missing posting identities |
+| Next queued package | G2.6 check the Finance alert handoff for missing posting identities |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G2.4 evidence below. |
+| Verification | See dated G2.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1407,3 +1407,7 @@ Matched all 24 readiness rows to the phase plan and verified linked files. Corre
 ### December 18, 2026 — G2.4 guide reviewers through disputed payment evidence — awaiting_review
 
 Added issue counts and claim-specific payment navigation in Reports. Finance review compares approval and reservation events, missing actor IDs and batch traces without editing history. TypeScript and web builds, 199 tests, temporary PostgreSQL alert and Operations browser drills and all 24 Demo scenarios passed. Verified two distinct evidence faults, mobile fit, exact claim and run links, held exports and 44 mixed alerts. Web refresh under way. H2.41 and financial approval remain human-owned.
+
+### December 18, 2026 — G2.5 verify reservation evidence navigation against existing synthetic history — awaiting_review
+
+Refreshed only the synthetic web container. Read-only smoke passed on the preview and deployed app at 320, 660 and 1440 pixels. Verified all affected payment URLs and one example per category across 1,128 claims and 82 runs. Preserved 42 missing approval lists and three missing actor IDs. Demo replay verified 24 claims, 214 saved actions and 12 generated steps. Temporary PostgreSQL registered report browser drill passed including stale downloads, role checks, approval mismatches, returns and scoped exports. H2.41 and historical record recovery require external evidence.

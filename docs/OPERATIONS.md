@@ -22,6 +22,8 @@ Use **Check payment** for the exact claim and run. In **Finance review**, compar
 
 Keep the original history intact. Recover only from verified matching records. If they are unavailable, leave the hold in place.
 
+Run `node scripts/local-review-smoke.mjs` after refreshing the local web app. Chromium allows only same-origin GET requests. For each missing approval or actor category present in the Finance report, the check compares every payment link with the current overview and opens one affected claim. It checks the evidence and page width at 320, 660 and 1440 pixels. A count of zero skips navigation for that category. Use the [isolated alert drill](LOCAL_EVIDENCE.md) to exercise both cases on demand.
+
 ## Check the main review queue
 
 Run `node scripts/local-refresh-smoke.mjs` against the local synthetic app to compare one queue and alert request pair, three simultaneous pairs and a final single pair. The script checks response status, schema and cache policy and prints elapsed milliseconds and counts. Aging alerts can change during this test.

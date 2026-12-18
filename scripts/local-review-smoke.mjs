@@ -49,6 +49,7 @@ try {
   }
   const evidence = page.getByRole('region', { name: 'Payment evidence', exact: true });
   const finance = allowed(data.role, 'reserve') || allowed(data.role, 'register_employer');
+  const checks = [];
   for (const [flag, label] of [
     ['missingBatchApproval', 'Batch approval list missing'],
     ['missingPaymentActor', 'Approval or reservation actor ID missing'],
@@ -56,11 +57,42 @@ try {
     const expected = finance ? data.rows.filter((row) => row[flag]).length : 0;
     assert.equal(await evidence.locator('.op-line').filter({ hasText: label }).count(), expected);
     console.log(label, expected);
+    if (!expected) continue;
+    const filter = evidence.getByLabel('Filter payment evidence');
+    await filter.selectOption(label);
+    const links = evidence.getByRole('link', { name: 'Check payment' });
+    const targets = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
+    const rows = data.rows.filter((row) => row[flag] && row.claim === 'APPROVED');
+    assert.deepEqual(targets.sort(), rows.map((r) =>
+      '/operations?tab=Payments&run=' + r.batch + '&claim=' + r.id).sort());
+    assert.equal(await evidence.locator('.op-line').count(), expected);
+    await fit();
+    const sample = rows[0];
+    if (sample) checks.push({ flag, sample });
+    await filter.selectOption('');
   }
   if (report.conflicts) {
     assert.equal(await page.getByRole('button', { name: 'Download daily CSV' }).count(), 0);
   }
   await fit();
+  for (const { flag, sample } of checks) {
+    const path = '/operations?tab=Payments&run=' + sample.batch + '&claim=' + sample.id;
+    await evidence.locator('a[href="' + path + '"]').click();
+    await page.waitForURL(origin + path);
+    const payment = page.getByRole('region', { name: 'Claim payment', exact: true });
+    await payment.getByRole('heading', { name: 'Needs verification' }).waitFor();
+    await payment.getByText('Payment trace · ' + sample.id, { exact: true }).waitFor();
+    const review = payment.getByRole('region', { name: 'Finance evidence review' });
+    if (flag === 'missingPaymentActor') {
+      await review.getByText('Actor ID missing', { exact: true }).first().waitFor();
+    } else {
+      await review.getByText('Batch approval list missing.').waitFor();
+      await review.getByText(/Reservation trace .*Batch unverified/).first().waitFor();
+    }
+    await fit();
+    await page.goBack();
+    await evidence.waitFor();
+  }
   await page.goto(origin + '/demo/queue');
   await page.getByRole('heading', { name: /All claims/ }).waitFor();
   await fit();
