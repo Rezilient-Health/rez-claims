@@ -36,8 +36,12 @@ await browserSandbox(async ({ url, root }) => {
       },
     });
     process.env.CLAIMS_DRILL_PORT = String(web.httpServer.address().port);
-    await import('./operations-browser.mjs');
-    await import('./report-browser.mjs');
+    if (!process.argv.includes('--replay-only')) {
+      await import('./operations-browser.mjs');
+      await import('./report-browser.mjs');
+    }
+    const { verifyReplays } = await import('./replay-browser.mjs');
+    await verifyReplays(store);
   } finally {
     running = false;
     await web?.close();

@@ -980,7 +980,13 @@ export function createLocalClaims(
     if (command.replayOf) {
       if (exchangeId) throw Error('LOCAL_ONLY');
       await tx.local_claims.findFirstOrThrow({
-        where: { id: command.replayOf, claim_state: { in: ['HELD', 'REJECTED'] } },
+        where: {
+          id: command.replayOf,
+          claim_state: { in: ['HELD', 'REJECTED'] },
+          scenario: { not: 'exact-duplicate' },
+          NOT: { reasons: { has: 'EXACT_DUPLICATE' } },
+        },
+        select: { id: true },
       });
     }
     const [created] = await tx.local_batches.createManyAndReturn({

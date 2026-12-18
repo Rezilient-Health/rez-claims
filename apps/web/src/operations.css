@@ -639,3 +639,23 @@
 .ops .reservation-review .op-line {
   padding: 12px 0;
 }
+
+.ops .replay-comparison h2 { margin: 0; padding: 0; }
+.replay-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.replay-pair > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  background: #f4f8ff;
+  border: 1px solid #dce6f3;
+  border-radius: 12px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.replay-pair a { margin-top: auto; }

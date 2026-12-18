@@ -294,7 +294,7 @@ function Timeline(props: Source) {
               className="claim-button"
               to={'/operations?tab=Claims&claim=' + props.batch.replayOf}
             >
-              View the submission that started this replay
+              View the exception that started this run
             </Link>
           )}
           {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (

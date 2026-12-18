@@ -1,3 +1,4 @@
+import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
 import { paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
@@ -206,7 +207,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
     ...immediateCommand,
     queryKey: ['operations'],
     queryFn: async () => Overview.parse(await read('operations')),
-    refetchInterval: (q) => (q.state.data?.settings.interval ?? 15) * 1000,
+    refetchInterval: (q) => {
+      const selected = q.state.data?.runs.find((item) => item.id === params.get('run'));
+      if (selected?.replay && !selected.ready && !selected.problem && tab === 'Claims') return 2500;
+      return (q.state.data?.settings.interval ?? 15) * 1000;
+    },
   });
   const data = index.data;
   const rows = data?.rows ?? [];
@@ -406,11 +411,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
-  const comparison = targetRow();
-  function targetRow() {
-    const original = rows.find((c) => c.id === info?.replay);
-    return original && rows.find((c) => c.batch === run && c.scenario === original.scenario);
-  }
   const selection = (
     <select
       aria-label="Select run"
@@ -459,7 +459,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
   );
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
-  const target = info?.replay && rows.find((r) => r.id === info.replay);
+  const replayLinks = focus ? runs.filter((r) => r.replay === focus.id) : [];
+  const isReplayTarget = info?.replay && focus &&
+    rows.some((row) => row.id === info.replay && row.scenario === focus.scenario);
   const canBrowse = allowed(role, 'register_employer');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
@@ -775,18 +777,20 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           ? 'Review payment'
                           : 'Review claim and evidence'}
                       </Link>
-                      {info?.replay && (
-                        <Link className="claim-button" to={path('Claims', '', info.replay)}>
-                          Original claim
+                    </div>
+                  )}
+                  {(isReplayTarget || replayLinks.length > 0) && (
+                    <div className="tools">
+                      {isReplayTarget && (
+                        <Link className="claim-button" to={path('Claims', focus.batch)}>
+                          Compare with original
                         </Link>
                       )}
-                      {runs
-                        .filter((r) => r.replay === focus.id)
-                        .map((r) => (
-                          <Link className="claim-button" key={r.id} to={path('Tests', r.id)}>
-                            Replay {short(r.id)}
-                          </Link>
-                        ))}
+                      {replayLinks.map((r) => (
+                        <Link className="claim-button" key={r.id} to={path('Claims', r.id)}>
+                          Compare replay {short(r.id)}
+                        </Link>
+                      ))}
                     </div>
                   )}
                   {inExceptions ? (
@@ -909,7 +913,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       )}
                     </EvidenceSection>
                   </div>
-                  {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && (
+                  {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && !c.reasons.includes('EXACT_DUPLICATE') && (
                     <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run">
                       <div className="tools">
                         <select
@@ -957,16 +961,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
           {!focus && params.get('run') && (
             <div className="op-line">
               Run {short(run ?? '')} · {info?.problem ?? (info?.ready ? 'Ready' : 'Processing')}{' '}
-              {target && (
-                <Link to={path('Claims', target.batch, target.id)}>
-                  Original · {target.scenario}
-                </Link>
-              )}
-              {comparison && (
-                <Link to={path('Claims', run, comparison.id)}>Replay · {comparison.claim}</Link>
-              )}
-              <Link to={path(tab)}>All runs</Link>
+              <Link className="claim-button" to={path(tab)}>All runs</Link>
             </div>
+          )}
+          {!focus && !params.get('claim') && params.getAll('run').length === 1 &&
+            requestedRun === info?.id && info?.replay && (
+            <ReplayComparison run={info} rows={rows} stale={index.isError} />
           )}
           {(!inExceptions || !focus) && (
             <>
