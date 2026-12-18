@@ -345,6 +345,7 @@ export type LocalRuns = z.infer<typeof LocalRuns>;
 export const workKinds = [
   ...ReferenceIssue.options,
   'ACKNOWLEDGMENT_MISMATCH',
+  'APPROVAL_AUDIT_CONFLICT',
   'BANK_HISTORY_CONFLICT',
   'BANK_CONFIRMATION_PENDING',
   'BANK_PAYOUT_REJECTED',

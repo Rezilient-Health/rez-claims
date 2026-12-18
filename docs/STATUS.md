@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.29 distinguish approval audit conflicts in worklist filters and operational alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
-| Current item | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
+| Previous item | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
+| Current item | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 5f80466 |
-| Scope / paths | Payment evidence query, claim and overview contracts, Operations, Finance and signed mobile tests using temporary data. |
-| Next concrete step | Review role-specific approval audit guidance with Finance and Operations |
-| Next item in phase | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
-| Next queued package | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
+| Branch / base | feat/patient-link-alerts / c55cc8f |
+| Scope / paths | Finance alerts and worklist routing, synthetic browser and recovery tests. |
+| Next concrete step | Review the Finance alert and filtered worklist with Operations |
+| Next item in phase | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
+| Next queued package | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.28 evidence below. |
+| Verification | See dated F2.29 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1207,3 +1207,7 @@ scripts/dispatch-restore.mjs passed on disposable PostgreSQL for initiation and 
 ### December 18, 2026 — F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens — awaiting_review
 
 The queue, claim, payment register, settlement preview and report distinguish unverifiable approval records from statement conflicts. The API exposes a flag without employee identifiers. npm run build and the signed bank-review-browser drill passed using disposable PostgreSQL and synthetic users. Checked Finance hold guidance at 320, 390 and 430 pixels, observer access to claim-filtered signed history, no Finance link to signed records, no payout command and recovery after restoring the fixture. No live services changed.
+
+### December 18, 2026 — F2.29 distinguish approval audit conflicts in worklist filters and operational alerts — awaiting_review
+
+Approval audit conflicts now have a Finance alert and a dedicated worklist filter. The signed browser drill verified that an audit hold replaces the rejection task, opens the affected claim and clears after fixture restoration, returning the original bank rejection. Worklist and alert buttons use the 44 px control after the mobile drill caught undersized controls. Web build and browser checks passed at 320, 390 and 430 px. npm run check passed 187 tests. All 24 Demo scenarios, two-reviewer handoff, PostgreSQL restore and recovery handoff passed. Synthetic data only.

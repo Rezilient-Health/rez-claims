@@ -106,6 +106,12 @@ await browserSandbox((lab) =>
         });
       };
       await alterRejection('RESERVE', 'MISSING');
+      const auditAlerts = async () =>
+        (await store.alerts({ team: 'Finance', batch: ids[1] })).rows.map((r) => r.kind);
+      assert.deepEqual(await auditAlerts(), ['Approval audit conflict']);
+      assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), [second.id]);
+      assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), []);
+      assert.deepEqual(await work('BANK_PAYOUT_REJECTED'), []);
       const disputed = await snapshot(1);
       assert.ok(disputed.claims.find((c) => c.id === second.id).approvalAuditIssue);
       assert.match(paymentRegister(disputed).rows[0].issues, /Check approval audit/);
@@ -141,7 +147,27 @@ await browserSandbox((lab) =>
       await page.getByLabel('Search audit history').waitFor({ timeout: 8000 });
       assert.equal(await page.getByLabel('Search audit history').inputValue(), second.id);
       activeJwt = finance.jwt;
+      await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      await button('Run tools').tap({ timeout: 8000 });
+      await page
+        .locator('summary')
+        .filter({ hasText: 'Operational alerts' })
+        .first()
+        .tap({ timeout: 8000 });
+      const alert = page.getByRole('button', { name: /Approval audit conflict/ });
+      await alert.getByText(/Compare the approval and reservation/).waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, page.locator('.operational-alerts'));
+      await page.getByRole('button', { name: /Open worklist/ }).tap();
+      await page.getByLabel('Needs attention').selectOption('APPROVAL_AUDIT_CONFLICT');
+      const item = page.locator('.worklist .work-item').filter({ hasText: 'Check approval audit' });
+      await item.waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, page.locator('.worklist'));
+      await item.tap();
+      await openActions();
+      await hold.waitFor({ timeout: 8000 });
       await alterRejection('MISSING', 'RESERVE');
+      assert.deepEqual(await auditAlerts(), ['Bank payout rejected']);
+      assert.deepEqual(await work('APPROVAL_AUDIT_CONFLICT'), []);
       for (const [claim, title] of [
         [first, 'Check bank confirmation'],
         [second, 'Review rejected payout'],

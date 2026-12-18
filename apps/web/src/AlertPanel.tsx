@@ -22,6 +22,8 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Bank return': 'Verify the reversal and preserve the original payment history.',
   'Response rejected': 'Review the rejected 835 and its controls before any correction.',
   'Reconciliation overdue': 'Match the settlement, 835 total and acceptance before reconciling.',
+  'Approval audit conflict':
+    'Compare the approval and reservation with the signed records. Keep payment paused.',
   'Bank history conflict': 'Ask Finance to verify the payment and return against the statement.',
   'Remittance mismatch': 'Ask Operations to confirm the 835 and gateway reply.',
   'Acknowledgment mismatch': 'Ask Operations to compare the 837 receipt and intake responses.',
@@ -171,7 +173,7 @@ export function AlertPanel({
       {alerts.isError ? (
         <p role="alert">
           Alert service unavailable.{' '}
-          <button className="link" onClick={() => alerts.refetch()}>
+          <button className="claim-button" onClick={() => alerts.refetch()}>
             Retry
           </button>
         </p>
@@ -201,14 +203,14 @@ export function AlertPanel({
             <div className="run-actions">
               <span>Page {Number(settings.page) + 1}</span>
               {!alerts.data.rows.length && settings.page !== '0' && (
-                <button className="link" onClick={() => update({ ...settings, page: '0' })}>
+                <button className="claim-button" onClick={() => update({ ...settings, page: '0' })}>
                   First page
                 </button>
               )}
               {[-1, 1].map((n) => (
                 <button
                   key={n}
-                  className="link"
+                  className="claim-button"
                   disabled={
                     n === -1
                       ? settings.page === '0'

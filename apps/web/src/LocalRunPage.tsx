@@ -115,6 +115,7 @@ const readable = (text: string) =>
   text === 'BANK_CONFIRMATION_PENDING' ||
   text === 'BANK_PAYOUT_REVIEWED' ||
   text === 'BANK_PAYOUT_REJECTED' ||
+  text === 'APPROVAL_AUDIT_CONFLICT' ||
   text === 'BANK_HISTORY_CONFLICT' ||
   text === 'REMITTANCE_MISMATCH' ||
   text === 'ACKNOWLEDGMENT_MISMATCH'
@@ -456,7 +457,7 @@ export function LocalRunPage() {
           }}
         />
         <section className="panel worklist">
-          <button className="link" aria-expanded={showWork} onClick={() => show(!showWork)}>
+          <button className="claim-button" aria-expanded={showWork} onClick={() => show(!showWork)}>
             {showWork ? 'Hide worklist' : 'Open worklist'} · All runs
           </button>
           {showWork && (
@@ -489,6 +490,9 @@ export function LocalRunPage() {
                   </select>
                 </label>
               </div>
+              {work.kind === 'APPROVAL_AUDIT_CONFLICT' && (
+                <p>{notes.APPROVAL_AUDIT_CONFLICT![2]}</p>
+              )}
               {work.kind === 'BANK_HISTORY_CONFLICT' && <p>{notes.BANK_HISTORY_CONFLICT![2]}</p>}
               {work.kind === 'REMITTANCE_MISMATCH' && <p>{notes.REMITTANCE_MISMATCH![2]}</p>}
               {work.kind === 'DUPLICATE_EVIDENCE_MISMATCH' && (
@@ -510,7 +514,7 @@ export function LocalRunPage() {
               {worklist.isError ? (
                 <p role="alert">
                   Worklist unavailable.{' '}
-                  <button className="link" onClick={() => worklist.refetch()}>
+                  <button className="claim-button" onClick={() => worklist.refetch()}>
                     Retry
                   </button>
                 </p>
@@ -546,7 +550,7 @@ export function LocalRunPage() {
                     {[-1, 1].map((n) => (
                       <button
                         key={n}
-                        className="link"
+                        className="claim-button"
                         disabled={
                           n < 0
                             ? work.page === '0'

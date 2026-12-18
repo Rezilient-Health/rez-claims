@@ -98,7 +98,7 @@ async function queueChecks(tx: Tx, batch?: string) {
     tx,
     versions.map((v) => v.version),
   );
-  const bank = await bankIssues(tx, batch ? { batches: [batch] } : undefined);
+  const { issues: bank, approvalAudit } = await bankFindings(tx, batch ? { batches: [batch] } : undefined);
   const replies = await responseIssues(tx, batch ? { batches: [batch] } : undefined);
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
@@ -108,6 +108,7 @@ async function queueChecks(tx: Tx, batch?: string) {
  c.id=ANY(${[...patients]}::uuid[]) AS bad_patient,
  c.id=ANY(${[...duplicates.issues]}::uuid[]) AS bad_duplicate,
  c.id=ANY(${[...bank]}::uuid[]) AS bad_bank,
+ c.id=ANY(${[...approvalAudit]}::uuid[]) AS bad_approval_audit,
  c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
  c.id=ANY(${[...replies]}::uuid[]) AS bad_reply,
  CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
@@ -1877,7 +1878,7 @@ export function createLocalClaims(
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1918,7 +1919,8 @@ export function createLocalClaims(
  ('Roster mismatch',CASE WHEN bad_roster THEN received END),
  ('Reservation mismatch',CASE WHEN trace_issue THEN received END),
  ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
- ('Bank history conflict',CASE WHEN bad_bank THEN received END),
+ ('Approval audit conflict',CASE WHEN bad_approval_audit THEN received END),
+ ('Bank history conflict',CASE WHEN bad_bank AND NOT bad_approval_audit THEN received END),
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN NOT bad_bank AND payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
@@ -1950,7 +1952,7 @@ export function createLocalClaims(
  UNION ALL
  SELECT c.batch_id,c.id,c.scenario,COALESCE(first_event.at,b.created_at),
  array_remove(ARRAY[
- CASE WHEN issue.bad_bank THEN 'BANK_HISTORY_CONFLICT' END,
+ CASE WHEN issue.bad_approval_audit THEN 'APPROVAL_AUDIT_CONFLICT' WHEN issue.bad_bank THEN 'BANK_HISTORY_CONFLICT' END,
  CASE WHEN issue.bad_duplicate THEN 'DUPLICATE_EVIDENCE_MISMATCH' END,
  CASE WHEN issue.bad_patient THEN 'PATIENT_LINK_MISMATCH' END,
  CASE WHEN issue.bad_reply THEN 'REMITTANCE_MISMATCH' END,
