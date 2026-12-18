@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings, AlertTeam, alertTeams } from '@rez-claims/contracts';
@@ -37,13 +38,34 @@ function initial() {
 }
 export function AlertPanel({
   open,
+  remember = false,
   batch,
 }: {
+  remember?: boolean;
   batch: string | undefined;
   open: (id: string, claim: string | null) => void;
 }) {
-  const [settings, set] = useState(initial);
-  const [team, setTeam] = useState('');
+  const [params, navigate] = useSearchParams();
+  const [local, setLocal] = useState(initial);
+  const [localTeam, setLocalTeam] = useState('');
+  const expanded = remember && params.has('alerts');
+  const route = AlertSettings.safeParse({
+    page: params.get('alerts') ?? '0',
+    team: params.get('alertTeam') ?? undefined,
+  });
+  const team = expanded && route.success ? (route.data.team ?? '') : localTeam;
+  const settings = expanded && route.success ? { ...local, page: route.data.page } : local;
+  function update(next: AlertSettings, selectedTeam = team, isOpen = true) {
+    setLocal(next);
+    setLocalTeam(selectedTeam);
+    if (!remember) return;
+    const search = new URLSearchParams(params);
+    if (isOpen) search.set('alerts', next.page);
+    else search.delete('alerts');
+    if (isOpen && selectedTeam) search.set('alertTeam', selectedTeam);
+    else search.delete('alertTeam');
+    navigate(search, { replace: true, preventScrollReset: true });
+  }
   const [selectedOnly, scope] = useState(false);
   const selected = selectedOnly ? batch : undefined;
   const alerts = useQuery({
@@ -60,7 +82,14 @@ export function AlertPanel({
     },
   });
   return (
-    <details className="panel lab operational-alerts">
+    <details
+      className="panel lab operational-alerts"
+      open={remember ? expanded : undefined}
+      onToggle={(e) => {
+        if (remember && expanded !== e.currentTarget.open)
+          update(settings, team, e.currentTarget.open);
+      }}
+    >
       <summary aria-live="polite">
         Operational alerts · {alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking')}
       </summary>
@@ -74,8 +103,7 @@ export function AlertPanel({
           <select
             value={team}
             onChange={(e) => {
-              setTeam(e.target.value);
-              set({ ...settings, page: '0' });
+              update({ ...settings, page: '0' }, e.target.value);
             }}
           >
             <option value="">All teams</option>
@@ -91,7 +119,7 @@ export function AlertPanel({
               value={selectedOnly ? 'selected' : 'all'}
               onChange={(e) => {
                 scope(e.target.value === 'selected');
-                set({ ...settings, page: '0' });
+                update({ ...settings, page: '0' });
               }}
             >
               <option value="all">All runs</option>
@@ -105,7 +133,7 @@ export function AlertPanel({
         onSubmit={(e) => {
           e.preventDefault();
           const input = AlertSettings.parse(Object.fromEntries(new FormData(e.currentTarget)));
-          set(input);
+          update(input);
           try {
             localStorage.setItem(storage, JSON.stringify(input));
           } catch {
@@ -159,6 +187,12 @@ export function AlertPanel({
             ))}
             {!alerts.data.rows.length && <p>No alerts on this page.</p>}
             <div className="run-actions">
+              <span>Page {Number(settings.page) + 1}</span>
+              {!alerts.data.rows.length && settings.page !== '0' && (
+                <button className="link" onClick={() => update({ ...settings, page: '0' })}>
+                  First page
+                </button>
+              )}
               {[-1, 1].map((n) => (
                 <button
                   key={n}
@@ -168,7 +202,7 @@ export function AlertPanel({
                       ? settings.page === '0'
                       : (Number(settings.page) + 1) * 10 >= alerts.data.total
                   }
-                  onClick={() => set({ ...settings, page: String(Number(settings.page) + n) })}
+                  onClick={() => update({ ...settings, page: String(Number(settings.page) + n) })}
                 >
                   {n === 1 ? 'More alerts' : 'Previous alerts'}
                 </button>

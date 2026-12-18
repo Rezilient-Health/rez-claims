@@ -57,8 +57,10 @@ await browserSandbox((lab) =>
       await checkPhonePanel(page, panel);
       const more = panel.getByRole('button', { name: 'More alerts' });
       await more.tap();
+      await panel.getByText('Page 2', { exact: true }).waitFor();
       await matches.nth(9).waitFor();
       await more.tap();
+      await panel.getByText('Page 3', { exact: true }).waitFor();
       await matches.first().waitFor();
       assert.equal(await matches.count(), 2);
       assert.ok(await more.isDisabled());
@@ -67,7 +69,9 @@ await browserSandbox((lab) =>
       assert.ok(await panel.getByRole('button', { name: 'Previous alerts' }).isDisabled());
       await team.selectOption('Reviewer');
       await count(22).waitFor();
-      const first = (await store.alerts({ team: 'Reviewer' })).rows[0];
+      await more.tap();
+      await panel.getByText('Page 2', { exact: true }).waitFor();
+      const first = (await store.alerts({ team: 'Reviewer', page: '1' })).rows[0];
       await panel
         .getByRole('button', { name: /Review overdue/ })
         .first()
@@ -77,6 +81,14 @@ await browserSandbox((lab) =>
       assert.equal(params.get('tab'), 'Claims');
       assert.equal(params.get('claim'), first.claim);
       assert.equal(params.get('run'), first.batch);
+      await page.getByRole('button', { name: 'Back to alerts' }).tap();
+      await panel.getByText('Page 2', { exact: true }).waitFor();
+      assert.equal(await team.inputValue(), 'Reviewer');
+      await page.reload();
+      await panel.getByText('Page 2', { exact: true }).waitFor();
+      assert.equal(await team.inputValue(), 'Reviewer');
+      await count(22).tap();
+      await page.waitForURL((url) => !url.searchParams.has('alerts'));
       assert.deepEqual(await store.alerts({}), original);
       console.log(
         'Verified 44 mixed alerts, team and run filters, phone pagination and read-only claim navigation.',

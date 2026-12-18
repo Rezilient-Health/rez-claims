@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.27 verify filtered alerts across runs and mobile claim navigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.28 preserve the alert queue when returning from claim review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.26 route operational alerts by review team |
-| Current item | H2.27 verify filtered alerts across runs and mobile claim navigation |
+| Previous item | H2.27 verify filtered alerts across runs and mobile claim navigation |
+| Current item | H2.28 preserve the alert queue when returning from claim review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/alert-navigation / a376f36 |
-| Scope / paths | RP-1755 · Browser and database regression, mobile controls, synthetic claims only. G1.13 pending. |
-| Next concrete step | Preserve the alert queue when returning from claim review |
-| Next item in phase | H2.28 preserve the alert queue when returning from claim review |
-| Next queued package | H2.28 preserve the alert queue when returning from claim review |
+| Branch / base | feat/return-to-alerts / 03c2408 |
+| Scope / paths | RP-1755 · Operations alert navigation and mobile browser test. Keep team and page only in the overview URL. G1.13 still open. |
+| Next concrete step | Explain missing approval evidence on reservation alerts |
+| Next item in phase | G1.14 explain missing approval evidence on reservation alerts |
+| Next queued package | G1.14 explain missing approval evidence on reservation alerts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.27 evidence below. |
+| Verification | See dated H2.28 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -807,3 +807,7 @@ RP-1755. Codex added team filtering before pagination for 21 alert types and nex
 ### December 17, 2026 — H2.27 verify filtered alerts across runs and mobile claim navigation — awaiting_review
 
 RP-1755. Codex verified scripts/alert-browser.mjs against disposable PostgreSQL with 44 alerts split between Benefits and Reviewer. Fixed mobile controls and the incorrect search-parameter navigation revealed by the drill. Verified invalid and duplicate team rejection, the final page, empty Finance selection, 320/390/430 layouts and the exact claim and batch. Hosted CI and physical devices untested. G1.13 remains open.
+
+### December 17, 2026 — H2.28 preserve the alert queue when returning from claim review — awaiting_review
+
+RP-1755. Codex verified returning to Reviewer page 2 and reloading the filtered overview with 44 mixed synthetic alerts. npm run check passed 140 tests. Full Demo and isolated Operations passed. Reopened the local API with updated contracts and confirmed all six team queries and four healthy services. Preview contains 42 reservations without original group approval snapshots. No records changed. G1.13 and pilot approvals remain open.
