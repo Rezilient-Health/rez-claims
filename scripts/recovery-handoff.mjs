@@ -1,3 +1,4 @@
+import { stageReview, reviewDigest } from './review-backup.mjs';
 import { stageFamily, familyDigest } from './registry-backup.mjs';
 import { RecoveryStatus } from '@rez-claims/contracts';
 import { rename } from 'node:fs/promises';
@@ -91,7 +92,9 @@ async function resumeRemittance(target, store, manifest) {
     );
     assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
     await verifyEmployerDigest(target.db, manifest.members);
-    if (manifest.version === 3) assert.equal(await familyDigest(target, store), manifest.family);
+    if (manifest.version >= 4)
+      assert.equal(await reviewDigest(target.db, store, batch), manifest.review);
+    if (manifest.version >= 3) assert.equal(await familyDigest(target, store), manifest.family);
   }
 }
 
@@ -105,7 +108,7 @@ async function prepare() {
   await mkdir(folder, { mode: 0o700 });
   try {
     const manifest = await sandbox(async (source) => {
-      const { batch, settlement } = await stage(source, 1, async ({ store, rows, ids }) => {
+      const { batch, settlement, review } = await stage(source, 1, async ({ store, rows, ids }) => {
         await stageTransfer(store, rows[0].personId);
         const { id, version } = rows[0];
         await store.command({ id, version, action: 'approve' }, 'reviewer');
@@ -121,7 +124,9 @@ async function prepare() {
           },
           'finance',
         );
-        return { batch: ids[0], settlement: await settlementEvidence(store, ids[0]) };
+        await stageReview(store, ids[0]);
+        const review = await reviewDigest(source.db, store, ids[0]);
+        return { batch: ids[0], review, settlement: await settlementEvidence(store, ids[0]) };
       });
       await stageFamily(source);
       const registry = createLocalClaims(source.url);
@@ -139,7 +144,17 @@ async function prepare() {
       const exchange = join(folder, 'exchange');
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
-      return { version: 3, family, id, batch, members, files, dump: digest(dump), settlement };
+      return {
+        version: 4,
+        review,
+        family,
+        id,
+        batch,
+        members,
+        files,
+        dump: digest(dump),
+        settlement,
+      };
     });
     const bytes = JSON.stringify(manifest) + '\n';
     const fingerprint = digest(bytes);
@@ -162,10 +177,12 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3].includes(manifest.version));
-  assert.equal(Object.hasOwn(manifest, 'family'), manifest.version === 3);
+  assert.ok([1, 2, 3, 4].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'review'), manifest.version >= 4);
+  if (manifest.version >= 4) assert.match(manifest.review, /^[a-f0-9]{64}$/);
+  assert.equal(Object.hasOwn(manifest, 'family'), manifest.version >= 3);
   assert.equal(Object.hasOwn(manifest, 'settlement'), manifest.version >= 2);
-  if (manifest.version === 3) assert.match(manifest.family, /^[a-f0-9]{64}$/);
+  if (manifest.version >= 3) assert.match(manifest.family, /^[a-f0-9]{64}$/);
   assert.match(manifest.id, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
   const folder = join(storage, manifest.id);
   await directory(folder);
@@ -201,8 +218,9 @@ async function verify(fingerprint) {
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',
         );
-        if (manifest.version === 3)
-          assert.equal(await familyDigest(target, store), manifest.family);
+        if (manifest.version >= 4)
+          assert.equal(await reviewDigest(target.db, store, manifest.batch), manifest.review);
+        if (manifest.version >= 3) assert.equal(await familyDigest(target, store), manifest.family);
         if (manifest.version >= 2) {
           await resumeRemittance(target, store, manifest);
           return;
@@ -217,7 +235,11 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
-  if (manifest.version === 3)
+  if (manifest.version >= 4)
+    console.log(
+      'Open Pricing escalation, evidence and audit history verified across worker restart.',
+    );
+  if (manifest.version >= 3)
     console.log(
       'Separate family identities, duplicate receipt and 12 mixed claims verified across pages.',
     );

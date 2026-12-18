@@ -7,7 +7,7 @@ export const RecoveryStatus = z.union([
   z.strictObject({
     state: z.literal('verified'),
     checkedAt: z.iso.datetime(),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   }),
 ]);
 export type RecoveryStatus = z.infer<typeof RecoveryStatus>;

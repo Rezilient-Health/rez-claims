@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.10 preserve evidence for confirmed assisted reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.31 verify assisted escalation history after restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.9 keep claim cards stable and surface the AI investigation action |
-| Current item | D4.10 preserve evidence for confirmed assisted reviews |
+| Previous item | D4.10 preserve evidence for confirmed assisted reviews |
+| Current item | H2.31 verify assisted escalation history after restore |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 94a2ed5 |
-| Scope / paths | Local review history, contracts, DB migration, Demo events and browser drills. No live inference or new permission. |
-| Next concrete step | Review the confirmed evidence display and confirm live investigation governance |
-| Next item in phase | D4.2 confirm live use and investigation governance |
-| Next queued package | D4.2 confirm live use and investigation governance |
+| Branch / base | feat/patient-link-alerts / c174df8 |
+| Scope / paths | Synthetic handoff v4, status contract, Operations recovery panel and isolated corruption drills. No live connections. |
+| Next concrete step | Review Operations recovery evidence and confirm production response owners |
+| Next item in phase | H2.1 confirm operational ownership and alert response procedures |
+| Next queued package | H2.1 confirm operational ownership and alert response procedures |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D4.10 evidence below. |
+| Verification | See dated H2.31 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1011,3 +1011,7 @@ Codex updated Investigation, InvestigationPlan, investigation.css, both browser 
 ### December 17, 2026 — D4.10 preserve evidence for confirmed assisted reviews — awaiting_review
 
 Codex added investigation references to local_review_actions, local contracts, LocalClaims, LocalRunPage and Operations. Demo marks only confirmed scripted referrals in preview history. Updated instructions, guides and tests. npm run check passed before the new replay case. npm test passed 161 tests with loopback access including replay. scripts/investigation-drill.mjs and scripts/isolated-operations.mjs passed on disposable PostgreSQL, including malformed references, competing confirmations, manual notes, role checks, reload and responsive evidence display. scripts/phone-demo.mjs passed at 320, 390 and 430 px. Applied migration 20261217001200 to the local synthetic preview and restarted its API. Health, preview and local-runs passed. All 1,128 claims remained and no old action was backfilled. Existing pg deprecation warning remains. No live model, external system or payment activated. Human acceptance pending.
+
+### December 17, 2026 — H2.31 verify assisted escalation history after restore — awaiting_review
+
+Codex updated recovery scripts, contract, API test, Operations panel and guides. npm run check passed 161 tests. npm run test:handoff verified two restores, five corrupted copies and version 3 compatibility. Mobile recovery and phone-demo scripts passed. Generated a separate local synthetic version 4 recovery result and verified Operations at phone through desktop widths. The existing pg deprecation warning remains. This exercise does not establish production recovery approval.

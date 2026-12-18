@@ -164,6 +164,10 @@ Version 2 handoffs also stage one simulated $125 settlement with the 835 waiting
 
 Version 3 adds 12 indexed claims in three mixed files plus a duplicate delivery of the first file. The subscriber has one claim. The dependent has eleven claims across two history pages. Both share subscriber coverage. The backup records a digest of their original and duplicate receipt views and their separate histories. The verifier compares those views before resuming the pending 835 and after each worker pass. It checks all 12 identity links and confirms that the indexed encounters have no adjudication jobs. No family details appear in the status summary.
 
+Version 4 adds an open Pricing escalation on a separate held claim. A synthetic reviewer confirms the referral and a specialist confirms a note. The verifier checks the team, hold, unpaid state, source 837 digest, roster, schedule and review history before resuming work and after both worker passes. It compares the persisted actions and audit records with the separately retained fingerprint. Only version 4 shows **Open escalation verified**. This result covers the generated example only.
+
+If review evidence differs, preserve both copies and inspect the original hold, reviewer referral and Pricing note in the isolated database. Keep the claim on hold. Never recreate a note, reassign the claim or release a payment to make the check pass.
+
 If the check fails, keep the original handoff intact. Verify the retained fingerprint and matching application version, including the generated fixture definitions. Review the family index and archive in an isolated copy. Never repair a restore by creating replacement patients or assigning a subscriber's identity to a dependent.
 
 ### Recovery status in Operations

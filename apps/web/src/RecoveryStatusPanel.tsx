@@ -60,12 +60,19 @@ export function RecoveryStatusPanel() {
                 <span>6 employer revisions</span>
                 <span>Membership matched</span>
               </div>
-              {data.version === 3 && (
+              {data.version >= 3 && (
                 <div className="op-line">
                   <strong>Family history verified</strong>
                   <span>12 claims across 3 additional files</span>
                   <span>Subscriber and dependent kept separate</span>
                   <span>Duplicate receipt and both history pages matched</span>
+                </div>
+              )}
+              {data.version >= 4 && (
+                <div className="op-line">
+                  <strong>Open escalation verified</strong>
+                  <span>Pricing retained the hold after restart</span>
+                  <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
               {data.version >= 2 ? (

@@ -49,9 +49,17 @@ try {
   await panel.getByText('12 claims across 3 additional files').waitFor();
   await payment.waitFor();
   await checkPhonePanel(page, panel);
+  const review = panel.getByText('Open escalation verified');
+  assert.equal(await review.count(), 0);
+  assert.equal(await set({ ...success, version: 4 }), 200);
+  await review.waitFor();
+  await family.waitFor();
+  await payment.waitFor();
+  await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
   assert.equal(await family.count(), 0);
+  assert.equal(await review.count(), 0);
   assert.equal(await payment.count(), 0);
   assert.doesNotMatch(await panel.innerText(), /SYN-HIDDEN|Restore verified/);
   assert.equal(await set({ state: 'failed', checkedAt }), 200);
@@ -59,6 +67,7 @@ try {
   await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, version: 1 }), 200);
   await panel.getByText(/outside this drill/).waitFor();
+  assert.equal(await review.count(), 0);
   assert.equal(await payment.count(), 0);
   assert.equal(await set(success), 200);
   await payment.waitFor();
@@ -72,6 +81,7 @@ try {
   await session.tap();
   await page.getByRole('dialog').getByRole('button', { name: 'Return to sandbox' }).tap();
   await panel.getByText('Verification failed').waitFor();
+  assert.equal(await review.count(), 0);
   assert.equal(await payment.count(), 0);
   console.log(
     'Recovery history: empty, verified, invalid, failed, archive-only, sign-out and re-entry checks passed on mobile.',

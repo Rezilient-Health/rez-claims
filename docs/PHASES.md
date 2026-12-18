@@ -1,6 +1,6 @@
 # Phase plan
 
-**D4.10 preserve evidence for confirmed assisted reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.31 verify assisted escalation history after restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.31** — Verify the assigned team, confirmed referral, specialist note, evidence and audit records across restore and worker restart.
 - [x] **D4.10** — Record verified evidence references with confirmed review actions and distinguish assisted referrals in Demo history.
 - [x] **D4.9** — Open a separate AI review panel from a stable claim header and verify geometry across Demo and Local Claims.
 - [x] **D4.8** — Recheck the permitted team, action, exact note, current claim and service date evidence before an assisted write.
