@@ -4,6 +4,10 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Demonstrate a guided investigation
+
+On WM-10481, proceed to manual review after pricing. Use **AI assistance** at the top of the claim. Turn it on or choose **Start investigation** if already enabled. Compare the scripted claim evidence with the suggested check. Choose **Decline suggestion** to leave the walkthrough unchanged. Then choose **Review suggestion again**, **Approve suggestion** and **Send demo escalation**. Only the final button moves the example to a specialist hold. Review the sample finding, resolve separately, then approve the claim separately. The simulated bank still requires human approval. [Outside Demo](CLAIMS_AUTOMATION.md#work-through-an-escalation), a confirmed request or specialist note becomes part of the local claim history.
+
 ## Recover an unmatched 999
 
 After sending the simulated 835 for WM-10481, choose **Simulate unmatched 999**. The original reply references another run. The payment stays reserved and the 835 remains unacknowledged. In **Pipeline → Outbound** search for the disputed reference shown on the claim and open **Review 835**.

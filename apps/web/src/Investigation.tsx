@@ -1,3 +1,4 @@
+import { InvestigationPlan, type InvestigationContext } from './InvestigationPlan.js';
 import { useState } from 'react';
 import guides from './investigationNotes.json';
 import './investigation.css';
@@ -17,16 +18,23 @@ function preference() {
     return true;
   }
 }
-export function Investigation({ reasons }: { reasons: string[] }) {
+export function Investigation({
+  reasons,
+  context,
+}: {
+  reasons: string[];
+  context?: InvestigationContext;
+}) {
   const [enabled, setEnabled] = useState(preference);
   const topics = [...new Set(reasons.map((r) => aliases.get(r) ?? r))].filter(
     (r): r is keyof typeof guides => Object.hasOwn(guides, r),
   );
-  if (!topics.length) return null;
+  const first = topics[0];
+  const [started, start] = useState(false);
   return (
     <section className="investigation" aria-label="AI investigation">
       <div className="investigation-heading">
-        <strong>AI investigation</strong>
+        <strong>AI assistance</strong>
         <button
           type="button"
           role="switch"
@@ -34,6 +42,7 @@ export function Investigation({ reasons }: { reasons: string[] }) {
           aria-label="Show AI investigation guidance"
           onClick={() => {
             setEnabled(!enabled);
+            start(!enabled);
             try {
               localStorage.setItem(storageKey, enabled ? 'off' : 'on');
             } catch {
@@ -41,22 +50,44 @@ export function Investigation({ reasons }: { reasons: string[] }) {
             }
           }}
         >
+          <span aria-hidden="true" className="ai-track" />
           {enabled ? 'On' : 'Off'}
         </button>
       </div>
-      {enabled && (
+      {enabled && !first && (
+        <small>
+          {reasons.length
+            ? 'Manual review required for this issue.'
+            : 'Available during supported claim reviews and holds.'}
+        </small>
+      )}
+      {enabled && first && (
         <>
           {topics.map((key) => (
             <div className="investigation-note" key={key}>
               <b>{guides[key].question}</b>
-              <p>
-                <strong>Check</strong> {guides[key].check}
-              </p>
-              <p>
-                <strong>Escalation example</strong> {guides[key].escalate}
-              </p>
+              {(!context || started) && (
+                <>
+                  <p>
+                    <strong>Check</strong> {guides[key].check}
+                  </p>
+                  <p>
+                    <strong>Escalation example</strong> {guides[key].escalate}
+                  </p>
+                </>
+              )}
             </div>
           ))}
+          {context &&
+            (started ? (
+              <InvestigationPlan context={context} check={guides[first].check} />
+            ) : (
+              <div className="investigation-plan">
+                <button type="button" disabled={context.disabled} onClick={() => start(true)}>
+                  Start investigation
+                </button>
+              </div>
+            ))}
           <small>Prepared with Codex CLI for this sample scenario · Reviewer decides</small>
         </>
       )}

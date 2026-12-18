@@ -56,6 +56,25 @@ try {
       assert.equal(await page.locator('#flow-stages li:visible').count(), 14);
       await tap(page.getByRole('button', { name: /Hide steps/ }), 'Hide stages');
       for (const action of presentationActions) {
+        if (action === 'Escalate review') {
+          await page.getByRole('button', { name: 'Start investigation' }).waitFor();
+          const saved = structuredClone(demo.list());
+          const planStep = (name) => tap(page.getByRole('button', { name, exact: true }), name);
+          const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
+          await tap(toggle, 'Disable AI assistance');
+          assert.equal(await page.getByRole('button', { name: 'Start investigation' }).count(), 0);
+          await tap(toggle, 'Enable AI assistance');
+          await page.getByText(/Scripted claim evidence/).waitFor();
+          await planStep('Decline suggestion');
+          await page.getByText(/Suggestion declined/).waitFor();
+          await planStep('Review suggestion again');
+          await planStep('Approve suggestion');
+          assert.deepEqual(demo.list(), saved);
+          await planStep('Send demo escalation');
+          await page.getByRole('heading', { name: /Escalated · Manual review/ }).waitFor();
+          assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
+          continue;
+        }
         if (action === 'Approve claim') {
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           const checks = page.locator('.review-checks');

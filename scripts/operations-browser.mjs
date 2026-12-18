@@ -1062,6 +1062,56 @@ try {
       await check();
     }
   }
+  const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
+  await p.goto(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
+  const plan = p.getByRole('region', { name: 'AI investigation' });
+  const savedPlan = await snapshotRun();
+  await button('Start investigation').click();
+  await plan.getByText('Escalate to Pricing.').waitFor();
+  await checkPhonePanel(p, plan);
+  await checkResizing(p, plan);
+  await button('Decline suggestion').click();
+  await plan.getByText(/Suggestion declined/).waitFor();
+  await button('Review suggestion again').click();
+  await button('Approve suggestion').click();
+  await button('Send escalation to Pricing').waitFor();
+  await assist.click();
+  assert.equal(await button('Send escalation to Pricing').count(), 0);
+  await assist.click();
+  assert.equal(await button('Send escalation to Pricing').count(), 0);
+  await button('Approve suggestion').click();
+  assert.deepEqual(await snapshotRun(), savedPlan);
+  await button('Send escalation to Pricing').click();
+  await p
+    .locator('.escalation-reason')
+    .filter({ hasText: /Investigation plan accepted/ })
+    .waitFor();
+  await button('Start investigation').click();
+  await button('Approve suggestion').click();
+  await button('Save specialist note').click();
+  await p
+    .locator('.escalation-case')
+    .getByText(/Investigation plan accepted/)
+    .nth(1)
+    .waitFor();
+  await p.reload();
+  await p.getByLabel('Specialist note').waitFor();
+  const afterPlan = (await snapshotRun())[0].claims.find((c) => c.id === heldClaim.id);
+  assert.equal(afterPlan.owner, 'PRICING');
+  assert.equal(afterPlan.escalated, true);
+  assert.equal(afterPlan.claim, 'HELD');
+  assert.deepEqual(
+    afterPlan.updates.slice(-2).map((u) => u.action),
+    ['ESCALATE', 'NOTE'],
+  );
+  assert.equal(afterPlan.payment, 'NONE');
+  await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
+  await p.reload();
+  await p.getByText('Signed in as Benefits').waitFor();
+  await button('Start investigation').click();
+  await plan.getByText(/Read only/).waitFor();
+  assert.equal(await button('Approve suggestion').count(), 0);
+  assert.equal(await button('Save specialist note').count(), 0);
   await p.goto('about:blank');
   assert.deepEqual(errors, []);
   assert.equal(intercepted, 18);

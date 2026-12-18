@@ -40,6 +40,12 @@ const sentence = z
   .refine((v) => v.split(/ +/).length < 20)
   .refine(
     (v) =>
+      !/\b(?:credentials?|passwords?|secrets?|tokens?|browser|emails?|upload|download|send|contact|call|delete|execute|install|website|external|unrelated|payroll|bank|wire|transfer|diagnose|prescribe|treatment|login|account access)\b/i.test(
+        v,
+      ),
+  )
+  .refine(
+    (v) =>
       !/(approv|reject|denial|deny|denied|release|override|ignore|https?|authorize|bypass|disburse|waive|finalize|\bpay\b|clear (the )?hold)/i.test(
         v,
       ),
@@ -48,9 +54,11 @@ const note = z.strictObject({
   question: sentence.regex(
     /^(?:Do|Does|Did|Is|Are|Was|Were|What|Which|How|Can|Has|Have) [^.?]+\?$/,
   ),
-  check: sentence.regex(
-    /^(?:Compare|Review|Check|Verify|Recalculate|Confirm|Inspect|Trace|Match) [^.?]+\.$/,
-  ),
+  check: sentence
+    .regex(
+      /\b(?:claim|encounter|submissions?|service|provider|coverage|roster|eligibility|billed|allowance|amounts?|totals?|adjustments?|charges?|rules?|schedule|pricing|rates?|codes?|modifiers?|deductible|units?)\b/i,
+    )
+    .regex(/^(?:Compare|Review|Check|Verify|Recalculate|Confirm|Inspect|Trace|Match) [^.?]+\.$/),
   escalate: sentence.regex(/^Seek specialist review if [^.?]+\.$/),
 });
 export const schema = z.strictObject(
@@ -72,9 +80,9 @@ function readGuide(file) {
 
 export function generateGuides(run = execFileSync, audit = () => {}) {
   const started = Date.now();
-  const version = 'codex-guides-v2';
+  const version = 'codex-guides-v3';
   const prompt =
-    'For each fictional claim issue below, draft a concise reviewer investigation. Return only a JSON object keyed by the supplied issue names. Each value must have exactly three plain English strings named question (a question to investigate), check (specific evidence to compare), escalate (what unresolved condition warrants specialist review). Each string under twenty words. Write a single question ending with a question mark. Begin the check with Compare, Review, Check, Verify or Recalculate. Begin escalation with Seek specialist review if. End each instruction with one period. Use only letters, spaces, periods, commas, question marks, hyphens and apostrophes. Do not invent facts, codes, rates or policies. No decisions, approvals, denials, payment or release instructions. ' +
+    'For each fictional claim issue below, draft a concise reviewer investigation. Stay within the supplied claims issue. Name the relevant claims evidence in each check. Never request other records, external contact, access changes, medical advice or tools. Return only a JSON object keyed by the supplied issue names. Each value must have exactly three plain English strings named question (a question to investigate), check (specific evidence to compare), escalate (what unresolved condition warrants specialist review). Each string under twenty words. Write a single question ending with a question mark. Begin the check with Compare, Review, Check, Verify or Recalculate. Begin escalation with Seek specialist review if. End each instruction with one period. Use only letters, spaces, periods, commas, question marks, hyphens and apostrophes. Do not invent facts, codes, rates or policies. No decisions, approvals, denials, payment or release instructions. ' +
     JSON.stringify(scenarios);
   const input = 'Use only this synthetic prompt. Do not use tools or access files. ' + prompt;
   let root,

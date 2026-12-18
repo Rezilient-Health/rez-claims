@@ -1,6 +1,6 @@
 # Phase plan
 
-**G3.28 investigate bank references across payment runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.7 guide escalation investigation through human approval or denial · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **D4.7** — Evaluate synthetic evidence and offer reviewer-controlled recommendations in Local Claims and Demo.
 - [x] **G3.28** — Trace disputed statement references to the recorded payment, return or mismatch and original 835 across runs.
 - [x] **G3.27** — Verify settlement and return lookup, full-run CSV, exception handling and resizing against the simulated bank.
 - [x] **G3.26** — Verify the original payment, returned balance and 835 history through Finance review and a fresh Demo run.

@@ -4,7 +4,7 @@
 
 ## Show investigation guidance
 
-Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The same panel appears in the walkthrough at escalation or review, and on supported local holds and reviews. **AI investigation** defaults on. Its switch saves a browser preference across these views. Turning it off hides suggestions and leaves the evidence and manual workflow available.
+Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. **Details** previews the guide. Open the claim to work on it. On a supported review or hold, turning the switch on opens the evidence checks. If it is already on, choose **Start investigation**. Switching off clears the draft and leaves manual controls available. A saved preference never authorizes a claim action.
 
 Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. No runtime inference, claim submission to a model, rate lookup, automated approval or payment is enabled.
 
@@ -13,6 +13,20 @@ To refresh the examples locally with an authenticated Codex CLI, run `node scrip
 The offline refresh makes one attempt with a two-minute timeout and accepts at most 16 KiB of guide JSON. Each topic needs a short question, an evidence check and a conditional escalation. Validation helps catch unsafe wording. Human review is still required. The console reports a fixed purpose, prompt version, hashes, elapsed milliseconds and outcome. It omits model output, command diagnostics and source text. A failed refresh keeps the existing examples.
 
 These are local execution and file limits. They do not impose a provider token or spending cap. This authoring script does not write clinical decision records. Runtime inference, live budgets and production logging remain separate decisions.
+
+## Work through an escalation
+
+**Start investigation** combines a prepared claims guide with checks of the current screen's synthetic data. It shows the evidence, gaps and suggested action. The app makes no live model call. The switch hides this assistance and leaves manual review available.
+
+| Decision | Demo | Local Claims |
+| --- | --- | --- |
+| Approve suggestion | Prepare the next walkthrough step | Preview the specific role and note, or continue manual checks |
+| Decline suggestion | Keep the current stage | Leave the claim, assignment and history unchanged |
+| Confirm a referral | **Send demo escalation** moves a review to the sample hold | A reviewer sends the displayed request to Benefits or Pricing when one team applies |
+| Work an open escalation | Compare the scripted finding and use the existing specialist controls | The assigned specialist can save a proposed note. The escalation stays open |
+| Resolve | Use the separate resolution step and return to review or pricing | The specialist records their own findings and returns the claim for independent review |
+
+A plan decision lasts only on the current screen. Reconsider it before confirming. Changing the record or turning assistance off discards the draft. Only confirmed actions appear in history. For a missing or disputed source, verify the underlying evidence manually. No suggestion can authorize a price, decide a claim, transmit a file or move money.
 
 ## Where the schedule fits
 

@@ -433,9 +433,20 @@ export function ClaimFlow({
             <strong>{owner}</strong>
             <p>{summary}</p>
           </div>
-          {(escalatedReceipt || c.stage === 'held' || c.stage === 'review') && (
-            <Investigation reasons={[c.resolved ? 'Manual review' : c.reason]} />
-          )}
+          <Investigation
+            key={c.id + '-' + c.history.length}
+            context={{
+              kind: 'demo',
+              claim: c,
+              disabled: busy,
+              escalate: () => submit('Escalate review'),
+            }}
+            reasons={
+              escalatedReceipt || c.stage === 'held' || c.stage === 'review'
+                ? [c.resolved ? 'Manual review' : c.reason]
+                : []
+            }
+          />
           <DemoDuplicate claim={c} />
           {priced && <DemoReviewChecks claim={c} />}
           <div className={'next-step ' + (held ? 'caution' : '')}>

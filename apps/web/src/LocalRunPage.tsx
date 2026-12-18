@@ -710,6 +710,37 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
+                <Investigation
+                  key={[
+                    c.id,
+                    c.version,
+                    role,
+                    c.referenceIssues?.join(),
+                    c.acknowledgmentIssue,
+                    c.bankIssue,
+                    c.responseIssue,
+                    c.reasons.join(),
+                    c.owner,
+                    c.escalated,
+                    c.duplicateOf,
+                    c.submission?.source.sha256,
+                    JSON.stringify(c.review),
+                  ].join('-')}
+                  context={{
+                    kind: 'local',
+                    claim: c,
+                    role,
+                    disabled: mutation.isPending || query.isError || session.isError,
+                    submit: (command) => mutation.mutate(command),
+                  }}
+                  reasons={
+                    ['HELD', 'REVIEW'].includes(c.claim)
+                      ? c.reasons.length
+                        ? c.reasons
+                        : ['MANUAL_REVIEW']
+                      : []
+                  }
+                />
                 <LocalDuplicate claim={c} rows={rows} />
                 <LocalReviewChecks batch={batch} id={c.id} />
                 <details>
@@ -774,9 +805,6 @@ export function LocalRunPage() {
                           : 'Payment is blocked pending review.'}
                       </p>
                     </aside>
-                  )}
-                  {(c.claim === 'HELD' || c.claim === 'REVIEW') && (
-                    <Investigation reasons={c.reasons.length ? c.reasons : ['MANUAL_REVIEW']} />
                   )}
                   {c.payment === 'AWAITING_FUNDS' && (
                     <aside>

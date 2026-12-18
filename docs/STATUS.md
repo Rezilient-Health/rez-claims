@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.28 investigate bank references across payment runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.7 guide escalation investigation through human approval or denial · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.27 trace settlement and return evidence in the local payment register |
-| Current item | G3.28 investigate bank references across payment runs |
+| Previous item | G3.28 investigate bank references across payment runs |
+| Current item | D4.7 guide escalation investigation through human approval or denial |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 46e89c6 |
-| Scope / paths | Handoff §12. Read-only Payments search and statement investigation in apps/web plus isolated bank browser tests. Existing authorized synthetic data only. |
-| Next concrete step | Review reference conflicts with Finance before approving settlement procedures |
-| Next item in phase | G3.3 validate cross-run reference and reversal examples with Finance |
-| Next queued package | G3.3 validate cross-run reference and reversal examples with Finance |
+| Branch / base | feat/patient-link-alerts / 87bda1e |
+| Scope / paths | Handoff §§10–11. Codex CLI prepared guides and deterministic checks, escalation and review UI, role and replay tests. No live model or automated disposition. |
+| Next concrete step | Review the claims-only guide and assisted referral with specialists before considering live inference |
+| Next item in phase | D4.2 confirm live use and investigation governance |
+| Next queued package | D4.2 confirm live use and investigation governance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.28 evidence below. |
+| Verification | See dated D4.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -995,3 +995,7 @@ Codex added trace, case and bank reference lookup, a Returned filter, return evi
 ### December 17, 2026 — G3.28 investigate bank references across payment runs — awaiting_review
 
 Codex added BankLookup in SettlementReview with cross-run reference checks, a link to the claim and 835 status. Existing authorized synthetic read endpoints only. npm run check passed 160 tests. scripts/bank-review-browser.mjs passed on isolated PostgreSQL and mock bank, including reference reuse with no command, original claim navigation and resizing from 320 to 1280px after correcting article width. Finance sign-off remains open.
+
+### December 17, 2026 — D4.7 guide escalation investigation through human approval or denial — awaiting_review
+
+Codex added the AI assistance header switch and investigation plan to Demo and Local Claims. AGENTS.md, docs/CLAIMS_AUTOMATION.md, docs/LOCAL_RUNS.md and docs/REVIEW_PREVIEW.md document the boundaries. Prepared Codex CLI guides and deterministic checks only. Suggestion decisions are temporary. Confirmed local referrals and owner notes use existing versioned review actions. No claim disposition, payment, live model or new permissions. npm run check passed 160 tests and five guide checks passed separately. scripts/isolated-operations.mjs verified declining, clearing the draft, versioned referral and note persistence, a different role in read-only mode and the standard Demo. Existing pg warning remains. scripts/phone-demo.mjs passed all three widths through reconciliation and return after waiting for the review stage before toggling. Read-only header checks passed from 320 to 1280px. Live governance and audit decisions remain open.

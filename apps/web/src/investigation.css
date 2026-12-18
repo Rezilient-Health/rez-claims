@@ -17,18 +17,39 @@
   color: #184fc2;
 }
 .investigation-heading button[role='switch'] {
-  min-width: 52px;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 18px;
-  background: #536882;
-  color: white;
+  min-width: 78px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  background: transparent;
+  color: #314b69;
   border: 0;
   font-weight: 600;
   cursor: pointer;
 }
-.investigation-heading button[aria-checked='true'] {
+.ai-track {
+  width: 40px;
+  height: 24px;
+  border-radius: 14px;
+  padding: 3px;
+  background: #64758b;
+}
+.ai-track::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}
+.investigation-heading [aria-checked='true'] .ai-track {
   background: #215ee4;
+}
+.investigation-heading [aria-checked='true'] .ai-track::after {
+  transform: translateX(16px);
 }
 .investigation-note {
   margin: 10px 0;
@@ -44,4 +65,33 @@
 }
 .investigation small {
   color: #456282;
+}
+.investigation-plan {
+  margin: 14px 0;
+  padding-top: 10px;
+  border-top: 1px solid #c9dcff;
+}
+.investigation-plan ul {
+  padding-left: 18px;
+  margin: 6px 0 12px;
+}
+.investigation .plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.investigation .investigation-plan button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  background: #174bd1;
+  color: white;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+.investigation .plan-actions button + button {
+  background: white;
+  color: #174bd1;
+  border: 1px solid #c9dcff;
 }

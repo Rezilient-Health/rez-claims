@@ -14,6 +14,10 @@ test('Only complete synthetic investigation guides without decision instructions
   for (const check of [
     'Approve the claim now.',
     'Pay the bill immediately.',
+    'Check the employee vacation calendar.',
+    'Compare the claim with payroll records.',
+    'Check service dates and email the provider.',
+    'Verify the provider login credentials.',
     'Allow $120 for this service.',
     '<script>foo()</script>',
   ]) {

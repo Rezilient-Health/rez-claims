@@ -348,6 +348,14 @@ export function Demo() {
               </button>
             </div>
             <h1>{claim.id}</h1>
+            <Investigation
+              key={claim.id}
+              reasons={
+                !claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage)
+                  ? [claim.reason]
+                  : []
+              }
+            />
             <p>
               WakeMed · {claim.facility} · {claim.type}
             </p>
@@ -362,9 +370,6 @@ export function Demo() {
                   : claim.evidence}
               </p>
             </aside>
-            {!claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage) && (
-              <Investigation reasons={[claim.reason]} />
-            )}
             <DemoIdentity claim={claim} claims={claims} onNavigate={() => open('')} />
             <dl>
               {Object.entries({

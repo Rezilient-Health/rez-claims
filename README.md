@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.28 investigate bank references across payment runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D4.7 guide escalation investigation through human approval or denial · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,11 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.27 trace settlement and return evidence in the local payment register | G3.28 investigate bank references across payment runs · awaiting_review | Review reference conflicts with Finance before approving settlement procedures | G3.3 validate cross-run reference and reversal examples with Finance |
+| G3.28 investigate bank references across payment runs | D4.7 guide escalation investigation through human approval or denial · awaiting_review | Review the claims-only guide and assisted referral with specialists before considering live inference | D4.2 confirm live use and investigation governance |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
-[Demo investigation guidance](docs/CLAIMS_AUTOMATION.md#show-investigation-guidance) is on by default. Open **Details** on a Demo escalation to see the Codex CLI guide and its on/off switch. Live inference and automatic decisions remain off.
+[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. Choose **Start investigation** on a supported claim, review the evidence, then approve or decline the suggestion. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
 
 Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
 

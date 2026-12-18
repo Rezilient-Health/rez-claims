@@ -76,6 +76,12 @@ Open **Run tools → Payment register** to see approved claims in the selected r
 
 Outstanding includes reserved funds and returned payments that need Finance follow-up. Net paid excludes full returns. A return does not authorize another payout. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. Totals and the CSV cover all approved rows in the run regardless of filters. The export uses integer cents and appends `returnReference` and `returnedAt`. Recovery manifest checks retain their original column set. This is a synthetic operational report. Finance must still supply posting and reversal rules.
 
+## Investigate a held claim
+
+Open **Unlisted** in a generated run. Use **AI assistance** at the top of the claim. Turn it on or choose **Start investigation** if already enabled. Review the service evidence, proposed Pricing assignment and exact draft note. **Decline suggestion** leaves the record unchanged. **Approve suggestion** prepares the referral. **Send escalation to Pricing** submits it under the current reviewer role. On the escalated claim, the assigned specialist can start another investigation and approve a suggested note. **Save specialist note** records the check to perform and leaves the case open. Independently verify the schedule and record the finding before returning the case. An unresolved rate still blocks approval.
+
+The local assistant combines prepared Codex guidance with checks of this synthetic claim only. No live inference or external action occurs. See [the decision boundaries](CLAIMS_AUTOMATION.md#work-through-an-escalation).
+
 ## Simulate employee access
 
 In the unrestricted local workspace, open **Sandbox** in the top bar. Choose one employee role and **Simulate sign-in**. The API holds a 30-minute session in memory. Switching roles and signing out invalidate the previous session. Expired or unknown session cookies require a new selection. **Return to sandbox** explicitly restores the unrestricted local view. Demo presentations remain available when signed out. File intake requires workspace access.
