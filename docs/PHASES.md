@@ -1,6 +1,6 @@
 # Phase plan
 
-**E1.13 prevent one signed employee from both preparing and reserving the same payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.15 authorize signed claim payouts before contacting the test bank · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [ ] **G1.16** — Verify uncertain bank outcomes across process restarts and concurrent attempts.
+- [x] **G1.15** — Gate bank submission on signed Finance authorization and persist the attempt before dispatch.
 - [x] **E1.13** — Prevent one signed employee from preparing and reserving the same payment.
 - [x] **E1.12** — Attribute synthetic employee review and payment actions to individual operators.
 - [x] **E1.11** — Exercise employee replacement and revocation on mobile with signed sessions.

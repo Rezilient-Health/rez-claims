@@ -4,6 +4,7 @@ const uuid = (value: unknown): value is string =>
 
 // Single fictional USD account and fixed payee. No account or routing data accepted.
 export class SyntheticBank implements BankPort {
+  readonly kind = 'loopback-claims-bank' as const;
   constructor(
     private readonly port: number,
     private readonly token: string,

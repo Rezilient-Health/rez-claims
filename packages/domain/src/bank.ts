@@ -26,3 +26,35 @@ export async function submitReserved(bank: BankPort, payment: Payout) {
     return result;
   }
 }
+
+export type SyntheticClaimBank = BankPort & { readonly kind: 'loopback-claims-bank' };
+export type BankStep = 'inspect' | 'authorize' | BankRecord;
+export type PreparedPayout = { payment: Payout; pending: boolean };
+
+// Never keep a database lock across a connector call. Only the transaction
+// that first records authorization can issue the single outbound POST.
+export async function dispatchReserved(
+  bank: SyntheticClaimBank,
+  run: (step: BankStep) => Promise<PreparedPayout | undefined>,
+) {
+  if (bank.kind !== 'loopback-claims-bank') throw Error('INVALID_TEST_BANK');
+  const prepared = await run('inspect');
+  if (!prepared) throw Error('INVALID_RESULT');
+  const payment = Object.freeze(prepared.payment);
+  let result = await bank.lookup(payment);
+  if (!prepared.pending) {
+    if (result) throw Error('BANK_MISMATCH');
+    const funds = await bank.availableCents();
+    if (!Number.isSafeInteger(funds) || funds < 0) throw Error('INVALID_BALANCE');
+    if (funds < payment.amountCents) throw Error('AWAITING_FUNDS');
+    await run('authorize');
+    try {
+      result = await bank.submit(payment);
+    } catch {
+      result = await bank.lookup(payment).catch(() => null);
+    }
+  }
+  if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
+  await run(result);
+  if (result.state === 'REJECTED') throw Error('BANK_REJECTED');
+}

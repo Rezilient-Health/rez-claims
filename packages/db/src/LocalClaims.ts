@@ -1,3 +1,5 @@
+import { dispatchStep } from './bankDispatch.js';
+import { dispatchReserved, type BankStep, type SyntheticClaimBank } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankIssues, verifyBank } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
@@ -280,7 +282,12 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   return { ...scoped, period };
 }
 
-export function createLocalClaims(url: string, exchangeId?: string, extended = false) {
+export function createLocalClaims(
+  url: string,
+  exchangeId?: string,
+  extended = false,
+  bank?: SyntheticClaimBank,
+) {
   // Local multi-write operations share a bounded transaction window, including
   // claim intake, payment group updates and individual review decisions.
   const db = new PrismaClient({
@@ -340,6 +347,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     trace?: string,
     role: Operator = 'sandbox',
     employee?: EmployeeAudit,
+    bankStep?: BankStep,
   ) {
     const id = command.id;
     const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
@@ -447,6 +455,15 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     }
     if (command.action === 'settle') {
       await verifyBank(tx, c.id);
+      const dispatch = await tx.local_bank_dispatch.findUnique({ where: { claim_id: id } });
+      if (
+        dispatch &&
+        (dispatch.outcome !== 'ACCEPTED' ||
+          dispatch.bank_reference !== command.bankReference ||
+          dispatch.amount !== command.confirmedCents ||
+          employee?.role !== 'finance')
+      )
+        throw Error('BANK_MISMATCH');
       const prior = await bankPosting(tx, command.bankReference);
       if (prior) {
         if (
@@ -688,6 +705,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       }
     } else if (action === 'initiate' && payment === 'RESERVED') {
       await requireIndependentFinance(tx, id, 'initiate', employee);
+      const prepared = await dispatchStep(tx, id, command.version, amount, employee, bankStep);
+      if (bankStep === 'inspect' || bankStep === 'authorize') return prepared;
+      if (bankStep?.state === 'REJECTED') return;
       actor = 'local bank';
       payment = 'INITIATED';
       posting = amount;
@@ -2130,6 +2150,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
           row.opening_cents !== (command.empty ? 0 : 500000)
         )
           throw new Error('BATCH_CONFLICT');
+        return;
+      }
+      if (bank && command.action === 'initiate') {
+        await dispatchReserved(bank, (step) =>
+          db.$transaction((tx) => applyClaim(tx, command, undefined, role, employee, step)),
+        );
         return;
       }
       await db.$transaction((tx) => applyClaim(tx, command, undefined, role, employee));

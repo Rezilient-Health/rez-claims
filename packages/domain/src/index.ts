@@ -14,7 +14,16 @@ export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';
 export { checkFunding } from './funding.js';
 export { priceLocal, localLine } from './localPricing.js';
-export { submitReserved, type BankPort, type Payout, type BankRecord } from './bank.js';
+export {
+  dispatchReserved,
+  type BankStep,
+  type PreparedPayout,
+  type SyntheticClaimBank,
+  submitReserved,
+  type BankPort,
+  type Payout,
+  type BankRecord,
+} from './bank.js';
 export { syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
 export { checkEmployerChange } from './employerHistory.js';
 export { sampleReport, projectReport } from './reportLab.js';
@@ -27,5 +36,5 @@ export {
 export { previewLineProposal } from './lineProposal.js';
 export * from './holdChecks.js';
 export * from './scheduleReadiness.js';
-export {recordedPricing} from './draftPricing.js';
-export {fixtureSite} from './routingPreview.js';
+export { recordedPricing } from './draftPricing.js';
+export { fixtureSite } from './routingPreview.js';

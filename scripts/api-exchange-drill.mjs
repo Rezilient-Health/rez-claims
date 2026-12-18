@@ -10,7 +10,7 @@ import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { sftpLab, mockBank } from '@rez-claims/integrations';
 import { operatorLab } from './operator-lab.mjs';
-import { InboundReceiptPoller, submitReserved } from '@rez-claims/domain';
+import { InboundReceiptPoller } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 
@@ -88,8 +88,9 @@ for (const transport of ['HTTPS', 'SFTP'])
       await once(server, 'listening');
     }
     const lab = ssh?.exchange ?? { port: server.address().port, token, paths };
-    const store = createLocalClaims(url);
-    let worker, bank, operators;
+    const bank = await mockBank();
+    const store = createLocalClaims(url, undefined, false, bank.client);
+    let worker, operators;
     try {
       operators = await operatorLab(store);
       worker = await localRuns(url, root, lab);
@@ -218,16 +219,20 @@ for (const transport of ['HTTPS', 'SFTP'])
         await checkPending(role, command);
         await operators.run(role, command);
       }
-      bank = await mockBank();
       const reserved = await claim();
       assert.equal(reserved.payment, 'RESERVED');
       const instruction = { clientReference: reserved.id, amountCents: reserved.review.total };
-      const accepted = await submitReserved(bank.client, instruction);
+      await checkPending('finance', {
+        id: reserved.id,
+        version: reserved.version,
+        action: 'initiate',
+      });
+      assert.equal(bank.submissions(), 0);
+      await move('initiate');
+      const accepted = await bank.client.lookup(instruction);
       assert.equal(accepted.state, 'ACCEPTED');
-      assert.deepEqual(await submitReserved(bank.client, instruction), accepted);
       assert.equal(bank.submissions(), 1);
       assert.equal(await bank.client.availableCents(), 487500);
-      await move('initiate');
       await worker.close();
       worker = await localRuns(url, root, lab);
       await worker.tick();
