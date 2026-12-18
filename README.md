@@ -1,6 +1,6 @@
 # rez-claims
 
-**B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B3.12 verify integration retries and rollback under concurrent worker activity · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B3.10 verify exchange recovery when an acknowledgment is missing or corrupted | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification · awaiting_review | Review pipeline behavior and repeat worker retry and rollback checks under contention | B3.12 verify integration retries and rollback under concurrent worker activity |
+| B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification | B3.12 verify integration retries and rollback under concurrent worker activity · awaiting_review | Review concurrent worker evidence and exercise mixed patient indexing under contention | B3.13 verify concurrent recovery across mixed 837 batches and patient identities |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

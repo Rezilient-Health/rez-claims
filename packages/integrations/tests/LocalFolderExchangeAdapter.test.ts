@@ -24,10 +24,13 @@ test('lists and reads exact binary bytes without changing inbound', async (t) =>
   assert.deepEqual(await readFile(join(root, 'archive', 'receipt.dat')), bytes);
   assert.deepEqual(await readFile(join(root, 'inbound', 'synthetic.dat')), bytes);
 });
-test('archive and outbound replay are idempotent under concurrent writers and never overwrite', async (t) => {
+test('fixture, archive and outbound replay are idempotent under concurrent writers and never overwrite', async (t) => {
   const { root, adapter } = await fixture(t);
-  for (const area of ['archive', 'outbound'] as const) {
-    const publish = area === 'archive' ? adapter.archive.bind(adapter) : adapter.publishOutbound.bind(adapter);
+  for (const [area, publish] of [
+    ['inbound', adapter.publishFixture.bind(adapter)],
+    ['archive', adapter.archive.bind(adapter)],
+    ['outbound', adapter.publishOutbound.bind(adapter)],
+  ] as const) {
     const bytes = Buffer.from('SYNTHETIC');
     const results = await Promise.all(Array.from({ length: 8 }, () => publish('same.txt', bytes)));
     for (const result of results) assert.deepEqual(result, results[0]);

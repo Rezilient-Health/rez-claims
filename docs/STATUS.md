@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.12 verify integration retries and rollback under concurrent worker activity · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
-| Current item | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
+| Previous item | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
+| Current item | B3.12 verify integration retries and rollback under concurrent worker activity |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 6e9311c |
-| Scope / paths | Shared PostgreSQL adapter and synthetic database tests. Preserve transactional boundaries and concurrency across independent transactions. |
-| Next concrete step | Review pipeline behavior and repeat worker retry and rollback checks under contention |
-| Next item in phase | B3.12 verify integration retries and rollback under concurrent worker activity |
-| Next queued package | B3.12 verify integration retries and rollback under concurrent worker activity |
+| Branch / base | feat/patient-link-alerts / 718b96f |
+| Scope / paths | Synthetic local worker, file adapter, database and isolated PostgreSQL tests. No live files or funds. |
+| Next concrete step | Review concurrent worker evidence and exercise mixed patient indexing under contention |
+| Next item in phase | B3.13 verify concurrent recovery across mixed 837 batches and patient identities |
+| Next queued package | B3.13 verify concurrent recovery across mixed 837 batches and patient identities |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.11 evidence below. |
+| Verification | See dated B3.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1311,3 +1311,7 @@ node --trace-deprecation scripts/api-exchange-drill.mjs passed 14 generated case
 ### December 18, 2026 — B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification — awaiting_review
 
 Prisma submitted overlapping queries within one transaction. Enabled native ordered pipelining and aligned pg and types minimums to the locked 8.23.1. Database build, six store tests, both local payment timings, both simulated S3 runs, receipt-restart, HTTP and SFTP drills and desktop/mobile isolated Operations passed without the warning. The new local-runs.postgres transaction check passed separately with a unique violation, a subsequent write rejected as transaction aborted and successful reads after rollback. Prisma can skip batched operations following an error, so issue dependent writes sequentially and propagate failures. Synthetic local PostgreSQL only. Human review pending.
+
+### December 18, 2026 — B3.12 verify integration retries and rollback under concurrent worker activity — awaiting_review
+
+Local worker stages complete fixtures outside inbound and waits for the receipt set before linking claims. The new CI drill scripts/concurrent-workers.mjs passed twice with 14 receipts, 11 completed jobs, one simulated payment initiation, one verified 835 after forced rollback and restart, plus an isolated duplicate-source stop. Worker build, 17 integration tests, six database tests, three local run tests, two simulated S3 runs, receipt restart, lab HTTP and SFTP, and desktop and mobile Operations passed. Duplicate-source guard tested in the final concurrent drill. No production files, funds or deployment. Human review pending.

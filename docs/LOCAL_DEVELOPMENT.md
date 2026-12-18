@@ -103,3 +103,7 @@ This adapter assumes a developer-owned directory, with no untrusted process chan
 ## Synthetic SFTP integrity checks
 
 Run `npm run test:exchange` after building with local PostgreSQL running on port 54329. The rehearsal creates disposable databases and uses generated loopback credentials. The test server records SHA-256 at publication in a private in-memory manifest. Readers reject incomplete listings, unpublished files and changed bytes, including equal-length replacements. This manifest exists only in the lab. Confirm the partner's integrity and publication mechanism before connecting a real SFTP endpoint.
+
+## Concurrent worker recovery
+
+Run `node scripts/concurrent-workers.mjs` after building with local PostgreSQL running. Two worker instances share one disposable database and fixture directory. Generated inputs appear only after the entire file has been written. The worker waits for committed receipts matching all expected source and content hashes before linking the batch. The drill interrupts 835 confirmation after publication, restarts both workers and verifies the original file, one successful publication audit and one simulated payment initiation.

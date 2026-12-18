@@ -129,6 +129,17 @@ export function createReceiptStore(url: string) {
       }
     },
 
+    async batchReceived(expected: { source_hash: string; sha256: string }[]) {
+      // An archive can be visible before the worker writing its receipt commits.
+      if (!expected.length) return false;
+      const matches = await db.inbound_files.findMany({
+        where: { OR: expected },
+        select: { duplicate_of: true },
+      });
+      // A replay from a different source cannot become this batch's original.
+      if (matches.some((row) => row.duplicate_of)) throw Error('BATCH_SOURCE_CONFLICT');
+      return matches.length === expected.length;
+    },
     async delivery(source_hash: string, sha256: string) {
       return db.inbound_files.findUniqueOrThrow({
         where: { source_hash_sha256: { source_hash, sha256 } },

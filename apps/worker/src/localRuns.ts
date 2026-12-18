@@ -1,7 +1,6 @@
 import type { IntakeStage } from '@rez-claims/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { writeFile } from 'node:fs/promises';
 import { referenceTemplate, scenarios } from '@rez-claims/contracts';
 import {
   createLocalClaims,
@@ -112,27 +111,29 @@ export async function localRuns(
   );
   async function prepare(batch: string, progress: { stage: IntakeStage }, correction?: string) {
     current = batch;
-    if (!lab)
-      for (const scenario of scenarios) {
-        const key = batch + '-' + scenario + '.json';
-        const data = fixture(batch, scenario, correction);
-        try {
-          await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
-        } catch (err) {
-          if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-          if (digest(await files.readInbound(key)) !== digest(data))
-            throw new Error('LOCAL_ARCHIVE_FAILED');
-        }
+    const expected = scenarios.map((scenario) => {
+      const key = batch + '-' + scenario + '.json';
+      const bytes = Buffer.from(fixture(batch, scenario, correction));
+      return { scenario, key, bytes, sha256: digest(bytes) };
+    });
+    if (!lab) {
+      try {
+        for (const { key, bytes } of expected) await archive.publishFixture(key, bytes);
+      } catch {
+        throw new Error('LOCAL_ARCHIVE_FAILED');
       }
+    }
     progress.stage = 'LIST_INPUT';
     const status = await poller.poll(Date.now());
     if (status.firstFailure) progress.stage = status.firstFailure;
     if (status.failed || status.verificationFailures) throw new Error('LOCAL_ARCHIVE_FAILED');
-    for (const scenario of scenarios) {
-      const sha = digest(fixture(batch, scenario, correction));
+    progress.stage = 'LINK_CLAIM';
+    const sources = expected.map(({ key, sha256 }) => ({ source_hash: digest(key), sha256 }));
+    if (!(await receipts.batchReceived(sources))) return;
+    for (const { scenario, sha256: sha } of expected) {
       progress.stage = 'READ_ARCHIVE';
       const copy = await archive.readVerifiedArchive(sha);
-      if (!copy) return; // Wait for the normal stable-file check.
+      if (!copy) throw new Error('LOCAL_ARCHIVE_FAILED');
       progress.stage = 'LINK_CLAIM';
       await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
     }

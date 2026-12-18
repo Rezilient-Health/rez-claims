@@ -152,13 +152,29 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return this.store('outbound', key, bytes);
   }
 
-  private async store(area: 'archive' | 'outbound', key: string, input: Uint8Array): Promise<StoredObject> {
+  // Only for the generator in an isolated local rehearsal. The poller must
+  // never see a partial fixture, even when two workers generate the same batch.
+  publishFixture(key: string, input: Uint8Array): Promise<StoredObject> {
+    return this.store('inbound', key, input);
+  }
+
+  private async store(area: Area, key: string, input: Uint8Array): Promise<StoredObject> {
     // Snapshot before the first await so a caller cannot mutate in-flight bytes.
     const bytes = Buffer.from(input);
     let temporary: string | undefined;
     try {
       const target = await this.path(area, key);
-      temporary = await this.path(area, `pending-${randomUUID()}.tmp`);
+      if (area === 'inbound') {
+        try {
+          const existing = await this.readFile(target);
+          if (!existing.equals(bytes)) throw new Error('OBJECT_CONTENT_CONFLICT');
+          return { key, sha256: hash(existing), size: existing.length };
+        } catch (error) {
+          if (!isCode(error, 'ENOENT')) throw error;
+        }
+      }
+      const stage = `pending-${randomUUID()}.tmp`;
+      temporary = area === 'inbound' ? join(this.root, stage) : await this.path(area, stage);
       const file = await open(temporary, 'wx', 0o600);
       try { await file.writeFile(bytes); await file.sync(); }
       finally { await file.close(); }
