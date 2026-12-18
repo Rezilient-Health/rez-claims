@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.10 compare synthetic cost sharing on priced claim lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.16 compare original and duplicate submissions before resolution · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.26 rehearse a patient link escalation in Demo |
-| Current item | D2.10 compare synthetic cost sharing on priced claim lines |
+| Previous item | D2.10 compare synthetic cost sharing on priced claim lines |
+| Current item | E2.16 compare original and duplicate submissions before resolution |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / aa8448a |
-| Scope / paths | Benefit simulation, local claim and Demo pricing panels, phone and desktop browser checks. No adjudication changes. |
-| Next concrete step | Review PL-01 and PL-02 examples with the benefit owner before any adjudication use |
-| Next item in phase | D2.4 validate approved benefit responsibility and accumulator examples |
-| Next queued package | D2.4 validate approved benefit responsibility and accumulator examples |
+| Branch / base | feat/patient-link-alerts / dad041d |
+| Scope / paths | Duplicate evidence in synthetic runs and Demo per handoff §§8 and 11, reviewer controls, database and responsive tests. No live partner actions. |
+| Next concrete step | Review the WM-10482 walkthrough and confirm what encounter documentation is required for operational resolution |
+| Next item in phase | E2.3 verify review workflows with approved employee access |
+| Next queued package | E2.3 verify review workflows with approved employee access |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D2.10 evidence below. |
+| Verification | See dated E2.16 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -953,3 +953,9 @@ Added three recorded Demo actions in the preview contract and API, a queue warni
 Codex added a shared read-only comparison to Local Claims and Demo using the Benefits lab fixtures and the selected claim’s priced lines. See EMPLOYER_SCENARIOS and REVIEW_PREVIEW for assumptions and expected amounts. Member role and opening credit are illustrative, independent of registry and enrollment data. No permissions, payment amounts or 835 rules changed. D2.4 remains open.
 
 `npm run check` passed 153 tests, including rollover, same-day rounding, missing inputs and totals. `node scripts/isolated-operations.mjs` passed with disposable PostgreSQL and Chromium, checking both comparison panels, saved state, the presentation through reconciliation and resizing from 320 to 1280 CSS pixels including 659. `node scripts/phone-demo.mjs` verified touch interaction, suppression during the patient hold and the complete Demo including 837 and 835 at 320, 390 and 430 pixels. Physical devices and approved case review remain pending. The existing pg deprecation warning persists.
+
+### December 17, 2026 — E2.16 compare original and duplicate submissions before resolution — awaiting_review
+
+Codex added submission comparison for generated exact and possible duplicates in Local Claims and Demo. See LOCAL_RUNS and REVIEW_PREVIEW. Under the existing run lock the database verifies the generated source pair and prior acceptance, patient linkage and acknowledgments. The existing role checks and resolution event remain in place. Approval, payment, reconciliation and the worker’s 835 preflight and publication checks verify the distinct encounter decision. The checkbox is a reviewer prompt. The server independently checks the records. Demo uses an illustrative prior submission only. No production matching scope, human sign-off or partner acceptance is assumed.
+
+`npm run check` passed 153 tests. Four isolated PostgreSQL cases passed via `node --test --test-concurrency=1 scripts/local-runs.postgres.mjs scripts/exchange.postgres.mjs` including altered reference and resolution evidence, both release triggers and four- and fourteen-case fake exchanges. The final web build, `node scripts/isolated-operations.mjs` and `node scripts/phone-demo.mjs` passed. The touch test now waits for escalation before confirming the visit. Verified original presentation, exact rejection, separate approval, missing evidence, receipt links and layouts from 320 through 1280 CSS pixels. The refreshed preview retained 1,128 submissions. All ten comparisons sampled from five recent runs pointed to the earlier professional submission. Physical device verification and employee review remain pending. The pg concurrency deprecation persists.

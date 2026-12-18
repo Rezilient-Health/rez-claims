@@ -1,6 +1,6 @@
 # rez-claims
 
-**D2.10 compare synthetic cost sharing on priced claim lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.16 compare original and duplicate submissions before resolution · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.26 rehearse a patient link escalation in Demo | D2.10 compare synthetic cost sharing on priced claim lines · awaiting_review | Review PL-01 and PL-02 examples with the benefit owner before any adjudication use | D2.4 validate approved benefit responsibility and accumulator examples |
+| D2.10 compare synthetic cost sharing on priced claim lines | E2.16 compare original and duplicate submissions before resolution · awaiting_review | Review the WM-10482 walkthrough and confirm what encounter documentation is required for operational resolution | E2.3 verify review workflows with approved employee access |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

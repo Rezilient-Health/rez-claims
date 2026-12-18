@@ -6,6 +6,12 @@ The claim flow shows completed checks and the current step. Bank settlement and 
 
 For S3 demo runs, follow the [host worker instructions](S3_READINESS.md#integrated-test-worker). The local start button creates a separate local run. Only the dedicated test command creates or resumes an S3 exchange.
 
+## Compare two 837 submissions
+
+Select **Possible duplicate** in a ready run. **Compare submissions** shows the two billed amounts, claim references, dated services, modifiers and units. Open either 837 to inspect its receipt. A different claim reference alone does not establish a separate encounter. If uncertain, leave the hold in place and escalate. To exercise the generated separate visit, check the confirmation and choose **Confirm separate encounter**. Approval is a separate reviewer action. **Exact duplicate** stays rejected at intake.
+
+The synthetic workers admit the professional example before its duplicate scenarios. The server checks that earlier accepted claim within the same run against the generated controls, source digest, service details, patient links and intake acknowledgments. Resolution records the current receipt and reviewer. Subsequent approval, payment, reconciliation and 835 publication recheck the comparison and decision. A discrepancy requires investigation. No live cross-batch duplicate policy or denial reason is inferred. File redeliveries retain their separate receipt-level handling.
+
 ## Walkthrough
 
 1. Open **Run tools**. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.

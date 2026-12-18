@@ -1,3 +1,4 @@
+import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { PatientHistoryLink } from './Patients.js';
 import { RemittanceReply } from './RemittanceReply.js';
@@ -61,6 +62,7 @@ type Step = Exclude<
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (
+    (c.scenario === 'possible-duplicate' && !c.duplicateOf) ||
     c.bankIssue ||
     c.acknowledgmentIssue ||
     c.referenceIssues?.length ||
@@ -703,6 +705,7 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
+                <LocalDuplicate claim={c} rows={rows} />
                 <details>
                   <summary>
                     {c.personId
@@ -899,35 +902,49 @@ export function LocalRunPage() {
                         ))}
                     {options(c, batch.funded)
                       .filter(([action]) => allowed(role, action))
-                      .map(([action, label]) => (
-                        <button
-                          className="run-button"
-                          key={action}
-                          disabled={
-                            traceBlocked(batch, c.id) || mutation.isPending || query.isError
-                          }
-                          onClick={() =>
-                            mutation.mutate(
-                              action === 'settle'
-                                ? {
-                                    action,
-                                    id: c.id,
-                                    version: c.version,
-                                    bankReference:
-                                      c.bankDispatch?.state === 'ACCEPTED'
-                                        ? c.bankDispatch.reference
-                                        : crypto.randomUUID(),
-                                    confirmedCents: c.review!.total!,
-                                  }
-                                : action === 'initiate' && c.bankDispatch
-                                  ? { id: c.id, version: c.version, action, lookupOnly: true }
-                                  : { id: c.id, version: c.version, action },
-                            )
-                          }
-                        >
-                          {action === 'settle' && mismatch ? 'Confirm corrected settlement' : label}
-                        </button>
-                      ))}
+                      .map(([action, label]) =>
+                        action === 'resolve' ? (
+                          <ConfirmEncounter
+                            key={c.id + c.version}
+                            disabled={
+                              traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                            }
+                            onConfirm={() =>
+                              mutation.mutate({ id: c.id, version: c.version, action })
+                            }
+                          />
+                        ) : (
+                          <button
+                            className="run-button"
+                            key={action}
+                            disabled={
+                              traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                            }
+                            onClick={() =>
+                              mutation.mutate(
+                                action === 'settle'
+                                  ? {
+                                      action,
+                                      id: c.id,
+                                      version: c.version,
+                                      bankReference:
+                                        c.bankDispatch?.state === 'ACCEPTED'
+                                          ? c.bankDispatch.reference
+                                          : crypto.randomUUID(),
+                                      confirmedCents: c.review!.total!,
+                                    }
+                                  : action === 'initiate' && c.bankDispatch
+                                    ? { id: c.id, version: c.version, action, lookupOnly: true }
+                                    : { id: c.id, version: c.version, action },
+                              )
+                            }
+                          >
+                            {action === 'settle' && mismatch
+                              ? 'Confirm corrected settlement'
+                              : label}
+                          </button>
+                        ),
+                      )}
                   </div>
                   {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
                     <strong>Bank returned this payment. Finance review required.</strong>
@@ -988,6 +1005,7 @@ export function LocalRunPage() {
                       )}
                     {!batch.s3Demo &&
                       c.claim === 'REVIEW' &&
+                      (c.scenario !== 'possible-duplicate' || !!c.duplicateOf) &&
                       !c.escalated &&
                       !c.reasons.length &&
                       !c.acknowledgmentIssue &&

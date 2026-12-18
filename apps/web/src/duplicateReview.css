@@ -1,0 +1,48 @@
+.duplicate-review {
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+.duplicate-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+}
+.duplicate-pair > div {
+  background: #eef5ff;
+  padding: 14px;
+  border-radius: 10px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.duplicate-pair .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.flow-detail .encounter-check {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.flow-detail .encounter-check label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 0;
+  margin-bottom: 8px;
+  line-height: 1.45;
+  border: 0;
+  cursor: pointer;
+}
+.flow-detail .encounter-check input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.flow-detail .encounter-check button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}

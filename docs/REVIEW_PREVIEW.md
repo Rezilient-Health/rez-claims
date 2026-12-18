@@ -4,6 +4,12 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Compare a possible duplicate
+
+Open [WM-10482](http://127.0.0.1:4311/demo/flow?claim=WM-10482) in Demo. If the walkthrough is complete, choose **Restart demo** to start a new run and retain prior history. Archive the claim and accept the interchange. Choose **Reject exact duplicate** to see a matching reference and a 277CA rejection. Submit the correction to start another run.
+
+Accept the corrected file and claim, verify eligibility and price the claim. **Compare submissions** shows a scripted prior submission alongside the current visit. The illustration uses the same services with a different reference. Escalate the review and verify the simulated separate visit before choosing **Confirm separate encounter**. The claim returns to review for separate approval. The earlier example exists only in the walkthrough and has no operational receipt.
+
 ## Compare cost sharing before approval
 
 Open WM-10481 after pricing and expand **Compare cost sharing** below the service lines. The fictional $1,060 allowance splits into $532 for the subscriber and $528 for the standard plan. In the high deductible example, the subscriber would owe the full $1,060. Choose **Dependent** to see the standard member share change to $772 because the family has $700 left toward its deductible.

@@ -266,6 +266,7 @@ export const LocalRuns = z.array(
           .optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
+        duplicateOf: z.uuid().optional(),
         acknowledgmentIssue: z.boolean().optional(),
         acknowledgmentProblems: z.array(AcknowledgmentProblem).optional(),
         reasons: z.array(z.string()),

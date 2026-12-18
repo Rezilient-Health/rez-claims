@@ -11,6 +11,7 @@ export function journey(c: Claim, b: Batch) {
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
   const blocked = traceBlocked(b, c.id);
+  const missingComparison = c.scenario === 'possible-duplicate' && !c.duplicateOf;
   const issues = c.referenceIssues ?? [];
   const eligibilityIssue =
     issues.includes('PATIENT_LINK_MISMATCH') ||
@@ -18,6 +19,7 @@ export function journey(c: Claim, b: Batch) {
     issues.includes('REFERENCE_MISMATCH');
   const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const finished =
+    !missingComparison &&
     !c.responseIssue &&
     !c.acknowledgmentIssue &&
     !issues.length &&
@@ -28,6 +30,7 @@ export function journey(c: Claim, b: Batch) {
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
   const paused =
+    missingComparison ||
     c.responseIssue ||
     c.acknowledgmentIssue ||
     issues.length > 0 ||
@@ -47,7 +50,7 @@ export function journey(c: Claim, b: Batch) {
     ['Accept claim', !rejected],
     ['Verify eligibility', !eligibilityIssue && !!c.review?.eligible],
     ['Price services', !rateIssue && c.review?.total != null],
-    ['Review claim', approved],
+    ['Review claim', approved && !missingComparison],
     ['Reserve funds', reserved],
     ['Initiate payout', settled || c.payment === 'INITIATED'],
     ...(b.trigger === 'SETTLEMENT' ? [settle] : []),
@@ -67,6 +70,11 @@ export function journey(c: Claim, b: Batch) {
       const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;
       return [title, [step, ...issues.map((reason) => notes[reason]?.[2])].join(' ')];
     }
+    if (missingComparison)
+      return [
+        'Check duplicate evidence',
+        'Ask Operations to verify the earlier accepted submission and the separate encounter decision. Approval and payment are paused.',
+      ];
     if (c.responseIssue)
       return [
         'Check 835 response',

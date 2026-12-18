@@ -1,3 +1,4 @@
+import { duplicateSource, verifiedResolution, verifyDuplicate } from './duplicateEvidence.js';
 import type { RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
@@ -367,6 +368,8 @@ export function createLocalClaims(
     });
     const events = await tx.local_events.findMany({ where: { claim_id: claim.id } });
     verifyRemittance(doc, { ...claim, events }, false);
+    if (claim.scenario === 'possible-duplicate')
+      await verifyDuplicate(tx, { ...claim, events }, !!exchangeId, preparer, false);
     await verifyBank(tx, claim.id);
     await verifyAcknowledgments(tx, claim.id, exchangeId);
     const review = LocalReview.parse(claim.review);
@@ -561,6 +564,14 @@ export function createLocalClaims(
     const canonical = parseCanonicalClaim(c.canonical);
     if (['approve', 'reserve', 'initiate', 'settle', 'reconcile'].includes(command.action))
       verifyClaimIdentity(c);
+    if (
+      command.action === 'resolve' ||
+      (c.scenario === 'possible-duplicate' &&
+        ['approve', 'reserve', 'initiate', 'settle', 'reconcile'].includes(command.action))
+    ) {
+      if (command.action === 'resolve') verifyClaimIdentity(c);
+      await verifyDuplicate(tx, c, c.batch.s3_demo, preparer, command.action === 'resolve');
+    }
     // Rebuild the decision from the pinned synthetic inputs, including on payout.
     const { schedule, reference } = await verifiedSchedule(tx, batch_id, review.schedule);
     const roster = await verifiedRoster(tx, reference, review.roster);
@@ -1848,13 +1859,31 @@ export function createLocalClaims(
                 events: events.filter((e) => e.claim_id === c.id),
                 documents: documents.filter((d) => d.claim_id === c.id),
               }));
+            const original = rows.find((r) => r.scenario === 'professional');
             const grouped =
               manifests.some((g) => g.batch_id === run.id) ||
               rows.some((c) => c.events.some((e) => e.action === 'RESERVE' && e.evidence_ref));
             result.push({
               ...run,
               objects: objects.filter((o) => o.batch_id === run.id),
-              claims: rows,
+              claims: rows.map((row) => {
+                const resolved =
+                  row.scenario === 'possible-duplicate' &&
+                  ['REVIEW', 'APPROVED'].includes(row.claim_state);
+                const available =
+                  original &&
+                  (!resolved || verifiedResolution(row, preparer)) &&
+                  [original, row].every(
+                    (r) =>
+                      !r.patientIssue &&
+                      !r.acknowledgmentIssue &&
+                      r.documents.filter((d) => d.kind !== '835' && d.sent_at).length === 2,
+                  );
+                return {
+                  ...row,
+                  duplicateOf: available ? duplicateSource(row, original, run.s3_demo) : undefined,
+                };
+              }),
               groups: grouped ? await reservationGroups(tx, run.id) : [],
             });
           }
@@ -1918,6 +1947,7 @@ export function createLocalClaims(
                   ),
                 }
               : {}),
+            ...(c.duplicateOf ? { duplicateOf: c.duplicateOf } : {}),
             submission: c.canonical,
             version: c.version,
             claim: c.claim_state,

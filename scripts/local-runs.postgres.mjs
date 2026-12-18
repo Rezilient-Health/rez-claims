@@ -236,8 +236,33 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await assert.rejects(move('resolve', 'possible-duplicate'), /FORBIDDEN/);
     await assert.rejects(move('approve'), /FORBIDDEN/);
     await revoke('reviewer', false);
+    const priorClaim = await getCase('professional');
+    const heldClaim = await getCase('possible-duplicate');
+    assert.equal(heldClaim.duplicateOf, priorClaim.id);
+    assert.equal((await getCase('exact-duplicate')).duplicateOf, priorClaim.id);
+    assert.equal((await getCase('facility')).duplicateOf, undefined);
+    const replaceReference = (reference) =>
+      db.query(
+        "UPDATE local_claims SET canonical=jsonb_set(canonical,'{claimReference}',to_jsonb($1::text)) WHERE id=$2",
+        [reference, priorClaim.id],
+      );
+    await replaceReference('SYN-CHANGED');
+    assert.equal((await getCase('possible-duplicate')).duplicateOf, undefined);
+    await assert.rejects(move('resolve', 'possible-duplicate'), /DUPLICATE_EVIDENCE_MISMATCH/);
+    assert.equal((await getCase('possible-duplicate')).version, heldClaim.version);
+    await replaceReference(priorClaim.submission.claimReference);
     await move('resolve', 'possible-duplicate');
     const resolved = await getCase('possible-duplicate');
+    assert.equal(resolved.duplicateOf, priorClaim.id);
+    const changeEvidence = (receipt) =>
+      db.query("UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESOLVE'", [
+        receipt,
+        resolved.id,
+      ]);
+    await changeEvidence(priorClaim.receipt);
+    assert.equal((await getCase('possible-duplicate')).duplicateOf, undefined);
+    await assert.rejects(move('approve', 'possible-duplicate'), /DUPLICATE_EVIDENCE_MISMATCH/);
+    await changeEvidence(resolved.receipt);
     assert.equal(resolved.events.at(-1).evidence_ref, resolved.receipt);
     assert.equal(resolved.events.at(-1).resolution, 'DISTINCT_SYNTHETIC_ENCOUNTER');
     assert.equal((await getCase('possible-duplicate')).claim, 'REVIEW');

@@ -98,10 +98,27 @@ try {
         .first()
         .waitFor();
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 837');
+      await page.goto(root + '/flow?claim=WM-10482');
+      const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
+      for (const step of presentationActions.slice(0, 2)) await command(step);
+      await command('Reject exact duplicate');
+      await page.getByText(/Same reference/).waitFor();
+      assert.equal(await page.locator('.encounter-check').count(), 0);
+      await command('Submit corrected 837');
+      for (const step of presentationActions.slice(0, 6)) await command(step);
+      await page.getByRole('heading', { name: 'Escalated · Potential duplicate' }).waitFor();
+      await page.getByText(/Different references/).waitFor();
+      assert.ok(
+        await page.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
+      );
+      await tap(page.locator('.encounter-check label'), 'Verify separate visit');
+      await command('Confirm separate encounter');
+      await page.getByRole('button', { name: 'Approve claim' }).waitFor();
+      assert.equal(demo.list().find((c) => c.id === 'WM-10482').stage, 'review');
       assert.deepEqual(errors, []);
       console.log(
         width +
-          'px touch workflow passed for 18 actions, patient hold and recovery and both documents',
+          'px touch workflow passed for 18 actions, patient recovery, both documents and duplicate review',
       );
     } finally {
       await page.close();

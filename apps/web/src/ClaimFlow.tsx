@@ -1,3 +1,4 @@
+import { DemoDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
@@ -369,6 +370,7 @@ export function ClaimFlow({
           {(escalatedReceipt || c.stage === 'held' || c.stage === 'review') && (
             <Investigation reasons={[c.resolved ? 'Manual review' : c.reason]} />
           )}
+          <DemoDuplicate claim={c} />
           <div className={'next-step ' + (held ? 'caution' : '')}>
             <strong>What happens next</strong>
             {otherVisit && c.flowActions.includes('Confirm original patient link') && (
@@ -398,11 +400,19 @@ export function ClaimFlow({
               {!escalatedReceipt &&
                 c.flowActions
                   .filter((a) => a !== 'Restart demo')
-                  .map((a) => (
-                    <button key={a} disabled={busy} onClick={() => submit(a)}>
-                      {buttonText[a] ?? a}
-                    </button>
-                  ))}
+                  .map((a) =>
+                    a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
+                      <ConfirmEncounter
+                        key={c.id + c.history.length}
+                        disabled={busy}
+                        onConfirm={() => submit(a)}
+                      />
+                    ) : (
+                      <button key={a} disabled={busy} onClick={() => submit(a)}>
+                        {buttonText[a] ?? a}
+                      </button>
+                    ),
+                  )}
               {c.stage === 'complete' && (
                 <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
                   View payments

@@ -270,6 +270,27 @@ for (const extended of [false, true])
           bankReference: randomUUID(),
           confirmedCents: scenario === 'facility' ? 40000 : 12500,
         });
+        if (scenario === 'possible-duplicate') {
+          const exchange = createLocalClaims(url, id, extended);
+          try {
+            const flagged = (await current()).claims.find((c) => c.scenario === scenario);
+            const doc = (await exchange.unsent()).find(
+              (d) => d.kind === '835' && d.claim_id === flagged.id,
+            );
+            assert.ok(doc);
+            const setEvidence = (ref) =>
+              db.query(
+                "UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESOLVE'",
+                [ref, flagged.id],
+              );
+            await setEvidence(randomUUID());
+            await assert.rejects(exchange.verifyOutbound(doc), /DUPLICATE_EVIDENCE_MISMATCH/);
+            await setEvidence(flagged.receipt);
+            await exchange.verifyOutbound(doc);
+          } finally {
+            await exchange.close();
+          }
+        }
         await worker.tick();
         const before = (await current()).claims.find((c) => c.scenario === scenario);
         await act('acknowledge', {

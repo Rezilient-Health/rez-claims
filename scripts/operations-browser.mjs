@@ -202,6 +202,50 @@ try {
   const snapshotRun = async () =>
     (await p.request.get(api + '/api/local-runs?batch=' + run)).json();
   const original = await snapshotRun();
+  const duplicatePage = await newPage();
+  try {
+    const prior = original[0].claims.find((c) => c.scenario === 'professional');
+    for (const scenario of ['exact-duplicate', 'possible-duplicate']) {
+      const flagged = original[0].claims.find((c) => c.scenario === scenario);
+      const url = root + '/runs?batch=' + run + '&claim=' + flagged.id;
+      await duplicatePage.goto(url);
+      const panel = duplicatePage.getByRole('region', { name: 'Compare submissions' });
+      await panel.waitFor();
+      assert.equal(await panel.getByText(/Claim reference/).count(), 2);
+      assert.equal(
+        await panel.getByRole('link', { name: 'Open earlier 837' }).getAttribute('href'),
+        '/demo/intake?receipt=' + prior.receipt,
+      );
+      assert.equal(
+        await panel.getByRole('link', { name: 'Open current 837' }).getAttribute('href'),
+        '/demo/intake?receipt=' + flagged.receipt,
+      );
+      await checkResizing(duplicatePage, panel);
+      await checkPhonePanel(duplicatePage, panel);
+      const confirm = duplicatePage.getByRole('button', { name: 'Confirm separate encounter' });
+      if (scenario === 'exact-duplicate') {
+        await panel.getByText(/Same reference/).waitFor();
+        assert.equal(await confirm.count(), 0);
+        continue;
+      }
+      await panel.getByText(/Different references/).waitFor();
+      assert.ok(await confirm.isDisabled());
+      await duplicatePage.getByLabel(/I reviewed both/).check();
+      assert.ok(await confirm.isEnabled());
+      await checkPhonePanel(duplicatePage, duplicatePage.locator('.encounter-check'));
+      await duplicatePage.route('**/api/local-runs?batch=' + run, (route) => {
+        const json = structuredClone(original);
+        delete json[0].claims.find((c) => c.id === flagged.id).duplicateOf;
+        return route.fulfill({ json });
+      });
+      await duplicatePage.reload();
+      await duplicatePage.getByText(/Comparison unavailable/).waitFor();
+      await duplicatePage.getByText('Check duplicate evidence', { exact: true }).waitFor();
+      assert.equal(await confirm.count(), 0);
+    }
+  } finally {
+    await duplicatePage.close();
+  }
   const stopped = await newPage();
   try {
     await stopped.setViewportSize({ width: 390, height: 850 });
