@@ -254,6 +254,16 @@ export async function checkReturnedReply({ operators, id, claim, mobile, store }
         await evidence.getByText('Payment · Returned · Unpaid').waitFor();
         await evidence.getByText(/Review bank return · Operations · Confirm archived/).waitFor();
         assert.equal(await evidence.getByRole('button', { name: /Download all scenarios/ }).count(), 0);
+        await evidence.getByRole('link', { name: 'Finance · Bank return' }).click();
+        await page.getByRole('region', { name: 'Bank return review' }).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
+        await page.goBack();
+        await evidence.getByRole('link', { name: 'Operations · Compare archived reply' }).click();
+        const archived = page.getByRole('region', { name: 'Archived 835 reply' }).first();
+        await archived.getByText('Compare reply and sent 835').click();
+        await archived.getByText(claim.pendingReply.receiptId, { exact: false }).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('claim'), claim.id);
+        assert.deepEqual((await store.list(undefined, id))[0].claims.find((c) => c.id === claim.id), claim);
       }
       await page.goto(origin + '/operations?tab=Payments&run=' + id + '&claim=' + claim.id);
       await page.getByRole('region', { name: 'Bank return review' }).getByText(/Net paid \$0.00/).waitFor();

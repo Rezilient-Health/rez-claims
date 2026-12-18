@@ -493,8 +493,23 @@ await browserSandbox((lab) =>
       assert.equal(await page.getByLabel('Assign to role').inputValue(), 'REVIEWER');
       await page.getByLabel('Assign to role').selectOption('PRICING');
       await page.getByLabel('Internal note').fill('Please verify the rate.');
-      await page.getByRole('button', { name: 'Escalate to selected specialist' }).click();
-      await openActions();
+      // Open the drawer while the main-page escalation response is in flight.
+      const escalationGate = Promise.withResolvers();
+      const submitted = page.waitForRequest((request) =>
+        request.url().endsWith('/api/local-runs') && request.method() === 'POST');
+      const delayEscalation = async (route) => {
+        if (route.request().method() === 'POST') await escalationGate.promise;
+        await localApi(route);
+      };
+      await page.route('**/api/local-runs', delayEscalation);
+      try {
+        await page.getByRole('button', { name: 'Escalate to selected specialist' }).click();
+        await submitted;
+        await openActions();
+      } finally {
+        escalationGate.resolve();
+        await page.unroute('**/api/local-runs', delayEscalation);
+      }
       await page.getByLabel('Specialist note').fill('Please check coverage first.');
       await page.getByRole('button', { name: 'Transfer to Benefits' }).click();
       await openActions();
@@ -641,6 +656,19 @@ await browserSandbox((lab) =>
             ? { verified: true, number: 1, claims: 2, approvedCents: 55000 }
             : { verified: false });
           assert.equal(member.issues.includes('Check the payment batch'), !verified);
+        }
+        const links = pilot.getByRole('link', { name: 'Finance · Reservation evidence' });
+        assert.equal(await links.count(), verified ? 0 : 2);
+        if (!verified) {
+          const entry = pilot.locator('article').filter({ hasText: 'Facility' });
+          await entry.getByRole('link', { name: 'Finance · Reservation evidence' }).click();
+          await page.getByRole('region', { name: 'Finance evidence review' }).waitFor();
+          const params = new URL(page.url()).searchParams;
+          assert.equal(params.get('claim'), sample('facility').id);
+          assert.equal(params.get('run'), batch);
+          await page.goBack();
+          await links.nth(1).waitFor();
+          assert.equal(await pilot.getByLabel('Scenario evidence filter').inputValue(), 'grouped');
         }
       };
       await checkGrouped(false);

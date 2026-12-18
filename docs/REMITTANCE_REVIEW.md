@@ -111,3 +111,14 @@ In **Operations → Tests → Scenario evidence**, select **Batch reservations**
 Read the 835 outcome on each claim separately. For example, a professional claim can reconcile while a facility claim in the same reservation needs a rejected 835 reviewed. A rejection alone does not reverse the bank settlement. Check for a separate bank return before treating a claim as unpaid.
 
 The sandbox JSON includes all scenarios regardless of the filter. Each scenario has a nullable `reservation` with verification status and, when verified, the report number, member count and approved cents. The `reply` field identifies a recorded response. An archived response awaiting an operator decision appears in `replyToConfirm`.
+
+## Open the next review
+
+From **Operations → Tests → Scenario evidence**, use the team buttons on an approved claim. The buttons open the selected run and claim. Browser Back restores the evidence filter.
+
+- **Operations · Compare archived reply** opens the claim actions panel. Compare the receipt with the sent 835. Recording the response requires a separate administrator decision.
+- **Operations · 835 rejection** opens the original delivery, response and investigation. A recorded review remains visible while correction instructions are pending.
+- **Finance · Bank return** opens the original settlement and return for comparison. The 835 review remains separate when both teams have work.
+- **Finance · Reservation evidence** opens the affected claim’s approval and reservation history. Disputed payment or response history routes to **Payment evidence** or **835 evidence** for the responsible team.
+
+Opening evidence does not record a review, release funds or resend a file.

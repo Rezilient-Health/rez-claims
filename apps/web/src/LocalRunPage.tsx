@@ -30,7 +30,7 @@ import { Register } from './Register.js';
 import { References } from './References.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   reviewTeams,
   Operator,
@@ -146,7 +146,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const picker = useRef<HTMLDetailsElement>(null);
   const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
-  const [drawerClaim, showActions] = useState('');
+  const entry = useLocation();
+  const [drawer, setDrawer] = useState(() => {
+    const claim = new URLSearchParams(entry.search).get('claim');
+    return claim && entry.state?.openReply === claim ? { claim } : null;
+  });
+  const drawerClaim = drawer?.claim;
+  const showActions = (claim: string) => setDrawer(claim ? { claim } : null);
   const [referenceVersion, setReference] = useState('');
   const [target, setTarget] = useState(new URLSearchParams(location.search).get('batch') ?? '');
   const [tools, toggle] = useState(false);
@@ -193,6 +199,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   });
   const mutation = useMutation({
     ...immediateCommand,
+    // A delayed response must not dismiss a drawer opened after submission.
+    onMutate: () => drawer,
     mutationFn: async (command: LocalCommand) => {
       if (query.isError || session.isError)
         throw Error('Refresh the run and role before continuing.');
@@ -200,8 +208,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       const res = await postCommand(submitAction, 'local-runs', command);
       if (!res.ok) throw Error('Action unavailable. Review the refreshed status before retrying.');
     },
-    onSuccess: (_, command) => {
-      showActions((current) => (current === command.id ? '' : current));
+    onSuccess: (_, command, submittedDrawer) => {
+      if (submittedDrawer?.claim === command.id)
+        setDrawer((current) => current === submittedDrawer ? null : current);
       if (command.action === 'start') {
         setTarget('');
         setPages([]);

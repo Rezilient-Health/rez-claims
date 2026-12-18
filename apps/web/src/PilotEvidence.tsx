@@ -1,9 +1,8 @@
 import { PilotReviews, pilotReviews } from './PilotReviews.js';
 import { PartnerChecks } from './PartnerChecks.js';
 import { useRecoveryStatus } from './RecoveryStatusPanel.js';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { pendingRemittanceReply, type LocalRuns } from '@rez-claims/contracts';
+import { Link, useSearchParams } from 'react-router-dom';
+import { pendingRemittanceReply, remittanceTeam, type LocalRuns } from '@rez-claims/contracts';
 import {
   manualRemittance,
   pilotEvidence,
@@ -12,16 +11,63 @@ import {
 import { human, label } from './ReviewReason.js';
 import { money } from './demoModel.js';
 
+function PilotHandoff({
+  run, claim, disputed,
+}: {
+  run: string;
+  claim: LocalRuns[number]['claims'][number];
+  disputed: boolean;
+}) {
+  const payment = '/operations?' + new URLSearchParams({ tab: 'Payments', run, claim: claim.id });
+  const exception = '/operations?' + new URLSearchParams({ tab: 'Exceptions', run, claim: claim.id });
+  const returned = claim.events.some((event) => event.action === 'PAYMENT_RETURNED');
+  const financeIssue = claim.responseIssue &&
+    remittanceTeam(claim.responseProblem, claim.missingAcceptance) === 'Finance';
+  const pending = pendingRemittanceReply(claim);
+  const finance = disputed ? 'Reservation evidence'
+    : claim.bankIssue || claim.approvalAuditIssue || financeIssue ? 'Payment evidence'
+    : returned ? 'Bank return' : null;
+  const operations = claim.responseIssue ? (financeIssue ? null : '835 evidence')
+    : claim.remit === 'REJECTED' ? '835 rejection' : null;
+  return (
+    <>
+      {operations && (
+        <Link className="claim-button" to={exception}>Operations · {operations}</Link>
+      )}
+      {pending && (
+        <Link
+          className="claim-button"
+          to={'/runs?' + new URLSearchParams({ batch: run, claim: claim.id })}
+          state={{ openReply: claim.id }}
+        >
+          Operations · Compare archived reply
+        </Link>
+      )}
+      {finance && (
+        <Link className="claim-button" to={payment}>Finance · {finance}</Link>
+      )}
+    </>
+  );
+}
+
 export function PilotEvidence({
   batch,
-  canDownload,
+  current,
 }: {
   batch: LocalRuns[number];
-  canDownload: boolean;
+  current: boolean;
 }) {
   const manual = manualRemittance(batch);
   const rows = pilotEvidence(batch);
-  const [filter, select] = useState('all');
+  const [params, navigate] = useSearchParams();
+  const filter = params.get('evidence') ?? 'all';
+  function select(value: string) {
+    const next = new URLSearchParams(params);
+    next.set('run', batch.id);
+    if (value === 'all') next.delete('evidence');
+    else next.set('evidence', value);
+    navigate(next, { replace: true, preventScrollReset: true });
+  }
   const flagged = rows.filter((r) => r.issues.length);
   const approved = rows.filter((r) => r.c?.claim === 'APPROVED');
   const grouped = rows.filter((r) => r.reservation);
@@ -148,7 +194,7 @@ export function PilotEvidence({
             <option value="approved">Approved claims ({approved.length})</option>
             <option value="open">Open payments ({approved.length - reconciled.length})</option>
           </select>
-          {canDownload && drill.data !== null && (
+          {current && drill.data !== null && (
             <button type="button" className="link" disabled={drill.isFetching} onClick={download}>
               Download all scenarios (JSON)
             </button>
@@ -214,6 +260,9 @@ export function PilotEvidence({
                     : reply === '999_REJECTED' ? '999 rejected' : 'TA1 rejected')}
                 </span>
                 <strong className={issues.length ? 'outcome Failed' : ''}>{next}</strong>
+                {current && c?.claim === 'APPROVED' && (
+                  <PilotHandoff run={batch.id} claim={c} disputed={reservation?.verified === false} />
+                )}
               </div>
             </article>
           );

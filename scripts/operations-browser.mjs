@@ -2044,6 +2044,19 @@ try {
     await p.getByText('Finance · Follow up on return').waitFor();
     for (const action of ['INITIATE', 'SETTLE', 'REMITTANCE_SENT', '999_REJECTION_REVIEWED'])
       assert.equal(after.events.filter((e) => e.action === action).length, 1, action);
+    await p.goto(pilotUrl);
+    const entry = evidence.locator('article').filter({ has: p.locator('a[href*="' + item.id + '"]') });
+    const investigation = entry.getByRole('link', { name: 'Operations · 835 rejection' });
+    await investigation.waitFor();
+    await checkPhonePanel(p, entry);
+    await entry.getByRole('link', { name: 'Finance · Bank return' }).click();
+    await p.getByRole('region', { name: 'Bank return review' }).waitFor();
+    assert.equal(new URL(p.url()).searchParams.get('claim'), item.id);
+    await p.goBack();
+    await investigation.click();
+    await panel.getByText('Operations · Review recorded').waitFor();
+    assert.equal(new URL(p.url()).searchParams.get('claim'), item.id);
+    assert.deepEqual(await rejected(), after);
     console.log('Rejected 835 review persisted without a second transfer or resend.');
   }
   await p.goto('about:blank');

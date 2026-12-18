@@ -1670,7 +1670,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               <PilotEvidence
                 key={batch.id}
                 batch={batch}
-                canDownload={!!info && !detail.isError && !index.isError && batch.id === run}
+                current={!!info && !stale && batch.id === run}
               />
             ))}
         </section>

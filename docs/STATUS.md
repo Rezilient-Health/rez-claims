@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.16 validate pilot evidence for group payments and multi-claim remittance exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.15 verify post-return reply recovery across service restart and audit replay |
-| Current item | F3.16 validate pilot evidence for group payments and multi-claim remittance exceptions |
+| Previous item | F3.16 validate pilot evidence for group payments and multi-claim remittance exceptions |
+| Current item | F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c1809bb |
-| Scope / paths | RP-1748 · Grouped reservation and claim-level reply evidence in the local pilot report and sandbox download. |
-| Next concrete step | Check the available role-scoped routes for a rejected reply, pending confirmation, returned payment and disputed reservation |
-| Next item in phase | F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence |
-| Next queued package | F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence |
+| Branch / base | feat/patient-link-alerts / fb45ae2 |
+| Scope / paths | RP-1748 · Pilot evidence navigation, Operations exception and payment views, synthetic browser tests. |
+| Next concrete step | Compare the manual 835 packet and worksheet with F3.1–F3.3, and separate missing partner evidence from available synthetic checks |
+| Next item in phase | F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet |
+| Next queued package | F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.16 evidence below. |
+| Verification | See dated F3.17 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 15 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 380 commits through `c1809bb`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.16 add pending RP-1748 comparison, return and reply updates (38842). Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 17 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 381 commits through `fb45ae2`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.17 add pending RP-1748 comparison, return and reply updates (38842). Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1600,3 +1600,9 @@ Verified 254 workspace tests and both browser exchange drills with --restore. Al
 RP-1748 · Operations → Tests now filters batch reservations and shows each claim’s recorded 835 reply separately from the approved group total. The sandbox JSON uses a report-local number and withholds disputed membership and totals. Each synthetic claim has its own payment and 835. This does not establish partner rules for combined remittances.
 
 Verified npm run build and all 254 npm tests. In temporary PostgreSQL, scripts/pilot-evidence.mjs checked both release settings, cross-claim reply refusal and independent reconciliation. scripts/registered-report-browser.mjs checked mobile layout and disputed and restored JSON. scripts/recovery.mjs verified two paused publications alongside an independent delivery and one publication each after repair. scripts/isolated-operations.mjs and scripts/demo-scenarios.mjs passed all 14 local scenarios and 24 Demo claims. No live exchange, funds or partner approval.
+
+### December 18, 2026 — F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence — awaiting_review
+
+RP-1748 · Added claim-specific buttons in Operations → Tests for archived replies, rejected 835s, disputed payment records, reservations and returns. An operator can inspect both a bank return and an outstanding clearinghouse issue. Back restores the filter. A late response can no longer dismiss a newer claim drawer. Existing action permissions still apply.
+
+Verified npm run build, 254 npm tests, 24 Demo claims and all 14 local scenarios. scripts/registered-report-browser.mjs passed delayed escalation and mobile reservation navigation using a disposable API. scripts/isolated-operations.mjs passed both review destinations, history checks and replay recovery on the final build after a timeout during a rebuild. scripts/api-exchange-drill.mjs --return-first --browser passed all six simulated exchange cases with signed sessions and the earlier --restore run passed. Opening a handoff did not change the original claim. No live partner or payment activity.
