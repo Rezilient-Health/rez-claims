@@ -1,0 +1,73 @@
+import { RecoveryStatus } from '@rez-claims/contracts';
+import { useQuery } from '@tanstack/react-query';
+
+export function RecoveryStatusPanel() {
+  const query = useQuery({
+    queryKey: ['recovery-status'],
+    retry: false,
+    refetchInterval: 30000,
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/recovery-status', { signal, cache: 'no-store' });
+      if (response.status === 404) return null;
+      if (!response.ok) throw Error('Unavailable');
+      return RecoveryStatus.parse(await response.json());
+    },
+  });
+  const data = query.data;
+  if (data === null && !query.isError) return null;
+  return (
+    <section className="panel recovery-check" aria-label="Recovery drill">
+      <div className="tools">
+        <h2>Recovery drill</h2>
+        <button
+          type="button"
+          className="link"
+          disabled={query.isFetching}
+          onClick={() => query.refetch()}
+        >
+          Refresh result
+        </button>
+      </div>
+      <p>
+        Latest completed local backup check. This drill uses separate synthetic claims and runs
+        independently of the selection above.
+      </p>
+      {query.isError ? (
+        <p role="alert">Result unavailable. Check the local verification record and refresh.</p>
+      ) : !data ? (
+        <p>Loading result…</p>
+      ) : data.state === 'empty' ? (
+        <p role="status">No completed drill recorded.</p>
+      ) : (
+        <div aria-live="polite">
+          <div className="op-line">
+            <strong>{data.state === 'failed' ? 'Verification failed' : 'Restore verified'}</strong>
+            <time dateTime={data.checkedAt}>{new Date(data.checkedAt).toLocaleString()}</time>
+          </div>
+          {data.state === 'failed' ? (
+            <p role="alert">
+              Keep the original backup and ask Operations to check the saved fingerprint, files and
+              database before retrying.
+            </p>
+          ) : (
+            <>
+              <div className="op-line">
+                <span>14 archived submissions</span>
+                <span>6 employer revisions</span>
+                <span>Membership matched</span>
+              </div>
+              {data.version === 2 ? (
+                <div className="op-line">
+                  <strong>$125.00 simulated settlement</strong>
+                  <span>One 835 after worker restart</span>
+                </div>
+              ) : (
+                <p>Payment and remittance checks were outside this drill.</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

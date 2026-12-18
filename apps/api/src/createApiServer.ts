@@ -1,3 +1,4 @@
+import { readRecoveryStatus } from './recoveryStatus.js';
 import { paymentRehearsal } from './paymentRehearsal.js';
 import { createHash } from 'node:crypto';
 import { registeredCsv, reportCsv } from './reportCsv.js';
@@ -98,6 +99,7 @@ export function createApiServer(
   },
   access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
   rehearsal = paymentRehearsal(),
+  recoveryFolder?: string,
 ) {
   let testing = false;
   const lab = access === 'sandbox' ? localSessions() : null;
@@ -137,6 +139,15 @@ export function createApiServer(
         }
         role = resolved.data;
       } else role = access;
+      if (request.url === '/api/recovery-status') {
+        if (!lab) return send(404, { error: 'unavailable' });
+        if (request.method !== 'GET') return send(405, { error: 'read_only' });
+        try {
+          return send(200, await readRecoveryStatus(recoveryFolder));
+        } catch {
+          return send(503, { error: 'unavailable' });
+        }
+      }
       if (request.url === '/api/payment-rehearsal' && lab) {
         if (role !== 'finance' && role !== 'sandbox')
           return send(403, { error: 'permission_denied' });

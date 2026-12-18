@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -19,15 +20,19 @@ try {
   const prepare = run('prepare');
   assert.equal(prepare.status, 0, prepare.stderr);
   const key = prepare.stdout.match(/-- ([a-f0-9]{64})/)[1];
+  const status = () =>
+    JSON.parse(readFileSync(join(root, '.local', 'recovery-status', 'latest.json'), 'utf8'));
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
+    assert.deepEqual(status(), { state: 'verified', version: 2, checkedAt: status().checkedAt });
     assert.match(verified.stdout, /14 submissions · 6 employer revisions/);
     assert.match(verified.stdout, /one resumed 835 verified across worker restart/);
   };
   const blocked = (hash = key) => {
     const failed = run('verify', hash);
     assert.equal(failed.status, 1);
+    assert.deepEqual(status(), { state: 'failed', checkedAt: status().checkedAt });
     assert.match(failed.stderr, /Recovery check failed/);
     assert.doesNotMatch(failed.stdout + failed.stderr, /SYN-|postgresql:|claims_drill_/);
   };

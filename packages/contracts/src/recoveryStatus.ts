@@ -1,0 +1,13 @@
+import { z } from 'zod';
+
+// Only completed synthetic checks. No storage locations, claim data or receipt identifiers.
+export const RecoveryStatus = z.union([
+  z.strictObject({ state: z.literal('empty') }),
+  z.strictObject({ state: z.literal('failed'), checkedAt: z.iso.datetime() }),
+  z.strictObject({
+    state: z.literal('verified'),
+    checkedAt: z.iso.datetime(),
+    version: z.union([z.literal(1), z.literal(2)]),
+  }),
+]);
+export type RecoveryStatus = z.infer<typeof RecoveryStatus>;

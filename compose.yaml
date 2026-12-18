@@ -60,6 +60,7 @@ services:
       CLAIMS_API_PORT: "4310"
     volumes:
       - review_data:/app/.local/review
+      - ./.local/recovery-status:/app/.local/recovery-status:ro
     ports:
       - "127.0.0.1:4310:4310"
     healthcheck:

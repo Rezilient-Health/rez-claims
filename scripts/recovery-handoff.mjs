@@ -1,3 +1,5 @@
+import { RecoveryStatus } from '@rez-claims/contracts';
+import { rename } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile, lstat, cp, rm } from 'node:fs/promises';
@@ -196,6 +198,7 @@ async function verify(fingerprint) {
     },
     { migrate: false },
   );
+  await publish({ state: 'verified', version: manifest.version });
   if (manifest.version === 2)
     console.log(
       'One simulated $125 settlement and one resumed 835 verified across worker restart.',
@@ -205,12 +208,28 @@ async function verify(fingerprint) {
   );
 }
 
+async function publish(outcome) {
+  const folder = '.local/recovery-status';
+  await mkdir('.local', { recursive: true });
+  await directory('.local');
+  await mkdir(folder, { recursive: true });
+  await directory(folder);
+  const result = RecoveryStatus.parse({ ...outcome, checkedAt: new Date().toISOString() });
+  const tmp = join(folder, randomUUID() + '.tmp');
+  await writeFile(tmp, JSON.stringify(result) + '\n', { ...exclusive, mode: 0o644 });
+  await rename(tmp, join(folder, 'latest.json'));
+}
+
 try {
   const [action, fingerprint, ...extra] = process.argv.slice(2);
   if (action === 'prepare' && fingerprint === undefined) await prepare();
   else if (action === 'verify' && fingerprint && !extra.length) await verify(fingerprint);
   else throw Error('Invalid arguments');
 } catch {
+  if (process.argv[2] === 'verify')
+    await publish({ state: 'failed' }).catch(() =>
+      console.error('Could not update local drill status.'),
+    );
   console.error(
     'Recovery check failed. Preserve the original backup and verify the retained fingerprint, archive and local PostgreSQL service.',
   );

@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.23 verify payment and 835 continuity across a persisted recovery handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.24 surface recovery drill status for reviewers in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **H2.24** — Surface recovery drill status for reviewers in Operations.
+- [ ] **H2.25** — Verify recovery status refresh, failed checks and access boundaries on mobile.
+- [x] **H2.24** — Surface recovery drill status for reviewers in Operations.
 - [x] **H2.23** — Verify payment and 835 continuity across a persisted recovery handoff.
 - [x] **H2.22** — Verify locally archived member and employer evidence during handoff recovery.
 - [x] **C2.19** — Verify employer evidence after backup and restore including dates and transfer links.

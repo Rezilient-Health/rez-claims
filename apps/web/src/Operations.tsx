@@ -1,3 +1,4 @@
+import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { RemittanceReply } from './RemittanceReply.js';
@@ -1066,6 +1067,7 @@ export function Operations() {
             ))}
         </section>
       )}
+      {tab === 'Tests' && <RecoveryStatusPanel />}
       {tab === 'Tests' && batch && !batch.s3Demo && !info?.replay && (
         <ReviewReadiness batch={batch} key={'readiness-' + batch.id} />
       )}

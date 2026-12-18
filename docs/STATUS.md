@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.23 verify payment and 835 continuity across a persisted recovery handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.24 surface recovery drill status for reviewers in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.22 verify locally archived member and employer evidence during handoff recovery |
-| Current item | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
+| Previous item | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
+| Current item | H2.24 surface recovery drill status for reviewers in Operations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/recover-pending-remittance / 319f333 |
-| Scope / paths | RP-1755. Local synthetic handoff CLI and PostgreSQL checks for duplicate settlement and 835 release. C2.5, D2.4 and G1.13 remain open. |
-| Next concrete step | Show the latest isolated verification result in the Operations test console |
-| Next item in phase | H2.24 surface recovery drill status for reviewers in Operations |
-| Next queued package | H2.24 surface recovery drill status for reviewers in Operations |
+| Branch / base | feat/operations-recovery-status / b9067b7 |
+| Scope / paths | RP-1755. Synthetic local-only read-only status, CLI summary and Operations Tests. No database dump or document access from web. C2.5, D2.4 and G1.13 remain open. |
+| Next concrete step | Verify mobile refresh after failed checks, corrupt results and sign-out |
+| Next item in phase | H2.25 verify recovery status refresh, failed checks and access boundaries on mobile |
+| Next queued package | H2.25 verify recovery status refresh, failed checks and access boundaries on mobile |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.23 evidence below. |
+| Verification | See dated H2.24 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -783,3 +783,7 @@ RP-1755. Codex added recovery:prepare, recovery:verify and test:handoff. A retai
 ### December 17, 2026 — H2.23 verify payment and 835 continuity across a persisted recovery handoff — awaiting_review
 
 RP-1755. Codex extended the retained synthetic handoff with one simulated $125 settlement, its register and a pending 835. npm run test:handoff passed two fresh restores and eleven negative cases including altered payment and document evidence. A separate synthetic example was prepared and verified in disposable local PostgreSQL 16, preserving one publication across worker restart. No actual payment, email, claim, partner or production access. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.24 surface recovery drill status for reviewers in Operations — awaiting_review
+
+RP-1755. Codex added a read-only recovery result in the local sandbox Tests tab. Only the state, timestamp and drill version reach the API. All 140 workspace tests passed with the handoff test, a fresh verification of the retained synthetic example, and local Chromium checks at 320, 390 and 430 pixels including touch refresh. Local API recreated with a read-only status mount. All four preview services healthy. This unsigned result applies to the separate synthetic drill only. C2.5, D2.4 and G1.13 remain open.
