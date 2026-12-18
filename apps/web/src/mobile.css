@@ -240,7 +240,7 @@
     border: none;
   }
   .lab .run-controls :is(button, a),
-  .ops tbody :is(button, a) {
+  .ops tbody:where(:not(.manual-remit *)) :is(button, a) {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -248,17 +248,17 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .ops tbody tr td {
+  .ops tbody:where(:not(.manual-remit *)) tr td {
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
     color: var(--rez-primary);
   }
-  .ops tbody tr {
+  .ops tbody:where(:not(.manual-remit *)) tr {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ops table,
-  .ops tbody {
+  .ops table:where(:not(.manual-remit *)),
+  .ops tbody:where(:not(.manual-remit *)) {
     display: block;
   }
   .ops .tools input:not([type='checkbox']),
@@ -456,6 +456,32 @@
   padding: 16px;
   background: #f3f7fc;
   border-radius: 12px;
+}
+.manual-remit table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.manual-remit tr {
+  cursor: default;
+}
+.manual-remit :is(th, td) {
+  color: #30475c;
+  font-size: inherit;
+  border-bottom: 1px solid #d9e4ef;
+  padding: 8px 2px;
+  text-align: right;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.manual-remit th:first-child {
+  text-align: left;
+}
+.manual-remit td strong {
+  display: block;
+  color: #a52626;
 }
 .manual-remit span,
 .partner-checks li {

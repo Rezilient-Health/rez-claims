@@ -239,6 +239,31 @@ const examples = [
   { scenario: 'facility', type: '837I', code: 'SITE', billed: 60000, adjusted: 20000, paid: 40000 },
 ] as const;
 
+// Show independent source amounts even when validation flags a mismatch.
+// A duplicate transfer or document cannot supply a single observed amount.
+function compareSample(expected: (typeof examples)[number], claim?: Claim) {
+  const settlements = claim?.events.filter((event) => event.action === 'SETTLE') ?? [];
+  const remits = claim?.documents.filter((doc) => doc.kind === '835') ?? [];
+  const lines = claim?.review?.lines ?? [];
+  function amount(label: string, target: number, observed?: number | null, multiple = false) {
+    const actual = multiple ? null : observed ?? null;
+    return {
+      label,
+      expectedCents: target,
+      observedCents: actual,
+      result: multiple ? 'Multiple records' : actual === null ? 'Pending'
+        : actual === target ? 'Match' : 'Mismatch',
+    };
+  }
+  return [
+    amount('837 billed', expected.billed, claim?.submission?.billedCents),
+    amount('Adjustment', expected.adjusted, lines[0]?.adjustment, lines.length > 1),
+    amount('Payable', expected.paid, claim?.review?.total),
+    amount('Original settlement', expected.paid, settlements[0]?.amount, settlements.length > 1),
+    amount('835 amount', expected.paid, remits[0]?.summary?.amount, remits.length > 1),
+  ];
+}
+
 export function manualRemittance(batch: LocalRuns[number]) {
   const readiness = reviewReadiness(batch);
   const baseline =
@@ -250,13 +275,15 @@ export function manualRemittance(batch: LocalRuns[number]) {
   const pilot = baseline ? pilotEvidence(batch) : [];
   const register = baseline ? paymentRegister(batch).rows : [];
   const cases = examples.map((expected) => {
+    const row = pilot.find((r) => r.scenario === expected.scenario);
+    const c = row?.c;
     const result = (status: 'Pending' | 'Check evidence' | 'Verified locally', next: string) => ({
       ...expected,
+      comparison: compareSample(expected, c),
+      returned: !!c?.events.some((event) => event.action === 'PAYMENT_RETURNED'),
       status,
       next,
     });
-    const row = pilot.find((r) => r.scenario === expected.scenario);
-    const c = row?.c;
     if (!row || !c) return result('Pending', 'Select a complete built-in local run');
     const review = readiness.rows.find((r) => r.claim.id === c.id);
     const input = c.submission;

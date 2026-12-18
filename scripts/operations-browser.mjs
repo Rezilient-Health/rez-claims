@@ -308,7 +308,28 @@ try {
   await checkPhonePanel(p, evidence);
   await decisions.click();
   const manual = p.getByRole('region', { name: 'Manual 835 review' });
-  assert.equal(await manual.getByText('Pending', { exact: true }).count(), 2);
+  assert.deepEqual(await manual.locator('section > b').allTextContents(), ['Pending', 'Pending']);
+  for (const [type, amount] of [['837P', '$125.00'], ['837I', '$400.00']]) {
+    const sample = manual.getByRole('table', { name: type + ' sample comparison' });
+    const observed = (label) => sample.getByRole('row').filter({ hasText: label }).locator('td').last();
+    assert.equal(await observed('Payable').textContent(), amount);
+    assert.equal(await observed('Original settlement').textContent(), 'Pending');
+    assert.equal(await observed('835 amount').textContent(), 'Pending');
+  }
+  await checkPhonePanel(p, manual);
+  const pilotViewport = p.viewportSize();
+  for (const width of phoneWidths) {
+    await p.setViewportSize({ width, height: 760 });
+    assert.equal(await manual.getByRole('columnheader', { name: 'Observed' }).count(), 2);
+    assert.ok(await manual.locator('table').evaluateAll((tables) =>
+      tables.every((table) => {
+        const head = table.rows[0].cells[2].getBoundingClientRect();
+        return head.width > 0 && Array.from(table.rows).every((row) =>
+          Math.abs(row.cells[2].getBoundingClientRect().left - head.left) < 1);
+      }),
+    ));
+  }
+  await p.setViewportSize(pilotViewport);
   await manual.locator('summary').click();
   await manual.getByText(/Verify dedicated S3 paths/).waitFor();
   await manual.locator('summary').click();
@@ -867,6 +888,8 @@ try {
   assert.deepEqual(paidReport.pilotReviews, reviews);
   assert.equal(paidReport.manualRemittance.cases[0].status, 'Check evidence');
   await manual.getByText(/Escalation history/).waitFor();
+  assert.deepEqual(paidReport.manualRemittance.cases[0].comparison.map((row) => row.observedCents),
+    [30000, 17500, 12500, 12500, 12500]);
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
   await p.locator('summary').filter({ hasText: 'Files and history' }).first().click();
   await p.locator('summary').filter({ hasText: 'Review 835' }).first().click();

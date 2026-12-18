@@ -22,6 +22,9 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         assert.equal(initial.trigger, trigger);
         const manual = (run) => manualRemittance(run).cases[0];
         assert.equal(manual(initial).status, 'Pending');
+        const amounts = (item) => item.comparison.map((row) => row.observedCents);
+        assert.deepEqual(amounts(manual(initial)), [30000, 17500, 12500, null, null]);
+        assert.deepEqual(amounts(manualRemittance(initial).cases[1]), [60000, 20000, 40000, null, null]);
         const rows = pilotEvidence(initial);
         assert.equal(rows.length, 14);
         assert.deepEqual(
@@ -203,6 +206,24 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         assert.equal(await act('reconcile'), 'Reconciled');
         const done = await snapshot();
         assert.equal(manual(done).status, 'Verified locally', manual(done).next);
+        assert.deepEqual(amounts(manual(done)), [30000, 17500, 12500, 12500, 12500]);
+        assert.ok(manual(done).comparison.every((row) => row.result === 'Match'));
+        for (const source of ['settlement', '835']) {
+          const copy = structuredClone(done);
+          const c = professional(copy);
+          const index = source === 'settlement' ? 3 : 4;
+          const entries = source === 'settlement' ? c.events : c.documents;
+          const entry = entries.find((e) => e.action === 'SETTLE' || e.kind === '835');
+          if (source === 'settlement') entry.amount = 0;
+          else entry.summary.amount = 0;
+          assert.equal(manual(copy).comparison[index].observedCents, 0);
+          assert.equal(manual(copy).comparison[index].result, 'Mismatch');
+          assert.equal(manual(copy).status, 'Check evidence');
+          entries.push(structuredClone(entry));
+          assert.equal(manual(copy).comparison[index].observedCents, null);
+          assert.equal(manual(copy).comparison[index].result, 'Multiple records');
+          assert.equal(manual(copy).status, 'Check evidence');
+        }
         for (const override of [
           { s3Demo: true },
           { referenceVersion: randomUUID() },
@@ -210,7 +231,9 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
           { replayOf: randomUUID() },
           { ready: false },
         ]) {
-          assert.equal(manual({ ...done, ...override }).status, 'Pending');
+          const excluded = manual({ ...done, ...override });
+          assert.equal(excluded.status, 'Pending');
+          assert.ok(amounts(excluded).every((value) => value === null));
         }
         for (const mutate of [
           (c) => (c.submission.type = '837I'),
@@ -245,6 +268,7 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         await store.operate(post);
         await store.operate(post);
         assert.equal(manual(await snapshot()).status, 'Check evidence');
+        assert.equal(manual(await snapshot()).returned, true);
         const returned = check(await snapshot());
         assert.deepEqual(returned.issues, ['Review bank return']);
         assert.equal(returned.c.events.filter((e) => e.action === 'PAYMENT_RETURNED').length, 1);

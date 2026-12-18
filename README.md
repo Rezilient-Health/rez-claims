@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.61 verify draft recovery across interrupted claim reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F3.12 reconcile manual remittance evidence with the pilot readiness checklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.60 verify reviewer evidence access on restored and background tabs | H2.61 verify draft recovery across interrupted claim reviews · awaiting_review | Compare expected and observed amounts from the original 837, pricing, bank and 835 for each pilot case and identify missing or conflicting evidence | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
+| H2.61 verify draft recovery across interrupted claim reviews | F3.12 reconcile manual remittance evidence with the pilot readiness checklist · awaiting_review | Check how a rejected 835, a corrected response and a returned payment appear together in the pilot comparison and export | F3.13 verify pilot review evidence after corrected remittance and bank returns |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

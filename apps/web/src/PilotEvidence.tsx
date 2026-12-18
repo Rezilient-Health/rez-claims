@@ -80,12 +80,26 @@ export function PilotEvidence({
                 <strong>
                   {item.type === '837P' ? 'Professional' : 'Facility'} · {item.type}
                 </strong>
-                <span>
-                  Expected · {money(item.billed)} billed, {money(item.adjusted)} adjusted,{' '}
-                  {money(item.paid)} paid
-                </span>
                 <b>{item.status}</b>
                 <span>{item.next}</span>
+                {item.returned && <strong>Bank return recorded. The original settlement was reversed.</strong>}
+                <table aria-label={item.type + ' sample comparison'}>
+                  <thead>
+                    <tr><th scope="col">Source</th><th scope="col">Expected</th><th scope="col">Observed</th></tr>
+                  </thead>
+                  <tbody>
+                    {item.comparison.map((row) => (
+                      <tr key={row.label}>
+                        <th scope="row">{row.label}</th>
+                        <td>{money(row.expectedCents)}</td>
+                        <td>
+                          {row.observedCents === null ? row.result : money(row.observedCents)}
+                          {row.result === 'Mismatch' && <strong>Mismatch</strong>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
                 {claim && (
                   <Link
                     className="claim-button"

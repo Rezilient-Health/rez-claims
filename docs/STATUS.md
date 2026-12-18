@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.61 verify draft recovery across interrupted claim reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.12 reconcile manual remittance evidence with the pilot readiness checklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.60 verify reviewer evidence access on restored and background tabs |
-| Current item | H2.61 verify draft recovery across interrupted claim reviews |
+| Previous item | H2.61 verify draft recovery across interrupted claim reviews |
+| Current item | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / e4720f9 |
-| Scope / paths | RP-1744 · Mobile specialist draft recovery and same-role handoff in isolated synthetic Operations. |
-| Next concrete step | Compare expected and observed amounts from the original 837, pricing, bank and 835 for each pilot case and identify missing or conflicting evidence |
-| Next item in phase | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
-| Next queued package | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
+| Branch / base | feat/patient-link-alerts / ed5a64b |
+| Scope / paths | RP-1748 · Synthetic 837P and 837I manual review, pilot evidence export and responsive comparisons. |
+| Next concrete step | Check how a rejected 835, a corrected response and a returned payment appear together in the pilot comparison and export |
+| Next item in phase | F3.13 verify pilot review evidence after corrected remittance and bank returns |
+| Next queued package | F3.13 verify pilot review evidence after corrected remittance and bank returns |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.61 evidence below. |
+| Verification | See dated F3.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 10 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 375 commits through `e4720f9`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 11 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 376 commits through `ed5a64b`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 adds a pending RP-1748 comparison update (38842). Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1570,3 +1570,9 @@ Build, 254 tests, mobile session and audit checks, 14 Operations scenarios and a
 RP-1744 · An unconfirmed save retains the AI-assisted specialist finding in the current review and points to review history before a manual retry. No automatic retry or browser persistence was added. A replacement Pricing session lost access to the draft on resume. A switch before submission declined the stale note and left the run unchanged.
 
 Build, 254 automated tests, 14 Operations scenarios, mobile workspace handoffs and 24 Demo claims passed on isolated synthetic data. Chromium simulated the handoff and a 503 followed by an explicit save. Live employee and physical device tests remain open.
+
+### December 18, 2026 — F3.12 reconcile manual remittance evidence with the pilot readiness checklist — awaiting_review
+
+RP-1748 · Manual 835 review compares the original 837 charge, adjustment, payable total, original settlement and remittance amount against the fixed synthetic examples. Missing amounts, zero, multiple records and mismatches remain distinct. A return identifies the reversal without overwriting the original settlement. The pilot export includes the same evidence.
+
+Build and 254 tests passed. Both release settings, four offline cases at five widths, 14 Operations scenarios and 24 Demo claims passed. Confirmed mobile column alignment at 320, 390 and 430 pixels and inspected the saved 320-pixel preview. The local preview retained 1,128 claims, 82 runs and 214 Demo actions. Partner sample approval, independent amounts and real exchange validation remain open.

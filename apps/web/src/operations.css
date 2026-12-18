@@ -166,26 +166,26 @@
 }
 
 @media (max-width: 740px) {
-  .ops table {
+  .ops table:where(:not(.manual-remit *)) {
     white-space: normal;
   }
-  .ops thead {
+  .ops thead:where(:not(.manual-remit *)) {
     display: none;
   }
-  .ops tr {
+  .ops tr:where(:not(.manual-remit *)) {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 7px;
     border-top: 1px solid #dce4ea;
     padding: 14px;
   }
-  .ops tr td {
+  .ops tr:where(:not(.manual-remit *)) td {
     display: block;
     padding: 0;
     border: none;
     min-width: 0;
   }
-  .ops td:last-child {
+  .ops td:where(:not(.manual-remit *)):last-child {
     grid-column: 1/-1;
   }
   .ops .op-line {

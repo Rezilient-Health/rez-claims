@@ -19,6 +19,10 @@ Run `npm run test:remittance -- --browser` with Playwright Chromium installed to
 
 Open **Operations → Tests** and select a built-in local run. **Manual 835 review** shows the professional and facility cases separately. Select **Review 837P** or **Review 837I** to inspect the claim. The intake score can reach 14 of 14 before either case has a payment.
 
+Compare **Expected** with **Observed** in each card. The five rows show the received 837 charge, the pricing adjustment, the payable total, the original settlement event and the 835 summary amount. The last two can arrive in either order depending on the release setting. A return leaves the original settlement visible with a reversal warning. Use the payment register to check the net balance.
+
+An observed zero appears as $0.00. Pending means the sample evidence is unavailable. Multiple records means the source has more than one candidate, so the comparison does not select one. The JSON download preserves each observed value in cents or uses `null` when there is no single value. Matching amounts alone cannot verify a claim.
+
 - **Pending** shows the next outstanding step, such as approval or a matching 835 response.
 - **Check evidence** identifies a discrepancy or a returned payment. Follow the claim history and compare the original files before continuing.
 - **Verified locally** requires the fixed service and amounts above, a recorded approval, a matching settlement, a sent 835 with a matching accepted 999 and a reconciled register entry. The local check compares recorded publication time with the configured release event. The packet drill separately checks generation at the trigger.
