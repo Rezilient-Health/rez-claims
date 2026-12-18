@@ -38,6 +38,10 @@ Use explicit item IDs such as `A1.1`; do not confuse phase work packages (`WP A1
 - Apply scoped current Platform standards; source-relative references must be inspected in rez-code before relying on them. Do not copy unrelated Platform infrastructure or stale CLAUDE.md instructions.
 - Verify at the boundary affected: node:test for policy and parsers; isolated PostgreSQL tests for persistence, concurrency and transactions; independent pricing expectations and partner acceptance where required.
 
+## Keep Demo current
+
+When a reviewer-facing workflow changes, update the corresponding synthetic Demo views and walkthrough in the same work package. Preserve the end-to-end presentation from queue through escalation, payment and remittance. Keep Demo actions isolated from operational claims and live integrations. Exercise affected screens while shrinking and expanding the browser, including intermediate tablet widths. Record any remaining differences in the handoff.
+
 ## Mobile usability
 
 Design every reviewer and Demo workflow for touch and narrow screens as well as desktop. Keep decisions, amounts, reasons and next actions visible. Check changed screens at 320, 390 and 430 CSS pixels, including nested panels and dialogs. Exercise the primary action and verify readable labels, accessible controls and no sideways scrolling for routine tasks. Preserve access to the full original document in file viewers.

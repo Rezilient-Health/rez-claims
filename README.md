@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.15 fix responsive form sizing across Operations and receipt views · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.21 distinguish future MPI person and payer links from submitted coverage evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B2.15 compare synthetic claim and remittance identity fields for the same encounter | E2.15 fix responsive form sizing across Operations and receipt views · awaiting_review | Review resized controls and align Demo identity details with the registry | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
+| E2.15 fix responsive form sizing across Operations and receipt views | C2.21 distinguish future MPI person and payer links from submitted coverage evidence · awaiting_review | Review two visits for Sam Example in Demo and the Avery/Riley receipt in Operations. Confirm future MPI and payer authority before live matching. | C2.9 confirm partner identifiers and ownership before live mapping |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

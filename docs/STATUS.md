@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.15 fix responsive form sizing across Operations and receipt views · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.21 distinguish future MPI person and payer links from submitted coverage evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.15 compare synthetic claim and remittance identity fields for the same encounter |
-| Current item | E2.15 fix responsive form sizing across Operations and receipt views |
+| Previous item | E2.15 fix responsive form sizing across Operations and receipt views |
+| Current item | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/responsive-forms / ec48751 |
-| Scope / paths | Global form sizing, registry, mobile and browser resize tests. Existing demo preserved. |
-| Next concrete step | Review resized controls and align Demo identity details with the registry |
-| Next item in phase | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
-| Next queued package | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
+| Branch / base | feat/mpi-link-readiness / 638cbff |
+| Scope / paths | Synthetic API, contracts, DB read model, web Demo and patient registry, browser tests. No live identity authority. |
+| Next concrete step | Review two visits for Sam Example in Demo and the Avery/Riley receipt in Operations. Confirm future MPI and payer authority before live matching. |
+| Next item in phase | C2.9 confirm partner identifiers and ownership before live mapping |
+| Next queued package | C2.9 confirm partner identifiers and ownership before live mapping |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.15 evidence below. |
+| Verification | See dated C2.21 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -911,3 +911,7 @@ RP-1724. Codex added registry member and receipt checks at payment and 835 bound
 ### December 17, 2026 — E2.15 fix responsive form sizing across Operations and receipt views — awaiting_review
 
 RP-1743. Shared label sizing, patient fields, receipt selector, header and narrower table layouts in apps/web/src. Mixed-receipt and isolated Operations Chromium tests passed, including the complete simulated Demo and original 837 navigation from 835. At 659px the profile clears the controls by 20px. Manual Chromium measurements on Demo queue, pipeline and intake found no table or header overflow at 320, 659, 741, 850, 1024, 1081 and 1280px after adjustment. Recheck the final CSS and scripts/phone-layout.mjs assertions with C2.21. Physical device review pending.
+
+### December 17, 2026 — C2.21 distinguish future MPI person and payer links from submitted coverage evidence — awaiting_review
+
+RP-1743. Synthetic implementation following the patient registry, Demo parity and scaling requests. Updated contracts, DB patient read model, preview samples, web screens, browser suites, AGENTS.md and walkthrough. The 24 Demo claims now share 12 fictional identities across paired visits. Member numbers on the second visits follow the first visits. Existing claim IDs and saved actions are retained. File intake uses the Operations registry. Payer evidence stays on each encounter. MPI, payer verification and identity ownership remain open in DECISIONS.md. No role, payment or external integration changes. npm run check passed 147 tests with loopback enabled. Isolated mixed-receipt-drill --browser and isolated-operations passed, including resize checks from 320 to 1280px, shared patient search, simulated hold to reconciliation, 837 and 835, and receipt navigation. Local preview healthy after idle restart. Physical device review remains open. Existing pg concurrent-query deprecation warning observed.

@@ -18,6 +18,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient) {
       person: string;
       receipt: string;
       received: Date;
+      payer: string;
       service: string;
       type: string;
       batch: string | null;
@@ -34,7 +35,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient) {
  SELECT c.id,l.person_id,c.receipt_id,c.canonical,NULL::uuid,'INDEXED',c.segment
  FROM local_mixed_claims c LEFT JOIN local_mixed_people l ON c.id=l.claim_id
  )
- SELECT e.id,e.person,e.receipt,f.received_at AS received,
+ SELECT e.id,e.person,e.receipt,f.received_at AS received,e.canonical->>'payerId' AS payer,
  e.canonical #>> '{lines,0,serviceDate}' AS service,e.canonical->>'type' AS type,e.batch,e.state,e.segment,
  (f.duplicate_of IS NULL AND p.namespace='synthetic-v1' AND p.person_token=e.canonical->>'memberId'
  AND e.canonical #>> '{source,receiptId}'=f.receipt_id::text AND e.canonical #>> '{source,sha256}'=f.sha256) AS linked,
@@ -72,6 +73,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient) {
     profile.claims.push({
       id: row.id,
       receipt: row.receipt,
+      submittedPayerId: row.payer,
       receivedAt: row.received.toISOString(),
       serviceDate: row.service,
       type: row.type as '837P' | '837I',

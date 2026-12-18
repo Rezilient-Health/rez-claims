@@ -346,7 +346,7 @@ export function FileDetail({
                       <br />
                       Group · {claim.syntheticParties.groupNumber}
                       <br />
-                      {claim.syntheticParties.payer}
+                      Submitted payer · {claim.syntheticParties.payer} · Unverified
                     </p>
                   </>
                 )}
@@ -412,7 +412,7 @@ export function FileDetail({
                   'Claims patient ID': file.claimsPatientId,
                   'Claim ID': file.claimId,
                   Member: c.memberId,
-                  Payer: c.payerId,
+                  'Submitted payer (837)': c.payerId,
                   'Billing NPI': c.billingNpi,
                   'Bill type': c.billType,
                   ISA13: c.source.interchange,

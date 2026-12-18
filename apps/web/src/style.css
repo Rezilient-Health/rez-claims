@@ -681,3 +681,24 @@ h3 {
 .indexed-claims .receipt-name {display:block;color:#465e7c;font-weight:500;margin-top:6px}
 .indexed-claims h4 {margin:12px 8px 4px}
 .received-file .receipt-ids {grid-template-columns:1fr;font-size:14px}
+
+.demo-identity {
+  margin-block: 16px;
+  padding: 14px;
+  background: #eef5ff;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.demo-identity dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.demo-identity dd {
+  margin: 4px 0 0;
+}
+.demo-identity small {
+  color: #465e7c;
+  line-height: 1.5;
+}

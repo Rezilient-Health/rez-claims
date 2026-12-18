@@ -127,6 +127,9 @@ export function Patients() {
                 {new Date(c.receivedAt).toLocaleDateString()}
               </p>
               <p>
+                Submitted payer (837) · {c.submittedPayerId} · Unverified
+              </p>
+              <p>
                 Claim ID
                 <br />
                 {c.id}

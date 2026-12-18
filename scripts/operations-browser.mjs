@@ -49,7 +49,14 @@ try {
   await button('Details for WM-10479').waitFor();
   await checkPhonePanel(p, p.locator('.demo-list'), 7);
   await checkResizing(p, p.locator('.demo-list'));
+  const searchDemo = p.getByLabel('Search claims');
+  await searchDemo.fill('DEMO-PT-1002');
+  await button('Details for WM-10481').waitFor();
+  await button('Details for WM-10469').waitFor();
+  assert.equal(await p.locator('.demo-list tbody tr').count(), 2);
+  await searchDemo.fill('');
   await button('Details for WM-10479').click();
+  await p.getByRole('dialog').getByText('DEMO-PT-1004').waitFor();
   await p.getByRole('dialog').locator('.investigation-note').waitFor();
   await p.getByText(/Prepared with Codex CLI/).waitFor();
   await button('Close').click();
@@ -70,7 +77,20 @@ try {
   await button('Archive file').waitFor();
   await p.goto(root + '/demo');
   await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
+  const identity = p.getByRole('region', { name: 'Synthetic patient and coverage' });
+  const verifyPatient = async () => {
+    for (const value of ['Sam Example', 'DEMO-PT-1002', 'WM-10481', 'SYN-P', 'MPI not linked'])
+      await identity.getByText(value).waitFor();
+    // Measure the drawer after its slide-in transition finishes.
+    await identity.evaluate(async (node) => {
+      const drawer = node.closest('[role="dialog"]');
+      if (drawer) await Promise.all(drawer.getAnimations().map((animation) => animation.finished));
+    });
+    await checkPhonePanel(p, identity);
+  };
+  await verifyPatient();
   for (const action of presentationActions) await button(action).click();
+  await verifyPatient();
   await p.getByRole('link', { name: 'View payments' }).waitFor();
   assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
   console.log(
@@ -79,6 +99,17 @@ try {
   await p.goto(root + '/demo/pipeline');
   await p.locator('.pipeline input').waitFor();
   await checkResizing(p, p.locator('.pipeline'));
+  for (const [view, kind] of [
+    ['received', '837'],
+    ['payments', '835'],
+    ['outbound', '835'],
+  ]) {
+    await p.goto(root + '/demo/pipeline?view=' + view);
+    await p.locator('.pipeline input').fill('Sam Example');
+    const row = p.locator('.pipeline li').filter({ hasText: 'WM-10481' });
+    await row.getByRole('button', { name: 'Review ' + kind }).click();
+    await verifyPatient();
+  }
   await p.goto(root + '/demo/intake');
   await p.getByLabel('Search receipt ID').waitFor();
   await checkResizing(p, p.locator('.intake'));

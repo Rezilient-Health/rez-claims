@@ -54,6 +54,7 @@ export const ClaimsPatients = z.array(
       z.object({
         id: z.uuid(),
         receipt: z.uuid(),
+        submittedPayerId: code,
         receivedAt: z.iso.datetime(),
         serviceDate: z.iso.date(),
         type: z.enum(['837P', '837I']),

@@ -1,3 +1,4 @@
+import { DemoIdentity } from './DemoIdentity.js';
 import { Investigation } from './Investigation.js';
 import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
@@ -92,7 +93,7 @@ export function Demo() {
       (!status || c.status === status) &&
       (!reason || c.reason === reason) &&
       (!employer || c.employer === employer) &&
-      [c.id, c.member, c.facility, c.employer]
+      [c.id, c.patient.name, c.patient.id, c.member, c.facility, c.employer]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -177,7 +178,7 @@ export function Demo() {
                 <input
                   type="search"
                   aria-label="Search claims"
-                  placeholder="Claim, member or facility"
+                  placeholder="Patient, claim or member"
                   value={search}
                   onChange={(e) => {
                     setPage(0);
@@ -247,7 +248,7 @@ export function Demo() {
                         <NavLink className="link" to={'/demo/flow?claim=' + c.id}>
                           {c.id}
                         </NavLink>
-                        <small>{c.member}</small>
+                        <small>{c.patient.name}</small>
                       </td>
                       <td data-field="Received">{date(c.received)}</td>
                       <td data-field="Facility">
@@ -352,9 +353,9 @@ export function Demo() {
             {!claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage) && (
               <Investigation reasons={[claim.reason]} />
             )}
+            <DemoIdentity claim={claim} />
             <dl>
               {Object.entries({
-                'Member ID': claim.member,
                 Employer: claim.employer,
                 'Service date': date(claim.serviceDate),
                 Received: date(claim.received),

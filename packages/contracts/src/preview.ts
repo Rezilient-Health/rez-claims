@@ -61,6 +61,11 @@ export type Command = z.infer<typeof ReviewCommand>;
 export const ReviewEvent = ReviewCommand.extend({ at: z.iso.datetime() });
 export const PreviewClaim = z.object({
   id: ReviewCommand.shape.id,
+  patient: z.strictObject({
+    id: z.string().regex(/^DEMO-PT-[0-9]+$/),
+    name: z.string().regex(/^[A-Za-z]+ Example$/),
+  }),
+  submittedPayerId: z.literal('SYN-P'),
   member: z.string(),
   employer: z.string(),
   facility: z.string(),

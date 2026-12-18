@@ -1,3 +1,4 @@
+import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
 import { Investigation } from './Investigation.js';
 import { Link } from 'react-router-dom';
@@ -382,8 +383,9 @@ export function ClaimFlow({
                 : 'Incoming ' + (c.type === 'Professional' ? '837P' : '837I')}
           </h3>
           <p>
-            {c.facility} · {c.member} · {c.employer} · Service {c.serviceDate}
+            {c.facility} · {c.employer} · Service {c.serviceDate}
           </p>
+          <DemoIdentity claim={c} />
           <Link className="link" to={reviewUrl(c)}>
             Review 837
           </Link>

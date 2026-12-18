@@ -4,6 +4,14 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Show two visits for one patient
+
+Search **Demo → Review queue** for `Sam Example` or `DEMO-PT-1002`. Open **Details** on WM-10481 and WM-10469. Compare the patient ID, the two claim IDs and the service dates. Open the claim flow, then **Review 837**. Once a simulated remittance has been sent, use **Review 835** in Payments or Outbound. The patient card is internal context from the walkthrough. The submitted payer comes from the simulated 837. Neither a bank transfer nor an 835 verifies patient identity or coverage.
+
+The 24 walkthrough claims represent two visits each for 12 fictional people. Their DEMO-PT identifiers belong only to the presentation. **Demo → File intake** and **Operations → Patients** use the separate local receipt registry. To show dependents sharing subscriber coverage, open the synthetic family receipt and change **Claims for** between Avery and Riley. Patient IDs remain distinct.
+
+For each reviewer-visible workflow change, update the relevant Demo screens and synthetic walkthrough together. Exercise the queue, claim actions, documents, and narrow-window layout in the isolated browser suite. Preserve saved walkthrough progress and keep simulated actions separate from Operations.
+
 ## Review an 837 or 835
 
 From **Received claims**, use **Review 837** to see the professional or institutional claim, member and facility, claim reference, service date and submitted charges. After sending the remittance, choose **Review 835** on its **Outbound** row or the matching **Payments** row. Compare the payment trace, adjustments, payment total and 999 acknowledgment. The walkthrough also links directly to the documents for its run.

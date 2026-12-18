@@ -1,3 +1,4 @@
+import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
 import { Drawer } from '@mui/material';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -87,11 +88,8 @@ function Detail({ row, close, currentRun }: { currentRun: number; row: Row; clos
           </p>
         )}
       </aside>
+      <DemoIdentity claim={claim} />
       <dl>
-        <div>
-          <dt>Member</dt>
-          <dd>{claim.member}</dd>
-        </div>
         <div>
           <dt>Employer</dt>
           <dd>{claim.employer}</dd>
@@ -234,6 +232,8 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
       claim.facility,
       claim.employer,
       claim.member,
+      claim.patient.name,
+      claim.patient.id,
       format(claim),
       payment,
       doc?.kind,
@@ -288,7 +288,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
               aria-label={'Search ' + labels[view].toLowerCase()}
               placeholder={
                 received
-                  ? 'Claim, member or facility'
+                  ? 'Patient, claim or member'
                   : outbound
                     ? 'Claim, document or trace'
                     : 'Claim, employer or trace'

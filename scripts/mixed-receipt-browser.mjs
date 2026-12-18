@@ -38,6 +38,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText(person.id).waitFor();
       await find.fill('Avery Example');
       await registry.getByText('Claim history · 1').waitFor();
+      await registry.getByText('Submitted payer (837) · SYN-P · Unverified').waitFor();
       await checkResizing(page, registry);
       await registry.getByRole('link', { name: 'Open receipt' }).click();
       await page

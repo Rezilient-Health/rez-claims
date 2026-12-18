@@ -27,7 +27,11 @@ const scenarios = [
 ] as const;
 
 function samples(): Claim[] {
+  // Each synthetic person has two encounters, three days apart. Keep this
+  // fixture namespace separate from the Operations registry and file intake.
+  const names = ['Robin', 'Sam', 'Casey', 'Jo', 'Jordan', 'Drew', 'Kai', 'Alex', 'Taylor', 'Morgan', 'Lee', 'Jamie'];
   return Array.from({ length: 24 }, (_, i) => {
+    const person = i % names.length;
     const [reason, evidence] = scenarios[[0, 4, 1, 2, 4, 3, 4, 0, 1, 4][i % 10]!]!;
     const facility = i % 3 === 1;
     const day = 16 - Math.floor(i / 4);
@@ -43,7 +47,9 @@ function samples(): Claim[] {
     ];
     return {
       id: 'WM-' + (10482 - i),
-      member: 'MB-' + (8730 - i * 13),
+      patient: { id: 'DEMO-PT-' + (1001 + person), name: names[person] + ' Example' },
+      submittedPayerId: 'SYN-P',
+      member: 'MB-' + (8730 - person * 13),
       employer: ['Oakline Group', 'Pinecrest Labs', 'Summit Works'][i % 3]!,
       facility: [
         'Raleigh Campus',
