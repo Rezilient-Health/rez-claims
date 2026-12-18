@@ -197,7 +197,7 @@ export const Overview = z.object({
       amount: z.int().nullable(),
       bank: z.array(z.string()),
       dispatchReference: z.uuid().optional(),
-      dispatchOutcome: z.enum(['ACCEPTED', 'REJECTED']).optional(),
+      dispatchOutcome: z.enum(['PENDING', 'ACCEPTED', 'REJECTED']).optional(),
       returnReference: z.uuid().nullish(),
       rejectionReviewed: z.boolean().optional(),
       returned: z.boolean(),
@@ -224,6 +224,8 @@ export function bankReferences(row: CaseRow) {
     : posted;
 }
 export function exception(c: CaseRow) {
+  if (c.dispatchOutcome === 'PENDING') return 'BANK_CONFIRMATION_PENDING';
+  if (c.dispatchOutcome === 'REJECTED') return 'BANK_PAYOUT_REJECTED';
   if (c.returned) return 'Bank return';
   if (c.docs.some((d) => d.state === 'Failed')) return 'Delivery failed';
   if (c.remit === 'REJECTED') return 'Gateway rejected';

@@ -338,7 +338,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
           ? 'Admin'
           : r.remit === 'REJECTED'
             ? 'Admin'
-            : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+            : r.returned ||
+                r.dispatchOutcome === 'PENDING' ||
+                r.dispatchOutcome === 'REJECTED' ||
+                ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
               ? 'Finance'
               : r.escalated
                 ? human(r.owner ?? 'Reviewer')

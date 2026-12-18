@@ -23,6 +23,7 @@ export function journey(c: Claim, b: Batch) {
   const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const finished =
     !missingComparison &&
+    !c.bankIssue &&
     !c.responseIssue &&
     !c.acknowledgmentIssue &&
     !issues.length &&
@@ -32,7 +33,15 @@ export function journey(c: Claim, b: Batch) {
   const reserved = settled || ['INITIATED', 'RESERVED'].includes(c.payment);
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
+  const bankHold =
+    c.bankDispatch?.state === 'REJECTED'
+      ? 'BANK_PAYOUT_REJECTED'
+      : c.bankDispatch?.state === 'PENDING'
+        ? 'BANK_CONFIRMATION_PENDING'
+        : undefined;
   const paused =
+    !!bankHold ||
+    c.bankIssue ||
     missingComparison ||
     c.responseIssue ||
     c.acknowledgmentIssue ||
@@ -55,7 +64,7 @@ export function journey(c: Claim, b: Batch) {
     ['Price services', !rateIssue && c.review?.total != null],
     ['Review claim', approved && !missingComparison],
     ['Reserve funds', reserved],
-    ['Initiate payout', settled || c.payment === 'INITIATED'],
+    [bankHold ? notes[bankHold]![0] : 'Initiate payout', settled || c.payment === 'INITIATED'],
     ...(b.trigger === 'SETTLEMENT' ? [settle] : []),
     ['Send 835', sent],
     ['Match response', !c.responseIssue && c.remit === 'ACKNOWLEDGED'],
@@ -75,6 +84,8 @@ export function journey(c: Claim, b: Batch) {
     }
     if (missingComparison)
       return ['Check duplicate evidence', notes.DUPLICATE_EVIDENCE_MISMATCH![2]];
+    if (c.bankIssue) return [notes.BANK_HISTORY_CONFLICT![0], notes.BANK_HISTORY_CONFLICT![2]];
+    if (bankHold) return [notes[bankHold]![0], notes[bankHold]![2]];
     if (c.responseIssue)
       return [
         'Check 835 response',

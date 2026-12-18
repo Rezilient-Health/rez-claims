@@ -37,6 +37,16 @@ export function suggestedRoles(reasons: readonly string[]) {
   return [...options];
 }
 export const notes: Record<string, Note> = {
+  BANK_CONFIRMATION_PENDING: [
+    'Check bank confirmation',
+    'The payment instruction was authorized but the bank result is unknown.',
+    'Finance can look up the existing instruction. Keep funds reserved and do not send another payment.',
+  ],
+  BANK_PAYOUT_REJECTED: [
+    'Review rejected payout',
+    'The bank rejected the payment instruction. The amount remains reserved.',
+    'Finance should compare the original instruction and rejection. No payout or 835 was issued.',
+  ],
   BANK_HISTORY_CONFLICT: [
     'Check bank history',
     'The payment sequence, amount or bank reference conflicts with the recorded history.',
@@ -239,6 +249,7 @@ export const notes: Record<string, Note> = {
   ],
 };
 const red = new Set([
+  'BANK_PAYOUT_REJECTED',
   'BANK_HISTORY_CONFLICT',
   'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',

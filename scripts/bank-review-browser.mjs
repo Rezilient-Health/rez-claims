@@ -40,6 +40,34 @@ await browserSandbox((lab) =>
       const snapshot = async (i) => (await store.list(undefined, ids[i]))[0];
       assert.equal(paymentRegister(await snapshot(1)).rows[0].issues, 'Bank payout rejected');
       assert.equal((await store.alerts({ team: 'Finance' })).total, 2);
+      const work = async (kind) => (await store.worklist({ kind })).items.map((item) => item.claim);
+      assert.deepEqual(await work('BANK_CONFIRMATION_PENDING'), [first.id]);
+      assert.deepEqual(await work('BANK_PAYOUT_REJECTED'), [second.id]);
+      assert.deepEqual(await work('INITIATE'), []);
+      const alterRejection = async (from, to) =>
+        assert.equal(
+          (
+            await lab.db.query(
+              "UPDATE audit_events SET action=$3 WHERE entity='local_claim' AND entity_id=$1 AND action=$2",
+              [second.id, from, to],
+            )
+          ).rowCount,
+          1,
+        );
+      await alterRejection('BANK_DISPATCH_REJECTED', 'MISSING');
+      assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), [second.id]);
+      assert.deepEqual(await work('BANK_PAYOUT_REJECTED'), []);
+      assert.equal((await snapshot(1)).claims.find((c) => c.id === second.id).bankIssue, true);
+      await alterRejection('MISSING', 'BANK_DISPATCH_REJECTED');
+      const duplicate = await lab.db.query(
+        `INSERT INTO audit_events (entity,entity_id,action,actor,employee_id,employee_role)
+        SELECT entity,entity_id,action,actor,employee_id,employee_role FROM audit_events WHERE entity_id=$1 AND action='BANK_DISPATCH_REJECTED' RETURNING id`,
+        [second.id],
+      );
+      assert.equal(duplicate.rowCount, 1);
+      assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), [second.id]);
+      await lab.db.query('DELETE FROM audit_events WHERE id=$1', [duplicate.rows[0].id]);
+      assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), []);
       const page = await browser.newPage({
         viewport: { width: 320, height: 760 },
         hasTouch: true,
@@ -69,7 +97,26 @@ await browserSandbox((lab) =>
           await Promise.all(el.getAnimations().map((a) => a.finished));
         });
       };
+      for (const [claim, title] of [
+        [first, 'Check bank confirmation'],
+        [second, 'Review rejected payout'],
+      ]) {
+        await page.goto(root + '/?search=' + claim.id + '&team=finance&stage=Payment');
+        await page
+          .locator('tbody tr')
+          .getByText('Finance · ' + title, { exact: true })
+          .waitFor({ timeout: 8000 });
+      }
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      const tasks = page.getByRole('region', { name: 'Claim responsibilities' });
+      await tasks.getByText('Review rejected payout', { exact: true }).waitFor({ timeout: 8000 });
+      await button('Audit trail').tap();
+      const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
+      await audit.getByText('Bank instruction authorized', { exact: true }).waitFor();
+      await audit.getByText('Bank rejection recorded', { exact: true }).waitFor();
+      await audit.getByText(/Funds remain reserved/).waitFor();
+      await button('Close audit trail').tap();
+      await audit.waitFor({ state: 'detached' });
       await openActions();
       await status.getByText('Bank payout rejected').waitFor();
       assert.equal(await button('Initiate simulated payout').count(), 0);
@@ -78,6 +125,7 @@ await browserSandbox((lab) =>
       await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
       await openActions();
       await status.getByText('Bank confirmation pending').waitFor();
+      assert.equal(await page.getByText('Initiate payout', { exact: true }).count(), 0);
       const lookup = button('Check bank confirmation');
       await checkPhonePanel(page, status);
       await checkPhonePanel(page, lookup.locator('..'));

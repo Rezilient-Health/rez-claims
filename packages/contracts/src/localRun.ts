@@ -268,6 +268,7 @@ export const LocalRuns = z.array(
             z.object({ state: z.literal('PENDING'), authorizedAt: z.iso.datetime() }),
             z.object({
               state: z.enum(['ACCEPTED', 'REJECTED']),
+              rejectedAt: z.iso.datetime().optional(),
               authorizedAt: z.iso.datetime(),
               reference: z.uuid(),
             }),
@@ -337,6 +338,8 @@ export const workKinds = [
   ...ReferenceIssue.options,
   'ACKNOWLEDGMENT_MISMATCH',
   'BANK_HISTORY_CONFLICT',
+  'BANK_CONFIRMATION_PENDING',
+  'BANK_PAYOUT_REJECTED',
   'REMITTANCE_MISMATCH',
   'RESERVATION_MISMATCH',
   'ESCALATED',

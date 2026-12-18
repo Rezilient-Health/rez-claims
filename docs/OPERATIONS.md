@@ -211,4 +211,6 @@ In the signed loopback rehearsal, open **Finance** alerts and review the affecte
 - **Bank payout rejected** keeps the reservation open for investigation. The claim has no repeat payout button.
 - After acceptance, use **Verify and record settlement**. This checks the original reference and amount with the bank. Acknowledgment of an 835 does not settle the payment. For a bank return, enter the bank’s return ID in Operations → Payments and verify the result.
 
+In **Review queue → Payment**, filter by Finance. **Check bank confirmation** opens the existing instruction for lookup. **Review rejected payout** keeps the reservation visible. The same two filters are available in the Local Claims worklist. Neither case belongs in the new payout queue. Open **Audit trail** to compare the recorded authorization and rejection. Missing, duplicate or incorrectly attributed evidence routes the claim to bank history verification.
+
 These statuses also appear as exceptions in the payment register while unresolved. The role-only sandbox continues to offer simulated settlements for claims without a connected bank instruction.

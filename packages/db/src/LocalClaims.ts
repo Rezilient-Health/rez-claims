@@ -1248,10 +1248,12 @@ export function createLocalClaims(
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
-              ...(c.bank_dispatch?.bank_reference
+              ...(c.bank_dispatch
                 ? {
-                    dispatchReference: c.bank_dispatch.bank_reference,
-                    dispatchOutcome: c.bank_dispatch.outcome,
+                    ...(c.bank_dispatch.bank_reference
+                      ? { dispatchReference: c.bank_dispatch.bank_reference }
+                      : {}),
+                    dispatchOutcome: c.bank_dispatch.outcome ?? 'PENDING',
                   }
                 : {}),
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
@@ -1907,10 +1909,14 @@ export function createLocalClaims(
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
  WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN
+   CASE WHEN payout.claim_id IS NULL THEN 'INITIATE' WHEN payout.outcome IS NULL THEN 'BANK_CONFIRMATION_PENDING'
+     WHEN payout.outcome='REJECTED' THEN 'BANK_PAYOUT_REJECTED' END
+   WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  LEFT JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
+ LEFT JOIN local_bank_dispatch payout ON payout.claim_id=c.id
  ${checks}
  LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
  ), filtered AS (
@@ -1955,6 +1961,12 @@ export function createLocalClaims(
               order.indexOf(a.scenario) - order.indexOf(b.scenario) || a.id.localeCompare(b.id),
           );
           const where = { claim_id: { in: claims.map((c) => c.id) } };
+          const rejectedAt = new Map(
+            (await tx.audit_events.findMany({
+              where: { entity: 'local_claim', entity_id: where.claim_id, action: 'BANK_DISPATCH_REJECTED' },
+              select: { entity_id: true, at: true },
+            })).map((e) => [e.entity_id, e.at.toISOString()]),
+          );
           const dispatches = new Map(
             (
               await tx.local_bank_dispatch.findMany({
@@ -1972,6 +1984,7 @@ export function createLocalClaims(
                 state: row.outcome ?? 'PENDING',
                 reference: row.bank_reference,
                 authorizedAt: row.authorized_at.toISOString(),
+                ...(row.outcome === 'REJECTED' ? { rejectedAt: rejectedAt.get(row.claim_id) } : {}),
               },
             ]),
           );

@@ -113,6 +113,32 @@ function localEntries(c: Batch['claims'][number]): Entry[] {
       </details>
     ),
   }));
+  const dispatch = c.bankDispatch;
+  if (dispatch) {
+    entries.push({
+      at: dispatch.authorizedAt,
+      title: c.bankIssue ? 'Bank instruction needs verification' : 'Bank instruction authorized',
+      actor: c.bankIssue ? 'Verify authorization' : 'Finance',
+      detail: (
+        <span>
+          {c.bankIssue
+            ? 'Verify bank history'
+            : dispatch.state === 'PENDING'
+              ? 'Confirmation pending'
+              : 'Authorization recorded'}
+        </span>
+      ),
+    });
+    if (!c.bankIssue && dispatch.state === 'REJECTED' && dispatch.rejectedAt) {
+      entries.push({
+        at: dispatch.rejectedAt,
+        title: 'Bank rejection recorded',
+        actor: 'Finance',
+        detail: <span>Funds remain reserved · No 835 issued</span>,
+        evidence: <span>Bank reference · {dispatch.reference}</span>,
+      });
+    }
+  }
   let escalated = false;
   for (const u of c.updates) {
     const team = human(u.owner);

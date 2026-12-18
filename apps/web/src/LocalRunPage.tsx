@@ -105,6 +105,8 @@ function options(c: Row, funded: boolean): [Step, string][] {
 const readable = (text: string) =>
   text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
+  text === 'BANK_CONFIRMATION_PENDING' ||
+  text === 'BANK_PAYOUT_REJECTED' ||
   text === 'BANK_HISTORY_CONFLICT' ||
   text === 'REMITTANCE_MISMATCH' ||
   text === 'ACKNOWLEDGMENT_MISMATCH'

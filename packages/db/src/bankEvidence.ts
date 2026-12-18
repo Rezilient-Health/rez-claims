@@ -55,11 +55,14 @@ export async function bankIssues(
     LEFT JOIN local_events v ON v.claim_id=c.id AND v.action='RETURN_REVIEWED'
     LEFT JOIN local_bank_dispatch d ON d.claim_id=c.id
     LEFT JOIN LATERAL (
-      SELECT count(*) AS authorizations,
-        bool_and(actor='simulated finance' AND employee_role='finance'
-          AND employee_id=d.employee_id) AS authorized
+      SELECT count(*) FILTER (WHERE action='BANK_DISPATCH_AUTHORIZED') AS authorizations,
+        count(*) FILTER (WHERE action='BANK_DISPATCH_REJECTED') AS rejections,
+        bool_and(actor='simulated finance' AND employee_role IS NOT DISTINCT FROM 'finance'
+          AND employee_id IS NOT NULL
+          AND (action='BANK_DISPATCH_REJECTED' OR employee_id=d.employee_id)) AS authorized
       FROM audit_events
-      WHERE entity='local_claim' AND entity_id=c.id AND action='BANK_DISPATCH_AUTHORIZED'
+      WHERE entity='local_claim' AND entity_id=c.id
+        AND action IN ('BANK_DISPATCH_AUTHORIZED','BANK_DISPATCH_REJECTED')
     ) dispatch ON TRUE
     -- The action is unique per claim. The two inserts can have different
     -- timestamps, so use the journal revision for ordering.
@@ -77,6 +80,7 @@ export async function bankIssues(
     WHERE TRUE ${filter} AND (
       evidence.total=num_nonnulls(i.id,m.id,s.id,f.id,b.id,v.id)
       AND evidence.total=evidence.actions AND (evidence.total=0 OR evidence.valid)
+      AND dispatch.rejections=CASE WHEN d.outcome='REJECTED' THEN 1 ELSE 0 END
       AND ((d.claim_id IS NULL AND dispatch.authorizations=0) OR
         (d.claim_id IS NOT NULL AND dispatch.authorizations=1 AND dispatch.authorized
           AND d.amount=r.amount AND r.revision<=d.version

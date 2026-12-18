@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.14 protect bank references across dispatch, settlement and return records in separate runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
-| Current item | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
+| Previous item | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
+| Current item | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 55fcccd |
-| Scope / paths | PostgreSQL dispatch and event evidence, Finance reference lookup, synthetic bank races and browser checks. No live payouts. |
-| Next concrete step | Review Finance lookup before settlement and confirm the owner of an accepted or rejected instruction. |
-| Next item in phase | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
-| Next queued package | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
+| Branch / base | feat/patient-link-alerts / dcbb3a4 |
+| Scope / paths | Finance queue, worklist, claim history, dispatch audit evidence and isolated browser tests. No reissue or fund release. |
+| Next concrete step | Review pending and rejected payment tasks in the signed Finance rehearsal. |
+| Next item in phase | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts |
+| Next queued package | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.14 evidence below. |
+| Verification | See dated F2.15 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1151,3 +1151,7 @@ Declining a Demo suggestion leaves it unrecorded and exposes the available indep
 ### December 18, 2026 — F2.14 protect bank references across dispatch, settlement and return records in separate runs — awaiting_review
 
 Bank dispatch results, settlement, amount discrepancies and returns now share a reference lock. Only the accepted owning instruction can proceed to settlement. Added cross-run lookup and conflicting-history flags. npm run check passed 181 tests. Six disposable PostgreSQL runs verified competing lock waiters, stale references, no repeat submission and both sides of a restored conflict. Dispatch recovery and return drills, phone Finance lookup and settlement, 24 Demo scenarios and reviewer handoff passed. Synthetic only, no running services changed.
+
+### December 18, 2026 — F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting — awaiting_review
+
+Separated pending and rejected instructions in the queue, worklist, claim journey and Operations exceptions. Claim audit now displays dispatch authorization and verified rejection. PostgreSQL verifies signed rejection evidence. The isolated mobile Finance browser drill confirmed both routes, audit history and missing and duplicate rejection holds. npm run check passed 181 tests. All 24 Demo claims and the two-reviewer handoff passed. No real bank or employee access enabled.

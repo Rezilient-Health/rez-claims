@@ -104,7 +104,18 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
       tasks.push(task('Payment', 'finance', 'Check funding'));
       break;
     case 'RESERVED':
-      tasks.push(task('Payment', 'finance', 'Review payout'));
+      const instruction = local ? c.bankDispatch?.state : c.dispatchOutcome;
+      tasks.push(
+        task(
+          'Payment',
+          'finance',
+          instruction === 'PENDING'
+            ? 'Check bank confirmation'
+            : instruction === 'REJECTED'
+              ? 'Review rejected payout'
+              : 'Review payout',
+        ),
+      );
       break;
     case 'INITIATED':
       tasks.push(task('Payment', 'finance', 'Verify settlement'));
