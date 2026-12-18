@@ -60,7 +60,7 @@ In Operations → Reference data, open **Proposed fee schedules** with reference
 
 ### Claims identity
 
-Open a submission in Operations → Claims, then expand **Claims identity**. Intake links a decoded local fixture to one UUID in the same transaction as claim creation. The generated SYN-P fixture set assigns individual SYN-M tokens that remain stable across runs. A repeat, hold or duplicate does not create a new person. Existing matching synthetic rows are backfilled. A malformed envelope without a decoded person stays unlinked. A receipt alone never creates a person.
+Open a submission in Operations → Claims, then expand **Claim evidence → Patient and coverage** in the claim review. Intake links a decoded local fixture to one UUID in the same transaction as claim creation. The generated SYN-P fixture set assigns individual SYN-M tokens that remain stable across runs. A repeat, hold or duplicate does not create a new person. Existing matching synthetic rows are backfilled. A malformed envelope without a decoded person stays unlinked. A receipt alone never creates a person.
 
 The UUID identifies a provisional claims record only. Do not reuse the synthetic rule for family or subscriber IDs. Organization ownership, membership history and MPI crosswalks remain open in C2.5. There are no external lookups, organization defaults, identity editing permissions or changes to eligibility and payments.
 

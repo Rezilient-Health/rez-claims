@@ -1,4 +1,6 @@
 const icons = {
+  person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+  checklist: 'M3 6l2 2 4-4 M12 6h9 M3 13l2 2 4-4 M12 13h9 M4 20h17',
   queue: 'M3 5h18v14H3z M3 10h18 M9 10v9',
   history: 'M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v5l3 2',
   Pending: 'M12 3a9 9 0 1 0 .01 0 M12 7v5l3 2',

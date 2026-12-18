@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.12 compare claim evidence before assisted decisions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.20 put claim actions first and group supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.18 preserve reviewer queue context through claim work |
-| Current item | D4.12 compare claim evidence before assisted decisions |
+| Previous item | D4.12 compare claim evidence before assisted decisions |
+| Current item | E2.20 put claim actions first and group supporting evidence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3d7b123 |
-| Scope / paths | Investigation detail comparison in Demo and Local Claims. E2.19 queued after reviewer feedback. Generated data only. |
-| Next concrete step | Review the evidence comparison and resume the queued E2.19 timing work |
+| Branch / base | feat/patient-link-alerts / 6eb9c63 |
+| Scope / paths | ClaimFlow, LocalRunPage, shared evidence cards and responsive browser tests. E2.19 remains queued. |
+| Next concrete step | Review responsive evidence cards and resume E2.19 escalation timing |
 | Next item in phase | E2.19 distinguish escalation age from current team wait |
 | Next queued package | E2.19 distinguish escalation age from current team wait |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D4.12 evidence below. |
+| Verification | See dated E2.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1027,3 +1027,7 @@ Codex updated queueNavigation, main, Queue, ReviewReason, LocalRunPage, Demo, Cl
 ### December 17, 2026 — D4.12 compare claim evidence before assisted decisions — awaiting_review
 
 Codex updated InvestigationEvidence, Investigation, InvestigationPlan, Demo, LocalRunPage, styles, instructions and guides. Show evidence compares 837 services with dated checks and pricing, preserves missing amounts, includes source references and explains when to accept or decline. Missing or mismatched lines pause assisted writes. Demo comparisons are scripted. npm run check passed 161 tests. Isolated Operations verified missing rate, below rate, zero pay, provider failure, multi-line, missing dated evidence, role restrictions and unchanged records before confirmation. phone-demo passed at 320, 390 and 430 px through settlement and recovery. Checked the running preview at 390 px. No live model or partner lookup was used. Existing pg deprecation warning remains. Human acceptance pending.
+
+### December 17, 2026 — E2.20 put claim actions first and group supporting evidence — awaiting_review
+
+Codex moved both action modes above Claim evidence in LocalRunPage and ClaimFlow. Shared EvidenceCard and ReviewChecks show review, identity and service summaries. One expanded card occupies the first full row. The others divide the remaining row evenly, stacking on narrow screens. Manual reviewers can open the same recorded service comparison as the assisted flow. Updated browser checks, styles and guides. Web build and 161 workspace tests passed. Isolated Operations verified card geometry in both flows at 1440, 820 and 390 px, including switching and closing cards. Phone Demo passed at 320, 390 and 430 px through reconciliation and recovery. Inspected the running preview with desktop and mobile layouts. Existing pg warning remains. No decision or payment permissions changed. Human review pending.

@@ -107,7 +107,6 @@ function explain(c: Local) {
 }
 
 function LocalComparison({ claim: c, earlier }: { claim: Local; earlier: Local | undefined }) {
-  const { submission, review } = c;
   const request = c.escalated
     ? [...c.updates].reverse().find((u) => u.action === 'ESCALATE')
     : undefined;
@@ -127,6 +126,17 @@ function LocalComparison({ claim: c, earlier }: { claim: Local; earlier: Local |
             ))}
         </section>
       )}
+      <ServiceEvidence claim={c} />
+      <LocalDuplicate claim={c} rows={earlier ? [earlier] : []} />
+    </>
+  );
+}
+
+export function ServiceEvidence({ claim: c }: { claim: Local }) {
+  const { submission, review } = c;
+  return (
+    <div className="service-evidence">
+      {!submission && <p>Original 837 unavailable. Verify intake before comparing rates.</p>}
       {submission && (
         <p>
           {submission.type} · {submission.lines.length} service{' '}
@@ -187,7 +197,7 @@ function LocalComparison({ claim: c, earlier }: { claim: Local; earlier: Local |
           </section>
         );
       })}
-      <LocalDuplicate claim={c} rows={earlier ? [earlier] : []} />
+
       <details>
         <summary>Source references</summary>
         <p>Receipt · {c.receipt}</p>
@@ -204,7 +214,7 @@ function LocalComparison({ claim: c, earlier }: { claim: Local; earlier: Local |
           </>
         )}
       </details>
-    </>
+    </div>
   );
 }
 
@@ -220,14 +230,14 @@ function demoPriced(c: Claim) {
   );
 }
 
-function DemoComparison({ claim: c }: { claim: Claim }) {
+export function DemoServiceEvidence({ claim: c, priced }: { claim: Claim; priced: boolean }) {
   return (
     <>
       <p>
         {c.type === 'Professional' ? '837P' : '837I'} · {c.serviceDate} · {c.facility}
       </p>
       {c.lines.map((line, i) => {
-        const result = demoPriced(c) ? c.pricedLines[i] : undefined;
+        const result = priced ? c.pricedLines[i] : undefined;
         return (
           <section key={i} className="evidence-service">
             <strong>
@@ -253,11 +263,6 @@ function DemoComparison({ claim: c }: { claim: Claim }) {
           </section>
         );
       })}
-      {c.reason === 'Check duplicate evidence' ? (
-        <p>Earlier 837 unavailable. Restore it before comparing encounters.</p>
-      ) : (
-        <DemoDuplicate claim={c} />
-      )}
       <p>Scripted examples use sample amounts. No contract rate or live roster was queried.</p>
     </>
   );
@@ -342,7 +347,14 @@ export function InvestigationEvidence({
       </button>
       <div id={id} hidden={!open}>
         {demo ? (
-          <DemoComparison claim={source} />
+          <>
+            <DemoServiceEvidence claim={source} priced={demoPriced(source)} />
+            {source.reason === 'Check duplicate evidence' ? (
+              <p>Earlier 837 unavailable. Restore it before comparing encounters.</p>
+            ) : (
+              <DemoDuplicate claim={source} />
+            )}
+          </>
         ) : (
           <LocalComparison claim={source} earlier={earlier} />
         )}

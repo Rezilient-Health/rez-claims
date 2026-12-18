@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPreview } from '@rez-claims/api';
 import { presentationActions } from './presentation-actions.mjs';
-import { phoneWidths } from './phone-layout.mjs';
+import { checkEvidenceOrder, phoneWidths } from './phone-layout.mjs';
 
 const browser = await chromium.launch();
 const root = 'http://127.0.0.1:4311/demo';
@@ -73,6 +73,7 @@ try {
           await tap(toggle, 'Disable AI assistance');
           const nextCard = page.locator('.flow-detail .next-step');
           await nextCard.getByText('What happens next').waitFor();
+          await checkEvidenceOrder(page);
           assert.equal(await launch.count(), 0);
           assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
           assert.deepEqual(await size(), initial);
@@ -84,6 +85,7 @@ try {
           );
           assert.equal(await page.locator('.investigation-note').count(), 0);
           await nextCard.getByText('AI recommendation').waitFor();
+          await checkEvidenceOrder(page);
           await nextCard.getByText('Ask a specialist to review this claim.').waitFor();
           assert.equal(await nextCard.getByText('What happens next').count(), 0);
           assert.deepEqual(demo.list(), saved);

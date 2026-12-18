@@ -1,6 +1,6 @@
 # Phase plan
 
-**D4.12 compare claim evidence before assisted decisions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.20 put claim actions first and group supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E2.20** — Show manual or assisted action immediately after the switch, then reviewer-facing evidence cards in both flows.
 - [x] **D4.12** — Show submitted services beside recorded pricing and eligibility checks, explain decision tradeoffs and verify gaps.
 - [ ] **E2.19** — Track open requests and active assignments through transfers, notes and returns without substituting receipt time.
 - [x] **E2.18** — Restore the filtered review queue after opening a claim, reloading, or completing an escalation in Operations and Demo.

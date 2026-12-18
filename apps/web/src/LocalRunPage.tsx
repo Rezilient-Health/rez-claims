@@ -1,3 +1,5 @@
+import { ServiceEvidence } from './InvestigationEvidence.js';
+import { EvidenceCard } from './EvidenceCard.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { LocalReviewChecks } from './ReviewChecks.js';
@@ -714,41 +716,9 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
-                {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
-                <LocalDuplicate claim={c} rows={rows} />
-                <LocalReviewChecks batch={batch} id={c.id} />
-                <details>
-                  <summary>
-                    {c.personId
-                      ? 'Claims identity · ' + c.personId.slice(0, 8)
-                      : 'Claims identity unavailable'}
-                  </summary>
-                  {c.personId ? (
-                    <>
-                      <p>Claims patient ID · {c.personId}</p>
-                      <p>Claim ID · {c.id}</p>
-                      <p>Organization unassigned · MPI not linked</p>
-                      <p>
-                        {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
-                        submission(s) for this person in this run.
-                      </p>
-                      {allowed(role, 'register_employer') && <PatientHistoryLink claimId={c.id} />}
-                    </>
-                  ) : (
-                    <p>
-                      {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
-                        ? 'Patient details are hidden until the original link is verified.'
-                        : 'No verified synthetic person identifier was available at intake.'}
-                    </p>
-                  )}
-                </details>
-                {c.coverageLabel && (
-                  <p>
-                    Simulated employer coverage · <b>{c.coverageLabel}</b>
-                  </p>
-                )}
                 {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
                 {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
+                {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
                   {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (
                     <Investigation
@@ -775,7 +745,7 @@ export function LocalRunPage() {
                       context={{
                         kind: 'local',
                         claim: c,
-                        earlier: rows.find(r=>r.id===c.duplicateOf),
+                        earlier: rows.find((r) => r.id === c.duplicateOf),
                         role,
                         disabled: mutation.isPending || query.isError || session.isError,
                         submit: (command) => mutation.mutate(command),
@@ -1008,6 +978,73 @@ export function LocalRunPage() {
                     </Link>
                   )}
                 </div>
+                <section className="claim-evidence" aria-label="Claim evidence">
+                  <h3>Claim evidence</h3>
+                  <LocalDuplicate claim={c} rows={rows} />
+                  <div className="evidence-grid">
+                    <LocalReviewChecks batch={batch} id={c.id} />
+                    <EvidenceCard
+                      kind="identity"
+                      title="Patient and coverage"
+                      finding={
+                        !c.personId
+                          ? 'Claims identity unavailable'
+                          : c.coverageLabel
+                            ? c.coverageLabel === 'No coverage'
+                              ? 'No matching enrollment'
+                              : 'Employer · ' + c.coverageLabel
+                            : 'Claims patient linked'
+                      }
+                    >
+                      {c.personId ? (
+                        <>
+                          {c.coverageLabel && (
+                            <p>Simulated employer coverage · {c.coverageLabel}</p>
+                          )}
+                          <p>Claims patient ID · {c.personId}</p>
+                          <p>Claim ID · {c.id}</p>
+                          <p>Organization unassigned · MPI not linked</p>
+                          <p>
+                            {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
+                            submission(s) for this person in this run.
+                          </p>
+                          {allowed(role, 'register_employer') && (
+                            <PatientHistoryLink claimId={c.id} />
+                          )}
+                        </>
+                      ) : (
+                        <p>
+                          {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+                            ? 'Patient details are hidden until the original link is verified.'
+                            : 'No verified synthetic person identifier was available at intake.'}
+                        </p>
+                      )}
+                    </EvidenceCard>
+                    {c.review && (
+                      <EvidenceCard
+                        kind="rates"
+                        title="Eligibility and rates"
+                        finding={
+                          c.referenceIssues?.length
+                            ? 'Verification paused'
+                            : !c.review.eligible
+                              ? 'Coverage or provider check failed'
+                              : c.review.total === null
+                                ? 'Pricing incomplete'
+                                : money(c.review.total) + ' calculated · Synthetic rates'
+                        }
+                      >
+                        {c.referenceIssues?.length ? (
+                          <p>
+                            Recorded results only. Resolve the verification issue before using them.
+                          </p>
+                        ) : null}
+                        <ServiceEvidence claim={c} />
+                        {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
+                      </EvidenceCard>
+                    )}
+                  </div>
+                </section>
                 {c.review && (
                   <>
                     <h3>Service breakdown</h3>
@@ -1067,42 +1104,6 @@ export function LocalRunPage() {
                           send={(command) => mutation.mutate(command)}
                         />
                       )}
-                    <details>
-                      <summary>Eligibility and rate evidence</summary>
-                      {c.review.evidence?.map((e) => (
-                        <p key={e.date}>
-                          {e.date} ·{' '}
-                          {Object.entries({
-                            Coverage: e.covered,
-                            Engagement: e.engaged,
-                            Raleigh: e.raleigh,
-                            Employer: e.employerActive,
-                            Provider: e.providerListed,
-                          })
-                            .map(([key, ok]) => key + ' ' + (ok ? '✓' : 'failed'))
-                            .join(' · ')}
-                        </p>
-                      )) ?? <p>Detailed checks unavailable for this earlier run.</p>}
-                      {c.review.lines.map((l, i) => (
-                        <p key={i}>
-                          {[l.code, ...(l.modifiers ?? [])].join(' / ')} · {l.serviceDate} ·{' '}
-                          {l.basis && l.rate != null
-                            ? l.basis === 'PERCENT_OF_CHARGES'
-                              ? l.rate / 100 + '% of charges'
-                              : money(l.rate) + ' per unit'
-                            : 'Rate unavailable'}{' '}
-                          {l.hold && reasonLabel(l.hold)}
-                          {l.entryId && <small>Schedule entry · {l.entryId}</small>}
-                        </p>
-                      ))}
-                      <small>Roster · {c.review.roster}</small>
-                      <small>Schedule · {c.review.schedule}</small>
-                      <small>
-                        Roster · {c.review.roster.slice(0, 8)} · Schedule ·{' '}
-                        {c.review.schedule.slice(0, 8)}
-                      </small>
-                      {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
-                    </details>
                   </>
                 )}
                 {(['REVIEW', 'HELD'].includes(c.claim) || c.updates.length > 0) && (
@@ -1283,6 +1284,9 @@ export function LocalRunPage() {
                                 <p>Claim ID and 835 trace · {d.summary.trace}</p>
                                 <p>835 document ID · {d.id}</p>
                                 <h4>Internal patient link</h4>
+                                {c.coverageLabel && (
+                                  <p>Simulated employer coverage · {c.coverageLabel}</p>
+                                )}
                                 <p>Claims patient ID · {c.personId}</p>
                                 <p>
                                   The synthetic 835 carries the claim reference and trace. The

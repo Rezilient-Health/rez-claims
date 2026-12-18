@@ -1,0 +1,117 @@
+.flow-detail .claim-evidence {
+  container-type: inline-size;
+  margin-block: 22px;
+  min-width: 0;
+}
+.flow-detail .claim-evidence > h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.evidence-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.flow-detail .claim-evidence .evidence-card {
+  flex: 1 1 0;
+  scroll-margin-top: 12px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  background: white;
+  border: 1px solid #d6e1ef;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.flow-detail .claim-evidence .evidence-card[open] {
+  order: -1;
+  flex-basis: 100%;
+}
+.flow-detail .claim-evidence .evidence-card > summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 18px;
+  align-items: center;
+  min-height: 78px;
+  gap: 12px;
+  padding: 12px 14px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 11px;
+  color: #092748;
+  line-height: 1.4;
+}
+.evidence-card > summary::-webkit-details-marker {
+  display: none;
+}
+.flow-detail .claim-evidence .evidence-card > summary:hover,
+.flow-detail .claim-evidence .evidence-card[open] > summary {
+  background: #f4f8ff;
+}
+.evidence-card > summary > svg {
+  color: #2855ad;
+}
+.evidence-card[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.evidence-icon {
+  background: #eaf2ff;
+  color: #174bd1;
+  border-radius: 9px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+.flow-detail .claim-evidence .evidence-card > summary small {
+  display: block;
+  color: #49637d;
+  font-size: 13px;
+  font-weight: 400;
+  margin: 3px 0 0;
+}
+.evidence-body {
+  line-height: 1.5;
+  padding: 14px;
+  border-top: 1px solid #d6e1ef;
+}
+.evidence-body .demo-identity {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+.evidence-body ul {
+  padding-inline-start: 20px;
+}
+.evidence-body .link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@container (max-width: 570px) {
+  .flow-detail .claim-evidence .evidence-card {
+    flex-basis: 100%;
+  }
+}
+.evidence-body .service-evidence dl {
+  display: grid;
+  gap: 6px 18px;
+}
+.flow-detail .evidence-body .service-evidence summary {
+  display: list-item;
+  min-height: 44px;
+}
+
+.flow-detail .claim-evidence .evidence-card:not([open]) > summary {
+  height: 100%;
+}
+@container (min-width: 571px) and (max-width: 745px) {
+  .flow-detail .claim-evidence .evidence-card > summary {
+    padding: 10px;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 18px;
+  }
+  .evidence-icon {
+    display: none;
+  }
+}

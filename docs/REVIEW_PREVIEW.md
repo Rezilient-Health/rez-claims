@@ -4,6 +4,8 @@
 
 After opening a claim, the walkthrough’s **Review queue** link and the Demo **Review queue** tab restore the last search, status, employer, review reason and page in this tab. The filters survive a refresh and switching to another visit. Updated claims appear only if they still match. Choose **Reset** to clear filters.
 
+Below the current action, **Claim evidence** groups **Review checks**, **Patient and coverage** and **Services and rates**. Open one card at a time. The selected card moves above the others and uses the full width. The Demo shows sample pricing only once the walkthrough reaches that stage.
+
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
 ## Demonstrate a guided investigation
@@ -64,7 +66,7 @@ Search **Demo → Review queue** for `Sam Example` or `DEMO-PT-1002`. Open **Det
 
 Expand **Other claims for this patient** in the details, claim flow or Pipeline. Select the other service date to open that visit without taking an action on either claim.
 
-For local submissions, administrators and sandbox users can choose **View patient history across runs** from Claims identity, the 837 receipt or the 835 match panel. The registry shows the selected claim first, followed by the patient's other claims. **Review claim** returns to the corresponding run. A missing or ambiguous link leaves the profile closed. The link uses an opaque claim ID.
+For local submissions, administrators and sandbox users can choose **View patient history across runs** from **Claim evidence → Patient and coverage**, the 837 receipt or the 835 match panel. The registry shows the selected claim first, followed by the patient's other claims. **Review claim** returns to the corresponding run. A missing or ambiguous link leaves the profile closed. The link uses an opaque claim ID.
 
 The 24 walkthrough claims represent two visits each for 12 fictional people. Their DEMO-PT identifiers belong only to the presentation. **Demo → File intake** and **Operations → Patients** use the separate local receipt registry. To show dependents sharing subscriber coverage, open the synthetic family receipt and change **Claims for** between Avery and Riley. Patient IDs remain distinct.
 

@@ -1,3 +1,4 @@
+import { EvidenceCard } from './EvidenceCard.js';
 import type { Claim, LocalRuns } from '@rez-claims/contracts';
 import { reviewReadiness } from '@rez-claims/domain/review-readiness';
 import { documents } from './demoModel.js';
@@ -5,8 +6,19 @@ import { documents } from './demoModel.js';
 export function LocalReviewChecks({ batch, id }: { batch: LocalRuns[number]; id: string }) {
   const row = reviewReadiness(batch).rows.find((r) => r.claim.id === id);
   return (
-    <details className="review-checks">
-      <summary>Review checks</summary>
+    <EvidenceCard
+      kind="review-checks"
+      title="Review checks"
+      finding={
+        !row
+          ? 'Results unavailable'
+          : row.candidate
+            ? 'Checks passed'
+            : row.accepted
+              ? 'Manual review needed'
+              : 'Stopped at intake'
+      }
+    >
       {!row ? (
         <p>Run incomplete or inconsistent. Rule checks are unavailable.</p>
       ) : (
@@ -37,7 +49,7 @@ export function LocalReviewChecks({ batch, id }: { batch: LocalRuns[number]; id:
           </p>
         </>
       )}
-    </details>
+    </EvidenceCard>
   );
 }
 
@@ -61,8 +73,20 @@ export function DemoReviewChecks({ claim }: { claim: Claim }) {
     );
   const approved = history.some((e) => e.action === 'Approve claim');
   return (
-    <details className="review-checks" key={claim.id + ':' + claim.run}>
-      <summary>Review checks</summary>
+    <EvidenceCard
+      kind="review-checks"
+      title="Review checks"
+      key={claim.id + ':' + claim.run}
+      finding={
+        approved
+          ? 'Approval recorded'
+          : !accepted
+            ? 'Check intake'
+            : exception
+              ? 'Manual review needed'
+              : 'Approval pending'
+      }
+    >
       <strong>Demo walkthrough · Run {claim.run}</strong>
       <ul>
         <li>999 and 277CA · {accepted ? 'Accepted' : 'Check intake'}</li>
@@ -81,6 +105,6 @@ export function DemoReviewChecks({ claim }: { claim: Claim }) {
         Automatic finalization is off. These steps use the Demo history. Operations checks the
         underlying claim evidence separately.
       </p>
-    </details>
+    </EvidenceCard>
   );
 }

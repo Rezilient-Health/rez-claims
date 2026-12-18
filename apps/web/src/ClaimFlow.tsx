@@ -1,3 +1,5 @@
+import { DemoServiceEvidence } from './InvestigationEvidence.js';
+import { EvidenceCard } from './EvidenceCard.js';
 import { DemoReviewChecks } from './ReviewChecks.js';
 import { DemoDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
@@ -293,7 +295,7 @@ export function ClaimFlow({
   busy: boolean;
   error?: string;
 }) {
-  const {state} = useLocation();
+  const { state } = useLocation();
   const assistance = useAssistance();
   const c =
     claims.find((row) => row.id === id) ??
@@ -437,8 +439,6 @@ export function ClaimFlow({
             <p>{summary}</p>
           </div>
           {canInvestigate && assistance.control}
-          <DemoDuplicate claim={c} />
-          {priced && <DemoReviewChecks claim={c} />}
           <div className={'next-step ' + (held ? 'caution' : '')}>
             {assistance.enabled && canInvestigate ? (
               <Investigation
@@ -521,6 +521,31 @@ export function ClaimFlow({
             </div>
           </div>
           {payment && <DemoBank claim={c} />}
+          <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>
+            <h3>Claim evidence</h3>
+            <DemoDuplicate claim={c} />
+            <div className="evidence-grid">
+              <DemoReviewChecks claim={c} />
+              <EvidenceCard
+                kind="identity"
+                title="Patient and coverage"
+                finding={c.patient.name + ' · ' + c.employer}
+              >
+                <DemoIdentity claim={c} claims={claims} />
+              </EvidenceCard>
+              <EvidenceCard
+                kind="rates"
+                title="Services and rates"
+                finding={
+                  priced ? money(total.allowed) + ' allowed · Demo' : 'Sample pricing pending'
+                }
+              >
+                <div className="service-evidence">
+                  <DemoServiceEvidence claim={c} priced={priced} />
+                </div>
+              </EvidenceCard>
+            </div>
+          </section>
           <h3>
             {remit
               ? '835 remittance summary'
@@ -531,7 +556,6 @@ export function ClaimFlow({
           <p>
             {c.facility} · {c.employer} · Service {c.serviceDate}
           </p>
-          <DemoIdentity claim={c} claims={claims} />
           <Link className="link" to={reviewUrl(c)}>
             Review 837
           </Link>

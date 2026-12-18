@@ -176,12 +176,12 @@
   width: 100%;
   cursor: pointer;
 }
-.ai-evidence summary {
+:is(.ai-evidence, .service-evidence) summary {
   padding: 12px 0;
   color: #1748b4;
   cursor: pointer;
 }
-.ai-evidence .evidence-service {
+:is(.ai-evidence, .service-evidence) .evidence-service {
   margin: 14px 0;
   padding-top: 12px;
   border-top: 1px solid #d9e4f4;
@@ -197,10 +197,10 @@
   padding: 12px;
   border-radius: 8px;
 }
-.ai-evidence dl {
+:is(.ai-evidence, .service-evidence) dl {
   margin: 4px 0;
 }
-.ai-evidence dl > div {
+:is(.ai-evidence, .service-evidence) dl > div {
   display: flex;
   justify-content: space-between;
   border-bottom: 1px solid #e1e9f4;
@@ -209,11 +209,11 @@
 .ai-evidence dd {
   margin: 0;
 }
-.ai-evidence .check-fail {
+:is(.ai-evidence, .service-evidence) .check-fail {
   color: #a02631;
   font-weight: 600;
 }
-.ai-evidence .check-pass {
+:is(.ai-evidence, .service-evidence) .check-pass {
   color: #166344;
 }
 .decision-check {
@@ -223,6 +223,6 @@
   margin-top: 14px;
 }
 
-.ai-evidence dl {
+:is(.ai-evidence, .service-evidence) dl {
   grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
 }

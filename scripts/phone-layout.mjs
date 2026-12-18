@@ -97,3 +97,69 @@ export async function checkResizing(page, panel) {
     await page.setViewportSize(original);
   }
 }
+
+export async function checkEvidenceOrder(page) {
+  const action = page.locator('.flow-detail > .ai-controls + .next-step');
+  const evidence = page.locator('.flow-detail > .claim-evidence');
+  const a = await action.boundingBox();
+  const e = await evidence.boundingBox();
+  assert.ok(a && e && a.y + a.height <= e.y + 1, 'Action precedes claim evidence');
+  for (const card of await evidence.locator('.evidence-card > summary').all()) {
+    const box = await card.boundingBox();
+    assert.ok(
+      box && box.height >= 44 && box.x >= 0 && box.x + box.width <= page.viewportSize().width + 1,
+    );
+  }
+}
+
+export async function checkEvidenceLayout(page) {
+  const grid = page.locator('.claim-evidence .evidence-grid');
+  await grid.waitFor();
+  const original = page.viewportSize();
+  try {
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      for (const kind of [null, 'rates', 'identity', 'review-checks', 'closed']) {
+        if (kind)
+          await grid
+            .locator('.' + (kind === 'closed' ? 'review-checks' : kind) + ' > summary')
+            .click();
+        const { span, cards } = await grid.evaluate((el) => ({
+          span: el.getBoundingClientRect().width,
+          cards: [...el.children].map((c) => {
+            const { width, y, bottom } = c.getBoundingClientRect();
+            return { width, y, bottom, open: c.open, kind: c.classList[1] };
+          }),
+        }));
+        assert.equal(cards.length, 3);
+        const open = cards.filter((c) => c.open);
+        const closed = cards.filter((c) => !c.open);
+        assert.deepEqual(
+          open.map((c) => c.kind),
+          kind && kind !== 'closed' ? [kind] : [],
+        );
+        if (open.length) {
+          assert.ok(Math.abs(open[0].width - span) < 1);
+          assert.ok(closed.every((c) => c.y >= open[0].bottom));
+        }
+        assert.ok(closed.every((c) => Math.abs(c.width - closed[0].width) < 1));
+        if (span > 570) {
+          assert.ok(closed.every((c) => c.y === closed[0].y));
+          assert.ok(
+            Math.abs(
+              closed.reduce((sum, c) => sum + c.width, 0) + 12 * (closed.length - 1) - span,
+            ) < 1,
+          );
+        } else {
+          assert.ok(
+            closed.every(
+              (c, i) => Math.abs(c.width - span) < 1 && (!i || closed[i - 1].bottom <= c.y),
+            ),
+          );
+        }
+      }
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+}

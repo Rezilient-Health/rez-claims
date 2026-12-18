@@ -1,5 +1,11 @@
 import { presentationActions } from './presentation-actions.mjs';
-import { checkResizing, checkPhonePanel, phoneWidths } from './phone-layout.mjs';
+import {
+  checkEvidenceLayout,
+  checkEvidenceOrder,
+  checkResizing,
+  checkPhonePanel,
+  phoneWidths,
+} from './phone-layout.mjs';
 import { chromium } from 'playwright';
 import { createPreview } from '@rez-claims/api';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
@@ -62,6 +68,7 @@ try {
   await visits.getByRole('link', { name: /WM-10469/ }).click();
   await p.waitForURL(/demo\/flow.*WM-10469/);
   await p.getByRole('dialog').waitFor({ state: 'hidden' });
+  await p.locator('.claim-evidence .identity > summary').click();
   await p.locator('.flow-detail .demo-identity').getByText('DEMO-PT-1002').waitFor();
   assert.equal(intercepted, 0);
   await p.reload();
@@ -118,8 +125,11 @@ try {
   await button('Archive file').waitFor();
   await p.goto(root + '/demo');
   await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
+  await checkEvidenceLayout(p);
   const identity = p.getByRole('region', { name: 'Synthetic patient and coverage' });
   const verifyPatient = async () => {
+    const closed = p.locator('.claim-evidence .identity:not([open]) > summary');
+    if (await closed.count()) await closed.click();
     for (const value of ['Sam Example', 'DEMO-PT-1002', 'WM-10481', 'SYN-P', 'MPI not linked'])
       await identity.getByText(value).waitFor();
     // Measure the drawer after its slide-in transition finishes.
@@ -370,7 +380,7 @@ try {
     assert.ok(await queue.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await checkPhonePanel(queue, queue.locator('.live-list'), 6);
     await queue.locator('tbody tr td a').first().tap();
-    await queue.getByText(/Simulated employer coverage/).waitFor();
+    await queue.locator('.claim-evidence .identity > summary').waitFor();
     await queue.locator('summary').filter({ hasText: 'Submissions' }).click();
     await queue.getByLabel('Employer coverage').selectOption('Missing identity');
     await queue.getByText('Submissions · 1', { exact: true }).waitFor();
@@ -516,7 +526,7 @@ try {
     .first()
     .waitFor();
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
-  await p.getByText(/^Claims identity ·/).click();
+  await p.locator('.claim-evidence .identity > summary').click();
   await p.getByText('Organization unassigned · MPI not linked').waitFor();
   const historyLink = p.getByRole('link', { name: 'View patient history across runs' });
   await historyLink.click();
@@ -1191,11 +1201,21 @@ try {
   await assist.click();
   const nextCard = p.locator('.flow-detail .next-step');
   await nextCard.getByText('What happens next').waitFor();
+  await checkEvidenceOrder(p);
+  await checkEvidenceLayout(p);
+  const rates = p.locator('.claim-evidence .rates');
+  await rates.locator('> summary').click();
+  await rates.getByText('ABSENT × 1').waitFor();
+  await rates.getByText('Payable pending').waitFor();
+  await checkPhonePanel(p, rates);
+  await checkResizing(p, rates);
+  await rates.locator('> summary').click();
   assert.equal(await button('Escalate with AI').count(), 0);
   assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
   assert.deepEqual(await headerSize(), enabledSize);
   await assist.click();
   await nextCard.getByText('AI recommendation').waitFor();
+  await checkEvidenceOrder(p);
   await nextCard.getByText('Escalate to Pricing.', { exact: true }).waitFor();
   assert.equal(await nextCard.getByText('What happens next').count(), 0);
   await checkPhonePanel(p, nextCard);
