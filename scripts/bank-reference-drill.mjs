@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
+import { copyFile, readFile, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
@@ -126,6 +127,56 @@ await browserSandbox((lab) =>
     assert.ok(remit?.sent);
     assert.equal(remit.id, pending.id);
     assert.equal(sent.events.filter((e) => e.action === 'REMITTANCE_SENT').length, 1);
+    // Restart preflight must catch a valid 835 belonging to a different claim.
+    const original = join(lab.root, 'original-835');
+    const other = (await claim(2)).documents.find((d) => d.kind === '835');
+    const identity = async () => {
+      const file = await stat(output, { bigint: true });
+      return [file.ino, file.mtimeNs];
+    };
+    const stamp = await identity();
+    const startup = () => localRuns(lab.url, lab.root);
+    const stored = async () =>
+      (await lab.db.query('SELECT * FROM local_documents WHERE id=$1', [pending.id])).rows;
+    const published = await stored();
+    const refuse = async (expected = sent) => {
+      await assert.rejects(startup(), { message: 'LOCAL_PUBLICATION_PREFLIGHT_FAILED' });
+      assert.deepEqual(await stored(), published);
+      assert.deepEqual(await claim(1), expected);
+    };
+    await rename(output, original);
+    try {
+      await copyFile(join(lab.root, 'rehearsal', 'outbound', other.id + '.json'), output);
+      await refuse();
+    } finally {
+      await rename(original, output);
+    }
+    const journal = async (actor) => {
+      const changed = await lab.db.query(
+        "UPDATE audit_events SET actor=$1 WHERE entity='local_document' AND entity_id=$2 AND action='LOCAL_PUBLICATION'",
+        [actor, pending.id],
+      );
+      assert.equal(changed.rowCount, 1);
+    };
+    await journal('unexpected');
+    try {
+      await refuse({
+        ...sent,
+        responseIssue: true,
+        documents: sent.documents.map((d) => (d.id === pending.id ? { ...d, summary: null } : d)),
+      });
+    } finally {
+      await journal('worker');
+    }
+    const resumed = await startup();
+    try {
+      await resumed.tick();
+    } finally {
+      await resumed.close();
+    }
+    assert.deepEqual(await identity(), stamp);
+    assert.deepEqual(await claim(1), sent);
+    assert.deepEqual(await publication(), ['LOCAL_PUBLICATION', 'PUBLICATION_FAILED']);
     await store.command({
       action: 'acknowledge',
       id: b.id,

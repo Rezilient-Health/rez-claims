@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.36 verify recovery when outbound 835 delivery and bank evidence disagree across runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.37** — Validate worker restart against a substituted outbound 835 and altered publication journal, then verify original file identity and acknowledgment recovery.
 - [x] **F2.36** — Exercise a bank collision before publication, verify the 835 stays unsent, and retry only the original document after correction.
 - [x] **F2.35** — Challenge a saved settlement with a return from another run, verify reconciliation is rejected, then restore evidence and verify exactly one reconciliation.
 - [x] **F2.34** — Detect cross-claim bank reference conflicts, show each affected claim and withhold settlement and return controls until records agree.
