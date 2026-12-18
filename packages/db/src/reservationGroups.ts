@@ -62,10 +62,10 @@ export function reservationGroups(tx: Prisma.TransactionClient, batch: string) {
 // Both the recorded list and the observed events can identify a blocked claim.
 // Collapse duplicate traces so one claim occupies one queue row.
 export const blockedReservations = Prisma.sql`
- SELECT DISTINCT batch_id, affected.id::uuid AS claim_id
+ SELECT batch_id, affected.id::uuid AS claim_id, bool_or(total IS NULL) AS missing_approval
  FROM (${groupQuery()}) checks
  CROSS JOIN LATERAL unnest(observed || ARRAY(SELECT item->>'id' FROM jsonb_array_elements(items) item)) AS affected(id)
- WHERE NOT verified`;
+ WHERE NOT verified GROUP BY batch_id, affected.id::uuid`;
 
 export async function verifyGroup(tx: Prisma.TransactionClient, batch: string, claim?: string) {
   const groups = await reservationGroups(tx, batch);

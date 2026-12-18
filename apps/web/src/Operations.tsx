@@ -7,7 +7,7 @@ import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
-import { ReservationGroups, traceBlocked } from './ReservationGroups.js';
+import { ReservationGroups, reservationProblem, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
 import { checkCommandAccess } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
@@ -99,6 +99,7 @@ export function Operations() {
   });
   const batch = detail.data;
   const c = batch?.claims.find((x) => x.id === focus?.id);
+  const reservationWarning = batch && c && reservationProblem(batch, c.id);
   const receipts = useQuery({
     queryKey: ['intake', 'receipts'],
     enabled: tab === 'Files' || !!focus,
@@ -477,6 +478,18 @@ export function Operations() {
               </p>
               {c && batch && (
                 <>
+                  {reservationWarning && (
+                    <div className="op-line" role="alert">
+                      <strong>Payment paused · Finance review</strong>
+                      <span>
+                        {reservationWarning} Verify the original approval and reservation history
+                        before taking action.
+                      </span>
+                      <Link className="link" to={path('Payments', batch.id)}>
+                        Review reservation details
+                      </Link>
+                    </div>
+                  )}
                   {tab === 'Exceptions' && (
                     <div className="op-line">
                       <strong>Next team · {workstream(focus)}</strong>

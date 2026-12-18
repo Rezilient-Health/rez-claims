@@ -176,11 +176,15 @@ export function AlertPanel({
                 className="work-item"
                 onClick={() => open(row.batch, row.claim)}
               >
-                <b>{row.kind}</b>
+                <b>{row.missingApproval ? 'Batch approval missing' : row.kind}</b>
                 <span>
                   {alertTeams[row.kind]} · Run {row.batch.slice(0, 6)} ·{' '}
                   {new Date(row.since).toLocaleString()}
-                  <small>{recovery[row.kind]}</small>
+                  <small>
+                    {row.missingApproval
+                      ? 'Keep payment paused. Ask Finance for the original approval list.'
+                      : recovery[row.kind]}
+                  </small>
                 </span>
                 <strong>Open →</strong>
               </button>

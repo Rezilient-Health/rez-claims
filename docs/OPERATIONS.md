@@ -81,6 +81,8 @@ Production retention, encryption, backup scheduling, alert routing, recovery tim
 
 In Operations → Payments select the run. **Ready for reservation** means a reviewer approved the claim and Finance has yet to reserve funds. **Waiting for funds** leaves the same approval pending. **Reservation matched** means one reservation agrees with the reviewed total and the approval was consumed. Check settlement and return status separately.
 
+From [Finance alerts](http://127.0.0.1:4311/operations?alerts=0&alertTeam=Finance), open the claim and select **Review reservation details**. **Batch approval missing** means at least one reservation trace has no original approval list for that run. A missing list can occur on older runs or when an unrelated trace was recorded. **Reservation mismatch** flags a conflict involving a saved approval, the payment events or the audit record. In either case, keep the payment paused. Do not recreate the original approval from current claim totals. Ask Finance for the original evidence.
+
 If the page flags approval or reservation evidence for review, open the claim history and compare approval, reservation and pricing evidence. Escalate discrepancies to Finance and engineering. Preserve the audit trail. Retrying with a different amount or generating a new payment can duplicate the obligation.
 
 The local result outbox uses the unique APPROVE event and its consumed_at timestamp. The reservation transaction checks the pinned price, the approval and available funds before consuming that event. Rejected batches roll back together. No background worker initiates payment. Legacy local approvals may have a null recorded amount and still require fresh pricing validation.

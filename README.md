@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.28 preserve the alert queue when returning from claim review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G1.14 explain missing approval evidence on reservation alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.27 verify filtered alerts across runs and mobile claim navigation | H2.28 preserve the alert queue when returning from claim review · awaiting_review | Explain missing approval evidence on reservation alerts | G1.14 explain missing approval evidence on reservation alerts |
+| H2.28 preserve the alert queue when returning from claim review | G1.14 explain missing approval evidence on reservation alerts · awaiting_review | Review Finance alerts. G1.13 requires a provisioned Stripe sandbox and human confirmation. | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

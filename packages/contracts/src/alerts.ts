@@ -72,6 +72,7 @@ export const Alerts = z.object({
     .array(
       z.object({
         kind: AlertKind,
+        missingApproval: z.literal(true).optional(),
         batch: z.uuid(),
         claim: z.uuid().nullable(),
         since: z.iso.datetime(),

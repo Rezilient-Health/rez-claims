@@ -10,6 +10,11 @@ import { checkPhonePanel } from './phone-layout.mjs';
 await browserSandbox((lab) =>
   stage(lab, 2, async ({ store, ids, rows }) => {
     await lab.db.query("UPDATE local_events SET at=now()-interval '2 days' WHERE revision=0");
+    const roster = (
+      await lab.db.query('SELECT source_hash FROM roster_snapshots WHERE id=$1', [
+        rows[0].review.roster,
+      ])
+    ).rows[0];
     await lab.db.query('UPDATE roster_snapshots SET source_hash=$1 WHERE id=$2', [
       '2'.repeat(64),
       rows[0].review.roster,
@@ -90,6 +95,54 @@ await browserSandbox((lab) =>
       await count(22).tap();
       await page.waitForURL((url) => !url.searchParams.has('alerts'));
       assert.deepEqual(await store.alerts({}), original);
+      // A reservation in another batch cannot borrow a valid group's approval.
+      await lab.db.query('UPDATE roster_snapshots SET source_hash=$1 WHERE id=$2', [
+        roster.source_hash,
+        rows[0].review.roster,
+      ]);
+      for (const row of rows)
+        await store.command({ action: 'approve', id: row.id, version: row.version }, 'reviewer');
+      await store.operate({
+        action: 'group',
+        batch: ids[0],
+        total: 12500,
+        items: [{ id: rows[0].id, version: rows[0].version + 1 }],
+      });
+      await store.command(
+        { action: 'reserve', id: rows[1].id, version: rows[1].version + 1 },
+        'finance',
+      );
+      await lab.db.query(
+        "UPDATE local_events SET evidence_ref=(SELECT trace FROM local_reservation_groups WHERE batch_id=$1) WHERE claim_id=$2 AND action='RESERVE'",
+        [ids[0], rows[1].id],
+      );
+      const finance = await store.alerts({ team: 'Finance' });
+      assert.equal(finance.total, 2);
+      for (const row of rows) {
+        const alert = finance.rows.find((a) => a.claim === row.id);
+        assert.equal(alert.kind, 'Reservation mismatch');
+        assert.equal(alert.missingApproval, row === rows[1] ? true : undefined);
+        await assert.rejects(
+          store.command({ action: 'initiate', id: row.id, version: row.version + 2 }, 'finance'),
+          /INVALID_GROUP_TRACE/,
+        );
+      }
+      await page.goto('http://127.0.0.1:4311/operations?alerts=0&alertTeam=Finance');
+      await count(2).waitFor();
+      await panel.getByRole('button', { name: /Reservation mismatch/ }).tap();
+      await page
+        .getByText(/The approval list, payment events or audit record do not agree/)
+        .waitFor();
+      await page.getByRole('button', { name: 'Back to alerts' }).tap();
+      await panel.getByRole('button', { name: /Batch approval missing/ }).tap();
+      await page.getByText(/The original batch approval list is missing/).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('claim'), rows[1].id);
+      await page.getByRole('link', { name: 'Review reservation details' }).tap();
+      await page.getByText('Approval list unavailable', { exact: true }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('run'), ids[1]);
+      assert.deepEqual(await store.alerts({ team: 'Finance' }), finance);
+      console.log('Verified blocked payments for both missing and conflicting approval evidence.');
+
       console.log(
         'Verified 44 mixed alerts, team and run filters, phone pagination and read-only claim navigation.',
       );

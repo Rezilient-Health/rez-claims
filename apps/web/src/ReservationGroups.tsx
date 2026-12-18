@@ -6,12 +6,17 @@ import { money } from './demoModel.js';
 import { human } from './ReviewReason.js';
 
 type Batch = LocalRuns[number];
-export function traceBlocked(batch: Batch, id: string) {
-  return (
-    batch.reservationGroups?.some(
-      (g) => !g.verified && (g.observed.includes(id) || g.items.some((item) => item.id === id)),
-    ) ?? false
+export function reservationProblem(batch: Batch, id: string) {
+  const blocked = batch.reservationGroups?.filter(
+    (g) => !g.verified && (g.observed.includes(id) || g.items.some((item) => item.id === id)),
   );
+  if (!blocked?.length) return null;
+  return blocked.some((group) => group.total === null)
+    ? 'The original batch approval list is missing.'
+    : 'The approval list, payment events or audit record do not agree.';
+}
+export function traceBlocked(batch: Batch, id: string) {
+  return reservationProblem(batch, id) !== null;
 }
 export function ReservationGroups({ batch }: { batch: Batch }) {
   const [receipt, show] = useState('');

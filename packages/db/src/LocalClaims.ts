@@ -1537,7 +1537,12 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ), issues AS (
  SELECT * FROM all_issues WHERE (${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid) ${byTeam}
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
- SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
+ SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
+ jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ || CASE WHEN kind='Reservation mismatch' AND EXISTS (
+ SELECT FROM blocked b WHERE b.batch_id=page.batch AND b.claim_id=page.claim AND b.missing_approval
+ ) THEN '{"missingApproval":true}'::jsonb ELSE '{}'::jsonb END
+ ORDER BY since,batch,claim,kind),'[]'::jsonb) AS rows FROM page`;
           return Alerts.parse(result);
         },
         { isolationLevel: 'RepeatableRead' },

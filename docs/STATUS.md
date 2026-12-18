@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.28 preserve the alert queue when returning from claim review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.14 explain missing approval evidence on reservation alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.27 verify filtered alerts across runs and mobile claim navigation |
-| Current item | H2.28 preserve the alert queue when returning from claim review |
+| Previous item | H2.28 preserve the alert queue when returning from claim review |
+| Current item | G1.14 explain missing approval evidence on reservation alerts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/return-to-alerts / 03c2408 |
-| Scope / paths | RP-1755 · Operations alert navigation and mobile browser test. Keep team and page only in the overview URL. G1.13 still open. |
-| Next concrete step | Explain missing approval evidence on reservation alerts |
-| Next item in phase | G1.14 explain missing approval evidence on reservation alerts |
-| Next queued package | G1.14 explain missing approval evidence on reservation alerts |
+| Branch / base | feat/reservation-alert-evidence / 4232dbf |
+| Scope / paths | G1 · Reservation group checks, alert payload and mobile review. No backfilling missing approvals. G1.13 pending. |
+| Next concrete step | Review Finance alerts. G1.13 requires a provisioned Stripe sandbox and human confirmation. |
+| Next item in phase | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
+| Next queued package | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.28 evidence below. |
+| Verification | See dated G1.14 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -811,3 +811,7 @@ RP-1755. Codex verified scripts/alert-browser.mjs against disposable PostgreSQL 
 ### December 17, 2026 — H2.28 preserve the alert queue when returning from claim review — awaiting_review
 
 RP-1755. Codex verified returning to Reviewer page 2 and reloading the filtered overview with 44 mixed synthetic alerts. npm run check passed 140 tests. Full Demo and isolated Operations passed. Reopened the local API with updated contracts and confirmed all six team queries and four healthy services. Preview contains 42 reservations without original group approval snapshots. No records changed. G1.13 and pilot approvals remain open.
+
+### December 17, 2026 — G1.14 explain missing approval evidence on reservation alerts — awaiting_review
+
+RP-1750. Codex verified npm run check (140 tests), scripts/operations-drill.mjs, scripts/alert-browser.mjs and scripts/isolated-operations.mjs with temporary databases. Missing batch approvals and conflicting evidence both blocked initiation. Mobile navigation reached the affected run. Full Demo, desktop and mobile Operations passed. All four local services healthy. Preview showed 42 missing batch approval records, with no synthetic approvals reconstructed. No external calls or payments. G1.13, C2.5 and partner sign-off remain open.
