@@ -359,6 +359,14 @@ export const AuditPage = z.object({
       employee_id: z.uuidv4().nullish(),
       employee_role: Operator.exclude(['sandbox']).nullish(),
       action: z.string(),
+      replay: z
+        .strictObject({
+          original: z.uuid(),
+          replacement: z.uuid().nullable(),
+          originalVersion: z.string().nullable(),
+          replayVersion: z.string().nullable(),
+        })
+        .optional(),
       at: z.string(),
     }),
   ),

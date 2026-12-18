@@ -64,6 +64,13 @@ In Settings, use Integration routes to preview inbound and outbound connection p
 - **Reports** groups current outcomes by UTC receipt day and source. Every generated submission and replay is counted. Returned payments reduce net settled and restore outstanding amounts. Approval time uses claims with an approval event. Billed less approved covers approved claims with known amounts and is not an estimate of realized savings.
 - **Audit** lets admins, observers and sandbox users search 50 events per page by action, simulated actor, entity or complete record ID. Identifiers open separately from the claim history. Events identify test roles and services. Employee attribution and production retention are pending.
 
+### Trace a replay in Audit
+
+In **Operations → Audit**, search by the full original or replayed claim ID. Both searches include the same **Replay started** event. It retains the time, run ID and actor recorded when the run began. Signed actions show the employee ID and role. A simulated action without an employee ID stays attributed to its recorded actor.
+
+The event shows the reference versions selected for the two runs. **Baseline** means that the run had no selected reference version. Expand **Identifiers** to compare the complete claim IDs. **Compare replay** opens the current outcomes. Only the matching scenario with a different receipt links back to the original. The replayed ID is unavailable until that receipt exists. A missing replay event is never reconstructed from a claim or written during a search.
+
+
 ### Proposed schedule review
 
 With Python 3 and openpyxl 3.1.5, run `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx` on the two trusted local exports in that order. The command replaces the private file `.local/proposed.schedule-review.json` (mode 0600). It contains confidential text, source hashes and unrounded values. Keep it outside Git, tickets and logs. Run `python3 scripts/test-stage-schedules.py` for synthetic regression checks.

@@ -1,3 +1,5 @@
+import { referenceTemplate } from '@rez-claims/contracts';
+import { operatorLab } from './operator-lab.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -61,7 +63,29 @@ export async function verifyReplays(store) {
       await comparison.getByRole('link', { name: 'Original exception' }).click();
       await page.getByRole('link', { name: 'Compare replay ' + run.slice(0, 8) }).click();
       await action.waitFor();
+      const replayEvents = async (search) =>
+        (await store.audit({ search })).rows.filter((row) => row.action === 'REPLAY_STARTED');
+      const originalEvents = await replayEvents(sourceClaim.id);
+      assert.equal(originalEvents.length, 1);
+      assert.deepEqual(await replayEvents(replacement.id), originalEvents);
+      assert.equal(originalEvents[0].entity_id, run);
+      assert.deepEqual(originalEvents[0].replay, {
+        original: sourceClaim.id,
+        replacement: replacement.id,
+        originalVersion: null,
+        replayVersion: null,
+      });
+      await page.goto(root + '/operations?tab=Audit&claim=' + replacement.id);
+      const audit = page.locator('.audit-history');
+      const record = audit.locator('.op-line').filter({ hasText: 'Replay started' });
+      await record.getByText('Identifiers').click();
+      assert.ok((await record.innerText()).includes(sourceClaim.id));
+      assert.ok((await record.innerText()).includes(replacement.id));
+      await checkPhonePanel(page, audit);
+      await record.getByRole('link', { name: 'Compare replay' }).click();
+      await action.waitFor();
       const sibling = batch.claims.find((c) => c.scenario === 'zero-pay');
+      assert.deepEqual(await replayEvents(sibling.id), []);
       await page.goto(root + '/operations?tab=Exceptions&claim=' + sibling.id);
       await page.locator('.exception-step').waitFor();
       assert.equal(await page.getByRole('link', { name: 'Compare with original' }).count(), 0);
@@ -81,6 +105,44 @@ export async function verifyReplays(store) {
       await comparison.getByText(/unique replacement receipt/).waitFor();
       assert.equal(await action.count(), 0);
       assert.deepEqual(await original(), before);
+    }
+    const api = await operatorLab(store);
+    try {
+      const actor = await api.issue('admin');
+      const observer = await api.issue('observer');
+      const reviewer = await api.issue('reviewer');
+      const referenceVersion = 'SYN-LAB-AUDIT';
+      await store.importReference({ ...referenceTemplate, version: referenceVersion });
+      const command = {
+        action: 'start',
+        id: randomUUID(),
+        trigger: 'SETTLEMENT',
+        replayOf: find('unlisted').id,
+        referenceVersion,
+      };
+      for (let i = 0; i < 2; i++) assert.equal((await api.request(actor.jwt, command)).status, 200);
+      const route = 'audit?search=' + command.replayOf;
+      assert.equal((await api.request(reviewer.jwt, undefined, route)).status, 403);
+      const events = (await (await api.request(observer.jwt, undefined, route)).json()).rows;
+      const starts = events.filter((e) => e.action === 'REPLAY_STARTED');
+      assert.equal(starts.length, 2);
+      assert.equal(starts[0].entity_id, command.id);
+      assert.equal(starts[0].employee_id, actor.employeeId);
+      assert.equal(starts[0].employee_role, 'admin');
+      assert.equal(starts[0].replay.original, command.replayOf);
+      assert.equal(starts[0].replay.replayVersion, referenceVersion);
+      assert.equal(starts[1].employee_id, null);
+      const older = await store.audit({ search: command.replayOf, cursor: starts[0].id });
+      assert.deepEqual(
+        older.rows.map((r) => r.id),
+        events.slice(1).map((r) => r.id),
+      );
+      assert.deepEqual(await original(), before);
+      console.log(
+        'Replay audit linked both claims, original actor, version, cursor and access checks passed.',
+      );
+    } finally {
+      api.close();
     }
     console.log(
       'Corrected and still-held replays linked matching claims. Siblings isolated, duplicate blocked, originals unchanged.',

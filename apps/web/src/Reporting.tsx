@@ -268,7 +268,8 @@ export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string
       </form>
       <p>
         Signed test actions show the employee ID and role. Other events show the simulated role or
-        service. Search with a full employee ID to see their actions.
+        service. Search by employee ID for their actions or by claim ID for its history, including
+        replays started from that claim or resulting in it.
       </p>
       {result.isError && (
         <p role="alert">Audit history unavailable. Check your role and try again.</p>
@@ -286,7 +287,21 @@ export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string
               )}
             </span>
             <strong>{human(row.action)}</strong>
-            {claim ? (
+            {row.replay ? (
+              <div className="audit-replay">
+                <span>
+                  Original · {row.replay.original.slice(0, 8)} ·{' '}
+                  {row.replay.originalVersion ?? 'Baseline'}
+                </span>
+                <span>
+                  Replay · {row.replay.replacement?.slice(0, 8) ?? 'No matching receipt yet'} ·{' '}
+                  {row.replay.replayVersion ?? 'Baseline'}
+                </span>
+                <Link className="claim-button" to={'/operations?tab=Claims&run=' + row.entity_id}>
+                  Compare replay
+                </Link>
+              </div>
+            ) : claim ? (
               <Link to={'/runs?batch=' + claim.batch + '&claim=' + claim.id}>
                 Claim {claim.id.slice(0, 8)}
               </Link>
@@ -299,6 +314,18 @@ export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string
               <summary>Identifiers</summary>Event · {row.id}
               <br />
               Record · {row.entity_id}
+              {row.replay && (
+                <>
+                  <br />
+                  Original claim · {row.replay.original}
+                  {row.replay.replacement && (
+                    <>
+                      <br />
+                      Replayed claim · {row.replay.replacement}
+                    </>
+                  )}
+                </>
+              )}
             </details>
           </div>
         );

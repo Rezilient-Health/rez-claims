@@ -89,6 +89,71 @@ import {
 import { createJobStore, enqueueInTransaction, jobKey } from './JobStore.js';
 type Tx = Prisma.TransactionClient;
 
+// A replay generates multiple scenarios. Only the same scenario in the new
+// batch with a different receipt is the counterpart of the initiating claim.
+const replayJoin = Prisma.sql`
+  FROM local_batches b
+  JOIN local_claims src ON src.id = b.replay_of AND src.batch_id <> b.id
+  JOIN local_batches origin ON origin.id = src.batch_id
+  LEFT JOIN local_claims dest ON dest.batch_id = b.id AND dest.scenario = src.scenario
+    AND dest.receipt_id <> src.receipt_id`;
+
+async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
+  const query = { contains: search, mode: 'insensitive' as const };
+  const identifier = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(search);
+  // Include existing batch events before pagination. Never synthesize a claim
+  // event or merge a second page of events into a previously sorted page.
+  const linked = identifier
+    ? await tx.$queryRaw<{ id: string }[]>`
+        SELECT b.id ${replayJoin}
+        WHERE src.id = ${search}::uuid OR dest.id = ${search}::uuid`
+    : [];
+  const rows = await tx.audit_events.findMany({
+    where: {
+      OR: [
+        { actor: query },
+        { action: query },
+        { entity: query },
+        ...(identifier ? [{ entity_id: search }, { employee_id: search }] : []),
+        ...(linked.length
+          ? [
+              {
+                entity: 'local_batch',
+                action: 'REPLAY_STARTED',
+                entity_id: { in: linked.map((r) => r.id) },
+              },
+            ]
+          : []),
+      ],
+    },
+    orderBy: [{ at: 'desc' }, { id: 'desc' }],
+    take: 51,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  });
+  const page = rows.slice(0, 50);
+  const replayIds = page
+    .filter((row) => row.entity === 'local_batch' && row.action === 'REPLAY_STARTED')
+    .map((row) => row.entity_id);
+  type Replay = NonNullable<AuditPage['rows'][number]['replay']>;
+  const pairs = replayIds.length
+    ? await tx.$queryRaw<(Replay & { id: string })[]>`
+        SELECT b.id, src.id AS original, dest.id AS replacement,
+          origin.reference_version AS "originalVersion", b.reference_version AS "replayVersion"
+        ${replayJoin} WHERE b.id IN (${Prisma.join(replayIds.map((id) => Prisma.sql`${id}::uuid`))})`
+    : [];
+  const byBatch = new Map(pairs.map(({ id, ...pair }) => [id, pair]));
+  return AuditPage.parse({
+    rows: page.map((e) => ({
+      ...e,
+      at: e.at.toISOString(),
+      ...(e.entity === 'local_batch' && e.action === 'REPLAY_STARTED'
+        ? { replay: byBatch.get(e.entity_id) }
+        : {}),
+    })),
+    next: rows.length > 50 ? rows[49]!.id : null,
+  });
+}
+
 // Both alert and worklist queries use c for the claim and b for the original run.
 async function queueChecks(tx: Tx, batch?: string) {
   const versions = await tx.$queryRaw<
@@ -1064,27 +1129,8 @@ export function createLocalClaims(
         return id;
       });
     },
-    async audit({ cursor, search }: AuditFilter) {
-      const query = { contains: search, mode: 'insensitive' as const };
-      const rows = await db.audit_events.findMany({
-        where: {
-          OR: [
-            { actor: query },
-            { action: query },
-            { entity: query },
-            ...(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(search)
-              ? [{ entity_id: search }, { employee_id: search }]
-              : []),
-          ],
-        },
-        orderBy: [{ at: 'desc' }, { id: 'desc' }],
-        take: 51,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      });
-      return AuditPage.parse({
-        rows: rows.slice(0, 50).map((e) => ({ ...e, at: e.at.toISOString() })),
-        next: rows.length > 50 ? rows[49]!.id : null,
-      });
+    async audit(filter: AuditFilter) {
+      return db.$transaction((tx) => readAudit(tx, filter), { isolationLevel: 'RepeatableRead' });
     },
     async overview(withCoverage = false) {
       const pending = new Map<string, PendingReply>();

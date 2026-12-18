@@ -659,3 +659,9 @@
   min-width: 0;
 }
 .replay-pair a { margin-top: auto; }
+
+.audit-replay {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}

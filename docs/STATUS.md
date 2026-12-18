@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.36 compare a replay with its originating claim and route the next action · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.37 trace a replay from either claim in the signed audit history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.34 distinguish transient register read failures from evidence holds |
-| Current item | E2.36 compare a replay with its originating claim and route the next action |
+| Previous item | E2.36 compare a replay with its originating claim and route the next action |
+| Current item | E2.37 trace a replay from either claim in the signed audit history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 0fb093f |
-| Scope / paths | Operations replay comparison, LocalClaims start validation, isolated browser/database drill and Operations guide. Synthetic run only. No changes to the original claim, pricing authority or payments. |
-| Next concrete step | Review remaining pilot requirements against available synthetic evidence. Keep external owner and partner reviews open. |
+| Branch / base | feat/patient-link-alerts / 56b339a |
+| Scope / paths | Database audit projection, AuditPage schema, Operations audit UI, replay drill and guide. Existing events and claim associations only. No historical writes or inferred employee identities. |
+| Next concrete step | Review remaining handoff requirements and independent synthetic work. Keep controlled pilot references with their owners. |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.36 evidence below. |
+| Verification | See dated E2.37 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1455,3 +1455,7 @@ Updated payment export API, CSV feedback, API and bank tests and Operations guid
 ### December 18, 2026 — E2.36 compare a replay with its originating claim and route the next action — awaiting_review
 
 Operations, ReplayComparison, claim audit labels, styles and LocalClaims now distinguish the matching replay from other scenarios and reject exact duplicate replay requests. Updated Operations guide and isolated replay browser drill. TypeScript and web build, 207 tests, all 24 Demo cases and isolated PostgreSQL Operations including mobile comparison passed. Corrected envelope went to review, missing rate stayed held, duplicate API request created no run, conflicting receipt and ambiguous matches hid the action. Original records remained unchanged. Refreshed local API and web only. Read-only smoke verified 1,128 claims in 82 runs, 45 held registers, 214 saved Demo actions and 12 generated steps. Replays remain generated full runs, with no changes to original approvals or external systems.
+
+### December 18, 2026 — E2.37 trace a replay from either claim in the signed audit history — awaiting_review
+
+Updated LocalClaims, AuditPage, Operations audit history, styles, replay browser tests and guide. Both claims find the same recorded replay event in one repeatable-read snapshot. Reference versions, initiating actor and matching IDs are shown without adding history. Build, 207 workspace tests, isolated PostgreSQL Operations and report browser, signed role and replay tests, desktop/mobile audit and all 24 Demo scenarios passed. Duplicate request, sibling exclusion, cursor and observer versus reviewer permissions verified. Refreshed local API and web only. Both saved replays matched from both sides. Read-only smoke verified 1,128 claims in 82 runs, all 45 disputed registers stayed blocked and Demo history was unchanged. No migration or external action. H2.41 remains open.
