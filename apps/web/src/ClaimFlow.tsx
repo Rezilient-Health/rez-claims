@@ -1,3 +1,4 @@
+import { ClaimAudit } from './ClaimAudit.js';
 import { DemoResolution } from './DemoResolution.js';
 import { EscalationWait } from './EscalationWait.js';
 import { demoTiming } from './demoTiming.js';
@@ -484,6 +485,7 @@ export function ClaimFlow({
               {stage}
             </span>
           </div>
+          <ClaimAudit key={c.id} demo={c} />
           <div aria-live="polite">
             <h2>
               {escalatedReceipt || c.stage === 'held'

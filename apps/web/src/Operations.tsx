@@ -568,7 +568,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         <strong>What happens next · {workstream(focus)}</strong>
                         {findings.map((code) => (
                           <p key={code}>
-                            <b>{label(code)}</b>{notes[code] && ' · ' + notes[code][1]}
+                            <b>{label(code)}</b>
+                            {notes[code] && ' · ' + notes[code][1]}
                           </p>
                         ))}
                         <p>
@@ -1154,7 +1155,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       {tab === 'Reports' && <Reports data={data} />}
       {tab === 'Audit' &&
         (mayAudit ? (
-          <Audit data={data} />
+          <Audit key={focus?.id} data={data} claimId={focus?.id} />
         ) : (
           <p role="alert">Audit access requires an admin or observer role.</p>
         ))}

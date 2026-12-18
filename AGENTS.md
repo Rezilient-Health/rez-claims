@@ -56,6 +56,10 @@ For assisted writes, use the fixed claims templates in `packages/contracts/src/i
 
 Keep both walkthroughs and [the automation guide](docs/CLAIMS_AUTOMATION.md) aligned. Test declining, confirming, changing roles or claims, turning guidance off, and keeping the underlying approval and payment gates intact.
 
+## Claim history
+
+Preserve prior actions across reopening, corrections, retries and reprocessing. Include each new state transition and remediation in the claim audit trail. Record the time, action, claim or run reference, and available actor and evidence through the existing server-side event path. Never infer an employee from a simulated role. Distinguish generated Demo events from submitted actions and test persistence across reloads.
+
 ## Keep Demo current
 
 When a reviewer-facing workflow changes, update the corresponding synthetic Demo views and walkthrough in the same work package. Preserve the end-to-end presentation from queue through escalation, payment and remittance. Keep Demo actions isolated from operational claims and live integrations. Exercise affected screens while shrinking and expanding the browser, including intermediate tablet widths. Record any remaining differences in the handoff.

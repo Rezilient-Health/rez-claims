@@ -256,6 +256,18 @@ try {
       page.once('dialog', (d) => d.accept());
       await tap(page.getByRole('button', { name: 'Restart demo' }), 'Start a fresh walkthrough');
       await page.getByRole('button', { name: 'Archive file' }).waitFor();
+      await tap(
+        page.getByRole('button', { name: 'Audit trail', exact: true }),
+        'Open claim history',
+      );
+      const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
+      await audit.getByLabel('Audit run').selectOption('1');
+      await audit.getByText('Record return review', { exact: true }).waitFor();
+      await audit.getByText('Demo · AI-assisted referral', { exact: false }).waitFor();
+      await audit.getByLabel('Audit run').selectOption('2');
+      await audit.getByText('Restart demo', { exact: true }).waitFor();
+      assert.equal(await audit.getByText('Record return review', { exact: true }).count(), 0);
+      await tap(audit.getByRole('button', { name: 'Close audit trail' }), 'Close claim history');
       await page.goto(root + '/pipeline?view=payments');
       const paymentSearch = page.getByRole('searchbox', { name: 'Search payments' });
       await paymentSearch.fill('RETURN-WM-10481-2');

@@ -167,9 +167,9 @@ export function Reports({ data }: { data: Overview }) {
     </>
   );
 }
-export function Audit({ data }: { data: Overview }) {
-  const [text, type] = useState('');
-  const [search, find] = useState('');
+export function Audit({ data, claimId = '' }: { data: Overview; claimId?: string }) {
+  const [text, type] = useState(claimId);
+  const [search, find] = useState(claimId);
   const [pages, page] = useState<string[]>([]);
   const cursor = pages.at(-1);
   const result = useQuery({

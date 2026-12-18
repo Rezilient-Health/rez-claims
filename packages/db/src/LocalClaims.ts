@@ -1958,6 +1958,7 @@ export function createLocalClaims(
         batches.map((b) => ({
           id: b.id,
           reservationGroups: b.groups,
+          replayOf: b.replay_of,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
           referenceVersion: b.reference_version,

@@ -201,6 +201,7 @@ export const LocalRuns = z.array(
     id: z.uuid(),
     reservationGroups: z.array(ReservationGroup).optional(),
     createdAt: z.string(),
+    replayOf: z.uuid().nullable().optional(),
     s3Demo: z.boolean(),
     referenceVersion: z.string().nullable(),
     expectedClaims: z.int().positive(),
@@ -316,6 +317,7 @@ export const LocalRuns = z.array(
           z.object({
             action: z.string(),
             actor: z.string(),
+            revision: z.int().optional(),
             consumedAt: z.iso.datetime().nullable(),
             bank_reference: z.uuid().nullable(),
             actor_id: z.uuid().nullable(),

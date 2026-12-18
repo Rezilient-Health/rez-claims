@@ -303,8 +303,27 @@ export function createPreview(directory: string) {
       renameSync(file + '.tmp', file);
     }
     events.push(event);
+    const before = claim.stage;
+    const previousStatus =
+      event.generated && event.revision === 0 ? ('Pending' as const) : claim.status;
+    const reason =
+      patientHold(claim) || event.action === 'Simulate patient mismatch'
+        ? 'Check patient link'
+        : event.action === 'Simulate missing 837' || event.action === 'Restore earlier 837'
+          ? 'Check duplicate evidence'
+          : claim.reason;
     advance(claim, event.action, destination);
-    claim.history.push(event);
+    claim.history.push({
+      ...event,
+      transition: {
+        run: claim.run,
+        before,
+        previousStatus,
+        after: claim.stage,
+        status: claim.status,
+        reason,
+      },
+    });
     return true;
   }
   let saved: string;
@@ -331,7 +350,8 @@ export function createPreview(directory: string) {
     for (const action of steps) {
       const revision = c.history.length;
       const at = new Date(Date.parse(c.received + 'T12:00:00Z') + revision * 60000).toISOString();
-      if (!apply({ id: c.id, revision, action, at }, false)) throw Error('INVALID_DEMO_FIXTURE');
+      if (!apply({ id: c.id, revision, action, at, generated: true }, false))
+        throw Error('INVALID_DEMO_FIXTURE');
     }
   }
   return {

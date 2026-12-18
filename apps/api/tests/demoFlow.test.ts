@@ -92,6 +92,7 @@ test('eligibility and missing rate exceptions require resolution before pricing 
     assert.equal(get().stage, 'held');
     assert.equal(attempt('Approve claim'), false);
     assert.deepEqual(get().flowActions, [request]);
+    if (index === 3) assert.ok(get().history.every((e) => e.generated));
     for (const invalid of [
       'Resolve hold',
       confirm,
@@ -109,6 +110,9 @@ test('eligibility and missing rate exceptions require resolution before pricing 
     assert.equal(get().resolved, false);
     assert.equal(attempt(confirm), false);
     run(request, confirm);
+    assert.equal(get().history.at(-1)?.transition?.before, 'held');
+    assert.equal(get().history.at(-1)?.transition?.after, 'pricing');
+    assert.equal(get().history.at(-1)?.generated, undefined);
     assert.equal(get().stage, 'pricing');
     assert.equal(attempt('Approve claim'), false);
     assert.equal(get().history.filter((e) => e.action === 'Archive file').length, 1);
@@ -394,7 +398,12 @@ test('existing reopened provider walkthrough resumes after its recorded archive'
   writeFileSync(join(dir, 'review-history.json'), JSON.stringify(events));
   const demo = createPreview(dir);
   const read = () => demo.list().find((c) => c.id === id)!;
-  assert.deepEqual(read().history, events);
+  assert.deepEqual(
+    read().history.map(({ transition, ...e }) => e),
+    events,
+  );
+  assert.equal(read().history[2]?.transition?.previousStatus, 'Escalated');
+  assert.equal(read().history[2]?.transition?.status, 'In review');
   const pending = demoRemainingChecks(read());
   assert.deepEqual(pending, ['Accept interchange', 'Accept claim', 'Check eligibility']);
   for (const action of pending)

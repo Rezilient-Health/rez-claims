@@ -143,6 +143,22 @@ try {
   await button('Confirm provider match').click();
   await button('Price claim').waitFor();
   assert.equal(await button('Approve claim').count(), 0);
+  await p.reload();
+  await button('Audit trail').click();
+  const trail = p.getByRole('dialog', { name: 'Claim audit trail' });
+  await trail.getByText('Reject provider match', { exact: true }).waitFor();
+  await trail.getByText('Escalated → Line pricing').waitFor();
+  assert.equal(await trail.getByText(/Generated Demo step/).count(), 4);
+  await trail.getByLabel('Search claim audit trail').fill('reject');
+  assert.equal(await trail.locator('li').count(), 1);
+  await trail.getByLabel('Search claim audit trail').fill('');
+  await trail.getByLabel('Audit order').selectOption('old');
+  assert.equal(await trail.locator('li b').first().innerText(), '837 received');
+  await trail.evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+  });
+  await checkPhonePanel(p, trail);
+  await button('Close audit trail').click();
   assert.equal(intercepted, 0);
   await p.goto(root + '/demo');
   await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
@@ -1306,6 +1322,22 @@ try {
     ['ESCALATE', 'NOTE'],
   );
   assert.equal(afterPlan.payment, 'NONE');
+  await button('Audit trail').click();
+  await trail.getByText('Escalated to Pricing', { exact: true }).waitFor();
+  await trail.getByText('Note for Pricing', { exact: true }).waitFor();
+  await trail.getByText('AI-assisted referral · Evidence at confirmation').click();
+  await trail
+    .locator('details[open]')
+    .getByText(afterPlan.submission.source.sha256, { exact: false })
+    .waitFor();
+  await trail.evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+  });
+  await checkPhonePanel(p, trail);
+  await trail.getByRole('link', { name: 'View signed and service audit records' }).click();
+  await p.getByLabel('Search audit history').waitFor();
+  assert.equal(await p.getByLabel('Search audit history').inputValue(), heldClaim.id);
+  await p.getByText('Review escalate', { exact: true }).first().waitFor();
   await p.goto(root + '/operations?tab=Exceptions&claim=' + heldClaim.id);
   await exceptionCase.getByRole('heading', { name: 'Rate missing' }).waitFor();
   await exceptionCase.locator('.badge').filter({ hasText: 'Escalated' }).waitFor();

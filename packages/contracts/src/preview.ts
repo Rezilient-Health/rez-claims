@@ -89,7 +89,23 @@ export const ReviewCommand = z.strictObject({
     .optional(),
 });
 export type Command = z.infer<typeof ReviewCommand>;
-export const ReviewEvent = ReviewCommand.extend({ at: z.iso.datetime() });
+// Commands cannot supply provenance or override the transition projected by the server.
+export const ReviewEvent = ReviewCommand.extend({
+  at: z.iso.datetime(),
+  generated: z.literal(true).optional(),
+});
+const RecordedStep = ReviewEvent.extend({
+  transition: z
+    .object({
+      run: z.int().positive(),
+      before: DemoStage,
+      after: DemoStage,
+      previousStatus: ReviewStatus,
+      status: ReviewStatus,
+      reason: z.string(),
+    })
+    .optional(),
+});
 export const PreviewClaim = z.object({
   id: ReviewCommand.shape.id,
   patient: z.strictObject({
@@ -120,7 +136,7 @@ export const PreviewClaim = z.object({
   ),
   status: ReviewStatus,
   actions: z.array(ReviewAction),
-  history: z.array(ReviewEvent),
+  history: z.array(RecordedStep),
 });
 export type Claim = z.infer<typeof PreviewClaim>;
 // Synthetic delivery keys are scoped to a single claim and walkthrough run.

@@ -100,6 +100,12 @@ Open **Operations → Overview → Scheduled test intake**. An admin can schedul
 
 A successful worker heartbeat is recorded at most every 15 seconds. Check the worker after 60 seconds without an update. A pending or stopped local batch defers the schedule. Address stopped runs with **Retry run** after fixing the underlying cause. A database lock protects dispatch and a missed interval resumes with one run. There is no burst of missed runs.
 
+## Claim audit trail
+
+Choose **Audit trail** on any selected Local Claims submission. Search the recorded actions and roles, then inspect the timestamps, review notes, ownership changes, evidence references and delivery outcomes. AI-assisted notes and referrals retain the evidence recorded at confirmation. Missing actors are left unattributed. Reprocessing creates a separate batch. Follow the link to the submission that initiated it. The original submission remains intact.
+
+The timeline uses the claim events, review updates and document timestamps visible in the current workspace. Authorized sandbox, administrator and observer sessions can open the separate Operations audit search prefilled with the claim ID for signed and service records. Signed identity comes only from recorded employee evidence. The timeline cannot reconstruct historical delivery attempts that were never persisted or determine who used an anonymous Demo session.
+
 ## Escalation handoff
 
 Select **Escalated** in the main queue. Choose **Total escalation time** for the full open request or **Current team wait** for the latest assignment. The chosen clock controls ordering and the hours filter. Missing times sort last and can be isolated with **Time unavailable**. Receipt dates never substitute for referrals. Notes leave both times unchanged. Returning to review closes both clocks. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.

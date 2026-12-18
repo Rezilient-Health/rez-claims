@@ -80,11 +80,17 @@ async function load(command?: Command) {
         }
       : {},
   );
+  if (response.status === 400)
+    throw new Error(
+      'The review service did not recognize this action. Refresh to check for an updated Demo.',
+    );
+  if (response.status === 409)
+    throw new Error('This action no longer applies. Check the latest claim status.');
   if (!response.ok)
     throw new Error(
-      response.status === 409
-        ? 'This claim changed. Check its latest status.'
-        : 'Could not connect to the review service.',
+      'The review service returned an error (' +
+        response.status +
+        '). Check the claim history before retrying.',
     );
   return PreviewQueue.parse(await response.json());
 }

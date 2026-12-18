@@ -2,13 +2,19 @@
 
 [Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. Demo keeps its own history separate from Operations.
 
+## Follow one claim across runs
+
+Open **Audit trail** on the selected claim. Search for an action such as Reopen or Reject, choose oldest or newest first, or narrow the history to a single run. Reopening keeps the same run. Restarting the Demo or resubmitting a correction begins a new one. Each recorded transition retains its revision, time and outcome. An 837 received date without a timestamp is shown as a date.
+
+Generated intake steps are labeled separately from walkthrough actions. Demo records confirmed AI referrals and accepted changes, including requests for evidence and rejected matches. It has no authenticated employee identity and does not log opening a panel or dismissing an unsubmitted suggestion. This local rehearsal record has no production retention or tamper-resistance guarantee.
+
 ## Resolve the displayed exception
 
 [WM-10479](http://127.0.0.1:4311/demo/flow?claim=WM-10479) opens at provider verification in a fresh walkthrough. Compare the submitted facility, billing provider and service date with the missing roster entry. Choose **Request updated provider roster**. Review the simulated response. Rejecting the match keeps the hold. Confirming the match resumes pricing with the original intake acknowledgments. Approval remains a separate decision.
 
 If an older walkthrough was reopened before provider verification, **Continue to provider review** runs only the remaining simulated intake checks. Existing archive and response history stays intact. Use **Request coverage history** for an eligibility gap or **Request fee schedule entry** for a missing rate. A duplicate requires a comparison of both visits. No partner request is sent.
 
-At the review or hold stage with **AI assistance** off, choose **Review manually** under **What happens next**. The available actions open inside the current Demo claim. Escalation, resolution and approval are separate decisions. Closing the panel without choosing an action leaves the walkthrough unchanged.
+For provider, coverage and rate exceptions, **What happens next** shows the specific request and confirmation actions directly when AI is off. For other manual decisions, choose **Review manually**. The available actions open inside the current Demo claim. Escalation, resolution and approval are separate decisions. Closing the panel without choosing an action leaves the walkthrough unchanged.
 
 The Escalated queue can sort and filter by total time or current team wait. Only recorded Demo events supply times. Missing history appears as **Time unavailable**.
 

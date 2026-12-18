@@ -20,6 +20,14 @@ export function DemoResolution({
 }) {
   const issue = demoResolution(c);
   if (!issue) return null;
+  const expected = issue.received ? [issue.confirm, issue.reject] : [issue.request];
+  if (!expected.every((action) => c.flowActions.includes(action)))
+    return (
+      <p role="alert">
+        The review service has a different set of actions for this claim. Refresh the Demo after the
+        service updates. The hold is still active.
+      </p>
+    );
   const provider = c.reason === 'Provider unmatched';
   const coverage = c.reason === 'Eligibility gap';
   const record = provider ? 'provider roster' : coverage ? 'coverage history' : 'fee schedule';

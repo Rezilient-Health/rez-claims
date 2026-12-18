@@ -1,0 +1,267 @@
+import { Drawer } from '@mui/material';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import type { Claim, LocalRuns, Operator } from '@rez-claims/contracts';
+import { money, stageLabel } from './demoModel.js';
+import { human } from './ReviewReason.js';
+import { InvestigationHistory } from './InvestigationHistory.js';
+import { ProposalSummary } from './LineProposal.js';
+import './claimAudit.css';
+
+type Batch = LocalRuns[number];
+type Source = { demo: Claim } | { local: Batch['claims'][number]; batch: Batch; role?: Operator };
+type Entry = {
+  at: string;
+  title: string;
+  actor: string;
+  run?: number;
+  revision?: number;
+  detail?: ReactNode;
+  evidence?: ReactNode;
+};
+
+function demoEntries(c: Claim): Entry[] {
+  let run = 1;
+  const entries: Entry[] = [{ at: c.received, title: '837 received', actor: 'Demo fixture', run }];
+  for (const e of c.history) {
+    const step = e.transition;
+    if (e.action === 'Restart demo' || e.action === 'Resubmit correction') run++;
+    const state =
+      step &&
+      (step.before === step.after
+        ? step.previousStatus === step.status
+          ? stageLabel(step.after)
+          : step.previousStatus + ' → ' + step.status
+        : stageLabel(step.before) + ' → ' + stageLabel(step.after));
+    entries.push({
+      at: e.at,
+      revision: e.revision,
+      run: step?.run ?? run,
+      title: e.action,
+      actor: e.generated
+        ? 'Generated Demo step'
+        : e.assisted
+          ? 'Demo · AI-assisted referral'
+          : 'Demo action',
+      detail: (
+        <>
+          {state && <span>{state}</span>}
+          {step &&
+            (step.after === 'held' ||
+              step.before === 'held' ||
+              e.action === 'Reopen' ||
+              e.action === 'Escalate') && <span>{step.reason}</span>}
+          {e.replyDelivery && <span>835 delivery · {e.replyDelivery}</span>}
+        </>
+      ),
+    });
+  }
+  return entries;
+}
+
+function localEntries(c: Batch['claims'][number]): Entry[] {
+  const entries: Entry[] = c.events.map((e) => ({
+    at: e.at,
+    revision: e.revision,
+    title: human(e.action),
+    actor: human(e.actor),
+    detail: (
+      <>
+        {e.amount !== null && <span>{money(e.amount)}</span>}
+        {e.resolution && <span>{human(e.resolution)}</span>}
+      </>
+    ),
+    evidence: (e.actor_id || e.bank_reference || e.evidence_ref) && (
+      <details>
+        <summary>References</summary>
+        {e.actor_id && <span>Actor · {e.actor_id}</span>}
+        {e.bank_reference && <span>Bank confirmation · {e.bank_reference}</span>}
+        {e.evidence_ref && <span>Evidence · {e.evidence_ref}</span>}
+      </details>
+    ),
+  }));
+  let escalated = false;
+  for (const u of c.updates) {
+    const team = human(u.owner);
+    const title =
+      u.action === 'RETURN'
+        ? 'Resolved and returned to review'
+        : u.action === 'ASSIGN'
+          ? (escalated ? 'Transferred to ' : 'Assigned to ') + team
+          : u.action === 'ESCALATE'
+            ? 'Escalated to ' + team
+            : 'Note for ' + team;
+    if (u.action === 'ESCALATE') escalated = true;
+    if (u.action === 'RETURN') escalated = false;
+    entries.push({
+      at: u.at,
+      revision: u.revision,
+      title,
+      actor: u.acting_role ? human(u.acting_role) : 'Role unavailable',
+      detail: <span>{u.note}</span>,
+      evidence: (
+        <>
+          <InvestigationHistory entry={u} />
+          {u.proposal && <ProposalSummary proposal={u.proposal} />}
+          <details>
+            <summary>Actor reference</summary>
+            {u.actor_id}
+          </details>
+        </>
+      ),
+    });
+  }
+  for (const d of c.documents) {
+    const add = (at: string | undefined | null, action: string) => {
+      if (at)
+        entries.push({
+          at,
+          actor: 'Exchange',
+          title: d.kind + ' · ' + action,
+          evidence: (
+            <details>
+              <summary>Document reference</summary>
+              {d.id}
+              {d.sha256 && <span>SHA-256 · {d.sha256}</span>}
+            </details>
+          ),
+        });
+    };
+    add(d.sentAt, 'Published');
+    add(d.failedAt, 'Delivery failed');
+    add(d.respondedAt, d.response ? human(d.response) : 'Response received');
+  }
+  return entries.sort(
+    (a, b) =>
+      Date.parse(a.at) - Date.parse(b.at) || (a.revision ?? Infinity) - (b.revision ?? Infinity),
+  );
+}
+
+function Stamp({ at }: { at: string }) {
+  return (
+    <time dateTime={at} title={at}>
+      {at.length === 10 ? at : new Date(at).toLocaleString()}
+    </time>
+  );
+}
+
+function Timeline(props: Source) {
+  const [selected, choose] = useState('');
+  const [search, type] = useState('');
+  const [oldest, sort] = useState(false);
+  const demo = 'demo' in props;
+  const entries = demo ? demoEntries(props.demo) : localEntries(props.local);
+  const shown = entries.filter(
+    (e) =>
+      (!selected || String(e.run) === selected) &&
+      (e.title + ' ' + e.actor).toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  if (!oldest) shown.reverse();
+  return (
+    <>
+      {demo ? (
+        <p>{props.demo.id} · Demo actions are simulated. Individual identities are unavailable.</p>
+      ) : (
+        <>
+          <p>
+            Claim {props.local.id} · Receipt {props.local.receipt}
+          </p>
+          {props.batch.replayOf && (
+            <Link to={'/operations?tab=Claims&claim=' + props.batch.replayOf}>
+              View the submission that started this replay
+            </Link>
+          )}
+          {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
+            <Link to={'/operations?tab=Audit&claim=' + props.local.id}>
+              View signed and service audit records
+            </Link>
+          )}
+        </>
+      )}
+      <div className="trail-controls">
+        <input
+          type="search"
+          aria-label="Search claim audit trail"
+          placeholder="Search action or role"
+          value={search}
+          onChange={(e) => type(e.target.value)}
+        />
+        {demo && props.demo.run > 1 && (
+          <select aria-label="Audit run" value={selected} onChange={(e) => choose(e.target.value)}>
+            <option value="">All runs</option>
+            {Array.from({ length: props.demo.run }, (_, i) => (
+              <option key={i} value={i + 1}>
+                Run {i + 1}
+              </option>
+            ))}
+          </select>
+        )}
+        <select
+          aria-label="Audit order"
+          value={oldest ? 'old' : 'new'}
+          onChange={(e) => sort(e.target.value === 'old')}
+        >
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+        </select>
+        <span>
+          {shown.length} recorded {shown.length === 1 ? 'step' : 'steps'}
+        </span>
+      </div>
+      {!shown.length && <p>No actions match this view.</p>}
+      <ol>
+        {shown.map((e, i) => (
+          <li key={[e.at, e.revision, e.title, i].join('-')}>
+            <div>
+              <b>{e.title}</b>
+              <Stamp at={e.at} />
+            </div>
+            <small>
+              {e.run && 'Run ' + e.run + ' · '}
+              {e.actor}
+              {e.revision != null && ' · Revision ' + e.revision}
+            </small>
+            {e.detail}
+            {e.evidence}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+export function ClaimAudit(props: Source) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        className="link audit-trigger"
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        Audit trail
+      </button>
+      <Drawer
+        anchor="right"
+        open={open}
+        onClose={() => setOpen(false)}
+        PaperProps={{
+          role: 'dialog',
+          'aria-label': 'Claim audit trail',
+          sx: { width: 'min(100%, 560px)' },
+        }}
+      >
+        <section className="claim-trail">
+          <div className="trail-heading">
+            <h2>Claim audit trail</h2>
+            <button type="button" className="link" onClick={() => setOpen(false)}>
+              Close audit trail
+            </button>
+          </div>
+          {open && <Timeline {...props} />}
+        </section>
+      </Drawer>
+    </>
+  );
+}
