@@ -64,6 +64,7 @@ jobs:
       - run: node scripts/operations-browser.mjs
       - run: node scripts/employee-browser.mjs
       - run: node scripts/payment-rehearsal-browser.mjs
+      - run: node scripts/recovery-status-browser.mjs
       - run: test "$(docker compose exec -T api id -u)" != 0
       - if: always()
         run: docker compose --profile app down --volumes

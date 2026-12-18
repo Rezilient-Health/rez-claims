@@ -1,0 +1,76 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createApiServer } from '@rez-claims/api';
+import { checkPhonePanel } from './phone-layout.mjs';
+
+const root = 'http://127.0.0.1:4311';
+const folder = await mkdtemp(join(tmpdir(), 'claims-recovery-ui-'));
+const server = createApiServer(undefined, undefined, undefined, 'sandbox', undefined, folder);
+const browser = await chromium.launch();
+try {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const api = 'http://127.0.0.1:' + server.address().port + '/api/recovery-status';
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 760 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  page.setDefaultTimeout(45000);
+  await page.route('**/api/recovery-status', async (route) => {
+    assert.equal(route.request().method(), 'GET');
+    await route.fulfill({ response: await route.fetch({ url: api }) });
+  });
+  const panel = page.getByRole('region', { name: 'Recovery drill' });
+  const refresh = panel.getByRole('button', { name: 'Refresh result' });
+  await page.goto(root + '/operations?tab=Tests');
+  await panel.getByText('No completed drill recorded.').waitFor();
+  const write = (data) => writeFile(join(folder, 'latest.json'), JSON.stringify(data));
+  const set = async (data) => {
+    await write(data);
+    const response = page.waitForResponse((r) => r.url().endsWith('/api/recovery-status'));
+    await refresh.tap();
+    return (await response).status();
+  };
+  const checkedAt = new Date().toISOString();
+  const success = { state: 'verified', version: 2, checkedAt };
+  assert.equal(await set(success), 200);
+  const payment = panel.getByText('$125.00 simulated settlement');
+  await payment.waitFor();
+  await checkPhonePanel(page, panel);
+  assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
+  await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await payment.count(), 0);
+  assert.doesNotMatch(await panel.innerText(), /SYN-HIDDEN|Restore verified/);
+  assert.equal(await set({ state: 'failed', checkedAt }), 200);
+  await panel.getByText('Verification failed').waitFor();
+  await checkPhonePanel(page, panel);
+  assert.equal(await set({ ...success, version: 1 }), 200);
+  await panel.getByText(/outside this drill/).waitFor();
+  assert.equal(await payment.count(), 0);
+  assert.equal(await set(success), 200);
+  await payment.waitFor();
+  const session = page.getByRole('button', { name: 'Employee session' });
+  await session.tap();
+  await page.getByRole('button', { name: 'Sign out' }).tap();
+  await page.getByRole('heading', { name: 'Sign in to Operations' }).waitFor();
+  assert.equal(await panel.count(), 0);
+  assert.equal((await page.request.get(api)).status(), 401);
+  await write({ state: 'failed', checkedAt });
+  await session.tap();
+  await page.getByRole('dialog').getByRole('button', { name: 'Return to sandbox' }).tap();
+  await panel.getByText('Verification failed').waitFor();
+  assert.equal(await payment.count(), 0);
+  console.log(
+    'Recovery history: empty, verified, invalid, failed, archive-only, sign-out and re-entry checks passed on mobile.',
+  );
+} finally {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+  await rm(folder, { recursive: true, force: true });
+}

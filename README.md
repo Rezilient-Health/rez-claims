@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.24 surface recovery drill status for reviewers in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.25 verify recovery status refresh, failed checks and access boundaries on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.23 verify payment and 835 continuity across a persisted recovery handoff | H2.24 surface recovery drill status for reviewers in Operations · awaiting_review | Verify mobile refresh after failed checks, corrupt results and sign-out | H2.25 verify recovery status refresh, failed checks and access boundaries on mobile |
+| H2.24 surface recovery drill status for reviewers in Operations | H2.25 verify recovery status refresh, failed checks and access boundaries on mobile · awaiting_review | Include recovery checks in the local pilot handoff | H1.14 include recovery checks in the pilot evidence handoff |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

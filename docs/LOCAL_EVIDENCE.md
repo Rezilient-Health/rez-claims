@@ -153,3 +153,5 @@ The first restore exercise registers a person with different employers in 2025 a
 ### Settlement and remittance handoff · December 17
 
 The version 2 fresh-process drill records the register digest and pending 835 evidence separately from the database. It verifies payment event counts, the member and employer digest, the $125 register and ledger totals, the complete original file set plus one matching 835, and one publication audit record after each worker start. Three additional cases present an internally hashed manifest with mismatched register, pending document ID or content and require verification to fail.
+
+The mobile recovery regression runs with `node scripts/recovery-status-browser.mjs` against the local preview. It substitutes an isolated summary directory for status reads, checks empty, failed, invalid and successful results, and verifies session boundaries without touching the retained backup.
