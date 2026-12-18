@@ -2,14 +2,38 @@ import { createHash } from 'node:crypto';
 import { parseCanonicalClaim } from '@rez-claims/contracts';
 import { inspectFixture837, inspectFixtureBatch } from '@rez-claims/x12';
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+// JSON.parse validates syntax but discards earlier occurrences of the same key.
+// Scan only validated JSON. Consume whole strings so punctuation inside a value
+// never changes scope, and compare decoded keys (including Unicode escapes).
+function rejectDuplicateKeys(text: string) {
+  const objects: Set<string>[] = [];
+  for (const match of text.matchAll(/[{}]|"(?:[^"\\]|\\.)*"\s*(:)?/g)) {
+    if (match[0] === '{') objects.push(new Set());
+    else if (match[0] === '}') objects.pop();
+    else if (match[1]) {
+      const keys = objects.at(-1)!;
+      const key = JSON.parse(match[0].slice(0, -1));
+      if (keys.has(key)) throw Error('INVALID_FIXTURE_PAYLOAD');
+      keys.add(key);
+    }
+  }
+}
+
 function readFixture(bytes: Buffer) {
   let payload;
   try {
-    payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    payload = JSON.parse(text);
+    rejectDuplicateKeys(text);
   } catch {
     throw Error('INVALID_FIXTURE_PAYLOAD');
   }
   if (typeof payload?.envelope !== 'string') throw Error('INVALID_FIXTURE_PAYLOAD');
+  if (
+    Object.keys(payload).length !== 2 ||
+    !(Object.hasOwn(payload, 'companion') || Object.hasOwn(payload, 'companions'))
+  )
+    throw Error('INVALID_FIXTURE_PAYLOAD');
   return payload;
 }
 export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
@@ -32,7 +56,12 @@ function bindClaim(
   receiptId: string,
   sha256: string,
 ) {
-  if (!companion || typeof companion !== 'object') throw Error('INVALID_FIXTURE_COMPANION');
+  if (
+    !companion ||
+    typeof companion !== 'object' ||
+    ['source', 'claimReference', 'billedCents'].some((key) => Object.hasOwn(companion, key))
+  )
+    throw Error('INVALID_FIXTURE_COMPANION');
   const claim = parseCanonicalClaim({
     ...companion,
     claimReference: parsed.claimReference,
@@ -68,6 +97,7 @@ export function decodeSyntheticBatch(
     const entry = bySegment.get(row.source.claimSegment);
     if (
       !entry ||
+      Object.keys(entry).length !== 5 ||
       entry.group !== row.source.group ||
       entry.transaction !== row.source.transaction ||
       entry.claimReference !== row.claimReference

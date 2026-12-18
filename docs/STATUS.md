@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.33 explain savings coverage by employer site and period · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.16 reject conflicting synthetic 837 evidence before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.42 surface outstanding pilot decisions in Operations and the evidence export |
-| Current item | G3.33 explain savings coverage by employer site and period |
+| Previous item | G3.33 explain savings coverage by employer site and period |
+| Current item | B2.16 reject conflicting synthetic 837 evidence before indexing |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3010b72 |
-| Scope / paths | Report lab contracts, domain, API, browser and reporting docs. Isolated synthetic baseline only. Registered groups continue to require approved benchmarks. |
-| Next concrete step | Obtain an approved benchmark, date basis and exclusions before applying savings to registered groups. Continue reviewing the remaining phase gates against local evidence. |
-| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
-| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Branch / base | feat/patient-link-alerts / f07197e |
+| Scope / paths | Generated FIXTURE dialect only. X12, worker decoder, tests, mixed receipt database drill and local evidence. Licensed B1.2 and B2.2 mappings remain open. |
+| Next concrete step | Investigate the intermittent register_unavailable response during read-only checks after worker restart. Preserve all disputed register holds. |
+| Next item in phase | G3.34 distinguish transient register read failures from evidence holds |
+| Next queued package | G3.34 distinguish transient register read failures from evidence holds |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.33 evidence below. |
+| Verification | See dated B2.16 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1443,3 +1443,7 @@ Operations Tests and the scenario JSON now share six pending pilot reviews cover
 ### December 18, 2026 — G3.33 explain savings coverage by employer site and period — awaiting_review
 
 Updated report lab contracts, calculation, API, web preview, browser drills and docs/EMPLOYER_SCENARIOS.md. Employer sample CSV records the fictional source, coverage count and comparable total per site. Incomplete cohorts suppress savings. TypeScript and web build, 204 tests, isolated PostgreSQL Operations, report and registered employer browser drills, and all 24 Demo claims passed. Verified mismatched basis suppression, mobile role and site changes, partial coverage, negative differences and overflow. Refreshed local API and web only. Demo history verification, report browser and read-only smoke passed with 1,128 claims in 82 runs at 320, 660 and 1440 pixels. All 45 historical disputed registers remain held. Registered savings require business approval. H2.41 remains open.
+
+### December 18, 2026 — B2.16 reject conflicting synthetic 837 evidence before indexing — awaiting_review
+
+Updated FIXTURE parsing, worker evidence binding, single and mixed tests, mixed receipt drill and docs/LOCAL_EVIDENCE.md. TypeScript build, 206 workspace tests, isolated mixed PostgreSQL/browser verification, all 24 Demo scenarios and six loopback exchange restore cases passed. Repeated malformed inputs preserved exact bytes and receipt metadata without creating patients, claims or jobs. Initial exchange migration failed during Docker load. Alternate port correctly refused. Kept the original safety checks and reran on 54329 after build. Refreshed worker only. Demo history verified. One initial held register response was register_unavailable without an attachment. Unchanged read-only retry verified all 45 holds and 3 posting alerts, 1,128 claims in 82 runs at 320, 660 and 1440 pixels. Investigate intermittent availability separately. H2.41 and licensed guide validation remain open.

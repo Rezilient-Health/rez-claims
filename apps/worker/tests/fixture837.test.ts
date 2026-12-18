@@ -58,3 +58,22 @@ test('reject wrong transaction, ignored trailing claims, invalid cents and subst
     /^Error: INVALID_FIXTURE_PAYLOAD$/,
   );
 });
+
+test('reject shadowed identity, archive and amount fields in a single fixture', () => {
+  for (const key of ['source', 'claimReference', 'billedCents'])
+    assert.throws(
+      () => decode(encode(payload.envelope, { ...payload.companion, [key]: 1 }), id),
+      /INVALID_FIXTURE_COMPANION/,
+    );
+  for (const text of [
+    data.toString().replace('"memberId"', '"member\\u0049d":"SYN-OTHER","memberId"'),
+    data.toString().replace('"lineNo"', '"lineNo":99,"lineNo"'),
+    data.toString().replace('"envelope"', '"envelope":"conflict","envelope"'),
+    JSON.stringify({ ...payload, companions: [] }),
+  ])
+    assert.throws(() => decode(Buffer.from(text), id), /^Error: INVALID_FIXTURE_PAYLOAD$/);
+  const code = 'A}{"code":';
+  const companion = structuredClone(payload.companion);
+  companion.lines[0].code = code;
+  assert.equal(decode(encode(payload.envelope, companion), id)!.lines[0]!.code, code);
+});

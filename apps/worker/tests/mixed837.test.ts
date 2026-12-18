@@ -122,3 +122,17 @@ test('reject the entire preview on trailing corruption, ambiguous jobs or unboun
   data.companions.pop();
   assert.throws(() => decode(data), /INVALID_FIXTURE_COMPANION/);
 });
+
+test('reject unsupported group and trailer fields even after valid preceding claims', () => {
+  for (const token of ['GS******8**FIXTURE', 'SE*4*01', 'GE*1*8', 'IEA*2*000000001']) {
+    const data = sample();
+    data.envelope = data.envelope.replace(token, token + '*EXTRA');
+    assert.throws(() => decode(data), /UNSUPPORTED_FIXTURE_837/);
+  }
+  const data = sample();
+  data.envelope = data.envelope.replace('GS******8', 'GS*EXTRA*****8');
+  assert.throws(() => decode(data), /UNSUPPORTED_FIXTURE_837/);
+  const extra = sample();
+  Object.assign(extra.companions[0]!, { memberId: 'SYN-OTHER' });
+  assert.throws(() => decode(extra), /INVALID_FIXTURE_COMPANION/);
+});

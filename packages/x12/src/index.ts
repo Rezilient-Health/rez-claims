@@ -93,6 +93,15 @@ export function compareDelivery(
 // Only for the generated FIXTURE dialect. Its CLM amount is already in cents.
 export function inspectFixtureBatch(bytes: Uint8Array) {
   const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['FIXTURE'] });
+  // The generated dialect carries only one GS control and the version.
+  // Reject additional evidence instead of silently dropping it when binding claims.
+  for (const fields of segments) {
+    if (fields[0] === 'GS') {
+      if (fields.length !== 9 || fields.slice(1, 6).some(Boolean) || fields[7])
+        throw Error('UNSUPPORTED_FIXTURE_837');
+    } else if (['SE', 'GE', 'IEA'].includes(fields[0]!) && fields.length !== 3)
+      throw Error('UNSUPPORTED_FIXTURE_837');
+  }
   const interchange = segments[0]![13]!;
   const claims = [];
   const jobs = new Set<string>();

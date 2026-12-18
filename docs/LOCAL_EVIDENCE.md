@@ -122,6 +122,12 @@ In the local simulation, open [Operations → Files](http://127.0.0.1:4311/opera
 
 After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` against the disposable local lab server. It creates its own database and folder, verifies archive bytes, exercises both holds together and independently, checks duplicate suppression and compares the generated projection with `apps/web/src/mixedReceipt.json`. Use `--write-example` only when intentionally refreshing the synthetic projection. The browser receives no raw archive, receipt identifier or member identifier from this drill.
 
+### Conflicting evidence in a generated receipt
+
+The generated 837 decoder rejects duplicate JSON keys even when a key uses Unicode escapes. Only the envelope supplies the claim reference, billed total and source controls. Companion records supply the synthetic claim details and cannot override those fields. Extra group or trailer fields outside the generated FIXTURE layout stop the entire batch.
+
+The mixed receipt drill archives three malformed examples in a disposable database. It previews each receipt and tries to index it twice, compares the retained bytes and metadata, then checks that the patient, mixed claim and job tables remain empty. A verified archive confirms what arrived. It does not establish that the contents can be processed. Partner-specific parsing and acknowledgment outcomes still require the approved examples and guides.
+
 ### Persist the local example
 
 With a current build, both mixed migrations applied and the local Compose app running, use `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js`. It creates only two named synthetic inbound files under the rehearsal directory. It checks the actual bytes on replay and stops on conflicting content. The output provides the original and duplicate receipt IDs. Use either ID in Demo → File intake or open `/demo/intake?receipt=<receipt-id>`.

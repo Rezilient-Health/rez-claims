@@ -535,3 +535,50 @@ await browserSandbox(async ({ url, root, db }) => {
     await receipts.close();
   }
 });
+
+// A verified digest proves what arrived, including ambiguous evidence.
+// Retrying these receipts must never assign a person or queue a partial batch.
+await browserSandbox(async ({ url, root, db }) => {
+  const folder = join(root, 'conflicts');
+  const archive = await LocalFolderExchangeAdapter.create(folder);
+  const receipts = createReceiptStore(url);
+  try {
+    const text = bytes.toString();
+    const variants = [
+      [
+        text.replace('"memberId"', '"member\\u0049d":"SYN-OTHER","memberId"'),
+        /INVALID_FIXTURE_PAYLOAD/,
+      ],
+      [text.replace('IEA*1*000000001', 'IEA*1*000000001*EXTRA'), /UNSUPPORTED_FIXTURE_837/],
+      [text.replace('"companion":{', '"companion":{"source":{},'), /INVALID_FIXTURE_COMPANION/],
+    ];
+    const seen = new Set();
+    for (const [i, [content, reason]] of variants.entries()) {
+      assert.notEqual(content, text);
+      await writeFile(join(folder, 'inbound', 'conflict-' + i + '.json'), content, { flag: 'wx' });
+      const poller = new InboundReceiptPoller(archive, receipts);
+      await poller.poll(Date.now());
+      assert.equal((await poller.poll(Date.now())).failed, 0);
+      const added = (await receipts.list()).filter((row) => !seen.has(row.id));
+      assert.equal(added.length, 1);
+      const id = added[0].id;
+      seen.add(id);
+      const metadata = await receipts.archiveMetadata(id);
+      await assert.rejects(
+        previewMixedReceipt(receipts, archive, id, { enrollments, routes }, []),
+        reason,
+      );
+      for (let attempt = 0; attempt < 2; attempt++)
+        await assert.rejects(indexMixedReceipt(receipts, archive, id), reason);
+      assert.deepEqual(await receipts.archiveMetadata(id), metadata);
+      assert.deepEqual(await archive.readVerifiedArchive(metadata.sha256), Buffer.from(content));
+    }
+    for (const table of ['local_claim_people', 'local_mixed_claims', 'claim_jobs'])
+      assert.equal((await db.query('SELECT count(*)::int n FROM ' + table)).rows[0].n, 0);
+    console.log(
+      'Conflicting 837s retained exact archives and receipts with no people, claims or jobs.',
+    );
+  } finally {
+    await receipts.close();
+  }
+});

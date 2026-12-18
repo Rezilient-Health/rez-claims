@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.33 explain savings coverage by employer site and period · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.16 reject conflicting synthetic 837 evidence before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.42 surface outstanding pilot decisions in Operations and the evidence export | G3.33 explain savings coverage by employer site and period · awaiting_review | Obtain an approved benchmark, date basis and exclusions before applying savings to registered groups. Continue reviewing the remaining phase gates against local evidence. | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| G3.33 explain savings coverage by employer site and period | B2.16 reject conflicting synthetic 837 evidence before indexing · awaiting_review | Investigate the intermittent register_unavailable response during read-only checks after worker restart. Preserve all disputed register holds. | G3.34 distinguish transient register read failures from evidence holds |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
