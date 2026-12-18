@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.22 verify locally archived member and employer evidence during handoff recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.23 verify payment and 835 continuity across a persisted recovery handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.19 verify employer evidence after backup and restore including dates and transfer links |
-| Current item | H2.22 verify locally archived member and employer evidence during handoff recovery |
+| Previous item | H2.22 verify locally archived member and employer evidence during handoff recovery |
+| Current item | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/local-recovery-handoff / acd00df |
-| Scope / paths | Local synthetic backup and restore tooling, PostgreSQL and archive verification. No external access. C2.5, D2.4 and G1.13 remain open. |
-| Next concrete step | Check payment evidence and pending remittance resumption across fresh processes |
-| Next item in phase | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
-| Next queued package | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
+| Branch / base | feat/recover-pending-remittance / 319f333 |
+| Scope / paths | RP-1755. Local synthetic handoff CLI and PostgreSQL checks for duplicate settlement and 835 release. C2.5, D2.4 and G1.13 remain open. |
+| Next concrete step | Show the latest isolated verification result in the Operations test console |
+| Next item in phase | H2.24 surface recovery drill status for reviewers in Operations |
+| Next queued package | H2.24 surface recovery drill status for reviewers in Operations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.22 evidence below. |
+| Verification | See dated H2.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -779,3 +779,7 @@ GR-02 and GR-03. Codex added a source membership digest, paired record loss, shi
 ### December 17, 2026 — H2.22 verify locally archived member and employer evidence during handoff recovery — awaiting_review
 
 RP-1755. Codex added recovery:prepare, recovery:verify and test:handoff. A retained fingerprint checks the manifest, dump, complete archive and membership evidence across processes. Temporary PostgreSQL 16 passed test:handoff including two clean restores and eight blocked inputs, and the full test:restore drill. CI configuration updated but hosted CI not run. No live records, authorization changes or production recovery. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.23 verify payment and 835 continuity across a persisted recovery handoff — awaiting_review
+
+RP-1755. Codex extended the retained synthetic handoff with one simulated $125 settlement, its register and a pending 835. npm run test:handoff passed two fresh restores and eleven negative cases including altered payment and document evidence. A separate synthetic example was prepared and verified in disposable local PostgreSQL 16, preserving one publication across worker restart. No actual payment, email, claim, partner or production access. C2.5, D2.4 and G1.13 remain open.

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, rm, rename, symlink } from 'node:fs/promises';
@@ -22,6 +23,7 @@ try {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
     assert.match(verified.stdout, /14 submissions · 6 employer revisions/);
+    assert.match(verified.stdout, /one resumed 835 verified across worker restart/);
   };
   const blocked = (hash = key) => {
     const failed = run('verify', hash);
@@ -35,6 +37,17 @@ try {
   const folder = join(root, '.local', 'recovery', record.id);
   const archive = join(folder, 'exchange');
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
+  // A well-formed manifest can still describe the wrong register or pending file.
+  for (const field of ['register', 'content', 'document']) {
+    const mismatch = structuredClone(record);
+    mismatch.settlement[field] = field === 'document' ? crypto.randomUUID() : '0'.repeat(64);
+    const bytes = JSON.stringify(mismatch);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    await writeFile(join(root, '.local', 'recovery-manifests', hash + '.json'), bytes, {
+      flag: 'wx',
+    });
+    blocked(hash);
+  }
   blocked('0'.repeat(64));
   blocked('../invalid');
   for (const path of [manifest, join(folder, 'claims.dump'), sample]) {
@@ -58,7 +71,7 @@ try {
   await rename(saved, sample);
   verify();
   console.log(
-    'Fresh process verified twice. Wrong or invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
+    'Fresh process verified twice. Wrong payment register, remittance content or ID, invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
   );
 } finally {
   await rm(root, { recursive: true, force: true });

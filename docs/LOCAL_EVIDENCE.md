@@ -149,3 +149,7 @@ The first restore exercise registers a person with different employers in 2025 a
 ### Fresh-process recovery · December 17
 
 `npm run test:handoff` generates a synthetic handoff in a temporary directory, closes preparation, then starts a fresh verifier for each case. It verifies two clean restores and rejects an unknown or malformed fingerprint, altered manifest, changed dump, changed archive, unexpected file, missing file and symbolic link. Temporary test data is removed after the test. The standalone preparation command retains its own backup for later verification.
+
+### Settlement and remittance handoff · December 17
+
+The version 2 fresh-process drill records the register digest and pending 835 evidence separately from the database. It verifies payment event counts, the member and employer digest, the $125 register and ledger totals, the complete original file set plus one matching 835, and one publication audit record after each worker start. Three additional cases present an internally hashed manifest with mismatched register, pending document ID or content and require verification to fail.

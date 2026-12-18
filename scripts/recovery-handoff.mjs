@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile, lstat, cp, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { paymentRegister, registerCSV } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { stage } from './contention.mjs';
@@ -28,6 +29,68 @@ async function inventory(root) {
   return files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+async function settlementEvidence(store, batch) {
+  const [run] = await store.list(undefined, batch);
+  const record = run.claims.find((c) => c.scenario === 'professional');
+  assert.equal(record.payment, 'SETTLED');
+  assert.equal(record.remit, 'READY');
+  const outstanding = await store.unsent();
+  assert.equal(outstanding.length, 1);
+  const [doc] = outstanding;
+  assert.equal(doc.kind, '835');
+  assert.equal(doc.claim_id, record.id);
+  const register = paymentRegister(run);
+  assert.equal(register.paid, 12500);
+  return {
+    register: digest(registerCSV(register)),
+    document: doc.id,
+    content: digest(JSON.stringify(doc.payload)),
+  };
+}
+
+async function resumeRemittance(target, store, manifest) {
+  const { batch, settlement } = manifest;
+  assert.deepEqual(await settlementEvidence(store, batch), settlement);
+  const file = join('rehearsal', 'outbound', settlement.document + '.json');
+  assert.ok(!manifest.files.some(([name]) => name === file));
+  // Resume only inside the temporary copy. Reopening the worker must verify
+  // the new file and skip publication on the second pass.
+  for (let pass = 0; pass < 2; pass++) {
+    const worker = await localRuns(target.url, target.root);
+    try {
+      await worker.tick();
+    } finally {
+      await worker.close();
+    }
+    const [run] = await store.list(undefined, batch);
+    const claim = run.claims.find((c) => c.scenario === 'professional');
+    assert.equal(claim.payment, 'SETTLED');
+    assert.equal(claim.remit, 'SENT');
+    assert.equal(paymentRegister(run).paid, 12500);
+    assert.equal((await store.registeredReport(batch)).ledgerNet, 12500);
+    assert.equal((await store.unsent()).length, 0);
+    for (const action of ['RESERVE', 'INITIATE', 'SETTLE', 'REMITTANCE_SENT'])
+      assert.equal(claim.events.filter((e) => e.action === action).length, 1);
+    const docs = claim.documents.filter((d) => d.kind === '835');
+    assert.equal(docs.length, 1);
+    assert.equal(docs[0].id, settlement.document);
+    assert.equal(docs[0].sha256, settlement.content);
+    assert.ok(docs[0].sent && !docs[0].failed && !claim.responseIssue && !claim.bankIssue);
+    const audit = await target.db.query(
+      "SELECT actor FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action='LOCAL_PUBLICATION'",
+      [settlement.document],
+    );
+    assert.deepEqual(audit.rows, [{ actor: 'worker' }]);
+    const files = await inventory(target.root);
+    assert.deepEqual(
+      files.filter(([name]) => name !== file),
+      manifest.files,
+    );
+    assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
+    await verifyEmployerDigest(target.db, manifest.members);
+  }
+}
+
 async function prepare() {
   const id = randomUUID();
   for (const path of ['.local', storage, evidence]) {
@@ -38,9 +101,23 @@ async function prepare() {
   await mkdir(folder, { mode: 0o700 });
   try {
     const manifest = await sandbox(async (source) => {
-      const batch = await stage(source, 1, async ({ store, rows, ids }) => {
+      const { batch, settlement } = await stage(source, 1, async ({ store, rows, ids }) => {
         await stageTransfer(store, rows[0].personId);
-        return ids[0];
+        const { id, version } = rows[0];
+        await store.command({ id, version, action: 'approve' }, 'reviewer');
+        await store.command({ id, version: version + 1, action: 'reserve' }, 'finance');
+        await store.command({ id, version: version + 2, action: 'initiate' }, 'finance');
+        await store.command(
+          {
+            id,
+            version: version + 3,
+            action: 'settle',
+            confirmedCents: 12500,
+            bankReference: randomUUID(),
+          },
+          'finance',
+        );
+        return { batch: ids[0], settlement: await settlementEvidence(store, ids[0]) };
       });
       const members = await employerDigest(source.db);
       const files = await inventory(source.root);
@@ -50,7 +127,7 @@ async function prepare() {
       const exchange = join(folder, 'exchange');
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
-      return { version: 1, id, batch, members, files, dump: digest(dump) };
+      return { version: 2, id, batch, members, files, dump: digest(dump), settlement };
     });
     const bytes = JSON.stringify(manifest) + '\n';
     const fingerprint = digest(bytes);
@@ -73,7 +150,7 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.equal(manifest.version, 1);
+  assert.ok(manifest.version === 1 || manifest.version === 2);
   assert.match(manifest.id, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
   const folder = join(storage, manifest.id);
   await directory(folder);
@@ -106,6 +183,10 @@ async function verify(fingerprint) {
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',
         );
+        if (manifest.version === 2) {
+          await resumeRemittance(target, store, manifest);
+          return;
+        }
         const worker = await localRuns(target.url, target.root);
         await worker.close();
         assert.deepEqual(await inventory(target.root), manifest.files);
@@ -115,6 +196,10 @@ async function verify(fingerprint) {
     },
     { migrate: false },
   );
+  if (manifest.version === 2)
+    console.log(
+      'One simulated $125 settlement and one resumed 835 verified across worker restart.',
+    );
   console.log(
     'Verified synthetic restore · 14 submissions · 6 employer revisions · archive and membership matched.',
   );
