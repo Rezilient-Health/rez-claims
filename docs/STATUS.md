@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.35 connect investigation findings to specialist notes and unresolved follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.8 verify stable-file polling across interrupted listings and files changed during read · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
-| Current item | E2.35 connect investigation findings to specialist notes and unresolved follow-up |
+| Previous item | E2.35 connect investigation findings to specialist notes and unresolved follow-up |
+| Current item | B3.8 verify stable-file polling across interrupted listings and files changed during read |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 24b9fb6 |
-| Scope / paths | Claim investigation drawer, specialist form, fixed note templates, guidance and tests. Preserve reviewer edits, claim scope, assignment checks and evidence-linked confirmation. |
-| Next concrete step | Review the specialist handoff on the two saved Pricing escalations and continue the B3 intake checks |
-| Next item in phase | B3.8 verify stable-file polling across interrupted listings and files changed during read |
-| Next queued package | B3.8 verify stable-file polling across interrupted listings and files changed during read |
+| Branch / base | feat/patient-link-alerts / 15ec694 |
+| Scope / paths | Local file adapter, intake poller and synthetic harnesses. Preserve two equal sizes or age over sixty seconds, verify archive before recording, use no partner data. |
+| Next concrete step | Review local intake evidence and verify SFTP listing and read consistency |
+| Next item in phase | B3.9 verify SFTP listing and read consistency in the isolated exchange |
+| Next queued package | B3.9 verify SFTP listing and read consistency in the isolated exchange |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.35 evidence below. |
+| Verification | See dated B3.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1295,3 +1295,7 @@ B3 local synthetic intake. Receipt store reports replay or new receipt. Worker l
 ### December 18, 2026 — E2.35 connect investigation findings to specialist notes and unresolved follow-up — awaiting_review
 
 E2 / assisted review. Connected approved fixed-template drafts to Specialist note, kept manual text separate, surfaced unresolved evidence and the related exception, and retained the confirmed note with follow-up controls. Updated agent guidance and both walkthroughs. The server rechecks the template, assignment, evidence and revision. npm build and 190 tests, isolated PostgreSQL investigation checks, desktop/mobile Operations, 24 Demo scenarios and two-reviewer handoff passed. Deployed matching local web, API and worker images without migrations. Read-only Chromium check found 1,128 claims in 82 runs and two escalations. Confirmed a draft match and a follow-up path with zero API writes. No live AI, partner contact, resolution or payment. Human review pending.
+
+### December 18, 2026 — B3.8 verify stable-file polling across interrupted listings and files changed during read — awaiting_review
+
+Domain poller, worker, registry backup and local, API and S3 adapters carry listed revisions through reads. Tests cover interrupted observations, the age boundary, descriptor replacement and stale ETags. npm run build, npm test (193), local:smoke, receipt-restart, mixed-receipt-drill --browser, isolated-operations (desktop and mobile), demo-scenarios (24) and demo-handoff passed on synthetic data. PostgreSQL client concurrent-query deprecation warning remains. No partner access or live worker rollout. Human review pending.

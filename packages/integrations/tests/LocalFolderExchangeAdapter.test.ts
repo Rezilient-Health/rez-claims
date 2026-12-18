@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -97,4 +97,26 @@ test('outbound verification reads a known key without writing or following links
     await assert.rejects(adapter.outboundDigest(key), { message: 'LOCAL_OUTBOUND_READ_FAILED' });
   }
   assert.deepEqual((await readdir(join(root, 'outbound'))).sort(), ['link.json', 'saved.json']);
+});
+
+test('a replacement while the original descriptor is open invalidates its bytes', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const key = 'synthetic.dat';
+  const path = join(root, 'inbound', key);
+  const temp = join(root, 'replacement');
+  await writeFile(path, 'FIRST');
+  await writeFile(temp, 'OTHER');
+  const [item] = await adapter.listExpectedInbound([key]);
+  const handle = await open(path);
+  await handle.close();
+  const prototype = Object.getPrototypeOf(handle);
+  const read = prototype.readFile;
+  t.mock.method(prototype, 'readFile', async function (this: typeof handle) {
+    const bytes = await read.call(this);
+    await rename(temp, path);
+    return bytes;
+  }, { times: 1 });
+  await assert.rejects(adapter.readInbound(key, item!.revision), /LOCAL_READ_FAILED/);
+  const [next] = await adapter.listInbound();
+  assert.deepEqual(await adapter.readInbound(key, next!.revision), Buffer.from('OTHER'));
 });

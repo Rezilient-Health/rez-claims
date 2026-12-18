@@ -105,7 +105,7 @@ export async function localRuns(
         const expected = new Set(keys);
         return (await files.listInbound()).filter((file) => expected.has(file.key));
       },
-      readInbound: (key) => files.readInbound(key),
+      readInbound: (key, revision) => files.readInbound(key, revision),
       archive: (key, bytes) => files.archive(key, bytes),
     },
     receipts,

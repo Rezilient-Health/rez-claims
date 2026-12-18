@@ -104,10 +104,10 @@ export class S3ExchangeAdapter implements ClaimFileExchangePort {
     if (bytes.length !== size) throw new Error();
     return bytes;
   }
-  async readInbound(key: string) {
+  async readInbound(key: string, revision?: string) {
     try {
       const listed = this.listed.get(key);
-      if (!listed) throw new Error();
+      if (!listed || (revision !== undefined && listed.etag !== revision)) throw new Error();
       return await this.read(
         this.layout.exchangeBucket,
         this.layout.inboundPrefix + key,

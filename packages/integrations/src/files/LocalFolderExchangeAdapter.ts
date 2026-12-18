@@ -1,4 +1,4 @@
-import { constants } from 'node:fs';
+import { constants, type BigIntStats } from 'node:fs';
 import { link, lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -8,6 +8,20 @@ type Area = 'inbound' | 'archive' | 'outbound';
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const isCode = (error: unknown, code: string) =>
   error instanceof Error && 'code' in error && error.code === code;
+
+// Exclude access time because a read may change it. The opaque revision
+// distinguishes atomic replacements even with the same size and mtime.
+function revisionOf(stat: BigIntStats) {
+  return createHash('sha256')
+    .update([stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join('/'))
+    .digest('hex');
+}
+
+function observation(key: string, stat: BigIntStats): InboundObject {
+  const size = Number(stat.size);
+  if (!Number.isSafeInteger(size) || size < 0) throw Error('INVALID_FILE_SIZE');
+  return { key, size, modifiedAt: stat.mtime, revision: revisionOf(stat) };
+}
 
 /** Synthetic, single-host adapter. Directory ownership must be exclusive to the developer.
  * Atomic hard-link publication provides no-overwrite behavior; this is not S3 Object Lock.
@@ -61,9 +75,9 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     try {
       const objects: InboundObject[] = [];
       for (const key of new Set(keys)) {
-        const info = await lstat(await this.path('inbound', key));
+        const info = await lstat(await this.path('inbound', key), { bigint: true });
         if (!info.isFile() || info.isSymbolicLink()) throw new Error();
-        objects.push({ key, size: info.size, modifiedAt: info.mtime });
+        objects.push(observation(key, info));
       }
       return objects.sort((a, b) => a.key.localeCompare(b.key));
     } catch { throw new Error('LOCAL_LIST_FAILED'); }
@@ -79,17 +93,32 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
         // No raw file names are logged or included in errors.
         if (!entry.isFile()) continue;
         const path = await this.path('inbound', entry.name);
-        const stat = await lstat(path);
+        const stat = await lstat(path, { bigint: true });
         if (!stat.isFile() || stat.isSymbolicLink()) continue;
-        objects.push({ key: entry.name, size: stat.size, modifiedAt: stat.mtime });
+        objects.push(observation(entry.name, stat));
       }
       return objects.sort((a, b) => a.key.localeCompare(b.key));
     } catch { throw new Error('LOCAL_LIST_FAILED'); }
   }
 
-  async readInbound(key: string): Promise<Uint8Array> {
-    try { return await this.readFile(await this.path('inbound', key)); }
-    catch { throw new Error('LOCAL_READ_FAILED'); }
+  async readInbound(key: string, revision?: string): Promise<Uint8Array> {
+    try {
+      const path = await this.path('inbound', key);
+      const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const before = await file.stat({ bigint: true });
+        const expected = revision ?? revisionOf(before);
+        if (!before.isFile() || revisionOf(before) !== expected) throw Error('INPUT_CHANGED');
+        const bytes = await file.readFile();
+        // A writer may modify the descriptor or replace the directory entry.
+        if (
+          BigInt(bytes.length) !== before.size ||
+          revisionOf(await file.stat({ bigint: true })) !== expected ||
+          revisionOf(await lstat(path, { bigint: true })) !== expected
+        ) throw Error('INPUT_CHANGED');
+        return bytes;
+      } finally { await file.close(); }
+    } catch { throw new Error('LOCAL_READ_FAILED'); }
   }
 
   async readVerifiedArchive(digest:string):Promise<Buffer|null>{

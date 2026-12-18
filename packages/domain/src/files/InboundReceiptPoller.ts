@@ -53,7 +53,7 @@ export class InboundReceiptPoller {
 
       let stage: IntakeStage = 'READ_INPUT';
       try {
-        const bytes = await this.files.readInbound(key);
+        const bytes = await this.files.readInbound(key, revision);
         if (bytes.byteLength !== size) {
           this.previous.delete(sourceHash);
           continue;

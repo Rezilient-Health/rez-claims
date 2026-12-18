@@ -29,8 +29,8 @@ export async function loadMixedSample(
     const poller = new InboundReceiptPoller(
       {
         listInbound: () => files.listExpectedInbound([key]),
-        readInbound: async () => {
-          const current = await files.readInbound(key);
+        readInbound: async (_, revision) => {
+          const current = await files.readInbound(key, revision);
           if (!bytes.equals(current)) throw Error('SAMPLE_MISMATCH');
           return current;
         },

@@ -80,6 +80,8 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
   assert.equal((await poll.poll(Date.now())).recorded, 1);
   assert.equal((await poll.poll(Date.now())).recorded, 0);
   version = 'version2';
+  await exchange.listInbound();
+  await assert.rejects(exchange.readInbound('sub/test', 'version1'), /EXCHANGE_READ_FAILED/);
   assert.equal((await poll.poll(Date.now())).recorded, 1);
   const restart = new InboundReceiptPoller(new S3ExchangeAdapter(s3, layout), receipts);
   const replay = await restart.poll(Date.now());

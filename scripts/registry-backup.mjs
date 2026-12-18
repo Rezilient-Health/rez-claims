@@ -29,7 +29,7 @@ export async function stageFamily(source) {
       const poller = new InboundReceiptPoller(
         {
           listInbound: () => files.listExpectedInbound([key]),
-          readInbound: () => files.readInbound(key),
+          readInbound: (_, revision) => files.readInbound(key, revision),
           archive: (name, data) => files.archive(name, data),
         },
         receipts,

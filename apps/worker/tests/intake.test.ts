@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -206,4 +206,49 @@ test('failed archive verification withholds processing and health until the retr
       { event: 'worker_poll_recovered' },
     ],
   );
+});
+
+test('missing and failed listings interrupt consecutive size checks at the age threshold', async (t) => {
+  const { now, files, receipts, put } = await fixture(t);
+  await put('SYNTHETIC');
+  const list = files.listInbound.bind(files);
+  const threshold = (await list())[0]!.modifiedAt.getTime() + 60_000;
+  const poller = new InboundReceiptPoller(files, receipts);
+  assert.equal((await poller.poll(now)).recorded, 0);
+  files.listInbound = async () => [];
+  await poller.poll(now);
+  files.listInbound = list;
+  assert.equal((await poller.poll(threshold)).recorded, 0);
+  files.listInbound = async () => { throw Error('offline'); };
+  await assert.rejects(poller.poll(threshold), /offline/);
+  files.listInbound = list;
+  assert.equal((await poller.poll(threshold)).recorded, 0);
+  assert.equal((await poller.poll(threshold)).recorded, 1);
+  assert.equal((await new InboundReceiptPoller(files, receipts).poll(threshold + 1)).recorded, 1);
+});
+
+test('same-size swaps preserve timestamps but invalidate the listed and cached revisions', async (t) => {
+  const { root, now, files, records, receipts, inbound, put } = await fixture(t);
+  await put('FIRST', 61_000);
+  const replace = async (value: string) => {
+    const temp = join(root, 'replacement');
+    const date = new Date(now - 61_000);
+    await writeFile(temp, value);
+    await utimes(temp, date, date);
+    await rename(temp, inbound);
+  };
+  const poller = new InboundReceiptPoller(files, receipts);
+  const read = files.readInbound.bind(files);
+  files.readInbound = async (key, revision) => {
+    await replace('OTHER');
+    return read(key, revision);
+  };
+  assert.equal((await poller.poll(now)).firstFailure, 'READ_INPUT');
+  assert.deepEqual(await readdir(join(root, 'archive')), []);
+  files.readInbound = read;
+  assert.equal((await poller.poll(now)).recorded, 1);
+  await replace('THIRD');
+  assert.equal((await poller.poll(now)).recorded, 1);
+  assert.deepEqual(records.map(row => row.sha256),
+    ['OTHER', 'THIRD'].map(value => createHash('sha256').update(value).digest('hex')));
 });

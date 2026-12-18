@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.35 connect investigation findings to specialist notes and unresolved follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.8 verify stable-file polling across interrupted listings and files changed during read · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B3.8** — Bind local reads to the listed file revision, reject mid-read changes and verify interrupted listings reset stability.
 - [x] **E2.35** — Draft a specialist finding, preserve human confirmation and show the next safe action for unresolved claims.
 - [x] **B3.7** — Distinguish replays from new receipts and verify repeated deliveries, archive faults and recovery across fresh worker processes.
 - [x] **B3.6** — Separate worker failure stages and verify recovery without exposing claim data or masking archive failures.
