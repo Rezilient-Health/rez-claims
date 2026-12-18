@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.9 keep claim cards stable and surface the AI investigation action · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.10 preserve evidence for confirmed assisted reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.8 verify assisted referrals and specialist notes against pinned evidence |
-| Current item | D4.9 keep claim cards stable and surface the AI investigation action |
+| Previous item | D4.9 keep claim cards stable and surface the AI investigation action |
+| Current item | D4.10 preserve evidence for confirmed assisted reviews |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / fede821 |
-| Scope / paths | Handoff §§10–11. Responsive claim header, AI action and separate review panel in Demo and Local Claims. No authorization changes. |
-| Next concrete step | Review the switch and separate investigation actions in Demo and Local Claims |
+| Branch / base | feat/patient-link-alerts / 94a2ed5 |
+| Scope / paths | Local review history, contracts, DB migration, Demo events and browser drills. No live inference or new permission. |
+| Next concrete step | Review the confirmed evidence display and confirm live investigation governance |
 | Next item in phase | D4.2 confirm live use and investigation governance |
 | Next queued package | D4.2 confirm live use and investigation governance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D4.9 evidence below. |
+| Verification | See dated D4.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1007,3 +1007,7 @@ Codex added shared deterministic review templates in packages/contracts/src/inve
 ### December 17, 2026 — D4.9 keep claim cards stable and surface the AI investigation action — awaiting_review
 
 Codex updated Investigation, InvestigationPlan, investigation.css, both browser scripts, agent instructions and workflow guides. The switch only enables a separate action. Opening the investigation panel leaves the record unchanged. Closing it clears drafts. npm run check passed 160 tests. The final web build, node scripts/phone-demo.mjs at 320, 390 and 430 px and node scripts/isolated-operations.mjs with disposable PostgreSQL passed. Tests cover stable switch geometry, drawer resizing after animation, evidence changes, roles and confirmation. The existing pg concurrency deprecation warning remains. Guidance uses synthetic examples only. Live inference and governance remain pending review.
+
+### December 17, 2026 — D4.10 preserve evidence for confirmed assisted reviews — awaiting_review
+
+Codex added investigation references to local_review_actions, local contracts, LocalClaims, LocalRunPage and Operations. Demo marks only confirmed scripted referrals in preview history. Updated instructions, guides and tests. npm run check passed before the new replay case. npm test passed 161 tests with loopback access including replay. scripts/investigation-drill.mjs and scripts/isolated-operations.mjs passed on disposable PostgreSQL, including malformed references, competing confirmations, manual notes, role checks, reload and responsive evidence display. scripts/phone-demo.mjs passed at 320, 390 and 430 px. Applied migration 20261217001200 to the local synthetic preview and restarted its API. Health, preview and local-runs passed. All 1,128 claims remained and no old action was backfilled. Existing pg deprecation warning remains. No live model, external system or payment activated. Human acceptance pending.

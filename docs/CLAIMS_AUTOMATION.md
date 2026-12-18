@@ -14,6 +14,12 @@ The offline refresh makes one attempt with a two-minute timeout and accepts at m
 
 These are local execution and file limits. They do not impose a provider token or spending cap. This authoring script does not write clinical decision records. Runtime inference, live budgets and production logging remain separate decisions.
 
+## Review confirmed actions
+
+In Local Claims, expand **Review team** and choose **Evidence at confirmation** on a new AI-assisted referral or note. Operations history shows the same entry. It records the review revision, acting role, 837 fingerprint, roster ID and schedule ID checked at confirmation. The references identify the inputs used at that moment. They do not prove coverage or establish a payable rate. Older entries without these references stay unlabeled. Manual actions, declined suggestions and closed drafts never receive an assisted evidence record.
+
+In Demo, **AI-assisted referral** marks a confirmed scripted escalation in the walkthrough and history. It has no operational evidence record.
+
 ## Work through an escalation
 
 The investigation panel combines a prepared claims guide with checks of the current screen's synthetic data. It shows the evidence, gaps and suggested action. The app makes no live model call. Turning the switch off disables the panel button.

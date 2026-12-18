@@ -439,7 +439,8 @@ export function ClaimFlow({
               kind: 'demo',
               claim: c,
               disabled: busy,
-              escalate: () => submit('Escalate review'),
+              escalate: () =>
+                run({ id: c.id, revision: c.history.length, action: 'Escalate review', assisted: true }),
             }}
             reasons={
               escalatedReceipt || c.stage === 'held' || c.stage === 'review'
@@ -467,6 +468,7 @@ export function ClaimFlow({
                 <small>Simulated match · MPI disconnected · Payer unverified</small>
               </div>
             )}
+            {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
             <p>{next}</p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">

@@ -177,6 +177,7 @@ model local_batches {
  claims local_claims[]
 }
 model local_review_actions {
+ investigation Json?
  acting_role String?
  proposal Json?
  claim_id String @db.Uuid

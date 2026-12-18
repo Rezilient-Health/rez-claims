@@ -139,7 +139,7 @@ export function Demo() {
             <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>
               <Icon name="history" />
               <strong>{e.id}</strong>
-              {e.action}
+              {e.action}{e.assisted && ' · AI-assisted referral'}
               <small>{stamp(e.at)}</small>
               <Icon name="next" />
             </button>
@@ -409,7 +409,7 @@ export function Demo() {
             </div>
             {claim.history.map((h) => (
               <div className="row line" key={h.revision}>
-                {h.action}
+                {h.action}{h.assisted && ' · AI-assisted referral'}
                 <small>{stamp(h.at)}</small>
               </div>
             ))}

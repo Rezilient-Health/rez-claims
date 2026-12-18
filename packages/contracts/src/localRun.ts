@@ -34,6 +34,11 @@ export const LineProposal = z.strictObject({
   proposedTotal: z.int().nonnegative(),
 });
 export type LineProposal = z.infer<typeof LineProposal>;
+export const InvestigationEvidence = z.strictObject({
+  source: z.string().regex(/^[a-f0-9]{64}$/),
+  roster: z.uuid(),
+  schedule: z.uuid(),
+});
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('propose_line'),
@@ -51,13 +56,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('review_update'),
-    investigation: z
-      .strictObject({
-        source: z.string().regex(/^[a-f0-9]{64}$/),
-        roster: z.uuid(),
-        schedule: z.uuid(),
-      })
-      .optional(),
+    investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
     operation: z.enum(['ASSIGN', 'NOTE', 'ESCALATE', 'RETURN']),
@@ -226,6 +225,7 @@ export const LocalRuns = z.array(
             owner: z.enum(reviewTeams),
             acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
+            investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),
           }),

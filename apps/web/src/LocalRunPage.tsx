@@ -1,3 +1,4 @@
+import { InvestigationHistory } from './InvestigationHistory.js';
 import { LocalReviewChecks } from './ReviewChecks.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
@@ -1111,6 +1112,7 @@ export function LocalRunPage() {
                           {readable(u.owner)}
                         </b>{' '}
                         {u.note}
+                        <InvestigationHistory entry={u} />
                         {u.proposal && <ProposalSummary proposal={u.proposal} />}
                         <small>
                           {new Date(u.at).toLocaleString()} ·{' '}

@@ -73,6 +73,7 @@ export const ReviewCommand = z.strictObject({
   id: z.string().regex(/^WM-\d{5}$/),
   revision: z.int().nonnegative(),
   action: ReviewAction,
+  assisted: z.literal(true).optional(),
   replyDelivery: z
     .string()
     .regex(/^835-WM-\d{5}-[1-9]\d{0,9}$/)

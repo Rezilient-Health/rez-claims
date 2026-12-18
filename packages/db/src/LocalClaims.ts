@@ -502,6 +502,7 @@ export function createLocalClaims(
           revision,
           actor_id: actor.actorId,
           acting_role: actingRole,
+          ...(command.investigation && { investigation: command.investigation }),
           owner,
           action: operation,
           note,

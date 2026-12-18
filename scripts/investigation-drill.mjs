@@ -66,6 +66,33 @@ await browserSandbox((lab) =>
       await api.run('pricing', note);
       await assert.rejects(api.run('pricing', note), /command_conflict/);
       const after = await find('unlisted');
+      assert.deepEqual(
+        after.updates.map((u) => u.investigation),
+        [cmd.investigation, note.investigation],
+      );
+      for (const bad of [
+        { ...cmd.investigation, extra: 'untrusted' },
+        { ...cmd.investigation, source: null },
+      ]) {
+        await assert.rejects(
+          lab.db.query('UPDATE local_review_actions SET investigation=$1 WHERE claim_id=$2', [
+            bad,
+            c.id,
+          ]),
+          { code: '23514' },
+        );
+      }
+      await api.run('pricing', {
+        action: 'review_update',
+        id: c.id,
+        version: after.version,
+        operation: 'NOTE',
+        owner: 'PRICING',
+        note: 'Manual pricing check.',
+      });
+      const manual = await find('unlisted');
+      assert.equal(manual.updates.at(-1).investigation, null);
+      assert.deepEqual(manual.updates.slice(0, 2), after.updates);
       assert.equal(after.escalated, true);
       assert.equal(after.claim, 'HELD');
       assert.deepEqual(

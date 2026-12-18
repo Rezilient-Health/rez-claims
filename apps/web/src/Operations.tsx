@@ -1,3 +1,4 @@
+import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
 import { MixedReceipt } from './MixedReceipt.js';
 import { AlertPanel } from './AlertPanel.js';
@@ -560,9 +561,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         </div>
                       ))}
                       {c.updates.map((u) => (
-                        <p key={u.revision}>
-                          {stamp(u.at)} · {u.owner} · {u.note}
-                        </p>
+                        <div key={u.revision}>
+                          <p>{stamp(u.at)} · {u.owner} · {u.note}</p>
+                          <InvestigationHistory entry={u} />
+                        </div>
                       ))}
                     </section>
                     <section>

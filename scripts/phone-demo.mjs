@@ -88,6 +88,7 @@ try {
           await planStep('Approve suggestion');
           assert.deepEqual(demo.list(), saved);
           await planStep('Send demo escalation');
+          await page.getByText('AI-assisted referral · Confirmed in Demo').waitFor();
           await page.getByRole('heading', { name: /Escalated · Manual review/ }).waitFor();
           assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
           continue;

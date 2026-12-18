@@ -21,6 +21,8 @@ function fixture(t: TestContext, index: number) {
   return {
     get,
     attempt,
+    assisted: (action: Action) =>
+      demo.update({ id: get().id, revision: get().history.length, action, assisted: true }),
     run(...actions: Action[]) {
       for (const action of actions) assert.ok(attempt(action), action);
     },
@@ -340,3 +342,18 @@ for (const reconciled of [false, true]) {
     },
   );
 }
+
+test('Demo records assistance only for a confirmed referral and replays the same hold', (t) => {
+  const { get, run, assisted, replay } = fixture(t, 1);
+  assert.equal(assisted('Archive file'), false);
+  run(...toEligibility, 'Check eligibility', 'Price claim');
+  assert.equal(assisted('Approve claim'), false);
+  assert.ok(assisted('Escalate review'));
+  assert.equal(get().history.at(-1)?.assisted, true);
+  assert.equal(get().stage, 'held');
+  assert.equal(assisted('Resolve hold'), false);
+  run('Resolve hold');
+  assert.equal(get().history.at(-1)?.assisted, undefined);
+  assert.equal(assisted('Escalate review'), false);
+  replay();
+});

@@ -1078,7 +1078,9 @@ try {
   await button('Escalate with AI').click();
   await plan.getByText('Escalate to Pricing.').waitFor();
   // Measure the drawer once its slide-in transition has finished.
-  await plan.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  await plan.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)),
+  );
   await checkPhonePanel(p, plan);
   await checkResizing(p, plan);
   await button('Decline suggestion').click();
@@ -1128,6 +1130,24 @@ try {
   await p.reload();
   await p.getByLabel('Specialist note').waitFor();
   const afterPlan = (await snapshotRun())[0].claims.find((c) => c.id === heldClaim.id);
+  await p
+    .locator('summary')
+    .filter({ hasText: /Review team ·/ })
+    .click();
+  for (const kind of ['referral', 'note']) {
+    const summary = p.getByText('AI-assisted ' + kind + ' · Evidence at confirmation', {
+      exact: true,
+    });
+    await summary.click();
+    const evidence = summary.locator('..');
+    for (const ref of [
+      afterPlan.submission.source.sha256,
+      afterPlan.review.roster,
+      afterPlan.review.schedule,
+    ])
+      await evidence.getByText(ref, { exact: false }).waitFor();
+    await checkPhonePanel(p, evidence);
+  }
   assert.equal(afterPlan.owner, 'PRICING');
   assert.equal(afterPlan.escalated, true);
   assert.equal(afterPlan.claim, 'HELD');

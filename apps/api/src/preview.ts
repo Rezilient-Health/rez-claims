@@ -253,6 +253,7 @@ export function createPreview(directory: string) {
   function apply(event: Claim['history'][number], persist: boolean) {
     const claim = claims.find((row) => row.id === event.id);
     if (!claim || event.revision !== claim.history.length) return false;
+    if (event.assisted && (event.action !== 'Escalate review' || claim.resolved)) return false;
     const expectedReply =
       event.action === 'Simulate unmatched 999'
         ? disputedDelivery(claim)
