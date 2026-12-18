@@ -184,6 +184,7 @@ function RecordedPayment({ row, reference, batch }: Match & { batch: LocalRuns[n
 }
 
 export function BankLookup({
+  conflicts,
   batch,
   stale,
   rows,
@@ -192,6 +193,7 @@ export function BankLookup({
 }: {
   batch: LocalRuns[number];
   stale: boolean;
+  conflicts: ReadonlyMap<string, string>;
   rows: CaseRow[];
   query: string;
   search: (s: string) => void;
@@ -200,6 +202,7 @@ export function BankLookup({
   const matches = ref
     ? rows.filter((row) => bankReferences(row).some((value) => value.toLowerCase() === ref))
     : [];
+  const linked = matches.length === 1 ? conflicts.get(matches[0]!.id) : undefined;
   return (
     <section className="bank-lookup" aria-label="Bank reference history">
       <label htmlFor="posted-reference">Find a bank reference across runs</label>
@@ -219,9 +222,40 @@ export function BankLookup({
             No exact posting found. Check the full reference and refresh Operations.
           </p>
         ) : matches.length > 1 ? (
-          <p role="alert">
-            Multiple claims use this reference. Pause settlement and review bank history.
-          </p>
+          <>
+            <p role="alert">
+              Multiple claims use this reference. Pause settlement and review bank history.
+            </p>
+            {matches.map((row) => (
+              <article key={row.id}>
+                <strong>
+                  Run {row.batch.slice(0, 8)} · Claim {row.id.slice(0, 8)}
+                </strong>
+                <p>
+                  {[
+                    row.dispatchReference?.toLowerCase() === ref && 'Bank instruction',
+                    row.bank.some((value) => value.toLowerCase() === ref) && 'Bank event',
+                    row.returnReference?.toLowerCase() === ref && 'Return',
+                    row.unmatchedReference?.toLowerCase() === ref && 'Missing authorization',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+                  Review claim {row.id.slice(0, 8)}
+                </Link>
+              </article>
+            ))}
+          </>
+        ) : linked ? (
+          <>
+            <p role="alert">
+              Another claim uses a linked bank reference. Verify both histories before continuing.
+            </p>
+            <button className="claim-button" onClick={() => search(linked)}>
+              Compare linked claims
+            </button>
+          </>
         ) : matches[0]!.batch === batch.id ? (
           <RecordedPayment row={matches[0]!} reference={ref} batch={batch} />
         ) : (

@@ -35,6 +35,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   bankReferences,
+  bankReferenceConflicts,
   Overview,
   exception,
   Settings,
@@ -309,11 +310,13 @@ export function Operations({ simulation }: { simulation: boolean }) {
     focus.claim === 'APPROVED'
       ? paymentRegister(batch).rows.find((r) => r.trace === c.id)
       : undefined;
+  const conflicts = bankReferenceConflicts(tab === 'Payments' ? rows : []);
   const paymentCurrent =
     payment &&
     batch &&
     c &&
     focus &&
+    !conflicts.has(c.id) &&
     paymentRecordsAgree(batch.id, c, focus) &&
     payment.approvedCents === focus.amount;
   const paymentRows = new Map(
@@ -323,6 +326,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
     !batch ||
     !info ||
     stale ||
+    conflicts.has(claim.id) ||
     !paymentRecordsAgree(batch.id, claim, paymentRows.get(claim.id)) ||
     !!paymentRows.get(claim.id)?.reservationIssue ||
     !!claim.bankIssue ||
@@ -1124,8 +1128,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
             <>
               <h2>Payment unavailable</h2>
               <p role="alert">
-                The claim and run could not be verified together. Refresh the records or select a
-                payment from the batch list.
+                {focus && conflicts.has(focus.id)
+                  ? 'Multiple claims use bank reference ' + conflicts.get(focus.id) + '. Compare their histories in Payment batches.'
+                  : 'The claim and run could not be verified together. Refresh the records or select a payment from the batch list.'}
               </p>
               <Link className="claim-button" to={path('Payments')}>
                 Payment batches
@@ -1324,6 +1329,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           · {trace && 'Batch ' + short(trace) + ' · '}
                           {returned ? 'RETURNED' : x.payment} · {x.remit}
                         </span>
+                        {conflicts.has(x.id) && <p role="alert">Bank reference shared with another claim. Review the reference in Settlement review.</p>}
                         {!current && (
                           <p role="alert">
                             Payment records differ. Refresh Operations before reviewing this
@@ -1432,6 +1438,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           )}
           {batch && (
             <SettlementReview
+              conflicts={conflicts}
               stale={stale}
               key={batch.id}
               batch={batch}

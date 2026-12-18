@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { matchSettlements, settlementHeader } from '@rez-claims/contracts';
+import { bankReferenceConflicts, matchSettlements, settlementHeader } from '@rez-claims/contracts';
 test('settlement preview refuses conflicting, unknown or ineligible payments', () => {
   const trace = randomUUID(),
     ref = randomUUID(),
@@ -99,5 +99,26 @@ test('an unresolved authorization blocks settlement across runs without blocking
       )[0]?.status,
       'Authorization on hold',
     );
+  }
+});
+
+test('shared bank references hold every affected trace but permit a dispatch and settlement on the same trace', () => {
+  const ref = randomUUID();
+  const first = { id: randomUUID(), bank: [ref], dispatchReference: ref };
+  const safe = { id: randomUUID(), bank: [randomUUID()] };
+  assert.equal(bankReferenceConflicts([first, safe]).size, 0);
+  const others = [
+    { id: randomUUID(), bank: [ref.toUpperCase()] },
+    { id: randomUUID(), bank: [], dispatchReference: ref },
+    { id: randomUUID(), bank: [], returnReference: ref },
+    { id: randomUUID(), bank: [], unmatchedReference: ref },
+  ];
+  for (const rows of [
+    [first, safe, ...others],
+    [...others, safe, first],
+  ]) {
+    const conflicts = bankReferenceConflicts(rows);
+    assert.equal(conflicts.has(safe.id), false);
+    for (const row of [first, ...others]) assert.equal(conflicts.get(row.id), ref);
   }
 });

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.34 verify bank statement matching across disputed references and multiple claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
-| Current item | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
+| Previous item | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
+| Current item | F2.34 verify bank statement matching across disputed references and multiple claims |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3f7f786 |
-| Scope / paths | Operations, SettlementReview, BankLookup, payment record contracts and browser checks with disposable synthetic data. No partner or bank calls. |
-| Next concrete step | Review automatic lookup recovery and check statement conflicts across claims |
-| Next item in phase | F2.34 verify bank statement matching across disputed references and multiple claims |
-| Next queued package | F2.34 verify bank statement matching across disputed references and multiple claims |
+| Branch / base | feat/patient-link-alerts / 2098b57 |
+| Scope / paths | Operations Finance controls, lookup and statement verification, synthetic reference conflicts in contract and isolated browser tests. No external connections. |
+| Next concrete step | Review the Finance comparison and verify recovery against conflicting saved bank evidence |
+| Next item in phase | F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary |
+| Next queued package | F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.33 evidence below. |
+| Verification | See dated F2.34 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1227,3 +1227,7 @@ Demo and Local claims now open Review checks in a separate sidebar card or phone
 ### December 18, 2026 — F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads — awaiting_review
 
 Finance lookup shares the selected run with settlement review and verifies the complete payment record for other runs. Failed refreshes and changed references withhold results. scripts/bank-review-browser.mjs passed in disposable PostgreSQL, including a changed return reference at the same version, automatic recovery with the search intact and no new command, stale versions, unavailable overview and narrow phone widths. npm run check passed 187 tests. All 24 Demo scenarios and demo-handoff passed. No changes to bank authorization or independent Demo actions. See docs/REVIEW_PREVIEW.md. Human review pending.
+
+### December 18, 2026 — F2.34 verify bank statement matching across disputed references and multiple claims — awaiting_review
+
+Operations identifies references shared across claims and shows links to the affected histories. Settlement, reconciliation and return actions pause for conflicting claims. A dispatch and settlement for the same claim remain valid. npm run check passed 188 tests, all 24 Demo claims and demo-handoff passed. scripts/bank-review-browser.mjs passed in isolated PostgreSQL with direct and linked conflicts, mobile resizing, hidden posting controls, and recovery without automatic writes. Synthetic overview faults only. Human review pending.

@@ -124,6 +124,8 @@ Reopen the escalation from **Review queue** and compare the payment trace, settl
 
 In **Operations → Payments**, paste a full settlement or return reference into **Find a bank reference across runs**. The selected run uses the same records as the settlement form. A match in another run loads that run separately. Finance can compare the claim trace, bank events and 835 against the statement.
 
+If multiple claims use a bank reference, choose **Compare claims** in Settlement review. Each result shows the run, claim and type of bank record. Open each claim to compare its history. A search for an associated settlement can also flag a shared return. Choose **Compare linked claims** to inspect that conflict. Operations pauses settlement, reconciliation and return controls on affected claims. A bank instruction and its settlement can share a reference on the same claim.
+
 If records change during review, the lookup withholds the amounts until the underlying run and overview agree again. A failed refresh also pauses the lookup. The search stays in place as records refresh. Recovery never submits a payment or records a settlement. Demo Bank uses its own scripted history.
 
 ### Record a local Finance review

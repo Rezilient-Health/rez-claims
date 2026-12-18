@@ -220,14 +220,33 @@ export const Overview = z.object({
 });
 export type Overview = z.infer<typeof Overview>;
 export type CaseRow = Overview['rows'][number];
-export function postedReferences(row: CaseRow) {
+type ReferenceFields = Pick<CaseRow, 'bank' | 'returnReference' | 'dispatchReference' | 'unmatchedReference'>;
+export function postedReferences(row: ReferenceFields) {
   return row.returnReference ? [...row.bank, row.returnReference] : row.bank;
 }
-export function bankReferences(row: CaseRow) {
+export function bankReferences(row: ReferenceFields) {
   const references = new Set(postedReferences(row));
   if (row.dispatchReference) references.add(row.dispatchReference);
   if (row.unmatchedReference) references.add(row.unmatchedReference);
   return [...references];
+}
+// A dispatch and its settlement may share a reference on one claim.
+// Keep the first conflicting reference for each affected claim for Finance review.
+export function bankReferenceConflicts(rows: readonly (ReferenceFields & { id: string })[]) {
+  const owners = new Map<string, string>();
+  const conflicts = new Map<string, string>();
+  for (const row of rows) {
+    for (const value of bankReferences(row)) {
+      const reference = value.toLowerCase();
+      const owner = owners.get(reference);
+      if (!owner) owners.set(reference, row.id);
+      else if (owner !== row.id) {
+        if (!conflicts.has(owner)) conflicts.set(owner, reference);
+        if (!conflicts.has(row.id)) conflicts.set(row.id, reference);
+      }
+    }
+  }
+  return conflicts;
 }
 export function exception(c: CaseRow) {
   if (c.dispatchOutcome === 'PENDING') return 'BANK_CONFIRMATION_PENDING';

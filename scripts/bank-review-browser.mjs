@@ -84,6 +84,7 @@ await browserSandbox((lab) =>
       const button = (name) => page.getByRole('button', { name, exact: true });
       const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
       const commands = [];
+      let sharedRef;
       let stalePayment = false;
       let changedReturn = false;
       let overviewDown = false;
@@ -109,9 +110,16 @@ await browserSandbox((lab) =>
           claim.events.find((e) => e.action === 'PAYMENT_RETURNED').evidence_ref = randomUUID();
           body = JSON.stringify(runs);
         }
-        if (stalePayment && url.pathname === '/api/operations' && !cmd && response.ok) {
+        if (
+          (sharedRef || stalePayment) &&
+          url.pathname === '/api/operations' &&
+          !cmd &&
+          response.ok
+        ) {
           const overview = JSON.parse(body);
-          overview.rows.find((r) => r.id === first.id).version--;
+          if (stalePayment) overview.rows.find((r) => r.id === first.id).version--;
+          if (sharedRef)
+            overview.rows.find((r) => r.id === second.id).bank.push(sharedRef.toUpperCase());
           body = JSON.stringify(overview);
         }
         await route.fulfill({
@@ -371,6 +379,32 @@ await browserSandbox((lab) =>
         ),
       });
       await button('Record settlement').waitFor({ timeout: 8000 });
+      const conflict = async (reference) => {
+        sharedRef = reference;
+        await button('Refresh').tap();
+        await page.getByText(/Bank reference shared with another claim/).waitFor({ timeout: 8000 });
+      };
+      const clearConflict = async () => {
+        sharedRef = undefined;
+        await button('Refresh').tap();
+        await page
+          .getByText(/Bank reference shared with another claim/)
+          .waitFor({ state: 'detached' });
+      };
+      await conflict(accepted.bankReference);
+      assert.equal(await button('Record settlement').count(), 0);
+      await lookupPanel.getByText(/Multiple claims use this reference/).waitFor();
+      assert.equal(await lookupPanel.getByRole('link').count(), 2);
+      for (const [i, claim] of [first, second].entries())
+        assert.equal(
+          await lookupPanel
+            .getByRole('link', { name: 'Review claim ' + claim.id.slice(0, 8) })
+            .getAttribute('href'),
+          '/runs?batch=' + ids[i] + '&claim=' + claim.id,
+        );
+      await checkPhonePanel(page, lookupPanel);
+      await clearConflict();
+      await button('Record settlement').waitFor({ timeout: 8000 });
       const rename = async (from, to) =>
         assert.equal(
           (
@@ -424,6 +458,10 @@ await browserSandbox((lab) =>
       const beforeRefresh = commands.length;
       await find.fill(accepted.bankReference);
       await lookupPanel.getByText(/Settlement · /).waitFor();
+      await conflict(accepted.bankReference);
+      assert.equal(await form.count(), 0);
+      await clearConflict();
+      await form.waitFor();
       stalePayment = true;
       await button('Refresh').tap();
       await page.getByText(/Payment records differ/).waitFor({ timeout: 8000 });
@@ -478,6 +516,22 @@ await browserSandbox((lab) =>
       await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
       await history.getByText(/Net paid \$0.00/).waitFor();
       await history.getByText(/835 document/).waitFor();
+      sharedRef = returned.returnReference;
+      await button('Refresh').tap();
+      await history
+        .getByText(/Another claim uses a linked bank reference/)
+        .waitFor({ timeout: 8000 });
+      assert.equal(await history.getByText(/Net paid/).count(), 0);
+      await button('Compare linked claims').tap();
+      await history.getByText(/Multiple claims use this reference/).waitFor();
+      sharedRef = undefined;
+      await button('Refresh').tap();
+      await history
+        .getByText(/Return · /)
+        .first()
+        .waitFor({ timeout: 8000 });
+      await keyInput.fill(accepted.bankReference.toUpperCase());
+      await history.getByText(/Net paid/).waitFor();
       // Keep the settlement reference and version intact. Only the linked return changes.
       changedReturn = true;
       await history.getByText(/Payment records disagree/).waitFor({ timeout: 12000 });

@@ -20,12 +20,14 @@ export function SettlementReview({
   send,
   disabled,
   stale: unavailable,
+  conflicts,
 }: {
   batch: LocalRuns[number];
   rows: CaseRow[];
   send: (cmd: LocalCommand) => void;
   disabled: boolean;
   stale: boolean;
+  conflicts: ReadonlyMap<string, string>;
 }) {
   const [reference, search] = useState('');
   const [csv, set] = useState('');
@@ -52,14 +54,16 @@ export function SettlementReview({
       ? 'Check approval audit'
       : stale
         ? 'Refresh payment records'
-        : claim.bankIssue || summary.bankIssue
-          ? 'Check bank history'
-          : claim.acknowledgmentIssue ||
-              summary.acknowledgmentIssue ||
-              claim.referenceIssues?.length ||
-              summary.referenceIssues?.length
-            ? 'Check claim evidence'
-            : null;
+        : conflicts.has(row.trace)
+          ? 'Shared bank reference'
+          : claim.bankIssue || summary.bankIssue
+            ? 'Check bank history'
+            : claim.acknowledgmentIssue ||
+                summary.acknowledgmentIssue ||
+                claim.referenceIssues?.length ||
+                summary.referenceIssues?.length
+              ? 'Check claim evidence'
+              : null;
     return {
       ...row,
       hold,
@@ -106,7 +110,29 @@ export function SettlementReview({
         {due.length} awaiting bank confirmation · {ready.length} ready to reconcile ·{' '}
         {exceptions.length} exceptions
       </p>
-      <BankLookup batch={batch} stale={unavailable} rows={rows} query={reference} search={search} />
+      <BankLookup
+        conflicts={conflicts}
+        batch={batch}
+        stale={unavailable}
+        rows={rows}
+        query={reference}
+        search={search}
+      />
+      {Array.from(new Set(payments.map((r) => conflicts.get(r.trace)))).map(
+        (ref) =>
+          ref && (
+            <button
+              key={ref}
+              className="claim-button"
+              onClick={() => {
+                search(ref);
+                document.getElementById('posted-reference')?.focus();
+              }}
+            >
+              Compare claims using {ref.slice(0, 8)}
+            </button>
+          ),
+      )}
       {batch.s3Demo ? (
         <p>Use the S3 rehearsal controls for this run.</p>
       ) : (
