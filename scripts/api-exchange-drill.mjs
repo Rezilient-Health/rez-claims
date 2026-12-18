@@ -16,6 +16,7 @@ import { InboundReceiptPoller } from '@rez-claims/domain';
 import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 
+const returnFirst = process.argv.includes('--return-first');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 for (const transport of ['HTTPS', 'SFTP']) {
   for (const response of ['999_REJECTED', 'TA1_REJECTED', '999_ACCEPTED'])
@@ -268,6 +269,20 @@ async function exercise(transport, response) {
       await worker.close();
       worker = await localRuns(url, root, lab);
       await worker.tick();
+      if (returnFirst) {
+        // Record the full return before collecting any clearinghouse response.
+        bank.settle(instruction.clientReference);
+        const settlement = await bank.client.lookup(instruction);
+        await move('settle', {
+          confirmedCents: settlement.amountCents, bankReference: settlement.bankReference,
+        });
+        bank.returnFunds(reserved.id);
+        const returned = await bank.client.lookup(instruction);
+        await operators.run('finance', {
+          action: 'return_payment', id: reserved.id, version: (await claim()).version,
+          reference: returned.returnReference,
+        }, 'operations');
+      }
       const c = await claim();
       const documentId = c.documents.find((d) => d.kind === '835').id;
       const remit = ssh
@@ -347,7 +362,7 @@ async function exercise(transport, response) {
         assert.deepEqual(await waiting('RESPONSE_PENDING'), [c.id]);
         assert.deepEqual(await waiting('CONFIRM_835_REPLY'), []);
         assert.deepEqual(await overdue(), [{
-          kind: 'Response overdue', batch: id, claim: c.id,
+          kind: 'Response overdue', team: 'Operations', batch: id, claim: c.id,
           since: shifted.rows[0].sent_at.toISOString(),
         }]);
         corruptResponse = false;
@@ -364,7 +379,7 @@ async function exercise(transport, response) {
           [receipt.receipt_id],
         );
         assert.deepEqual(await overdue(), [{
-          kind: '835 confirmation overdue', batch: id, claim: c.id,
+          kind: '835 confirmation overdue', team: 'Operations', batch: id, claim: c.id,
           since: aged.rows[0].received_at.toISOString(),
         }]);
         assert.deepEqual(await overdue('Finance'), []);
@@ -394,7 +409,8 @@ async function exercise(transport, response) {
           TA1_REJECTED: 'TA1 rejection',
         }[response];
         assert.equal(pilotPending.next,
-          'Operations · Confirm archived ' + replyLabel + ' · Finance · Confirm settlement');
+          returnFirst ? 'Review bank return · Operations · Confirm archived ' + replyLabel
+            : 'Operations · Confirm archived ' + replyLabel + ' · Finance · Confirm settlement');
         const registerRow = async () => paymentRegister(await get()).rows.find((r) => r.trace === c.id);
         const overview = await store.overview();
         const summary = overview.rows.find((row) => row.id === c.id);
@@ -413,8 +429,13 @@ async function exercise(transport, response) {
         assert.equal(dailyReport(overview, { source: 's3' }).totals.repliesToConfirm, 0);
         assert.ok(report.csv.split('\r\n').some((line) => line.endsWith(',0,1')));
         const awaiting = await registerRow();
-        assert.equal(awaiting.verification, '835 reply to confirm');
-        assert.equal(awaiting.payment, 'INITIATED');
+        assert.equal(awaiting.verification, returnFirst ? 'Returned' : '835 reply to confirm');
+        assert.equal(awaiting.payment, returnFirst ? 'RETURNED' : 'INITIATED');
+        if (returnFirst) {
+          assert.match(awaiting.issues, /835 reply to confirm/);
+          assert.equal(awaiting.outstandingCents, accepted.amountCents);
+          assert.deepEqual(await waiting('BANK_RETURN'), [c.id]);
+        }
         assert.equal(awaiting.paidCents, 0);
         assert.deepEqual(ack, { documentId, response, receiptId: delivery.receipt_id });
         await assert.rejects(move('acknowledge', { ...ack, receiptId: randomUUID() }), /command_conflict/);
@@ -428,7 +449,19 @@ async function exercise(transport, response) {
           store.command({ action: 'acknowledge', id: c.id, version: c.version, ...ack }),
           /EMPLOYEE_EVIDENCE_REQUIRED/,
         );
-        if (process.argv.includes('--restore')) {
+        if (returnFirst) {
+          await worker.close();
+          worker = await localRuns(url, root, lab);
+          await worker.tick();
+          assert.deepEqual(await claim(), pending);
+          await operators.denied('finance', {
+            id: c.id, version: c.version, action: 'acknowledge', ...ack,
+          });
+          if (process.argv.includes('--browser')) {
+            const { checkReturnedReply } = await import('./reply-audit-browser.mjs');
+            await checkReturnedReply({ operators, id, claim: pending, mobile: !!ssh, store });
+          }
+        } else if (process.argv.includes('--restore')) {
           const { restoreReply } = await import('./reply-restore.mjs');
           await restoreReply({
             name, root, id, claim: pending, response, receiptId: delivery.receipt_id,
@@ -449,7 +482,7 @@ async function exercise(transport, response) {
         assert.equal(after.totals.paid, report.totals.paid);
         const confirmed = await registerRow();
         assert.equal(confirmed.verification,
-          response === '999_ACCEPTED' ? 'Awaiting settlement' : 'Needs verification');
+          response === '999_ACCEPTED' ? (returnFirst ? 'Returned' : 'Awaiting settlement') : 'Needs verification');
         assert.equal(confirmed.outstandingCents, awaiting.outstandingCents);
         assert.equal(confirmed.paidCents, 0);
         await move('acknowledge', ack);
@@ -459,6 +492,22 @@ async function exercise(transport, response) {
         );
         assert.deepEqual(await claim(), recorded);
         assert.equal(recorded.events.filter((event) => event.action === response).length, 1);
+        if (returnFirst) {
+          await assert.rejects(move('reconcile'), /command_conflict/);
+          assert.equal(confirmed.returnedCents, accepted.amountCents);
+          assert.doesNotMatch(confirmed.issues, /835 reply to confirm/);
+          assert.deepEqual(await waiting('BANK_RETURN'), [c.id]);
+          assert.equal(recorded.remit, response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED');
+          assert.equal(bank.submissions(), 1);
+          assert.equal(await bank.client.availableCents(), 500000);
+          assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
+          await worker.close();
+          worker = await localRuns(url, root, lab);
+          await worker.tick();
+          assert.deepEqual(await claim(), recorded);
+          console.log(ssh ? 'SFTP' : 'Loopback HTTP', response, 'confirmed after bank return. Outstanding balance retained.');
+          return;
+        }
       } finally {
         await receipts.close();
       }

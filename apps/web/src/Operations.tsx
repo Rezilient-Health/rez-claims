@@ -371,7 +371,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
         ? 'Finance'
         : r.responseIssue || r.acknowledgmentIssue
           ? 'Admin'
-          : r.remit === 'REJECTED'
+          : r.remit === 'REJECTED' || r.pendingReply
             ? 'Admin'
             : r.returned ||
                 r.dispatchOutcome === 'PENDING' ||
@@ -760,7 +760,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       submit={send}
                     />
                   )}
-                  {inExceptions && c.remit === 'REJECTED' && focus.returned && (
+                  {inExceptions && (c.remit === 'REJECTED' || c.pendingReply) && focus.returned && (
                     <Link className="claim-button" to={path('Payments', batch.id, c.id)}>
                       Review bank return
                     </Link>
@@ -768,7 +768,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   {tab === 'Exceptions' && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
                       <div>
-                        <strong>What happens next · {workstream(focus)}</strong>
+                        <strong>What happens next · {exceptionTeams(focus).join(' · ')}</strong>
                         {findings.filter((code) => !c.responseIssue || code !== 'REMITTANCE_MISMATCH').map((code) => (
                           <p key={code}>
                             <b>{label(code)}</b>
@@ -776,7 +776,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           </p>
                         ))}
                         <p>
-                          {c.escalated && c.updates.length
+                          {c.pendingReply && !c.responseIssue
+                            ? 'Operations must compare the archived reply with the sent 835 before confirming it.'
+                            : c.escalated && c.updates.length
                             ? c.updates.at(-1)?.note
                             : primary && primary !== 'REMITTANCE_MISMATCH' && notes[primary]?.[2]}
                         </p>
@@ -1256,7 +1258,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   </Link>
                 )}
                 <Link className="claim-button primary" to={review(focus)}>
-                  Open claim
+                  {c.pendingReply && !c.responseIssue ? 'Review archived 835 reply' : 'Open claim'}
                 </Link>
                 <Link className="claim-button" to={path('Payments', batch.id)}>
                   View payment batch

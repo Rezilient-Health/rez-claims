@@ -89,3 +89,15 @@ A single claim can appear in two team filters. Each team records its own review.
 3. Use **Review bank return** or **Review 835 rejection** to switch between the two records. Check **Operations → Tests** for the reply type, original amounts and both follow-ups. A matching dollar amount does not clear the rejection or the return.
 
 In the independent Demo, a 999 for a different delivery can be replaced by a matching 999. Verify its delivery reference against the original 835. The history retains both replies. This resolves a matching problem only. A negative TA1 or 999 still requires separate correction instructions.
+
+## When an archived reply arrives after a return
+
+Open **Payment register** and filter by **Returned** or **835 reply to confirm**. Both filters include the same unpaid claim while its reply is pending. In Payments, choose **Review archived 835 reply**. Compare the receipt, document ID, claim trace and file digest with the original delivery. Finance can inspect the evidence. A signed administrator confirms the archived result.
+
+- Confirming a 999 acceptance clears the reply task. The return stays open for Finance and reconciliation remains blocked.
+- Confirming a 999 or TA1 rejection opens the rejection investigation alongside the return.
+- If the delivery and receipt disagree, verify the history before recording any decision.
+
+The local sandbox pilot JSON keeps the recorded settlement in `payment`. Use `returned` to identify a reversal and `replyToConfirm` to identify an archived response awaiting confirmation. The signed workspace does not offer this sandbox download.
+
+Run `npm run test:exchange -- --browser --return-first` with local PostgreSQL and Playwright installed to exercise all three replies over loopback HTTP and simulated SFTP. The test uses generated claims and a simulated bank.

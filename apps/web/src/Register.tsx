@@ -3,6 +3,7 @@ import { CsvDownload } from './CsvDownload.js';
 import {
   registerHoldReason,
   paymentRegister,
+  pendingRemittanceReply,
   registerCSV,
   type LocalRuns,
 } from '@rez-claims/contracts';
@@ -29,12 +30,14 @@ export function Register({
   const term = query.trim().toLowerCase();
   const report = paymentRegister(batch);
   const csv = active && expanded && !holdReason ? registerCSV(report) : '';
+  const pendingReplies = new Set(batch.claims.filter(pendingRemittanceReply).map((c) => c.id));
   const rows = report.rows.filter(
     (r) =>
       [r.trace, r.reference, r.returnReference, r.scenario].some((v) =>
         v.toLowerCase().includes(term),
       ) &&
       (view === 'All' ||
+        (view === '835 reply to confirm' && pendingReplies.has(r.trace)) ||
         (view === 'Returned' && r.payment === 'RETURNED') ||
         view === r.verification ||
         (view === 'Outstanding' && r.outstandingCents) ||

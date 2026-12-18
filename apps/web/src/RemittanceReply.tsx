@@ -1,11 +1,12 @@
 import { remittanceGuidance } from './remittanceProblem.js';
-import { rejectionReview } from '@rez-claims/contracts';
+import { pendingRemittanceReply, rejectionReview } from '@rez-claims/contracts';
 import type { LocalRuns } from '@rez-claims/contracts';
 type Claim = LocalRuns[number]['claims'][number];
 export function RemittanceReply({ claim }: { claim: Claim }) {
   const file = claim.documents.find((d) => d.kind === '835');
   if (!file && !claim.responseIssue) return null;
-  const pending = claim.pendingReply;
+  const pending = pendingRemittanceReply(claim);
+  const returned = claim.events.some((event) => event.action === 'PAYMENT_RETURNED');
   if (!claim.responseIssue && pending && file?.id === pending.documentId) {
     const accepted = pending.response === '999_ACCEPTED';
     const outcome = accepted
@@ -21,7 +22,9 @@ export function RemittanceReply({ claim }: { claim: Claim }) {
         <strong>Archived reply · {outcome}</strong>
         <p>
           An administrator must confirm the reply against the sent 835.{' '}
-          {accepted
+          {returned
+            ? 'The bank returned this payment. Confirming the reply leaves the claim unpaid.'
+            : accepted
             ? 'Finance verifies settlement separately.'
             : 'Operations will review the rejection. Reconciliation stays on hold.'}
         </p>

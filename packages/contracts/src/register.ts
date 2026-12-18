@@ -1,4 +1,15 @@
 import type { LocalRuns } from './localRun.js';
+// Bank and reply status are independent. Only the unique sent 835 can
+// supply an archived reply for an operator to confirm.
+export function pendingRemittanceReply(c: LocalRuns[number]['claims'][number]) {
+  if (!c.pendingReply || c.responseIssue || c.claim !== 'APPROVED' || c.remit !== 'SENT') return;
+  const files = c.documents.filter((file) => file.kind === '835');
+  const file = files[0];
+  if (files.length === 1 && file?.sent && file.id === c.pendingReply.documentId &&
+      !file.failed && !file.responseFailed && !file.requested && !file.response && !file.respondedAt)
+    return c.pendingReply;
+}
+
 export function payoutReview(c: LocalRuns[number]['claims'][number]) {
   const dispatch = c.bankDispatch;
   if (
@@ -162,7 +173,11 @@ export function paymentRegister(batch: LocalRuns[number]) {
         issues.push('Check return evidence');
       const needsVerification = issues.length > 0;
       const matched = reconciled && !needsVerification && !returned;
-      if (returned) issues.push('Returned');
+      const pending = pendingRemittanceReply(c);
+      if (returned) {
+        issues.push('Returned');
+        if (pending) issues.push('835 reply to confirm');
+      }
       if (c.payment === 'AWAITING_FUNDS') issues.push('Funding wait');
       const verification = needsVerification
         ? 'Needs verification'
@@ -172,7 +187,7 @@ export function paymentRegister(batch: LocalRuns[number]) {
             : 'Returned'
           : matched
             ? 'Verified'
-            : c.pendingReply && c.remit === 'SENT' && c.pendingReply.documentId === doc?.id
+            : pending
               ? '835 reply to confirm'
               : !settlement
                 ? 'Awaiting settlement'

@@ -1,4 +1,4 @@
-import { paymentRegister } from '@rez-claims/contracts';
+import { paymentRegister, pendingRemittanceReply } from '@rez-claims/contracts';
 import { pilotEvidence } from './pilotEvidence.js';
 import { syntheticPreparer } from './reservationEvidence.js';
 import {
@@ -268,7 +268,14 @@ function sampleReply(claim?: Claim) {
   const files = claim?.documents.filter((file) => file.kind === '835') ?? [];
   if (claim?.responseIssue || files.length > 1) return 'Verify 835 history';
   const response = files[0]?.response;
-  if (!response) return claim?.pendingReply ? 'Archived · Confirmation pending' : 'Pending';
+  if (claim?.pendingReply) {
+    const pending = pendingRemittanceReply(claim);
+    if (!pending) return 'Verify 835 history';
+    const result = pending.response === '999_ACCEPTED' ? '999 acceptance'
+      : pending.response === '999_REJECTED' ? '999 rejection' : 'TA1 rejection';
+    return 'Archived ' + result + ' · Confirmation pending';
+  }
+  if (!response) return 'Pending';
   if (response === '999_ACCEPTED')
     return claim?.remit === 'ACKNOWLEDGED' ? '999 accepted' : 'Verify 835 history';
   if (claim?.remit !== 'REJECTED') return 'Verify 835 history';

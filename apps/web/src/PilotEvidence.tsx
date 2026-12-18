@@ -3,7 +3,7 @@ import { PartnerChecks } from './PartnerChecks.js';
 import { useRecoveryStatus } from './RecoveryStatusPanel.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { LocalRuns } from '@rez-claims/contracts';
+import { pendingRemittanceReply, type LocalRuns } from '@rez-claims/contracts';
 import {
   manualRemittance,
   pilotEvidence,
@@ -44,6 +44,8 @@ export function PilotEvidence({
         claim: c?.claim ?? null,
         payableCents: c?.review?.total ?? null,
         payment: c?.payment ?? null,
+        returned: !!c?.events.some((event) => event.action === 'PAYMENT_RETURNED'),
+        replyToConfirm: c ? pendingRemittanceReply(c)?.response ?? null : null,
         remittance: c?.remit ?? null,
         next,
         issues,
@@ -190,7 +192,9 @@ export function PilotEvidence({
               </div>
               <div>
                 <span>
-                  Payment · {c && c.claim === 'APPROVED' ? human(c.payment) : 'No approval'}
+                  Payment · {c?.events.some((event) => event.action === 'PAYMENT_RETURNED')
+                    ? 'Returned · Unpaid'
+                    : c?.claim === 'APPROVED' ? human(c.payment) : 'No approval'}
                 </span>
                 <span>835 · {human(c?.remit ?? 'NONE')}</span>
                 <strong className={issues.length ? 'outcome Failed' : ''}>{next}</strong>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -172,6 +173,126 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
       await page.close();
     }
     console.log('Verified pending reply evidence, Finance handoff and administrator action.');
+  } finally {
+    await browser?.close();
+    await web.close();
+  }
+}
+
+// Both reviewers see the unpaid claim. Only the signed administrator can
+// confirm the archived reply, and confirmation must leave Finance's task open.
+export async function checkReturnedReply({ operators, id, claim, mobile, store }) {
+  const web = await preview({
+    configFile: false,
+    root: 'apps/web',
+    preview: {
+      host: '127.0.0.1', port: 0,
+      proxy: { '/api': new URL(operators.endpoint).origin },
+    },
+  });
+  let browser;
+  try {
+    browser = await chromium.launch();
+    const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    // The pilot download is sandbox-only. Use the same generated database
+    // with an independent local server and a fresh browser context.
+    const lab = createApiServer(undefined, undefined, store);
+    lab.listen(0, '127.0.0.1');
+    await once(lab, 'listening');
+    try {
+      const labWeb = await preview({
+        configFile: false, root: 'apps/web',
+        preview: {
+          host: '127.0.0.1', port: 0,
+          proxy: { '/api': 'http://127.0.0.1:' + lab.address().port },
+        },
+      });
+      try {
+        const page = await browser.newPage();
+        page.setDefaultTimeout(10000);
+        await page.goto('http://127.0.0.1:' + labWeb.httpServer.address().port + '/operations?tab=Tests&run=' + id);
+        const evidence = page.getByRole('region', { name: 'Scenario evidence' });
+        await evidence.getByText('Payment · Returned · Unpaid').waitFor();
+        const [file] = await Promise.all([
+          page.waitForEvent('download'),
+          evidence.getByRole('button', { name: 'Download all scenarios (JSON)' }).click(),
+        ]);
+        const raw = await readFile(await file.path(), 'utf8');
+        const pilot = JSON.parse(raw);
+        const sample = pilot.scenarios.find((item) => item.scenario === claim.scenario);
+        assert.ok(sample.returned);
+        assert.equal(sample.replyToConfirm, claim.pendingReply.response);
+        assert.match(sample.next, /Review bank return · Operations · Confirm archived/);
+        assert.equal(pilot.manualRemittance.cases[0].next, sample.next);
+        assert.equal(pilot.reconciled, 0);
+        assert.ok(!raw.includes(claim.pendingReply.receiptId));
+        await page.close();
+      } finally {
+        await labWeb.close();
+      }
+    } finally {
+      lab.close();
+      lab.closeAllConnections();
+    }
+    for (const role of ['finance', 'admin']) {
+      const { jwt } = await operators.issue(role);
+      const page = await browser.newPage(mobile
+        ? { viewport: { width: 320, height: 850 }, hasTouch: true, isMobile: true }
+        : { viewport: { width: 1440, height: 960 } });
+      page.setDefaultTimeout(10000);
+      await page.route(origin + '/api/**', (route) => route.continue({
+        headers: { ...route.request().headers(), authorization: 'Bearer ' + jwt },
+      }));
+      const queue = origin + '/?search=' + claim.id + '&team=';
+      await page.goto(queue + role);
+      const row = page.locator('tbody tr').filter({ hasText: claim.id.slice(0, 8).toUpperCase() });
+      await row.getByText('Finance · Follow up on return').waitFor();
+      await row.getByText('Operations · Confirm archived 835 reply').waitFor();
+      if (role === 'admin') {
+        await page.goto(origin + '/operations?tab=Tests&run=' + id);
+        const evidence = page.getByRole('region', { name: 'Scenario evidence' });
+        await evidence.getByText('Payment · Returned · Unpaid').waitFor();
+        await evidence.getByText(/Review bank return · Operations · Confirm archived/).waitFor();
+        assert.equal(await evidence.getByRole('button', { name: /Download all scenarios/ }).count(), 0);
+      }
+      await page.goto(origin + '/operations?tab=Payments&run=' + id + '&claim=' + claim.id);
+      await page.getByRole('region', { name: 'Bank return review' }).getByText(/Net paid \$0.00/).waitFor();
+      await page.getByRole('link', { name: 'Review archived 835 reply' }).click();
+      await page.getByRole('heading', { name: 'Payment returned · 835 reply pending' }).waitFor();
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      await button('Run tools').click();
+      const register = page.locator('.payment-register');
+      await register.locator('summary').click();
+      for (const label of ['Returned', '835 reply to confirm']) {
+        await register.getByLabel('Payment view').selectOption({ label });
+        await register.locator('tbody tr').filter({ hasText: claim.id }).waitFor();
+      }
+      await button('Close tools').click();
+      if (mobile) await button('Claim actions').tap();
+      const panel = page.getByRole('region', { name: 'Archived 835 reply' }).first();
+      await panel.getByText('Compare reply and sent 835').click();
+      await panel.getByText(claim.pendingReply.receiptId, { exact: false }).waitFor();
+      const record = page.getByRole('button', { name: /^Record (999|TA1) (accepted|rejected)$/ });
+      if (role === 'finance') assert.equal(await record.count(), 0);
+      else {
+        page.once('dialog', (dialog) => dialog.accept());
+        const posted = page.waitForResponse((res) =>
+          res.url().endsWith('/api/local-runs') && res.request().method() === 'POST');
+        await record.click();
+        const result = await posted;
+        assert.equal(result.status(), 200);
+        assert.deepEqual(result.request().postDataJSON(), {
+          action: 'acknowledge', id: claim.id, version: claim.version, ...claim.pendingReply,
+        });
+        await page.goto(queue + 'finance');
+        await row.getByText('Finance · Follow up on return').waitFor();
+        assert.equal(await row.getByText('Operations · Confirm archived 835 reply').count(), 0);
+        if (claim.pendingReply.response !== '999_ACCEPTED')
+          await row.getByText('Operations · Investigate rejected 835').waitFor();
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.close();
+    }
   } finally {
     await browser?.close();
     await web.close();

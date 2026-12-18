@@ -1,4 +1,4 @@
-import { payoutReview } from '@rez-claims/contracts';
+import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
@@ -107,6 +107,11 @@ export function journey(c: Claim, b: Batch) {
       return [
         'Finance review required',
         'Payment actions are paused. Ask Finance to verify this batch against the original approval.',
+      ];
+    if (returned && pendingRemittanceReply(c))
+      return [
+        'Payment returned · 835 reply pending',
+        'Operations must confirm the archived reply against the sent 835. Finance follows up on the unpaid claim separately.',
       ];
     if (returned && c.remit === 'REJECTED')
       return [
