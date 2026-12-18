@@ -113,3 +113,31 @@
     margin-left: auto;
   }
 }
+
+.workflow-slot,
+.workflow-slot > div {
+  display: contents;
+}
+.workflow-panel.local-drawer {
+  display: block;
+  min-width: 0;
+}
+.workflow-panel.local-drawer .next-step {
+  margin: 0;
+}
+.workflow-panel .workflow-title {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 2;
+}
+.run-detail .local-launch {
+  width: 100%;
+  margin-block: 12px;
+  min-height: 44px;
+}
+@media (min-width: 1100px) {
+  .run-detail .local-launch {
+    display: none;
+  }
+}

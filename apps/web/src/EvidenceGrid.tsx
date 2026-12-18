@@ -1,0 +1,112 @@
+import {
+  Fragment,
+  Children,
+  createContext,
+  isValidElement,
+  useState,
+  type ReactNode,
+  type PointerEvent,
+} from 'react';
+
+const defaultOrder = ['review-checks', 'identity', 'rates'] as const;
+export type Kind = (typeof defaultOrder)[number];
+const key = 'claims.evidence-order.v1';
+function preference(): Kind[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === defaultOrder.length &&
+      defaultOrder.every((kind) => parsed.includes(kind))
+    )
+      return parsed;
+  } catch {
+    /* Storage may be disabled. */
+  }
+  return [...defaultOrder];
+}
+type Controls = {
+  start: (e: PointerEvent<HTMLElement>, kind: Kind) => void;
+  move: (e: PointerEvent<HTMLElement>) => void;
+  end: (e: PointerEvent<HTMLElement>) => boolean;
+  cancel: () => void;
+  shift: (kind: Kind, delta: number) => void;
+  target?: Kind;
+};
+export const GridControls = createContext<Controls | null>(null);
+
+export function EvidenceGrid({ children }: { children: ReactNode }) {
+  const [order, setOrder] = useState(preference);
+  const [drag, setDrag] = useState<{
+    from: Kind;
+    target?: Kind;
+    id: number;
+    x: number;
+    y: number;
+  }>();
+  const cards = new Map<Kind, ReactNode>();
+  Children.forEach(children, (child) => {
+    if (isValidElement<{ kind?: Kind }>(child))
+      cards.set(child.props.kind ?? 'review-checks', child);
+  });
+  const visible = order.filter((kind) => cards.has(kind));
+  function place(from: Kind, to: Kind) {
+    if (from === to) return;
+    const next = [...order];
+    next.splice(order.indexOf(from), 1);
+    next.splice(order.indexOf(to), 0, from);
+    setOrder(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* Retain in memory. */
+    }
+  }
+  function hit(e: PointerEvent<HTMLElement>) {
+    const card = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest<HTMLElement>('[data-evidence]');
+    return card?.dataset.evidence as Kind | undefined;
+  }
+  const controls: Controls = {
+    start(e, from) {
+      if (!e.isPrimary || e.button !== 0) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ from, id: e.pointerId, x: e.clientX, y: e.clientY });
+    },
+    move(e) {
+      if (drag?.id !== e.pointerId || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5)
+        return;
+      const target = hit(e);
+      if (target !== drag.target) setDrag({ ...drag, target });
+    },
+    end(e) {
+      if (drag?.id !== e.pointerId) return false;
+      const to = hit(e);
+      if (to && to !== drag.from) {
+        const open = e.currentTarget
+          .closest('.evidence-grid')
+          ?.querySelector<HTMLDetailsElement>('.evidence-card[open]');
+        if (open) open.open = false;
+        place(drag.from, to);
+      }
+      setDrag(undefined);
+      return !!to && to !== drag.from;
+    },
+    cancel: () => setDrag(undefined),
+    shift(kind, delta) {
+      const to = visible[visible.indexOf(kind) + delta];
+      if (to) place(kind, to);
+    },
+    target: drag?.target !== drag?.from ? drag?.target : undefined,
+  };
+  return (
+    <GridControls.Provider value={controls}>
+      <div className="evidence-grid">
+        {visible.map((kind) => (
+          <Fragment key={kind}>{cards.get(kind)}</Fragment>
+        ))}
+      </div>
+    </GridControls.Provider>
+  );
+}

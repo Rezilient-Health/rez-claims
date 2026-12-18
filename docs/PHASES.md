@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.21 filter the Demo pipeline to outstanding 835 corrections across runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.23 collapse claim actions and return to the updated claim after confirmation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G1.23** — Verify responsive drawers, confirmation, review check details and browser-cached evidence card ordering.
 - [x] **G1.21** — Link the queue to unresolved deliveries, distinguish review from correction and verify per-run evidence and audit on phones and desktop.
 - [x] **G1.20** — Place AI and manual actions beside the claim. Show TA1 and 999 rejection evidence, independent settlement and Operations review, with replay and phone tests.
 - [x] **F2.12** — Verify the payment register and pilot evidence distinguish reviewed rejections before and after restore.

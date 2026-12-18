@@ -239,7 +239,7 @@ export function Demo() {
             mutation.reset();
             setParams({ claim: id }, { state });
           }}
-          run={(command) => mutation.mutate(command)}
+          run={(command, onSuccess) => mutation.mutate(command, { onSuccess })}
           busy={busy}
           notice={updateNotice}
         />

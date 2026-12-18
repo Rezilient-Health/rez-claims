@@ -583,6 +583,12 @@ try {
   const checks = p.locator('.review-checks');
   await checks.locator('summary').click();
   await checks.getByText('Rule checks passed').waitFor();
+  await checks.getByText('Eligibility and pricing', { exact: true }).click();
+  const details = p.getByRole('region', { name: 'Review check details' });
+  await details.getByText(/Recorded total/).waitFor();
+  await button('Close claim actions').click();
+  await p.locator('.local-drawer').waitFor({ state: 'detached' });
+  assert.ok(await checks.evaluate((el) => el.open));
   await checkPhonePanel(p, checks);
   await checkResizing(p, checks);
   await checks.locator('summary').click();
@@ -598,11 +604,15 @@ try {
   await p.getByLabel('Reason for Pricing').fill('Check the visit rate.');
   await check();
   await button('Send to Pricing').click();
+  await button('Claim actions').click();
   await p.locator('.escalation-case').getByText('Payable $125.00 → $120.01').waitFor();
   assert.equal(await button('Approve as priced').count(), 0);
   await p.reload();
+  await button('Claim actions').click();
   await p.getByLabel('Specialist note').fill('Keep the original visit rate.');
   await button('Resolve and return to review').click();
+  await p.locator('.local-drawer').waitFor({ state: 'detached' });
+  await button('Claim actions').click();
   await p.locator('.case-resolution').getByText('Claim total $125.00 → $120.01').waitFor();
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });
@@ -1291,6 +1301,7 @@ try {
   ]) {
     const row = original[0].claims.find((c) => c.scenario === scenario);
     await p.goto(root + '/runs?batch=' + run + '&claim=' + row.id);
+    await button('Claim actions').click();
     await p.locator('.ai-launch').click();
     await button('Show evidence').click();
     const evidence = plan.locator('.ai-evidence');
@@ -1306,6 +1317,7 @@ try {
     assert.equal(await evidence.locator('.evidence-service').count(), row.submission.lines.length);
     await closePlan();
   }
+  await p.setViewportSize({ width: 1280, height: 800 });
   const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
   await p.goto(root + '/operations?tab=Exceptions&claim=' + heldClaim.id);
   const exceptionCase = p.locator('.exception-case');
@@ -1373,6 +1385,8 @@ try {
   await nextCard.getByLabel('Internal note').fill('Verify the service rate');
   assert.equal(p.url(), root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   await checkResizing(p, nextCard);
+  assert.equal(await nextCard.getByLabel('Internal note').inputValue(), 'Verify the service rate');
+  assert.equal(await nextCard.getByLabel('Assign to role').inputValue(), 'PRICING');
   await button('Close manual review').click();
   await checkEvidenceLayout(p);
   const rates = p.locator('.claim-evidence .rates');
@@ -1391,11 +1405,19 @@ try {
   await nextCard.getByText('Escalate to Pricing.', { exact: true }).waitFor();
   assert.equal(await nextCard.getByText('What happens next').count(), 0);
   await checkPhonePanel(p, nextCard);
+  await p
+    .locator('.claim-summary + .local-launch[aria-expanded=false]')
+    .waitFor({ state: 'attached' });
+  await p.locator('section.run-detail .next-step').waitFor();
+  await p.setViewportSize({ width: 390, height: 820 });
+  await button('Claim actions').click();
   await nextCard.getByRole('button', { name: 'Escalate with AI' }).click();
   assert.equal(await button('Send escalation to Pricing').count(), 0);
   await button('Approve suggestion').click();
   assert.deepEqual(await snapshotRun(), savedPlan);
   await button('Send escalation to Pricing').click();
+  await p.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
+  await button('Claim actions').click();
   await p
     .locator('.escalation-reason')
     .filter({ hasText: /Investigation plan accepted/ })
@@ -1403,6 +1425,8 @@ try {
   await button('Investigate with AI').click();
   await button('Approve suggestion').click();
   await button('Save specialist note').click();
+  await p.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
+  await p.setViewportSize({ width: 1280, height: 800 });
   await p
     .locator('.escalation-case')
     .getByText(/Investigation plan accepted/)

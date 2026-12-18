@@ -1,10 +1,13 @@
 import { Drawer, useMediaQuery } from '@mui/material';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { Icon } from './Icon.js';
 import './workflowPanel.css';
 
 export function WorkflowPanel({
   children,
+  local = false,
+  clearCheck,
   title,
   context,
   role,
@@ -14,6 +17,8 @@ export function WorkflowPanel({
   setOpen,
 }: {
   children: ReactNode;
+  local?: boolean;
+  clearCheck: () => void;
   title: string;
   context: string;
   role: string;
@@ -22,16 +27,30 @@ export function WorkflowPanel({
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
-  const compact = useMediaQuery('(max-width: 960px)');
+  const compact = useMediaQuery(local ? '(max-width: 1099px)' : '(max-width: 960px)');
+  // Keep the same React subtree when moving an in-progress form across the breakpoint.
+  const [host] = useState(() => document.createElement('div'));
+  const mount = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node) node.appendChild(host);
+      else host.remove();
+    },
+    [host],
+  );
+  const slot = <div className="workflow-slot" ref={mount} />;
 
   const start = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!compact) setOpen(false);
-  }, [compact, setOpen]);
+    if (!compact && open) setOpen(false);
+  }, [compact, open, setOpen]);
   useEffect(() => {
     const panel = start.current?.parentElement;
     if (panel) panel.scrollTop = 0;
   }, [revision]);
+  function dismiss() {
+    clearCheck();
+    setOpen(false);
+  }
   const body = (
     <>
       <div className="workflow-title" ref={start}>
@@ -41,32 +60,40 @@ export function WorkflowPanel({
           <b>{role}</b>
         </div>
         {compact && (
-          <button type="button" aria-label="Close claim actions" onClick={() => setOpen(false)}>
+          <button type="button" aria-label="Close claim actions" onClick={dismiss}>
             <Icon name="close" />
           </button>
         )}
       </div>
       {notice}
-      {children}
+      {slot}
     </>
   );
-  return compact ? (
-    <Drawer
-      anchor="right"
-      open={open}
-      onClose={() => setOpen(false)}
-      PaperProps={{
-        role: 'dialog',
-        'aria-label': 'Claim actions',
-        className: 'workflow-panel flow-detail',
-        sx: { width: 'min(100%, 420px)' },
-      }}
-    >
-      {body}
-    </Drawer>
-  ) : (
-    <aside aria-label="Claim actions" className="workflow-panel panel flow-detail">
-      {body}
-    </aside>
+  return (
+    <>
+      {createPortal(children, host)}
+      {compact ? (
+        <Drawer
+          anchor="right"
+          open={open}
+          onClose={dismiss}
+          PaperProps={{
+            role: 'dialog',
+            'aria-label': 'Claim actions',
+            className:
+              'workflow-panel flow-detail' + (local ? ' local-drawer run-layout run-detail' : ''),
+            sx: { width: 'min(100%, 420px)' },
+          }}
+        >
+          {body}
+        </Drawer>
+      ) : local ? (
+        slot
+      ) : (
+        <aside aria-label="Claim actions" className="workflow-panel panel flow-detail">
+          {body}
+        </aside>
+      )}
+    </>
   );
 }

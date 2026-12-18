@@ -1,3 +1,4 @@
+import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
@@ -5,7 +6,8 @@ import { ServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
-import { LocalReviewChecks } from './ReviewChecks.js';
+import { EvidenceGrid } from './EvidenceGrid.js';
+import { useCheckPanel, localChecks } from './ReviewChecks.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { PatientHistoryLink } from './Patients.js';
@@ -129,6 +131,7 @@ export function LocalRunPage() {
   const role = session.isError ? 'observer' : (session.data ?? 'observer');
   const picker = useRef<HTMLDetailsElement>(null);
   const client = useQueryClient();
+  const [drawerClaim, showActions] = useState('');
   const [referenceVersion, setReference] = useState('');
   const [target, setTarget] = useState(new URLSearchParams(location.search).get('batch') ?? '');
   const [tools, toggle] = useState(false);
@@ -183,6 +186,7 @@ export function LocalRunPage() {
       if (!res.ok) throw Error('Action unavailable. Review the refreshed status before retrying.');
     },
     onSuccess: (_, command) => {
+      showActions((current) => (current === command.id ? '' : current));
       if (command.action === 'start') {
         setTarget('');
         setPages([]);
@@ -226,6 +230,10 @@ export function LocalRunPage() {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const checks = batch && c ? localChecks(batch, c.id) : undefined;
+  const checkPanel = useCheckPanel(c?.id + ':' + c?.version + ':' + role, () =>
+    showActions(c?.id ?? ''),
+  );
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
   const teamForm = c &&
     allowed(role, 'approve') &&
@@ -824,323 +832,358 @@ export function LocalRunPage() {
                   )}
                   {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
                 </div>
-                <div
-                  role="region"
-                  aria-label="Claim actions"
-                  className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-expanded={drawerClaim === c.id}
+                  className="claim-button primary local-launch"
+                  onClick={() => showActions(c.id)}
                 >
-                  {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (
-                    <Investigation
-                      key={[
-                        c.id,
-                        c.version,
-                        role,
-                        c.referenceIssues?.join(),
-                        c.acknowledgmentIssue,
-                        c.bankIssue,
-                        c.responseIssue,
-                        c.reasons.join(),
-                        c.owner,
-                        c.escalated,
-                        c.duplicateOf,
-                        c.personId,
-                        c.claim,
-                        c.submission?.source.sha256,
-                        JSON.stringify(c.submission?.lines),
-                        JSON.stringify(c.updates),
-                        c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
-                        JSON.stringify(c.review),
-                      ].join('-')}
-                      context={{
-                        kind: 'local',
-                        claim: c,
-                        earlier: rows.find((r) => r.id === c.duplicateOf),
-                        role,
-                        disabled: mutation.isPending || query.isError || session.isError,
-                        submit: (command) => mutation.mutate(command),
-                      }}
-                      reasons={c.reasons.length ? c.reasons : ['MANUAL_REVIEW']}
-                    />
-                  ) : (
-                    <>
-                      <strong>
-                        {journey(c, batch).finished ? 'Complete' : 'What happens next'}
-                      </strong>
-                      <p>{journey(c, batch).next}</p>
-                    </>
-                  )}
-                  <AcknowledgmentWarnings claim={c} />
-                  <RemittanceReply claim={c} />
-                  <Escalation
-                    canResolve={ownsEscalation(role, c.owner)}
-                    claim={c}
-                    disabled={mutation.isPending || query.isError}
-                    submit={(command) => mutation.mutate(command)}
-                  />
-                  {c.payment === 'NONE' && c.claim === 'APPROVED' && (
-                    <p>
-                      Available funds · <b>{money((batch.funded ? 500000 : 0) - used)}</b>
-                    </p>
-                  )}
-                  {c.reasons.length > 0 && (
-                    <aside>
-                      {c.reasons.map((r) => (
-                        <div key={r}>
-                          <strong>{reasonLabel(r)}</strong> · {notes[r]?.[1] ?? readable(r)}
-                          {r !== c.reasons[0] && notes[r] && <p>{notes[r][2]}</p>}
-                        </div>
-                      ))}
-                      <p>
-                        {c.claim === 'REJECTED'
-                          ? 'Stopped before the pricing queue.'
-                          : 'Payment is blocked pending review.'}
-                      </p>
-                    </aside>
-                  )}
-                  {c.payment === 'AWAITING_FUNDS' && (
-                    <aside>
-                      {batch.funded
-                        ? 'Funds added. Recheck the balance before payout.'
-                        : 'Insufficient funds. No money reserved or sent.'}
-                    </aside>
-                  )}
-                  {c.remit === 'REJECTED' && (
-                    <aside>
-                      Response rejected. Reconciliation is blocked. Preserve the published file for
-                      investigation.
-                    </aside>
-                  )}
-                  {c.bankDispatch && (
-                    <aside className="dispatch-status">
-                      <strong>
-                        {c.bankDispatch.state === 'PENDING'
-                          ? 'Bank confirmation pending'
-                          : c.bankDispatch.state === 'REJECTED'
-                            ? 'Bank payout rejected'
-                            : 'Bank accepted the instruction'}
-                      </strong>
-                      <p>Authorized {new Date(c.bankDispatch.authorizedAt).toLocaleString()}</p>
-                      {c.bankDispatch.state === 'PENDING' ? (
-                        <p>Check the existing instruction only. No second payout will be sent.</p>
-                      ) : (
-                        <p>Bank reference · {c.bankDispatch.reference}</p>
-                      )}
-                      {c.bankDispatch.state === 'REJECTED' && (
-                        <p>Keep funds reserved. Ask Finance to investigate before any reissue.</p>
-                      )}
-                      {c.bankDispatch.state === 'ACCEPTED' && c.payment === 'INITIATED' && (
-                        <p>Settlement still needs bank confirmation.</p>
-                      )}
-                    </aside>
-                  )}
-                  {c.bankIssue && (
-                    <aside role="alert">
-                      Check bank history. Ask Finance to compare the original bank statement, amount
-                      and return reference with the payment history before continuing.
-                    </aside>
-                  )}
-                  {mismatch && (
-                    <aside>
-                      Bank amount differs from the approved payment. Settlement and reconciliation
-                      require a corrected confirmation.
-                    </aside>
-                  )}
-                  {traceBlocked(batch, c.id) && (
-                    <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
-                      Review batch evidence
-                    </Link>
-                  )}
-                  <div className="run-actions">
-                    {!c.acknowledgmentIssue &&
-                      !c.referenceIssues?.length &&
-                      !c.bankIssue &&
-                      !c.bankDispatch &&
-                      allowed(role, 'settle') &&
-                      c.payment === 'INITIATED' &&
-                      !mismatch && (
-                        <button
-                          className="link"
-                          disabled={
-                            traceBlocked(batch, c.id) || mutation.isPending || query.isError
-                          }
-                          onClick={() =>
-                            mutation.mutate({
-                              action: 'settle',
-                              id: c.id,
-                              version: c.version,
-                              bankReference: crypto.randomUUID(),
-                              confirmedCents: c.review!.total! - 1,
-                            })
-                          }
-                        >
-                          Simulate one cent short
-                        </button>
-                      )}
-                    {c.documents.some((d) => d.requested) && (
-                      <aside role="status">
-                        {c.documents.some((d) => d.responseFailed)
-                          ? 'Response verification failed. Check the demo worker. Reconciliation remains blocked.'
-                          : 'Waiting for the S3 demo worker to archive and verify the response.'}
-                      </aside>
+                  Claim actions
+                </button>
+                <WorkflowPanel
+                  local
+                  open={drawerClaim === c.id}
+                  setOpen={(open) => showActions(open ? c.id : '')}
+                  clearCheck={checkPanel.clear}
+                  context={readable(c.scenario) + ' · ' + c.id.slice(0, 8)}
+                  title={journey(c, batch).title}
+                  role={readable(role)}
+                  revision={c.version}
+                  notice={
+                    mutation.isError ? (
+                      <CommandAlert error={mutation.error} grouped={false} />
+                    ) : query.isError || session.isError ? (
+                      <p role="alert">Refresh the claim and role before continuing.</p>
+                    ) : null
+                  }
+                >
+                  <div
+                    role="region"
+                    aria-label="Claim actions"
+                    className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}
+                  >
+                    {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (
+                      <Investigation
+                        key={[
+                          c.id,
+                          c.version,
+                          role,
+                          c.referenceIssues?.join(),
+                          c.acknowledgmentIssue,
+                          c.bankIssue,
+                          c.responseIssue,
+                          c.reasons.join(),
+                          c.owner,
+                          c.escalated,
+                          c.duplicateOf,
+                          c.personId,
+                          c.claim,
+                          c.submission?.source.sha256,
+                          JSON.stringify(c.submission?.lines),
+                          JSON.stringify(c.updates),
+                          c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
+                          JSON.stringify(c.review),
+                        ].join('-')}
+                        context={{
+                          kind: 'local',
+                          claim: c,
+                          earlier: rows.find((r) => r.id === c.duplicateOf),
+                          role,
+                          disabled: mutation.isPending || query.isError || session.isError,
+                          submit: (command) => mutation.mutate(command),
+                        }}
+                        reasons={c.reasons.length ? c.reasons : ['MANUAL_REVIEW']}
+                      />
+                    ) : (
+                      <>
+                        <strong>
+                          {journey(c, batch).finished ? 'Complete' : 'What happens next'}
+                        </strong>
+                        <p>{journey(c, batch).next}</p>
+                      </>
                     )}
-                    {!c.acknowledgmentIssue &&
-                      !c.referenceIssues?.length &&
-                      !c.responseIssue &&
-                      allowed(role, 'acknowledge') &&
-                      c.remit === 'SENT' &&
-                      c.documents
-                        .filter((d) => d.kind === '835' && d.sent && !d.requested)
-                        .map((doc) => (
-                          <div key={doc.id} className="run-actions">
-                            {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
-                              (response) => (
-                                <button
-                                  key={response}
-                                  className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
-                                  disabled={
-                                    traceBlocked(batch, c.id) || mutation.isPending || query.isError
-                                  }
-                                  onClick={() => {
-                                    if (
-                                      response !== '999_ACCEPTED' &&
-                                      !window.confirm(
-                                        'Record a rejection? This blocks reconciliation for this synthetic submission.',
-                                      )
-                                    )
-                                      return;
-                                    mutation.mutate({
-                                      action: 'acknowledge',
-                                      id: c.id,
-                                      version: c.version,
-                                      documentId: doc.id,
-                                      response,
-                                    });
-                                  }}
-                                >
-                                  {response === '999_ACCEPTED'
-                                    ? 'Simulate matching 999'
-                                    : 'Reject with ' + response.split('_')[0]}
-                                </button>
-                              ),
-                            )}
+                    <AcknowledgmentWarnings claim={c} />
+                    <RemittanceReply claim={c} />
+                    <Escalation
+                      canResolve={ownsEscalation(role, c.owner)}
+                      claim={c}
+                      disabled={mutation.isPending || query.isError}
+                      submit={(command) => mutation.mutate(command)}
+                    />
+                    {c.payment === 'NONE' && c.claim === 'APPROVED' && (
+                      <p>
+                        Available funds · <b>{money((batch.funded ? 500000 : 0) - used)}</b>
+                      </p>
+                    )}
+                    {c.reasons.length > 0 && (
+                      <aside>
+                        {c.reasons.map((r) => (
+                          <div key={r}>
+                            <strong>{reasonLabel(r)}</strong> · {notes[r]?.[1] ?? readable(r)}
+                            {r !== c.reasons[0] && notes[r] && <p>{notes[r][2]}</p>}
                           </div>
                         ))}
-                    {options(c, batch.funded)
-                      .filter(([action]) => allowed(role, action))
-                      .map(([action, label]) =>
-                        action === 'resolve' ? (
-                          <ConfirmEncounter
-                            key={c.id + c.version}
-                            disabled={
-                              traceBlocked(batch, c.id) || mutation.isPending || query.isError
-                            }
-                            onConfirm={() =>
-                              mutation.mutate({ id: c.id, version: c.version, action })
-                            }
-                          />
+                        <p>
+                          {c.claim === 'REJECTED'
+                            ? 'Stopped before the pricing queue.'
+                            : 'Payment is blocked pending review.'}
+                        </p>
+                      </aside>
+                    )}
+                    {c.payment === 'AWAITING_FUNDS' && (
+                      <aside>
+                        {batch.funded
+                          ? 'Funds added. Recheck the balance before payout.'
+                          : 'Insufficient funds. No money reserved or sent.'}
+                      </aside>
+                    )}
+                    {c.remit === 'REJECTED' && (
+                      <aside>
+                        Response rejected. Reconciliation is blocked. Preserve the published file
+                        for investigation.
+                      </aside>
+                    )}
+                    {c.bankDispatch && (
+                      <aside className="dispatch-status">
+                        <strong>
+                          {c.bankDispatch.state === 'PENDING'
+                            ? 'Bank confirmation pending'
+                            : c.bankDispatch.state === 'REJECTED'
+                              ? 'Bank payout rejected'
+                              : 'Bank accepted the instruction'}
+                        </strong>
+                        <p>Authorized {new Date(c.bankDispatch.authorizedAt).toLocaleString()}</p>
+                        {c.bankDispatch.state === 'PENDING' ? (
+                          <p>Check the existing instruction only. No second payout will be sent.</p>
                         ) : (
+                          <p>Bank reference · {c.bankDispatch.reference}</p>
+                        )}
+                        {c.bankDispatch.state === 'REJECTED' && (
+                          <p>Keep funds reserved. Ask Finance to investigate before any reissue.</p>
+                        )}
+                        {c.bankDispatch.state === 'ACCEPTED' && c.payment === 'INITIATED' && (
+                          <p>Settlement still needs bank confirmation.</p>
+                        )}
+                      </aside>
+                    )}
+                    {c.bankIssue && (
+                      <aside role="alert">
+                        Check bank history. Ask Finance to compare the original bank statement,
+                        amount and return reference with the payment history before continuing.
+                      </aside>
+                    )}
+                    {mismatch && (
+                      <aside>
+                        Bank amount differs from the approved payment. Settlement and reconciliation
+                        require a corrected confirmation.
+                      </aside>
+                    )}
+                    {traceBlocked(batch, c.id) && (
+                      <Link
+                        className="claim-button"
+                        to={'/operations?tab=Payments&run=' + batch.id}
+                      >
+                        Review batch evidence
+                      </Link>
+                    )}
+                    <div className="run-actions">
+                      {!c.acknowledgmentIssue &&
+                        !c.referenceIssues?.length &&
+                        !c.bankIssue &&
+                        !c.bankDispatch &&
+                        allowed(role, 'settle') &&
+                        c.payment === 'INITIATED' &&
+                        !mismatch && (
                           <button
-                            className="run-button"
-                            key={action}
+                            className="link"
                             disabled={
                               traceBlocked(batch, c.id) || mutation.isPending || query.isError
                             }
                             onClick={() =>
-                              mutation.mutate(
-                                action === 'settle'
-                                  ? {
-                                      action,
-                                      id: c.id,
-                                      version: c.version,
-                                      bankReference:
-                                        c.bankDispatch?.state === 'ACCEPTED'
-                                          ? c.bankDispatch.reference
-                                          : crypto.randomUUID(),
-                                      confirmedCents: c.review!.total!,
-                                    }
-                                  : action === 'initiate' && c.bankDispatch
-                                    ? { id: c.id, version: c.version, action, lookupOnly: true }
-                                    : { id: c.id, version: c.version, action },
-                              )
+                              mutation.mutate({
+                                action: 'settle',
+                                id: c.id,
+                                version: c.version,
+                                bankReference: crypto.randomUUID(),
+                                confirmedCents: c.review!.total! - 1,
+                              })
                             }
                           >
-                            {action === 'settle' && mismatch
-                              ? 'Confirm corrected settlement'
-                              : label}
+                            Simulate one cent short
                           </button>
-                        ),
+                        )}
+                      {c.documents.some((d) => d.requested) && (
+                        <aside role="status">
+                          {c.documents.some((d) => d.responseFailed)
+                            ? 'Response verification failed. Check the demo worker. Reconciliation remains blocked.'
+                            : 'Waiting for the S3 demo worker to archive and verify the response.'}
+                        </aside>
                       )}
-                  </div>
-                  {(c.claim === 'REJECTED' ||
-                    (c.claim === 'HELD' && !c.escalated && c.scenario !== 'possible-duplicate') ||
-                    c.remit === 'REJECTED') && (
-                    <Link
-                      className="claim-button"
-                      to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}
-                    >
-                      {c.remit === 'REJECTED' ? 'Review 835 rejection' : 'Review exception'}
-                    </Link>
-                  )}
-                  {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
-                    <>
-                      <strong>
-                        {c.bankIssue
-                          ? 'Check bank history before reviewing this return.'
-                          : c.events.some((e) => e.action === 'RETURN_REVIEWED')
-                            ? 'Return reviewed · Unpaid. Finance follow-up remains open.'
-                            : 'Bank returned this payment. Finance review required.'}
-                      </strong>
+                      {!c.acknowledgmentIssue &&
+                        !c.referenceIssues?.length &&
+                        !c.responseIssue &&
+                        allowed(role, 'acknowledge') &&
+                        c.remit === 'SENT' &&
+                        c.documents
+                          .filter((d) => d.kind === '835' && d.sent && !d.requested)
+                          .map((doc) => (
+                            <div key={doc.id} className="run-actions">
+                              {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
+                                (response) => (
+                                  <button
+                                    key={response}
+                                    className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
+                                    disabled={
+                                      traceBlocked(batch, c.id) ||
+                                      mutation.isPending ||
+                                      query.isError
+                                    }
+                                    onClick={() => {
+                                      if (
+                                        response !== '999_ACCEPTED' &&
+                                        !window.confirm(
+                                          'Record a rejection? This blocks reconciliation for this synthetic submission.',
+                                        )
+                                      )
+                                        return;
+                                      mutation.mutate({
+                                        action: 'acknowledge',
+                                        id: c.id,
+                                        version: c.version,
+                                        documentId: doc.id,
+                                        response,
+                                      });
+                                    }}
+                                  >
+                                    {response === '999_ACCEPTED'
+                                      ? 'Simulate matching 999'
+                                      : 'Reject with ' + response.split('_')[0]}
+                                  </button>
+                                ),
+                              )}
+                            </div>
+                          ))}
+                      {options(c, batch.funded)
+                        .filter(([action]) => allowed(role, action))
+                        .map(([action, label]) =>
+                          action === 'resolve' ? (
+                            <ConfirmEncounter
+                              key={c.id + c.version}
+                              disabled={
+                                traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                              }
+                              onConfirm={() =>
+                                mutation.mutate({ id: c.id, version: c.version, action })
+                              }
+                            />
+                          ) : (
+                            <button
+                              className="run-button"
+                              key={action}
+                              disabled={
+                                traceBlocked(batch, c.id) || mutation.isPending || query.isError
+                              }
+                              onClick={() =>
+                                mutation.mutate(
+                                  action === 'settle'
+                                    ? {
+                                        action,
+                                        id: c.id,
+                                        version: c.version,
+                                        bankReference:
+                                          c.bankDispatch?.state === 'ACCEPTED'
+                                            ? c.bankDispatch.reference
+                                            : crypto.randomUUID(),
+                                        confirmedCents: c.review!.total!,
+                                      }
+                                    : action === 'initiate' && c.bankDispatch
+                                      ? { id: c.id, version: c.version, action, lookupOnly: true }
+                                      : { id: c.id, version: c.version, action },
+                                )
+                              }
+                            >
+                              {action === 'settle' && mismatch
+                                ? 'Confirm corrected settlement'
+                                : label}
+                            </button>
+                          ),
+                        )}
+                    </div>
+                    {(c.claim === 'REJECTED' ||
+                      (c.claim === 'HELD' && !c.escalated && c.scenario !== 'possible-duplicate') ||
+                      c.remit === 'REJECTED') && (
                       <Link
                         className="claim-button"
-                        to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}
+                        to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}
                       >
-                        View payments
+                        {c.remit === 'REJECTED' ? 'Review 835 rejection' : 'Review exception'}
                       </Link>
-                    </>
-                  ) : (
-                    !c.responseIssue &&
-                    !c.acknowledgmentIssue &&
-                    c.payment === 'RECONCILED' && (
-                      <strong>Settlement and remittance matched.</strong>
-                    )
-                  )}
+                    )}
+                    {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
+                      <>
+                        <strong>
+                          {c.bankIssue
+                            ? 'Check bank history before reviewing this return.'
+                            : c.events.some((e) => e.action === 'RETURN_REVIEWED')
+                              ? 'Return reviewed · Unpaid. Finance follow-up remains open.'
+                              : 'Bank returned this payment. Finance review required.'}
+                        </strong>
+                        <Link
+                          className="claim-button"
+                          to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}
+                        >
+                          View payments
+                        </Link>
+                      </>
+                    ) : (
+                      !c.responseIssue &&
+                      !c.acknowledgmentIssue &&
+                      c.payment === 'RECONCILED' && (
+                        <strong>Settlement and remittance matched.</strong>
+                      )
+                    )}
 
-                  {((!assistance.enabled && !c.escalated && ['HELD', 'REVIEW'].includes(c.claim)) ||
-                    c.claim === 'REJECTED') && (
-                    <ManualReview key={c.id + ':' + c.version}>
-                      {c.claim === 'REJECTED' ? (
-                        <>
-                          <strong>Check the original submission</strong>
-                          <p>
-                            {c.reasons
-                              .map((r) => notes[r]?.[2])
-                              .filter(Boolean)
-                              .join(' ') ||
-                              'Verify the submission and intake responses before requesting a correction.'}
-                          </p>
-                          <p>
-                            {c.scenario === 'exact-duplicate'
-                              ? 'Compare both submissions below. A confirmed duplicate needs no resubmission or payment.'
-                              : 'Review the rejected file and acknowledgment. Request a corrected interchange from the sender.'}
-                          </p>
-                        </>
-                      ) : (
-                        teamForm || (
-                          <p>
-                            A reviewer must assign or escalate this claim. You can inspect the
-                            evidence below.
-                          </p>
-                        )
-                      )}
-                    </ManualReview>
-                  )}
-                </div>
+                    {((!assistance.enabled &&
+                      !c.escalated &&
+                      ['HELD', 'REVIEW'].includes(c.claim)) ||
+                      c.claim === 'REJECTED') && (
+                      <ManualReview key={c.id + ':' + c.version}>
+                        {c.claim === 'REJECTED' ? (
+                          <>
+                            <strong>Check the original submission</strong>
+                            <p>
+                              {c.reasons
+                                .map((r) => notes[r]?.[2])
+                                .filter(Boolean)
+                                .join(' ') ||
+                                'Verify the submission and intake responses before requesting a correction.'}
+                            </p>
+                            <p>
+                              {c.scenario === 'exact-duplicate'
+                                ? 'Compare both submissions below. A confirmed duplicate needs no resubmission or payment.'
+                                : 'Review the rejected file and acknowledgment. Request a corrected interchange from the sender.'}
+                            </p>
+                          </>
+                        ) : (
+                          teamForm || (
+                            <p>
+                              A reviewer must assign or escalate this claim. You can inspect the
+                              evidence below.
+                            </p>
+                          )
+                        )}
+                      </ManualReview>
+                    )}
+                    {checks && checkPanel.detail(checks)}
+                  </div>
+                </WorkflowPanel>
                 <div className="claim-record">
                   <section className="claim-evidence" aria-label="Claim evidence">
                     <h3>Claim evidence</h3>
                     <LocalDuplicate claim={c} rows={rows} />
-                    <div className="evidence-grid">
-                      <LocalReviewChecks batch={batch} id={c.id} />
+                    <EvidenceGrid>
+                      {checks && checkPanel.rows(checks)}
                       <EvidenceCard
                         kind="identity"
                         title="Patient and coverage"
@@ -1202,7 +1245,7 @@ export function LocalRunPage() {
                           {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
                         </EvidenceCard>
                       )}
-                    </div>
+                    </EvidenceGrid>
                   </section>
                   {c.review && (
                     <>

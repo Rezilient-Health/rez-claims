@@ -83,6 +83,8 @@ try {
   assert.equal(read().stage, 'held');
   loseReply = false;
   await button(second, accept).click();
+  await second.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
+  await button(second, 'Claim actions').click();
   await button(second, 'Price claim').waitFor();
   assert.deepEqual(posts, [
     [accept, 409],

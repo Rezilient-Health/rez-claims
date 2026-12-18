@@ -9,7 +9,8 @@ import { demoTiming } from './demoTiming.js';
 import { ManualReview } from './ManualReview.js';
 import { DemoServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
-import { DemoReviewChecks } from './ReviewChecks.js';
+import { EvidenceGrid } from './EvidenceGrid.js';
+import { useCheckPanel, demoChecks } from './ReviewChecks.js';
 import { DemoDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
@@ -370,7 +371,7 @@ export function ClaimFlow({
   claims: Claim[];
   id: string | null;
   choose: (id: string) => void;
-  run: (command: Command) => void;
+  run: (command: Command, onSuccess: () => void) => void;
   busy: boolean;
   notice: (id: string) => ReactNode;
 }) {
@@ -382,6 +383,8 @@ export function ClaimFlow({
     claims[0]!;
   const otherVisit = demoCompanionVisit(c, claims);
   const [drawer, setDrawer] = useState(false);
+  const checks = demoChecks(c);
+  const checkPanel = useCheckPanel(c.id + ':' + c.history.length, () => setDrawer(true));
   const [showSteps, toggleSteps] = useState(false);
   const issue = demoResolution(c);
   const pending = demoRemainingChecks(c);
@@ -426,8 +429,9 @@ export function ClaimFlow({
       'quarantine',
       'rejected',
     ].includes(c.stage);
+  const send = (command: Command) => run(command, () => setDrawer(false));
   const submit = (action: Action, replyDelivery?: string) =>
-    run({
+    send({
       id: c.id,
       revision: c.history.length,
       action,
@@ -511,6 +515,7 @@ export function ClaimFlow({
           type="button"
           className="claim-button primary launch-workflow"
           aria-haspopup="dialog"
+          aria-expanded={drawer}
           onClick={() => setDrawer(true)}
         >
           Claim actions <Icon name="next" />
@@ -632,8 +637,8 @@ export function ClaimFlow({
           <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>
             <h3>Claim evidence</h3>
             <DemoDuplicate claim={c} />
-            <div className="evidence-grid">
-              <DemoReviewChecks claim={c} />
+            <EvidenceGrid>
+              {checks && checkPanel.rows(checks)}
               <EvidenceCard
                 kind="identity"
                 title="Patient and coverage"
@@ -652,7 +657,7 @@ export function ClaimFlow({
                   <DemoServiceEvidence claim={c} priced={priced} />
                 </div>
               </EvidenceCard>
-            </div>
+            </EvidenceGrid>
           </section>
           <h3>
             {remit
@@ -747,6 +752,7 @@ export function ClaimFlow({
           key={c.id}
           open={drawer}
           setOpen={setDrawer}
+          clearCheck={checkPanel.clear}
           revision={c.history.length}
           notice={notice(c.id)}
           title={stageLabel(c.stage)}
@@ -792,7 +798,7 @@ export function ClaimFlow({
                   claim: c,
                   disabled: busy,
                   escalate: () =>
-                    run({
+                    send({
                       id: c.id,
                       revision: c.history.length,
                       action: 'Escalate review',
@@ -849,6 +855,7 @@ export function ClaimFlow({
               ) : (
                 actions
               ))}
+            {checks && checkPanel.detail(checks)}
           </div>
         </WorkflowPanel>
       </div>

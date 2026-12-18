@@ -8,7 +8,7 @@
 
 ## Find claim actions
 
-On desktop, the sidebar holds the active recommendation or manual workflow beside the evidence in Demo and Local Claims. On narrower screens, use **Claim actions** in Demo. Local Claims keeps its forms inline to preserve edits across resizes. Opening a recommendation never submits a command. For a [rejected Demo 835](REVIEW_PREVIEW.md#investigate-a-rejected-835), Operations must explicitly confirm the comparison. The reply cannot authorize a payment or release a reconciliation hold.
+On desktop, the sidebar holds the active recommendation or manual workflow beside the evidence in Demo and Local Claims. On narrower screens, use **Claim actions** in either workspace. The drawer closes after a successful submission. Select a **Review checks** row to open read-only details underneath the current guidance. Rearranging the evidence cards changes only the display order. Opening a recommendation never submits a command. For a [rejected Demo 835](REVIEW_PREVIEW.md#investigate-a-rejected-835), Operations must explicitly confirm the comparison. The reply cannot authorize a payment or release a reconciliation hold.
 
 ## Show investigation guidance
 

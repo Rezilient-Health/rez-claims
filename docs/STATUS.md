@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.21 filter the Demo pipeline to outstanding 835 corrections across runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.23 collapse claim actions and return to the updated claim after confirmation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.20 walk through a rejected 835 in the independent Demo |
-| Current item | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
+| Previous item | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
+| Current item | G1.23 collapse claim actions and return to the updated claim after confirmation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 31aea09 |
-| Scope / paths | Demo queue, Pipeline, ClaimAudit, synthetic history and layout tests. Reviewed rejections remain open pending approved correction rules. |
-| Next concrete step | Review multi-run corrections from the Demo queue |
+| Branch / base | feat/patient-link-alerts / 2169c14 |
+| Scope / paths | Demo and Local Claims responsive actions, selected check evidence, drag and keyboard ordering, browser-only layout preference and phone checks. |
+| Next concrete step | Review the layout on a shared browser profile and verify the evidence order |
 | Next item in phase | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
 | Next queued package | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.21 evidence below. |
+| Verification | See dated G1.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1115,3 +1115,7 @@ Moved AI and manual actions into a right sidebar on desktop. Narrow Demo screens
 ### December 18, 2026 — G1.21 filter the Demo pipeline to outstanding 835 corrections across runs — awaiting_review
 
 The queue and Pipeline show unresolved rejections by delivery. Payment and remittance evidence open the audit on the original run. npm run check passed 173 tests. All 24 desktop scenarios, conflict recovery and touch checks at 320, 390 and 430 px passed. The cross-run test covered two rejections for one claim, separate review and settlement states, reload and unchanged history. Correction rules remain external.
+
+### December 18, 2026 — G1.23 collapse claim actions and return to the updated claim after confirmation — awaiting_review
+
+Demo and Local Claims keep the expanded card in place and show selected check details below the recommendation or manual actions. Compact drawers close on confirmed writes. The evidence layout remembers three card names per browser profile. Per-user storage is deferred until authentication is available. Verified npm run check (173 tests), isolated PostgreSQL Operations (14 scenarios and draft preservation across resizes), all 24 Demo claims, two-reviewer conflict and lost-response recovery, pointer and keyboard reordering with reload, and Chromium touch gestures at 320, 390 and 430 px. Verified the local preview serves the tested bundle. Browser tests used disposable synthetic data. Richard’s acceptance remains pending.

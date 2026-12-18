@@ -127,6 +127,36 @@ try {
       assert.equal(row.history.filter((e) => e.action === 'Record initiation').length, 1);
       assert.equal(row.history.filter((e) => e.action === 'Send remittance').length, 1);
       if (c.id === 'WM-10481') {
+        const checks = page.locator('.review-checks');
+        const order = () =>
+          page
+            .locator('.evidence-grid > details')
+            .evaluateAll((cards) => cards.map((card) => card.dataset.evidence));
+        const handle = button('Move Review checks');
+        await handle.dragTo(page.locator('.rates > summary'));
+        assert.deepEqual(await order(), ['identity', 'rates', 'review-checks']);
+        await page.reload();
+        await handle.waitFor();
+        assert.deepEqual(await order(), ['identity', 'rates', 'review-checks']);
+        await handle.press('ArrowLeft');
+        assert.deepEqual(await order(), ['identity', 'review-checks', 'rates']);
+        await checks.locator('summary').click();
+        const detail = card.getByRole('region', { name: 'Review check details' });
+        for (const check of await checks.locator('.check-row').all()) {
+          await check.click();
+          await detail.waitFor();
+          assert.equal(
+            await detail.locator('b').innerText(),
+            await check.locator('span').innerText(),
+          );
+          assert.ok(await checks.evaluate((el) => el.open));
+        }
+        await detail.getByText(/Approved amount/).waitFor();
+        await button('Close check details').click();
+        await detail.waitFor({ state: 'detached' });
+        await checks.locator('summary').click();
+        await checks.locator('summary').dragTo(page.locator('.identity > summary'));
+        assert.deepEqual(await order(), ['review-checks', 'identity', 'rates']);
         page.once('dialog', (d) => d.accept());
         await click('Restart demo');
         for (const name of [

@@ -2,17 +2,21 @@ import assert from 'node:assert/strict';
 
 export const phoneWidths = [320, 390, 430];
 
+async function openCompactActions(page) {
+  const trigger = page.getByRole('button', { name: 'Claim actions', exact: true });
+  if (!(await trigger.isVisible())) return;
+  await trigger.click();
+  await page.getByRole('dialog', { name: 'Claim actions' }).evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished));
+  });
+}
 export async function checkPhonePanel(page, panel, cellCount = 0) {
+  const inActions = await panel.evaluate((el) => !!el.closest('.next-step'));
   const original = page.viewportSize();
   try {
     for (const width of phoneWidths) {
       await page.setViewportSize({ width, height: 760 });
-      if ((await page.locator('.demo-flow-layout').count()) && !(await panel.isVisible())) {
-        await page.getByRole('button', { name: 'Claim actions', exact: true }).click();
-        await page.getByRole('dialog', { name: 'Claim actions' }).evaluate(async (el) => {
-          await Promise.all(el.getAnimations().map((a) => a.finished));
-        });
-      }
+      if (inActions) await openCompactActions(page);
       const result = await panel.evaluate((el, expected) => {
         const problems = [];
         if (document.documentElement.scrollWidth > innerWidth) problems.push('Page overflows');
@@ -64,10 +68,12 @@ export async function checkPhonePanel(page, panel, cellCount = 0) {
 }
 
 export async function checkResizing(page, panel) {
+  const inActions = await panel.evaluate((el) => !!el.closest('.next-step'));
   const original = page.viewportSize();
   try {
     for (const width of [1024, 820, 741, 740, 700, 659, 540, 430, 390, 320, 768, 1280]) {
       await page.setViewportSize({ width, height: 760 });
+      if (inActions) await openCompactActions(page);
       const errors = await panel.evaluate((root) => {
         const issues = [];
         if (document.documentElement.scrollWidth > innerWidth) issues.push('Page overflows');
