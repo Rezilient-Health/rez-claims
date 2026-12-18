@@ -91,42 +91,71 @@ export function compareDelivery(
 }
 
 // Only for the generated FIXTURE dialect. Its CLM amount is already in cents.
-// Refuse partial reads until the caller supports multiple claim results.
+export function inspectFixtureBatch(bytes: Uint8Array) {
+  const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['FIXTURE'] });
+  const interchange = segments[0]![13]!;
+  const claims = [];
+  const jobs = new Set<string>();
+  const groups = new Set<string>();
+  let cursor = 1;
+  // Envelope inspection already checked every enclosing pair and count.
+  while (segments[cursor]![0] === 'GS') {
+    const group = segments[cursor++]![6]!;
+    if (groups.has(group)) throw Error('AMBIGUOUS_FIXTURE_GROUP');
+    groups.add(group);
+    const controls = new Set<string>();
+    while (segments[cursor]![0] === 'ST') {
+      const st = segments[cursor++]!;
+      const transaction = st[2]!;
+      if (
+        st[1] !== '837' ||
+        st[3] !== 'FIXTURE' ||
+        st.length !== 4 ||
+        segments[cursor]![0] !== 'CLM'
+      )
+        throw Error('UNSUPPORTED_FIXTURE_837');
+      if (controls.has(transaction)) throw Error('AMBIGUOUS_FIXTURE_TRANSACTION');
+      controls.add(transaction);
+      while (segments[cursor]![0] === 'CLM') {
+        const claimSegment = cursor + 1;
+        const clm = segments[cursor++]!;
+        const claimReference = clm[1];
+        if (
+          clm.length !== 3 ||
+          !claimReference?.trim() ||
+          !/^(0|[1-9]\d*)$/.test(clm[2]!) ||
+          !Number.isSafeInteger(Number(clm[2]))
+        )
+          throw Error('UNSUPPORTED_FIXTURE_837');
+        // I8 keys jobs by receipt + ST02 + CLM01, even across different groups.
+        const key = JSON.stringify([transaction, claimReference]);
+        if (jobs.has(key)) throw Error('AMBIGUOUS_FIXTURE_JOB');
+        jobs.add(key);
+        const lines = [];
+        while (segments[cursor]![0] === 'LX') {
+          const row = segments[cursor++]!;
+          const lineNo: number = lines.length + 1;
+          if (row.length !== 2 || row[1] !== String(lineNo)) throw Error('INVALID_FIXTURE_LINE');
+          lines.push({ lineNo, sourceSegment: cursor });
+        }
+        if (!lines.length) throw Error('INVALID_FIXTURE_LINE');
+        claims.push({
+          source: { interchange, group, transaction, version: st[3], claimSegment },
+          claimReference,
+          billedCents: Number(clm[2]),
+          lines,
+        });
+      }
+      if (segments[cursor++]![0] !== 'SE') throw Error('UNSUPPORTED_FIXTURE_837');
+    }
+    cursor++; // GE
+  }
+  return claims;
+}
+
+// Existing posting paths accept just one claim and must never truncate a batch.
 export function inspectFixture837(bytes: Uint8Array) {
-  const { segments, groups, transactions } = inspectEnvelope(bytes, {
-    usage: 'T',
-    versions: ['FIXTURE'],
-  });
-  const [isa, gs, st, clm] = segments;
-  const service = segments.slice(4, -3);
-  if (
-    groups !== 1 ||
-    transactions !== 1 ||
-    st?.[1] !== '837' ||
-    st[3] !== 'FIXTURE' ||
-    clm?.[0] !== 'CLM' ||
-    clm.length !== 3 ||
-    !clm[1]?.trim() ||
-    !/^(0|[1-9]\d*)$/.test(clm[2]!) ||
-    !Number.isSafeInteger(Number(clm[2])) ||
-    !service.length
-  )
-    throw Error('UNSUPPORTED_FIXTURE_837');
-  const lines = service.map((row, index) => {
-    if (row.length !== 2 || row[0] !== 'LX' || row[1] !== String(index + 1))
-      throw Error('INVALID_FIXTURE_LINE');
-    return { lineNo: index + 1, sourceSegment: index + 5 };
-  });
-  return {
-    source: {
-      interchange: isa![13]!,
-      group: gs![6]!,
-      transaction: st[2]!,
-      version: st[3],
-      claimSegment: 4,
-    },
-    claimReference: clm[1],
-    billedCents: Number(clm[2]),
-    lines,
-  };
+  const claims = inspectFixtureBatch(bytes);
+  if (claims.length !== 1) throw Error('UNSUPPORTED_FIXTURE_837');
+  return claims[0]!;
 }

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.4 verify every synthetic 837 claim and service line against its archive · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.5 decode multiple synthetic claims from one archived 837 in shadow mode · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.24 verify dispatch authority and settlement evidence together |
-| Current item | B2.4 verify every synthetic 837 claim and service line against its archive |
+| Previous item | B2.4 verify every synthetic 837 claim and service line against its archive |
+| Current item | B2.5 decode multiple synthetic claims from one archived 837 in shadow mode |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/verify-synthetic-837 / 9868853 |
-| Scope / paths | Synthetic 837 decoder, X12 structural checks and worker tests. No production mappings. |
-| Next concrete step | Compare independently approved sample claims once X1 guides and examples are available. G1.13 still requires a Stripe test account. |
-| Next item in phase | B2.2 map licensed 837P and 837I inputs after X1 |
-| Next queued package | B2.2 map licensed 837P and 837I inputs after X1 |
+| Branch / base | feat/multi-claim-837-preview / c98afa9 |
+| Scope / paths | X12 fixture parser and worker decoder. Shadow reads only. Existing single-claim posting stays guarded. |
+| Next concrete step | Run a shadow comparison against an isolated archived mixed file and original receipt. |
+| Next item in phase | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
+| Next queued package | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.4 evidence below. |
+| Verification | See dated B2.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -859,3 +859,7 @@ RP-1752. Codex implemented G3 payment reconciliation checks in bankEvidence.ts a
 ### December 17, 2026 — B2.4 verify every synthetic 837 claim and service line against its archive — awaiting_review
 
 RP-1724 · §§6–8. Codex added inspectFixture837, worker validation and archive comparison in scripts/exchange-worker.mjs. Generated single-claim FIXTURE only. The worker verifies CLM cents against companion totals and every LX position before pricing. Extra transactions, changed lines and mismatched archived bytes fail closed. No role changes. npm run check passed 143 tests. Both 14-case local HTTP and SFTP simulations, four and 14-case fake S3 PostgreSQL exchange tests, line proposal and isolated Operations desktop/mobile presentation passed. Local preview worker refreshed with read-only X12 build. All services healthy. No cloud or partner access. Party, code and date mappings still depend on companion data. B2.2 and B2.3 require approved examples and licensed guides.
+
+### December 17, 2026 — B2.5 decode multiple synthetic claims from one archived 837 in shadow mode — awaiting_review
+
+RP-1724 · §§6–8 and I8. Codex added a pure FIXTURE batch parser and a read-only worker decoder. Four claims in three transactions and two groups preserve absolute segment positions, one receipt hash and four distinct job keys. Verified reordered companions, replay, alternate separators, collision rejection, malformed trailing evidence and refusal by the single-claim posting path. npm run check passed 145 tests. Local HTTP and SFTP exchange drills, line proposals and isolated desktop/mobile Operations including the full presentation passed. No entitlement or posting changes. Licensed examples and partner mapping remain open.

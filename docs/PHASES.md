@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.4 verify every synthetic 837 claim and service line against its archive · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.5 decode multiple synthetic claims from one archived 837 in shadow mode · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.5** — Verify every group, transaction, claim, line and companion in one archived fixture before returning the batch.
 - [x] **G3.24** — Check dispatch authority, reservation, initiation and settlement references together and exercise inconsistent records in isolation.
 - [x] **G3.23** — Rehearse signed bank status recovery and manual settlement on mobile.
 - [x] **G3.22** — Expose unresolved test-bank dispatches in Finance review and the register.
