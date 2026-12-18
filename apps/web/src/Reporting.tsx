@@ -187,7 +187,9 @@ export function Reports({ data }: { data: Overview }) {
           </section>
         )}
       </div>
-      {allowed(data.role, 'register_employer') && <RegisteredPayments runs={data.runs} />}
+      {allowed(data.role, 'register_employer') && (
+        <RegisteredPayments runs={data.runs} rows={data.rows} />
+      )}
       <ReportLab role={data.role} />
       <section className="panel">
         <h2>Daily results</h2>

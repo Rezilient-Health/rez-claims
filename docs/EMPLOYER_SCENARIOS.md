@@ -109,6 +109,8 @@ Choose a baseline in **Operations → Reports → Compare all groups** to compar
 
 Selecting an employer filters the summary, plan rows, CSV and both sides of the comparison. Each employer total counts a person once across plans. The report checks each employer’s financial and claim totals against its plans and reconciles those totals plus unresolved claims to the run. Only the unfiltered view includes unresolved claims. A missing baseline group appears as no approved claims. These filters are for internal analysis. They do not grant external organization access.
 
+If Operations detects a bank conflict in the selected run or its baseline, the registered payment panel hides the totals for both runs, removes export controls and cancels downloads still in progress. **Refresh payment report** checks the latest Operations evidence during a hold. When the evidence clears, the panel requests a new report for the same selection. Receipt-date filters on the daily report cannot clear a registered report hold.
+
 ### Download checks
 
 The internal report supplies a version derived from its verified aggregate data. In comparison mode this covers both runs. The download button submits that version with the selected run, group filter and any baseline. The server rechecks access and rebuilds the report before sending a file. If a payment, return or coverage change affects the displayed report, the server returns HTTP 412 and the panel refreshes. Review the new amounts and tap Download again. Changing the selection cancels an in-progress export.

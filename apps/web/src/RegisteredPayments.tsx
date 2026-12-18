@@ -1,6 +1,6 @@
 import { CsvDownload } from './CsvDownload.js';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ServicePeriod,
@@ -30,7 +30,8 @@ function Summary({ name, t }: { name: string; t: RegisteredReport['totals'] }) {
     </div>
   );
 }
-export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
+export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows'>) {
+  const client = useQueryClient();
   const [notice, notify] = useState('');
   const [selected, set] = useState('');
   const [group, choose] = useState('');
@@ -42,8 +43,15 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
     [through, end] = useState('');
   const period = ServicePeriod.safeParse({ from, through }).data;
   const invalid = !!(from || through) && !period;
-  const result = usePaymentReport(invalid ? undefined : batch, other?.id, period);
-  const report = invalid || result.isError ? undefined : result.data?.current;
+  // Check both complete runs, even when the report and receipt filters differ.
+  const conflicts = new Set(
+    rows.filter((r) => r.bankIssue || r.unmatchedReference).map((r) => r.batch),
+  );
+  const currentBlocked = !!batch && conflicts.has(batch);
+  const baselineBlocked = !!other && conflicts.has(other.id);
+  const blocked = currentBlocked || baselineBlocked;
+  const result = usePaymentReport(invalid || blocked ? undefined : batch, other?.id, period);
+  const report = invalid || blocked || result.isError ? undefined : result.data?.current;
   const previous = result.data?.baseline;
   const scoped = report && scopeTotals(report, group);
   const codes = [...new Set(report?.groups.map((r) => r.group))].sort();
@@ -56,7 +64,11 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           <button
             className="link"
             disabled={invalid || result.isFetching}
-            onClick={() => void result.refetch()}
+            onClick={() =>
+              blocked
+                ? void client.invalidateQueries({ queryKey: ['operations'], exact: true })
+                : void result.refetch()
+            }
           >
             Refresh payment report
           </button>
@@ -160,7 +172,7 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
           subsequent payments and returns for those claims.
         </p>
       )}
-      {notice && <p role="alert">{notice}</p>}
+      {!blocked && notice && <p role="alert">{notice}</p>}
       <details className="report-help">
         <summary>How these totals are calculated</summary>
         <p>
@@ -175,6 +187,17 @@ export function RegisteredPayments({ runs }: { runs: Overview['runs'] }) {
         <p>Complete a local run first.</p>
       ) : invalid ? (
         <p role="alert">Enter both dates with the end on or after the start.</p>
+      ) : blocked ? (
+        <p role="alert">
+          Bank verification required for{' '}
+          {currentBlocked && baselineBlocked
+            ? 'both runs'
+            : baselineBlocked
+              ? 'the baseline run'
+              : 'the selected run'}
+          . Totals and downloads are paused. Ask Finance to check the original bank records, then
+          refresh the payment report.
+        </p>
       ) : result.isError ? (
         <p role="alert">
           Unable to verify {other ? 'both runs' : 'this run'}. Check enrollment and payment history,
@@ -288,6 +311,7 @@ function usePaymentReport(batch?: string, baseline?: string, period?: ServicePer
   return useQuery({
     queryKey: ['operations', 'registered-report', batch, baseline, period],
     enabled: !!batch,
+    gcTime: 0,
     refetchInterval: 15000,
     retry: false,
     queryFn: async ({ signal }) => {

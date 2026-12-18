@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement |
-| Current item | F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries |
+| Previous item | F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries |
+| Current item | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3a71bf9 |
-| Scope / paths | Internal Operations reports and synthetic Finance drill, role-scoped audience fixtures and export verification. |
-| Next concrete step | Review Bank holds in Operations reports. Check a change to bank evidence with a comparison and CSV request in progress |
-| Next item in phase | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
-| Next queued package | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
+| Branch / base | feat/patient-link-alerts / 69b73eb |
+| Scope / paths | Registered payments report, comparison and in-flight downloads, isolated desktop and phone checks. |
+| Next concrete step | Check fresh daily CSV evidence when the selected receipt dates or payment history change |
+| Next item in phase | F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports |
+| Next queued package | F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.22 evidence below. |
+| Verification | See dated F2.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1183,3 +1183,7 @@ Settlement preview marks held references across runs and links to the evidence b
 ### December 18, 2026 — F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries — awaiting_review
 
 The internal hold list distinguishes pending, rejected, reviewed and conflicting bank evidence. Receipt filters apply before calculating the subtotal. Disputed records withhold payment totals and the daily CSV. Signed dispatch-restore verified scoped employer and carrier JSON and CSV permissions and rejected registered downloads outside the affected period. bank-review-browser checked Finance and observer views on mobile. npm run check passed 184 tests, demo-scenarios passed 24 cases, demo-handoff passed independent review and isolated-operations passed desktop and mobile. Yuzu and external access remain simulations.
+
+### December 18, 2026 — F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open — awaiting_review
+
+Registered comparisons now pause and cancel active CSV responses when Operations detects a dispute in either run. Refresh rechecks Operations before retrieving a new snapshot. npm run build passed. registered-report-browser passed with temporary PostgreSQL and Chromium, including both conflict directions, delayed CSV, sign-out, changed roles and service cohorts. Updated the walkthrough to open Claim actions for mobile checks. A change is detected on refresh, not through a live bank feed.
