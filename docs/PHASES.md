@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.25 verify saved simulation history against the active preview before handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G1.26** — Restore a verified Demo snapshot into an isolated directory, reject stale decisions and prove that reviewer and Finance gates survive recovery.
 - [x] **G1.25** — Compare the persisted Demo journal with a fresh replay and the running queue. Reject drift during verification and support a retained fingerprint.
 - [x] **E2.33** — Confirm the proposed WM-10472 review step in the investigation drawer and verify the audit event.
 - [x] **G1.24** — Check the role sequence, recorded payee and amount, delivery and settlement for one selected run. Block stale or incomplete evidence.

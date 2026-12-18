@@ -14,7 +14,7 @@ const readHistory = `
   process.stdout.write(fs.readFileSync(file));
 `;
 
-function readSaved() {
+export function readSaved() {
   return execFileSync(
     'docker',
     ['compose', '--profile', 'app', 'exec', '-T', 'api', 'node', '-e', readHistory],

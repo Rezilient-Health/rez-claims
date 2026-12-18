@@ -18,6 +18,15 @@ A successful check reports claim and action counts, generated step counts and a 
 
 A failure exits 1 and names the failed check. For `journal_changed`, finish in-flight work and check again. For `journal_read`, check Docker access and whether a walkthrough action has ever been saved. For replay, fixture or queue mismatches, preserve the volume, confirm the running build and inspect the discrepancy before restarting. Do not replace a missing journal with an empty file.
 
+### Rehearse Demo recovery
+
+1. Run `npm run demo:verify` after the last walkthrough action. Keep the reported journal fingerprint.
+2. Run `npm run demo:backup -- <journal-sha256>` with that fingerprint. The command verifies the running preview again and creates a private, unencrypted synthetic snapshot in the ignored `.local/demo-backups/` folder. It refuses to overwrite an existing snapshot. Store the returned **snapshot** fingerprint separately. This second fingerprint covers the journal, snapshot version and expected queue digest.
+3. Run `npm run demo:restore-test -- <snapshot-sha256>` from a built checkout. This works offline. The command verifies the file, restores into a new temporary directory, compares the resulting claim histories and available decisions, and retries the last command for each claim with history to verify stale revisions are rejected. It checks that the journal stayed unchanged and removes the temporary copy. The retained snapshot stays in place.
+4. If verification fails, preserve both the snapshot and its independent fingerprint. Confirm which build produced the snapshot. Changed fixtures or workflow projections can also cause a mismatch. The rehearsal never replaces the running API volume and does not restore Operations data.
+
+Use `node --test scripts/demo-recovery.test.mjs` to exercise recovery and continuation through reviewer, Finance and 835 decisions. Use `node scripts/demo-handoff.mjs` for the desktop and phone scenario with a lost provider request response. Both use disposable synthetic data.
+
 ## Local archive verification on restart
 
 Keep the worker stopped and pause operator actions while restoring a matching database and file snapshot. On startup the worker reads each linked local rehearsal archive, including intake rejections and partially linked runs. It checks the receipt, any parsed claim's source identifiers, the stored size and the SHA-256 of the actual bytes. The worker derives each filename from the digest. It never follows a database path. Unlinked inbox files and S3 runs are outside this check.

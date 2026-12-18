@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.25 verify saved simulation history against the active preview before handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
-| Current item | G1.25 verify saved simulation history against the active preview before handoff |
+| Previous item | G1.25 verify saved simulation history against the active preview before handoff |
+| Current item | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 2b07cac |
-| Scope / paths | API replay, read-only Demo handoff check, synthetic tests and operations guide. No writes to the running preview. |
-| Next concrete step | Keep the fingerprint outside the repository and verify the next unchanged handoff with npm run demo:verify. |
-| Next item in phase | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
-| Next queued package | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
+| Branch / base | feat/patient-link-alerts / 096d114 |
+| Scope / paths | Demo recovery drill, verified snapshot handling, two-reviewer browser checks and operations instructions. No live commands. |
+| Next concrete step | Review the Demo backup and restore instructions and the next payment evidence checks. |
+| Next item in phase | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
+| Next queued package | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.25 evidence below. |
+| Verification | See dated G1.26 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1135,3 +1135,7 @@ Shared payment transitions between preview and the audit check. Added a single-r
 ### December 18, 2026 — G1.25 verify saved simulation history against the active preview before handoff — awaiting_review
 
 Extracted in-memory replay from the API. Added npm run demo:verify, synthetic mismatch and rollback tests and an operations runbook. Verified the running preview twice against 24 claims, 196 submitted actions and 12 generated steps with the same fingerprint. npm run check passed 177 tests, then the targeted suite passed all four cases including the added generated-provenance guard. Both browser handoff and all 24 scenarios passed. No preview writes. Independent human verification remains open.
+
+### December 18, 2026 — G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate — awaiting_review
+
+Added fingerprinted, exclusive Demo snapshots and disposable recovery checks in scripts/demo-recovery.mjs, plus operator instructions. Verified a temporary copy of the running journal for 24 claims and rejected stale revisions on all eight with history. No retained backup or running volume changes. npm run check passed 180 tests, including nine independent decision checkpoints, damaged snapshot and changed fixture checks. Two-reviewer Chromium recovery resumed a lost provider response with exactly one confirmation. All 24 Demo scenarios passed. Human verification remains open.

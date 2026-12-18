@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { backupDemo, rehearseDemo } from './demo-recovery.mjs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPreview, createApiServer } from '@rez-claims/api';
@@ -9,8 +11,11 @@ import { preview } from 'vite';
 import { checkPhonePanel } from './phone-layout.mjs';
 
 const dir = await mkdtemp(join(tmpdir(), 'claims-handoff-'));
-const demo = createPreview(dir);
-const server = createApiServer(demo);
+let demo = createPreview(dir);
+const server = createApiServer({
+  list: () => demo.list(),
+  update: (command) => demo.update(command),
+});
 let web;
 let browser;
 try {
@@ -81,27 +86,39 @@ try {
   await second.getByText(/Last recorded action · Request updated provider roster/).waitFor();
   await button(second, accept).waitFor();
   assert.equal(read().stage, 'held');
-  loseReply = false;
-  await button(second, accept).click();
-  await second.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
-  await button(second, 'Claim actions').click();
-  await button(second, 'Price claim').waitFor();
-  assert.deepEqual(posts, [
-    [accept, 409],
-    [request, 200],
-    [accept, 200],
-  ]);
-  assert.equal(read().stage, 'pricing');
-  assert.deepEqual(
-    read()
-      .history.slice(-4)
-      .map((e) => e.action),
-    [request, reject, request, accept],
+  const journal = () => readFile(join(dir, 'review-history.json'));
+  const before = await journal();
+  const digest = await backupDemo(
+    createHash('sha256').update(before).digest('hex'),
+    dir,
+    journal,
+    demo.list,
   );
-  assert.deepEqual(createPreview(dir).list(), demo.list());
+  await rehearseDemo(digest, dir, async (restored, copyDir) => {
+    demo = restored;
+    loseReply = false;
+    await button(second, accept).click();
+    await second.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
+    await button(second, 'Claim actions').click();
+    await button(second, 'Price claim').waitFor();
+    assert.deepEqual(posts, [
+      [accept, 409],
+      [request, 200],
+      [accept, 200],
+    ]);
+    assert.equal(read().stage, 'pricing');
+    assert.deepEqual(
+      read()
+        .history.slice(-4)
+        .map((e) => e.action),
+      [request, reject, request, accept],
+    );
+    assert.deepEqual(createPreview(copyDir).list(), demo.list());
+  });
+  assert.deepEqual(await journal(), before);
   assert.deepEqual(errors, []);
   console.log(
-    'Two reviewers, conflicting decisions, failed refresh, lost response and exactly one confirmed match passed.',
+    'Two reviewers, conflicting decisions, failed refresh, lost response, isolated recovery and exactly one confirmed match passed.',
   );
 } finally {
   await browser?.close();
