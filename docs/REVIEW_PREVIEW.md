@@ -54,7 +54,7 @@ Choose **Request corrected confirmation**. Compare the corrected $1,060 and bank
 
 After settlement of WM-10481, choose **Simulate bank return** either before or after reconciliation. The bank returns the entire $1,060 to the simulated account. Net paid falls to zero. The original 835 and its acknowledgment remain visible.
 
-Reopen the escalation from **Review queue** and compare the payment trace, settlement and return references. **Record return review** preserves the Finance hold. No replacement payment is issued. Choose **Restart demo** to begin a separate walkthrough. Under **Pipeline → Payments**, search by the original settlement or return reference to see the prior run and open its 835. Finance must still determine the real follow-up and remittance correction rules.
+Reopen the escalation from **Review queue** and compare the payment trace, settlement and return references. **Record return review** keeps the hold until Finance confirms the full amount and trace. **Resolve bank return** closes the escalation as **Resolved · Unpaid**. The audit trail and bank history retain the decision. The original 835 remains acknowledged and no replacement payment is issued. Choose **Restart demo** to begin a separate walkthrough. Under **Pipeline → Payments**, search by the original settlement or return reference to see the prior run and open its 835. Finance must still determine the real follow-up and remittance correction rules.
 
 ## Show the review checks
 

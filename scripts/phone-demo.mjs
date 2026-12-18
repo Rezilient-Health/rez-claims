@@ -253,6 +253,11 @@ try {
         'Record Finance review',
       );
       await returned.getByText('Review recorded').waitFor();
+      await page.reload();
+      await tap(page.getByRole('button', { name: 'Resolve bank return' }), 'Resolve bank return');
+      await page.getByText('Resolved · Unpaid').waitFor();
+      await returned.getByText('Return resolved').waitFor();
+      await page.getByRole('link', { name: 'Back to review queue' }).waitFor();
       page.once('dialog', (d) => d.accept());
       await tap(page.getByRole('button', { name: 'Restart demo' }), 'Start a fresh walkthrough');
       await page.getByRole('button', { name: 'Archive file' }).waitFor();
@@ -263,6 +268,8 @@ try {
       const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
       await audit.getByLabel('Audit run').selectOption('1');
       await audit.getByText('Record return review', { exact: true }).waitFor();
+      await audit.getByText('Resolve bank return', { exact: true }).waitFor();
+      await audit.getByText(/Full return matched/).waitFor();
       await audit.getByText('Demo · AI-assisted referral', { exact: false }).waitFor();
       await audit.getByLabel('Audit run').selectOption('2');
       await audit.getByText('Restart demo', { exact: true }).waitFor();

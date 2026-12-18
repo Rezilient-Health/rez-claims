@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.27 prevent offline or stale local claim and payment submissions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.28 resolve reviewed bank returns in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.26 prevent stale Demo decisions during reviewer handoffs |
-| Current item | E2.27 prevent offline or stale local claim and payment submissions |
+| Previous item | E2.27 prevent offline or stale local claim and payment submissions |
+| Current item | E2.28 resolve reviewed bank returns in Demo |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ec2516d |
-| Scope / paths | LocalRunPage, Operations and synthetic stale decision/payment recovery browser tests. |
-| Next concrete step | Review synthetic recovery and address the reviewed bank return |
-| Next item in phase | E2.28 resolve reviewed bank returns in Demo |
-| Next queued package | E2.28 resolve reviewed bank returns in Demo |
+| Branch / base | feat/patient-link-alerts / 5642c40 |
+| Scope / paths | Demo transitions, Finance status, payment history, claim audit and phone tests. |
+| Next concrete step | Review the Demo Finance disposition and confirm replacement payment and remittance rules with Finance |
+| Next item in phase | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
+| Next queued package | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.27 evidence below. |
+| Verification | See dated E2.28 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1063,3 +1063,7 @@ Updated Demo and ClaimFlow, review preview guide and CI. The web build, node scr
 ### December 17, 2026 — E2.27 prevent offline or stale local claim and payment submissions — awaiting_review
 
 LocalRunPage, Operations and command alerts now avoid deferred submissions and distinguish unknown results. npm run check passed 168 tests. Isolated Operations browser passed offline approval, stale batch and lost reservation response tests. Human pilot remains pending.
+
+### December 17, 2026 — E2.28 resolve reviewed bank returns in Demo — awaiting_review
+
+Demo contract, API, claim flow, audit, queue, pipeline, bank history and walkthrough now allow Finance to resolve a fully returned payment after review. The original acknowledged 835 and return remain visible with zero net paid. Replacement and correction policy remains open. npm run check passed 168 tests, isolated Operations passed, and phone Demo passed at 320, 390 and 430 px. Verified read-only replay of 143 actions on 24 claims before local API reload. Confirmed the enabled action on WM-10479 without submitting it.

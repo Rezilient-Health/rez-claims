@@ -359,8 +359,10 @@ for (const reconciled of [false, true]) {
       assert.deepEqual(get().flowActions, ['Record return review']);
       assert.equal(attempt('Restart demo'), false);
       replay();
+      assert.equal(attempt('Resolve bank return'), false);
       run('Record return review');
-      assert.deepEqual(get().flowActions, ['Restart demo']);
+      assert.deepEqual(get().flowActions, ['Resolve bank return']);
+      assert.equal(attempt('Restart demo'), false);
       assert.equal(get().status, 'Escalated');
       for (const action of [
         'Record return review',
@@ -370,6 +372,14 @@ for (const reconciled of [false, true]) {
         'Send remittance',
       ] as const)
         assert.equal(attempt(action), false);
+      run('Resolve bank return');
+      assert.equal(get().stage, 'returnResolved');
+      assert.equal(get().status, 'Reviewed');
+      assert.equal(get().reason, 'Payment returned');
+      assert.deepEqual(get().flowActions, ['Restart demo']);
+      assert.equal(attempt('Resolve bank return'), false);
+      assert.equal(attempt('Approve payment'), false);
+      replay();
       run('Restart demo');
       assert.equal(get().run, 2);
       assert.equal(get().status, 'Pending');

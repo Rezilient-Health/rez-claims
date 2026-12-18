@@ -12,7 +12,7 @@ import './flow.css';
 
 export function DemoBank({ claim: c }: { claim: Claim }) {
   const amount = totals(c).allowed;
-  const returned = ['returned', 'returnReviewed'].includes(c.stage);
+  const returned = ['returned', 'returnReviewed', 'returnResolved'].includes(c.stage);
   const receipt = returned && documents(c).find((d) => d.kind === '835' && d.run === c.run);
   const settled = ['reconciliation', 'complete'].includes(c.stage);
   const reserved = [
@@ -95,6 +95,7 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
               ['Previously reconciled', receipt.reconciledAt],
               ['Returned', receipt.returnedAt],
               ['Review recorded', receipt.reviewedAt],
+              ['Return resolved', receipt.resolvedAt],
             ] as const
           ).map(
             ([label, at]) =>

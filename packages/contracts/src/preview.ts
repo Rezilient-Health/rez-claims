@@ -22,6 +22,7 @@ export const DemoStage = z.enum([
   'complete',
   'returned',
   'returnReviewed',
+  'returnResolved',
   'quarantine',
   'rejected',
   'shortfall',
@@ -75,6 +76,7 @@ export const ReviewAction = z.enum([
   'Reconcile payment',
   'Simulate bank return',
   'Record return review',
+  'Resolve bank return',
   'Restart demo',
 ]);
 export type Action = z.infer<typeof ReviewAction>;

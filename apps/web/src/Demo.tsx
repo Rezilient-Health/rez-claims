@@ -42,7 +42,7 @@ function nextReview(c: Claim) {
     case 'returned':
       return 'Finance · Check returned funds';
     case 'returnReviewed':
-      return 'Finance · Follow-up required';
+      return 'Finance · Resolve bank return';
     case 'replyMismatch':
       return 'Operations · Match 835 delivery';
     case 'bankMismatch':
@@ -449,7 +449,7 @@ export function Demo() {
                 {claim.resolved && ' · Resolved'}
               </strong>
               <p>
-                {claim.resolved
+                {claim.resolved && claim.stage !== 'returnResolved'
                   ? 'The specialist cleared the original hold. See claim history for the decision.'
                   : claim.evidence}
               </p>

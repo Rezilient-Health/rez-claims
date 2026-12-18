@@ -26,6 +26,7 @@ import {
 import { DemoBank } from './DemoBank.js';
 import {
   reviewUrl,
+  returnReference,
   documents,
   money,
   paymentStatus,
@@ -76,6 +77,7 @@ const stepIndex: Record<DemoStage, number> = {
   reconciliation: 13,
   returned: 13,
   returnReviewed: 13,
+  returnResolved: 14,
   complete: 14,
 };
 const resolutions: Record<string, string> = {
@@ -267,7 +269,21 @@ function describe(c: Claim): [string, string, string] {
       return [
         'Finance reviewer',
         'Return review recorded. The original 835 remains acknowledged and the net payment is zero.',
-        'Keep this payment on hold for Finance follow-up. Restarting the walkthrough creates a separate example and leaves this return in payment history.',
+        'Confirm that ' +
+          returnReference(c) +
+          ' returned the full ' +
+          amount +
+          ' for ' +
+          trace(c) +
+          '. Resolving closes the Finance escalation. The claim stays unpaid.',
+      ];
+    case 'returnResolved':
+      return [
+        'Finance review complete',
+        'Demo Bank returned ' +
+          amount +
+          '. Net paid is $0.00. The original 835 remains acknowledged.',
+        'Review the return in Payments or continue to the next claim. Any replacement payment needs separate Finance approval.',
       ];
     case 'complete':
       return [
@@ -376,11 +392,13 @@ export function ClaimFlow({
   const remit = index >= 10;
   const payment = paymentStatus(c);
   const stage =
-    c.stage === 'complete'
-      ? 'Complete'
-      : held
-        ? 'On hold'
-        : 'Step ' + (index + 1) + ' of ' + steps.length;
+    c.stage === 'returnResolved'
+      ? 'Resolved · Unpaid'
+      : c.stage === 'complete'
+        ? 'Complete'
+        : held
+          ? 'On hold'
+          : 'Step ' + (index + 1) + ' of ' + steps.length;
   const actions = (
     <div className="actions">
       {c.flowActions
@@ -405,7 +423,12 @@ export function ClaimFlow({
             </button>
           ),
         )}
-      {['complete', 'returned', 'returnReviewed'].includes(c.stage) && (
+      {c.stage === 'returnResolved' && (
+        <Link className="run-button" to="/demo/queue" state={state}>
+          Back to review queue
+        </Link>
+      )}
+      {['complete', 'returned', 'returnReviewed', 'returnResolved'].includes(c.stage) && (
         <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
           View payments
         </Link>

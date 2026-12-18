@@ -43,6 +43,7 @@ const labels: Record<DemoStage, string> = {
   reconciliation: 'Settled',
   returned: 'Bank return',
   returnReviewed: 'Return reviewed',
+  returnResolved: 'Bank return resolved',
   complete: 'Reconciled',
 };
 export const stageLabel = (stage: DemoStage) => labels[stage];
@@ -60,6 +61,7 @@ const paymentLabels: Partial<Record<DemoStage, string>> = {
   reconciliation: 'Settled',
   returned: 'Returned',
   returnReviewed: 'Returned',
+  returnResolved: 'Returned',
   complete: 'Reconciled',
 };
 export const paymentStatus = (c: Claim) => paymentLabels[c.stage] ?? null;
@@ -74,6 +76,7 @@ type Document = {
   reconciledAt?: string;
   returnedAt?: string;
   reviewedAt?: string;
+  resolvedAt?: string;
 };
 export function documents(c: Claim) {
   let run = 1;
@@ -97,6 +100,7 @@ export function documents(c: Claim) {
     if (action === 'Reconcile payment') remit.reconciledAt = at;
     if (action === 'Simulate bank return') remit.returnedAt = at;
     if (action === 'Record return review') remit.reviewedAt = at;
+    if (action === 'Resolve bank return') remit.resolvedAt = at;
     if (action === 'Simulate unmatched 999' && replyDelivery) {
       remit.status = 'Unmatched 999';
       remit.disputed = replyDelivery;

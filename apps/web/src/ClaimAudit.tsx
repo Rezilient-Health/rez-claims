@@ -4,7 +4,7 @@ import { Drawer } from '@mui/material';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Claim, LocalRuns, Operator } from '@rez-claims/contracts';
-import { money, stageLabel } from './demoModel.js';
+import { money, stageLabel, returnReference, trace } from './demoModel.js';
 import { human } from './ReviewReason.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { ProposalSummary } from './LineProposal.js';
@@ -40,11 +40,13 @@ function demoEntries(c: Claim): Entry[] {
       revision: e.revision,
       run: step?.run ?? run,
       title: e.action,
-      actor: e.generated
-        ? 'Generated Demo step'
-        : e.assisted
-          ? 'Demo · AI-assisted referral'
-          : 'Demo action',
+      actor: ['Resolve bank return', 'Record return review'].includes(e.action)
+        ? 'Demo · Finance reviewer'
+        : e.generated
+          ? 'Generated Demo step'
+          : e.assisted
+            ? 'Demo · AI-assisted referral'
+            : 'Demo action',
       evidence: e.snapshot ? (
         <details>
           <summary>
@@ -61,6 +63,12 @@ function demoEntries(c: Claim): Entry[] {
       detail: (
         <>
           {state && <span>{state}</span>}
+          {e.action === 'Resolve bank return' && (
+            <span>
+              {returnReference(c, run)} · {trace(c, run)} · Full return matched · Net paid $0.00 ·
+              Original 835 retained
+            </span>
+          )}
           {step &&
             (step.after === 'held' ||
               step.before === 'held' ||

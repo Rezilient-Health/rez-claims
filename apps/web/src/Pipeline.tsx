@@ -245,7 +245,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
         const past: Claim = {
           ...claim,
           run: doc.run,
-          stage: doc.returnedAt ? 'returnReviewed' : 'complete',
+          stage: doc.resolvedAt ? 'returnResolved' : doc.returnedAt ? 'returnReviewed' : 'complete',
         };
         runs.push({ claim: past, payment: paymentStatus(past)! });
       }
@@ -399,7 +399,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
                             ? 'Current run'
                             : received && claim.stage === 'receipt'
                               ? 'Process claim'
-                              : claim.stage === 'complete'
+                              : claim.stage === 'complete' || claim.stage === 'returnResolved'
                                 ? 'View flow'
                                 : 'Continue'}
                           <Icon name="next" />

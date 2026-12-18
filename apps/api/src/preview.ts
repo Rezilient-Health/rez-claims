@@ -150,7 +150,8 @@ const transitions: Record<Claim['stage'], Transitions> = {
   reconciliation: { 'Reconcile payment': 'complete', 'Simulate bank return': 'returned' },
   complete: { 'Simulate bank return': 'returned' },
   returned: { 'Record return review': 'returnReviewed' },
-  returnReviewed: {},
+  returnReviewed: { 'Resolve bank return': 'returnResolved' },
+  returnResolved: {},
   quarantine: { 'Resubmit correction': 'receipt' },
   rejected: { 'Resubmit correction': 'receipt' },
 };
@@ -212,6 +213,7 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
       'bankCorrection',
       'reconciliation',
       'returned',
+      'returnReviewed',
     ].includes(claim.stage)
   )
     return next;
@@ -235,6 +237,9 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
   } else if (verified || action === 'Resolve hold' || action === 'Confirm original patient link') {
     claim.resolved = true;
     claim.status = destination === 'pricing' ? 'Pending' : 'In review';
+  } else if (destination === 'returnResolved') {
+    claim.status = 'Reviewed';
+    claim.resolved = true;
   } else if (destination === 'review') {
     claim.status = 'In review';
   } else if (
@@ -308,6 +313,9 @@ export function createPreview(directory: string) {
     // Old persisted actions can replay without inventing missing evidence.
     // Current submissions always use the live transition checks above.
     let destination = flow(claim, claims)[event.action];
+    // Earlier walkthroughs allowed restarting immediately after the return review.
+    if (!persist && claim.stage === 'returnReviewed' && event.action === 'Restart demo')
+      destination = 'receipt';
     if (!persist && issue) {
       if (event.action === 'Resolve hold') destination = 'pricing';
       if (event.action === 'Restart demo') destination = 'receipt';
@@ -344,8 +352,11 @@ export function createPreview(directory: string) {
     const before = claim.stage;
     const previousStatus =
       event.generated && event.revision === 0 ? ('Pending' as const) : claim.status;
-    const reason =
-      patientHold(claim) || event.action === 'Simulate patient mismatch'
+    const reason = ['Simulate bank return', 'Record return review', 'Resolve bank return'].includes(
+      event.action,
+    )
+      ? 'Payment returned'
+      : patientHold(claim) || event.action === 'Simulate patient mismatch'
         ? 'Check patient link'
         : event.action === 'Simulate missing 837' || event.action === 'Restore earlier 837'
           ? 'Check duplicate evidence'
@@ -397,6 +408,13 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
+          ...(c.stage === 'returnResolved'
+            ? {
+                reason: 'Payment returned',
+                evidence:
+                  'Finance matched the full return. Net paid is zero. No replacement payment was issued.',
+              }
+            : {}),
           ...(['returned', 'returnReviewed'].includes(c.stage)
             ? {
                 reason: 'Payment returned',
