@@ -24,6 +24,7 @@ export function matchSettlements(
   dispatches: {
     id: string;
     dispatchReference?: string | undefined;
+    unmatchedReference?: string | undefined;
     dispatchOutcome?: string | undefined;
   }[] = [],
 ) {
@@ -54,12 +55,16 @@ export function matchSettlements(
   };
   const traces = duplicate('trace'),
     refs = duplicate('bankReference'),
+    holds = new Set(
+      dispatches.flatMap((d) => (d.unmatchedReference ? [d.unmatchedReference.toLowerCase()] : [])),
+    ),
     known = new Set(used.map((r) => r.toLowerCase()));
   return input.map(({ trace, bankReference, amountCents }, i) => {
     const payment = payments.find((p) => p.trace === trace);
     function classify() {
       if (traces.has(trace)) return 'Repeated trace';
       if (refs.has(bankReference)) return 'Repeated reference';
+      if (holds.has(bankReference)) return 'Authorization on hold';
       if (!payment) return 'Unknown trace';
       if (payment.bankIssue) return 'Check bank history';
       if (payment.approvedCents !== amountCents) return 'Amount mismatch';

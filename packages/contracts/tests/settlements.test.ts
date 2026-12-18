@@ -70,3 +70,34 @@ test('only the accepted instruction for the current trace can reuse a dispatch r
     'Reference in use',
   );
 });
+
+test('an unresolved authorization blocks settlement across runs without blocking unrelated rows', () => {
+  const trace = randomUUID(),
+    other = randomUUID(),
+    held = randomUUID(),
+    clear = randomUUID();
+  const payments = [trace, other].map((trace) => ({
+    trace,
+    approvedCents: 12500,
+    payment: 'INITIATED',
+    reference: '',
+  }));
+  const csv = [settlementHeader, [trace, held, 12500], [other, clear, 12500]].join('\n');
+  for (const id of [trace, randomUUID()]) {
+    const holds = [{ id, unmatchedReference: held.toUpperCase() }];
+    assert.deepEqual(
+      matchSettlements(csv, payments, [], holds).map((r) => r.status),
+      ['Authorization on hold', 'Matched'],
+    );
+    assert.equal(matchSettlements(csv, [], [], holds)[0]?.status, 'Authorization on hold');
+    assert.equal(
+      matchSettlements(
+        csv,
+        [{ ...payments[0]!, expectedReference: held }],
+        [],
+        [...holds, { id: trace, dispatchReference: held, dispatchOutcome: 'ACCEPTED' }],
+      )[0]?.status,
+      'Authorization on hold',
+    );
+  }
+});

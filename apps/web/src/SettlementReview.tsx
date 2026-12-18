@@ -134,16 +134,21 @@ export function SettlementReview({
                     return with Finance.
                   </span>
                 )}
-                {r.status === 'Reference in use' && (
+                {r.status === 'Authorization on hold' && (
+                  <span>Finance must verify the missing authorization before settlement.</span>
+                )}
+                {(r.status === 'Reference in use' || r.status === 'Authorization on hold') && (
                   <span>
                     <button
-                      className="link"
+                      className="claim-button"
                       onClick={() => {
                         search(r.bankReference);
                         document.getElementById('posted-reference')?.focus();
                       }}
                     >
-                      Inspect prior posting
+                      {r.status === 'Authorization on hold'
+                        ? 'Inspect bank hold'
+                        : 'Inspect prior posting'}
                     </button>
                   </span>
                 )}

@@ -346,6 +346,25 @@ await browserSandbox((lab) =>
       assert.equal(await button('Initiate simulated payout').count(), 0);
       const afterHold = commands.length;
       await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
+      await page.getByLabel('Import synthetic settlement CSV').setInputFiles({
+        name: 'held-reference.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(
+          'trace,bankReference,amountCents\n' +
+            first.id +
+            ',' +
+            missingRef.toUpperCase() +
+            ',12500',
+        ),
+      });
+      await page.getByText('Authorization on hold', { exact: true }).waitFor({ timeout: 8000 });
+      assert.equal(await button('Record settlement').count(), 0);
+      await checkPhonePanel(page, button('Inspect bank hold').locator('xpath=../..'));
+      await button('Inspect bank hold').tap();
+      await lookupPanel
+        .getByText('Missing local authorization · $125.00')
+        .waitFor({ timeout: 8000 });
+      assert.equal(await find.inputValue(), missingRef);
       await find.fill(missingRef.toUpperCase());
       await lookupPanel
         .getByText('Missing local authorization · $125.00')

@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.21** — Block statement rows referencing unresolved bank authorizations across runs and link directly to the original evidence.
 - [x] **F2.20** — Verify a Finance reviewer can search a bank reference across runs, inspect a missing authorization and return to the original claim on mobile.
 - [x] **F2.19** — Retain a signed Finance exception if the test bank finds a matching payment without local authorization. Block replay even if the bank later becomes unavailable.
 - [x] **F2.18** — Restore an uncertain instruction with a surviving bank record. Verify role checks, lookup only, settlement and exactly one 835 under both release settings.

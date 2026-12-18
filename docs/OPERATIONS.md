@@ -202,6 +202,8 @@ On the Operations overview, **Back to alerts** restores the team filter and page
 
 In **Operations → Payments**, search by the full reference. An accepted bank instruction can appear before settlement. A rejected instruction also retains its reference. If the search shows **Missing local authorization**, use **Open original claim and history** to inspect the hold. This bank reference is investigation evidence and carries no settlement credit. Only the owning claim can post a settlement against an accepted instruction, after Finance verifies the bank confirmation. A return must use a separate reference.
 
+An imported statement row marked **Authorization on hold** cannot be posted. Select **Inspect bank hold** to find the affected claim across runs. Other statement rows are checked independently.
+
 If the same reference appears on multiple claims, pause both and compare the original bank records. An uncertain instruction stays reserved. Use **Check bank confirmation** to look up that instruction without submitting it again. Reusing a reference for a different settlement, mismatch or return is blocked even across runs.
 
 Run `node scripts/dispatch-references.mjs` with the local lab database available to test these cases in an isolated database. The drill checks both sides of a restored conflict and waits for two transactions to contend for the same reference before releasing them.

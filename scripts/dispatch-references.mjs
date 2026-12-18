@@ -7,12 +7,12 @@ import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
 await browserSandbox((lab) =>
-  stage(lab, 6, async ({ store, rows, ids }) => {
+  stage(lab, 7, async ({ store, rows, ids }) => {
     const reviewer = { employeeId: randomUUID(), role: 'reviewer' };
     const finance = { employeeId: randomUUID(), role: 'finance' };
     const references = rows.map(() => randomUUID());
     const submitted = new Set();
-    const [accepted, manual, pending, rejected, race, other] = rows;
+    const [accepted, manual, pending, rejected, race, other, missing] = rows;
     const bank = createLocalClaims(lab.url, undefined, false, {
       kind: 'loopback-claims-bank',
       availableCents: async () => 500000,
@@ -22,7 +22,8 @@ await browserSandbox((lab) =>
         return this.lookup(payment);
       },
       async lookup(payment) {
-        if (!submitted.has(payment.clientReference)) return null;
+        if (payment.clientReference !== missing.id && !submitted.has(payment.clientReference))
+          return null;
         const index = rows.findIndex((c) => c.id === payment.clientReference);
         return {
           ...payment,
@@ -54,19 +55,28 @@ await browserSandbox((lab) =>
         await command(store, c, 'approve');
         await command(store, c, 'reserve');
       }
+      await assert.rejects(command(bank, missing, 'initiate'), /BANK_AUTHORIZATION_MISSING/);
+      assert.equal(submitted.size, 0);
+      const held = (await store.overview()).rows.find((r) => r.id === missing.id);
+      assert.deepEqual(bankReferences(held), [references[6]]);
+      assert.deepEqual(held.bank, []);
+      assert.equal(held.bankIssue, true);
       await command(bank, accepted, 'initiate');
       await assert.rejects(command(bank, rejected, 'initiate'), /BANK_REJECTED/);
       for (const c of [manual, other]) await command(store, c, 'initiate');
-      for (const ref of [references[0], references[3]]) {
+      for (const ref of [references[0], references[3], references[6]]) {
         await conflict(settle(manual, ref.toUpperCase()));
         await conflict(settle(manual, ref, store, 12499));
       }
       await settle(manual, references[1]);
-      for (const ref of [references[0], references[3]]) await conflict(reverse(manual, ref));
+      for (const ref of [references[0], references[3], references[6]])
+        await conflict(reverse(manual, ref));
       const returned = randomUUID();
       await reverse(manual, returned);
       // A conflicting connector reply must leave authorization pending. Only
       // lookup is safe until the original bank resolves the reference.
+      references[2] = references[6];
+      await conflict(command(bank, pending, 'initiate'));
       references[2] = returned;
       await conflict(command(bank, pending, 'initiate'));
       references[2] = references[1];
@@ -165,7 +175,7 @@ await browserSandbox((lab) =>
       }
       assert.equal(submitted.size, 4);
       console.log(
-        'Six synthetic runs passed dispatch ownership, conflict, replay, recovery and competing posting checks.',
+        'Seven synthetic runs passed dispatch ownership, conflict, replay, recovery and competing posting checks.',
       );
     } finally {
       await bank.close();
