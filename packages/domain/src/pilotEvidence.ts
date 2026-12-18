@@ -117,6 +117,27 @@ export function pilotFollowUp(c: Claim, trigger: string) {
                 : 'Reconcile payment';
   return { problems, next };
 }
+// Report-local numbers let reviewers compare members without exporting bank traces.
+function reservationBatch(run: Run, claim: Claim) {
+  const reserve = claim.events.find((e) => e.action === 'RESERVE');
+  const groups = run.reservationGroups ?? [];
+  const matches = groups.filter((group) =>
+    group.trace === reserve?.evidence_ref || group.observed.includes(claim.id) ||
+    group.items.some((item) => item.id === claim.id));
+  const group = matches[0];
+  if (!group && !reserve?.evidence_ref) return null;
+  if (!group || matches.length !== 1 || !group.verified || group.trace !== reserve?.evidence_ref ||
+      !group.observed.includes(claim.id) ||
+      !group.items.some((item) => item.id === claim.id && item.amount === reserve.amount &&
+        item.amount === claim.review?.total) ||
+      group.items.reduce((sum, item) => sum + item.amount, 0) !== group.total)
+    return { verified: false } as const;
+  return {
+    verified: true, number: groups.indexOf(group) + 1,
+    claims: group.items.length, approvedCents: group.total,
+  } as const;
+}
+
 export function pilotEvidence(run: Run) {
   return assess(run).map((row) => {
     const current = row.c
@@ -124,17 +145,22 @@ export function pilotEvidence(run: Run) {
       : { problems: [], next: 'Await intake' };
     const issues = [...current.problems];
     if (row.status === 'Failed') issues.unshift('Verify scenario evidence');
-    if (
-      row.c &&
-      run.reservationGroups?.some(
-        (g) =>
-          !g.verified &&
-          (g.items.some((item) => item.id === row.c!.id) || g.observed.includes(row.c!.id)),
-      )
-    )
-      issues.push('Check the payment batch');
+    const reservation = row.c ? reservationBatch(run, row.c) : null;
+    if (reservation && !reservation.verified) issues.push('Check the payment batch');
+    const files = row.c?.documents.filter((doc) => doc.kind === '835') ?? [];
+    const file = files[0];
+    const code = file?.response;
+    const reply = files.length === 1 && file?.sent && file.respondedAt &&
+      !row.c?.responseIssue && !file.responseFailed && file.summary?.trace === row.c?.id &&
+      (code === '999_ACCEPTED' ? row.c?.remit === 'ACKNOWLEDGED'
+        : (code === '999_REJECTED' || code === 'TA1_REJECTED') && row.c?.remit === 'REJECTED') &&
+      row.c?.events.filter((event) => event.action === code).length === 1 ? code : null;
+    if (code && !reply && !issues.includes('Verify the 835 response'))
+      issues.push('Verify the 835 response');
     return {
       ...row,
+      reservation,
+      reply,
       issues,
       next: issues.length
         ? issues.join(' · ')

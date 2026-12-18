@@ -369,3 +369,65 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
       trigger,
     ),
   );
+
+// One reservation funds two distinct transfers. Replies are always per document.
+for (const trigger of ['INITIATION', 'SETTLEMENT']) {
+  await browserSandbox((lab) => stage(lab, 1, async ({ store, worker, ids: [batch] }) => {
+    const snapshot = async () => (await store.list(undefined, batch))[0];
+    const row = async (name) => pilotEvidence(await snapshot()).find((r) => r.scenario === name);
+    const move = async (name, action, extra = {}) => {
+      const { id, version } = (await row(name)).c;
+      const role = action === 'approve' ? 'reviewer' : action === 'acknowledge' ? 'admin' : 'finance';
+      await store.command({ action, id, version, ...extra }, role);
+    };
+    const items = [];
+    for (const name of ['professional', 'facility']) {
+      await move(name, 'approve');
+      const { id, version } = (await row(name)).c;
+      items.push({ id, version });
+    }
+    await store.operate({ action: 'group', batch, items, total: 52500 });
+    for (const [name, confirmedCents] of [['professional', 12500], ['facility', 40000]]) {
+      await move(name, 'initiate');
+      if (trigger === 'INITIATION') await worker.tick();
+      await move(name, 'settle', { confirmedCents, bankReference: randomUUID() });
+    }
+    await worker.tick();
+    const fileId = async (name) => (await row(name)).c.documents.find((d) => d.kind === '835').id;
+    const accepted = { documentId: await fileId('professional'), response: '999_ACCEPTED' };
+    const rejected = { documentId: await fileId('facility'),
+      response: trigger === 'INITIATION' ? 'TA1_REJECTED' : '999_REJECTED' };
+    assert.notEqual(accepted.documentId, rejected.documentId);
+    await assert.rejects(move('professional', 'acknowledge', rejected), /UNMATCHED_RESPONSE/);
+    await move('facility', 'acknowledge', rejected);
+    assert.equal((await row('professional')).next, 'Await 835 response');
+    await move('professional', 'acknowledge', accepted);
+    await move('professional', 'reconcile');
+    await assert.rejects(move('facility', 'reconcile'));
+    const successful = await row('professional');
+    const failed = await row('facility');
+    assert.equal(successful.next, 'Reconciled');
+    assert.equal(successful.reply, accepted.response);
+    assert.equal(failed.next, 'Review rejected 835');
+    assert.equal(failed.reply, rejected.response);
+    assert.deepEqual(successful.reservation, { verified: true, number: 1, claims: 2, approvedCents: 52500 });
+    assert.deepEqual(failed.reservation, successful.reservation);
+    const run = await snapshot();
+    for (const mutate of [
+      (copy) => { copy.reservationGroups = []; },
+      (copy) => { copy.reservationGroups[0].verified = false; },
+      (copy) => { copy.reservationGroups[0].total++; },
+      (copy) => { copy.reservationGroups.push(copy.reservationGroups[0]); },
+    ]) {
+      const copy = structuredClone(run);
+      mutate(copy);
+      const affected = pilotEvidence(copy).filter((r) => r.reservation);
+      assert.equal(affected.length, 2);
+      for (const entry of affected) {
+        assert.deepEqual(entry.reservation, { verified: false });
+        assert.ok(entry.issues.includes('Check the payment batch'));
+      }
+    }
+    console.log(trigger, 'Grouped claims retained independent 835 responses and reconciliation.');
+  }, trigger));
+}

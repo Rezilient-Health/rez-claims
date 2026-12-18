@@ -24,6 +24,7 @@ export function PilotEvidence({
   const [filter, select] = useState('all');
   const flagged = rows.filter((r) => r.issues.length);
   const approved = rows.filter((r) => r.c?.claim === 'APPROVED');
+  const grouped = rows.filter((r) => r.reservation);
   const reconciled = approved.filter((r) => r.next === 'Reconciled');
   const drill = useRecoveryStatus();
   function download() {
@@ -38,7 +39,9 @@ export function PilotEvidence({
       reviewReadiness: readinessSummary(batch),
       approvals: approved.length,
       reconciled: reconciled.length,
-      scenarios: rows.map(({ scenario, status, c, next, issues }) => ({
+      scenarios: rows.map(({ scenario, status, c, next, issues, reservation, reply }) => ({
+        reservation,
+        reply,
         scenario,
         baseline: status,
         claim: c?.claim ?? null,
@@ -63,7 +66,7 @@ export function PilotEvidence({
     link.click();
   }
   const visible =
-    filter === 'issues'
+    filter === 'grouped' ? grouped : filter === 'issues'
       ? flagged
       : filter === 'approved'
         ? approved
@@ -141,6 +144,7 @@ export function PilotEvidence({
           >
             <option value="all">All scenarios</option>
             <option value="issues">Evidence issues ({flagged.length})</option>
+            <option value="grouped">Batch reservations ({grouped.length})</option>
             <option value="approved">Approved claims ({approved.length})</option>
             <option value="open">Open payments ({approved.length - reconciled.length})</option>
           </select>
@@ -151,7 +155,7 @@ export function PilotEvidence({
           )}
         </div>
         {!visible.length && <p>No scenarios match this filter.</p>}
-        {visible.map(({ c, status, target, scenario, next, issues }) => {
+        {visible.map(({ c, status, target, scenario, next, issues, reservation, reply }) => {
           const title = human(scenario.toUpperCase().replaceAll('-', '_'));
           const acknowledgments = c?.documents
             .filter((d) => d.kind !== '835' && d.sent && !d.failed)
@@ -196,7 +200,19 @@ export function PilotEvidence({
                     ? 'Returned · Unpaid'
                     : c?.claim === 'APPROVED' ? human(c.payment) : 'No approval'}
                 </span>
-                <span>835 · {human(c?.remit ?? 'NONE')}</span>
+                {reservation && (
+                  <span>
+                    {reservation.verified
+                      ? 'Batch ' + reservation.number + ' · ' + reservation.claims +
+                        (reservation.claims === 1 ? ' claim' : ' claims') + ' · ' +
+                        money(reservation.approvedCents) + ' approved'
+                      : 'Batch reservation · Finance review required'}
+                  </span>
+                )}
+                <span>835 · {human(c?.remit ?? 'NONE')}
+                  {reply && ' · ' + (reply === '999_ACCEPTED' ? '999 accepted'
+                    : reply === '999_REJECTED' ? '999 rejected' : 'TA1 rejected')}
+                </span>
                 <strong className={issues.length ? 'outcome Failed' : ''}>{next}</strong>
               </div>
             </article>

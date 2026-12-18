@@ -621,7 +621,31 @@ await browserSandbox((lab) =>
       await openActions();
       await page.getByRole('link', { name: 'Review batch evidence' }).click();
       await checks.getByText('Finance review required').waitFor();
+      const checkGrouped = async (verified) => {
+        await page.goto(root + '/operations?tab=Tests&run=' + batch);
+        await pilot.getByLabel('Scenario evidence filter').selectOption('grouped');
+        const expected = verified ? 'Batch 1 · 2 claims · $550.00 approved'
+          : 'Batch reservation · Finance review required';
+        await pilot.getByText(expected, { exact: true }).nth(1).waitFor();
+        assert.equal(await pilot.locator('article').count(), 2);
+        await checkPhonePanel(page, pilot);
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          pilot.getByRole('button', { name: 'Download all scenarios (JSON)' }).click(),
+        ]);
+        const report = JSON.parse(await readFile(await download.path(), 'utf8'));
+        const members = report.scenarios.filter((s) => s.reservation);
+        assert.deepEqual(members.map((s) => s.scenario).sort(), ['facility', 'multi-line']);
+        for (const member of members) {
+          assert.deepEqual(member.reservation, verified
+            ? { verified: true, number: 1, claims: 2, approvedCents: 55000 }
+            : { verified: false });
+          assert.equal(member.issues.includes('Check the payment batch'), !verified);
+        }
+      };
+      await checkGrouped(false);
       await changeReserve(15000);
+      await checkGrouped(true);
       await page.goto(root + '/operations?tab=Reports');
       const panel = page.getByRole('region', { name: 'Registered group payments' });
       await panel.getByLabel('Payment report run').selectOption(batch);

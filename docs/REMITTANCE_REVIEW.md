@@ -103,3 +103,11 @@ The local sandbox pilot JSON keeps the recorded settlement in `payment`. Use `re
 Run `npm run test:exchange -- --browser --return-first --restore` with local PostgreSQL and Playwright installed to exercise all three replies over loopback HTTP and simulated SFTP. The test uses generated claims and a simulated bank.
 
 The restore drill takes a backup before Operations confirms the reply and another after confirmation. Each backup runs in a separate offline database. Check that the original return reference and full unpaid balance survive, duplicate confirmations add no events and Finance cannot reconcile the returned payment. A missing return audit puts the register on hold. Missing reply evidence or changed archive bytes block worker startup. Restore the original evidence before retrying.
+
+## Compare claims in one reservation
+
+In **Operations → Tests → Scenario evidence**, select **Batch reservations**. The batch number is local to this report. Each member shows the same approved batch total alongside its own claim amount. Count the batch total once. If the membership or original approval is disputed, Finance must verify the reservation before relying on the total.
+
+Read the 835 outcome on each claim separately. For example, a professional claim can reconcile while a facility claim in the same reservation needs a rejected 835 reviewed. A rejection alone does not reverse the bank settlement. Check for a separate bank return before treating a claim as unpaid.
+
+The sandbox JSON includes all scenarios regardless of the filter. Each scenario has a nullable `reservation` with verification status and, when verified, the report number, member count and approved cents. The `reply` field identifies a recorded response. An archived response awaiting an operator decision appears in `replyToConfirm`.

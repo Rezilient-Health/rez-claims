@@ -461,6 +461,16 @@ await sandbox(async (source) => {
         await worker.tick();
         const waiting = (await store.list(undefined, batch))[0];
         assert.equal(waiting.reservationGroups[0].verified, false);
+        const pilotMembers = (run) => pilotEvidence(run).filter((r) => r.reservation);
+        const disputed = pilotMembers(waiting);
+        assert.equal(disputed.length, 2);
+        for (const member of disputed) {
+          assert.deepEqual(member.reservation, { verified: false });
+          assert.ok(member.issues.includes('Check the payment batch'));
+        }
+        const unaffected = pilotEvidence(waiting).find((r) => r.c?.id === independent.id);
+        assert.equal(unaffected.reservation, null);
+        assert.equal(unaffected.next, 'Await 835 response');
         for (const row of grouped) {
           const doc = docFor(row);
           await assert.rejects(readFile(file(doc)), { code: 'ENOENT' });
@@ -488,6 +498,12 @@ await sandbox(async (source) => {
         assert.equal((await store.unsent()).length, 0);
         const recovered = (await store.list(undefined, batch))[0];
         assert.equal(recovered.reservationGroups[0].verified, true);
+        const members = pilotMembers(recovered);
+        assert.equal(members.length, 2);
+        for (const member of members) {
+          assert.deepEqual(member.reservation, { verified: true, number: 1, claims: 2, approvedCents: 52500 });
+          assert.equal(member.next, 'Await 835 response');
+        }
         for (const doc of docs) {
           const c = recovered.claims.find((c) => c.id === doc.claim_id);
           assert.equal(c.remit, 'SENT');
