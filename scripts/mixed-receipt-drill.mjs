@@ -67,8 +67,8 @@ await browserSandbox(async ({ url, root, db }) => {
   const archive = await LocalFolderExchangeAdapter.create(root);
   const receipts = createReceiptStore(url);
   try {
-    const poll = async (name) => {
-      await writeFile(join(root, 'inbound', name), bytes, { flag: 'wx' });
+    const poll = async (name, content = bytes) => {
+      await writeFile(join(root, 'inbound', name), content, { flag: 'wx' });
       const poller = new InboundReceiptPoller(archive, receipts);
       await poller.poll(Date.now());
       assert.equal((await poller.poll(Date.now())).failed, 0);
@@ -146,6 +146,21 @@ await browserSandbox(async ({ url, root, db }) => {
     await assert.rejects(index(), /INDEX_INTERRUPTED/);
     assert.equal(await count(), 0);
     await db.query('DROP TRIGGER interrupt_index ON audit_events');
+    const priorPerson = (
+      await db.query(
+        "INSERT INTO local_claim_people(namespace,person_token) VALUES ('synthetic-v1',$1) RETURNING id",
+        [inputs[0].memberId],
+      )
+    ).rows[0].id;
+    const people = async () =>
+      (await db.query('SELECT count(*)::int n FROM local_claim_people')).rows[0].n;
+    await db.query(
+      'CREATE TRIGGER interrupt_link BEFORE INSERT ON local_mixed_people FOR EACH ROW EXECUTE FUNCTION fail_index()',
+    );
+    await assert.rejects(index(), /INDEX_INTERRUPTED/);
+    assert.equal(await count(), 0);
+    assert.equal(await people(), 1);
+    await db.query('DROP TRIGGER interrupt_link ON local_mixed_people');
     const attempts = await Promise.all([index(), index()]);
     assert.deepEqual(attempts.map((r) => r.status).sort(), ['indexed', 'replayed']);
     const expected = attempts[0].claims;
@@ -155,6 +170,13 @@ await browserSandbox(async ({ url, root, db }) => {
       [4, 6, 11],
     );
     assert.equal(new Set(expected.map((c) => c.id)).size, 3);
+    assert.equal(expected[0].personId, priorPerson);
+    assert.equal(new Set(expected.map((c) => c.personId)).size, 3);
+    assert.equal(await people(), 3);
+    await assert.rejects(
+      db.query('UPDATE local_mixed_people SET person_id=$1', [priorPerson]),
+      /immutable/,
+    );
     const child = fork(new URL('./mixed-index-restart.mjs', import.meta.url), [], {
       timeout: 30000,
     });
@@ -188,6 +210,28 @@ await browserSandbox(async ({ url, root, db }) => {
       /immutable/,
     );
     assert.deepEqual(await index(), { status: 'replayed', claims: expected });
+    // Two claims on a second receipt for the same synthetic individual must share the
+    // registry identity without merging either claim or assigning an employer.
+    const next = JSON.parse(bytes.toString());
+    next.envelope = next.envelope.replaceAll('000000001', '000000099');
+    next.companions[1].companion.memberId = inputs[0].memberId;
+    await poll('related.json', Buffer.from(JSON.stringify(next)));
+    const related = (await receipts.list()).find((r) => !all.some((a) => a.id === r.id));
+    const linked = await indexMixedReceipt(receipts, archive, related.id);
+    assert.equal(linked.status, 'indexed');
+    assert.deepEqual(
+      linked.claims.map((c) => c.personId),
+      [priorPerson, priorPerson, expected[2].personId],
+    );
+    assert.equal(await people(), 3);
+    assert.equal(await count(), 6);
+    assert.equal(
+      (await db.query('SELECT count(*)::int n FROM local_employer_history')).rows[0].n,
+      0,
+    );
+    console.log(
+      'Registry reuse, separate family identities, link rollback and repeated individual claims passed.',
+    );
     console.log(
       'Atomic rollback, concurrent index, restart and changed evidence rejection passed.',
     );
@@ -236,7 +280,7 @@ await browserSandbox(async ({ url, root, db }) => {
       await writeFile(path, JSON.stringify(example, null, 2) + '\n');
     assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), example);
     console.log(
-      'One original, one duplicate, three claims, two employers, three schedules. Benefits and Pricing holds isolated. No postings.',
+      'Initial receipt, one duplicate, three claims, two employers, three schedules. Benefits and Pricing holds isolated. No postings.',
     );
   } finally {
     await receipts.close();

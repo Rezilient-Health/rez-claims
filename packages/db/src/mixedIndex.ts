@@ -67,9 +67,47 @@ export function mixedIndex(db: PrismaClient) {
           )
         )
           throw Error('MIXED_INDEX_MISMATCH');
+        // Only FIXTURE member tokens are individual identifiers. Never use the
+        // eligibility number, employer, location or file sender to create this link.
+        const namespace = 'synthetic-v1';
+        if (!prior.length) {
+          const tokens = [...new Set(rows.map((r) => r.canonical.memberId))].sort();
+          await tx.local_claim_people.createMany({
+            data: tokens.map((person_token) => ({ namespace, person_token })),
+            skipDuplicates: true,
+          });
+          const people = await tx.local_claim_people.findMany({
+            where: { namespace, person_token: { in: tokens } },
+            select: { id: true, person_token: true },
+          });
+          const ids = new Map(people.map((p) => [p.person_token, p.id]));
+          await tx.local_mixed_people.createMany({
+            data: records.map((r, i) => ({
+              claim_id: r.id,
+              person_id: ids.get(rows[i]!.canonical.memberId)!,
+            })),
+          });
+        }
+        const links = await tx.local_mixed_people.findMany({
+          where: { claim_id: { in: records.map((r) => r.id) } },
+          select: {
+            claim_id: true,
+            person: { select: { namespace: true, id: true, person_token: true } },
+          },
+        });
+        const peopleByClaim = new Map(links.map((l) => [l.claim_id, l.person]));
+        const indexed = records.map((r, i) => {
+          const person = peopleByClaim.get(r.id);
+          if (
+            person?.namespace !== namespace ||
+            person.person_token !== rows[i]!.canonical.memberId
+          )
+            throw Error('MIXED_PERSON_MISMATCH');
+          return { id: r.id, segment: r.segment, personId: person.id };
+        });
         return {
           status: prior.length ? ('replayed' as const) : ('indexed' as const),
-          claims: records.map((row) => ({ id: row.id, segment: row.segment })),
+          claims: indexed,
         };
       },
       { isolationLevel: 'ReadCommitted' },

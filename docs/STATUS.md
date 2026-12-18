@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.8 persist a synthetic multi-claim receipt index with idempotent replay · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.7 present a read-only multi-claim receipt and routing evidence in Operations |
-| Current item | B2.8 persist a synthetic multi-claim receipt index with idempotent replay |
+| Previous item | B2.8 persist a synthetic multi-claim receipt index with idempotent replay |
+| Current item | B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/mixed-receipt-index / f3da04a |
-| Scope / paths | Local mixed receipt tables, archive reader, index and isolated replay tests. Generated fixture data only. |
-| Next concrete step | Reuse existing synthetic person tokens across single and mixed receipts. Keep organization ownership and MPI deferred. |
-| Next item in phase | B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership |
-| Next queued package | B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership |
+| Branch / base | feat/mixed-claim-identities / d5451c3 |
+| Scope / paths | Database mixed identity links and isolated registry tests. No organization or MPI inference. |
+| Next concrete step | Verify the mixed index and identity links against the original archive during synthetic worker startup. |
+| Next item in phase | B2.10 verify mixed receipt index integrity during worker recovery |
+| Next queued package | B2.10 verify mixed receipt index integrity during worker recovery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.8 evidence below. |
+| Verification | See dated B2.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -875,3 +875,7 @@ RP-1724 · §§6–8. Codex added the Operations Files rehearsal and a generated
 ### December 17, 2026 — B2.8 persist a synthetic multi-claim receipt index with idempotent replay — awaiting_review
 
 RP-1724 · §§6–8 and I8. Codex added a local shadow index with unique receipt segment and job key, immutable canonical JSON and one receipt audit. Isolated PostgreSQL verified audit-write rollback, concurrent imports, fresh process replay with identical claim IDs, archive corruption, duplicate suppression and rejection of changed canonical evidence. All six database tests and both mock S3 pickup drills passed. No posting jobs, documents, payment or access changes. Migration tested only in disposable databases. Partner use requires X1.
+
+### December 17, 2026 — B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership — awaiting_review
+
+RP-1724 · §§6–8. Codex added immutable person links to mixed claims. Only generated individual tokens in synthetic-v1 qualify. Disposable PostgreSQL verified backfill with two prior records, reuse of a pre-existing identity, six claims across two original receipts with three identities, transaction rollback on link failure, concurrent replay and no employer registration. Worker build passed. No organization ownership, production identity or MPI mapping. Migration not yet applied to local preview.
