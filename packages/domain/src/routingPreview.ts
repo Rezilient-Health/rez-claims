@@ -1,7 +1,7 @@
 import { coverageLookup } from './registeredReport.js';
 import { reservationEvidence } from './reservationEvidence.js';
 import { type LocalRuns, scenarios } from '@rez-claims/contracts';
-import { syntheticRouter } from './syntheticRouting.js';
+import { routingOwner, syntheticRouter } from './syntheticRouting.js';
 
 const period = { start: '2026-01-01', end: '2026-12-31' };
 const issuer = 'SYN-ISSUER';
@@ -114,11 +114,7 @@ export function previewRouting(rows: readonly Row[], mode: PreviewMode) {
     });
     const source = { ...current, group, system, location };
     if (result.status === 'matched') return { ...source, ...result };
-    const owner = result.reason.startsWith('ROUTE_')
-      ? 'Pricing'
-      : result.reason === 'FUNDING_CHANGED'
-        ? 'Finance'
-        : 'Benefits';
+    const owner = routingOwner(result.reason);
     return { ...source, ...result, owner };
   });
 }

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.5 decode multiple synthetic claims from one archived 837 in shadow mode · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.4 verify every synthetic 837 claim and service line against its archive |
-| Current item | B2.5 decode multiple synthetic claims from one archived 837 in shadow mode |
+| Previous item | B2.5 decode multiple synthetic claims from one archived 837 in shadow mode |
+| Current item | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/multi-claim-837-preview / c98afa9 |
-| Scope / paths | X12 fixture parser and worker decoder. Shadow reads only. Existing single-claim posting stays guarded. |
-| Next concrete step | Run a shadow comparison against an isolated archived mixed file and original receipt. |
-| Next item in phase | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
-| Next queued package | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
+| Branch / base | feat/archived-mixed-routing / e491dfe |
+| Scope / paths | Synthetic archive and database receipt, mixed routing drill and CI. No production submissions. |
+| Next concrete step | Show the verified mixed receipt example in the Operations Files view. |
+| Next item in phase | B2.7 present a read-only multi-claim receipt and routing evidence in Operations |
+| Next queued package | B2.7 present a read-only multi-claim receipt and routing evidence in Operations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.5 evidence below. |
+| Verification | See dated B2.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -863,3 +863,7 @@ RP-1724 · §§6–8. Codex added inspectFixture837, worker validation and archi
 ### December 17, 2026 — B2.5 decode multiple synthetic claims from one archived 837 in shadow mode — awaiting_review
 
 RP-1724 · §§6–8 and I8. Codex added a pure FIXTURE batch parser and a read-only worker decoder. Four claims in three transactions and two groups preserve absolute segment positions, one receipt hash and four distinct job keys. Verified reordered companions, replay, alternate separators, collision rejection, malformed trailing evidence and refusal by the single-claim posting path. npm run check passed 145 tests. Local HTTP and SFTP exchange drills, line proposals and isolated desktop/mobile Operations including the full presentation passed. No entitlement or posting changes. Licensed examples and partner mapping remain open.
+
+### December 17, 2026 — B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes — awaiting_review
+
+RP-1724 · §§6–8. Codex added previewMixedReceipt and archive metadata lookup. Isolated PostgreSQL drill verified stable pickup, duplicate suppression, archived digest, three independent routes, two employers, shared family eligibility, Benefits and Pricing holds and no claim, job, document or dispatch writes. Same owner function as the existing routing panel. npm run check passed 145 tests. Desktop and mobile Operations including the independent Demo passed. CI step added, hosted run unverified. No new permission, live source or identity ownership decision.

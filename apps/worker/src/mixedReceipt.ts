@@ -1,0 +1,67 @@
+import type { createReceiptStore } from '@rez-claims/db';
+import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { syntheticRouter, routingOwner } from '@rez-claims/domain';
+import { decodeSyntheticBatch } from './localRuns.js';
+
+type Assignment = {
+  receiptId: string;
+  claimSegment: number;
+  claimReference: string;
+  memberId: string;
+  encounter: {
+    group: string;
+    system: string;
+    location: string;
+    eligibilityId: string;
+    issuer?: string;
+    individual?: string;
+    verifiedPerson?: string;
+  };
+};
+
+// Routing inputs are supplied separately from the archived file. Neither a file-wide
+// default nor the first available enrollment can stand in for missing evidence.
+export async function previewMixedReceipt(
+  receipts: Pick<ReturnType<typeof createReceiptStore>, 'archiveMetadata'>,
+  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
+  receiptId: string,
+  directory: unknown,
+  assignments: readonly Assignment[],
+) {
+  const receipt = await receipts.archiveMetadata(receiptId);
+  if (
+    !receipt ||
+    receipt.receipt_id !== receiptId ||
+    receipt.archive_ref !== receipt.sha256 + '.bin'
+  )
+    throw Error('INVALID_RECEIPT');
+  if (receipt.duplicate_of)
+    return { status: 'duplicate' as const, original: receipt.duplicate_of, claims: [] };
+  const bytes = await archive.readVerifiedArchive(receipt.sha256);
+  if (!bytes || BigInt(bytes.length) !== receipt.size) throw Error('ARCHIVE_READ_FAILED');
+  const claims = decodeSyntheticBatch(bytes, { receiptId, sha256: receipt.sha256 });
+  const resolve = syntheticRouter(directory);
+  const rows = claims.map((claim) => {
+    const candidates = assignments.filter(
+      (a) => a.receiptId === receiptId && a.claimSegment === claim.source.claimSegment,
+    );
+    const entry = candidates[0];
+    if (
+      candidates.length !== 1 ||
+      !entry ||
+      entry.claimReference !== claim.claimReference ||
+      entry.memberId !== claim.memberId
+    ) {
+      const reason = candidates.length ? 'IDENTITY_CONFLICT' : 'IDENTITY_INCOMPLETE';
+      return { claim, status: 'held' as const, reason, owner: routingOwner(reason), evidence: [] };
+    }
+    const result = resolve({
+      ...entry.encounter,
+      serviceDates: claim.lines.map((l) => l.serviceDate),
+    });
+    return result.status === 'held'
+      ? { claim, ...result, owner: routingOwner(result.reason) }
+      : { claim, ...result };
+  });
+  return { status: 'preview' as const, claims: rows };
+}

@@ -83,3 +83,11 @@ export function syntheticSetupGaps(input: unknown, role: Operator) {
   if (setup.reportingGroup !== setup.group) missing.push('reportingGroup');
   return missing;
 }
+
+export function routingOwner(reason: string) {
+  return reason.startsWith('ROUTE_')
+    ? 'Pricing'
+    : reason === 'FUNDING_CHANGED'
+      ? 'Finance'
+      : 'Benefits';
+}

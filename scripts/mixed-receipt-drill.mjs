@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createReceiptStore, fixture } from '@rez-claims/db';
+import { InboundReceiptPoller } from '@rez-claims/domain';
+import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
+import { previewMixedReceipt } from '@rez-claims/worker';
+import { browserSandbox } from './lab-db.mjs';
+
+const id = randomUUID();
+const [p, m, f] = ['professional', 'multi-line', 'facility'].map((s) => JSON.parse(fixture(id, s)));
+const envelope = [
+  p.envelope.split('~')[0],
+  'GS******9**FIXTURE',
+  'ST*837*01*FIXTURE',
+  'CLM*A*30000',
+  'LX*1',
+  'CLM*B*35000',
+  'LX*1',
+  'LX*2',
+  'SE*7*01',
+  'ST*837*02*FIXTURE',
+  'CLM*C*60000',
+  'LX*1',
+  'SE*4*02',
+  'GE*2*9',
+  'IEA*1*000000001',
+  '',
+].join('~');
+const companions = [p, m, f].map(({ companion }, i) => {
+  const claimSegment = [4, 6, 11][i];
+  for (const line of companion.lines) line.sourceSegment = claimSegment + line.lineNo;
+  return {
+    claimSegment,
+    group: '9',
+    transaction: i === 2 ? '02' : '01',
+    claimReference: 'ABC'[i],
+    companion,
+  };
+});
+const bytes = Buffer.from(JSON.stringify({ envelope, companions }));
+const period = { start: '2026-01-01', end: '2026-12-31' };
+const enrollments = companions.map((_, i) => ({
+  ...period,
+  issuer: 'SYN-I',
+  group: i === 1 ? 'SYN-B' : 'SYN-A',
+  eligibilityId: 'SYN-FAMILY',
+  individual: 'SYN-I' + i,
+  person: 'SYN-P' + i,
+  plan: 'SYN-BASIC',
+  enrollment: 'SYN-E' + i,
+}));
+const routes = enrollments.map(({ group, plan }, i) => ({
+  ...period,
+  group,
+  plan,
+  system: 'SYN-X' + i,
+  location: 'SYN-L' + i,
+  contract: 'SYN-C' + i,
+  schedule: 'SYN-V' + i,
+  funding: 'SYN-F' + group.slice(-1),
+}));
+await browserSandbox(async ({ url, root, db }) => {
+  const archive = await LocalFolderExchangeAdapter.create(root);
+  const receipts = createReceiptStore(url);
+  try {
+    const poll = async (name) => {
+      await writeFile(join(root, 'inbound', name), bytes, { flag: 'wx' });
+      const poller = new InboundReceiptPoller(archive, receipts);
+      await poller.poll(Date.now());
+      assert.equal((await poller.poll(Date.now())).failed, 0);
+    };
+    await poll('first.json');
+    const [original] = await receipts.list();
+    const inputs = companions.map(({ claimSegment, claimReference, companion }, i) => {
+      const { issuer, group, eligibilityId, individual } = enrollments[i];
+      const { system, location } = routes[i];
+      return {
+        receiptId: original.id,
+        claimSegment,
+        claimReference,
+        memberId: companion.memberId,
+        encounter: { issuer, group, eligibilityId, individual, system, location },
+      };
+    });
+    const review = (evidence, directory = { enrollments, routes }) =>
+      previewMixedReceipt(receipts, archive, original.id, directory, evidence);
+    const baseline = await review([...inputs].reverse());
+    assert.deepEqual(
+      baseline.claims.map((c) => [
+        c.group,
+        c.lines[0].schedule,
+        c.lines[0].funding,
+        c.lines.length,
+      ]),
+      [
+        ['SYN-A', 'SYN-V0', 'SYN-FA', 1],
+        ['SYN-B', 'SYN-V1', 'SYN-FB', 2],
+        ['SYN-A', 'SYN-V2', 'SYN-FA', 1],
+      ],
+    );
+    const missing = structuredClone(inputs);
+    delete missing[0].encounter.individual;
+    const held = await review(missing);
+    assert.deepEqual(
+      [held.claims[0].reason, held.claims[0].owner, held.claims[0].evidence[0].rosterMatches],
+      ['IDENTITY_INCOMPLETE', 'Benefits', 2],
+    );
+    assert.deepEqual(held.claims.slice(1), baseline.claims.slice(1));
+    const conflict = await review([...inputs, inputs[1]]);
+    assert.equal(conflict.claims[1].reason, 'IDENTITY_CONFLICT');
+    const gap = await review(inputs, { enrollments, routes: routes.slice(0, 2) });
+    assert.equal(gap.claims[2].owner, 'Pricing');
+    assert.deepEqual(gap.claims.slice(0, 2), baseline.claims.slice(0, 2));
+    await poll('second.json');
+    const all = await receipts.list();
+    assert.equal(all.length, 2);
+    const duplicate = all.find((r) => r.id !== original.id);
+    assert.deepEqual(
+      await previewMixedReceipt(receipts, archive, duplicate.id, { enrollments, routes }, inputs),
+      { status: 'duplicate', original: original.id, claims: [] },
+    );
+    assert.deepEqual(await review(inputs), baseline);
+    const altered = { readVerifiedArchive: async () => Buffer.alloc(bytes.length) };
+    await assert.rejects(
+      previewMixedReceipt(receipts, altered, original.id, { enrollments, routes }, inputs),
+      /ARCHIVE_MISMATCH/,
+    );
+    for (const table of ['claim_jobs', 'local_claims', 'local_documents', 'local_bank_dispatch'])
+      assert.equal((await db.query('SELECT count(*)::int n FROM ' + table)).rows[0].n, 0);
+    console.log(
+      'One original, one duplicate, three claims, two employers, three schedules. Benefits and Pricing holds isolated. No postings.',
+    );
+  } finally {
+    await receipts.close();
+  }
+});

@@ -24,7 +24,7 @@ export {
   type Payout,
   type BankRecord,
 } from './bank.js';
-export { syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
+export { routingOwner, syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
 export { checkEmployerChange } from './employerHistory.js';
 export { sampleReport, projectReport } from './reportLab.js';
 export { registeredReport, firstServiceInPeriod, coverageLookup } from './registeredReport.js';

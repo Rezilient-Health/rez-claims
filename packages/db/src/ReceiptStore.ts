@@ -125,6 +125,12 @@ export function createReceiptStore(url: string) {
       }
     },
 
+    async archiveMetadata(id: string) {
+      return db.inbound_files.findUnique({
+        where: { receipt_id: id },
+        select: { receipt_id: true, duplicate_of: true, sha256: true, size: true, archive_ref: true },
+      });
+    },
     async detail(id: string) {
       const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
       if (!receipt) return null;
