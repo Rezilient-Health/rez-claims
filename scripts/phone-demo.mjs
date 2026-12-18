@@ -152,6 +152,14 @@ try {
           assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
           continue;
         }
+        if (action === 'Resolve hold') {
+          await tap(page.getByRole('button', { name: 'Investigate with AI' }), 'Investigate');
+          const dialog = page.getByRole('dialog', { name: 'AI investigation' });
+          for (const name of ['Approve suggestion', 'Resolve hold'])
+            await tap(dialog.getByRole('button', { name, exact: true }), name);
+          await nextStep();
+          continue;
+        }
         if (action === 'Approve claim') {
           await closeActions();
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);

@@ -459,37 +459,56 @@ export function ClaimFlow({
           : held
             ? 'On hold'
             : 'Step ' + (index + 1) + ' of ' + steps.length;
+  const comparison = otherVisit && c.flowActions.includes('Confirm original patient link') && (
+    <div className="link-comparison">
+      <strong>Original 837 · {c.serviceDate}</strong>
+      <p>
+        {c.patient.name} · {c.member} · {c.submittedPayerId}
+      </p>
+      <strong>Demo registry · {otherVisit.patient.id}</strong>
+      <p>
+        {otherVisit.patient.name} · {otherVisit.member} · {otherVisit.submittedPayerId}
+      </p>
+      <p>
+        Other visit · {otherVisit.id} · {otherVisit.serviceDate}
+      </p>
+      <small>Simulated match · MPI disconnected · Payer unverified</small>
+    </div>
+  );
+  const renderAction = (a: Action) =>
+    a === 'Record 835 rejection review' ? (
+      <ConfirmRejection
+        key={c.id + '-' + c.history.length}
+        disabled={busy}
+        submit={() => submit(a, demoDelivery(c))}
+      />
+    ) : a === 'Verify replacement 999' ? (
+      <ReplyComparison
+        key={c.id + '-' + c.run}
+        claim={c}
+        disabled={busy}
+        onMatch={(ref) => submit(a, ref)}
+      />
+    ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
+      <ConfirmEncounter key={c.id + c.history.length} disabled={busy} onConfirm={() => submit(a)} />
+    ) : (
+      <button key={a} disabled={busy} onClick={() => submit(a)}>
+        {(a === 'Confirm settlement' && c.stage === 'rejected835' ? 'Bank · ' : '') +
+          (buttonText[a] ?? a)}
+      </button>
+    );
+  // Only offer the current human review gate. Simulations and financial actions stay outside.
+  const reviewAction = c.flowActions.find(
+    (a) =>
+      a === 'Resolve hold' ||
+      a === 'Approve claim' ||
+      a === 'Restore earlier 837' ||
+      a === 'Compare 837 and registry' ||
+      (a === 'Confirm original patient link' && !!otherVisit),
+  );
   const actions = (
     <div className="actions">
-      {c.flowActions
-        .filter((a) => a !== 'Restart demo')
-        .map((a) =>
-          a === 'Record 835 rejection review' ? (
-            <ConfirmRejection
-              key={c.id + '-' + c.history.length}
-              disabled={busy}
-              submit={() => submit(a, demoDelivery(c))}
-            />
-          ) : a === 'Verify replacement 999' ? (
-            <ReplyComparison
-              key={c.id + '-' + c.run}
-              claim={c}
-              disabled={busy}
-              onMatch={(ref) => submit(a, ref)}
-            />
-          ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
-            <ConfirmEncounter
-              key={c.id + c.history.length}
-              disabled={busy}
-              onConfirm={() => submit(a)}
-            />
-          ) : (
-            <button key={a} disabled={busy} onClick={() => submit(a)}>
-              {(a === 'Confirm settlement' && c.stage === 'rejected835' ? 'Bank · ' : '') +
-                (buttonText[a] ?? a)}
-            </button>
-          ),
-        )}
+      {c.flowActions.filter((a) => a !== 'Restart demo').map(renderAction)}
       {['duplicateClosed', 'returnResolved'].includes(c.stage) && (
         <Link className="claim-button primary" to="/demo/queue" state={state}>
           Back to review queue
@@ -797,6 +816,17 @@ export function ClaimFlow({
                   kind: 'demo',
                   claim: c,
                   disabled: busy,
+                  notice: notice(c.id),
+                  review: reviewAction && {
+                    proposal:
+                      reviewAction === 'Approve claim'
+                        ? 'Verify the recorded finding and decide whether to approve ' +
+                          money(total.allowed) +
+                          '. Payment requires separate authorization.'
+                        : next,
+                    comparison,
+                    control: renderAction(reviewAction),
+                  },
                   escalate: () =>
                     send({
                       id: c.id,
@@ -822,24 +852,9 @@ export function ClaimFlow({
             )}
             {!issue &&
               assistance.enabled &&
-              (c.stage === 'held' ||
-                (c.stage === 'review' && c.flowActions.includes('Resolve hold'))) && <p>{next}</p>}
-            {otherVisit && c.flowActions.includes('Confirm original patient link') && (
-              <div className="link-comparison">
-                <strong>Original 837 · {c.serviceDate}</strong>
-                <p>
-                  {c.patient.name} · {c.member} · {c.submittedPayerId}
-                </p>
-                <strong>Demo registry · {otherVisit.patient.id}</strong>
-                <p>
-                  {otherVisit.patient.name} · {otherVisit.member} · {otherVisit.submittedPayerId}
-                </p>
-                <p>
-                  Other visit · {otherVisit.id} · {otherVisit.serviceDate}
-                </p>
-                <small>Simulated match · MPI disconnected · Payer unverified</small>
-              </div>
-            )}
+              c.flowActions.includes('Escalate review') &&
+              c.flowActions.includes('Resolve hold') && <p>{next}</p>}
+            {comparison}
             {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
 
             {rejected?.rejection && <RejectionFacts doc={rejected} claim={c} />}

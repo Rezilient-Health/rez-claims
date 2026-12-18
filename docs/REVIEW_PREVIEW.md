@@ -96,6 +96,8 @@ Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and paymen
 
 ## Demonstrate a guided investigation
 
+On WM-10472 at the potential duplicate hold, select **Investigate with AI → Show evidence**. Compare the 9 AM and 3 PM visits. **Approve suggestion** reveals the reviewer controls inside the investigation. Check the separate-visit attestation and select **Confirm separate encounter**. The hold clears and the claim returns to review. Open **Investigate with AI** again, verify the amount and select **Approve suggestion → Approve claim**. The audit trail records each confirmed action separately. Payment still requires Finance. Reconsidering or closing an unconfirmed plan saves nothing.
+
 On WM-10481, proceed to manual review after pricing. Turn on **AI assistance**. The **What happens next** card changes to **AI recommendation**. Choose **Escalate with AI** there. Choose **Show evidence**. Compare the facility visit and diagnostic imaging charges with their sample allowed amounts and adjustments. Read **How to decide** before selecting a response. Choose **Decline suggestion** to leave the walkthrough unchanged. Then choose **Review suggestion again**, **Approve suggestion** and **Send demo escalation**. Only the final button moves the example to a specialist hold. Look for **AI-assisted referral** in Demo activity and the claim history. Review the sample finding, resolve separately, then approve the claim separately. The simulated bank still requires human approval. [Outside Demo](CLAIMS_AUTOMATION.md#work-through-an-escalation), a confirmed request or specialist note becomes part of the local claim history.
 
 ## Recover an unmatched 999

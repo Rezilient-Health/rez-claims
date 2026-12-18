@@ -40,10 +40,10 @@ The investigation panel combines a prepared claims guide with checks of the curr
 
 | Decision | Demo | Local Claims |
 | --- | --- | --- |
-| Approve suggestion | Prepare the next walkthrough step | Preview the specific role and note, or continue manual checks |
+| Approve suggestion | Show the current confirmation in the investigation panel without saving a change | Preview the specific role and note when authorized |
 | Decline suggestion | Keep the current stage | Leave the claim, assignment and history unchanged |
 | Confirm a referral | **Send demo escalation** moves a review to the sample hold | A reviewer sends the displayed request to Benefits or Pricing when one team applies |
-| Work an open escalation | Compare the scripted finding and use the existing specialist controls | The assigned specialist can save a proposed note. The escalation stays open |
+| Work an open escalation | Compare the scripted finding and confirm the specialist action in the panel | The assigned specialist can save a proposed note. The escalation stays open |
 | Resolve | Use the separate resolution step and return to review or pricing | The specialist records their own findings and returns the claim for independent review |
 
 A plan decision lasts only on the current screen. Reconsider it before confirming. Changing the record or turning assistance off discards the draft. Only confirmed actions appear in history. For a missing or disputed source, verify the underlying evidence manually. No suggestion can authorize a price, decide a claim, transmit a file or move money.

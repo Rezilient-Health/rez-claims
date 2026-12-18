@@ -120,6 +120,34 @@ try {
     await page.goto(root + id);
     await button('Restart demo').waitFor();
   }
+  async function confirmInvestigation(id, label, action, stage) {
+    const current = () => demo.list().find((row) => row.id === id);
+    const before = structuredClone(current());
+    await click('Investigate with AI');
+    const panel = page.getByRole('dialog', { name: 'AI investigation' });
+    const decision = (name) => panel.getByRole('button', { name, exact: true });
+    await decision('Show evidence').click();
+    if (action === 'Resolve hold') {
+      await panel.getByText(/Checked in at 9 AM/).waitFor();
+      await panel.getByText(/Checked in at 3 PM/).waitFor();
+    }
+    await decision('Approve suggestion').click();
+    if (action === 'Resolve hold') {
+      assert.ok(await decision(label).isDisabled());
+      await panel.getByLabel(/I reviewed both/).check();
+      await decision('Reconsider').click();
+      await decision('Approve suggestion').click();
+      assert.ok(await decision(label).isDisabled());
+      await panel.getByLabel(/I reviewed both/).check();
+    }
+    assert.deepEqual(current(), before);
+    await decision(label).click();
+    await panel.waitFor({ state: 'detached' });
+    assert.equal(current().history.length, before.history.length + 1);
+    assert.equal(current().history.at(-1).action, action);
+    assert.ok(!current().history.at(-1).assisted);
+    assert.equal(current().stage, stage);
+  }
   const fixtures = demo.list();
   assert.equal(fixtures.length, 24);
   for (const [index, c] of fixtures.entries()) {
@@ -141,34 +169,40 @@ try {
       await toggle.waitFor();
       if ((await toggle.getAttribute('aria-checked')) !== (index % 2 ? 'true' : 'false'))
         await toggle.click();
-      if (c.reason === 'Potential duplicate') {
-        if (c.stage === 'receipt') {
-          if (index % 2 === 0) await toggle.click();
-          const confirm = button('Confirm separate encounter');
-          await confirm.waitFor();
-          assert.ok(await confirm.isDisabled());
-          const sizes = async () =>
-            Promise.all(
-              ['Escalate with AI', 'Confirm separate encounter', 'Escalate review'].map((name) =>
-                button(name).evaluate((el) => [el.offsetWidth, el.offsetHeight]),
-              ),
-            );
-          const initial = await sizes();
-          assert.ok(initial[0][0] > 180);
-          for (const size of initial) assert.deepEqual(size, [initial[0][0], 44]);
-          const check = page.getByLabel(/I reviewed both/);
-          await check.check();
-          assert.deepEqual(await sizes(), initial);
-          await check.uncheck();
-          if (index % 2 === 0) await toggle.click();
-          await click('Escalate review');
+      if (c.id === 'WM-10472') {
+        if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+        await confirmInvestigation(c.id, 'Confirm separate encounter', 'Resolve hold', 'review');
+        await confirmInvestigation(c.id, 'Approve claim', 'Approve claim', 'approved');
+      } else {
+        if (c.reason === 'Potential duplicate') {
+          if (c.stage === 'receipt') {
+            if (index % 2 === 0) await toggle.click();
+            const confirm = button('Confirm separate encounter');
+            await confirm.waitFor();
+            assert.ok(await confirm.isDisabled());
+            const sizes = async () =>
+              Promise.all(
+                ['Escalate with AI', 'Confirm separate encounter', 'Escalate review'].map((name) =>
+                  button(name).evaluate((el) => [el.offsetWidth, el.offsetHeight]),
+                ),
+              );
+            const initial = await sizes();
+            assert.ok(initial[0][0] > 180);
+            for (const size of initial) assert.deepEqual(size, [initial[0][0], 44]);
+            const check = page.getByLabel(/I reviewed both/);
+            await check.check();
+            assert.deepEqual(await sizes(), initial);
+            await check.uncheck();
+            if (index % 2 === 0) await toggle.click();
+            await click('Escalate review');
+          }
+          if (index % 2 === 0) await button('Review manually').click();
+          await page.getByLabel(/I reviewed both/).check();
+          await click('Confirm separate encounter');
         }
         if (index % 2 === 0) await button('Review manually').click();
-        await page.getByLabel(/I reviewed both/).check();
-        await click('Confirm separate encounter');
+        await click('Approve claim');
       }
-      if (index % 2 === 0) await button('Review manually').click();
-      await click('Approve claim');
       for (const name of presentationActions.slice(8)) {
         await click(name);
         if (c.id === 'WM-10481' && name === 'Simulate shortfall')

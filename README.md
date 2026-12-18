@@ -1,6 +1,6 @@
 # rez-claims
 
-**G1.22 distinguish funding holds and remittance holds in Demo handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.33 confirm Demo review actions inside AI investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.23 collapse claim actions and return to the updated claim after confirmation | G1.22 distinguish funding holds and remittance holds in Demo handoffs · awaiting_review | Review payment hold responsibilities and the elapsed time shown for each team | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
+| G1.22 distinguish funding holds and remittance holds in Demo handoffs | E2.33 confirm Demo review actions inside AI investigation · awaiting_review | Verify WM-10472 in Demo from separate encounter through reviewer approval. | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

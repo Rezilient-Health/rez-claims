@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.22 distinguish funding holds and remittance holds in Demo handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.33 confirm Demo review actions inside AI investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.23 collapse claim actions and return to the updated claim after confirmation |
-| Current item | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
+| Previous item | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
+| Current item | E2.33 confirm Demo review actions inside AI investigation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / dd42d33 |
-| Scope / paths | Demo queue, pipeline, simulated bank and handoff timing. Preserve stored events and all approval gates. |
-| Next concrete step | Review payment hold responsibilities and the elapsed time shown for each team |
+| Branch / base | feat/patient-link-alerts / 2897f16 |
+| Scope / paths | Demo investigation, review controls and browser tests. G1.24 scoped and queued after this fix. |
+| Next concrete step | Verify WM-10472 in Demo from separate encounter through reviewer approval. |
 | Next item in phase | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
 | Next queued package | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.22 evidence below. |
+| Verification | See dated E2.33 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1123,3 +1123,7 @@ Demo and Local Claims keep the expanded card in place and show selected check de
 ### December 18, 2026 — G1.22 distinguish funding holds and remittance holds in Demo handoffs — awaiting_review
 
 The Escalated queue filters current funding, 835 response, settlement and bank return holds. Details and Demo Bank explain who acts next, which funds are affected and which steps remain blocked. The audit derives payment reasons from the transition, preserving the original events. Funding shortfalls no longer inherit an earlier resolution. npm run check passed 173 tests. All 24 Demo claims, two-reviewer conflict recovery, a synthetic 30-hour escalation with 2 hours in Operations, and touch workflows at 320, 390 and 430 px passed. Verified read-only replay of 195 saved actions before refreshing the local API. Simulated data only. Correction and payment release rules remain subject to external approval.
+
+### December 18, 2026 — E2.33 confirm Demo review actions inside AI investigation — awaiting_review
+
+ClaimFlow and InvestigationPlan now share allowed human controls in the drawer. Reconsider resets the attestation. Approval of a suggestion alone is temporary. Updated AGENTS, walkthrough and automation instructions. npm run check passed 173 tests. Demo scenarios passed all 24 claims with one audit event per WM-10472 confirmation. Demo handoff and isolated 320, 390 and 430 px phone walkthroughs passed. Human verification remains open. G1.24 was scoped before this priority fix and resumes next.

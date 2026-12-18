@@ -1,5 +1,5 @@
 import { InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   allowed,
   investigationDraft,
@@ -15,7 +15,14 @@ type Local = LocalRuns[number]['claims'][number];
 
 type Update = Extract<LocalCommand, { action: 'review_update' }>;
 export type InvestigationContext =
-  | { kind: 'demo'; claim: Claim; disabled: boolean; escalate: () => void }
+  | {
+      kind: 'demo';
+      claim: Claim;
+      disabled: boolean;
+      escalate: () => void;
+      notice: ReactNode;
+      review?: { proposal: string; comparison: ReactNode; control: ReactNode };
+    }
   | {
       kind: 'local';
       claim: Local;
@@ -58,9 +65,9 @@ function planState(context: InvestigationContext) {
   const proposal = demo
     ? demoEscalation
       ? 'Ask a specialist to review this claim.'
-      : demo.resolved
-        ? 'Review the recorded finding before deciding the claim.'
-        : 'Compare the sample finding with the claim before resolving the hold.'
+      : context.kind === 'demo' && context.review
+        ? context.review.proposal
+        : 'Check the claim evidence with the assigned team.'
     : blocked
       ? 'Pause for manual evidence verification.'
       : !canSend
@@ -118,6 +125,8 @@ export function InvestigationPlan({
         ? 'Save specialist note'
         : 'Send escalation to ' + human(owner!)
       : null;
+  const review = context.kind === 'demo' && !demoEscalation ? context.review : undefined;
+  const actionable = !!confirm || !!review;
   function apply() {
     if (step !== 'approved' || !confirm || !authorized || context.disabled) return;
     close();
@@ -149,7 +158,7 @@ export function InvestigationPlan({
         source={context.claim}
         earlier={context.kind === 'local' ? context.earlier : undefined}
         decision={
-          blocked || !authorized
+          blocked || !authorized || !actionable
             ? undefined
             : demoEscalation
               ? 'if a specialist needs to verify the sample finding before this claim can proceed.'
@@ -159,9 +168,15 @@ export function InvestigationPlan({
                   : owner === 'BENEFITS'
                     ? 'if the dated roster discrepancy needs Benefits to verify coverage or the provider.'
                     : 'if Pricing needs to verify which rate applies to the submitted service and date.'
-                : 'if the proposed manual check addresses the remaining question.'
+                : demo?.flowActions.includes('Approve claim')
+                  ? 'if the recorded finding resolves the hold and the priced lines reconcile.'
+                  : demo?.reason === 'Potential duplicate'
+                    ? 'if the earlier and current 837 show separate encounters. Check the visit times in Show evidence.'
+                    : 'if the proposed manual check addresses the remaining question.'
         }
       />
+      {review?.comparison}
+      {context.kind === 'demo' && context.notice}
       {local && canSend && <p>Draft note · {note}</p>}
       {blocked ? (
         <p role="status">
@@ -170,6 +185,8 @@ export function InvestigationPlan({
         </p>
       ) : !authorized ? (
         <p>Read only. The responsible reviewer or specialist must decide.</p>
+      ) : !actionable ? (
+        <p role="status">Evidence only. No review action is available for this suggestion.</p>
       ) : (
         <>
           {step === 'review' && (
@@ -191,10 +208,11 @@ export function InvestigationPlan({
                 Plan accepted.{' '}
                 {confirm
                   ? 'Confirm below to record the action.'
-                  : 'Return to the claim to continue manual checks.'}{' '}
+                  : 'Confirm your decision below to update this Demo claim.'}{' '}
                 Claim approval and payment remain separate.
               </p>
               <div className="plan-actions">
+                {review?.control}
                 {confirm && (
                   <button type="button" disabled={context.disabled} onClick={apply}>
                     {confirm}
