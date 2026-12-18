@@ -23,7 +23,7 @@ import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   bankReferences,
@@ -70,6 +70,7 @@ async function read(url: string) {
 }
 type Action = OpsCommand | LocalCommand;
 export function Operations() {
+  const goTo = useNavigate();
   const [params, navigate] = useSearchParams();
   const tab = params.get('tab') || 'Overview';
   const [query, setQuery] = useState('');
@@ -347,7 +348,7 @@ export function Operations() {
           </div>
           <AlertPanel
             batch={undefined}
-            open={(id, claim) => navigate(claim ? path('Claims', id, claim) : '/runs?batch=' + id)}
+            open={(id, claim) => goTo(claim ? path('Claims', id, claim) : '/runs?batch=' + id)}
           />
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">

@@ -60,7 +60,7 @@ export function AlertPanel({
     },
   });
   return (
-    <details className="panel lab">
+    <details className="panel lab operational-alerts">
       <summary aria-live="polite">
         Operational alerts · {alerts.isError ? 'Unavailable' : (alerts.data?.total ?? 'Checking')}
       </summary>

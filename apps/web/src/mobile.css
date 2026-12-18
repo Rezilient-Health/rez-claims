@@ -378,3 +378,17 @@
   white-space: normal;
   max-width: 100%;
 }
+
+.operational-alerts .work-item small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.operational-alerts :is(select, input, button, summary) {
+  min-height: 44px;
+}
+
+.operational-alerts summary {
+  padding-block: 12px;
+}

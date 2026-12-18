@@ -163,3 +163,5 @@ In [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), select a 
 The independent recovery result describes the last recorded synthetic drill. It can be empty, unavailable, failed or verified. Check its timestamp and version before citing it. A version 1 result covers archive recovery only. Version 2 also verifies simulated settlement and 835 continuity. The download is an unsigned reviewer aid. It grants no authority to release payments or accept a production gate.
 
 The isolated Operations browser test downloads a settled $125 scenario while its 835 response is outstanding. It injects bank and response errors in the browser only, verifies both follow-up actions, then checks that reloading restores the original evidence.
+
+Run `node scripts/alert-browser.mjs` with the local preview and disposable PostgreSQL available. The drill creates two fresh runs and checks 44 mixed alerts, suggested-team filters, paging, small-screen controls and the specific claim opened. The API receives read requests only from this browser.
