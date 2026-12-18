@@ -605,6 +605,16 @@ await browserSandbox((lab) =>
       const endpoint = 'payment-register.csv?batch=' + ids[0];
       await page.route(
         '**/api/payment-register.csv*',
+        (route) => route.fulfill({ status: 503, json: { error: 'payment_read_unavailable' } }),
+        { times: 1 },
+      );
+      await downloadRegister.tap();
+      await panel.getByText(/Payment records could not be loaded/).waitFor({ timeout: 8000 });
+      assert.equal(await downloadRegister.isEnabled(), true);
+      assert.equal(exports.length, 1);
+      assert.equal(await panel.getByText(/Totals and export paused/).count(), 0);
+      await page.route(
+        '**/api/payment-register.csv*',
         async (route) => {
           await rename('APPROVE', 'MISSING');
           await route.fallback();
@@ -615,6 +625,30 @@ await browserSandbox((lab) =>
       await panel.getByText(/Totals and export paused/).waitFor({ timeout: 8000 });
       assert.equal(await downloadRegister.count(), 0);
       assert.equal(exports.length, 1);
+      // Drop one read before loading the actual PostgreSQL snapshot. A recovered
+      // connection must still see the current hold, even with stale UI totals.
+      async function interruptedExport() {
+        let reads = 0;
+        const interrupted = await operatorLab({
+          ...store,
+          async list(...args) {
+            if (++reads === 1) throw Object.assign(new Error('offline'), { code: 'ECONNRESET' });
+            return store.list(...args);
+          },
+        });
+        try {
+          const actor = await interrupted.issue('finance');
+          const result = await interrupted.request(actor.jwt, undefined, endpoint);
+          assert.equal(reads, 2);
+          return { status: result.status, body: await result.text() };
+        } finally {
+          interrupted.close();
+        }
+      }
+      assert.deepEqual(await interruptedExport(), {
+        status: 409,
+        body: JSON.stringify({ error: 'unverified_totals' }),
+      });
       const blocked = await api.request(activeJwt, undefined, endpoint);
       assert.equal(blocked.status, 409);
       assert.equal(blocked.headers.has('content-disposition'), false);
@@ -626,6 +660,7 @@ await browserSandbox((lab) =>
         'content-disposition': 'attachment; filename="synthetic-payments-' + ids[0] + '.csv"',
       };
       const original = registerCSV(register);
+      assert.deepEqual(await interruptedExport(), { status: 200, body: original });
       await page.route(
         '**/api/payment-register.csv*',
         (route) => route.fulfill({ headers, body: original.replace('12500', '12501') }),

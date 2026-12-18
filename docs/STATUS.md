@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.16 reject conflicting synthetic 837 evidence before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.34 distinguish transient register read failures from evidence holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.33 explain savings coverage by employer site and period |
-| Current item | B2.16 reject conflicting synthetic 837 evidence before indexing |
+| Previous item | B2.16 reject conflicting synthetic 837 evidence before indexing |
+| Current item | G3.34 distinguish transient register read failures from evidence holds |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / f07197e |
-| Scope / paths | Generated FIXTURE dialect only. X12, worker decoder, tests, mixed receipt database drill and local evidence. Licensed B1.2 and B2.2 mappings remain open. |
-| Next concrete step | Investigate the intermittent register_unavailable response during read-only checks after worker restart. Preserve all disputed register holds. |
-| Next item in phase | G3.34 distinguish transient register read failures from evidence holds |
-| Next queued package | G3.34 distinguish transient register read failures from evidence holds |
+| Branch / base | feat/patient-link-alerts / 17694bc |
+| Scope / paths | API payment register and audit, CSV feedback, API and isolated browser drills, Operations guide. Read-only retries only. Preserve every financial hold. |
+| Next concrete step | Use payment_export_read_failed categories if the intermittent read failure recurs. Continue auditing pending pilot work against the decision register. |
+| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.16 evidence below. |
+| Verification | See dated G3.34 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1447,3 +1447,7 @@ Updated report lab contracts, calculation, API, web preview, browser drills and 
 ### December 18, 2026 — B2.16 reject conflicting synthetic 837 evidence before indexing — awaiting_review
 
 Updated FIXTURE parsing, worker evidence binding, single and mixed tests, mixed receipt drill and docs/LOCAL_EVIDENCE.md. TypeScript build, 206 workspace tests, isolated mixed PostgreSQL/browser verification, all 24 Demo scenarios and six loopback exchange restore cases passed. Repeated malformed inputs preserved exact bytes and receipt metadata without creating patients, claims or jobs. Initial exchange migration failed during Docker load. Alternate port correctly refused. Kept the original safety checks and reran on 54329 after build. Refreshed worker only. Demo history verified. One initial held register response was register_unavailable without an attachment. Unchanged read-only retry verified all 45 holds and 3 posting alerts, 1,128 claims in 82 runs at 320, 660 and 1440 pixels. Investigate intermittent availability separately. H2.41 and licensed guide validation remain open.
+
+### December 18, 2026 — G3.34 distinguish transient register read failures from evidence holds — awaiting_review
+
+Updated payment export API, CSV feedback, API and bank tests and Operations guide. Removed unused enrollment reads. One fresh read on recognized disconnection, with session revalidation and safe failure categories. The earlier cause remains unconfirmed. Workspace build and 207 tests passed. Isolated Operations, reports, bank, registered groups and all 24 Demo scenarios passed. One parallel bank rerun timed out waiting for restored reservation evidence. The unchanged standalone test passed and verified interrupted exports against both disputed and restored records. Refreshed API and web only. Demo history verified. Two consecutive read-only checks passed at 320, 660 and 1440 pixels for 1,128 claims in 82 runs. All 45 disputed registers stayed blocked both times. No payment read failure events on the refreshed API. Original records and external approvals unchanged.

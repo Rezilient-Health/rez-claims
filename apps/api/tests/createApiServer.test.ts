@@ -61,7 +61,12 @@ test('older synthetic runs use a single opaque cursor', async (t) => {
   assert.equal((await fetch(path.replace('before', 'batch') + id)).status, 200);
   assert.deepEqual(calls, [id, id]);
   const register = path.split('/api/')[0] + '/api/payment-register.csv';
-  for (const suffix of ['', '?batch=invalid', '?batch=' + id + '&claim=' + id, '?batch=' + id + '&batch=' + id]) {
+  for (const suffix of [
+    '',
+    '?batch=invalid',
+    '?batch=' + id + '&claim=' + id,
+    '?batch=' + id + '&batch=' + id,
+  ]) {
     const result = await fetch(register + suffix);
     assert.equal(result.status, 400);
     assert.equal(result.headers.has('content-disposition'), false);
@@ -511,6 +516,72 @@ test('Finance and Operations reviews enforce separate roles and stale evidence c
         { role: 'admin' },
       ])
         assert.equal((await post({ ...rejection, ...bad })).status, 400);
+    }
+  }
+});
+
+test('payment exports retry a lost read once, without coverage or stale authorization', async (t) => {
+  const id = 'fee250a1-ace2-4761-a03b-757b1d3a0459';
+  const employee = {
+    employeeId: id,
+    workspaceKey: id,
+    role: 'observer' as const,
+    expiresAt: Date.now() + 60000,
+  };
+  let active = employee;
+  let attempts = 0;
+  let failure = '';
+  const server = createApiServer(
+    undefined,
+    undefined,
+    {
+      worklist: async () => ({ total: 0, items: [] }),
+      command: async () => assert.fail('read-only'),
+      list: async (before, batch, coverage) => {
+        assert.deepEqual([before, batch, coverage], [undefined, id, false]);
+        attempts++;
+        if (failure === 'invalid') return [{}] as never;
+        if (failure === 'changed') {
+          active = { ...employee, workspaceKey: 'de2baf56-d26e-4111-b662-4a559dfe2333' };
+          return [];
+        }
+        if (failure === 'expired') active = { ...employee, expiresAt: 1 };
+        if (failure === 'recover' && attempts === 2) return [];
+        const code = ['recover', 'expired'].includes(failure) ? 'P1017' : failure;
+        throw Object.assign(new Error('private error detail'), { code });
+      },
+    },
+    async () => active,
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port + '/api/payment-';
+  for (const audit of [false, true]) {
+    const url =
+      base + (audit ? 'audit' : 'register') + '.csv?batch=' + id + (audit ? '&claim=' + id : '');
+    for (const [problem, status, count, error] of [
+      ['recover', 404, 2, audit ? 'claim_unavailable' : 'batch_unavailable'],
+      ['ECONNRESET', 503, 2, 'payment_read_unavailable'],
+      ['P2028', 503, 1, 'payment_read_unavailable'],
+      ['unknown', 503, 1, 'payment_read_unavailable'],
+      ['invalid', 409, 1, audit ? 'unverified_payment' : 'unverified_totals'],
+      ['changed', 401, 1, 'unauthorized'],
+      ['expired', 401, 1, 'unauthorized'],
+    ] as const) {
+      active = employee;
+      failure = problem;
+      attempts = 0;
+      const result = await fetch(url);
+      assert.equal(result.status, status);
+      assert.equal(result.headers.has('content-disposition'), false);
+      assert.equal(result.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await result.json(), { error });
+      assert.equal(attempts, count);
     }
   }
 });

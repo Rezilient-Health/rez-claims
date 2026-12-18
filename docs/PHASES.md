@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.16 reject conflicting synthetic 837 evidence before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.34 distinguish transient register read failures from evidence holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G3.34** — Isolate payment export reads from enrollment lookups, bound recovery of connection failures and verify unresolved evidence and session changes still block downloads.
 - [x] **B2.16** — Reject duplicate JSON keys, conflicting companion fields and unsupported envelope fields in generated single and mixed 837s. Verify malformed archives retain receipts without creating claims or patients.
 - [x] **G3.33** — Validate sample benchmark cents, show the comparison basis and coverage per site, and bind employer CSV and preview to the selected reporting period.
 - [x] **H2.42** — Show pending decisions by review area with responsible parties and required evidence in Operations Tests and the JSON download.

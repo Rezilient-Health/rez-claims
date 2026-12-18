@@ -300,6 +300,8 @@ Open **Run tools → Payment register** and select **Needs verification**. Revie
 
 **Export full register** includes every approved claim in the run, regardless of the filter. The API checks the selected run again when you download. The browser discards the file if its contents differ from the open register. Review the refreshed amounts before trying again. Closing the register or switching runs cancels an unfinished download.
 
+If **Payment records could not be loaded** appears, wait briefly and retry the export. No file was downloaded. The register and payment audit use fresh payment history without loading employer enrollments. A lost connection can trigger one fresh read with a session check. The API checks the session again before returning data. A failed read returns HTTP 503. The `payment_export_read_failed` event identifies a connection, pool timeout, transaction or other read failure without including claim data. Payment commands never run during export.
+
 An approval audit conflict or an unverified reservation group pauses the full register export and bank totals, including when a filter hides the claim. Clear the search and choose **Needs verification**. Ask Finance to compare the recorded amounts with the original approval and reservation. Bank reference lookup links back to the affected claim while verification is pending.
 
 Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.

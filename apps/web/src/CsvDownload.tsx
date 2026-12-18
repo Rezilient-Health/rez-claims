@@ -30,6 +30,10 @@ function DownloadButton({ path, filename, label, notify, refresh, expected, clas
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
+      if (res.status === 503 && path.startsWith('/api/payment-')) {
+        notify('Payment records could not be loaded. No file was downloaded. Try again shortly.');
+        return;
+      }
       if (
         !res.ok ||
         res.headers.get('content-disposition') !== 'attachment; filename="' + filename + '"' ||

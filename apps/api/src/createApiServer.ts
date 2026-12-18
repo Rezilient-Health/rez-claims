@@ -1,3 +1,4 @@
+import { paymentRead } from './paymentRead.js';
 import { refreshReads } from './refreshReads.js';
 import { readRecoveryStatus } from './recoveryStatus.js';
 import { paymentRehearsal } from './paymentRehearsal.js';
@@ -259,41 +260,67 @@ export function createApiServer(
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
       };
-      if (local && request.method === 'GET' && path === '/api/payment-audit.csv') {
-        if (!mayExportPaymentAudit(role)) return send(403, { error: 'permission_denied' });
+      if (
+        local &&
+        request.method === 'GET' &&
+        (path === '/api/payment-audit.csv' || path === '/api/payment-register.csv')
+      ) {
+        const audit = path === '/api/payment-audit.csv';
+        if (audit && !mayExportPaymentAudit(role)) return send(403, { error: 'permission_denied' });
         const params = new URLSearchParams(request.url?.slice(path.length));
-        const parsed = PaymentAuditQuery.safeParse(Object.fromEntries(params));
-        if (params.size !== 2 || !parsed.success) return send(400, { error: 'invalid_scope' });
-        const { batch, claim } = parsed.data;
-        try {
-          const runs = LocalRuns.parse(await local.list(undefined, batch));
-          const run = runs[0];
-          if (runs.length !== 1 || run?.id !== batch || !run.claims.some((c) => c.id === claim))
-            return send(404, { error: 'claim_unavailable' });
-          const contents = localPaymentAuditCsv(run, claim);
-          if (!contents) return send(409, { error: 'unverified_payment' });
-          return csv('synthetic-payment-audit-' + claim, contents);
-        } catch {
-          return send(409, { error: 'unverified_payment' });
-        }
-      }
-      // The register uses the same signed session and run scope as local-runs.
-      if (local && request.method === 'GET' && path === '/api/payment-register.csv') {
-        const params = new URLSearchParams(request.url?.slice(path.length));
-        const parsed = ScheduleBatch.safeParse(Object.fromEntries(params));
-        if (params.size !== 1 || !parsed.success) return send(400, { error: 'invalid_batch' });
+        const parsed = (audit ? PaymentAuditQuery : ScheduleBatch).safeParse(
+          Object.fromEntries(params),
+        );
+        if (params.size !== (audit ? 2 : 1) || !parsed.success)
+          return send(400, { error: audit ? 'invalid_scope' : 'invalid_batch' });
         const { batch } = parsed.data;
+        const current = async () => {
+          if (response.destroyed) return false;
+          if (lab) {
+            const session = lab(request, response);
+            return !!session && 'role' in session && session.role === role;
+          }
+          if (typeof access !== 'function') return true;
+          const next = VerifiedEmployee.safeParse(
+            await access(request.headers.authorization).catch(() => null),
+          );
+          return (
+            !!employee &&
+            employee.expiresAt > Date.now() &&
+            next.success &&
+            next.data.expiresAt > Date.now() &&
+            next.data.role === role &&
+            next.data.employeeId === employee.employeeId &&
+            next.data.workspaceKey === employee.workspaceKey
+          );
+        };
+        // Both projections use the payment history without enrollment enrichment.
+        const result = await paymentRead(() => local.list(undefined, batch, false), current);
+        if (response.destroyed) return;
+        if (result.state === 'expired') return send(401, { error: 'unauthorized' });
+        if (result.state === 'unavailable') return send(503, { error: 'payment_read_unavailable' });
+        const conflictCode = audit ? 'unverified_payment' : 'unverified_totals';
+        if (result.state === 'invalid') return send(409, { error: conflictCode });
+        const { runs } = result;
+        const run = runs[0];
+        if (!run || runs.length !== 1 || run.id !== batch)
+          return send(404, { error: audit ? 'claim_unavailable' : 'batch_unavailable' });
         try {
-          const runs = LocalRuns.parse(await local.list(undefined, batch, withCoverage));
-          const run = runs[0];
-          if (!run || runs.length !== 1 || run.id !== batch || !run.ready)
-            return send(404, { error: 'batch_unavailable' });
-          if (registerOnHold(run)) return send(409, { error: 'unverified_totals' });
+          if (audit) {
+            const claim = params.get('claim')!;
+            if (!run.claims.some((c) => c.id === claim))
+              return send(404, { error: 'claim_unavailable' });
+            const contents = localPaymentAuditCsv(run, claim);
+            if (!contents) return send(409, { error: conflictCode });
+            return csv('synthetic-payment-audit-' + claim, contents);
+          }
+          if (!run.ready) return send(404, { error: 'batch_unavailable' });
+          if (registerOnHold(run)) return send(409, { error: conflictCode });
           const report = paymentRegister(run);
           if (!report.rows.length) return send(404, { error: 'empty_register' });
           return csv('synthetic-payments-' + batch, registerCSV(report));
         } catch {
-          return send(409, { error: 'register_unavailable' });
+          return send(409, { error: conflictCode });
         }
       }
       // Same internal session boundary as the Operations overview. The CSV
