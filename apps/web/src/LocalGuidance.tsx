@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ownsEscalation,
+  savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
   type Operator,
@@ -37,16 +38,13 @@ export function LocalGuidance({
   const [accepted, acceptNote] = useState<Update>();
   const [manual, setManual] = useState(false);
   const canResolve = ownsEscalation(role, claim.owner);
-  const last = claim.updates.at(-1);
   const saved =
-    claim.escalated &&
-    last?.action === 'NOTE' &&
-    last.owner === claim.owner &&
-    last.investigation &&
-    last.investigation.source === claim.submission?.source.sha256 &&
-    last.investigation.roster === claim.review?.roster &&
-    last.investigation.schedule === claim.review?.schedule
-      ? last.note
+    claim.escalated && claim.owner && claim.submission && claim.review
+      ? savedSpecialistFinding(claim.updates, claim.owner, {
+          source: claim.submission.source.sha256,
+          roster: claim.review.roster,
+          schedule: claim.review.schedule,
+        })
       : undefined;
   useEffect(() => {
     if (!enabled || disabled) acceptNote(undefined);

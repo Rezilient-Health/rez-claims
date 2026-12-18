@@ -106,6 +106,35 @@ await browserSandbox((lab) =>
       assert.deepEqual(after.events, c.events);
       assert.deepEqual(after.review, c.review);
       assert.deepEqual(after.documents, c.documents);
+      // Even a fresh version cannot repeat the same evidence within the open escalation.
+      async function rejectRepeat(current) {
+        await assert.rejects(api.run('pricing', plan(current)), /command_conflict/);
+        assert.deepEqual(await find('unlisted'), current);
+      }
+      await rejectRepeat(manual);
+      async function handoff(role, operation, owner) {
+        const current = await find('unlisted');
+        await api.run(role, {
+          action: 'review_update',
+          id: current.id,
+          version: current.version,
+          operation,
+          owner,
+          note: 'Check the applicable schedule.',
+        });
+      }
+      await handoff('pricing', 'ASSIGN', 'BENEFITS');
+      await handoff('benefits', 'ASSIGN', 'PRICING');
+      await rejectRepeat(await find('unlisted'));
+      await handoff('pricing', 'RETURN', 'REVIEWER');
+      const returned = await find('unlisted');
+      assert.equal(returned.claim, 'HELD');
+      await api.run('reviewer', plan(returned));
+      await api.run('pricing', plan(await find('unlisted')));
+      const reopened = await find('unlisted');
+      assert.equal(reopened.updates.filter((u) => u.action === 'NOTE' && u.investigation).length, 2);
+      assert.equal(reopened.payment, 'NONE');
+      await rejectRepeat(reopened);
       const other = await find('unknown-provider');
       const benefits = plan(other);
       assert.equal(benefits.owner, 'BENEFITS');

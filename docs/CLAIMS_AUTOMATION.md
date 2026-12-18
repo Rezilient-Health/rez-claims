@@ -57,6 +57,8 @@ In **Local Claims**, open an escalation as the assigned specialist. Select **Inv
 3. **Decline suggestion**, **Reconsider** or **Discard draft and write my own** removes the proposed note. Existing manual text is preserved. An assisted note cannot be used to submit a resolution.
 4. If evidence is incomplete or ownership is ambiguous, review the flagged checks. **Review exception** opens the selected held claim in Operations. **Review specialist options** returns to the specialist form. Verify the missing information before a transfer or resolution.
 
+A saved assisted finding stays visible after a manual follow-up or a transfer back to the original team. The sidebar dates the finding and lists subsequent updates above it. For the same team, submission, roster and schedule, the API rejects a second assisted finding during that escalation. Specialists can still record new manual evidence. A return followed by a new referral starts another review and preserves the earlier history.
+
 In **Demo**, use the scripted request, comparison and confirmation actions for the sample issue. Inconclusive evidence stays with the assigned team. No Demo action writes an Operations note.
 
 ### What the server verifies

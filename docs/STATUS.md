@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.38 show specialist drafts in the investigation and guide unresolved checks · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.39 prevent repeat assisted findings across specialist follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.47 show the evidence behind 835 verification holds |
-| Current item | E2.38 show specialist drafts in the investigation and guide unresolved checks |
+| Previous item | E2.38 show specialist drafts in the investigation and guide unresolved checks |
+| Current item | E2.39 prevent repeat assisted findings across specialist follow-up |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 23ab62a |
-| Scope / paths | Local investigation drawer, scoped specialist follow-up and isolated Operations tests. Maintain manual text and human write gates. |
-| Next concrete step | Review specialist follow-up with Benefits and Pricing and confirm the outstanding pilot inputs. |
-| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
-| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Branch / base | feat/patient-link-alerts / c82bd18 |
+| Scope / paths | Contracts, local claim transactions, specialist controls and synthetic tests. Preserve historical notes and manual handoffs. |
+| Next concrete step | Exercise restored escalation history after manual follow-up and team transfers with isolated backup fixtures. H2.41 still needs pilot owner decisions. |
+| Next item in phase | H2.48 verify restored specialist follow-up and duplicate protection |
+| Next queued package | H2.48 verify restored specialist follow-up and duplicate protection |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.38 evidence below. |
+| Verification | See dated E2.39 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1483,3 +1483,7 @@ Updated the response contract, database checks, team routing, Operations and rea
 ### December 18, 2026 — E2.38 show specialist drafts in the investigation and guide unresolved checks — awaiting_review
 
 Updated Local Claims investigation, guidance and Operations tests. A read-only draft precedes approval. Manual edits and saved findings stay separate. Missing evidence leads to a specific check with the responsible team. Demo stays scripted. Build, isolated PostgreSQL investigation gates, Operations including phone layouts, report and replay drills, all 24 Demo scenarios and registered-report tests passed. An initial browser timeout and a drawer measurement during animation were superseded by a full passing run after waiting for the transition. Refreshed API and web locally. Verified saved Demo history and 1,128 claims across 82 runs read-only. The saved escalation with a draft matched on approval at desktop after checking 320, 390 and 430 px. The other had a saved note. H2.47 verified three authorization conflicts including two missing acceptances. All 45 register holds preserved. No live AI, partner action, historical update or release. Human review pending.
+
+### December 18, 2026 — E2.39 prevent repeat assisted findings across specialist follow-up — awaiting_review
+
+Updated contracts, database, Local Claims, investigation guidance and tests. The assigned team can record one assisted finding per open escalation and evidence set. Manual notes and transfers preserve it. A new referral after return permits another finding. Build, 213 tests, isolated PostgreSQL investigation and Operations browser drills, reports, replay and all 24 Demo scenarios passed. Refreshed local API and web. Verified 1,128 claims in 82 runs at 320, 660 and 1440 pixels, both saved escalations and Demo history with 214 actions and 12 generated steps read-only. All 45 disputed registers remain held. No new permissions, external connections, historical repairs or financial releases. Demo remains isolated. Human review pending.

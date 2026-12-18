@@ -20,7 +20,7 @@ export function Escalation({
   canResolve: boolean;
   submit: (command: Update) => void;
   draft: Update | undefined;
-  saved: string | undefined;
+  saved: Claim['updates'][number] | undefined;
   edit: (active: boolean) => void;
 }) {
   const now = useReviewTime();
@@ -76,7 +76,7 @@ export function Escalation({
         </small>
       )}
       {comments
-        .filter((u) => !saved || u !== claim.updates.at(-1))
+        .filter((u) => !canResolve || u !== saved)
         .map((u) => (
           <p key={u.revision}>
             <b>
@@ -97,8 +97,13 @@ export function Escalation({
           {draft || saved ? (
             <>
               <h3>{saved ? 'Follow-up recorded' : 'Review the draft'}</h3>
+              {saved && saved !== claim.updates.at(-1) && (
+                <small>
+                  Recorded {new Date(saved.at).toLocaleString()} · Later updates appear above.
+                </small>
+              )}
               <label htmlFor="specialist-response">Specialist note</label>
-              <textarea id="specialist-response" value={saved ?? draft?.note} rows={6} readOnly />
+              <textarea id="specialist-response" value={saved?.note ?? draft?.note} rows={6} readOnly />
               <p>
                 {saved ? 'Saved to claim history. ' : 'Not saved yet. '}Keep this escalation open
                 until {human(claim.owner!)} verifies the finding. Only a specialist can transfer or

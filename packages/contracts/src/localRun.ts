@@ -58,6 +58,31 @@ export const InvestigationEvidence = z.strictObject({
   roster: z.uuid(),
   schedule: z.uuid(),
 });
+// A transfer changes responsibility but does not start another escalation.
+// Both callers supply the selected claim's history in ascending revision order.
+export function savedSpecialistFinding<T extends {
+  action: string;
+  owner: string;
+  investigation?: unknown;
+}>(
+  updates: readonly T[],
+  owner: string,
+  evidence: z.infer<typeof InvestigationEvidence>,
+): T | undefined {
+  for (let i = updates.length - 1; i >= 0; i--) {
+    const entry = updates[i]!;
+    if (entry.action === 'RETURN' || entry.action === 'ESCALATE') break;
+    if (entry.action !== 'NOTE' || entry.owner !== owner || !entry.investigation) continue;
+    const prior = InvestigationEvidence.safeParse(entry.investigation);
+    if (
+      prior.success &&
+      prior.data.source === evidence.source &&
+      prior.data.roster === evidence.roster &&
+      prior.data.schedule === evidence.schedule
+    ) return entry;
+  }
+}
+
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('propose_line'),

@@ -44,6 +44,7 @@ import {
   ownsEscalation,
   investigationDraft,
   investigationPrefix,
+  savedSpecialistFinding,
   allowed,
   type Operator,
   type EmployeeAudit,
@@ -525,6 +526,15 @@ export function createLocalClaims(
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
         if (!plan || plan.operation !== operation || plan.owner !== owner || plan.note !== note)
           throw Error('INVALID_REVIEW_UPDATE');
+        if (operation === 'NOTE') {
+          const history = await tx.local_review_actions.findMany({
+            where: { claim_id: id, action: { in: ['ESCALATE', 'RETURN', 'NOTE'] } },
+            select: { action: true, owner: true, investigation: true },
+            orderBy: { revision: 'asc' },
+          });
+          if (savedSpecialistFinding(history, owner, command.investigation))
+            throw Error('INVALID_REVIEW_UPDATE');
+        }
         verifyClaimIdentity(c);
         await verifyAcknowledgments(tx, id, c.batch.s3_demo ? batch_id : undefined);
         await verifyBank(tx, id);
