@@ -11,6 +11,14 @@ export async function checkCommandAccess(response: Response) {
   if (status !== 409) return;
   const body = await response.json().catch(() => null);
   switch (body?.reason) {
+    case 'independent_finance':
+      throw new VerificationError(
+        'A different Finance employee must handle payment. The employee who approved the claim cannot reserve or initiate its payment.',
+      );
+    case 'employee_evidence':
+      throw new VerificationError(
+        'Payment paused. Ask Finance to verify the signed reviewer and reservation records before continuing.',
+      );
     case 'bank_history':
       throw new VerificationError(
         'Ask Finance to compare the settlement and return history with the original bank statement before continuing.',

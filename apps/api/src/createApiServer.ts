@@ -48,6 +48,10 @@ import type { createPreview } from './preview.js';
 function conflict(error: unknown, code: string) {
   if (error instanceof Error) {
     switch (error.message) {
+      case 'EMPLOYEE_EVIDENCE_REQUIRED':
+        return { error: code, reason: 'employee_evidence' };
+      case 'INDEPENDENT_FINANCE_REQUIRED':
+        return { error: code, reason: 'independent_finance' };
       case 'EMPLOYER_EVIDENCE_MISMATCH':
         return { error: code, reason: 'employer_history' };
       case 'BANK_EVIDENCE_MISMATCH':

@@ -103,6 +103,38 @@ const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60
 function attribution(employee?: EmployeeAudit) {
   return employee ? { employee_id: employee.employeeId, employee_role: employee.role } : {};
 }
+// Called under the same batch lock as consumption of the approval and the posting.
+// Keep legacy role-only simulations separate from individually signed commands.
+async function requireIndependentFinance(
+  tx: Tx,
+  id: string,
+  action: 'reserve' | 'initiate',
+  employee?: EmployeeAudit,
+) {
+  const records = await tx.audit_events.findMany({
+    where: { entity: 'local_claim', entity_id: id, action: { in: ['APPROVE', 'RESERVE'] } },
+    select: { action: true, employee_id: true, employee_role: true },
+  });
+  if (!employee && records.every((row) => row.employee_id === null)) return;
+  const approvals = records.filter((row) => row.action === 'APPROVE');
+  const reservations = records.filter((row) => row.action === 'RESERVE');
+  const reviewer = approvals[0]?.employee_id;
+  if (
+    !employee ||
+    employee.role !== 'finance' ||
+    approvals.length !== 1 ||
+    !reviewer ||
+    approvals[0]?.employee_role !== 'reviewer' ||
+    (action === 'reserve'
+      ? reservations.length !== 0
+      : reservations.length !== 1 ||
+        !reservations[0]?.employee_id ||
+        reservations[0].employee_role !== 'finance' ||
+        reservations[0].employee_id === reviewer)
+  )
+    throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
+  if (employee.employeeId === reviewer) throw Error('INDEPENDENT_FINANCE_REQUIRED');
+}
 async function event(
   tx: Tx,
   id: string,
@@ -610,6 +642,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       state === 'APPROVED' &&
       ['NONE', 'AWAITING_FUNDS'].includes(payment)
     ) {
+      await requireIndependentFinance(tx, id, 'reserve', employee);
       const group = {
         employerId: batch_id,
         accountId: batch_id,
@@ -654,6 +687,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
         posting = amount;
       }
     } else if (action === 'initiate' && payment === 'RESERVED') {
+      await requireIndependentFinance(tx, id, 'initiate', employee);
       actor = 'local bank';
       payment = 'INITIATED';
       posting = amount;

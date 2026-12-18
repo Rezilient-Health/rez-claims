@@ -1,6 +1,6 @@
 # Local readiness review · December 17, 2026
 
-The initial review through e1c76df includes updates for mobile access, payment rehearsals and reporting through H1.12. Each row names the local evidence and what remains to close the [phase checklist](PHASES.md). See [verification history](STATUS.md) for measured results. All 24 acceptance gates remain open.
+This review includes updated local evidence for signed synthetic sessions, audit history, payment separation, recovery and mobile workflows. Each row names the local evidence and what remains to close the [phase checklist](PHASES.md). See [verification history](STATUS.md) for measured results. All 24 acceptance gates remain open.
 
 | Package | Local evidence | Remaining work or decision |
 | --- | --- | --- |
@@ -18,16 +18,16 @@ The initial review through e1c76df includes updates for mobile access, payment r
 | D3 | reviewGate and synthetic duplicate holds | The local hold console covers 13 reasons. Approved adjustments, denial evidence and reasons remain external |
 | D4 | demo-investigation.mjs and advice tests | Codex CLI examples use fixed fictional issues. Live model use requires separate approval |
 | D5 | reviewReadiness compares observed decisions. LocalClaims records approval and audit | The APPROVE event serves as the transactional result outbox. Verify consumption and replay. Keep automatic finalization disabled |
-| E1 | operator-lab and api-exchange-drill test roles and revocation | [Line proposals](OPERATIONS_WORKSPACE.md#propose-a-line-change) pause approval. Confirm override rules, denial list and employee directory policy |
+| E1 | [Signed employee drills](INTEGRATIONS.md) test role changes, revocation, mobile expiry, cache isolation and attribution | [Line proposals](OPERATIONS_WORKSPACE.md#propose-a-line-change) pause approval. Confirm override rules, denial list and employee directory policy |
 | E2 | operations-browser and employee-browser exercise role-owned escalation, expiry and mobile recovery | [Coverage comparison](EMPLOYER_SCENARIOS.md#review-queue-coverage-comparison) uses recorded service dates. Confirm live group authority |
 | F1 | balance.ts and synthetic document lifecycle | Guide-backed 835 with independently verified controls, denial and zero-pay cases |
 | F2 | delivery.postgres.test and api-exchange-drill | Confirm release trigger, destination and partner acknowledgments |
 | F3 | [Scenario inventory](LOCAL_EVIDENCE.md) and sample staging | [Synthetic review packet](REMITTANCE_REVIEW.md) covers both cases. Real 835 needs approved samples and pricing |
-| G1 | [Funding simulation](EMPLOYER_SCENARIOS.md#funding-simulation) compares payees and account balances. The [payment rehearsal](PAYMENT_REHEARSAL.md) uses a local bank or an optional Stripe test adapter | Stripe test account verification remains open. Finance approves grouping, trace and release policy |
+| G1 | [Funding simulation](EMPLOYER_SCENARIOS.md#funding-simulation) compares payees and account balances. The [employee audit drill](CONNECTOR_MAP.md#signed-payment-separation) checks separate employees and batch rollback. The [payment rehearsal](PAYMENT_REHEARSAL.md) uses a local bank or an optional Stripe test adapter | Stripe test account verification remains open. Finance approves grouping, trace and release policy |
 | G2 | LocalClaims events and contention.mjs | Independent posting expectations and authorized reversal policy |
 | G3 | SettlementReview, return handling and scoped site reports with period journal checks | Bank contract, reference format and finance reconciliation review |
 | H1 | [14-case walkthrough](LOCAL_EVIDENCE.md#following-a-scenario-after-intake), scoped employer and carrier downloads, independent Demo | Verify partner scenarios separately from the 14 generated baseline cases |
-| H2 | [Runbook](OPERATIONS.md), recovery.mjs and local-health.mjs | Rehearse result recovery, confirm alert owners, pilot, security and launch sign-offs |
+| H2 | [Runbook](OPERATIONS.md), recovery.mjs and local-health.mjs | Confirm alert owners, employee pilot, security and launch sign-offs |
 
 ## Regression scope
 

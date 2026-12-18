@@ -35,7 +35,15 @@ Use approved identity groups to grant application roles. Keep external organizat
 | Admin | Configure integrations, maintain test inputs, run batches and handle delivery exceptions | Cannot approve claims, return specialist work or release funds |
 | Observer | Inspect records | No operational changes |
 
-A role owns the escalation. Any authorized member of that role can work it. Record the request, assigned role, finding and return in history. Returning an escalation leaves other holds in place. The reviewer must approve separately. Individual employee attribution is still pending. Synthetic batch review grants remain a prerequisite for both reviewer and specialist work.
+A role owns the escalation. Any authorized member of that role can work it. Record the request, assigned role, finding and return in history. Returning an escalation leaves other holds in place. The reviewer must approve separately. The [signed employee rehearsal](INTEGRATIONS.md) records a synthetic employee ID and acting role for each attributed event. Production directory mapping remains open. Synthetic batch review grants remain a prerequisite for both reviewer and specialist work.
+
+### Signed payment separation
+
+A reviewer prepares the payment by approving the priced claim. A different Finance employee must reserve and initiate payment. The synthetic verifier compares the directory fixture’s employee ID across sessions. Switching from Reviewer to Finance cannot authorize payment for a claim the same employee approved. A signed command needs a signed approval. An unsigned simulation cannot take over a signed approval. The independent Demo and role-only sandbox still use simulated actors.
+
+The check runs under the batch lock. A conflict anywhere in a group rolls back the entire reservation, including its audit events. On **A different Finance employee must handle payment**, route the run to another Finance employee. On a missing signed record, verify the original approval and reservation history before taking further action. Do not substitute a new approval or generate a second payout.
+
+Run `node scripts/employee-audit.mjs` against the local preview with disposable PostgreSQL to exercise same-person role changes, conflicting batches, rollback and independent reservation. The test does not authorize a bank transfer.
 
 ## Connector inventory
 

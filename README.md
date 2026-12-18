@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.12 attribute synthetic employee review and payment actions to individual operators · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E1.13 prevent one signed employee from both preparing and reserving the same payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E1.11 exercise employee replacement and revocation on mobile with signed sessions | E1.12 attribute synthetic employee review and payment actions to individual operators · awaiting_review | Test separation of individual signed reviewers and Finance approvers | E1.13 prevent one signed employee from both preparing and reserving the same payment |
+| E1.12 attribute synthetic employee review and payment actions to individual operators | E1.13 prevent one signed employee from both preparing and reserving the same payment · awaiting_review | Review signed operator separation. G1.13 requires an authorized Stripe test account and human confirmation. | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -6,13 +6,19 @@ import { operatorLab } from './operator-lab.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
 await browserSandbox((lab) =>
-  stage(lab, 1, async ({ store, ids: [batch], rows: [claim] }) => {
+  stage(lab, 2, async ({ store, ids: [batch, mixed], rows: [claim] }) => {
     const api = await operatorLab(store);
     const browser = await chromium.launch();
     try {
       const reviewer = await api.issue('reviewer');
       const finance = await api.issue('finance');
       const observer = await api.issue('observer');
+      const switched = await api.issue('finance', {}, reviewer.employeeId);
+      const denied = async (command, route = 'local-runs') => {
+        const response = await api.request(switched.jwt, command, route);
+        assert.equal(response.status, 409);
+        assert.equal((await response.json()).reason, 'independent_finance');
+      };
       const approve = { action: 'approve', id: claim.id, version: claim.version };
       const search = async (id) => {
         const response = await api.request(observer.jwt, undefined, 'audit?search=' + id);
@@ -44,7 +50,13 @@ await browserSandbox((lab) =>
         409,
       );
       assert.equal((await search(finance.employeeId)).length, 0);
+      const reserve = { action: 'reserve', id: claim.id, version: claim.version + 1 };
+      await denied(reserve);
+      await denied(group, 'operations');
+      await assert.rejects(store.command(reserve, 'finance'), /EMPLOYEE_EVIDENCE_REQUIRED/);
+      assert.deepEqual(await search(reviewer.employeeId), approvals);
       assert.equal((await api.request(finance.jwt, group, 'operations')).status, 200);
+      await denied({ action: 'initiate', id: claim.id, version: claim.version + 2 });
       const reserved = await search(finance.employeeId);
       assert.deepEqual(reserved.map((r) => r.action).sort(), ['GROUP_RESERVED', 'RESERVE']);
       assert.ok(reserved.every((r) => r.employee_role === 'finance'));
@@ -66,12 +78,20 @@ await browserSandbox((lab) =>
         hasTouch: true,
         isMobile: true,
       });
+      let session = observer;
       await page.route('**/api/**', async (route) => {
         const url = new URL(route.request().url());
-        assert.equal(route.request().method(), 'GET');
+        let command;
+        if (route.request().method() !== 'GET') {
+          assert.equal(session, switched);
+          assert.equal(url.pathname, '/api/operations');
+          command = route.request().postDataJSON();
+          assert.equal(command.action, 'group');
+          assert.equal(command.batch, mixed);
+        }
         const response = await api.request(
-          observer.jwt,
-          undefined,
+          session.jwt,
+          command,
           url.pathname.slice(5) + url.search,
         );
         await route.fulfill({
@@ -95,6 +115,48 @@ await browserSandbox((lab) =>
         .waitFor({ state: 'detached' });
       await panel.locator('summary').first().tap();
       await checkPhonePanel(page, panel);
+      const readMixed = async () => (await store.list(undefined, mixed))[0];
+      const run = await readMixed();
+      const other = await api.issue('reviewer');
+      const items = [];
+      let total = 0;
+      for (const [scenario, person] of [
+        ['professional', other],
+        ['facility', reviewer],
+      ]) {
+        const c = run.claims.find((candidate) => candidate.scenario === scenario);
+        assert.equal(
+          (await api.request(person.jwt, { action: 'approve', id: c.id, version: c.version }))
+            .status,
+          200,
+        );
+        items.push({ id: c.id, version: c.version + 1 });
+        total += c.review.total;
+      }
+      const request = { action: 'group', batch: mixed, items, total };
+      const before = await readMixed();
+      const beforeEvents = await search(reviewer.employeeId);
+      // The second item is the conflict. The first reservation must roll back with it.
+      await denied(request, 'operations');
+      assert.deepEqual(await readMixed(), before);
+      assert.deepEqual(await search(reviewer.employeeId), beforeEvents);
+      session = switched;
+      await page.goto('http://127.0.0.1:4311/operations?tab=Payments&run=' + mixed);
+      page.once('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: 'Approve and reserve batch' }).tap();
+      const warning = page.locator('.command-alert');
+      await warning.getByText(/A different Finance employee/).waitFor();
+      await checkPhonePanel(page, warning);
+      assert.deepEqual(await readMixed(), before);
+      assert.equal((await api.request(finance.jwt, request, 'operations')).status, 200);
+      const after = await readMixed();
+      assert.equal(after.claims.filter((c) => c.payment === 'RESERVED').length, 2);
+      assert.equal(after.reservationGroups.length, 1);
+      assert.ok(after.reservationGroups[0].verified);
+      console.log(
+        'Signed self-approval denied across sessions. Mixed batch rolled back, then independent Finance reserved both claims.',
+      );
+
       console.log(
         'Employee audit verified attribution, role checks, concurrent approval, rollback and mobile search.',
       );
