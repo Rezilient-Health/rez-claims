@@ -33,6 +33,7 @@ export type InvestigationContext =
       batch: string;
       editing: boolean;
       saved: boolean;
+      openSpecialist: () => void;
       acceptNote: (command?: Update) => void;
       claim: Local;
       earlier: Local | undefined;
@@ -144,7 +145,7 @@ export function InvestigationPlan({
   close,
 }: {
   context: InvestigationContext;
-  close: () => void;
+  close: (toSpecialist?: boolean) => void;
 }) {
   const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
   const {
@@ -203,6 +204,18 @@ export function InvestigationPlan({
     close();
     context.submit(command);
   }
+  const specialist = context.kind === 'local' && local?.escalated && authorized;
+  const manualAction = (
+    <button type="button" disabled={context.disabled} onClick={() => close(!!specialist)}>
+      {specialist
+        ? context.editing
+          ? 'Continue specialist note'
+          : context.saved
+            ? 'Write specialist follow-up'
+            : 'Open specialist review'
+        : 'Continue manual review'}
+    </button>
+  );
   const fallback = context.kind === 'local' && (
     <div className="plan-actions">
       {local &&
@@ -226,9 +239,7 @@ export function InvestigationPlan({
           </Link>
         )
       )}
-      <button type="button" onClick={close}>
-        {local?.escalated && authorized ? 'Review specialist options' : 'Continue manual review'}
-      </button>
+      {manualAction}
     </div>
   );
   return (
@@ -390,9 +401,7 @@ export function InvestigationPlan({
                     context.manualEscalation || context.leaveOnHold
                   )
                 ) : (
-                  <button type="button" onClick={close}>
-                    Continue manual review
-                  </button>
+                  manualAction
                 )}
                 <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
                   Review suggestion again

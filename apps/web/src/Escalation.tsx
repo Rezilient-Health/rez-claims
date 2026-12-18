@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { escalationTiming } from '@rez-claims/contracts';
 import { EscalationWait, useReviewTime } from './EscalationWait.js';
 import { ProposalSummary } from './LineProposal.js';
@@ -14,6 +15,7 @@ export function Escalation({
   draft,
   saved,
   edit,
+  noteRef,
 }: {
   claim: Claim;
   disabled: boolean;
@@ -21,6 +23,7 @@ export function Escalation({
   submit: (command: Update) => void;
   draft: Update | undefined;
   saved: Claim['updates'][number] | undefined;
+  noteRef: Ref<HTMLTextAreaElement>;
   edit: (active: boolean) => void;
 }) {
   const now = useReviewTime();
@@ -171,6 +174,7 @@ export function Escalation({
                 <label htmlFor="specialist-response">Specialist note</label>
                 <textarea
                   id="specialist-response"
+                  ref={noteRef}
                   name="note"
                   required
                   minLength={3}

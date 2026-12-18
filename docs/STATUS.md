@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.51 route replay evidence conflicts to Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.52 guide unresolved investigations into specialist follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.50 protect replay source and reference history |
-| Current item | H2.51 route replay evidence conflicts to Operations |
+| Previous item | H2.51 route replay evidence conflicts to Operations |
+| Current item | H2.52 guide unresolved investigations into specialist follow-up |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4963138 |
-| Scope / paths | Operations alert routing, reviewer evidence, contracts and isolated replay tests. Preserve previous run history, audit permissions and independent Demo. |
-| Next concrete step | Verify the alert on the local preview and check the specialist handoff in H2.52 |
+| Branch / base | feat/patient-link-alerts / c6cf667 |
+| Scope / paths | Local Claims investigation, specialist form and Operations browser tests. Synthetic only. Keep all writes human-confirmed. |
+| Next concrete step | Review the unresolved pricing and provider examples with the assigned specialists. Collect the outstanding pilot inputs for H2.41 |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.51 evidence below. |
+| Verification | See dated H2.52 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1503,3 +1503,7 @@ Added the local_replay_starts snapshot and local_replay_checks view in migration
 ### December 18, 2026 — H2.51 route replay evidence conflicts to Operations — awaiting_review
 
 Added one Operations alert per completed replay conflict with scoped audit navigation and check-specific guidance. Verified npm run build (existing bundle size warning), 214 tests, nine isolated restore faults, replay browser navigation, recovery and 44 mixed alert scenarios including phone layouts. Local preview refresh and independent Demo verification pending. No historical evidence backfill.
+
+### December 18, 2026 — H2.52 guide unresolved investigations into specialist follow-up — awaiting_review
+
+Updated the Local Claims investigation drawer and specialist form. An authorized specialist can resume manual text, open review after decline or start a separate follow-up after a saved finding. Opening the form never submits a command. Updated automation and preview guides. Web build passed with existing chunk size warning. Disposable PostgreSQL and Playwright passed via scripts/isolated-operations.mjs, including mobile focus and draft preservation, approval and decline, permission checks, all 14 local scenarios, reports and replay recovery. All 24 Demo scenarios passed. Refreshed local API and web only. npm run demo:verify confirmed 214 saved actions and 12 generated steps. scripts/local-review-smoke.mjs passed at 320, 660 and 1440 pixels on 82 runs and 1,128 claims. Both previous replays remain unverified without conflict alerts. The 45 historical payment evidence holds remain intact. Human review and external inputs remain outstanding. No live inference, partner calls or money movement.

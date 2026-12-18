@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ownsEscalation,
   savedSpecialistFinding,
@@ -37,6 +37,7 @@ export function LocalGuidance({
 }) {
   const [accepted, acceptNote] = useState<Update>();
   const [manual, setManual] = useState(false);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const canResolve = ownsEscalation(role, claim.owner);
   const saved =
     claim.escalated && claim.owner && claim.submission && claim.review
@@ -66,6 +67,15 @@ export function LocalGuidance({
             editing: manual,
             saved: !!saved,
             acceptNote,
+            openSpecialist: () => {
+              if (!claim.escalated || !canResolve || disabled) return;
+              acceptNote(undefined);
+              if (saved) setManual(true);
+              requestAnimationFrame(() => {
+                noteRef.current?.focus();
+                noteRef.current?.scrollIntoView({ block: 'center' });
+              });
+            },
           }}
           reasons={claim.reasons.length ? claim.reasons : ['MANUAL_REVIEW']}
         />
@@ -75,6 +85,7 @@ export function LocalGuidance({
       <AcknowledgmentWarnings claim={claim} />
       <RemittanceReply claim={claim} />
       <Escalation
+        noteRef={noteRef}
         claim={claim}
         disabled={disabled}
         canResolve={canResolve}

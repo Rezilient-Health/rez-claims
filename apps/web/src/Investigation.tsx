@@ -6,7 +6,7 @@ import {
   InvestigationPlan,
   type InvestigationContext,
 } from './InvestigationPlan.js';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import guides from './investigationNotes.json';
 import './investigation.css';
 
@@ -79,7 +79,11 @@ export function Investigation({
   );
   if (!topics.length) topics.push('MANUAL_REVIEW');
   const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+  const specialistRequested = useRef(false);
+  const close = (toSpecialist = false) => {
+    specialistRequested.current = toSpecialist;
+    setOpen(false);
+  };
   const { action, proposal } = context
     ? investigationSummary(context)
     : {
@@ -107,7 +111,13 @@ export function Investigation({
       <Drawer
         anchor="right"
         open={open}
-        onClose={close}
+        onClose={() => close()}
+        SlideProps={{
+          onExited: () => {
+            if (specialistRequested.current && context?.kind === 'local') context.openSpecialist();
+            specialistRequested.current = false;
+          },
+        }}
         PaperProps={{
           role: 'dialog',
           'aria-label': 'AI investigation',
@@ -117,7 +127,7 @@ export function Investigation({
         <div className="investigation">
           <div className="ai-panel-header">
             <h2>AI investigation</h2>
-            <button type="button" className="link" onClick={close}>
+            <button type="button" className="link" onClick={() => close()}>
               Close investigation
             </button>
           </div>

@@ -1549,7 +1549,13 @@ try {
   await button('Investigate with AI').click();
   await plan.getByText(/draft has been preserved/).waitFor();
   assert.equal(await plan.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
-  await closePlan();
+  const openSpecialist = async (name) => {
+    await plan.getByRole('button', { name }).click();
+    await plan.waitFor({ state: 'hidden' });
+    await p.waitForFunction(() => document.activeElement?.id === 'specialist-response');
+    assert.ok(await specialistField.isEditable());
+  };
+  await openSpecialist('Continue specialist note');
   assert.equal(await specialistField.inputValue(), 'Checking service dates.');
   await specialistField.fill('');
   await button('Investigate with AI').click();
@@ -1565,7 +1571,7 @@ try {
   await checkPhonePanel(p, plan);
   assert.match(proposedNote, /No applicable rate was found/);
   await button('Decline suggestion').click();
-  await closePlan();
+  await openSpecialist('Open specialist review');
   assert.equal(await specialistField.inputValue(), '');
   await button('Investigate with AI').click();
   await button('Approve suggestion').click();
@@ -1705,8 +1711,10 @@ try {
   await plan.getByText(/Specialist note saved/).waitFor();
   assert.equal(await previewNote.count(), 0);
   assert.equal(await button('Approve suggestion').count(), 0);
-  await closePlan();
-  await button('Write follow-up').click();
+  const beforeFollowUp = await snapshotRun();
+  await openSpecialist('Write specialist follow-up');
+  assert.equal(await specialistField.inputValue(), '');
+  assert.deepEqual(await snapshotRun(), beforeFollowUp);
   await p.getByLabel('Specialist note').fill('Rate missing. Keep on hold for review.');
   await button('Resolve and return to review').click();
   await p.getByText(/The escalation is closed/).waitFor();
