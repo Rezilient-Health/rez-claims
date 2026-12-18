@@ -1,6 +1,6 @@
 # rez-claims
 
-**B3.9 verify SFTP listing and read consistency in the isolated exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B3.10 verify exchange recovery when an acknowledgment is missing or corrupted · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B3.8 verify stable-file polling across interrupted listings and files changed during read | B3.9 verify SFTP listing and read consistency in the isolated exchange · awaiting_review | Review SFTP checksum assumptions and test recovery of missing or corrupted responses | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
+| B3.9 verify SFTP listing and read consistency in the isolated exchange | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted · awaiting_review | Review recovery evidence and identify the source of the PostgreSQL client warning | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

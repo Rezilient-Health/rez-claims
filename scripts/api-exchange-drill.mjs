@@ -30,6 +30,7 @@ for (const transport of ['HTTPS', 'SFTP'])
     const responsePath = template('response', transport).path;
     const sent = new Map();
     let lost = false;
+    let corruptResponse = false;
     const publish = (path, bytes) => {
       sent.set(path, bytes);
       if (transport === 'HTTPS' && path.startsWith(paths.remit)) {
@@ -64,6 +65,7 @@ for (const transport of ['HTTPS', 'SFTP'])
       if (req.method === 'GET' && path.startsWith(inbound)) {
         const bytes = items.get(path.slice(inbound.length));
         if (!bytes || req.headers['if-match'] !== '"' + digest(bytes) + '"') return end(412);
+        if (corruptResponse && inbound === responsePath) return end(200, Buffer.alloc(bytes.length));
         return end(200, bytes);
       }
       if (!path.startsWith(paths.outbound) && !path.startsWith(paths.remit)) return end(404);
@@ -291,8 +293,31 @@ for (const transport of ['HTTPS', 'SFTP'])
       const receipts = createReceiptStore(url);
       try {
         const poller = new InboundReceiptPoller(api, receipts);
-        await poller.poll(Date.now());
-        await poller.poll(Date.now());
+        // Use the listing time so both transports exercise two observations.
+        const now = listed.modifiedAt.getTime();
+        responses.delete(responseKey);
+        assert.equal((await poller.poll(now)).recorded, 0);
+        assert.deepEqual(await claim(), c);
+        const corrupt = Buffer.alloc(ackBytes.length);
+        responses.set(responseKey, ssh ? corrupt : ackBytes);
+        corruptResponse = true;
+        assert.equal((await poller.poll(now)).recorded, 0);
+        const failure = await poller.poll(now);
+        assert.equal(failure.firstFailure, 'READ_INPUT');
+        assert.equal(failure.failed, 1);
+        assert.equal(await archive.readVerifiedArchive(digest(corrupt)), null);
+        assert.equal(await archive.readVerifiedArchive(digest(ackBytes)), null);
+        await worker.tick();
+        assert.deepEqual(await claim(), c);
+        assert.equal(bank.submissions(), 1);
+        assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
+
+        corruptResponse = false;
+        responses.set(responseKey, ackBytes);
+        assert.equal((await poller.poll(now)).recorded, 1);
+        const restart = new InboundReceiptPoller(api, receipts);
+        await restart.poll(now);
+        assert.equal((await restart.poll(now)).replayed, 1);
         assert.equal(responses.size, 1);
         const hash = digest(responses.get(documentId + '.json'));
         const ack = JSON.parse(await archive.readVerifiedArchive(hash));
@@ -372,7 +397,7 @@ for (const transport of ['HTTPS', 'SFTP'])
       assert.equal(bank.submissions(), 1);
       console.log(
         (ssh ? 'SFTP' : 'Loopback HTTP') +
-          ' synthetic exchange passed including 14 scenarios, verified archives, restart, one 835, acknowledgment, bank timeout, reconciliation and post-settlement return.',
+          ' synthetic exchange passed including 14 scenarios, verified archives, restart, one 835, delayed and corrupt acknowledgment recovery, bank timeout, reconciliation and post-settlement return.',
       );
     } finally {
       operators?.close();

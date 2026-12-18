@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.9 verify SFTP listing and read consistency in the isolated exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.10 verify exchange recovery when an acknowledgment is missing or corrupted · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.8 verify stable-file polling across interrupted listings and files changed during read |
-| Current item | B3.9 verify SFTP listing and read consistency in the isolated exchange |
+| Previous item | B3.9 verify SFTP listing and read consistency in the isolated exchange |
+| Current item | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4043e03 |
-| Scope / paths | Synthetic SFTP server and exchange drill. Only loopback credentials, generated files and disposable databases. Partner checksum support unknown. |
-| Next concrete step | Review SFTP checksum assumptions and test recovery of missing or corrupted responses |
-| Next item in phase | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
-| Next queued package | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
+| Branch / base | feat/patient-link-alerts / 315108a |
+| Scope / paths | Exchange drill only, loopback HTTP and SFTP using disposable fixtures and databases. No live remittance or transfers. |
+| Next concrete step | Review recovery evidence and identify the source of the PostgreSQL client warning |
+| Next item in phase | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
+| Next queued package | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.9 evidence below. |
+| Verification | See dated B3.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1303,3 +1303,7 @@ Domain poller, worker, registry backup and local, API and S3 adapters carry list
 ### December 18, 2026 — B3.9 verify SFTP listing and read consistency in the isolated exchange — awaiting_review
 
 Synthetic SFTP lab and API exchange drill now check stale revisions, unpublished entries, partial listing failure and equal-length corruption. Integration build and 17 tests passed. npm run test:exchange passed both loopback transports, 14 cases each through return. The in-memory publication manifest is a lab assumption only. Partner integrity mechanism and human review remain open. PostgreSQL client deprecation warning observed.
+
+### December 18, 2026 — B3.10 verify exchange recovery when an acknowledgment is missing or corrupted — awaiting_review
+
+node --trace-deprecation scripts/api-exchange-drill.mjs passed 14 generated cases per loopback transport. Missing and damaged 999 inputs left the claim unchanged. No corrupt archive, duplicate payment or additional 835. Valid retry recorded once, restart identified a replay, reconciliation and return passed. The trace points to Prisma PgTransaction. Lab evidence only, partner acknowledgment contract pending.
