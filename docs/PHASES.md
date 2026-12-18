@@ -1,6 +1,6 @@
 # Phase plan
 
-**C2.27 compare specialist evidence before routing mixed claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.54 maintain a daily Integration log beneath the Claims home · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.54** — Preserve the existing timeline ID, record all commits by Denver day and verify both pages.
 - [x] **C2.27** — Use verified mixed receipt projections for failed and successful specialist checks. Verify claim isolation and mobile controls.
 - [x] **H2.53** — Publish the Claims timeline in Integration and prepare issue-specific work notes with sign-off gaps.
 - [x] **E2.41** — Route claims with missing reservation evidence to Finance, explain each hold, and check the filtered queue against payment records.

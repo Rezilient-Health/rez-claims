@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.27 compare specialist evidence before routing mixed claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.54 maintain a daily Integration log beneath the Claims home · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.53 reconcile claims delivery history with Jira and Confluence |
-| Current item | C2.27 compare specialist evidence before routing mixed claims |
+| Previous item | C2.27 compare specialist evidence before routing mixed claims |
+| Current item | H2.54 maintain a daily Integration log beneath the Claims home |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / a726335 |
-| Scope / paths | RP-1733 · Files rehearsal, worker projection, synthetic browser and database drills. No changes to active intake, MPI, pricing or payments. H2.53 notes published and verified. |
-| Next concrete step | Keep authoritative mapping and activation pending. Reconcile the mixed receipt milestone on the Claims daily page |
-| Next item in phase | C2.9 confirm authoritative partner mappings and ownership before activation |
-| Next queued package | C2.9 confirm authoritative partner mappings and ownership before activation |
+| Branch / base | feat/patient-link-alerts / a49d216 |
+| Scope / paths | RP-1718 · Claims pages in Integrations, daily history and release tracking. Preserve existing links and Wearables content. |
+| Next concrete step | Reconcile any newer commits against the daily page. Verify RP-1733 comment 38827 before applying an approved new row |
+| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.27 evidence below. |
+| Verification | See dated H2.54 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 1 published and verified December 18, 2026. Selected milestones from December 16 through `c275d02`. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865).
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 2 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 367 commits through `a49d216`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` awaits approval.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1530,3 +1530,7 @@ Published and read back Integration page 251363329 version 1 under Integrations 
 ### December 18, 2026 — C2.27 compare specialist evidence before routing mixed claims — awaiting_review
 
 RP-1733 · Generated dated enrollment and contract evidence from isolated archived 837 checks. Expired or overlapping evidence keeps each claim held. A unique match requires explicit specialist confirmation in the Files rehearsal. No change to active intake, identity or payment. Web build passed with existing size warning. Mixed receipt database and browser drill, Operations phone and desktop flow and all 24 Demo scenarios passed. H2.53 baseline Jira notes published and verified as Richard Fong after approval. C2.27 follows the approved baseline and is pending the next RP-1733 note revision.
+
+### December 18, 2026 — H2.54 maintain a daily Integration log beneath the Claims home — awaiting_review
+
+Created rezilient-claims under Integrations with links to all 40 verified work notes. Reparented and renamed the existing timeline as rezilient-claims-integrations, preserving the link in RP-1718. Confirmed page 251363329 has parent 251428865 and all 367 commits through a49d216. Documented the Denver daily cadence. After refreshing web only, saved Demo verification and read-only checks passed for 82 runs and 1,128 claims. No ticket status or assignment changes.

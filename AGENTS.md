@@ -28,13 +28,13 @@ Use explicit item IDs such as `A1.1`; do not confuse phase work packages (`WP A1
 
 ## Claims delivery tracking
 
-Use [RP-1718](https://rezilient.atlassian.net/browse/RP-1718) and the [Claims integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329). Keep the Wearables pages and RP-719 separate. Follow Richard’s `jira-claims`, `jira-ticket-format` and `jira-posting` skills for the issue map, work status format, approval and posting through his Jira profile.
+Use [RP-1718](https://rezilient.atlassian.net/browse/RP-1718) and [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) with its child [rezilient-claims-integrations](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329). Keep the Wearables pages and RP-719 separate. Follow Richard’s `jira-claims`, `jira-ticket-format` and `jira-posting` skills for the issue map, work status format, approval and posting through his Jira profile.
 
 - At session start, read the publication checkpoints in [STATUS](docs/STATUS.md#jira-tracking). Check Git ancestry and compare commits since each checkpoint with the live issue comments and Confluence history. A pending draft does not count as publication.
 - For each meaningful build commit, put the owning RP key in the commit or handoff. Record the short SHA, behavior, verification, remaining gaps and next step. Keep one neutral **Work status** comment per ticket per Denver day. Preserve earlier rows and unresolved actions when editing. Group related changes for approval. Recheck the current comment before posting and verify the author, body and comment ID afterward.
 - Update the owning subtask as work progresses. Summarize milestones, cross-team blockers and approval changes on the phase task and epic. Never infer a status transition, sign-off, merge or deployment from local code.
-- When a build milestone changes, update the existing Integration page. Keep next steps first, then dated entries newest first with Jira links, selected commits, validation results and unresolved decisions. Preserve earlier entries. Verify the published page version and links.
-- Before handoff, record the latest verified checkpoints and any pending notes or page edits in STATUS. Skip unchanged issues and tracking-only commits. Keep claim data, private rates, credentials and internal connection details out of both systems.
+- After each build update, reconcile the existing child page with `TZ=America/Denver git log --date=format-local:'%Y-%m-%d %H:%M' --format='%cd %h %s'`. Keep next steps first, then daily highlights in reverse date order with Jira links, validation results and unresolved decisions. Include every reviewed commit once in its day's expandable log, including tracking commits. Sanitize sensitive subjects before publication. Preserve earlier entries. Verify the parent, version, links and daily commit lists by reading back the child page.
+- Before handoff, record the latest verified checkpoints and any pending notes or page edits in STATUS. Skip unchanged issues and tracking-only commits for Jira. Keep claim data, private rates, credentials and internal connection details out of both systems.
 
 ## Build guardrails
 
