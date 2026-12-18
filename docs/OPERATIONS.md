@@ -200,7 +200,7 @@ On the Operations overview, **Back to alerts** restores the team filter and page
 
 ### Verify a bank reference across runs
 
-In **Operations → Payments**, search by the full reference. An accepted bank instruction can appear before settlement. A rejected instruction also retains its reference. Only the owning claim can post a settlement against an accepted instruction, after Finance verifies the bank confirmation. A return must use a separate reference.
+In **Operations → Payments**, search by the full reference. An accepted bank instruction can appear before settlement. A rejected instruction also retains its reference. If the search shows **Missing local authorization**, use **Open original claim and history** to inspect the hold. This bank reference is investigation evidence and carries no settlement credit. Only the owning claim can post a settlement against an accepted instruction, after Finance verifies the bank confirmation. A return must use a separate reference.
 
 If the same reference appears on multiple claims, pause both and compare the original bank records. An uncertain instruction stays reserved. Use **Check bank confirmation** to look up that instruction without submitting it again. Reusing a reference for a different settlement, mismatch or return is blocked even across runs.
 

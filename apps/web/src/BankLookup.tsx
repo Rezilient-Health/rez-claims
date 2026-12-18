@@ -8,6 +8,7 @@ import { RemittanceReply } from './RemittanceReply.js';
 const labels: Record<string, string> = {
   SETTLE: 'Settlement',
   PAYMENT_RETURNED: 'Return',
+  BANK_AUTHORIZATION_MISSING: 'Missing local authorization',
   BANK_MISMATCH: 'Amount discrepancy',
 };
 
@@ -34,8 +35,10 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
   const events = claim?.events.filter(
     (e) =>
       labels[e.action] &&
-      (e.action === 'PAYMENT_RETURNED' ? e.evidence_ref : e.bank_reference)?.toLowerCase() ===
-        reference,
+      (['PAYMENT_RETURNED', 'BANK_AUTHORIZATION_MISSING'].includes(e.action)
+        ? e.evidence_ref
+        : e.bank_reference
+      )?.toLowerCase() === reference,
   );
   const dispatch = claim?.bankDispatch;
   const instruction =
@@ -43,11 +46,21 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
       ? dispatch
       : undefined;
   const event = events?.[0];
+  const unmatched = event?.action === 'BANK_AUTHORIZATION_MISSING';
   const instructionOnly = instruction && !event;
   const doc = claim?.documents.find((d) => d.kind === '835');
   if (
     !claim ||
     !payment ||
+    unmatched !== (row.unmatchedReference === reference) ||
+    (unmatched &&
+      (!claim.bankIssue ||
+        !row.bankIssue ||
+        dispatch ||
+        event.amount !== row.amount ||
+        claim.payment !== 'RESERVED' ||
+        claim.remit !== 'NONE' ||
+        doc)) ||
     (!instructionOnly && (!event || events?.length !== 1)) ||
     (row.dispatchReference === reference &&
       (!instruction || instruction.state !== row.dispatchOutcome)) ||
@@ -100,6 +113,12 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
           </>
         )
       )}
+      {unmatched && (
+        <p>
+          Finance must verify the original authorization and bank statement. Funds remain reserved.
+          Do not repeat the payout.
+        </p>
+      )}
       <p>Claim trace · {claim.id}</p>
       {(row.bankIssue || row.responseIssue || payment.verification === 'Needs verification') && (
         <p role="alert">Check payment evidence · {payment.issues || 'Refresh Operations'}</p>
@@ -118,7 +137,7 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
       ) : (
         <p>No 835 recorded.</p>
       )}
-      <Link to={'/runs?batch=' + batch.id + '&claim=' + claim.id}>
+      <Link className="claim-button" to={'/runs?batch=' + batch.id + '&claim=' + claim.id}>
         Open original claim and history
       </Link>
     </article>

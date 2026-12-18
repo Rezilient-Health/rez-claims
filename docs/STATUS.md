@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
-| Current item | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
+| Previous item | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
+| Current item | F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 8e1e004 |
-| Scope / paths | Local synthetic bank, Finance hold and audit, claims UI and earlier backup recovery. No release or automatic payment. |
-| Next concrete step | Review missing authorization evidence and verify the bank reference can be located from Finance |
-| Next item in phase | F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile |
-| Next queued package | F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile |
+| Branch / base | feat/patient-link-alerts / 70ae206 |
+| Scope / paths | Operations bank reference lookup, review navigation and synthetic Finance mobile verification. |
+| Next concrete step | Review the mobile evidence panel and check overlapping bank references in an imported statement |
+| Next item in phase | F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement |
+| Next queued package | F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.19 evidence below. |
+| Verification | See dated F2.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1171,3 +1171,7 @@ npm run test:restore passed on disposable PostgreSQL. Both 835 timing options re
 ### December 18, 2026 — F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation — awaiting_review
 
 A matching synthetic bank instruction without local authorization now records a Finance hold at preflight. The restored reservation remains unpaid and cannot be retried. dispatch-restore passed for both timing settings including a missing local event and a surviving signed audit. dispatch-references, bank-dispatch-drill, return-review and bank-review-browser passed in isolated PostgreSQL. npm run check passed 181 tests and demo-scenarios plus demo-handoff passed. This check requires a visible bank record. Resolution and reissue policy remain open.
+
+### December 18, 2026 — F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile — awaiting_review
+
+The full reference search now distinguishes unmatched bank evidence from posted settlements and links to the original claim. npm run build and bank-review-browser passed on disposable PostgreSQL with a signed synthetic Finance session. Tested 320px, 390px and 430px, uppercase lookup across runs, original claim navigation, no retry button and no extra submission. No real bank access.

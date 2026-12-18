@@ -1152,6 +1152,7 @@ export function createLocalClaims(
                         'APPROVE',
                         'PAYMENT_RETURNED',
                         'PAYOUT_REVIEWED',
+                        'BANK_AUTHORIZATION_MISSING',
                         'TA1_REJECTION_REVIEWED',
                         '999_REJECTION_REVIEWED',
                       ],
@@ -1253,6 +1254,9 @@ export function createLocalClaims(
         rows: batches.flatMap((b) =>
           b.claims.map((c) => {
             const history = eventsByClaim.get(c.id) ?? [];
+            const unmatchedReference = history.find(
+              (e) => e.action === 'BANK_AUTHORIZATION_MISSING',
+            )?.evidence_ref;
             const claim = c.canonical ? parseCanonicalClaim(c.canonical) : null;
             return {
               id: c.id,
@@ -1294,6 +1298,7 @@ export function createLocalClaims(
                     dispatchOutcome: c.bank_dispatch.outcome ?? 'PENDING',
                   }
                 : {}),
+              ...(unmatchedReference ? { unmatchedReference } : {}),
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
               returnReference:
                 history.find((e) => e.action === 'PAYMENT_RETURNED')?.evidence_ref ?? null,

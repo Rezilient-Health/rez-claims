@@ -10,14 +10,20 @@ import { stage } from './contention.mjs';
 import { checkPhonePanel, checkResizing } from './phone-layout.mjs';
 
 await browserSandbox((lab) =>
-  stage(lab, 2, async ({ ids, rows: [first, second], worker }) => {
+  stage(lab, 3, async ({ ids, rows: [first, second, older], worker }) => {
     const bank = await mockBank();
+    const missingRef = randomUUID();
     let visible = false,
       attempts = 0;
     const store = createLocalClaims(lab.url, undefined, false, {
       kind: 'loopback-claims-bank',
       availableCents: () => bank.client.availableCents(),
-      lookup: (p) => (visible ? bank.client.lookup(p) : Promise.resolve(null)),
+      lookup: (p) =>
+        p.clientReference === older.id
+          ? Promise.resolve({ ...p, state: 'ACCEPTED', bankReference: missingRef })
+          : visible
+            ? bank.client.lookup(p)
+            : Promise.resolve(null),
       async submit(p) {
         attempts++;
         if (p.clientReference === second.id)
@@ -324,6 +330,33 @@ await browserSandbox((lab) =>
       await panel.getByText(returned.returnReference).waitFor();
       await checkPhonePanel(page, panel, 7);
       await checkResizing(page, panel);
+      await api.run('reviewer', { action: 'approve', id: older.id, version: older.version });
+      await api.run('finance', { action: 'reserve', id: older.id, version: older.version + 1 });
+      await page.setViewportSize({ width: 320, height: 760 });
+      await page.goto(root + '/runs?batch=' + ids[2] + '&claim=' + older.id);
+      await openActions();
+      const unmatchedPost = post();
+      await button('Initiate simulated payout').tap({ timeout: 8000 });
+      assert.equal((await unmatchedPost).status(), 409);
+      const missing = page.getByText('Bank instruction found without local authorization', {
+        exact: true,
+      });
+      await missing.waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, missing.locator('..'));
+      assert.equal(await button('Initiate simulated payout').count(), 0);
+      const afterHold = commands.length;
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
+      await find.fill(missingRef.toUpperCase());
+      await lookupPanel
+        .getByText('Missing local authorization · $125.00')
+        .waitFor({ timeout: 8000 });
+      await lookupPanel.getByText('No 835 recorded.').waitFor();
+      await checkPhonePanel(page, lookupPanel);
+      await lookupPanel.getByRole('link', { name: 'Open original claim and history' }).tap();
+      await page.waitForURL('**/runs?batch=' + ids[2] + '&claim=' + older.id);
+      await openActions();
+      await missing.waitFor({ timeout: 8000 });
+      assert.equal(commands.length, afterHold);
       assert.equal(attempts, 2);
       assert.equal(bank.submissions(), 1);
       console.log(

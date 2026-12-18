@@ -198,6 +198,7 @@ export const Overview = z.object({
       amount: z.int().nullable(),
       bank: z.array(z.string()),
       payoutReviewed: z.boolean().optional(),
+      unmatchedReference: z.uuid().optional(),
       dispatchReference: z.uuid().optional(),
       dispatchOutcome: z.enum(['PENDING', 'ACCEPTED', 'REJECTED']).optional(),
       returnReference: z.uuid().nullish(),
@@ -220,10 +221,10 @@ export function postedReferences(row: CaseRow) {
   return row.returnReference ? [...row.bank, row.returnReference] : row.bank;
 }
 export function bankReferences(row: CaseRow) {
-  const posted = postedReferences(row);
-  return row.dispatchReference && !posted.includes(row.dispatchReference)
-    ? [...posted, row.dispatchReference]
-    : posted;
+  const references = new Set(postedReferences(row));
+  if (row.dispatchReference) references.add(row.dispatchReference);
+  if (row.unmatchedReference) references.add(row.unmatchedReference);
+  return [...references];
 }
 export function exception(c: CaseRow) {
   if (c.dispatchOutcome === 'PENDING') return 'BANK_CONFIRMATION_PENDING';
