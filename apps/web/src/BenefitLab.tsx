@@ -1,14 +1,9 @@
+import { standard, high, initial } from './benefitExamples.js';
 import { useState } from 'react';
 import { LabEvent, type LabOpening, type LabPlan } from '@rez-claims/contracts';
 import { openingImpact, simulateBenefits, benefitImpact } from '@rez-claims/domain/benefit-lab';
 import { money } from './demoModel.js';
 
-const standard: LabPlan = { individual: 100000, family: 150000, memberBps: 2000, hsa: false };
-const high: LabPlan = { individual: 250000, family: 400000, memberBps: 2000, hsa: true };
-const initial: LabOpening[] = [
-  { year: 2026, Subscriber: 60000, Dependent: 20000 },
-  { year: 2027, Subscriber: 0, Dependent: 0 },
-];
 function parseDollars(raw: string) {
   const parts = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(raw);
   return parts ? Number(parts[1]) * 100 + Number((parts[2] ?? '').padEnd(2, '0')) : Number.NaN;

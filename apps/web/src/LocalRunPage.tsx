@@ -1,3 +1,4 @@
+import { ClaimCostShare } from './ClaimCostShare.js';
 import { PatientHistoryLink } from './Patients.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
@@ -971,6 +972,20 @@ export function LocalRunPage() {
                         </div>
                       ))}
                     </div>
+                    {!!c.review.total &&
+                      c.review.eligible &&
+                      !c.referenceIssues?.length &&
+                      c.personId &&
+                      ['REVIEW', 'APPROVED'].includes(c.claim) && (
+                        <ClaimCostShare
+                          key={c.id + c.version}
+                          total={c.review.total}
+                          lines={c.review.lines.map((l) => ({
+                            date: l.serviceDate,
+                            allowed: l.paid,
+                          }))}
+                        />
+                      )}
                     {!batch.s3Demo &&
                       c.claim === 'REVIEW' &&
                       !c.escalated &&

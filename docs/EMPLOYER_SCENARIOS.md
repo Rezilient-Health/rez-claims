@@ -184,3 +184,11 @@ Select **Required plan and site** to require a particular registered combination
 The synthetic coverage editor and API accept a single enrollment spanning consecutive route versions within the same employer, plan, system and location. A new schedule or funding reference does not by itself end enrollment. Claim comparisons still check the dated routes and hold funding changes for Finance review. The employer check does not authorize payouts.
 
 A June 30 end date and July 2 restart leave July 1 uncovered. The editor identifies the date where continuous coverage stops and the API rejects the write. Add the missing route or narrow the enrollment to the supported dates. A route at a different site cannot bridge the missing day. This synthetic setup convention does not decide who owns the claims identity.
+
+### Single claim comparison for PL-01 and PL-02
+
+**Compare cost sharing** runs the existing Benefits examples against the selected claim’s positive priced lines. It starts each illustration from its own sample balances. Edits in the Benefits lab and prior claims are excluded. The two possible family roles are hypothetical. Selecting a role creates no enrollment or identity link.
+
+Services apply by date, then original line order. Each line rounds coinsurance to the nearest cent with a half cent rounded up. A missing date, unavailable year, incomplete price or inconsistent sum withholds the comparison. The displayed family remainder includes both members’ credits. **Individual met** credits just the selected person up to the individual cap in each plan. **Unknown** never supplies an assumed zero.
+
+These are synthetic assumptions for testing. D2.4 still requires an approved plan, responsibility for calculation, accumulation source, sequencing rules and expected outcomes. No amounts enter adjudication, employer reporting, payment or the 835.

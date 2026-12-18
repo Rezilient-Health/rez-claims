@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LabEvent, LabPlan, LabOpening } from '@rez-claims/contracts';
-import { openingImpact, benefitImpact, simulateBenefits } from '@rez-claims/domain/benefit-lab';
+import {
+  claimCostShare,
+  openingImpact,
+  benefitImpact,
+  simulateBenefits,
+} from '@rez-claims/domain/benefit-lab';
 
 const plan: LabPlan = { individual: 10000, family: 15000, memberBps: 2000, hsa: false };
 const opening: LabOpening[] = [
@@ -204,4 +209,47 @@ test('PL-02 credit correction compares identical service histories and holds con
     second.id,
   );
   assert.equal(opening[0]!.Subscriber, 6000);
+});
+
+test('claim illustration balances each line and rolls over by service date without changing inputs', () => {
+  const lines = [
+    { date: '2027-01-01', allowed: 5000 },
+    { date: '2026-12-31', allowed: 4003 },
+    { date: '2026-12-31', allowed: 12 },
+  ];
+  const original = structuredClone({ lines, opening });
+  const split = claimCostShare(plan, opening, 'Subscriber', lines, 9015)!;
+  assert.deepEqual(
+    split.rows.map((r) => [r.id, r.deductible, r.coinsurance, r.planShare]),
+    [
+      ['SYN-2', 4000, 1, 2],
+      ['SYN-3', 0, 2, 10],
+      ['SYN-1', 5000, 0, 0],
+    ],
+  );
+  assert.equal(split.responsibility, 9003);
+  assert.equal(split.planShare, 12);
+  assert.deepEqual({ lines, opening }, original);
+  assert.equal(claimCostShare(plan, opening, 'Dependent', lines, 9015)?.planShare, 0);
+});
+test('incomplete pricing, missing year or mismatched total withholds the entire split', () => {
+  const line = { date: '2026-05-01', allowed: 500 };
+  for (const other of [
+    { allowed: null },
+    { allowed: 0 },
+    { allowed: 500 },
+    { ...line, date: '2026-02-31' },
+    { ...line, date: '2027-01-01' },
+    { ...line, allowed: 499 },
+  ]) {
+    assert.equal(
+      claimCostShare(plan, opening.slice(0, 1), 'Subscriber', [line, other], 1000),
+      undefined,
+    );
+  }
+  assert.equal(
+    claimCostShare(plan, opening, 'Subscriber', [line, { ...line, allowed: 0 }], 500),
+    undefined,
+  );
+  assert.equal(claimCostShare(plan, opening, 'Subscriber', [line], 501), undefined);
 });

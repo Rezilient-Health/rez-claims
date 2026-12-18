@@ -1,3 +1,4 @@
+import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
 import { Investigation } from './Investigation.js';
@@ -463,6 +464,13 @@ export function ClaimFlow({
               Illustrative amounts · {money(total.billed)} billed = {money(total.allowed)} payable +{' '}
               {money(total.adjustment)} adjusted. No member responsibility in this example.
             </p>
+          )}
+          {priced && c.reason !== 'Check patient link' && (
+            <ClaimCostShare
+              key={c.id + '-' + c.run}
+              total={total.allowed}
+              lines={c.pricedLines.map((l) => ({ date: c.serviceDate, allowed: l.allowed }))}
+            />
           )}
           {remit && (
             <aside>

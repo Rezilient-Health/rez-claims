@@ -107,7 +107,36 @@ try {
     await related.click();
   };
   await verifyPatient();
-  for (const action of presentationActions) await button(action).click();
+  async function costComparison(isDemo) {
+    const panel = p.locator('.claim-cost');
+    const summary = panel.locator('summary');
+    await summary.click();
+    const standard = panel.getByRole('region', { name: 'Standard', exact: true });
+    const high = panel.getByRole('region', { name: 'High deductible', exact: true });
+    await standard.getByText(isDemo ? 'Member $532.00' : 'Member $125.00').waitFor();
+    await high.getByText(isDemo ? 'Member $1,060.00' : 'Member $125.00').waitFor();
+    await checkResizing(p, panel);
+    await checkPhonePanel(p, panel);
+    await panel.getByLabel('Example member').selectOption('Dependent');
+    if (isDemo) await standard.getByText('Member $772.00').waitFor();
+    const progress = panel.getByLabel('Deductible progress');
+    await progress.selectOption('met');
+    await high.getByText(isDemo ? 'Plan $848.00' : 'Plan $100.00').waitFor();
+    await progress.selectOption('missing');
+    await panel.getByText(/Opening balance unavailable/).waitFor();
+    assert.equal(await panel.locator('.cost-totals').count(), 0);
+    await progress.selectOption('zero');
+    await high.getByText('Plan $0.00').waitFor();
+    await summary.click();
+  }
+  for (const action of presentationActions) {
+    if (action === 'Approve claim') {
+      const saved = structuredClone(demo.list());
+      await costComparison(true);
+      assert.deepEqual(demo.list(), saved);
+    }
+    await button(action).click();
+  }
   await verifyPatient();
   await p.getByRole('link', { name: 'View payments' }).waitFor();
   assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
@@ -266,6 +295,7 @@ try {
     await brokenLink.getByText('Check patient link', { exact: true }).first().waitFor();
     await brokenLink.getByText('Claims identity unavailable').click();
     await brokenLink.getByText(/Patient details are hidden/).waitFor();
+    assert.equal(await brokenLink.locator('.claim-cost').count(), 0);
     for (const width of phoneWidths) {
       await brokenLink.setViewportSize({ width, height: 820 });
       assert.ok(
@@ -282,6 +312,8 @@ try {
     await brokenLink.close();
   }
   await p.setViewportSize({ width: 390, height: 850 });
+  await costComparison(false);
+  assert.deepEqual(await snapshotRun(), original);
   await p.getByText('Propose a line change', { exact: true }).click();
   const amount = p.getByLabel('Proposed payable ($)');
   await amount.fill('120.001');

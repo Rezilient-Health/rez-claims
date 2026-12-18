@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.26 rehearse a patient link escalation in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.10 compare synthetic cost sharing on priced claim lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.30 flag broken synthetic patient links before claim approval |
-| Current item | C2.26 rehearse a patient link escalation in Demo |
+| Previous item | C2.26 rehearse a patient link escalation in Demo |
+| Current item | D2.10 compare synthetic cost sharing on priced claim lines |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / fbad38b |
-| Scope / paths | Independent Demo preview contract, history, claim flow, queue and touch tests. Synthetic examples only. |
-| Next concrete step | Review the optional WM-10481 patient hold in Demo and confirm the escalation wording |
-| Next item in phase | C2.5 determine organization ownership and future MPI matching with Richard |
-| Next queued package | C2.5 determine organization ownership and future MPI matching with Richard |
+| Branch / base | feat/patient-link-alerts / aa8448a |
+| Scope / paths | Benefit simulation, local claim and Demo pricing panels, phone and desktop browser checks. No adjudication changes. |
+| Next concrete step | Review PL-01 and PL-02 examples with the benefit owner before any adjudication use |
+| Next item in phase | D2.4 validate approved benefit responsibility and accumulator examples |
+| Next queued package | D2.4 validate approved benefit responsibility and accumulator examples |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.26 evidence below. |
+| Verification | See dated D2.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -947,3 +947,9 @@ Added a synthetic patient link warning across local review, Operations, alerts a
 Added three recorded Demo actions in the preview contract and API, a queue warning, comparison and return to review in ClaimFlow, and updated the walkthrough in REVIEW_PREVIEW. Only an approval-ready sample with a unique matching second visit can enter the exercise. The hold survives replay, prevents generic resolution and payment, and leaves both generated patient records unchanged. The second encounter illustrates a scripted match only. No real identity, eligibility or payer decision is made.
 
 `npm run check` passed 151 tests including replay, bypass and ambiguous visit checks. `node scripts/phone-demo.mjs` passed the original 18 actions plus the optional hold, queue return, comparison with WM-10469, separate approval and both documents at 320, 390 and 430 CSS pixels. `node scripts/isolated-operations.mjs` passed the original presentation and desktop and mobile Operations checks using a disposable database. The local API was refreshed and WM-10481 was at review with the exercise available. Existing history was preserved. The prior pg warning remains. Physical device testing and human review are pending.
+
+### December 17, 2026 — D2.10 compare synthetic cost sharing on priced claim lines — awaiting_review
+
+Codex added a shared read-only comparison to Local Claims and Demo using the Benefits lab fixtures and the selected claim’s priced lines. See EMPLOYER_SCENARIOS and REVIEW_PREVIEW for assumptions and expected amounts. Member role and opening credit are illustrative, independent of registry and enrollment data. No permissions, payment amounts or 835 rules changed. D2.4 remains open.
+
+`npm run check` passed 153 tests, including rollover, same-day rounding, missing inputs and totals. `node scripts/isolated-operations.mjs` passed with disposable PostgreSQL and Chromium, checking both comparison panels, saved state, the presentation through reconciliation and resizing from 320 to 1280 CSS pixels including 659. `node scripts/phone-demo.mjs` verified touch interaction, suppression during the patient hold and the complete Demo including 837 and 835 at 320, 390 and 430 pixels. Physical devices and approved case review remain pending. The existing pg deprecation warning persists.

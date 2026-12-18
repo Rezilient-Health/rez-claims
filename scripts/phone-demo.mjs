@@ -58,8 +58,15 @@ try {
       for (const action of presentationActions) {
         if (action === 'Approve claim') {
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
+          const summary = page.locator('.claim-cost summary');
+          await tap(summary, 'Compare cost sharing');
+          await page.getByText('Member $532.00', { exact: true }).waitFor();
+          await page.getByLabel('Deductible progress').selectOption('missing');
+          await page.getByText(/Opening balance unavailable/).waitFor();
+          await tap(summary, 'Close cost sharing');
           await command('Simulate patient mismatch');
           await page.getByText('Escalated · Check patient link').waitFor();
+          assert.equal(await page.locator('.claim-cost').count(), 0);
           await page.goto(root + '/queue');
           await page.getByText('Operations · Verify original 837').waitFor();
           await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Reopen mismatch');

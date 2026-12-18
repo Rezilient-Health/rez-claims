@@ -144,3 +144,36 @@ export function openingImpact(
   }
   return { changes, memberDelta, planDelta: memberDelta === 0 ? 0 : -memberDelta };
 }
+
+// Single-claim scenario. No registry, pricing or payment writes. Same-day
+// services use original line order and coinsurance rounds once per line.
+export type ExampleLine = { date?: string | undefined; allowed: number | null };
+export function claimCostShare(
+  plan: LabPlan,
+  opening: LabOpening[],
+  member: 'Subscriber' | 'Dependent',
+  lines: ExampleLine[],
+  total: number,
+) {
+  if (!Number.isSafeInteger(total) || total <= 0 || !lines.length) return;
+  const services: LabEvent[] = [];
+  let sum = 0;
+  for (const [index, line] of lines.entries()) {
+    if (!line.date || line.allowed === null) return;
+    services.push({
+      kind: 'service',
+      id: 'SYN-' + (index + 1),
+      date: line.date,
+      member,
+      allowed: line.allowed,
+    });
+    sum += line.allowed;
+  }
+  if (sum !== total) return;
+  const result = simulateBenefits(plan, opening, services);
+  if (!result.rows) return;
+  const responsibility = result.rows.reduce((n, r) => n + r.responsibility, 0);
+  const planShare = result.rows.reduce((n, r) => n + r.planShare, 0);
+  if (responsibility + planShare !== total) return;
+  return { rows: result.rows, responsibility, planShare };
+}
