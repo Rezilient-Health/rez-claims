@@ -19,11 +19,13 @@ export function SettlementReview({
   rows,
   send,
   disabled,
+  stale: unavailable,
 }: {
   batch: LocalRuns[number];
   rows: CaseRow[];
   send: (cmd: LocalCommand) => void;
   disabled: boolean;
+  stale: boolean;
 }) {
   const [reference, search] = useState('');
   const [csv, set] = useState('');
@@ -41,6 +43,7 @@ export function SettlementReview({
       summary?.reservationIssue ||
       traceBlocked(batch, row.trace);
     const stale =
+      unavailable ||
       !claim ||
       !summary ||
       !paymentRecordsAgree(batch.id, claim, summary) ||
@@ -103,7 +106,7 @@ export function SettlementReview({
         {due.length} awaiting bank confirmation · {ready.length} ready to reconcile ·{' '}
         {exceptions.length} exceptions
       </p>
-      <BankLookup rows={rows} query={reference} search={search} />
+      <BankLookup batch={batch} stale={unavailable} rows={rows} query={reference} search={search} />
       {batch.s3Demo ? (
         <p>Use the S3 rehearsal controls for this run.</p>
       ) : (

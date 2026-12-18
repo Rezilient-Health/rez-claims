@@ -1,8 +1,14 @@
 import { traceBlocked } from './ReservationGroups.js';
-import { payoutReview } from '@rez-claims/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { bankReferences, LocalRuns, paymentRegister, type CaseRow } from '@rez-claims/contracts';
+import {
+  bankReferences,
+  LocalRuns,
+  paymentRecordsAgree,
+  paymentRegister,
+  payoutReview,
+  type CaseRow,
+} from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import { RemittanceReply } from './RemittanceReply.js';
 
@@ -13,7 +19,8 @@ const labels: Record<string, string> = {
   BANK_MISMATCH: 'Amount discrepancy',
 };
 
-function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }) {
+type Match = { row: CaseRow; reference: string };
+function OtherRun({ row, reference }: Match) {
   const result = useQuery({
     queryKey: ['operations', 'bank-lookup', row.batch],
     queryFn: async () => {
@@ -31,6 +38,10 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
     return <p role="alert">Payment history unavailable. Refresh before comparing the statement.</p>;
   const batch = result.data;
   if (!batch) return <p role="status">Checking payment history…</p>;
+  return <RecordedPayment row={row} reference={reference} batch={batch} />;
+}
+
+function RecordedPayment({ row, reference, batch }: Match & { batch: LocalRuns[number] }) {
   const claim = batch.claims.find((c) => c.id === row.id);
   const payment = paymentRegister(batch).rows.find((r) => r.trace === row.id);
   const events = claim?.events.filter(
@@ -99,6 +110,13 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
     );
   }
 
+  if (!paymentRecordsAgree(batch.id, claim, row))
+    return (
+      <p role="alert">
+        Payment records disagree. Refresh Operations and check the original history.
+      </p>
+    );
+
   return (
     <article>
       {instructionOnly ? (
@@ -166,10 +184,14 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
 }
 
 export function BankLookup({
+  batch,
+  stale,
   rows,
   query,
   search,
 }: {
+  batch: LocalRuns[number];
+  stale: boolean;
   rows: CaseRow[];
   query: string;
   search: (s: string) => void;
@@ -190,7 +212,9 @@ export function BankLookup({
         onChange={(e) => search(e.target.value)}
       />
       {ref &&
-        (matches.length === 0 ? (
+        (stale ? (
+          <p role="alert">Payment history unavailable. Refresh before comparing the statement.</p>
+        ) : matches.length === 0 ? (
           <p role="status">
             No exact posting found. Check the full reference and refresh Operations.
           </p>
@@ -198,8 +222,10 @@ export function BankLookup({
           <p role="alert">
             Multiple claims use this reference. Pause settlement and review bank history.
           </p>
+        ) : matches[0]!.batch === batch.id ? (
+          <RecordedPayment row={matches[0]!} reference={ref} batch={batch} />
         ) : (
-          <RecordedPayment row={matches[0]!} reference={ref} />
+          <OtherRun row={matches[0]!} reference={ref} />
         ))}
     </section>
   );

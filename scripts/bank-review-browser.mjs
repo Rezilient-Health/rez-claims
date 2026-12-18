@@ -85,14 +85,30 @@ await browserSandbox((lab) =>
       const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
       const commands = [];
       let stalePayment = false;
+      let changedReturn = false;
+      let overviewDown = false;
       let activeJwt = finance.jwt;
       await page.route('**/api/**', async (route) => {
         const request = route.request(),
           url = new URL(request.url());
         const cmd = request.method() === 'POST' ? request.postDataJSON() : undefined;
         if (cmd) commands.push(cmd);
+        if (overviewDown && !cmd && url.pathname === '/api/operations')
+          return route.fulfill({ status: 503, body: '' });
         const response = await api.request(activeJwt, cmd, url.pathname.slice(5) + url.search);
         let body = await response.text();
+        if (
+          changedReturn &&
+          !cmd &&
+          response.ok &&
+          url.pathname === '/api/local-runs' &&
+          url.searchParams.get('batch') === ids[0]
+        ) {
+          const runs = JSON.parse(body);
+          const claim = runs[0].claims.find((c) => c.id === first.id);
+          claim.events.find((e) => e.action === 'PAYMENT_RETURNED').evidence_ref = randomUUID();
+          body = JSON.stringify(runs);
+        }
         if (stalePayment && url.pathname === '/api/operations' && !cmd && response.ok) {
           const overview = JSON.parse(body);
           overview.rows.find((r) => r.id === first.id).version--;
@@ -397,6 +413,7 @@ await browserSandbox((lab) =>
         { version: undefined },
         { receipt: randomUUID() },
         { returnReference: randomUUID() },
+        { unmatchedReference: randomUUID() },
         { bank: [] },
         { approvalAuditIssue: true },
       ])
@@ -405,10 +422,19 @@ await browserSandbox((lab) =>
           false,
         );
       const beforeRefresh = commands.length;
+      await find.fill(accepted.bankReference);
+      await lookupPanel.getByText(/Settlement · /).waitFor();
       stalePayment = true;
       await button('Refresh').tap();
       await page.getByText(/Payment records differ/).waitFor({ timeout: 8000 });
       assert.equal(await form.count(), 0);
+      await lookupPanel.getByText(/Payment records disagree/).waitFor();
+      assert.equal(await lookupPanel.locator('article').count(), 0);
+      overviewDown = true;
+      await button('Refresh').tap();
+      await lookupPanel.getByText(/Payment history unavailable/).waitFor();
+      assert.equal(await form.count(), 0);
+      overviewDown = false;
       stalePayment = false;
       await button('Refresh').tap();
       await form.waitFor();
@@ -452,6 +478,17 @@ await browserSandbox((lab) =>
       await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
       await history.getByText(/Net paid \$0.00/).waitFor();
       await history.getByText(/835 document/).waitFor();
+      // Keep the settlement reference and version intact. Only the linked return changes.
+      changedReturn = true;
+      await history.getByText(/Payment records disagree/).waitFor({ timeout: 12000 });
+      assert.equal(await history.locator('article').count(), 0);
+      await checkPhonePanel(page, history);
+      changedReturn = false;
+      await history
+        .getByText('Return reference · ' + returned.returnReference)
+        .waitFor({ timeout: 12000 });
+      assert.equal(await keyInput.inputValue(), accepted.bankReference.toUpperCase());
+      assert.equal(commands.length, beforeLookup);
       await rename('RESERVE', 'MISSING');
       await history.getByText('Check approval and reservation records').waitFor({ timeout: 12000 });
       assert.equal(await history.getByText(/Net paid/).count(), 0);

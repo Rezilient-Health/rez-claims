@@ -19,10 +19,12 @@ export function paymentRecordsAgree(batch: string, c: Claim, row?: CaseRow) {
   )
     return false;
   const returned = c.events.find((e) => e.action === 'PAYMENT_RETURNED');
+  const unmatched = c.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
   const dispatch = c.bankDispatch;
   const bank = c.events.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])).sort();
   const recorded = [...row.bank].sort();
   return (
+    row.unmatchedReference === (unmatched?.evidence_ref ?? undefined) &&
     row.returned === !!returned &&
     (row.returnReference ?? null) === (returned?.evidence_ref ?? null) &&
     row.dispatchOutcome === dispatch?.state &&

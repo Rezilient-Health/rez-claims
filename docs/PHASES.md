@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.32 verify individual payment and return actions on Operations when the run and overview disagree · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.33** — Share the verified run snapshot between settlement review and lookup, withhold inconsistent results and test automatic recovery without posting.
 - [x] **F2.32** — Compare claim revisions, return and settlement references, and approval holds across the Operations overview and payment detail before enabling Finance actions.
 - [x] **F2.31** — Verify local claim payment evidence on export and suspend statement actions when the run or overview reports disputed approval records.
 - [x] **F2.30** — Recheck the complete payment register at export and pause disputed approvals in the register and bank lookup.

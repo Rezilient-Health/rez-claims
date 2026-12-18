@@ -225,7 +225,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
     ...immediateCommand,
     queryKey: ['operations', run],
     enabled: !!run && (['Payments', 'Tests', 'Employers'].includes(tab) || !!focus),
-    queryFn: async () => LocalRuns.parse(await read('local-runs?batch=' + run))[0] ?? null,
+    queryFn: async () => {
+      const results = LocalRuns.parse(await read('local-runs?batch=' + run));
+      if (results.length > 1 || (results.length && results[0]?.id !== run))
+        throw Error('Unexpected run response');
+      return results[0] ?? null;
+    },
     refetchInterval: 5000,
   });
   const batch = detail.data;
@@ -1427,6 +1432,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           )}
           {batch && (
             <SettlementReview
+              stale={stale}
               key={batch.id}
               batch={batch}
               rows={rows}

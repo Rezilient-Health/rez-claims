@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.32 verify individual payment and return actions on Operations when the run and overview disagree · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.31 verify consistent payment evidence in claim audit exports and Finance statement review | F2.32 verify individual payment and return actions on Operations when the run and overview disagree · awaiting_review | Review WM-10472 intake and duplicate evidence, then verify the Finance hold and recovery when payment records disagree | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
+| F2.32 verify individual payment and return actions on Operations when the run and overview disagree | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads · awaiting_review | Review automatic lookup recovery and check statement conflicts across claims | F2.34 verify bank statement matching across disputed references and multiple claims |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

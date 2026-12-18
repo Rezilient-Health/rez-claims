@@ -120,6 +120,12 @@ After settlement of WM-10481, choose **Simulate bank return** either before or a
 
 Reopen the escalation from **Review queue** and compare the payment trace, settlement and return references. **Record return review** keeps the hold until Finance confirms the full amount and trace. **Resolve bank return** closes the escalation as **Resolved · Unpaid**. The audit trail and bank history retain the decision. The original 835 remains acknowledged and no replacement payment is issued. Choose **Restart demo** to begin a separate walkthrough. Under **Pipeline → Payments**, search by the original settlement or return reference to see the prior run and open its 835. Finance must still determine the real follow-up and remittance correction rules.
 
+### Verify a bank reference
+
+In **Operations → Payments**, paste a full settlement or return reference into **Find a bank reference across runs**. The selected run uses the same records as the settlement form. A match in another run loads that run separately. Finance can compare the claim trace, bank events and 835 against the statement.
+
+If records change during review, the lookup withholds the amounts until the underlying run and overview agree again. A failed refresh also pauses the lookup. The search stays in place as records refresh. Recovery never submits a payment or records a settlement. Demo Bank uses its own scripted history.
+
 ### Record a local Finance review
 
 In **Operations → Payments**, choose the run with the bank return. Compare both references and amounts against the simulated bank records. Check the confirmation box and choose **Record return review**. Finance and the local sandbox can record a review while the run grants payment approval access. A stale decision or mismatched reference requires another look at the current evidence.

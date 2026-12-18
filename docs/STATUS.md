@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.32 verify individual payment and return actions on Operations when the run and overview disagree · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
-| Current item | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
+| Previous item | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
+| Current item | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 13dc3bd |
-| Scope / paths | Review checks in Demo and Local claims, workflow sidebar and mobile drawer, Operations payment evidence, contracts, database overview and browser tests. No external payments. |
-| Next concrete step | Review WM-10472 intake and duplicate evidence, then verify the Finance hold and recovery when payment records disagree |
-| Next item in phase | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
-| Next queued package | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
+| Branch / base | feat/patient-link-alerts / 3f7f786 |
+| Scope / paths | Operations, SettlementReview, BankLookup, payment record contracts and browser checks with disposable synthetic data. No partner or bank calls. |
+| Next concrete step | Review automatic lookup recovery and check statement conflicts across claims |
+| Next item in phase | F2.34 verify bank statement matching across disputed references and multiple claims |
+| Next queued package | F2.34 verify bank statement matching across disputed references and multiple claims |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.32 evidence below. |
+| Verification | See dated F2.33 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1223,3 +1223,7 @@ Local audit roles can export one verified synthetic claim payment history after 
 ### December 18, 2026 — F2.32 verify individual payment and return actions on Operations when the run and overview disagree — awaiting_review
 
 Demo and Local claims now open Review checks in a separate sidebar card or phone drawer. Intake shows the source and response sequence. Pricing compares submitted services with recorded results. Exception history keeps the current run’s comparison and decision events. See docs/REVIEW_PREVIEW.md. Operations compares overview and run revisions, references and holds before enabling payment and return actions. Older snapshots without revisions need a refreshed API before Finance actions can resume. npm run typecheck and npm run check passed (187 tests). scripts/demo-scenarios.mjs passed all 24 claims and scripts/demo-handoff.mjs passed. scripts/phone-demo.mjs passed at 320, 390 and 430 pixels. scripts/isolated-operations.mjs covered 14 local scenarios and scripts/bank-review-browser.mjs verified stale revision blocking and recovery in disposable PostgreSQL. Synthetic only. Awaiting human review.
+
+### December 18, 2026 — F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads — awaiting_review
+
+Finance lookup shares the selected run with settlement review and verifies the complete payment record for other runs. Failed refreshes and changed references withhold results. scripts/bank-review-browser.mjs passed in disposable PostgreSQL, including a changed return reference at the same version, automatic recovery with the search intact and no new command, stale versions, unavailable overview and narrow phone widths. npm run check passed 187 tests. All 24 Demo scenarios and demo-handoff passed. No changes to bank authorization or independent Demo actions. See docs/REVIEW_PREVIEW.md. Human review pending.
