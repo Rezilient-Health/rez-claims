@@ -702,3 +702,18 @@ h3 {
   color: #465e7c;
   line-height: 1.5;
 }
+
+.patient-history-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rez-action-blue);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.demo-identity summary {
+  padding-block: 14px;
+  cursor: pointer;
+  color: var(--rez-action-blue);
+  font-weight: 600;
+}

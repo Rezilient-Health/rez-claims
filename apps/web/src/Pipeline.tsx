@@ -45,7 +45,7 @@ const keyOf = ({ claim, doc, payment }: Row) =>
   reviewKey(claim, payment ? 'payment' : doc?.kind, doc?.run);
 const flow = (claim: Claim) => '/demo/flow?claim=' + encodeURIComponent(claim.id);
 
-function Detail({ row, close, currentRun }: { currentRun: number; row: Row; close: () => void }) {
+function Detail({ row, close, currentRun, claims }: { claims: Claim[]; currentRun: number; row: Row; close: () => void }) {
   const { claim, doc, payment } = row;
   const remittance = doc?.kind === '835';
   const input = !doc && !payment;
@@ -88,7 +88,7 @@ function Detail({ row, close, currentRun }: { currentRun: number; row: Row; clos
           </p>
         )}
       </aside>
-      <DemoIdentity claim={claim} />
+      <DemoIdentity claim={claim} claims={claims} />
       <dl>
         <div>
           <dt>Employer</dt>
@@ -420,6 +420,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
       >
         {active && (
           <Detail
+            claims={claims}
             currentRun={claims.find((c) => c.id === active.claim.id)!.run}
             row={active}
             close={() => setSelected('')}

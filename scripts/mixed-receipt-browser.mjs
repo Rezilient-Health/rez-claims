@@ -62,10 +62,42 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.getByText('Rejected at intake · Duplicate').waitFor();
       await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
       await checkPhonePanel(page, dialog);
+      await dialog.getByRole('link', { name: 'View patient history across runs' }).tap();
+      await registry.getByText(person.id, { exact: true }).waitFor();
+      await registry.getByText('Claim history · 5').waitFor();
+      assert.equal(await registry.locator('article').count(), 5);
+      assert.equal(await registry.getByText('Avery Example').count(), 0);
+      await checkPhonePanel(page, registry);
+      await page.goto(origin + '/demo/intake?receipt=' + familyId);
       await filter.selectOption({ label: 'Avery Example (1)' });
       await dialog.locator('summary').tap();
       await dialog.getByText('Patient · Subscriber').waitFor();
       await checkPhonePanel(page, dialog);
+      const history = dialog.getByRole('link', { name: 'View patient history across runs' });
+      const target = await history.getAttribute('href');
+      await history.tap();
+      await registry.getByText('Avery Example', { exact: true }).waitFor();
+      await registry.getByText('Claim history · 1').waitFor();
+      let reads = 0;
+      await page.route('**/api/patients', (route) => {
+        reads++;
+        return route.abort();
+      });
+      await page.route('**/api/session', (route) =>
+        route.fulfill({ json: { mode: 'simulation', role: 'reviewer', expiresAt: null } }),
+      );
+      await page.route('**/api/operations', async (route) => {
+        const data = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...data, role: 'reviewer' } });
+      });
+      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      await filter.selectOption({ label: 'Avery Example (1)' });
+      await dialog.locator('summary').tap();
+      await dialog.getByText('Patient · Subscriber').waitFor();
+      assert.equal(await history.count(), 0);
+      await page.goto(origin + target);
+      await page.getByText('Patient history requires registry access.').waitFor();
+      assert.equal(reads, 0);
       return;
     }
     await page.goto(origin + '/demo/intake?receipt=' + original.id);

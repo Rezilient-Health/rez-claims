@@ -385,7 +385,7 @@ export function ClaimFlow({
           <p>
             {c.facility} · {c.employer} · Service {c.serviceDate}
           </p>
-          <DemoIdentity claim={c} />
+          <DemoIdentity claim={c} claims={claims} />
           <Link className="link" to={reviewUrl(c)}>
             Review 837
           </Link>

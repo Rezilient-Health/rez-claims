@@ -1,3 +1,4 @@
+import { PatientHistoryLink } from './Patients.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
@@ -714,6 +715,7 @@ export function LocalRunPage() {
                         {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
                         submission(s) for this person in this run.
                       </p>
+                      {allowed(role, 'register_employer') && <PatientHistoryLink claimId={c.id} />}
                     </>
                   ) : (
                     <p>No verified synthetic person identifier was available at intake.</p>
@@ -1199,6 +1201,11 @@ export function LocalRunPage() {
                                   The synthetic 835 carries the claim reference and trace. The
                                   patient link stays in the registry.
                                 </p>
+                                {c.personId && allowed(role, 'register_employer') && (
+                                  <div>
+                                    <PatientHistoryLink claimId={c.id} />
+                                  </div>
+                                )}
                                 <Link to={'/demo/intake?receipt=' + c.receipt}>
                                   Open original 837
                                 </Link>

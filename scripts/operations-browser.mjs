@@ -54,6 +54,16 @@ try {
   await button('Details for WM-10481').waitFor();
   await button('Details for WM-10469').waitFor();
   assert.equal(await p.locator('.demo-list tbody tr').count(), 2);
+  await button('Details for WM-10481').click();
+  const visits = p.getByRole('dialog').locator('.demo-identity');
+  await visits.locator('summary').click();
+  await checkPhonePanel(p, visits);
+  await visits.getByRole('link', { name: /WM-10469/ }).click();
+  await p.waitForURL(/demo\/flow.*WM-10469/);
+  await p.getByRole('dialog').waitFor({ state: 'hidden' });
+  await p.locator('.flow-detail .demo-identity').getByText('DEMO-PT-1002').waitFor();
+  assert.equal(intercepted, 0);
+  await p.goto(root + '/demo');
   await searchDemo.fill('');
   await button('Details for WM-10479').click();
   await p.getByRole('dialog').getByText('DEMO-PT-1004').waitFor();
@@ -86,7 +96,11 @@ try {
       const drawer = node.closest('[role="dialog"]');
       if (drawer) await Promise.all(drawer.getAnimations().map((animation) => animation.finished));
     });
+    const related = identity.locator('summary');
+    await related.click();
+    await identity.getByRole('link', { name: /WM-10469/ }).waitFor();
     await checkPhonePanel(p, identity);
+    await related.click();
   };
   await verifyPatient();
   for (const action of presentationActions) await button(action).click();
@@ -226,7 +240,14 @@ try {
   await evidence.getByRole('link', { name: 'Professional', exact: true }).click();
   await button('View 837').click();
   await p.getByText('Service lines', { exact: true }).waitFor();
-  await button('Close').click();
+  await p
+    .getByRole('dialog')
+    .getByRole('link', { name: 'View patient history across runs' })
+    .click();
+  await p.getByText('Selected claim', { exact: true }).waitFor();
+  assert.equal(await p.getByRole('dialog').count(), 0);
+  await p.goBack();
+  await button('View 837').waitFor();
   await p.getByRole('link', { name: 'Open claim', exact: true }).click();
   const claimId = new URL(p.url()).searchParams.get('claim');
   await p.setViewportSize({ width: 390, height: 850 });
@@ -284,6 +305,19 @@ try {
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
   await p.getByText(/^Claims identity ·/).click();
   await p.getByText('Organization unassigned · MPI not linked').waitFor();
+  const historyLink = p.getByRole('link', { name: 'View patient history across runs' });
+  await historyLink.click();
+  const selectedVisit = p.locator('.patient-registry article').first();
+  await selectedVisit.getByText('Selected claim').waitFor();
+  assert.ok((await selectedVisit.innerText()).includes(claimId));
+  await checkPhonePanel(p, p.locator('.patient-registry'));
+  const historyUrl = p.url();
+  await p.goto(historyUrl.replace(claimId, claimId.slice(0, 8)));
+  await p.getByText('Cannot identify a single patient for this claim.').waitFor();
+  assert.equal(await p.locator('.registry-profile').count(), 0);
+  await p.goto(historyUrl);
+  await selectedVisit.getByRole('link', { name: 'Review claim' }).click();
+  await p.waitForURL(root + '/runs?batch=' + run + '&claim=' + claimId);
   const [initiation] = await Promise.all([
     p.waitForResponse(
       (r) =>
@@ -345,6 +379,10 @@ try {
   const linkedClaim = original[0].claims.find((c) => c.id === claimId);
   await match.getByText('Claims patient ID · ' + linkedClaim.personId).waitFor();
   await match.getByText('Claim ID and 835 trace · ' + claimId).waitFor();
+  assert.equal(
+    await match.getByRole('link', { name: 'View patient history across runs' }).getAttribute('href'),
+    '/operations?tab=Patients&fromClaim=' + claimId,
+  );
   await checkPhonePanel(p, match);
   await match.getByRole('link', { name: 'Open original 837' }).click();
   const receiptDialog = p.getByRole('dialog');

@@ -1,3 +1,4 @@
+import { allowed } from '@rez-claims/contracts';
 import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
@@ -154,7 +155,7 @@ function Workspace() {
             <Route path="/demo" element={<DemoLayout />}>
               <Route index element={<DemoStart />} />
               <Route path="pipeline" element={<Demo />} />
-              <Route path="intake" element={<Intake />} />
+              <Route path="intake" element={<Intake canBrowse={allowed(session.data?.role ?? 'observer', 'register_employer')} />} />
               <Route path="flow" element={<Demo />} />
               <Route path="queue" element={<Demo />} />
               <Route path="activity" element={<Demo />} />

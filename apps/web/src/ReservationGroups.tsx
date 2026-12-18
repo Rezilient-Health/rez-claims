@@ -18,7 +18,7 @@ export function reservationProblem(batch: Batch, id: string) {
 export function traceBlocked(batch: Batch, id: string) {
   return reservationProblem(batch, id) !== null;
 }
-export function ReservationGroups({ batch }: { batch: Batch }) {
+export function ReservationGroups({ batch, canBrowse }: { batch: Batch; canBrowse: boolean }) {
   const [receipt, show] = useState('');
   if (!batch.reservationGroups?.length) return null;
   return (
@@ -85,7 +85,7 @@ export function ReservationGroups({ batch }: { batch: Batch }) {
           </details>
         );
       })}
-      {receipt && <FileDetail row={{ id: receipt }} dismiss={() => show('')} />}
+      {receipt && <FileDetail canBrowse={canBrowse} row={{ id: receipt }} dismiss={() => show('')} />}
     </section>
   );
 }

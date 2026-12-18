@@ -260,6 +260,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   );
   const total = group.reduce((n, x) => n + (x.review?.total ?? 0), 0);
   const target = info?.replay && rows.find((r) => r.id === info.replay);
+  const canBrowse = allowed(role, 'register_employer');
   const mayAudit = ['admin', 'observer', 'sandbox'].includes(role);
   const metrics = [
     ['Received today', String(volumes[0]), 'Claims'],
@@ -337,8 +338,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
         <p role="alert">Some records are unavailable. Refresh to retry.</p>
       )}
       {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
-      {file && <FileDetail row={file} dismiss={() => inspect(undefined)} />}
-      {tab === 'Patients' && allowed(role, 'register_employer') && <Patients />}
+      {file && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}
+      {tab === 'Patients' && (canBrowse ? (
+        <Patients key={params.get('fromClaim')} fromClaim={params.get('fromClaim')} />
+      ) : (
+        <p role="alert">Patient history requires registry access.</p>
+      ))}
       {tab === 'Overview' && (
         <>
           <div className="cards">
@@ -1000,7 +1005,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               </>
             )}
           </section>
-          {batch && <ReservationGroups batch={batch} key={batch.id} />}
+          {batch && <ReservationGroups canBrowse={canBrowse} batch={batch} key={batch.id} />}
           {batch && !batch.s3Demo && batch.ready && !info?.replay && !detail.isError && (
             <FundingReview key={batch.id} batch={batch} />
           )}

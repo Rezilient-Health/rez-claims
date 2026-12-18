@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.21 distinguish future MPI person and payer links from submitted coverage evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.22 open the correct patient history from a claim and compare repeat visits in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.15 fix responsive form sizing across Operations and receipt views |
-| Current item | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
+| Previous item | C2.21 distinguish future MPI person and payer links from submitted coverage evidence |
+| Current item | C2.22 open the correct patient history from a claim and compare repeat visits in Demo |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/mpi-link-readiness / 638cbff |
-| Scope / paths | Synthetic API, contracts, DB read model, web Demo and patient registry, browser tests. No live identity authority. |
-| Next concrete step | Review two visits for Sam Example in Demo and the Avery/Riley receipt in Operations. Confirm future MPI and payer authority before live matching. |
-| Next item in phase | C2.9 confirm partner identifiers and ownership before live mapping |
-| Next queued package | C2.9 confirm partner identifiers and ownership before live mapping |
+| Branch / base | feat/claim-patient-history / 2678cbe |
+| Scope / paths | apps/web/src and browser tests. Existing synthetic identities only. Registry permissions and MPI status unchanged. |
+| Next concrete step | Verify the focused history response contains only one patient's evidence |
+| Next item in phase | C2.23 scope patient history reads to a single verified claim identity |
+| Next queued package | C2.23 scope patient history reads to a single verified claim identity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.21 evidence below. |
+| Verification | See dated C2.22 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -915,3 +915,7 @@ RP-1743. Shared label sizing, patient fields, receipt selector, header and narro
 ### December 17, 2026 — C2.21 distinguish future MPI person and payer links from submitted coverage evidence — awaiting_review
 
 RP-1743. Synthetic implementation following the patient registry, Demo parity and scaling requests. Updated contracts, DB patient read model, preview samples, web screens, browser suites, AGENTS.md and walkthrough. The 24 Demo claims now share 12 fictional identities across paired visits. Member numbers on the second visits follow the first visits. Existing claim IDs and saved actions are retained. File intake uses the Operations registry. Payer evidence stays on each encounter. MPI, payer verification and identity ownership remain open in DECISIONS.md. No role, payment or external integration changes. npm run check passed 147 tests with loopback enabled. Isolated mixed-receipt-drill --browser and isolated-operations passed, including resize checks from 320 to 1280px, shared patient search, simulated hold to reconciliation, 837 and 835, and receipt navigation. Local preview healthy after idle restart. Physical device review remains open. Existing pg concurrent-query deprecation warning observed.
+
+### December 17, 2026 — C2.22 open the correct patient history from a claim and compare repeat visits in Demo — awaiting_review
+
+RP-1743. Updated local claim, remittance, receipt, registry and Demo components, walkthrough and browser checks. Web build and isolated mixed receipt and Operations drills passed at phone, intermediate and desktop widths. Verified pinned exact claim, rejected partial link, family separation (five dependent and one subscriber encounter), restricted reviewer UI, 837 dialog dismissal, 835 link and complete simulated payment flow. Existing admin/sandbox directory authorization unchanged. Focused views currently load the directory, addressed next. Existing Prisma/pg deprecation warning remains.

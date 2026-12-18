@@ -1,3 +1,4 @@
+import { PatientHistoryLink } from './Patients.js';
 import { label as reasonLabel, human, notes } from './ReviewReason.js';
 import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
@@ -14,7 +15,7 @@ async function readReceipts() {
 
 const filters = ['All receipts', 'Unique files', 'Duplicates'] as const;
 
-export function Intake() {
+export function Intake({ canBrowse }: { canBrowse: boolean }) {
   const query = useQuery({
     queryKey: ['intake', 'receipts'],
     queryFn: readReceipts,
@@ -59,7 +60,7 @@ export function Intake() {
   return (
     <section className="intake">
       <h2>File intake</h2>
-      {selected && <FileDetail row={selected} dismiss={() => select(undefined)} />}
+      {selected && <FileDetail canBrowse={canBrowse} row={selected} dismiss={() => select(undefined)} />}
       <p>Select a receipt to inspect its synthetic claims and available file details.</p>
       {query.isError && (
         <div role="alert" className="panel empty">
@@ -214,9 +215,11 @@ export function Intake() {
 type Receipt = IntakeResponse['receipts'][number];
 
 export function FileDetail({
+  canBrowse,
   row,
   dismiss,
 }: {
+  canBrowse: boolean;
   row: Receipt | Pick<Receipt, 'id'>;
   dismiss: () => void;
 }) {
@@ -360,6 +363,7 @@ export function FileDetail({
                     <dd>{claim.claimId}</dd>
                   </div>
                 </dl>
+                {canBrowse && <PatientHistoryLink onNavigate={dismiss} claimId={claim.claimId} />}
                 {claim.intake.reasons.map((reason) => (
                   <p key={reason}>
                     {notes[reason]?.[1] ?? reasonLabel(reason)} <strong>Next step</strong> ·{' '}
@@ -428,6 +432,9 @@ export function FileDetail({
                     ),
                 )}
               </dl>
+              {canBrowse && file.claimId && file.claimsPatientId && (
+                <PatientHistoryLink onNavigate={dismiss} claimId={file.claimId} />
+              )}
               <h3>Service lines</h3>
               {c.lines.map((l) => (
                 <p key={l.lineNo}>

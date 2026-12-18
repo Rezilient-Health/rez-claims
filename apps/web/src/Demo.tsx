@@ -353,7 +353,7 @@ export function Demo() {
             {!claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage) && (
               <Investigation reasons={[claim.reason]} />
             )}
-            <DemoIdentity claim={claim} />
+            <DemoIdentity claim={claim} claims={claims} onNavigate={() => open('')} />
             <dl>
               {Object.entries({
                 Employer: claim.employer,
