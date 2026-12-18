@@ -164,6 +164,9 @@ export function Reports({ data }: { data: Overview }) {
             Approved: totals.approved,
             Held: totals.held,
             'Open escalations': totals.escalated,
+            '835 replies to confirm': evidence.some(({ row }) => row.responseIssue)
+              ? 'Withheld'
+              : totals.repliesToConfirm,
             '835 acknowledged': evidence.some(({ row }) => row.responseIssue)
               ? 'Withheld'
               : totals.acknowledged,
@@ -211,6 +214,7 @@ export function Reports({ data }: { data: Overview }) {
                   'Approved',
                   'Held',
                   'Escalated',
+                  '835 replies to confirm',
                   'Net settled',
                   'Outstanding',
                 ].map((h) => (
@@ -226,6 +230,7 @@ export function Reports({ data }: { data: Overview }) {
                   <td data-field="Approved">{d.approved}</td>
                   <td data-field="Held">{d.held}</td>
                   <td data-field="Escalated">{d.escalated}</td>
+                  <td data-field="835 replies to confirm">{d.disputed ? 'Withheld' : d.repliesToConfirm}</td>
                   <td data-field="Net settled">{d.disputed ? 'Withheld' : money(d.paid)}</td>
                   <td data-field="Outstanding">{d.disputed ? 'Withheld' : money(d.outstanding)}</td>
                 </tr>

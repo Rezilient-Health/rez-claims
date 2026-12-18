@@ -53,7 +53,7 @@ test('daily CSV applies inclusive UTC and source filters before checking bank di
   );
   const scoped = dailyReport(data, { from: '2026-04-10', to: '2026-04-10' });
   assert.equal(scoped.csv, dailyReport(data, { source: 'local' }).csv);
-  assert.equal(scoped.csv?.split('\r\n')[1], '2026-04-10,1,1,0,0,30000,12500,12500,0,0,17500,,0');
+  assert.equal(scoped.csv?.split('\r\n')[1], '2026-04-10,1,1,0,0,30000,12500,12500,0,0,17500,,0,0');
   assert.doesNotMatch(scoped.csv!, /SYN-|[a-f0-9]{8}-/);
   assert.equal(dailyReport(data, { from: '2026-04-12' }).csv, null);
   assert.equal(dailyReport(data, { source: 's3' }).csv, null);
@@ -97,4 +97,21 @@ test('payment disputes count once and only affect reports containing the claim',
   const blocked = dailyReport({ ...data, rows: [reserved] }, {});
   assert.equal(blocked.reserved, 0);
   assert.equal(blocked.csv, null);
+});
+
+test('pending 835 replies are separate from acceptance and do not disclose receipt details', () => {
+  const pendingReply = {
+    receiptId: randomUUID(), documentId: randomUUID(), response: '999_ACCEPTED' as const,
+  };
+  const pending = { ...current, pendingReply };
+  const report = dailyReport({ runs: [local], rows: [pending] }, {});
+  assert.equal(report.totals.repliesToConfirm, 1);
+  assert.equal(report.totals.acknowledged, 0);
+  assert.equal(report.totals.paid, current.amount);
+  assert.match(report.csv!, /,acknowledged,repliesToConfirm\r\n/);
+  assert.match(report.csv!, /,0,1$/);
+  assert.doesNotMatch(report.csv!, /999_ACCEPTED|[a-f0-9]{8}-/);
+  const damaged = dailyReport({ runs: [local], rows: [{ ...pending, responseIssue: true }] }, {});
+  assert.equal(damaged.csv, null);
+  assert.equal(damaged.totals.repliesToConfirm, 0);
 });

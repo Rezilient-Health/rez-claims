@@ -1,7 +1,7 @@
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { ArchivedReply, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -196,6 +196,7 @@ export const Overview = z.object({
       approvalAuditIssue: z.boolean().optional(),
       bankIssue: z.boolean().optional(),
       responseIssue: z.boolean().optional(),
+      pendingReply: ArchivedReply.optional(),
       acknowledgmentIssue: z.boolean().optional(),
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
@@ -428,6 +429,7 @@ export function claimTotals(rows: CaseRow[]) {
     averageMinutes: durations.length
       ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length / 60000)
       : null,
+    repliesToConfirm: rows.filter((r) => r.remit === 'SENT' && r.pendingReply && !r.responseIssue).length,
     acknowledged: rows.filter((r) => r.remit === 'ACKNOWLEDGED').length,
   };
 }

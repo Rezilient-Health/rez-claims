@@ -94,7 +94,7 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
     tasks.push(
       remit?.requested
         ? task('Remittance', 'automation', 'Verify response')
-        : task('Remittance', 'admin', 'Match 835 response'),
+        : task('Remittance', 'admin', c.pendingReply ? 'Confirm archived 835 reply' : 'Match 835 response'),
     );
   else if (c.remit !== 'ACKNOWLEDGED' && (remit || c.payment === 'SETTLED'))
     tasks.push(task('Remittance', 'automation', 'Publish 835'));

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.46 distinguish replies awaiting administrator confirmation in the payment register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.47 check remittance handoff across shared payment and reporting views · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.45 verify role handoff and stale evidence during pending reply review |
-| Current item | F2.46 distinguish replies awaiting administrator confirmation in the payment register |
+| Previous item | F2.46 distinguish replies awaiting administrator confirmation in the payment register |
+| Current item | F2.47 check remittance handoff across shared payment and reporting views |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 844fe40 |
-| Scope / paths | Payment register projection and exchange regression checks. Preserve settlement and audit holds. |
-| Next concrete step | Review the register handoff and compare with payment reporting |
-| Next item in phase | F2.47 check remittance handoff across shared payment and reporting views |
-| Next queued package | F2.47 check remittance handoff across shared payment and reporting views |
+| Branch / base | feat/patient-link-alerts / d3a9bc4 |
+| Scope / paths | Operations overview, payment evidence, role tasks, reporting and isolated exchange checks. No live partner connections. |
+| Next concrete step | Refresh the synthetic stack and verify queue, daily reporting and Demo without modifying existing claims |
+| Next item in phase | F2.48 verify the combined Operations payment and remittance changes in the local stack |
+| Next queued package | F2.48 verify the combined Operations payment and remittance changes in the local stack |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.46 evidence below. |
+| Verification | See dated F2.47 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1359,3 +1359,7 @@ npm run test:exchange -- --restore --browser passed all six combinations. Both t
 ### December 18, 2026 — F2.46 distinguish replies awaiting administrator confirmation in the payment register — awaiting_review
 
 Payment register and filter now distinguish receipt review from settlement. Contracts and web builds, 196 npm tests and all six npm run test:exchange -- --restore --browser cases passed. Finance found the pending row in both Chromium handoffs. Acceptance left settlement pending and rejection required verification. Neither changed outstanding or paid cents. Synthetic builds only, no live exchange or deployment. Human review pending.
+
+### December 18, 2026 — F2.47 check remittance handoff across shared payment and reporting views — awaiting_review
+
+Added shared archived reply evidence to Operations, payment consistency checks, role tasks and daily reporting. The internal daily CSV adds a trailing repliesToConfirm count. TypeScript and web builds, 197 npm tests and all six HTTP/SFTP restore drills passed. Signed Finance Chromium checks exercised payment and reporting views including phone widths and CSV. Stale receipt, document, disposition and missing evidence fail the payment comparison. Only generated fixtures used. Human review pending.

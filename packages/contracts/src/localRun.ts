@@ -1,4 +1,10 @@
 import { z } from 'zod';
+export const ArchivedReply = z.strictObject({
+  receiptId: z.uuid(),
+  documentId: z.uuid(),
+  response: z.enum(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED']),
+});
+
 export const scenarios = [
   'professional',
   'facility',
@@ -285,11 +291,7 @@ export const LocalRuns = z.array(
         approvalAuditIssue: z.boolean().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
-        pendingReply: z.strictObject({
-          receiptId: z.uuid(),
-          documentId: z.uuid(),
-          response: z.enum(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED']),
-        }).optional(),
+        pendingReply: ArchivedReply.optional(),
         duplicateOf: z.uuid().optional(),
         acknowledgmentIssue: z.boolean().optional(),
         acknowledgmentProblems: z.array(AcknowledgmentProblem).optional(),

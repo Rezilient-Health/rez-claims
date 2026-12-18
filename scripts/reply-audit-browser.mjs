@@ -95,6 +95,21 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
         await register.getByLabel('Payment view').selectOption({ label: '835 reply to confirm' });
         await register.locator('tbody tr').filter({ hasText: claim.id }).waitFor();
         assert.equal(await register.locator('tbody tr').count(), 1);
+        await page.goto(origin + '/operations?tab=Payments&run=' + id);
+        await page.getByText(/Operations · Confirm archived 835 reply/).first().waitFor();
+        await page.goto(origin + '/operations?tab=Reports');
+        const outcomes = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Review outcomes' }) });
+        await outcomes.getByText('835 replies to confirm', { exact: false }).waitFor();
+        const count = (label) => outcomes.locator('.op-line').filter({ hasText: label }).locator('strong').innerText();
+        assert.equal(await count('835 replies to confirm'), '1');
+        assert.equal(await count('835 acknowledged'), '0');
+        await checkPhonePanel(page, outcomes);
+        const csv = await operators.request(jwt, undefined, 'daily-report.csv?source=local');
+        assert.equal(csv.status, 200);
+        const text = await csv.text();
+        assert.match(text, /acknowledged,repliesToConfirm/);
+        assert.match(text, /,0,1(\r?\n|$)/);
+        assert.ok(!text.includes(command.receiptId));
       } else {
         await record.waitFor();
         await checkPhonePanel(page, panel);

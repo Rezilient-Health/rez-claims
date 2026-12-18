@@ -56,7 +56,7 @@ export function dailyReport(
       disputed: items.some((r) => disputedIds.has(r.id)),
     }));
   const csv = [
-    'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged',
+    'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged,repliesToConfirm',
     ...daily.map((d) =>
       [
         d.day,
@@ -72,6 +72,7 @@ export function dailyReport(
         d.adjustment,
         d.averageMinutes,
         d.acknowledged,
+        d.repliesToConfirm,
       ].join(','),
     ),
   ].join('\r\n');

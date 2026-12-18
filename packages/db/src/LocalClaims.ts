@@ -1075,6 +1075,7 @@ export function createLocalClaims(
       });
     },
     async overview(withCoverage = false) {
+      const pending = new Map<string, PendingReply>();
       // Keep independent collections as sequential reads in the same snapshot.
       // Parallel nested includes can queue overlapping queries on a single pg client.
       const [
@@ -1211,7 +1212,7 @@ export function createLocalClaims(
             await duplicateChecks(tx, patients, acks),
             issues,
             acks,
-            await responseIssues(tx),
+            await responseIssues(tx, undefined, pending),
             await bankFindings(tx),
             new Set(
               (await tx.$queryRaw<{ claim_id: string }[]>`SELECT claim_id FROM (${blockedReservations}) affected`)
@@ -1315,7 +1316,8 @@ export function createLocalClaims(
               ),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
-              ...(replyIssues.has(c.id) ? { responseIssue: true } : {}),
+              ...(replyIssues.has(c.id) ? { responseIssue: true } :
+                pending.has(c.id) ? { pendingReply: pending.get(c.id) } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
               amount,

@@ -15,6 +15,9 @@ export function paymentRecordsAgree(batch: string, c: Claim, row?: CaseRow) {
     row.claim !== c.claim ||
     row.payment !== c.payment ||
     row.remit !== c.remit ||
+    row.pendingReply?.documentId !== c.pendingReply?.documentId ||
+    row.pendingReply?.receiptId !== c.pendingReply?.receiptId ||
+    row.pendingReply?.response !== c.pendingReply?.response ||
     row.amount !== c.review?.total
   )
     return false;

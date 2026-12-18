@@ -1315,6 +1315,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             </strong>
                           )}
                           {x.responseIssue && <strong>Check 835 response · </strong>}
+                          {current && x.pendingReply && <strong>Operations · Confirm archived 835 reply · </strong>}
                           {x.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') && (
                             <strong>Check duplicate evidence · </strong>
                           )}

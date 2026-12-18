@@ -81,6 +81,8 @@ Employer rows aggregate by site and system. People and encounter counts are dist
 
 The internal **Claims report** uses receipt dates in UTC and the selected exchange source. Finance, admin and sandbox reviewers can open **Bank holds** to inspect pending instructions, rejected instructions, reviewed rejections and disputed bank history. A reviewed rejection still reserves funds. The subtotal counts each pending or rejected reservation once and excludes disputed amounts. It is part of the outstanding balance.
 
+The internal report separates **835 replies to confirm** from **835 acknowledged**. The trailing CSV column `repliesToConfirm` counts archived replies awaiting an administrator decision. An unconfirmed 999 acceptance does not count as acknowledged. Reply review leaves net settlement unchanged.
+
 **Download daily CSV** requests a fresh Operations snapshot using the selected exchange source and inclusive UTC receipt dates. The browser checks the returned aggregate rows against the displayed report. If they differ, it discards the file and refreshes the totals. Review the new totals before trying again. Changing the selection or leaving the report cancels an unfinished download. The file contains daily counts and cents without patient, claim or bank identifiers. This internal report uses the same employee access as the Operations overview.
 
 **Payment evidence** identifies claims that need an approval or reservation check and approved claims with unverifiable 999, 277CA or 835 history. An invalid shared reservation affects every member of that group. A documented pending or rejected 835 response remains reportable. Select **Review claim** to inspect the original records.

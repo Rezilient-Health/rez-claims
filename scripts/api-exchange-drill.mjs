@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { template, scenarios, assess, paymentRegister } from '@rez-claims/contracts';
+import { template, scenarios, assess, dailyReport, paymentRecordsAgree, paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims, fixture } from '@rez-claims/db';
 import { verifyLabResponse } from '@rez-claims/worker';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
@@ -351,6 +351,22 @@ async function exercise(transport, response) {
         const pending = { ...c, pendingReply: ack };
         assert.deepEqual(await claim(), pending);
         const registerRow = async () => paymentRegister(await get()).rows.find((r) => r.trace === c.id);
+        const overview = await store.overview();
+        const summary = overview.rows.find((row) => row.id === c.id);
+        assert.deepEqual(summary.pendingReply, ack);
+        assert.ok(paymentRecordsAgree(id, pending, summary));
+        assert.ok(!paymentRecordsAgree(id, c, summary));
+        for (const change of [
+          { receiptId: randomUUID() }, { documentId: randomUUID() },
+          { response: response === '999_ACCEPTED' ? '999_REJECTED' : '999_ACCEPTED' },
+        ]) assert.ok(!paymentRecordsAgree(id, pending, {
+          ...summary, pendingReply: { ...ack, ...change },
+        }));
+        const report = dailyReport(overview, { source: 'local' });
+        assert.equal(report.totals.repliesToConfirm, 1);
+        assert.equal(report.totals.acknowledged, 0);
+        assert.equal(dailyReport(overview, { source: 's3' }).totals.repliesToConfirm, 0);
+        assert.ok(report.csv.split('\r\n').some((line) => line.endsWith(',0,1')));
         const awaiting = await registerRow();
         assert.equal(awaiting.verification, '835 reply to confirm');
         assert.equal(awaiting.payment, 'INITIATED');
@@ -380,6 +396,10 @@ async function exercise(transport, response) {
         assert.equal(event.evidence_ref, delivery.receipt_id);
         assert.equal(event.actor, 'synthetic exchange');
         assert.ok(!recorded.responseIssue);
+        const after = dailyReport(await store.overview(), {});
+        assert.equal(after.totals.repliesToConfirm, 0);
+        assert.equal(after.totals.acknowledged, response === '999_ACCEPTED' ? 1 : 0);
+        assert.equal(after.totals.paid, report.totals.paid);
         const confirmed = await registerRow();
         assert.equal(confirmed.verification,
           response === '999_ACCEPTED' ? 'Awaiting settlement' : 'Needs verification');
