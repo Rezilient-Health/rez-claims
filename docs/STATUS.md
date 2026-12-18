@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.39 prevent repeat assisted findings across specialist follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.48 verify restored specialist follow-up and duplicate protection · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.38 show specialist drafts in the investigation and guide unresolved checks |
-| Current item | E2.39 prevent repeat assisted findings across specialist follow-up |
+| Previous item | E2.39 prevent repeat assisted findings across specialist follow-up |
+| Current item | H2.48 verify restored specialist follow-up and duplicate protection |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c82bd18 |
-| Scope / paths | Contracts, local claim transactions, specialist controls and synthetic tests. Preserve historical notes and manual handoffs. |
-| Next concrete step | Exercise restored escalation history after manual follow-up and team transfers with isolated backup fixtures. H2.41 still needs pilot owner decisions. |
-| Next item in phase | H2.48 verify restored specialist follow-up and duplicate protection |
-| Next queued package | H2.48 verify restored specialist follow-up and duplicate protection |
+| Branch / base | feat/patient-link-alerts / fe6ae70 |
+| Scope / paths | Recovery manifest, isolated PostgreSQL fixtures, Operations recovery status and runbook. Preserve older verification scopes and independent Demo. |
+| Next concrete step | Verify linked exception reprocessing after restore, including source records, actor history and duplicate replay prevention. H2.41 still needs pilot owner decisions. |
+| Next item in phase | H2.49 verify linked claim reprocessing across backup and restart |
+| Next queued package | H2.49 verify linked claim reprocessing across backup and restart |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.39 evidence below. |
+| Verification | See dated H2.48 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1487,3 +1487,7 @@ Updated Local Claims investigation, guidance and Operations tests. A read-only d
 ### December 18, 2026 — E2.39 prevent repeat assisted findings across specialist follow-up — awaiting_review
 
 Updated contracts, database, Local Claims, investigation guidance and tests. The assigned team can record one assisted finding per open escalation and evidence set. Manual notes and transfers preserve it. A new referral after return permits another finding. Build, 213 tests, isolated PostgreSQL investigation and Operations browser drills, reports, replay and all 24 Demo scenarios passed. Refreshed local API and web. Verified 1,128 claims in 82 runs at 320, 660 and 1440 pixels, both saved escalations and Demo history with 214 actions and 12 generated steps read-only. All 45 disputed registers remain held. No new permissions, external connections, historical repairs or financial releases. Demo remains isolated. Human review pending.
+
+### December 18, 2026 — H2.48 verify restored specialist follow-up and duplicate protection — awaiting_review
+
+Extended synthetic recovery to version 6 with an independent Benefits case. The restored claim keeps the manual finding, original evidence and both transfers. Pricing cannot act after transfer back. Benefits cannot repeat the assisted finding. The verifier checks history before and after both attempts and after two worker passes. Updated recovery scripts, status contract, Operations panel and runbook. Build, 213 tests, 24 Demo scenarios, isolated handoff checks including five new evidence faults and version 3–5 compatibility passed. Prepared a new ignored synthetic backup and verified it separately. Local API and web refreshed. Verified the version 6 panel at 320, 390, 430, 660, 1024 and 1440 pixels. Saved Demo history and read-only 1,128-claim smoke passed. All 45 register holds preserved. No saved claims changed, live integrations or launch approval.

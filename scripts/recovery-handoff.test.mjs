@@ -1,7 +1,7 @@
 import { dispatchDigest } from './dispatch-backup.mjs';
 import { createLocalClaims } from '@rez-claims/db';
 import { archiveDatabase, sandbox } from './recovery-lab.mjs';
-import { reviewDigest } from './review-backup.mjs';
+import { reviewDigest, followUpDigest } from './review-backup.mjs';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -29,9 +29,10 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 5, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 6, checkedAt: status().checkedAt });
     assert.match(verified.stdout, /Four bank instructions and Finance review/);
     assert.match(verified.stdout, /Open Pricing escalation/);
+    assert.match(verified.stdout, /Benefits follow-up, transfers and duplicate prevention/);
     assert.match(verified.stdout, /12 mixed claims verified across pages/);
     assert.match(verified.stdout, /14 submissions · 6 employer revisions/);
     assert.match(verified.stdout, /one resumed 835 verified across worker restart/);
@@ -47,6 +48,7 @@ try {
   const manifest = join(root, '.local', 'recovery-manifests', key + '.json');
   const record = JSON.parse(await readFile(manifest, 'utf8'));
   assert.match(record.dispatch, /^[a-f0-9]{64}$/);
+  assert.match(record.followUp, /^[a-f0-9]{64}$/);
   assert.match(record.review, /^[a-f0-9]{64}$/);
   assert.match(record.family, /^[a-f0-9]{64}$/);
   assert.doesNotMatch(JSON.stringify(record), /Avery|Riley|SYN-M|SYN-SUB/);
@@ -63,6 +65,13 @@ try {
   ].map((sql) => ['unlisted', sql]);
   for (const [scenario, sql] of [
     ...reviewFaults,
+    ...[
+      "DELETE FROM local_review_actions WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",
+      "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='NOTE' AND investigation IS NOT NULL",
+      "UPDATE local_review_actions SET note='Different instructions.' WHERE claim_id=$1 AND action='ASSIGN' AND owner='PRICING'",
+      "DELETE FROM audit_events WHERE entity_id=$1 AND action='ESCALATION_TRANSFERRED' AND actor='simulated benefits'",
+      "UPDATE audit_events SET at=at+interval '1 second' WHERE entity_id=$1 AND action='ESCALATION_TRANSFERRED' AND actor='simulated pricing'",
+    ].map((sql) => ['unknown-provider', sql]),
     [
       'facility',
       "UPDATE local_bank_dispatch SET authorized_at=authorized_at+interval '1 second' WHERE claim_id=$1",
@@ -97,10 +106,14 @@ try {
         const store = createLocalClaims(target.url);
         try {
           await target.db.query("SET TIME ZONE 'America/Denver'");
-          const check = async () =>
+          const [digest, expected] =
             scenario === 'unlisted'
-              ? assert.equal(await reviewDigest(target.db, store, record.batch), record.review)
-              : assert.equal(await dispatchDigest(target.db, store, record.batch), record.dispatch);
+              ? [reviewDigest, record.review]
+              : scenario === 'unknown-provider'
+                ? [followUpDigest, record.followUp]
+                : [dispatchDigest, record.dispatch];
+          const check = async () =>
+            assert.equal(await digest(target.db, store, record.batch), expected);
           await check();
           const [batch] = await store.list(undefined, record.batch);
           const claim = batch.claims.find((c) => c.scenario === scenario);
@@ -119,9 +132,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4]) {
+  for (const version of [3, 4, 5]) {
     const legacy = { ...record, version };
-    delete legacy.dispatch;
+    delete legacy.followUp;
+    if (version < 5) delete legacy.dispatch;
     if (version === 3) delete legacy.review;
     const legacyBytes = JSON.stringify(legacy);
     const legacyKey = createHash('sha256').update(legacyBytes).digest('hex');
@@ -131,8 +145,9 @@ try {
     const previous = run('verify', legacyKey);
     assert.equal(previous.status, 0, previous.stderr);
     assert.equal(status().version, version);
-    assert.equal(previous.stdout.includes('Open Pricing escalation'), version === 4);
-    assert.doesNotMatch(previous.stdout, /Four bank instructions/);
+    assert.equal(previous.stdout.includes('Open Pricing escalation'), version >= 4);
+    assert.equal(previous.stdout.includes('Four bank instructions'), version >= 5);
+    assert.doesNotMatch(previous.stdout, /Benefits follow-up/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -144,11 +159,17 @@ try {
     'family',
     'review',
     'dispatch',
+    'followUp',
     'version',
   ]) {
     const mismatch = structuredClone(record);
-    if (field === 'version') mismatch.version = 3;
-    else if (field === 'dispatch' || field === 'family' || field === 'review')
+    if (field === 'version') mismatch.version = 5;
+    else if (
+      field === 'followUp' ||
+      field === 'dispatch' ||
+      field === 'family' ||
+      field === 'review'
+    )
       mismatch[field] = '0'.repeat(64);
     else mismatch.settlement[field] = field === 'document' ? crypto.randomUUID() : '0'.repeat(64);
     const bytes = JSON.stringify(mismatch);

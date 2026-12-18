@@ -62,8 +62,16 @@ try {
   await bank.waitFor();
   await review.waitFor();
   await checkPhonePanel(page, panel);
+  const transfers = panel.getByText('Specialist follow-up verified');
+  assert.equal(await transfers.count(), 0);
+  assert.equal(await set({ ...success, version: 6 }), 200);
+  await transfers.waitFor();
+  await panel.getByText(/duplicate finding blocked/).waitFor();
+  await bank.waitFor();
+  await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await transfers.count(), 0);
   assert.equal(await bank.count(), 0);
   assert.equal(await family.count(), 0);
   assert.equal(await review.count(), 0);

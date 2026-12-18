@@ -75,6 +75,13 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 6 && (
+                <div className="op-line">
+                  <strong>Specialist follow-up verified</strong>
+                  <span>Benefits retained the hold after transfer to Pricing and back</span>
+                  <span>Manual update preserved and duplicate finding blocked</span>
+                </div>
+              )}
               {data.version >= 5 && (
                 <div className="op-line">
                   <strong>Bank instructions verified</strong>
