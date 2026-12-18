@@ -15,6 +15,19 @@ Start Docker Desktop and run `docker compose --profile app up -d --build --wait`
 
 The worker polls every five seconds. A file qualifies when its size matches the previous poll or it is older than 60 seconds. The worker verifies the archived bytes before committing a receipt and audit event. Reprocessing the same source and bytes adds no receipt. A different source with matching bytes points to the original. Failed files are retried. Ordinary intake stops before X12 parsing. Only generated rehearsal files enter the local workflow. S3, AI, reviewer authentication, pricing and payment release remain disconnected.
 
+Use `docker compose --profile app logs --tail 30 worker` to diagnose a delayed local worker. The container checks the age of its last successful poll every five seconds. A poll older than 30 seconds fails the check. This is separate from the scheduler heartbeat in Operations.
+
+| Worker event | What to check |
+| --- | --- |
+| `inbound_poll_failed` | Check inbound folder availability and listing access. |
+| `receipt_write_or_transport_failed` | Check the first failed stage for an input read, archive write or receipt database failure. |
+| `archive_verification_failed` | Compare the archived bytes and digest with the source. Preserve the original. |
+| `local_processing_failed` | Check local run processing, database availability and outbound work. |
+| `worker_heartbeat_failed` | Check write access to the local health file. |
+| `worker_poll_recovered` | A subsequent poll completed processing and the health update. Check individual holds in Operations. |
+
+The worker retries without logging file names or exception messages. An unsuccessful intake pass skips run processing and the health update. A processing failure also skips the health update.
+
 If the page is unreachable, check Docker Desktop and `docker compose --profile app ps -a`. The one-time migration should exit successfully. Run the start command again to rebuild. Stop the container web, worker and API before switching to host processes.
 
 ## Start from a clean checkout

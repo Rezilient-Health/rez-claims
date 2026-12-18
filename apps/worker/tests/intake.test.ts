@@ -99,7 +99,7 @@ test('shutdown drains the active poll without an additional pass', async (t) => 
     },
   });
   let heartbeats = 0;
-  await runIntake(poller, controller.signal, async () => {
+  await runIntake(poller, controller.signal, undefined, async () => {
     heartbeats++;
   });
   assert.equal(heartbeats, 1);
@@ -126,4 +126,83 @@ test('read and archive faults expose only the stage and clear after retry', asyn
   const retry = await poller.poll(now);
   assert.equal(retry.recorded, 1);
   assert.equal(retry.firstFailure, null);
+});
+
+test('worker distinguishes poll, processing and heartbeat failures without logging private details', async (t) => {
+  const { files, receipts } = await fixture(t);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const errors: string[] = [];
+  t.mock.method(console, 'error', (line: string) => errors.push(line));
+  const list = files.listInbound.bind(files);
+  const calls: string[] = [];
+  for (const step of ['poll', 'process', 'heartbeat']) {
+    const controller = new AbortController();
+    const fail = async () => {
+      controller.abort();
+      throw Error('private file path and patient information');
+    };
+    files.listInbound = step === 'poll' ? fail : list;
+    await runIntake(
+      poller,
+      controller.signal,
+      async () => {
+        calls.push('process');
+        if (step === 'process') await fail();
+      },
+      async () => {
+        calls.push('heartbeat');
+        await fail();
+      },
+    );
+  }
+  assert.deepEqual(calls, ['process', 'process', 'heartbeat']);
+  assert.deepEqual(
+    errors.map((line) => JSON.parse(line)),
+    [
+      { event: 'inbound_poll_failed' },
+      { event: 'local_processing_failed' },
+      { event: 'worker_heartbeat_failed' },
+    ],
+  );
+});
+
+test('failed archive verification withholds processing and health until the retry succeeds', async (t) => {
+  const { files, receipts, records, put } = await fixture(t);
+  await put('SYNTHETIC', 61000);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const archive = files.archive.bind(files);
+  let attempts = 0;
+  files.archive = async (key, bytes) => {
+    const result = await archive(key, bytes);
+    return ++attempts === 1 ? { ...result, sha256: 'mismatch' } : result;
+  };
+  const messages: string[] = [];
+  for (const method of ['info', 'error'] as const)
+    t.mock.method(console, method, (line: string) => messages.push(line));
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const stop = setTimeout(() => controller.abort(), 15000);
+  t.after(() => clearTimeout(stop));
+  await runIntake(
+    poller,
+    controller.signal,
+    async () => {
+      calls.push('process');
+    },
+    async () => {
+      calls.push('heartbeat');
+      controller.abort();
+    },
+  );
+  assert.equal(attempts, 2);
+  assert.equal(records.length, 1);
+  assert.deepEqual(calls, ['process', 'heartbeat']);
+  assert.deepEqual(
+    messages.map((line) => JSON.parse(line)),
+    [
+      { event: 'archive_verification_failed' },
+      { event: 'receipt_poll_completed', recorded: 1 },
+      { event: 'worker_poll_recovered' },
+    ],
+  );
 });

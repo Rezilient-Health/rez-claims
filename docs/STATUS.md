@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
-| Current item | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
+| Previous item | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
+| Current item | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / f47e141 |
-| Scope / paths | Standalone offline synthetic comparison tool, packet generation, documentation and tests. No user data, live payments or acceptance decisions. |
-| Next concrete step | Review the offline worksheet and investigate ambiguous worker health warnings |
-| Next item in phase | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
-| Next queued package | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
+| Branch / base | feat/patient-link-alerts / 7a5de67 |
+| Scope / paths | Worker intake loop, local bootstrap, tests and operational docs. Keep synthetic-only settings, five-second cadence and health gating intact. |
+| Next concrete step | Verify ordinary receipt replay across worker restarts with disposable PostgreSQL |
+| Next item in phase | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
+| Next queued package | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.11 evidence below. |
+| Verification | See dated B3.6 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1283,3 +1283,7 @@ F3 / Gate F local tooling. Captured seven recorded claim events, revisions, synt
 ### December 18, 2026 — F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff — awaiting_review
 
 F3 / Gate F local tooling. Added a blank CSV per verified packet and a Node comparison command that checks a separately saved digest, integer balances and both release settings. npm run test:remittance -- --browser passed including worksheet download and all four examples at five widths. Direct CLI tests accepted synthetic matching amounts, flagged a balanced one-cent difference for both 837P runs and rejected a blank worksheet. No real reviewer evidence or partner signoff inferred. Continue to B3.6 while F3 awaits external inputs.
+
+### December 18, 2026 — B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker — awaiting_review
+
+B3 local synthetic worker. Distinguished polling, processing and heartbeat failures, retained the receipt stage and emitted a single recovery event. No raw exceptions or claim details. Worker build, 11 tests and local:smoke passed, including a real five-second archive retry and failure isolation. The earlier warning predates these events and its cause is unknown. Source updated, running container unchanged. No partner access. Human review open.

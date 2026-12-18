@@ -1,6 +1,6 @@
 # rez-claims
 
-**F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff · awaiting_review | Review the offline worksheet and investigate ambiguous worker health warnings | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
+| F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker · awaiting_review | Verify ordinary receipt replay across worker restarts with disposable PostgreSQL | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

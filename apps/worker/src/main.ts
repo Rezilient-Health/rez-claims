@@ -19,11 +19,15 @@ try {
     const receipts = createReceiptStore(url);
     try {
       console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":true}');
-      await runIntake(new InboundReceiptPoller(files, receipts), shutdown.signal, async () => {
-        await laboratory.tick();
-        if (config.root === '/app/.local/exchange')
-          await writeFile('/app/.local/poll-ok', '', { mode: 0o600 });
-      });
+      await runIntake(
+        new InboundReceiptPoller(files, receipts),
+        shutdown.signal,
+        () => laboratory.tick(),
+        async () => {
+          if (config.root === '/app/.local/exchange')
+            await writeFile('/app/.local/poll-ok', '', { mode: 0o600 });
+        },
+      );
     } finally {
       await Promise.all([receipts.close(), laboratory.close()]);
     }
