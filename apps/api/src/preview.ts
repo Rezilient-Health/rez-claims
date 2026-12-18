@@ -160,6 +160,11 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
       ? { 'Compare 837 and registry': 'held' }
       : { 'Confirm original patient link': 'review' };
   }
+  if (claim.stage === 'held' && claim.reason === 'Potential duplicate' && !claim.resolved) {
+    return claim.history.at(-1)?.action === 'Simulate missing 837'
+      ? { 'Restore earlier 837': 'held' }
+      : { 'Resolve hold': 'review', 'Simulate missing 837': 'held', 'Restart demo': 'receipt' };
+  }
   let next = transitions[claim.stage];
   if (claim.stage === 'held' && claim.history.at(-1)?.action !== 'Escalate review') {
     next = { 'Resolve hold': 'pricing' };
@@ -267,6 +272,13 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
+          ...(c.history.at(-1)?.action === 'Simulate missing 837'
+            ? {
+                reason: 'Check duplicate evidence',
+                evidence:
+                  'The earlier 837 is unavailable. Approval and payment are paused until Operations verifies both submissions.',
+              }
+            : {}),
           ...(patientHold(c)
             ? {
                 reason: 'Check patient link',

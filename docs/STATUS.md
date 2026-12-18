@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.16 compare original and duplicate submissions before resolution · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.17 flag inconsistent duplicate decisions across review and financial workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D2.10 compare synthetic cost sharing on priced claim lines |
-| Current item | E2.16 compare original and duplicate submissions before resolution |
+| Previous item | E2.16 compare original and duplicate submissions before resolution |
+| Current item | E2.17 flag inconsistent duplicate decisions across review and financial workflows |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / dad041d |
-| Scope / paths | Duplicate evidence in synthetic runs and Demo per handoff §§8 and 11, reviewer controls, database and responsive tests. No live partner actions. |
-| Next concrete step | Review the WM-10482 walkthrough and confirm what encounter documentation is required for operational resolution |
+| Branch / base | feat/patient-link-alerts / 0d3866d |
+| Scope / paths | Handoff §§8, 11 and 12. Synthetic duplicate checks for queue, alerts, reporting and register, plus Demo and Operations validation. |
+| Next concrete step | Review the missing 837 walkthrough and agree on authorized evidence recovery with Operations |
 | Next item in phase | E2.3 verify review workflows with approved employee access |
 | Next queued package | E2.3 verify review workflows with approved employee access |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.16 evidence below. |
+| Verification | See dated E2.17 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -959,3 +959,9 @@ Codex added a shared read-only comparison to Local Claims and Demo using the Ben
 Codex added submission comparison for generated exact and possible duplicates in Local Claims and Demo. See LOCAL_RUNS and REVIEW_PREVIEW. Under the existing run lock the database verifies the generated source pair and prior acceptance, patient linkage and acknowledgments. The existing role checks and resolution event remain in place. Approval, payment, reconciliation and the worker’s 835 preflight and publication checks verify the distinct encounter decision. The checkbox is a reviewer prompt. The server independently checks the records. Demo uses an illustrative prior submission only. No production matching scope, human sign-off or partner acceptance is assumed.
 
 `npm run check` passed 153 tests. Four isolated PostgreSQL cases passed via `node --test --test-concurrency=1 scripts/local-runs.postgres.mjs scripts/exchange.postgres.mjs` including altered reference and resolution evidence, both release triggers and four- and fourteen-case fake exchanges. The final web build, `node scripts/isolated-operations.mjs` and `node scripts/phone-demo.mjs` passed. The touch test now waits for escalation before confirming the visit. Verified original presentation, exact rejection, separate approval, missing evidence, receipt links and layouts from 320 through 1280 CSS pixels. The refreshed preview retained 1,128 submissions. All ten comparisons sampled from five recent runs pointed to the earlier professional submission. Physical device verification and employee review remain pending. The pg concurrency deprecation persists.
+
+### December 17, 2026 — E2.17 flag inconsistent duplicate decisions across review and financial workflows — awaiting_review
+
+Codex extended the duplicate checks from E2.16 across local runs, Operations, worklists, the payment register and registered employer reports. See LOCAL_RUNS, OPERATIONS and REVIEW_PREVIEW. The same snapshot checks the original submission, patient and acknowledgment evidence and the recorded decision. The Operations alert is a routing suggestion. No new access, correction mechanism or payment authority was granted. Demo can simulate and restore an unavailable earlier 837 without changing the registry or files. Live procedures and physical device review remain open.
+
+`npm run check` passed 154 tests. Four isolated local and fake exchange PostgreSQL tests passed. `node scripts/duplicate-review-drill.mjs` verified worklist and alert isolation, register and employer report handling, recovery, reconciliation and rollback of a two-claim reservation. The drill was added to CI. `node scripts/alert-browser.mjs` verified alert navigation and blocked JSON and CSV responses. `node scripts/isolated-operations.mjs` and `node scripts/phone-demo.mjs` passed through the full original presentation and the optional missing 837 flow at 320, 390 and 430 CSS pixels. The refreshed local preview showed 1,128 submissions with no duplicate evidence alerts. The existing pg client concurrency deprecation remains.

@@ -176,7 +176,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
-    r.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+    r.referenceIssues?.some(
+      (i) => i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
+    )
       ? 'Operations'
       : r.bankIssue
         ? 'Finance'
@@ -926,6 +928,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           )}
                           {x.bankIssue && <strong>Check bank history · </strong>}
                           {x.responseIssue && <strong>Check 835 response · </strong>}
+                          {x.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') && (
+                            <strong>Check duplicate evidence · </strong>
+                          )}
                           {x.referenceIssues?.includes('PATIENT_LINK_MISMATCH') && (
                             <strong>Check patient link · </strong>
                           )}

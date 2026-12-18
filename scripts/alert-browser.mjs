@@ -112,6 +112,43 @@ await browserSandbox((lab) =>
         { action: 'reserve', id: rows[1].id, version: rows[1].version + 1 },
         'finance',
       );
+      const duplicate = (await store.list(undefined, ids[0]))[0].claims.find(
+        (c) => c.scenario === 'possible-duplicate',
+      );
+      for (const [index, action] of ['resolve', 'approve'].entries()) {
+        await store.command(
+          { action, id: duplicate.id, version: duplicate.version + index },
+          'reviewer',
+        );
+      }
+      const changeDecision = (ref) =>
+        lab.db.query(
+          "UPDATE local_events SET evidence_ref=$1 WHERE action='RESOLVE' AND claim_id=$2",
+          [ref, duplicate.id],
+        );
+      await changeDecision(rows[0].receipt);
+      for (const ext of ['', '.csv']) {
+        const response = await fetch(api + '/api/registered-report' + ext + '?batch=' + ids[0]);
+        assert.equal(response.status, 409);
+        assert.deepEqual(await response.json(), { error: 'unverified_totals' });
+      }
+      await page.goto('http://127.0.0.1:4311/operations?alerts=0&alertTeam=Operations');
+      const warning = panel.getByRole('button', { name: /Duplicate evidence mismatch/ });
+      await warning.waitFor();
+      await checkPhonePanel(page, panel);
+      await warning.tap();
+      const focused = page.locator('.op-detail');
+      await focused
+        .getByRole('button', { name: 'Check duplicate evidence', exact: true })
+        .waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('claim'), duplicate.id);
+      await focused.getByRole('link', { name: 'Open claim' }).tap();
+      await page.getByText(/Comparison unavailable/).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Reserve funds' }).count(), 0);
+      await changeDecision(duplicate.receipt);
+      await page.reload();
+      await page.getByRole('button', { name: 'Reserve funds' }).waitFor();
+      console.log('Verified duplicate alert navigation, blocked report and export, and recovery.');
       await lab.db.query(
         "UPDATE local_events SET evidence_ref=(SELECT trace FROM local_reservation_groups WHERE batch_id=$1) WHERE claim_id=$2 AND action='RESERVE'",
         [ids[0], rows[1].id],

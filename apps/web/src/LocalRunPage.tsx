@@ -93,6 +93,7 @@ function options(c: Row, funded: boolean): [Step, string][] {
   return steps;
 }
 const readable = (text: string) =>
+  text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
   text === 'BANK_HISTORY_CONFLICT' ||
   text === 'REMITTANCE_MISMATCH' ||
@@ -370,6 +371,9 @@ export function LocalRunPage() {
               </div>
               {work.kind === 'BANK_HISTORY_CONFLICT' && <p>{notes.BANK_HISTORY_CONFLICT![2]}</p>}
               {work.kind === 'REMITTANCE_MISMATCH' && <p>{notes.REMITTANCE_MISMATCH![2]}</p>}
+              {work.kind === 'DUPLICATE_EVIDENCE_MISMATCH' && (
+                <p>{notes.DUPLICATE_EVIDENCE_MISMATCH![2]}</p>
+              )}
               {work.kind === 'PATIENT_LINK_MISMATCH' && <p>{notes.PATIENT_LINK_MISMATCH![2]}</p>}
               {work.kind === 'ACKNOWLEDGMENT_MISMATCH' && (
                 <p>{notes.ACKNOWLEDGMENT_MISMATCH![2]}</p>

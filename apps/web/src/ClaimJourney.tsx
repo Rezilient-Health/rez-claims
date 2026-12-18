@@ -11,7 +11,9 @@ export function journey(c: Claim, b: Batch) {
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
   const blocked = traceBlocked(b, c.id);
-  const missingComparison = c.scenario === 'possible-duplicate' && !c.duplicateOf;
+  const missingComparison =
+    c.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') ||
+    (c.scenario === 'possible-duplicate' && !c.duplicateOf);
   const issues = c.referenceIssues ?? [];
   const eligibilityIssue =
     issues.includes('PATIENT_LINK_MISMATCH') ||
@@ -71,10 +73,7 @@ export function journey(c: Claim, b: Batch) {
       return [title, [step, ...issues.map((reason) => notes[reason]?.[2])].join(' ')];
     }
     if (missingComparison)
-      return [
-        'Check duplicate evidence',
-        'Ask Operations to verify the earlier accepted submission and the separate encounter decision. Approval and payment are paused.',
-      ];
+      return ['Check duplicate evidence', notes.DUPLICATE_EVIDENCE_MISMATCH![2]];
     if (c.responseIssue)
       return [
         'Check 835 response',

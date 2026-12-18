@@ -10,6 +10,10 @@ Open [WM-10482](http://127.0.0.1:4311/demo/flow?claim=WM-10482) in Demo. If the 
 
 Accept the corrected file and claim, verify eligibility and price the claim. **Compare submissions** shows a scripted prior submission alongside the current visit. The illustration uses the same services with a different reference. Escalate the review and verify the simulated separate visit before choosing **Confirm separate encounter**. The claim returns to review for separate approval. The earlier example exists only in the walkthrough and has no operational receipt.
 
+### Rehearse a missing earlier submission
+
+On the escalated WM-10482 duplicate, choose **Simulate missing 837**. Reopen the flagged claim from the Demo queue. **Restore earlier 837** brings back the scripted comparison and keeps the claim on hold. Confirming a separate visit returns the claim to review. Approval remains a separate action. The walkthrough records these actions in Demo history and never changes an archived file.
+
 ## Compare cost sharing before approval
 
 Open WM-10481 after pricing and expand **Compare cost sharing** below the service lines. The fictional $1,060 allowance splits into $532 for the subscriber and $528 for the standard plan. In the high deductible example, the subscriber would owe the full $1,060. Choose **Dependent** to see the standard member share change to $772 because the family has $700 left toward its deductible.

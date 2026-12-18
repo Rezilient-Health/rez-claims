@@ -71,6 +71,12 @@ const resolutions: Record<string, string> = {
 };
 function describe(c: Claim): [string, string, string] {
   const amount = money(totals(c).allowed);
+  if (c.stage === 'held' && c.reason === 'Check duplicate evidence')
+    return [
+      'Operations',
+      c.evidence,
+      'Restore the earlier sample 837, then compare the two encounters. Restoring the file leaves the hold in place.',
+    ];
   if (c.stage === 'held' && c.reason === 'Check patient link') {
     return [
       'Operations',
@@ -141,7 +147,8 @@ function describe(c: Claim): [string, string, string] {
         c.reason + ' · ' + c.evidence + ' Payment and remittance are blocked.',
         'Sample finding · ' +
           resolution +
-          (c.history.at(-1)?.action === 'Escalate review'
+          (c.history.at(-1)?.action === 'Escalate review' ||
+          c.history.at(-1)?.action === 'Restore earlier 837'
             ? ' Resolve to return to the reviewer for a separate approval.'
             : ' Resolve to resume pricing before reviewer approval.'),
       ];

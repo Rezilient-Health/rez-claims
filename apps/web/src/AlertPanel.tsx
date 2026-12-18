@@ -23,6 +23,8 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Bank history conflict': 'Ask Finance to verify the payment and return against the statement.',
   'Remittance mismatch': 'Ask Operations to confirm the 835 and gateway reply.',
   'Acknowledgment mismatch': 'Ask Operations to compare the 837 receipt and intake responses.',
+  'Duplicate evidence mismatch':
+    'Compare both 837 receipts, their acknowledgments and the reviewer decision before release.',
   'Patient link mismatch':
     'Ask Operations to compare the original 837 with the patient registry before approval or payment.',
   'Reference mismatch': 'Ask the import owner to verify the original version.',

@@ -117,9 +117,11 @@ export function PilotEvidence({
                 Intake ·{' '}
                 {c?.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
                   ? 'Check patient link'
-                  : c?.acknowledgmentIssue
-                    ? 'Check documents'
-                    : acknowledgments || 'Awaiting response'}
+                  : c?.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH')
+                    ? 'Check duplicate evidence'
+                    : c?.acknowledgmentIssue
+                      ? 'Check documents'
+                      : acknowledgments || 'Awaiting response'}
               </span>
               <span>
                 Claim · {c ? human(c.claim) : 'Awaiting receipt'}{' '}

@@ -268,7 +268,9 @@ export function Demo() {
                               : c.stage === 'held'
                                 ? c.reason === 'Check patient link'
                                   ? 'Operations · Verify original 837'
-                                  : 'Resolve hold'
+                                  : c.reason === 'Check duplicate evidence'
+                                    ? 'Operations · Restore earlier 837'
+                                    : 'Resolve hold'
                                 : 'Review correction'}
                           </small>
                         )}

@@ -148,9 +148,15 @@ export async function referenceIndex(tx: Prisma.TransactionClient, versions: (st
 // Keep current evidence separate from the reasons recorded at intake.
 export async function issueLookup(tx: Prisma.TransactionClient, versions: (string | null)[]) {
   const pins = new Map((await referenceIndex(tx, versions)).map((row) => [row.version, row]));
-  return (version: string | null, review: unknown, patientIssue: boolean) => {
+  return (
+    version: string | null,
+    review: unknown,
+    patientIssue: boolean,
+    duplicateIssue: boolean,
+  ) => {
     const issues: ReferenceIssue[] = patientIssue ? ['PATIENT_LINK_MISMATCH'] : [];
-    if (!review) return patientIssue ? { referenceIssues: issues } : {};
+    if (duplicateIssue) issues.push('DUPLICATE_EVIDENCE_MISMATCH');
+    if (!review) return issues.length ? { referenceIssues: issues } : {};
     const pin = pins.get(version);
     if (!pin?.valid) issues.push('REFERENCE_MISMATCH');
     else {

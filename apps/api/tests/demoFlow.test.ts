@@ -146,3 +146,33 @@ test('Demo comparison requires a unique second encounter with consistent evidenc
     assert.equal(demoCompanionVisit(claim, visits), undefined);
   }
 });
+
+test('missing duplicate evidence survives replay and restoration leaves approval blocked', (t) => {
+  const { get, run, attempt, replay } = fixture(t, 0);
+  assert.equal(attempt('Simulate missing 837'), false);
+  run(
+    ...toEligibility,
+    'Check eligibility',
+    'Price claim',
+    'Escalate review',
+    'Simulate missing 837',
+  );
+  assert.equal(get().reason, 'Check duplicate evidence');
+  assert.deepEqual(get().flowActions, ['Restore earlier 837']);
+  for (const action of [
+    'Approve claim',
+    'Resolve hold',
+    'Prepare payment run',
+    'Restart demo',
+  ] as const)
+    assert.equal(attempt(action), false);
+  replay();
+  run('Restore earlier 837');
+  assert.equal(get().reason, 'Potential duplicate');
+  assert.equal(get().stage, 'held');
+  assert.equal(attempt('Approve claim'), false);
+  run('Resolve hold');
+  assert.equal(get().stage, 'review');
+  assert.equal(attempt('Prepare payment run'), false);
+  replay();
+});

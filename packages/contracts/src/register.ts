@@ -22,7 +22,13 @@ export function paymentRegister(batch: LocalRuns[number]) {
       if (c.responseIssue) issues.push('Check 835 response');
       if (c.acknowledgmentIssue) issues.push('Check intake response');
       if (c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')) issues.push('Check patient link');
-      if (c.referenceIssues?.some((issue) => issue !== 'PATIENT_LINK_MISMATCH'))
+      if (c.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH'))
+        issues.push('Check duplicate evidence');
+      if (
+        c.referenceIssues?.some(
+          (issue) => issue !== 'PATIENT_LINK_MISMATCH' && issue !== 'DUPLICATE_EVIDENCE_MISMATCH',
+        )
+      )
         issues.push('Check pricing references');
       if (
         disputed.has(c.id) ||

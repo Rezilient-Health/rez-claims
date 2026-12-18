@@ -1,4 +1,4 @@
-import { duplicateSource, verifiedResolution, verifyDuplicate } from './duplicateEvidence.js';
+import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import type { RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
@@ -100,9 +100,11 @@ async function queueChecks(tx: Tx, batch?: string) {
   const replies = await responseIssues(tx, batch ? { batches: [batch] } : undefined);
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
+  const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  CROSS JOIN LATERAL (SELECT
  c.id=ANY(${[...patients]}::uuid[]) AS bad_patient,
+ c.id=ANY(${[...duplicates.issues]}::uuid[]) AS bad_duplicate,
  c.id=ANY(${[...bank]}::uuid[]) AS bad_bank,
  c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
  c.id=ANY(${[...replies]}::uuid[]) AS bad_reply,
@@ -242,6 +244,16 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   // Reject the snapshot before grouping or filtering by service period.
   const brokenLinks = await patientLinkIssues(tx, [batch]);
   if (rows.some((row) => brokenLinks.has(row.id))) throw Error('PATIENT_LINK_MISMATCH');
+  if (rows.some((row) => row.scenario === 'possible-duplicate')) {
+    const duplicates = await duplicateChecks(
+      tx,
+      brokenLinks,
+      await acknowledgmentIssues(tx, [batch]),
+      [batch],
+    );
+    if (rows.some((row) => row.scenario === 'possible-duplicate' && !duplicates.links.has(row.id)))
+      throw Error('DUPLICATE_EVIDENCE_MISMATCH');
+  }
   const directory = (await verifiedEmployerHistory(tx)).map((e) => e.change);
   const journal = async (ids?: string[]) => {
     const sums = await tx.local_events.groupBy({
@@ -1012,6 +1024,7 @@ export function createLocalClaims(
         documents,
         enrollment,
         patients,
+        duplicates,
         issues,
         ackIssues,
         replyIssues,
@@ -1107,11 +1120,14 @@ export function createLocalClaims(
             tx,
             result[1].map((b) => b.reference_version),
           );
+          const patients = await patientLinkIssues(tx);
+          const acks = await acknowledgmentIssues(tx);
           return [
             ...result,
-            await patientLinkIssues(tx),
+            patients,
+            await duplicateChecks(tx, patients, acks),
             issues,
-            await acknowledgmentIssues(tx),
+            acks,
             await responseIssues(tx),
             await bankIssues(tx),
           ] as const;
@@ -1193,7 +1209,12 @@ export function createLocalClaims(
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,
-              ...issues(b.reference_version, c.review, patients.has(c.id)),
+              ...issues(
+                b.reference_version,
+                c.review,
+                patients.has(c.id),
+                duplicates.issues.has(c.id),
+              ),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
               ...(replyIssues.has(c.id) ? { responseIssue: true } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
@@ -1667,7 +1688,7 @@ export function createLocalClaims(
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.bad_patient,issue.bad_bank,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1699,6 +1720,7 @@ export function createLocalClaims(
  ('Pickup failed',failed),('Response failed',response_failed_at),
  ('Remittance mismatch',CASE WHEN bad_reply THEN COALESCE(sent_at,received) END),
  ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
+ ('Duplicate evidence mismatch',CASE WHEN bad_duplicate THEN received END),
  ('Patient link mismatch',CASE WHEN bad_patient THEN received END),
  ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
  ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
@@ -1709,7 +1731,7 @@ export function createLocalClaims(
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN NOT bad_bank AND payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN NOT bad_patient AND NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ('Reconciliation overdue',CASE WHEN NOT bad_duplicate AND NOT bad_patient AND NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), issues AS (
  SELECT * FROM all_issues WHERE (${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid) ${byTeam}
@@ -1738,6 +1760,7 @@ export function createLocalClaims(
  SELECT c.batch_id,c.id,c.scenario,COALESCE(first_event.at,b.created_at),
  array_remove(ARRAY[
  CASE WHEN issue.bad_bank THEN 'BANK_HISTORY_CONFLICT' END,
+ CASE WHEN issue.bad_duplicate THEN 'DUPLICATE_EVIDENCE_MISMATCH' END,
  CASE WHEN issue.bad_patient THEN 'PATIENT_LINK_MISMATCH' END,
  CASE WHEN issue.bad_reply THEN 'REMITTANCE_MISMATCH' END,
  CASE WHEN issue.bad_ack THEN 'ACKNOWLEDGMENT_MISMATCH' END,
@@ -1755,9 +1778,9 @@ export function createLocalClaims(
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
  CASE WHEN NOT issue.bad_reply AND c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
- WHEN NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  LEFT JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
@@ -1842,13 +1865,20 @@ export function createLocalClaims(
             tx,
             runs.map((r) => r.id),
           );
+          const duplicates = await duplicateChecks(tx, patients, ackIssues, batch_id.in);
           const result = [];
           for (const run of runs) {
             const rows = claims
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
-                ...issues(run.reference_version, c.review, patients.has(c.id)),
+                ...issues(
+                  run.reference_version,
+                  c.review,
+                  patients.has(c.id),
+                  duplicates.issues.has(c.id),
+                ),
+                duplicateOf: duplicates.links.get(c.id),
                 patientIssue: patients.has(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
@@ -1859,31 +1889,13 @@ export function createLocalClaims(
                 events: events.filter((e) => e.claim_id === c.id),
                 documents: documents.filter((d) => d.claim_id === c.id),
               }));
-            const original = rows.find((r) => r.scenario === 'professional');
             const grouped =
               manifests.some((g) => g.batch_id === run.id) ||
               rows.some((c) => c.events.some((e) => e.action === 'RESERVE' && e.evidence_ref));
             result.push({
               ...run,
               objects: objects.filter((o) => o.batch_id === run.id),
-              claims: rows.map((row) => {
-                const resolved =
-                  row.scenario === 'possible-duplicate' &&
-                  ['REVIEW', 'APPROVED'].includes(row.claim_state);
-                const available =
-                  original &&
-                  (!resolved || verifiedResolution(row, preparer)) &&
-                  [original, row].every(
-                    (r) =>
-                      !r.patientIssue &&
-                      !r.acknowledgmentIssue &&
-                      r.documents.filter((d) => d.kind !== '835' && d.sent_at).length === 2,
-                  );
-                return {
-                  ...row,
-                  duplicateOf: available ? duplicateSource(row, original, run.s3_demo) : undefined,
-                };
-              }),
+              claims: rows,
               groups: grouped ? await reservationGroups(tx, run.id) : [],
             });
           }

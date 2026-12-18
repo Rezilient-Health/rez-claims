@@ -12,6 +12,12 @@ Select **Possible duplicate** in a ready run. **Compare submissions** shows the 
 
 The synthetic workers admit the professional example before its duplicate scenarios. The server checks that earlier accepted claim within the same run against the generated controls, source digest, service details, patient links and intake acknowledgments. Resolution records the current receipt and reviewer. Subsequent approval, payment, reconciliation and 835 publication recheck the comparison and decision. A discrepancy requires investigation. No live cross-batch duplicate policy or denial reason is inferred. File redeliveries retain their separate receipt-level handling.
 
+### When a comparison cannot be verified
+
+Look for **Check duplicate evidence** on the claim and **Duplicate evidence mismatch** in Operations alerts. A pending first delivery on a newly held claim does not by itself indicate evidence loss. After a separate encounter decision, the original and current intake responses must both be verified.
+
+The register retains the existing amounts with a verification warning. The worklist withholds the next payment or reconciliation action. An affected approved claim blocks registered employer totals, comparisons and CSV exports for the run until the decision can be verified. A separate run can still be reviewed. No one should edit records manually to clear an alert. The fault injection in `node scripts/duplicate-review-drill.mjs` is limited to a disposable synthetic database.
+
 ## Walkthrough
 
 1. Open **Run tools**. Select when to publish a synthetic 835 summary. The starting selection is initiation. Choose settlement to test the alternate order. Click **Start local run** once. The worker needs at least two polls for new files.

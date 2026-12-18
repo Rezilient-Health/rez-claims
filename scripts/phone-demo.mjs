@@ -107,6 +107,13 @@ try {
       await command('Submit corrected 837');
       for (const step of presentationActions.slice(0, 6)) await command(step);
       await page.getByRole('heading', { name: 'Escalated · Potential duplicate' }).waitFor();
+      await command('Simulate missing 837');
+      await page.getByRole('heading', { name: 'Escalated · Check duplicate evidence' }).waitFor();
+      await page.goto(root + '/queue');
+      await page.getByText('Operations · Restore earlier 837').waitFor();
+      await tap(page.getByRole('link', { name: 'WM-10482', exact: true }), 'Open missing evidence');
+      assert.equal(await page.locator('.encounter-check').count(), 0);
+      await command('Restore earlier 837');
       await page.getByText(/Different references/).waitFor();
       assert.ok(
         await page.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),

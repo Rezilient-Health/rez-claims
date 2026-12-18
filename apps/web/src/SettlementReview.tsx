@@ -133,7 +133,9 @@ export function SettlementReview({
                     Settlement paused ·{' '}
                     {c.referenceIssues.includes('PATIENT_LINK_MISMATCH')
                       ? 'Check patient link'
-                      : 'Verify reference data'}
+                      : c.referenceIssues.includes('DUPLICATE_EVIDENCE_MISMATCH')
+                        ? 'Check duplicate evidence'
+                        : 'Verify reference data'}
                   </span>
                 )}
                 {c &&

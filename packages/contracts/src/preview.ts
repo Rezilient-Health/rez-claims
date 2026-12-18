@@ -38,6 +38,8 @@ export const ReviewAction = z.enum([
   'Price claim',
   'Resolve hold',
   'Escalate review',
+  'Simulate missing 837',
+  'Restore earlier 837',
   'Simulate patient mismatch',
   'Compare 837 and registry',
   'Confirm original patient link',

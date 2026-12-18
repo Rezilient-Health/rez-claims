@@ -51,6 +51,11 @@ export const notes: Record<string, Note> = {
     'An intake response is missing or conflicts with the receipt, claim outcome or delivery history.',
     'Ask Operations to compare the 837 receipt with the TA1 or the 999 and 277CA pair. Confirm delivery before retrying.',
   ],
+  DUPLICATE_EVIDENCE_MISMATCH: [
+    'Check duplicate evidence',
+    'The earlier claim, intake responses or separate encounter decision could not be verified.',
+    'Ask Operations to compare both 837 receipts and acknowledgments with the recorded decision. Keep approval and payment paused.',
+  ],
   PATIENT_LINK_MISMATCH: [
     'Check patient link',
     'The patient, payer or receipt reference does not match the original submission.',
@@ -237,6 +242,7 @@ const red = new Set([
   'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',
   'PATIENT_LINK_MISMATCH',
+  'DUPLICATE_EVIDENCE_MISMATCH',
   'ROSTER_MISMATCH',
   'SCHEDULE_MISMATCH',
   'REFERENCE_MISMATCH',
