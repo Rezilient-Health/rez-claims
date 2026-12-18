@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.14 rehearse mixed intake exceptions with a generated file and mobile review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.13 review per-claim intake checks before mixed shadow routing |
-| Current item | B2.14 rehearse mixed intake exceptions with a generated file and mobile review |
+| Previous item | B2.14 rehearse mixed intake exceptions with a generated file and mobile review |
+| Current item | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/mixed-dependent-example / 0e2819e |
-| Scope / paths | Known generated fixture, local worker, receipt detail, routing and mobile tests. No production data or MPI inference. |
-| Next concrete step | Make the persistent registry searchable and show separate patient and claim history alongside enrollment. |
-| Next item in phase | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
-| Next queued package | C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history |
+| Branch / base | feat/claims-patient-registry / 2fd98e8 |
+| Scope / paths | Operations Patients, read-only admin API and registry checks. Synthetic-only identity history. |
+| Next concrete step | Review the family example, then compare patient and claim fields in the synthetic 835. External eligibility, MPI matching and ownership are undecided. |
+| Next item in phase | B2.15 compare synthetic claim and remittance identity fields for the same encounter |
+| Next queued package | B2.15 compare synthetic claim and remittance identity fields for the same encounter |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.14 evidence below. |
+| Verification | See dated C2.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -899,3 +899,7 @@ RP-1724 · S2. Codex applied the same intake edits to each decoded mixed claim b
 ### December 17, 2026 — B2.14 rehearse mixed intake exceptions with a generated file and mobile review — awaiting_review
 
 RP-1724 · S2. Codex built an opt-in synthetic subscriber and dependent receipt with names, birth dates, addresses, sex, subscriber ID, relationship, plan and group. These fields come from generated companion data. All six submissions have unique IDs, two patient identities share one subscriber ID and a repeated file returns the same IDs. Three pass, one holds and two reject. npm run check passed 146 tests. Isolated database, routing, browser and phone tests passed. Local preview refreshed, 1,134 receipts, nine shadow claims, 1,128 single claims. No real enrollment, partner loop mapping, live MPI or funds.
+
+### December 17, 2026 — C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history — awaiting_review
+
+RP-1731 · C2. Codex added read-only Operations Patients for the existing sandbox/admin directory roles. Search by name, individual token, patient ID or claim ID. Verified enrollment history and distinct receipt links. Synthetic names appear only for the known generated family file. npm run check passed 147 tests. Isolated browser verified registry search, enrolled claim navigation, mixed receipts, desktop and phone Operations and independent Demo. Local preview confirmed two patients, six claim IDs and one subscriber with identical replay IDs. 320/390/430px passed after a row width fix. No physical phone or hosted CI check. Client-side directory loading is for the local lab only. No external MPI, real processing or ownership inference.

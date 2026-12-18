@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createReceiptStore, mixedFixture } from '@rez-claims/db';
+import { createLocalClaims, createReceiptStore, mixedFixture } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { fork } from 'node:child_process';
@@ -365,15 +365,31 @@ await browserSandbox(async ({ url, root, db }) => {
     const restarted = await localRuns(url, root);
     await restarted.close();
     assert.deepEqual(await receipts.detail(family.original), detail);
-    if (process.argv.includes('--browser')) {
-      const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
-      await reviewMixedFiles(
-        root,
-        receipts,
-        { id: first.original },
-        { id: first.duplicate, duplicateOf: first.original },
-        family.original,
-      );
+    const local = createLocalClaims(url);
+    try {
+      const registry = await local.patients();
+      const patient = registry.find((p) => p.id === detail.claims[0].claimsPatientId);
+      assert.equal(patient.name, 'Riley Example');
+      assert.equal(patient.claims.length, 5);
+      assert.equal(patient.coverage.length, 0);
+      assert.ok(!JSON.stringify(registry).includes('SYN-SUB-'));
+      if (process.argv.includes('--browser')) {
+        const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+        await reviewMixedFiles(
+          root,
+          receipts,
+          { id: first.original },
+          { id: first.duplicate, duplicateOf: first.original },
+          family.original,
+          local,
+        );
+      }
+      await db.query("UPDATE local_claim_people SET person_token='SYN-M99999' WHERE id=$1", [
+        patient.id,
+      ]);
+      await assert.rejects(local.patients(), /PATIENT_LINK_MISMATCH/);
+    } finally {
+      await local.close();
     }
     console.log(
       'Two family patient IDs, one coverage ID, six claim IDs and isolated duplicate checks passed.',

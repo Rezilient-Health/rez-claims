@@ -554,6 +554,18 @@ try {
     'Overlapping coverage',
   );
   assert.deepEqual(await snapshotRun(), expectedOverlap);
+  await tab('Patients');
+  const registryPanel = p.getByRole('region', { name: 'Claims patient registry' });
+  await registryPanel.getByLabel('Find a patient or claim').fill(claimId);
+  await registryPanel.getByText(memberId, { exact: true }).waitFor();
+  await registryPanel
+    .getByText(groupCode + ' · SYN-BASIC', { exact: true })
+    .first()
+    .waitFor();
+  const target = registryPanel.getByRole('link', { name: 'Review claim' });
+  await target.waitFor();
+  assert.equal(await target.getAttribute('href'), '/runs?batch=' + run + '&claim=' + claimId);
+  await checkPhonePanel(p, registryPanel);
   await p.setViewportSize({ width: 390, height: 844 });
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });
@@ -763,6 +775,7 @@ try {
     for (const name of [
       'Overview',
       'Claims',
+      'Patients',
       'Files',
       'Exceptions',
       'Payments',

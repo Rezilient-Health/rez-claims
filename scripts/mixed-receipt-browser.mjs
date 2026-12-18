@@ -5,8 +5,8 @@ import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
 import { checkPhonePanel } from './phone-layout.mjs';
 
-export async function reviewMixedFiles(root, intake, original, duplicate, familyId) {
-  const server = createApiServer(createPreview(root), intake);
+export async function reviewMixedFiles(root, intake, original, duplicate, familyId, local) {
+  const server = createApiServer(createPreview(root), intake, local);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   let web, browser;
@@ -25,6 +25,25 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
     page.setDefaultTimeout(6000);
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
     if (familyId) {
+      await page.goto(origin + '/operations?tab=Patients');
+      const registry = page.getByRole('region', { name: 'Claims patient registry' });
+      const find = registry.getByLabel('Find a patient or claim');
+      await find.fill('Riley Example');
+      await registry.getByText('Claim history · 5').waitFor();
+      const patients = await (await page.request.get(origin + '/api/patients')).json();
+      const person = patients.find((p) => p.name === 'Riley Example');
+      await checkPhonePanel(page, registry);
+      await find.fill(person.claims[1].id);
+      await registry.getByText('Claim history · 1').waitFor();
+      await registry.getByText(person.id).waitFor();
+      await find.fill('Avery Example');
+      await registry.getByText('Claim history · 1').waitFor();
+      await registry.getByRole('link', { name: 'Open receipt' }).click();
+      await page
+        .getByRole('dialog')
+        .getByText(/6 claims/)
+        .waitFor();
+      await page.keyboard.press('Escape');
       await page.goto(origin + '/demo/intake?receipt=' + familyId);
       const dialog = page.getByRole('dialog');
       const filter = dialog.getByLabel('Claims for');

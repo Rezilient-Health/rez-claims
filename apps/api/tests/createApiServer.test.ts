@@ -224,3 +224,25 @@ test('comparison downloads verify both runs and recheck employee access on every
   assert.equal((await fetch(url)).status, 403);
   assert.equal((await fetch(base + query)).status, 403);
 });
+
+test('registry requires directory access even without a configured store', async (t) => {
+  for (const [role, expected] of [
+    ['finance', 403],
+    ['observer', 403],
+    ['reviewer', 403],
+    ['admin', 503],
+  ] as const) {
+    const server = createApiServer(undefined, undefined, undefined, role);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const response = await fetch('http://127.0.0.1:' + address.port + '/api/patients');
+    assert.equal(response.status, expected);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+});

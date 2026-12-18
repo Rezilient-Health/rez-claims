@@ -1,3 +1,4 @@
+import {claimsPatients} from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
 import {
   dispatchReserved,
@@ -1312,6 +1313,9 @@ export function createLocalClaims(
         },
         { isolationLevel: 'RepeatableRead' },
       );
+    },
+    async patients(){
+      return db.$transaction(claimsPatients,{isolationLevel:'RepeatableRead'});
     },
     async employers() {
       return db.$transaction(

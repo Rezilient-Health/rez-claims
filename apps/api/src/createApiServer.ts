@@ -28,6 +28,7 @@ import {
   routes,
   OpsCommand,
   EmployerDirectory,
+  ClaimsPatients,
   Overview,
   allowed,
   ReceiptId,
@@ -100,6 +101,7 @@ export function createApiServer(
       period?: ServicePeriod,
     ): Promise<RegisteredComparison | null>;
     registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
+    patients?(): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
@@ -340,6 +342,16 @@ export function createApiServer(
           return send(503, { error: 'probe_failed' });
         } finally {
           testing = false;
+        }
+      }
+      if (request.url === '/api/patients') {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        if (request.method !== 'GET') return send(405, { error: 'read_only' });
+        if (!local?.patients) return send(503, { error: 'unavailable' });
+        try {
+          return send(200, ClaimsPatients.parse(await local.patients()));
+        } catch {
+          return send(409, { error: 'registry_unavailable' });
         }
       }
       if (local?.employers && request.method === 'GET' && request.url === '/api/employers') {

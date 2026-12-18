@@ -1,3 +1,4 @@
+import { Patients } from './Patients.js';
 import { MixedReceipt } from './MixedReceipt.js';
 import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
@@ -46,6 +47,7 @@ import './operations.css';
 const tabs = [
   'Overview',
   'Claims',
+  'Patients',
   'Files',
   'Exceptions',
   'Payments',
@@ -266,7 +268,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
     ['Net settled', sum(rows.filter(paid)), 'Payments'],
   ] as const;
   const visibleTabs = tabs.filter(
-    (t) => (t !== 'Audit' || mayAudit) && (t !== 'Employers' || allowed(role, 'register_employer')),
+    (t) =>
+      (t !== 'Audit' || mayAudit) &&
+      (!['Patients', 'Employers'].includes(t) || allowed(role, 'register_employer')),
   );
   function resetTab() {
     turn(0);
@@ -334,6 +338,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
       {file && <FileDetail row={file} dismiss={() => inspect(undefined)} />}
+      {tab === 'Patients' && allowed(role, 'register_employer') && <Patients />}
       {tab === 'Overview' && (
         <>
           <div className="cards">

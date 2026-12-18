@@ -126,9 +126,25 @@ After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` agains
 
 With a current build, both mixed migrations applied and the local Compose app running, use `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js`. It creates only two named synthetic inbound files under the rehearsal directory. It checks the actual bytes on replay and stops on conflicting content. The output provides the original and duplicate receipt IDs. Use either ID in Demo → File intake or open `/demo/intake?receipt=<receipt-id>`.
 
-The worker verifies the archive, stores the three canonical claims and links individual synthetic tokens to the local person registry in one database transaction after decoding. A duplicate references the original. Startup checks the archive, stored claims, person links and receipt audit before resuming. The dialog displays a limited projection of the two known fixture variants after checking the generated content against the receipt and index. It omits member identifiers, raw bytes and internal job keys.
+The worker verifies the archive, stores the three canonical claims and links individual synthetic tokens to the local person registry in one database transaction after decoding. A duplicate references the original. Startup checks the archive, stored claims, person links and receipt audit before resuming. The dialog displays a limited projection of known fixture variants after checking the generated content against the receipt and index. It omits the internal person token, raw bytes and job keys. The household example includes a fictional subscriber number.
 
 Run `node scripts/mixed-receipt-drill.mjs --browser` with a built web app, Chromium and the lab server to verify both dialogs, replay, rollback, changed evidence and restart behavior. The example uses the internal FIXTURE format. Production parsing, ownership, MPI linkage, individual job release and partner acknowledgments remain open. The single-claim queue still rejects mixed input.
+
+### Look up a patient across claims
+
+Run `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js --family` in the local synthetic stack. This adds one original and a duplicate of a generated family file. The six submissions represent $2,100 in billed charges before edits. No payment or pricing jobs are created.
+
+Open [Operations → Patients](http://127.0.0.1:4311/operations?tab=Patients) as a sandbox or admin operator. Search for Riley Example, then Avery Example. Riley has five submissions and Avery has one. The two people share a subscriber ID. Open a receipt, filter by patient and expand a claim. Compare the second visit, the possible duplicate, the exact duplicate across transactions and the invalid NPI. Three claims pass the file-level intake checks, one needs review and two are rejected. Checks here compare claims within this original file only.
+
+| Identifier | Meaning |
+| --- | --- |
+| Claims patient ID | Stable internal person key shared by that patient's submissions. Only the generated individual token is authoritative in this lab. |
+| Claim ID | Internal key for one submitted claim, including a submission rejected at intake. Replaying the same file returns the same keys. |
+| Claim reference | Sender's reference. It can repeat in different transactions. |
+| Subscriber ID | Coverage identifier shared by this example family. It cannot identify a dependent by itself. |
+| Receipt ID | One file delivery. Duplicate deliveries reference the same original claims. |
+
+Names, birth dates, sex, addresses, relationship, payer and group are generated companion fields. These are not licensed X12 mappings. Other generated files without demographics retain their original bytes. The local registry shows dated enrollment only when recorded in verified employer history. It does not infer coverage, organization ownership or an MPI match. The admin view currently loads the synthetic directory and paginates history in the browser. Before production, confirm individual matching authority, data visibility, external identifier crosswalks, registry search scope and server-side paging.
 
 ## December 17 operational rehearsal
 
