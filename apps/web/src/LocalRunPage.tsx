@@ -1,4 +1,4 @@
-import { payoutReview } from '@rez-claims/contracts';
+import { payoutReview, registerOnHold } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -726,6 +726,8 @@ export function LocalRunPage() {
             <Register
               key={batch.id}
               batch={batch}
+              active={tools && !query.isError && !session.isError}
+              refresh={() => void query.refetch()}
               open={(id) => {
                 filter(defaults);
                 select(id);
@@ -735,26 +737,32 @@ export function LocalRunPage() {
                 );
               }}
             />
-            <div className="run-bank">
-              <div>
-                Local bank<b>Simulated</b>
+            {registerOnHold(batch) ? (
+              <div className="run-bank" role="alert">
+                Bank totals paused · Verify approval and reservation records.
               </div>
-              <div>
-                Available<b>{money((batch.funded ? 500000 : 0) - used)}</b>
+            ) : (
+              <div className="run-bank">
+                <div>
+                  Local bank<b>Simulated</b>
+                </div>
+                <div>
+                  Available<b>{money((batch.funded ? 500000 : 0) - used)}</b>
+                </div>
+                <div>
+                  Reserved<b>{money(used - paid)}</b>
+                </div>
+                <div>
+                  Net paid<b>{money(paid - returned)}</b>
+                </div>
+                <div>
+                  Returned<b>{money(returned)}</b>
+                </div>
+                <div>
+                  835 timing<b>{readable(batch.trigger)}</b>
+                </div>
               </div>
-              <div>
-                Reserved<b>{money(used - paid)}</b>
-              </div>
-              <div>
-                Net paid<b>{money(paid - returned)}</b>
-              </div>
-              <div>
-                Returned<b>{money(returned)}</b>
-              </div>
-              <div>
-                835 timing<b>{readable(batch.trigger)}</b>
-              </div>
-            </div>
+            )}
           </div>
           <details className="case-picker panel" ref={picker}>
             <summary>

@@ -1,3 +1,4 @@
+import { traceBlocked } from './ReservationGroups.js';
 import { payoutReview } from '@rez-claims/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -77,6 +78,26 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
         Payment records disagree. Refresh Operations and check the original history.
       </p>
     );
+
+  if (
+    row.approvalAuditIssue ||
+    claim.approvalAuditIssue ||
+    row.reservationIssue ||
+    traceBlocked(batch, claim.id)
+  ) {
+    return (
+      <article>
+        <strong>Check approval and reservation records</strong>
+        <p role="alert">
+          Finance must verify the claim history with Operations before using this bank reference.
+          Keep payment and reconciliation paused.
+        </p>
+        <Link className="claim-button" to={'/runs?batch=' + batch.id + '&claim=' + claim.id}>
+          Open original claim and history
+        </Link>
+      </article>
+    );
+  }
 
   return (
     <article>

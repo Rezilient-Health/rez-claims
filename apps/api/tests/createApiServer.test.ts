@@ -60,6 +60,18 @@ test('older synthetic runs use a single opaque cursor', async (t) => {
     assert.equal((await fetch(path + invalid)).status, 400);
   assert.equal((await fetch(path.replace('before', 'batch') + id)).status, 200);
   assert.deepEqual(calls, [id, id]);
+  const register = path.split('/api/')[0] + '/api/payment-register.csv';
+  for (const suffix of ['', '?batch=invalid', '?batch=' + id + '&claim=' + id, '?batch=' + id + '&batch=' + id]) {
+    const result = await fetch(register + suffix);
+    assert.equal(result.status, 400);
+    assert.equal(result.headers.has('content-disposition'), false);
+  }
+  assert.deepEqual(calls, [id, id]);
+  const missing = await fetch(register + '?batch=' + id);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+  assert.equal(missing.headers.has('content-disposition'), false);
+  assert.deepEqual(calls, [id, id, id]);
   const work = path.split('/api/')[0] + '/api/local-work';
   assert.equal((await fetch(work + '?kind=HELD&hours=24&page=1')).status, 200);
   for (const bad of ['page=-1', 'hours=1.5', 'kind=FAKE', 'kind=HELD&kind=HELD', 'extra=1'])

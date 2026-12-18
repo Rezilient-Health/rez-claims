@@ -56,6 +56,15 @@ export function rejectionReview(c: LocalRuns[number]['claims'][number]) {
     return review;
 }
 
+// A shared reservation is verified as a whole, even when a register filter
+// hides the affected claim. Keep the original ledger available for recovery.
+export function registerOnHold(batch: LocalRuns[number]) {
+  return (
+    batch.claims.some((c) => c.approvalAuditIssue) ||
+    !!batch.reservationGroups?.some((group) => !group.verified)
+  );
+}
+
 export function paymentRegister(batch: LocalRuns[number]) {
   const disputed = new Set(
     batch.reservationGroups

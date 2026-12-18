@@ -298,7 +298,11 @@ Use **Check 835 response** in Review queue or **Run tools → Open worklist** to
 
 Open **Run tools → Payment register** and select **Needs verification**. Review the exception and open the case to compare the recorded payment, intake responses, reservation and 835 history. A previously reconciled payment can still need verification. A disputed settlement stays in both **Paid** and **Paid, unmatched** until the evidence agrees. A recorded return removes the payment from both totals.
 
-**Export full register** includes every approved claim in the run, regardless of the filter. Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.
+**Export full register** includes every approved claim in the run, regardless of the filter. The API checks the selected run again when you download. The browser discards the file if its contents differ from the open register. Review the refreshed amounts before trying again. Closing the register or switching runs cancels an unfinished download.
+
+An approval audit conflict or an unverified reservation group pauses the full register export and bank totals, including when a filter hides the claim. Clear the search and choose **Needs verification**. Ask Finance to compare the recorded amounts with the original approval and reservation. Bank reference lookup links back to the affected claim while verification is pending.
+
+Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.
 
 ### Duplicate bank references
 

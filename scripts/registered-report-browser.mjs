@@ -793,12 +793,12 @@ await browserSandbox((lab) =>
       const disputedPayment = registerPanel.locator('tbody tr').filter({ hasText: id });
       await disputedPayment.getByText('Needs verification').waitFor();
       await checkPhonePanel(page, registerPanel, 7);
+      const [ledger] = await Promise.all([
+        page.waitForEvent('download', { timeout: 8000 }),
+        registerPanel.getByRole('button', { name: /Export full register/ }).click(),
+      ]);
       assert.match(
-        decodeURIComponent(
-          await registerPanel
-            .getByRole('link', { name: /Export full register/ })
-            .getAttribute('href'),
-        ),
+        await readFile(await ledger.path(), 'utf8'),
         /Check 835 response.*Needs verification/,
       );
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

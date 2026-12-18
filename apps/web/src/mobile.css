@@ -73,7 +73,7 @@
     gap: 8px;
   }
   :is(.registered-payments, .audience-report) .tools :is(a, button),
-  .payment-register .run-controls a {
+  .payment-register .run-controls :is(a, button) {
     display: flex;
     align-items: center;
     justify-content: center;

@@ -12,6 +12,9 @@ import {
   ScheduleCoverage,
   type ServicePeriod,
   DailyQuery,
+  paymentRegister,
+  registerCSV,
+  registerOnHold,
   dailyReport,
   RegisteredDownload,
   RegisteredQuery,
@@ -242,6 +245,25 @@ export function createApiServer(
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
       };
+      // The register uses the same signed session and run scope as local-runs.
+      if (local && request.method === 'GET' && path === '/api/payment-register.csv') {
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const parsed = ScheduleBatch.safeParse(Object.fromEntries(params));
+        if (params.size !== 1 || !parsed.success) return send(400, { error: 'invalid_batch' });
+        const { batch } = parsed.data;
+        try {
+          const runs = LocalRuns.parse(await local.list(undefined, batch, withCoverage));
+          const run = runs[0];
+          if (!run || runs.length !== 1 || run.id !== batch || !run.ready)
+            return send(404, { error: 'batch_unavailable' });
+          if (registerOnHold(run)) return send(409, { error: 'unverified_totals' });
+          const report = paymentRegister(run);
+          if (!report.rows.length) return send(404, { error: 'empty_register' });
+          return csv('synthetic-payments-' + batch, registerCSV(report));
+        } catch {
+          return send(409, { error: 'register_unavailable' });
+        }
+      }
       // Same internal session boundary as the Operations overview. The CSV
       // contains only the selected daily aggregates, never individual rows.
       if (

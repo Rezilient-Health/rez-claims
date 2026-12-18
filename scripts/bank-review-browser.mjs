@@ -405,6 +405,22 @@ await browserSandbox((lab) =>
       await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
       await history.getByText(/Net paid \$0.00/).waitFor();
       await history.getByText(/835 document/).waitFor();
+      const rename = async (from, to) =>
+        assert.equal(
+          (
+            await lab.db.query(
+              "UPDATE audit_events SET action=$3 WHERE entity='local_claim' AND entity_id=$1 AND action=$2",
+              [first.id, from, to],
+            )
+          ).rowCount,
+          1,
+        );
+      await rename('RESERVE', 'MISSING');
+      await history.getByText('Check approval and reservation records').waitFor({ timeout: 12000 });
+      assert.equal(await history.getByText(/Net paid/).count(), 0);
+      await checkPhonePanel(page, history);
+      await rename('MISSING', 'RESERVE');
+      await history.getByText(/Net paid \$0.00/).waitFor({ timeout: 15000 });
       await keyInput.fill(randomUUID());
       await history.getByText(/No exact posting/).waitFor();
       assert.equal(await history.locator('article').count(), 0);
@@ -435,12 +451,61 @@ await browserSandbox((lab) =>
       const search = panel.getByLabel('Find payment');
       await search.fill(randomUUID());
       await panel.getByText('No payments in this view.').waitFor();
-      const csv = decodeURIComponent(
-        (
-          await panel.getByRole('link', { name: /Export full register/ }).getAttribute('href')
-        ).split(',')[1],
+      const downloadRegister = panel.getByRole('button', { name: /Export full register/ });
+      const endpoint = 'payment-register.csv?batch=' + ids[0];
+      await page.route(
+        '**/api/payment-register.csv*',
+        async (route) => {
+          await rename('APPROVE', 'MISSING');
+          await route.fallback();
+        },
+        { times: 1 },
       );
-      assert.equal(csv, registerCSV(register));
+      await downloadRegister.tap();
+      await panel.getByText(/Totals and export paused/).waitFor({ timeout: 8000 });
+      assert.equal(await downloadRegister.count(), 0);
+      assert.equal(exports.length, 1);
+      const blocked = await api.request(activeJwt, undefined, endpoint);
+      assert.equal(blocked.status, 409);
+      assert.equal(blocked.headers.has('content-disposition'), false);
+      assert.deepEqual(await blocked.json(), { error: 'unverified_totals' });
+      await rename('MISSING', 'APPROVE');
+      await downloadRegister.waitFor({ timeout: 8000 });
+      const headers = {
+        'content-type': 'text/csv',
+        'content-disposition': 'attachment; filename="synthetic-payments-' + ids[0] + '.csv"',
+      };
+      const original = registerCSV(register);
+      await page.route(
+        '**/api/payment-register.csv*',
+        (route) => route.fulfill({ headers, body: original.replace('12500', '12501') }),
+        { times: 1 },
+      );
+      await downloadRegister.tap();
+      await panel.getByText(/The report changed/).waitFor({ timeout: 8000 });
+      assert.equal(exports.length, 1);
+      const pendingRegister = Promise.withResolvers();
+      await page.route(
+        '**/api/payment-register.csv*',
+        (route) => {
+          pendingRegister.resolve(route);
+        },
+        { times: 1 },
+      );
+      await downloadRegister.tap();
+      const inFlight = await pendingRegister.promise;
+      await panel.locator('summary').tap();
+      await downloadRegister.waitFor({ state: 'detached', timeout: 8000 });
+      await inFlight.fulfill({ headers, body: original });
+      await panel.locator('summary').tap();
+      await downloadRegister.waitFor({ timeout: 8000 });
+      assert.equal(exports.length, 1);
+      const [file] = await Promise.all([
+        page.waitForEvent('download', { timeout: 8000 }),
+        downloadRegister.tap(),
+      ]);
+      assert.equal(file.suggestedFilename(), 'synthetic-payments-' + ids[0] + '.csv');
+      assert.equal(await readFile(await file.path(), 'utf8'), registerCSV(register));
       for (const key of [
         first.id,
         accepted.bankReference,
@@ -518,7 +583,7 @@ await browserSandbox((lab) =>
       const audience = page.getByRole('region', { name: 'Audience preview' });
       await audience.getByText('Download employer sample CSV').waitFor({ timeout: 8000 });
       assert.ok(!(await audience.innerText()).includes(missingRef));
-      assert.equal(exports.length, 1);
+      assert.equal(exports.length, 2);
       for (const [query, status] of [
         ['', 409],
         ['?source=local', 409],
@@ -536,6 +601,10 @@ await browserSandbox((lab) =>
       const expired = await api.issue('finance');
       expired.revoke();
       assert.equal((await api.request(expired.jwt, undefined, 'daily-report.csv')).status, 401);
+      assert.equal((await api.request(expired.jwt, undefined, endpoint)).status, 401);
+      for (const suffix of ['&batch=' + ids[1], '&claim=' + first.id]) {
+        assert.equal((await api.request(finance.jwt, undefined, endpoint + suffix)).status, 400);
+      }
       assert.equal(commands.length, afterHold);
       assert.equal(attempts, 2);
       assert.equal(bank.submissions(), 1);

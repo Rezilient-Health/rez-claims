@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.29 distinguish approval audit conflicts in worklist filters and operational alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
-| Current item | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
+| Previous item | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
+| Current item | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c55cc8f |
-| Scope / paths | Finance alerts and worklist routing, synthetic browser and recovery tests. |
-| Next concrete step | Review the Finance alert and filtered worklist with Operations |
-| Next item in phase | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
-| Next queued package | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
+| Branch / base | feat/patient-link-alerts / 74e6063 |
+| Scope / paths | Local register, bank lookup, signed mobile tests and documentation. Preserve historical postings, recovery digests and independent Demo. |
+| Next concrete step | Review the register export hold and original ledger with Finance |
+| Next item in phase | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
+| Next queued package | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.29 evidence below. |
+| Verification | See dated F2.30 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1211,3 +1211,7 @@ The queue, claim, payment register, settlement preview and report distinguish un
 ### December 18, 2026 — F2.29 distinguish approval audit conflicts in worklist filters and operational alerts — awaiting_review
 
 Approval audit conflicts now have a Finance alert and a dedicated worklist filter. The signed browser drill verified that an audit hold replaces the rejection task, opens the affected claim and clears after fixture restoration, returning the original bank rejection. Worklist and alert buttons use the 44 px control after the mobile drill caught undersized controls. Web build and browser checks passed at 320, 390 and 430 px. npm run check passed 187 tests. All 24 Demo scenarios, two-reviewer handoff, PostgreSQL restore and recovery handoff passed. Synthetic data only.
+
+### December 18, 2026 — F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups — awaiting_review
+
+The full payment register checks its entire run again through a no-store CSV endpoint. Approval audit conflicts and invalid shared reservations pause totals and downloads. Ledger rows stay available for investigation. Bank lookup withdraws disputed approval amounts. Signed mobile and registered report browser drills passed using disposable PostgreSQL, including a hidden claim, changed CSV, canceled download, restored claim, invalid query and revoked session. npm run check passed 187 tests. All 24 independent Demo scenarios and two-reviewer recovery passed. The standalone browser script was updated to use the button but was not run against the persistent development environment. Synthetic testing only.

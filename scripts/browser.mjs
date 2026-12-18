@@ -118,7 +118,7 @@ try {
   await summary('Payment register');
   const [download] = await Promise.all([
     p.waitForEvent('download'),
-    p.getByRole('link', { name: /Export full register/ }).click(),
+    p.getByRole('button', { name: /Export full register/ }).click(),
   ]);
   const csv = await readFile(await download.path(), 'utf8');
   assert.match(csv, /11200/);

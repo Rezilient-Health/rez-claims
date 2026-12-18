@@ -1,20 +1,34 @@
 import { useState } from 'react';
-import { paymentRegister, registerCSV, type LocalRuns } from '@rez-claims/contracts';
+import { CsvDownload } from './CsvDownload.js';
+import {
+  registerOnHold,
+  paymentRegister,
+  registerCSV,
+  type LocalRuns,
+} from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 function label(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
 }
 export function Register({
   batch,
+  active,
+  refresh,
   open,
 }: {
   batch: LocalRuns[number];
+  active: boolean;
+  refresh: () => void;
   open: (id: string) => void;
 }) {
   const [view, set] = useState('All');
   const [query, search] = useState('');
+  const [expanded, expand] = useState(false);
+  const [message, notify] = useState('');
+  const held = registerOnHold(batch);
   const term = query.trim().toLowerCase();
   const report = paymentRegister(batch);
+  const csv = active && expanded && !held ? registerCSV(report) : '';
   const rows = report.rows.filter(
     (r) =>
       [r.trace, r.reference, r.returnReference, r.scenario].some((v) =>
@@ -28,38 +42,49 @@ export function Register({
         (view === 'Exceptions' && r.issues)),
   );
   return (
-    <details className="panel lab payment-register">
+    <details className="panel lab payment-register" onToggle={(e) => expand(e.currentTarget.open)}>
       <summary>
-        Payment register · {report.rows.length} approved · {money(report.outstanding)} outstanding
+        Payment register · {report.rows.length} approved ·{' '}
+        {held ? 'Verification required' : money(report.outstanding) + ' outstanding'}
       </summary>
-      <div className="run-states">
-        <div>
-          Approved<b>{money(report.approved)}</b>
-        </div>
-        <div>
-          Outstanding<b>{money(report.outstanding)}</b>
-        </div>
-        <div>
-          Reserved<b>{money(report.reserved)}</b>
-        </div>
-        <div>
-          Net paid<b>{money(report.paid)}</b>
-        </div>
-        <div>
-          Returned<b>{money(report.returned)}</b>
-        </div>
-        <div>
-          Paid, unmatched<b>{money(report.unmatched)}</b>
-        </div>
-        <div>
-          Exceptions<b>{report.exceptions}</b>
-        </div>
-      </div>
-      <p>
-        Totals cover the full simulated run. Outstanding includes unsettled and returned amounts.
-        Net paid includes unmatched settlements. Review returns with Finance before taking further
-        action.
-      </p>
+      {held ? (
+        <p role="alert">
+          Totals and export paused. Finance must verify approval and reservation records for this
+          run. Rows show recorded ledger amounts. Clear the search and choose Needs verification to
+          find affected claims.
+        </p>
+      ) : (
+        <>
+          <div className="run-states">
+            <div>
+              Approved<b>{money(report.approved)}</b>
+            </div>
+            <div>
+              Outstanding<b>{money(report.outstanding)}</b>
+            </div>
+            <div>
+              Reserved<b>{money(report.reserved)}</b>
+            </div>
+            <div>
+              Net paid<b>{money(report.paid)}</b>
+            </div>
+            <div>
+              Returned<b>{money(report.returned)}</b>
+            </div>
+            <div>
+              Paid, unmatched<b>{money(report.unmatched)}</b>
+            </div>
+            <div>
+              Exceptions<b>{report.exceptions}</b>
+            </div>
+          </div>
+          <p>
+            Totals cover the full simulated run. Outstanding includes unsettled and returned
+            amounts. Net paid includes unmatched settlements. Review returns with Finance before
+            taking further action.
+          </p>
+        </>
+      )}
       <div className="run-controls">
         <label>
           Payment view
@@ -86,16 +111,19 @@ export function Register({
             autoComplete="off"
           />
         </label>
-        {!!report.rows.length && (
-          <a
-            className="link"
-            download={'synthetic-payments-' + batch.id + '.csv'}
-            href={'data:text/csv;charset=utf-8,' + encodeURIComponent(registerCSV(report))}
-          >
-            Export full register · cents
-          </a>
+        {csv && (
+          <CsvDownload
+            key={csv}
+            path={'/api/payment-register.csv?batch=' + batch.id}
+            filename={'synthetic-payments-' + batch.id + '.csv'}
+            label="Export full register · cents"
+            expected={csv}
+            notify={notify}
+            refresh={refresh}
+          />
         )}
       </div>
+      {message && !held && <p role="alert">{message}</p>}
       <p role="status">
         {rows.length} of {report.rows.length} payments shown
       </p>
