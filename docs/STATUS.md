@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.27 verify 835 publication and recovery against employee approval evidence after a reservation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence |
-| Current item | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout |
+| Previous item | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout |
+| Current item | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / fb6d17a |
-| Scope / paths | Local payment evidence, reservation groups, signed employee and simulated bank tests. No external connections. |
-| Next concrete step | Review independent Finance and group reservation checks |
-| Next item in phase | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
-| Next queued package | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
+| Branch / base | feat/patient-link-alerts / e82cfcc |
+| Scope / paths | Disposable signed bank and 835 restoration tests in scripts/dispatch-restore.mjs. No live file transfer. |
+| Next concrete step | Review the 835 recovery drill for both release settings |
+| Next item in phase | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
+| Next queued package | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.26 evidence below. |
+| Verification | See dated F2.27 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1199,3 +1199,7 @@ Daily and registered reports check reservation history, intake acknowledgments a
 ### December 18, 2026 — F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout — awaiting_review
 
 The shared database check ties approval and reservation events to audit actors, employee roles and group attribution. Signed bank authorization requires a separate reviewer. Existing sandbox histories require matching role-only audit entries. Missing approvals stopped reservations. Missing approval or reservation audit entries blocked simulated bank requests and reports. Signed employee mobile checks, dispatch recovery under both release settings, restore, handoff and registered report browser drills passed on disposable PostgreSQL. npm run check passed 187 tests. All 24 Demo claims and the two-reviewer handoff passed. Production identity and funding remain external.
+
+### December 18, 2026 — F2.27 verify 835 publication and recovery against employee approval evidence after a reservation — awaiting_review
+
+scripts/dispatch-restore.mjs passed on disposable PostgreSQL for initiation and settlement. After a clean preflight, replacing the Finance employee with the reviewer blocked the sent flag. Two fresh worker runs left the same 835 on hold with one failure audit and no outbound file. Restoring the original fixture audit released the original document ID and digest once. Each scenario finished with one simulated bank submission and one reconciliation. This tests local delivery. It cannot recall a file already transmitted to a partner.

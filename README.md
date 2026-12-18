@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.27 verify 835 publication and recovery against employee approval evidence after a reservation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout · awaiting_review | Review independent Finance and group reservation checks | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
+| F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation · awaiting_review | Review the 835 recovery drill for both release settings | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -120,6 +120,57 @@ async function resume(target, bank, { batch, pending, command, record }, trigger
     const accepted = await current();
     assert.equal(accepted.bankDispatch.reference, record.bankReference);
     assert.equal(accepted.payment, 'INITIATED');
+    const challengePublication = async () => {
+      const queued = (await store.unsent()).filter((d) => d.claim_id === id && d.kind === '835');
+      assert.equal(queued.length, 1);
+      const doc = queued[0];
+      const digest = createHash('sha256').update(JSON.stringify(doc.payload)).digest('hex');
+      await store.verifyOutbound(doc);
+      // Simulate a restored audit conflict after preflight and before the sent flag commits.
+      const reservation = (
+        await target.db.query(
+          "UPDATE audit_events SET employee_id=$2 WHERE entity_id=$1 AND action='RESERVE' RETURNING id",
+          [id, reviewer],
+        )
+      ).rows;
+      assert.equal(reservation.length, 1);
+      await assert.rejects(store.sent(doc.id, digest), /BANK_EVIDENCE_MISMATCH/);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await tick();
+        const held = await current();
+        assert.equal(held.remit, 'READY');
+        assert.equal(held.payment, trigger === 'INITIATION' ? 'INITIATED' : 'SETTLED');
+        const [waiting] = await remittances();
+        assert.equal(waiting.id, doc.id);
+        assert.ok(waiting.failed && !waiting.sent);
+        await assert.rejects(
+          readFile(join(target.root, 'rehearsal', 'outbound', doc.id + '.json')),
+          { code: 'ENOENT' },
+        );
+        assert.equal(bank.submissions(), 1);
+      }
+      const attempts = await target.db.query(
+        "SELECT action FROM audit_events WHERE entity='local_document' AND entity_id=$1",
+        [doc.id],
+      );
+      assert.deepEqual(attempts.rows, [{ action: 'PUBLICATION_FAILED' }]);
+      await target.db.query('UPDATE audit_events SET employee_id=$2 WHERE id=$1', [
+        reservation[0].id,
+        originalFinance,
+      ]);
+      await tick();
+      const [sent] = await remittances();
+      assert.equal(sent.id, doc.id);
+      assert.equal(sent.sha256, digest);
+      assert.ok(sent.sent && !sent.failed);
+    };
+    const originalFinance = (
+      await target.db.query(
+        "SELECT employee_id FROM audit_events WHERE entity_id=$1 AND action='RESERVE'",
+        [id],
+      )
+    ).rows[0].employee_id;
+    if (trigger === 'INITIATION') await challengePublication();
     await tick();
     assert.equal((await remittances()).length, trigger === 'INITIATION' ? 1 : 0);
     assert.equal(paymentRegister(await run()).paid, 0);
@@ -133,6 +184,7 @@ async function resume(target, bank, { batch, pending, command, record }, trigger
     await assert.rejects(api.run('finance', settle), /command_conflict/);
     bank.settle(id);
     await api.run('finance', settle);
+    if (trigger === 'SETTLEMENT') await challengePublication();
     await tick();
     await tick();
     const docs = await remittances();
