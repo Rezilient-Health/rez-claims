@@ -29,7 +29,7 @@ import {
   OpsCommand,
   EmployerDirectory,
   ClaimsPatients,
-  RegistryClaimId,
+  RegistryClaimId, RegistryQuery, type RegistryPage, checkedRegistryPage,
   Overview,
   allowed,
   ReceiptId,
@@ -102,6 +102,7 @@ export function createApiServer(
       period?: ServicePeriod,
     ): Promise<RegisteredComparison | null>;
     registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
+    registryPage?(input: RegistryQuery): Promise<RegistryPage>;
     patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
     overview?(withCoverage?: boolean): Promise<Overview>;
@@ -343,6 +344,30 @@ export function createApiServer(
           return send(503, { error: 'probe_failed' });
         } finally {
           testing = false;
+        }
+      }
+      if (request.url === '/api/patients/search') {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        if (request.method !== 'POST') return send(405, { error: 'search_only' });
+        if (request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403, { error: 'synthetic_only' });
+        let body = '';
+        request.setEncoding('utf8');
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 2048) return send(413, { error: 'too_large' });
+        }
+        let query;
+        try {
+          query = RegistryQuery.parse(JSON.parse(body));
+        } catch {
+          return send(400, { error: 'invalid_filter' });
+        }
+        if (!local?.registryPage) return send(503, { error: 'unavailable' });
+        try {
+          return send(200, checkedRegistryPage(query, await local.registryPage(query)));
+        } catch {
+          return send(409, { error: 'registry_unavailable' });
         }
       }
       if (request.url === '/api/patients' || request.url?.startsWith('/api/patients?')) {

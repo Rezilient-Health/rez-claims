@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.23 scope patient history reads to a single verified claim identity · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.24 limit registry browsing and history pages to the requested results · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.22 open the correct patient history from a claim and compare repeat visits in Demo |
-| Current item | C2.23 scope patient history reads to a single verified claim identity |
+| Previous item | C2.23 scope patient history reads to a single verified claim identity |
+| Current item | C2.24 limit registry browsing and history pages to the requested results |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/scoped-patient-history / 19412ce |
-| Scope / paths | Contract, local database lookup, API, registry query and tests. Keep the authorized directory and Demo separate. |
-| Next concrete step | Move synthetic directory search and paging to the server while keeping exact claim links isolated |
-| Next item in phase | C2.24 limit registry browsing and history pages to the requested results |
-| Next queued package | C2.24 limit registry browsing and history pages to the requested results |
+| Branch / base | feat/paged-registry / ccfc45d |
+| Scope / paths | Synthetic registry search, query contract, database, API, Operations UI and browser drills. Existing roles and independent Demo preserved. |
+| Next concrete step | Verify that changes during paging cannot silently repeat or skip visits between requests |
+| Next item in phase | C2.25 guard patient history pagination against concurrent claims |
+| Next queued package | C2.25 guard patient history pagination against concurrent claims |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.23 evidence below. |
+| Verification | See dated C2.24 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -923,3 +923,7 @@ RP-1743. Updated local claim, remittance, receipt, registry and Demo components,
 ### December 17, 2026 — C2.23 scope patient history reads to a single verified claim identity — awaiting_review
 
 RP-1743. Updated patient contract, repeatable-read DB lookup, API, web registry, LOCAL_EVIDENCE and browser and API tests. npm run check passed all 148 tests. Isolated mixed receipt and Operations Chromium drills passed with the complete Demo, review, payment, 835 and phone coverage. Verified admin and sandbox permissions, no-store, invalid query and ambiguous response rejection, isolated corrupted patient link and unrelated subscriber access. The local preview returned one profile per request with five and one encounters respectively. Existing pg adapter deprecation warning remains. No live links or new roles. C2.9 still awaits approved mappings.
+
+### December 17, 2026 — C2.24 limit registry browsing and history pages to the requested results — awaiting_review
+
+RP-1743. Added a typed paged search to contracts, DB, API and Operations, with separate directory and visit controls, scoped claim navigation, and role and response validation. See LOCAL_EVIDENCE and OPERATIONS_WORKSPACE. npm run check passed 149 tests. Mixed receipt and Operations Chromium suites passed, including 19 patients, 11 visits, an off-page receipt mismatch in an isolated DB, shared subscriber coverage, 837 to 835 and payment reconciliation. The phone Demo passed all 18 actions and both documents at 320, 390 and 430px. Refreshed local preview returned ten summaries for 14 people and only ten visits on page two of 81. Legacy privileged GET remains available for synthetic compatibility. Pages use separate repeatable reads. Concurrent arrivals may shift offsets. Existing pg adapter warning and physical device review remain open. C2.9 still requires approved partner input.

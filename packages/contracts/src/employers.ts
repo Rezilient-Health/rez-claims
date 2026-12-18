@@ -66,3 +66,79 @@ export const ClaimsPatients = z.array(
   }),
 );
 export type ClaimsPatients = z.infer<typeof ClaimsPatients>;
+
+// Search terms stay in the body. Claim-linked requests cannot also browse a directory.
+export const registryPageSize = 10;
+const pageNumber = z.int().min(0).max(1_000_000);
+export const RegistryQuery = z.discriminatedUnion('mode', [
+  z.strictObject({
+    mode: z.literal('browse'),
+    search: z
+      .string()
+      .trim()
+      .max(96)
+      .regex(/^[^\x00-\x1f]*$/),
+    directoryPage: pageNumber,
+    selected: z.uuid().nullable(),
+    historyPage: pageNumber,
+  }),
+  z.strictObject({ mode: z.literal('claim'), claim: RegistryClaimId, historyPage: pageNumber }),
+]);
+export type RegistryQuery = z.infer<typeof RegistryQuery>;
+const patient = ClaimsPatients.element;
+export const RegistryPage = z.strictObject({
+  total: z.int().nonnegative(),
+  people: z
+    .array(
+      patient.pick({ id: true, token: true, name: true }).extend({
+        count: z.int().nonnegative(),
+      }),
+    )
+    .max(registryPageSize),
+  profile: patient.extend({ claims: patient.shape.claims.max(registryPageSize) }).nullable(),
+  historyTotal: z.int().nonnegative(),
+});
+export type RegistryPage = z.infer<typeof RegistryPage>;
+
+// Reject stale selections and responses that widen an exact claim lookup.
+export function checkedRegistryPage(query: RegistryQuery, data: unknown) {
+  const result = RegistryPage.parse(data);
+  const { profile, people, total, historyTotal } = result;
+  const fail = () => {
+    throw Error('REGISTRY_PAGE_MISMATCH');
+  };
+  const start = query.mode === 'browse' ? query.directoryPage * registryPageSize : 0;
+  if (
+    people.length !== Math.max(0, Math.min(registryPageSize, total - start)) ||
+    new Set(people.map((p) => p.id)).size !== people.length
+  )
+    fail();
+  if (!profile) {
+    if (people.length || historyTotal || total) fail();
+    return result;
+  }
+  const row = people.find((p) => p.id === profile.id);
+  if (
+    !row ||
+    row.token !== profile.token ||
+    row.name !== profile.name ||
+    historyTotal > row.count ||
+    profile.coverage.some((c) => c.personId !== profile.id) ||
+    profile.claims.length !==
+      Math.max(
+        0,
+        Math.min(registryPageSize, historyTotal - query.historyPage * registryPageSize),
+      ) ||
+    new Set(profile.claims.map((c) => c.id)).size !== profile.claims.length
+  )
+    fail();
+  if (query.mode === 'claim') {
+    if (
+      total !== 1 ||
+      historyTotal !== row?.count ||
+      (query.historyPage === 0 && profile.claims[0]?.id !== query.claim)
+    )
+      fail();
+  } else if (profile.id !== (query.selected ?? people[0]?.id)) fail();
+  return result;
+}

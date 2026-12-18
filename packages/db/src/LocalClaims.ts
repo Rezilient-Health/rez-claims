@@ -1,4 +1,5 @@
-import { claimsPatients } from './claimsPatients.js';
+import type { RegistryQuery } from '@rez-claims/contracts';
+import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
 import {
   dispatchReserved,
@@ -1315,6 +1316,9 @@ export function createLocalClaims(
         },
         { isolationLevel: 'RepeatableRead' },
       );
+    },
+    async registryPage(query: RegistryQuery) {
+      return db.$transaction((tx) => registryPage(tx, query), { isolationLevel: 'RepeatableRead' });
     },
     async patients(claimId?: string) {
       return db.$transaction((tx) => claimsPatients(tx, claimId), { isolationLevel: 'RepeatableRead' });

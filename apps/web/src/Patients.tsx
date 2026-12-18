@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ClaimsPatients, RegistryClaimId } from '@rez-claims/contracts';
+import {
+  checkedRegistryPage,
+  RegistryClaimId,
+  registryPageSize,
+  type RegistryQuery,
+} from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
 export function PatientHistoryLink({
@@ -26,67 +31,48 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
   const [search, filter] = useState('');
   const [selected, select] = useState('');
   const [page, turn] = useState(0);
+  const [directoryPage, browse] = useState(0);
+  const request: RegistryQuery =
+    fromClaim === null
+      ? {
+          mode: 'browse',
+          search: search.trim(),
+          directoryPage,
+          selected: selected || null,
+          historyPage: page,
+        }
+      : { mode: 'claim', claim: fromClaim, historyPage: page };
   const query = useQuery({
-    queryKey: ['operations', 'patients', fromClaim],
-    queryFn: async () => {
-      if (fromClaim !== null && !RegistryClaimId.safeParse(fromClaim).success) return [];
-      const r = await fetch('/api/patients' + (fromClaim ? '?claim=' + fromClaim : ''));
-      if (!r.ok) throw Error('REGISTRY_UNAVAILABLE');
-      return ClaimsPatients.parse(await r.json());
+    queryKey: ['operations', 'patients', request],
+    queryFn: async ({ signal }) => {
+      if (request.mode === 'claim' && !RegistryClaimId.safeParse(request.claim).success)
+        return null;
+      const response = await fetch('/api/patients/search', {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+        body: JSON.stringify(request),
+      });
+      if (!response.ok) throw Error('REGISTRY_UNAVAILABLE');
+      return checkedRegistryPage(request, await response.json());
     },
     retry: false,
     gcTime: 0,
   });
-  if (query.isPending) return <p role="status">Loading patient registry…</p>;
-  if (query.isError)
-    return (
-      <p role="alert">
-        Cannot verify patient links or enrollment history.{' '}
-        <button className="link" onClick={() => query.refetch()}>
-          Retry
-        </button>
-      </p>
-    );
-  const linked =
-    fromClaim === null
-      ? []
-      : query.data.filter((person) => person.claims.some((claim) => claim.id === fromClaim));
-  if (fromClaim !== null && linked.length !== 1)
-    return (
-      <section className="panel patient-registry">
-        <p role="alert">Cannot identify a single patient for this claim.</p>
-        <p>
-          <Link className="patient-history-link" to="/operations?tab=Patients">
-            Browse patients
-          </Link>
-        </p>
-      </section>
-    );
-  const term = search.trim().toLowerCase();
-  const matches = (value: string) => value.toLowerCase().includes(term);
-  const people =
-    fromClaim !== null
-      ? linked
-      : query.data
-          .filter(
-            (person) =>
-              [person.name ?? '', person.token, person.id].some(matches) ||
-              person.claims.some((c) => matches(c.id)),
-          )
-          .sort(
-            (a, b) =>
-              Number(!!b.name) - Number(!!a.name) ||
-              (b.claims[0]?.receivedAt ?? '').localeCompare(a.claims[0]?.receivedAt ?? ''),
-          );
-  const person = people.find((p) => p.id === selected) ?? people[0];
-  const claims = person?.claims.filter((c) => matches(c.id)) ?? [];
-  const rows =
-    fromClaim !== null
-      ? [...claims].sort((a, b) => Number(b.id === fromClaim) - Number(a.id === fromClaim))
-      : claims.length
-        ? claims
-        : (person?.claims ?? []);
-  const offset = Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1)) * 10;
+  const people = query.data?.people ?? [];
+  const person = query.data?.profile;
+  const total = query.data?.total ?? 0;
+  const historyTotal = query.data?.historyTotal ?? 0;
+  const offset = page * registryPageSize;
+  function changeDirectory(next: number) {
+    browse(next);
+    select('');
+    turn(0);
+  }
+  function changeHistory(next: number) {
+    if (person && !fromClaim) select(person.id);
+    turn(next);
+  }
   return (
     <section className="panel patient-registry" aria-label="Claims patient registry">
       <div className="tools">
@@ -103,42 +89,85 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
           </Link>
         </p>
       ) : (
-        <div className="registry-fields">
-          <label>
-            Find a patient or claim
-            <input
-              type="search"
-              placeholder="Name, token or ID"
-              value={search}
-              onChange={(e) => {
-                filter(e.target.value);
-                select('');
-                turn(0);
-              }}
-            />
-          </label>
-          <label>
-            Patient record
-            <select
-              disabled={!people.length}
-              value={person?.id ?? ''}
-              onChange={(e) => {
-                select(e.target.value);
-                turn(0);
-              }}
-            >
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name ?? p.token} · {p.claims.length}{' '}
-                  {p.claims.length === 1 ? 'claim' : 'claims'}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <>
+          <div className="registry-fields">
+            <label>
+              Find a patient or claim
+              <input
+                type="search"
+                maxLength={96}
+                placeholder="Name, token or ID"
+                value={search}
+                onChange={(e) => {
+                  filter(e.target.value);
+                  changeDirectory(0);
+                }}
+              />
+            </label>
+            <label>
+              Patient record
+              <select
+                disabled={!people.length}
+                value={person?.id ?? ''}
+                onChange={(e) => {
+                  select(e.target.value);
+                  turn(0);
+                }}
+              >
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name ?? p.token} · {p.count} {p.count === 1 ? 'claim' : 'claims'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {(directoryPage > 0 || total > registryPageSize) && (
+            <div className="tools">
+              <button
+                className="link"
+                disabled={!directoryPage}
+                onClick={() => changeDirectory(directoryPage - 1)}
+              >
+                Previous patients
+              </button>
+              {people.length > 0 && (
+                <span>
+                  {directoryPage * registryPageSize + 1}–
+                  {directoryPage * registryPageSize + people.length} of {total} patients
+                </span>
+              )}
+              <button
+                className="link"
+                disabled={(directoryPage + 1) * registryPageSize >= total}
+                onClick={() => changeDirectory(directoryPage + 1)}
+              >
+                Next patients
+              </button>
+            </div>
+          )}
+        </>
       )}
-      {!person ? (
-        <p>No matching patient records.</p>
+      {query.isPending ? (
+        <p role="status">Loading patient registry…</p>
+      ) : query.isError ? (
+        <p role="alert">
+          Cannot verify patient links or enrollment history.{' '}
+          <button className="link" onClick={() => query.refetch()}>
+            Retry
+          </button>
+          {fromClaim === null && (
+            <button className="link" onClick={() => changeDirectory(0)}>
+              Reset selection
+            </button>
+          )}
+        </p>
+      ) : !person ? (
+        fromClaim !== null ? (
+          <p role="alert">Cannot identify a single patient for this claim.</p>
+        ) : (
+          <p>No matching patient records.</p>
+        )
       ) : (
         <>
           <div className="registry-profile">
@@ -167,8 +196,8 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
               Eligibility ID · {c.eligibilityId}
             </p>
           ))}
-          <h3>Claim history · {rows.length}</h3>
-          {rows.slice(offset, offset + 10).map((c) => (
+          <h3>Claim history · {historyTotal}</h3>
+          {person.claims.map((c) => (
             <article key={c.id}>
               {c.id === fromClaim && (
                 <p>
@@ -196,18 +225,20 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
               </div>
             </article>
           ))}
-          {rows.length > 10 && (
+          {(historyTotal > registryPageSize || page > 0) && (
             <div className="tools">
-              <button className="link" disabled={!offset} onClick={() => turn(offset / 10 - 1)}>
+              <button className="link" disabled={!offset} onClick={() => changeHistory(page - 1)}>
                 Previous
               </button>
               <span>
-                {offset + 1}–{Math.min(rows.length, offset + 10)} of {rows.length}
+                {person.claims.length
+                  ? offset + 1 + '–' + (offset + person.claims.length) + ' of ' + historyTotal
+                  : 'No more claims'}
               </span>
               <button
                 className="link"
-                disabled={offset + 10 >= rows.length}
-                onClick={() => turn(offset / 10 + 1)}
+                disabled={offset + registryPageSize >= historyTotal}
+                onClick={() => changeHistory(page + 1)}
               >
                 Next
               </button>

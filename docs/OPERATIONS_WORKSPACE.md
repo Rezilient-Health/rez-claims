@@ -8,6 +8,12 @@ Use the **Operations section** picker to reach Claims, Payments, Reports and oth
 
 After building the web preview, run `node scripts/phone-demo.mjs` for an isolated touchscreen walkthrough at 320, 390 and 430 CSS pixels. It uses a temporary Demo fixture and checks all 18 actions including escalation, funding shortfall, payment, reconciliation and access to both documents. The Operations and registered report browser drills check the queues, navigation, rate comparisons, payment register and employer reporting. These tests emulate phones in Chromium. Physical iOS and Android review remains open.
 
+## Find a patient or claim
+
+Open [Patients](http://127.0.0.1:4311/operations?tab=Patients) as an administrator or sandbox user. Search by synthetic name, individual token, patient ID or claim ID. **Next patients** changes the list of matching people. Select a record to open its history. **Next** below the claim list moves through that person's visits. A claim ID search narrows the displayed visits. Clear the search to browse again.
+
+Opening **View patient history across runs** from a receipt, claim or remittance pins the selected claim first. This view shows one person's visits even when a subscriber and dependent share coverage. Choose **Browse all patients** to leave the focused view. If the underlying selection changes, reset the selection and verify the patient ID before continuing.
+
 ## First rehearsal
 
 1. Open Tests and run 14 scenarios. Wait for the local worker to archive, price and publish the synthetic acknowledgments. The checks use fixed baseline prices in cents and expected rejection and hold reasons. The [scenario evidence panel](LOCAL_EVIDENCE.md#following-a-scenario-after-intake) retains the baseline check after a matching approval and tracks payment separately. Select **Open payments** to follow outstanding approvals or **Evidence issues** to investigate discrepancies. Custom reference runs, replays and S3 runs are outside this baseline.

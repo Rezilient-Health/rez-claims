@@ -302,6 +302,73 @@ await browserSandbox(async ({ url, root: base, db }) => {
             : null,
       };
     });
+    // Add eight unrelated pairs and one recurring person per receipt.
+    const local = createLocalClaims(url);
+    try {
+      for (let i = 0; i < 8; i++) {
+        const sample = JSON.parse(bytes.toString());
+        sample.envelope = sample.envelope.replaceAll('000000001', '00000002' + i);
+        sample.companions[1].companion.memberId = 'SYN-M6000' + i;
+        sample.companions[2].companion.memberId = 'SYN-M7000' + i;
+        const seen = new Set((await receipts.list()).map((row) => row.id));
+        await poll('page-' + i + '.json', Buffer.from(JSON.stringify(sample)));
+        const added = (await receipts.list()).find((r) => !seen.has(r.id));
+        assert.equal((await indexMixedReceipt(receipts, archive, added.id)).status, 'indexed');
+      }
+      const browse = {
+        mode: 'browse',
+        search: '',
+        directoryPage: 0,
+        selected: null,
+        historyPage: 0,
+      };
+      const firstPage = await local.registryPage(browse);
+      const secondPage = await local.registryPage({ ...browse, directoryPage: 1 });
+      assert.equal(firstPage.total, 19);
+      assert.equal(firstPage.people.length, 10);
+      assert.equal(secondPage.people.length, 9);
+      assert.equal(new Set([...firstPage.people, ...secondPage.people].map((p) => p.id)).size, 19);
+      assert.ok(firstPage.people.every((p) => !('claims' in p) && !('coverage' in p)));
+      const start = { mode: 'claim', claim: detail.claims[0].claimId, historyPage: 0 };
+      const one = await local.registryPage(start);
+      const two = await local.registryPage({ ...start, historyPage: 1 });
+      assert.equal(one.historyTotal, 11);
+      assert.equal(one.profile.claims[0].id, start.claim);
+      assert.equal(one.profile.claims.length, 10);
+      assert.equal(two.profile.claims.length, 1);
+      assert.equal(
+        new Set([...one.profile.claims, ...two.profile.claims].map((c) => c.id)).size,
+        11,
+      );
+      assert.equal((await local.registryPage({ ...browse, search: start.claim })).historyTotal, 1);
+      assert.equal((await local.registryPage({ ...browse, search: '%' })).total, 0);
+      await assert.rejects(
+        local.registryPage({ ...browse, selected: secondPage.people[0].id }),
+        /PATIENT_SELECTION_CHANGED/,
+      );
+      if (process.argv.includes('--browser')) {
+        const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+        await reviewMixedFiles(base, receipts, original, duplicate, null, local, {
+          claim: start.claim,
+          token: one.profile.token,
+        });
+      }
+      const byToken = { ...browse, search: one.profile.token };
+      const latest = await local.registryPage(byToken);
+      assert.ok(latest.profile.claims.every((c) => c.receipt !== original.id));
+      // Only the oldest encounter is outside this history page. Change its
+      // receipt metadata in this disposable database, leaving archive bytes intact.
+      await db.query(
+        "UPDATE inbound_files SET sha256=repeat('0',64),archive_ref=repeat('0',64)||'.bin' WHERE receipt_id=$1",
+        [original.id],
+      );
+      await assert.rejects(local.registryPage(byToken), /PATIENT_LINK_MISMATCH/);
+      console.log(
+        'Registry paging verified 19 people and 11 visits, including a pinned older claim.',
+      );
+    } finally {
+      await local.close();
+    }
     const path = new URL('../apps/web/src/mixedReceipt.json', import.meta.url);
     if (process.argv.includes('--write-example'))
       await writeFile(path, JSON.stringify(example, null, 2) + '\n');

@@ -5,7 +5,7 @@ import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
 import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
 
-export async function reviewMixedFiles(root, intake, original, duplicate, familyId, local) {
+export async function reviewMixedFiles(root, intake, original, duplicate, familyId, local, paging) {
   const server = createApiServer(createPreview(root), intake, local);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -24,6 +24,41 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
     const page = await browser.newPage({ hasTouch: true });
     page.setDefaultTimeout(6000);
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    if (paging) {
+      const registry = page.getByRole('region', { name: 'Claims patient registry' });
+      const find = registry.getByLabel('Find a patient or claim');
+      const button = (name) => registry.getByRole('button', { name, exact: true });
+      const requests = [];
+      page.on('request', (r) => {
+        if (r.url().includes('/api/patients')) requests.push(r.url());
+      });
+      await page.goto(origin + '/operations?tab=Patients');
+      await registry.getByText('1–10 of 19 patients').waitFor();
+      await checkResizing(page, registry);
+      await checkPhonePanel(page, registry);
+      await page.setViewportSize({ width: 320, height: 760 });
+      await button('Next patients').tap();
+      await registry.getByText('11–19 of 19 patients').waitFor();
+      await button('Previous patients').tap();
+      await registry.getByText('1–10 of 19 patients').waitFor();
+      await find.fill(paging.token.toLowerCase());
+      await registry.getByText('Claim history · 11').waitFor();
+      await button('Next').tap();
+      await registry.getByText('11–11 of 11').waitFor();
+      assert.equal(await registry.locator('article').count(), 1);
+      await find.fill('%');
+      await registry.getByText('No matching patient records.').waitFor();
+      await page.goto(origin + '/operations?tab=Patients&fromClaim=' + paging.claim);
+      await registry.getByText('Selected claim').waitFor();
+      await button('Next').tap();
+      await registry.getByText('11–11 of 11').waitFor();
+      await button('Previous').tap();
+      await registry.getByText('Selected claim').waitFor();
+      assert.ok(
+        requests.length >= 7 && requests.every((url) => url === origin + '/api/patients/search'),
+      );
+      return;
+    }
     if (familyId) {
       await page.goto(origin + '/operations?tab=Patients');
       const registry = page.getByRole('region', { name: 'Claims patient registry' });
@@ -62,9 +97,13 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.getByText('Rejected at intake · Duplicate').waitFor();
       await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
       await checkPhonePanel(page, dialog);
-      const focused = page.waitForResponse((response) => response.url().includes('/api/patients?claim='));
+      const focused = page.waitForResponse((response) =>
+        response.url().endsWith('/api/patients/search'),
+      );
       await dialog.getByRole('link', { name: 'View patient history across runs' }).tap();
-      assert.deepEqual(await (await focused).json(), [person]);
+      const result = await (await focused).json();
+      assert.equal(result.total, 1);
+      assert.deepEqual(result.profile, person);
       await registry.getByText(person.id, { exact: true }).waitFor();
       await registry.getByText('Claim history · 5').waitFor();
       assert.equal(await registry.locator('article').count(), 5);
@@ -81,7 +120,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText('Avery Example', { exact: true }).waitFor();
       await registry.getByText('Claim history · 1').waitFor();
       let reads = 0;
-      await page.route('**/api/patients*', (route) => {
+      await page.route('**/api/patients**', (route) => {
         reads++;
         return route.abort();
       });

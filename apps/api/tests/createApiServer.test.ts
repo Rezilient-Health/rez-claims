@@ -241,8 +241,23 @@ test('registry requires directory access even without a configured store', async
     });
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
+    const pageResponse = await fetch('http://127.0.0.1:' + address.port + '/api/patients/search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+      body: JSON.stringify({
+        mode: 'browse',
+        search: '',
+        selected: null,
+        directoryPage: 0,
+        historyPage: 0,
+      }),
+    });
+    assert.equal(pageResponse.status, expected);
+    assert.equal(pageResponse.headers.get('cache-control'), 'no-store');
     for (const suffix of ['', '?claim=fee250a1-ace2-4761-a03b-757b1d3a0459']) {
-      const response: Response = await fetch('http://127.0.0.1:' + address.port + '/api/patients' + suffix);
+      const response: Response = await fetch(
+        'http://127.0.0.1:' + address.port + '/api/patients' + suffix,
+      );
       assert.equal(response.status, expected);
       assert.equal(response.headers.get('cache-control'), 'no-store');
     }
@@ -311,4 +326,78 @@ test('a claim lookup cannot fall back to a directory, unrelated person or ambigu
   assert.equal((await fetch(url)).status, 409);
   records = [];
   assert.deepEqual(await (await fetch(url)).json(), []);
+});
+
+test('patient search bounds input and rejects a widened claim response', async (t) => {
+  const id = 'fee250a1-ace2-4761-a03b-757b1d3a0459';
+  const second = 'c0121fb0-edb5-4d39-a74b-745d1d101fed';
+  let calls = 0;
+  const server = createApiServer(
+    undefined,
+    undefined,
+    {
+      worklist: async () => ({ total: 0, items: [] }),
+      list: async () => [],
+      command: async () => {},
+      registryPage: async () => {
+        calls++;
+        const first = { id, token: 'SYN-M1', name: null, count: 1 };
+        return {
+          total: 2,
+          people: [first, { ...first, id: second, token: 'SYN-M2' }],
+          profile: {
+            ...first,
+            birthDate: null,
+            coverage: [],
+            claims: [
+              {
+                id,
+                receipt: second,
+                submittedPayerId: 'SYN-P',
+                serviceDate: '2026-12-15',
+                receivedAt: '2026-12-16T10:00:00Z',
+                type: '837P',
+                batch: null,
+                state: 'INDEXED',
+              },
+            ],
+          },
+          historyTotal: 1,
+        };
+      },
+    },
+    'admin',
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = 'http://127.0.0.1:' + address.port + '/api/patients/search';
+  const post = (input: unknown) =>
+    fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
+      body: JSON.stringify(input),
+    });
+  const query = { mode: 'claim', claim: id, historyPage: 0 };
+  const browse = { mode: 'browse', search: '', selected: null, directoryPage: 0, historyPage: 0 };
+  assert.equal((await fetch(url)).status, 405);
+  for (const invalid of [
+    { ...query, search: '' },
+    { ...query, historyPage: -1 },
+    { ...browse, directoryPage: 1.5 },
+    { ...browse, search: 'x'.repeat(97) },
+  ])
+    assert.equal((await post(invalid)).status, 400);
+  assert.equal((await post({ ...browse, search: 'x'.repeat(3000) })).status, 413);
+  assert.equal(calls, 0);
+  const blocked = await post(query);
+  assert.equal(blocked.status, 409);
+  assert.deepEqual(await blocked.json(), { error: 'registry_unavailable' });
+  assert.equal((await post(browse)).status, 200);
+  assert.equal(calls, 2);
 });
