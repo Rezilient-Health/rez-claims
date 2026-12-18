@@ -120,6 +120,23 @@ await browserSandbox((lab) =>
         { action: 'reserve', id: rows[1].id, version: rows[1].version + 1 },
         'finance',
       );
+      const reservationRow = async (row) =>
+        (await store.overview()).rows.find((c) => c.id === row.id);
+      assert.equal((await reservationRow(rows[1])).reservationIssue, undefined);
+      const savedActor = await lab.db.query(
+        "SELECT actor_id FROM local_events WHERE claim_id=$1 AND action='RESERVE'", [rows[1].id],
+      );
+      const setActor = (actor) => lab.db.query(
+        "UPDATE local_events SET actor_id=$2 WHERE claim_id=$1 AND action='RESERVE'",
+        [rows[1].id, actor],
+      );
+      await setActor(null);
+      const noActor = await reservationRow(rows[1]);
+      assert.equal(noActor.missingPaymentActor, true);
+      assert.equal(noActor.missingBatchApproval, undefined);
+      assert.equal(noActor.reservationIssue, true);
+      await setActor(savedActor.rows[0].actor_id);
+      assert.equal((await reservationRow(rows[1])).missingPaymentActor, undefined);
       const duplicate = (await store.list(undefined, ids[0]))[0].claims.find(
         (c) => c.scenario === 'possible-duplicate',
       );
@@ -152,9 +169,15 @@ await browserSandbox((lab) =>
       assert.equal(new URL(page.url()).searchParams.get('claim'), duplicate.id);
       await focused.getByRole('link', { name: 'Open claim' }).tap();
       await page.getByText(/Comparison unavailable/).waitFor();
+      const openActions = async () => {
+        await page.getByRole('button', { name: 'Claim actions', exact: true }).tap();
+        await page.getByRole('dialog', { name: 'Claim actions' }).waitFor();
+      };
+      await openActions();
       assert.equal(await page.getByRole('button', { name: 'Reserve funds' }).count(), 0);
       await changeDecision(duplicate.receipt);
       await page.reload();
+      await openActions();
       await page.getByRole('button', { name: 'Reserve funds' }).waitFor();
       console.log('Verified duplicate alert navigation, blocked report and export, and recovery.');
       await lab.db.query(
@@ -165,6 +188,10 @@ await browserSandbox((lab) =>
       assert.equal(finance.total, 2);
       for (const row of rows) {
         const alert = finance.rows.find((a) => a.claim === row.id);
+        const overview = await reservationRow(row);
+        assert.equal(overview.reservationIssue, true);
+        assert.equal(overview.missingBatchApproval, row === rows[1] ? true : undefined);
+        assert.equal(overview.missingPaymentActor, undefined);
         assert.equal(alert.kind, 'Reservation mismatch');
         assert.equal(alert.missingApproval, row === rows[1] ? true : undefined);
         await assert.rejects(

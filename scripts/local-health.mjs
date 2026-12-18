@@ -90,7 +90,16 @@ try {
     ]),
   );
   if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
+  // Counts can overlap. A missing approval can also invalidate the 835 history.
+  const evidence = {
+    reservationConflicts: queue.rows.filter((r) => r.reservationIssue).length,
+    missingBatchApprovals: queue.rows.filter((r) => r.missingBatchApproval).length,
+    missingPaymentActors: queue.rows.filter((r) => r.missingPaymentActor).length,
+    remittanceConflicts: queue.rows.filter((r) => r.responseIssue).length,
+    approvalAuditConflicts: queue.rows.filter((r) => r.approvalAuditIssue).length,
+  };
   const review =
+    Object.values(evidence).some((count) => count > 0) ||
     alerts.total > 0 ||
     counts.responseVerificationFailures > 0 ||
     counts.bankMismatches > 0 ||
@@ -110,6 +119,7 @@ try {
       queueMs,
       receipts: receipts.length,
       activeAlerts: alerts.total,
+      ...evidence,
       duplicates: receipts.filter((r) => r.duplicateOf).length,
       ...counts,
     }),

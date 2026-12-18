@@ -10,6 +10,16 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
 5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
 
+### Investigate payment evidence flags
+
+The health check counts affected claims. A single claim can appear under several checks. Do not add the counts together. Open **Operations → Reports → Payment evidence** to find affected claims. Review stays required while approval, reservation or remittance evidence is disputed.
+
+- **Batch approval list missing** means the reservation refers to a group with no matching approval list in its own run. Compare the original run, trace and group approval audit. An approval from a different run cannot substitute for that list.
+- **Approval or reservation actor ID missing** means a posting lacks the recorded identity needed to verify who performed that step. Check the original approval and reservation history. Do not assign the current operator to an earlier posting.
+- **835 history** can reflect a failure to verify the underlying reservation even when an acknowledgment is recorded. Check the payment evidence before attempting another delivery.
+
+Keep the original history intact. Recover only from verified matching records. If they are unavailable, leave the hold in place.
+
 ## Check the main review queue
 
 The home page reads the Operations overview at `/api/operations`. A successful `/healthz` response alone does not verify the queue. Check `queueClaims`, `queueRuns` and `queueMs` in the local health report. A failure at `review_queue_api_version` means the API is missing claim revisions. Verify migrations and Demo history before updating local services. Preserve the existing database and volumes.

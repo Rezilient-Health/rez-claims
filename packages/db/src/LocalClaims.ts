@@ -1214,9 +1214,10 @@ export function createLocalClaims(
             acks,
             await responseIssues(tx, undefined, pending),
             await bankFindings(tx),
-            new Set(
-              (await tx.$queryRaw<{ claim_id: string }[]>`SELECT claim_id FROM (${blockedReservations}) affected`)
-                .map((r) => r.claim_id),
+            new Map(
+              (await tx.$queryRaw<{ claim_id: string; missing_approval: boolean }[]>
+                `SELECT claim_id, missing_approval FROM (${blockedReservations}) affected`)
+                .map((r) => [r.claim_id, r.missing_approval] as const),
             ),
           ] as const;
         },
@@ -1322,6 +1323,10 @@ export function createLocalClaims(
               reasons: c.reasons,
               amount,
               ...(invalidReservation ? { reservationIssue: true } : {}),
+              ...(blockedMembers.get(c.id) ? { missingBatchApproval: true } : {}),
+              ...(invalidReservation && history.some((e) =>
+                (e.action === 'APPROVE' || e.action === 'RESERVE') && !e.actor_id
+              ) ? { missingPaymentActor: true } : {}),
               ...(history.some(e => e.action === 'PAYOUT_REVIEWED') && !bankProblems.has(c.id) ? { payoutReviewed: true } : {}),
               ...(c.bank_dispatch
                 ? {

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.48 verify the combined Operations payment and remittance changes in the local stack · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.47 check remittance handoff across shared payment and reporting views |
-| Current item | F2.48 verify the combined Operations payment and remittance changes in the local stack |
+| Previous item | F2.48 verify the combined Operations payment and remittance changes in the local stack |
+| Current item | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3cca963 |
-| Scope / paths | Synthetic application images and read-only browser checks. Preserve volumes, existing claims and PostgreSQL. Baseline 1128 claims, 82 runs, 1134 receipts and 611 active alerts. |
-| Next concrete step | Compare the flagged reservations with the current evidence rules without changing stored history |
-| Next item in phase | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
-| Next queued package | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
+| Branch / base | feat/patient-link-alerts / c82b36b |
+| Scope / paths | Read-only reservation and remittance diagnostics, aggregate local health and isolated checks. Do not infer historic employee identities or repair existing evidence. |
+| Next concrete step | Review payment evidence gaps and separate archived responses from missing deliveries in the aging alerts |
+| Next item in phase | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
+| Next queued package | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.48 evidence below. |
+| Verification | See dated F2.49 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1367,3 +1367,7 @@ Added shared archived reply evidence to Operations, payment consistency checks, 
 ### December 18, 2026 — F2.48 verify the combined Operations payment and remittance changes in the local stack — awaiting_review
 
 Rebuilt and refreshed only web, API and worker with Docker Compose. Counts stayed at 1128 claims, 82 runs and 1134 receipts. All 24 isolated Demo scenarios passed. Read-only specialist draft, follow-up, 835 audit, queue, report and Demo checks passed including 320, 660 and 1440 pixels. A first report check timed out and an alert request returned 500. Sequential retry and three paired queue and alert requests passed (580–2238 ms). No persistent cause proven. Local health remains review with one funding wait and age-sensitive alerts (611 before, 642 later). Overview flagged 45 reservations including three with approval, bank and reply flags. No history repairs or migrations. Human review pending.
+
+### December 18, 2026 — F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue — awaiting_review
+
+Overview, daily reports and local health now distinguish missing batch lists from missing actor IDs. Read-only PostgreSQL counts matched the refreshed local app and Chromium report (42 missing batch approvals, three missing actor records with overlapping approval and 835 flags). Totals and export stayed withheld. No records repaired. Docker web, API and worker healthy. Health exit 2 for review, 1128 claims, 82 runs, 1134 receipts and one funding wait. TypeScript/web builds, 198 npm tests, isolated 44-alert mobile test and read-only smoke passed. Phone Demo passed at 320, 390 and 430 pixels using temporary fixtures. Original approval evidence and human review remain outstanding.

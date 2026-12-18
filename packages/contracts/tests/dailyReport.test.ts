@@ -115,3 +115,18 @@ test('pending 835 replies are separate from acceptance and do not disclose recei
   assert.equal(damaged.csv, null);
   assert.equal(damaged.totals.repliesToConfirm, 0);
 });
+
+test('missing approval records explain the hold without counting a claim twice', () => {
+  const rows = [
+    { ...current, reservationIssue: true, missingBatchApproval: true as const },
+    { ...current, id: randomUUID(), reservationIssue: true, missingPaymentActor: true as const,
+      approvalAuditIssue: true, responseIssue: true },
+  ];
+  const report = dailyReport({ runs: [local], rows }, {});
+  assert.equal(report.conflicts, 2);
+  assert.equal(report.csv, null);
+  assert.deepEqual(report.evidence.map((item) => item.reasons), [
+    ['Approval and reservation', 'Batch approval list missing'],
+    ['Approval audit', 'Approval or reservation actor ID missing', '835 history'],
+  ]);
+});

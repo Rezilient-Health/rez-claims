@@ -2,7 +2,7 @@
 // submit a claim. Compare the displayed totals to the exact overview rendered.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { FrameworkStatusSchema, Overview, dailyReport } from '@rez-claims/contracts';
+import { FrameworkStatusSchema, Overview, allowed, dailyReport } from '@rez-claims/contracts';
 
 const origin = 'http://127.0.0.1:4311';
 const status = await fetch(origin + '/api/status', { redirect: 'error' });
@@ -46,6 +46,19 @@ try {
   ]) {
     const line = page.locator('.op-line').filter({ hasText: label });
     assert.equal(await line.locator('strong').innerText(), withheld ? 'Withheld' : String(value));
+  }
+  const evidence = page.getByRole('region', { name: 'Payment evidence', exact: true });
+  const finance = allowed(data.role, 'reserve') || allowed(data.role, 'register_employer');
+  for (const [flag, label] of [
+    ['missingBatchApproval', 'Batch approval list missing'],
+    ['missingPaymentActor', 'Approval or reservation actor ID missing'],
+  ]) {
+    const expected = finance ? data.rows.filter((row) => row[flag]).length : 0;
+    assert.equal(await evidence.locator('.op-line').filter({ hasText: label }).count(), expected);
+    console.log(label, expected);
+  }
+  if (report.conflicts) {
+    assert.equal(await page.getByRole('button', { name: 'Download daily CSV' }).count(), 0);
   }
   await fit();
   await page.goto(origin + '/demo/queue');

@@ -193,6 +193,8 @@ export const Overview = z.object({
       remit: z.string(),
       referenceIssues: z.array(ReferenceIssue).optional(),
       reservationIssue: z.boolean().optional(),
+      missingBatchApproval: z.literal(true).optional(),
+      missingPaymentActor: z.literal(true).optional(),
       approvalAuditIssue: z.boolean().optional(),
       bankIssue: z.boolean().optional(),
       responseIssue: z.boolean().optional(),

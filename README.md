@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.48 verify the combined Operations payment and remittance changes in the local stack · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.47 check remittance handoff across shared payment and reporting views | F2.48 verify the combined Operations payment and remittance changes in the local stack · awaiting_review | Compare the flagged reservations with the current evidence rules without changing stored history | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
+| F2.48 verify the combined Operations payment and remittance changes in the local stack | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue · awaiting_review | Review payment evidence gaps and separate archived responses from missing deliveries in the aging alerts | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
