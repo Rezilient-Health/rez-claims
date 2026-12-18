@@ -268,6 +268,31 @@ await browserSandbox(async ({ url, root: base, db }) => {
     // and each independently so changing one row cannot mask another hold.
     const combined = await review(missing, { enrollments, routes: routes.slice(0, 2) });
     assert.deepEqual(combined.claims, [held.claims[0], baseline.claims[1], gap.claims[2]]);
+    // Re-run the archived receipt with each independent source change. Export
+    // only the dated match counts and disposition, never the identity inputs.
+    const overlap = await review(inputs, {
+      enrollments: [
+        ...enrollments,
+        { ...enrollments[0], enrollment: 'SYN-ALT', person: 'SYN-OTHER' },
+      ],
+      routes: [...routes, { ...routes[2], contract: 'SYN-ALT', schedule: 'SYN-ALT' }],
+    });
+    const expired = await review(inputs, {
+      enrollments: enrollments.map((e, i) => i === 0 ? { ...e, end: '2026-04-09' } : e),
+      routes: routes.map((r, i) => i === 2 ? { ...r, end: '2026-04-09' } : r),
+    });
+    for (const [result, first, third] of [
+      [overlap, 'ENROLLMENT_AMBIGUOUS', 'ROUTE_AMBIGUOUS'],
+      [expired, 'PERSON_UNVERIFIED', 'ROUTE_MISSING'],
+    ]) {
+      assert.deepEqual(result.claims[1], baseline.claims[1]);
+      for (const [index, owner, reason] of [[0, 'Benefits', first], [2, 'Pricing', third]]) {
+        const row = result.claims[index];
+        assert.deepEqual([row.status, row.owner, row.reason], ['held', owner, reason]);
+        assert.equal(row.lines, undefined);
+        assert.equal(row.evidence[0].date, '2026-04-10');
+      }
+    }
     const example = baseline.claims.map(({ claim, group, lines }, i) => {
       const initial = combined.claims[i];
       const { contract, schedule, funding, plan } = lines[0];
@@ -298,6 +323,20 @@ await browserSandbox(async ({ url, root: base, db }) => {
                 owner: initial.owner,
                 reason: initial.reason,
                 rosterMatches: initial.evidence[0].rosterMatches,
+                checks: [expired, overlap, baseline].map((result, index) => {
+                  const outcome = result.claims[i];
+                  const matched = outcome.status === 'matched';
+                  const evidence = matched ? outcome.lines : outcome.evidence;
+                  assert.equal(evidence.length, claim.lines.length);
+                  assert.equal(matched, index === 2);
+                  return {
+                    sample: ['expired', 'overlap', 'verified'][index],
+                    end: index === 0 ? '2026-04-09' : period.end,
+                    status: outcome.status,
+                    reason: outcome.reason ?? null,
+                    dates: evidence.map(({ date, individualMatches }) => ({ date, individualMatches })),
+                  };
+                }),
               }
             : null,
       };

@@ -948,10 +948,32 @@ try {
   const desktop = p.viewportSize();
   for (const width of phoneWidths) {
     await p.setViewportSize({ width, height: 760 });
-    await mixed.getByRole('button', { name: 'Simulate verified ID' }).click();
+    const benefits = mixed.getByRole('region', { name: 'Benefits evidence' });
+    const pricing = mixed.getByRole('region', { name: 'Pricing evidence' });
+    const enrollment = benefits.getByLabel('Sample enrollment');
+    const contract = pricing.getByLabel('Sample contract');
+    assert.equal(await enrollment.inputValue(), '');
+    assert.equal(await contract.inputValue(), '');
+    for (const sample of ['expired', 'overlap']) {
+      await enrollment.selectOption(sample);
+      await contract.selectOption(sample);
+      await benefits.getByText(sample === 'expired' ? /No individual match/ : /Two enrollments/).waitFor();
+      await pricing.getByText(sample === 'expired' ? /No contract covers/ : /Two contracts/).waitFor();
+      assert.equal(await mixed.getByRole('button', { name: /^Confirm/ }).count(), 0);
+      await counts.getByText(/\$900\.00 on hold/).waitFor();
+    }
+    await enrollment.selectOption('verified');
+    await benefits.getByText(/SYN-C0 · SYN-V0/).waitFor();
+    await counts.getByText('1 routed · 2 held').waitFor();
+    await benefits.getByRole('button', { name: 'Confirm individual match' }).click();
     await counts.getByText('2 routed · 1 held').waitFor();
     await counts.getByText(/\$600\.00 on hold/).waitFor();
-    await mixed.getByRole('button', { name: 'Simulate verified contract' }).click();
+    await pricing.getByText(/Two contracts/).waitFor();
+    await contract.selectOption('verified');
+    await pricing.getByText(/SYN-C2 · SYN-V2/).waitFor();
+    await counts.getByText('2 routed · 1 held').waitFor();
+    await checkPhonePanel(p, mixed);
+    await pricing.getByRole('button', { name: 'Confirm location contract' }).click();
     await counts.getByText('3 routed · 0 held').waitFor();
     await mixed.getByText(/Benefits verified the individual ID/).waitFor();
     await mixed.getByText(/Pricing verified the location/).waitFor();

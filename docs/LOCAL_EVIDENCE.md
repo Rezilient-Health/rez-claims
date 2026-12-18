@@ -116,8 +116,8 @@ Open Demo → File intake. Click a row or focus the receipt ID and press Enter. 
 
 In the local simulation, open [Operations → Files](http://127.0.0.1:4311/operations?tab=Files) and expand **Explore a mixed 837 file**. This is a replay of a generated archive drill, separate from the selected run. Claim B routes to its own employer and schedule. A and C share an employer but use different systems and locations.
 
-1. Expand A to see why a family eligibility ID cannot identify an individual. Choose **Simulate verified ID**. The amount on hold falls from $900 to $600.
-2. Expand C and choose **Simulate verified contract**. All three claims now have routes. The $1,250 total is billed charges. Nothing is priced or authorized for payment.
+1. Expand A to see why a family eligibility ID cannot identify an individual. Choose **Expired enrollment** or **Overlapping enrollments**. Neither permits confirmation. Compare the service date with the end date and individual match count. Choose **One effective enrollment** and **Confirm individual match**. The amount on hold falls from $900 to $600.
+2. Expand C. The expired and overlapping contracts keep the claim with Pricing. Choose **One effective contract**, review the location and proposed route, then choose **Confirm location contract**. All three claims now have routes. The $1,250 total is billed charges. Nothing is priced or authorized for payment.
 3. Choose **Restore hold** on either claim to compare the two outcomes independently. Leaving Files resets the example.
 
 After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` against the disposable local lab server. It creates its own database and folder, verifies archive bytes, exercises both holds together and independently, checks duplicate suppression and compares the generated projection with `apps/web/src/mixedReceipt.json`. Use `--write-example` only when intentionally refreshing the synthetic projection. The browser receives no raw archive, receipt identifier or member identifier from this drill.

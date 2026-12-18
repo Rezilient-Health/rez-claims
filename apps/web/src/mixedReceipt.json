@@ -24,7 +24,45 @@
     "hold": {
       "owner": "Benefits",
       "reason": "IDENTITY_INCOMPLETE",
-      "rosterMatches": 2
+      "rosterMatches": 2,
+      "checks": [
+        {
+          "sample": "expired",
+          "end": "2026-04-09",
+          "status": "held",
+          "reason": "PERSON_UNVERIFIED",
+          "dates": [
+            {
+              "date": "2026-04-10",
+              "individualMatches": 0
+            }
+          ]
+        },
+        {
+          "sample": "overlap",
+          "end": "2026-12-31",
+          "status": "held",
+          "reason": "ENROLLMENT_AMBIGUOUS",
+          "dates": [
+            {
+              "date": "2026-04-10",
+              "individualMatches": 2
+            }
+          ]
+        },
+        {
+          "sample": "verified",
+          "end": "2026-12-31",
+          "status": "matched",
+          "reason": null,
+          "dates": [
+            {
+              "date": "2026-04-10",
+              "individualMatches": 1
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -83,7 +121,45 @@
     "hold": {
       "owner": "Pricing",
       "reason": "ROUTE_MISSING",
-      "rosterMatches": 2
+      "rosterMatches": 2,
+      "checks": [
+        {
+          "sample": "expired",
+          "end": "2026-04-09",
+          "status": "held",
+          "reason": "ROUTE_MISSING",
+          "dates": [
+            {
+              "date": "2026-04-10",
+              "individualMatches": 1
+            }
+          ]
+        },
+        {
+          "sample": "overlap",
+          "end": "2026-12-31",
+          "status": "held",
+          "reason": "ROUTE_AMBIGUOUS",
+          "dates": [
+            {
+              "date": "2026-04-10",
+              "individualMatches": 1
+            }
+          ]
+        },
+        {
+          "sample": "verified",
+          "end": "2026-12-31",
+          "status": "matched",
+          "reason": null,
+          "dates": [
+            {
+              "date": "2026-04-10",
+              "individualMatches": 1
+            }
+          ]
+        }
+      ]
     }
   }
 ]

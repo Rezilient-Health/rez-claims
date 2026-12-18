@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.53 reconcile claims delivery history with Jira and Confluence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.27 compare specialist evidence before routing mixed claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds | H2.53 reconcile claims delivery history with Jira and Confluence · awaiting_review | After exact note approval, recheck live comments, publish approved notes through Richard’s Jira profile and verify each comment ID | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| H2.53 reconcile claims delivery history with Jira and Confluence | C2.27 compare specialist evidence before routing mixed claims · awaiting_review | Keep authoritative mapping and activation pending. Reconcile the mixed receipt milestone on the Claims daily page | C2.9 confirm authoritative partner mappings and ownership before activation |
 
 [Claims timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

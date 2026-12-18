@@ -665,3 +665,27 @@
   justify-items: start;
   gap: 6px;
 }
+
+.ops .routing-check {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: white;
+  border: 1px solid #d9e4ef;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.ops .routing-check select {
+  width: 100%;
+  max-width: 24rem;
+  min-width: 0;
+  min-height: 44px;
+}
+.ops .routing-check button {
+  justify-self: start;
+}
+.ops .routing-check .op-line {
+  margin: 0;
+  padding: 0;
+  border: none;
+}

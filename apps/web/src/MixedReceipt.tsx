@@ -71,23 +71,18 @@ export function MixedReceipt() {
                 </p>
               )}
               {hold && (
-                <button
-                  type="button"
-                  className="run-button"
-                  onClick={() =>
+                <SpecialistCheck
+                  row={row}
+                  hold={hold}
+                  done={done}
+                  confirm={() =>
                     setResolved((current) =>
                       done
                         ? current.filter((ref) => ref !== row.reference)
                         : [...current, row.reference],
                     )
                   }
-                >
-                  {done
-                    ? 'Restore hold'
-                    : identity
-                      ? 'Simulate verified ID'
-                      : 'Simulate verified contract'}
-                </button>
+                />
               )}
               {(!hold || done) && (
                 <p>
@@ -117,6 +112,83 @@ export function MixedReceipt() {
           claims.
         </p>
       </details>
+    </section>
+  );
+}
+
+type Row = (typeof example)[number];
+const blocked: Record<string, string> = {
+  PERSON_UNVERIFIED: 'No individual match on the service date. Request dated enrollment evidence.',
+  ENROLLMENT_AMBIGUOUS: 'Two enrollments match. Benefits must verify which record applies.',
+  ROUTE_MISSING: 'No contract covers the service date. Request the effective agreement.',
+  ROUTE_AMBIGUOUS: 'Two contracts match. Pricing must confirm the applicable schedule.',
+};
+
+function SpecialistCheck({
+  row, hold, done, confirm,
+}: {
+  row: Row;
+  hold: NonNullable<Row['hold']>;
+  done: boolean;
+  confirm: () => void;
+}) {
+  const [sample, select] = useState('');
+  const check = hold.checks.find((item) => item.sample === sample);
+  const identity = hold.reason === 'IDENTITY_INCOMPLETE';
+  const source = identity ? 'enrollment' : 'contract';
+  const verified = check?.status === 'matched' && check.reason === null &&
+    check.dates.length === row.services.length &&
+    check.dates.every((line, i) =>
+      line.date === row.services[i].date && line.individualMatches === 1 && line.date <= check.end,
+    );
+  return (
+    <section className="routing-check" aria-label={hold.owner + ' evidence'}>
+      <strong>{hold.owner} · {done ? 'Confirmed in this rehearsal' : 'Compare evidence'}</strong>
+      {!done && (
+        <select
+          aria-label={'Sample ' + source}
+          value={sample}
+          onChange={(event) => select(event.target.value)}
+        >
+          <option value="">Choose a sample {source}</option>
+          <option value="expired">Expired {source}</option>
+          <option value="overlap">Overlapping {source}s</option>
+          <option value="verified">One effective {source}</option>
+        </select>
+      )}
+      {check && (
+        <div aria-live="polite">
+          {check.dates.map((line, i) => (
+            <div className="op-line" key={i}>
+              <span>Service date · {line.date}</span>
+              <span>{identity ? 'Enrollment' : 'Contract'} ends · {check.end}</span>
+              <span>Individual matches · {line.individualMatches}</span>
+            </div>
+          ))}
+          {!verified ? (
+            <p><b>Keep on hold · </b>{blocked[check.reason ?? ''] ?? 'Verify the source records.'}</p>
+          ) : !done && (
+            <p>
+              {identity
+                ? 'One enrollment matches the individual ID and service date.'
+                : 'One contract covers this system and location on the service date.'}{' '}
+              Proposed route · {row.group} · {row.plan} · {row.contract} · {row.schedule}
+            </p>
+          )}
+        </div>
+      )}
+      {(done || verified) && (
+        <button
+          type="button"
+          className={done ? 'claim-button' : 'run-button'}
+          onClick={() => {
+            if (done) select('');
+            confirm();
+          }}
+        >
+          {done ? 'Restore hold' : identity ? 'Confirm individual match' : 'Confirm location contract'}
+        </button>
+      )}
     </section>
   );
 }
