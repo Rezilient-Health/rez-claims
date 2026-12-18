@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.34 offer explicit decline and escalation alternatives inside Demo investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.14 protect bank references across dispatch, settlement and return records in separate runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts | E2.34 offer explicit decline and escalation alternatives inside Demo investigation · awaiting_review | Review the hold and second opinion paths on WM-10472 and the independent approval on WM-10473. | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
+| E2.34 offer explicit decline and escalation alternatives inside Demo investigation | F2.14 protect bank references across dispatch, settlement and return records in separate runs · awaiting_review | Review Finance lookup before settlement and confirm the owner of an accepted or rejected instruction. | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

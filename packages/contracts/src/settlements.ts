@@ -17,7 +17,16 @@ const line = z.tuple([
     .transform(Number)
     .pipe(z.int().max(2147483647)),
 ]);
-export function matchSettlements(csv: string, payments: Payment[], used: string[]) {
+export function matchSettlements(
+  csv: string,
+  payments: Payment[],
+  used: string[],
+  dispatches: {
+    id: string;
+    dispatchReference?: string | undefined;
+    dispatchOutcome?: string | undefined;
+  }[] = [],
+) {
   const [header, ...rows] = csv
     .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
@@ -60,7 +69,17 @@ export function matchSettlements(csv: string, payments: Payment[], used: string[
       }
       if (payment.expectedReference && payment.expectedReference !== bankReference)
         return 'Bank reference mismatch';
-      if (known.has(bankReference)) return 'Reference in use';
+      if (
+        known.has(bankReference) ||
+        dispatches.some(
+          (d) =>
+            d.dispatchReference?.toLowerCase() === bankReference &&
+            (d.id !== trace ||
+              d.dispatchOutcome !== 'ACCEPTED' ||
+              payment?.expectedReference !== bankReference),
+        )
+      )
+        return 'Reference in use';
       if (
         payment.payment === 'SETTLED' ||
         payment.payment === 'RECONCILED' ||

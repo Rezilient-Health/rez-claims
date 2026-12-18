@@ -36,12 +36,22 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
       (e.action === 'PAYMENT_RETURNED' ? e.evidence_ref : e.bank_reference)?.toLowerCase() ===
         reference,
   );
+  const dispatch = claim?.bankDispatch;
+  const instruction =
+    dispatch && dispatch.state !== 'PENDING' && dispatch.reference === reference
+      ? dispatch
+      : undefined;
+  const event = events?.[0];
+  const instructionOnly = instruction && !event;
   const doc = claim?.documents.find((d) => d.kind === '835');
   if (
     !claim ||
     !payment ||
-    events?.length !== 1 ||
-    !events[0] ||
+    (!instructionOnly && (!event || events?.length !== 1)) ||
+    (row.dispatchReference === reference &&
+      (!instruction || instruction.state !== row.dispatchOutcome)) ||
+    (instruction && row.dispatchReference !== reference) ||
+    (instruction && event && (event.action !== 'SETTLE' || instruction.state !== 'ACCEPTED')) ||
     claim.receipt !== row.receipt ||
     claim.payment !== row.payment ||
     payment.approvedCents !== row.amount ||
@@ -53,16 +63,40 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
         Payment records disagree. Refresh Operations and check the original history.
       </p>
     );
-  const event = events[0];
+
   return (
     <article>
-      <strong>
-        {labels[event.action]} ·{' '}
-        {event.amount === null ? 'Amount unavailable' : money(event.amount)}
-      </strong>
-      <p>
-        {new Date(event.at).toLocaleString()} · {payment.scenario} · Run {batch.id.slice(0, 8)}
-      </p>
+      {instructionOnly ? (
+        <>
+          <strong>
+            {instruction.state === 'ACCEPTED'
+              ? 'Bank instruction accepted'
+              : 'Bank instruction rejected'}
+          </strong>
+          <p>
+            {instruction.state === 'ACCEPTED'
+              ? 'Awaiting settlement. Verify the bank confirmation before recording payment.'
+              : 'No payment was initiated. Ask Finance to review the rejection before any new attempt.'}
+          </p>
+          <p>
+            Authorized {new Date(instruction.authorizedAt).toLocaleString()} · {payment.scenario} ·
+            Run {batch.id.slice(0, 8)}
+          </p>
+        </>
+      ) : (
+        event && (
+          <>
+            <strong>
+              {labels[event.action]} ·{' '}
+              {event.amount === null ? 'Amount unavailable' : money(event.amount)}
+            </strong>
+            <p>
+              {new Date(event.at).toLocaleString()} · {payment.scenario} · Run{' '}
+              {batch.id.slice(0, 8)}
+            </p>
+          </>
+        )
+      )}
       <p>Claim trace · {claim.id}</p>
       {(row.bankIssue || row.responseIssue || payment.verification === 'Needs verification') && (
         <p role="alert">Check payment evidence · {payment.issues || 'Refresh Operations'}</p>

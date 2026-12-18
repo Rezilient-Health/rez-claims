@@ -196,6 +196,8 @@ export const Overview = z.object({
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
       bank: z.array(z.string()),
+      dispatchReference: z.uuid().optional(),
+      dispatchOutcome: z.enum(['ACCEPTED', 'REJECTED']).optional(),
       returnReference: z.uuid().nullish(),
       rejectionReviewed: z.boolean().optional(),
       returned: z.boolean(),
@@ -212,8 +214,14 @@ export const Overview = z.object({
 });
 export type Overview = z.infer<typeof Overview>;
 export type CaseRow = Overview['rows'][number];
-export function bankReferences(row: CaseRow) {
+export function postedReferences(row: CaseRow) {
   return row.returnReference ? [...row.bank, row.returnReference] : row.bank;
+}
+export function bankReferences(row: CaseRow) {
+  const posted = postedReferences(row);
+  return row.dispatchReference && !posted.includes(row.dispatchReference)
+    ? [...posted, row.dispatchReference]
+    : posted;
 }
 export function exception(c: CaseRow) {
   if (c.returned) return 'Bank return';

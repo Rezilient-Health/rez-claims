@@ -195,6 +195,14 @@ The verification command atomically replaces `.local/recovery-status/latest.json
 
 On the Operations overview, **Back to alerts** restores the team filter and page after claim review. Refreshing the overview keeps both values. The same page can show different claims as alerts resolve. Close the panel to clear the alert parameters from the URL.
 
+### Verify a bank reference across runs
+
+In **Operations → Payments**, search by the full reference. An accepted bank instruction can appear before settlement. A rejected instruction also retains its reference. Only the owning claim can post a settlement against an accepted instruction, after Finance verifies the bank confirmation. A return must use a separate reference.
+
+If the same reference appears on multiple claims, pause both and compare the original bank records. An uncertain instruction stays reserved. Use **Check bank confirmation** to look up that instruction without submitting it again. Reusing a reference for a different settlement, mismatch or return is blocked even across runs.
+
+Run `node scripts/dispatch-references.mjs` with the local lab database available to test these cases in an isolated database. The drill checks both sides of a restored conflict and waits for two transactions to contend for the same reference before releasing them.
+
 ### Test bank confirmation and rejection
 
 In the signed loopback rehearsal, open **Finance** alerts and review the affected claim.

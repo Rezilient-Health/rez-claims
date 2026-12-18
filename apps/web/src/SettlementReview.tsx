@@ -3,7 +3,7 @@ import { traceBlocked } from './ReservationGroups.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  bankReferences,
+  postedReferences,
   matchSettlements,
   paymentRegister,
   settlementHeader,
@@ -51,7 +51,7 @@ export function SettlementReview({
   let error = '',
     matches: ReturnType<typeof matchSettlements> = [];
   try {
-    if (csv) matches = matchSettlements(csv, payments, rows.flatMap(bankReferences));
+    if (csv) matches = matchSettlements(csv, payments, rows.flatMap(postedReferences), rows);
   } catch (e) {
     error = e instanceof Error ? e.message : 'Invalid statement';
   }

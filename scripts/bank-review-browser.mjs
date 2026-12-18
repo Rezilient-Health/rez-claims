@@ -62,12 +62,21 @@ await browserSandbox((lab) =>
         });
       });
       const status = page.locator('.dispatch-status');
+      const openActions = async () => {
+        await page.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
+        await button('Claim actions').tap({ timeout: 8000 });
+        await page.getByRole('dialog', { name: 'Claim actions' }).evaluate(async (el) => {
+          await Promise.all(el.getAnimations().map((a) => a.finished));
+        });
+      };
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      await openActions();
       await status.getByText('Bank payout rejected').waitFor();
       assert.equal(await button('Initiate simulated payout').count(), 0);
       assert.equal(await button('Check bank confirmation').count(), 0);
       await checkPhonePanel(page, status);
       await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
+      await openActions();
       await status.getByText('Bank confirmation pending').waitFor();
       const lookup = button('Check bank confirmation');
       await checkPhonePanel(page, status);
@@ -75,12 +84,16 @@ await browserSandbox((lab) =>
       const unavailable = post();
       await lookup.tap();
       assert.equal((await unavailable).status(), 409);
-      await page.getByText('Bank review required').waitFor();
+      await page
+        .getByRole('dialog', { name: 'Claim actions' })
+        .getByText('Bank review required')
+        .waitFor();
       assert.equal(commands.at(-1).lookupOnly, true);
       visible = true;
       const successful = post();
       await lookup.tap();
       assert.equal((await successful).status(), 200);
+      await openActions();
       await status.getByText('Bank accepted the instruction').waitFor();
       const payment = { clientReference: first.id, amountCents: 12500 };
       const accepted = await bank.client.lookup(payment);
@@ -93,6 +106,34 @@ await browserSandbox((lab) =>
       assert.equal((await early).status(), 409);
       assert.equal(commands.at(-1).bankReference, accepted.bankReference);
       assert.equal(paymentRegister(await snapshot(0)).paid, 0);
+      const rejected = (await snapshot(1)).claims.find((c) => c.id === second.id).bankDispatch
+        .reference;
+      const beforeSearch = commands.length;
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
+      const lookupPanel = page.getByRole('region', { name: 'Bank reference history' });
+      const find = lookupPanel.getByRole('searchbox');
+      await find.fill(rejected);
+      await lookupPanel
+        .getByText('Bank instruction rejected', { exact: true })
+        .waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, lookupPanel);
+      await find.fill(accepted.bankReference);
+      await lookupPanel
+        .getByText('Bank instruction accepted', { exact: true })
+        .waitFor({ timeout: 8000 });
+      await lookupPanel.getByText(/Awaiting settlement/).waitFor();
+      await page.getByLabel('Import synthetic settlement CSV').setInputFiles({
+        name: 'expected.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(
+          'trace,bankReference,amountCents\n' + first.id + ',' + accepted.bankReference + ',12500',
+        ),
+      });
+      await button('Record settlement').waitFor({ timeout: 8000 });
+      assert.equal(commands.length, beforeSearch);
+      await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
+      await openActions();
+      await settle.waitFor();
       bank.settle(first.id);
       const confirmed = post();
       await settle.tap();

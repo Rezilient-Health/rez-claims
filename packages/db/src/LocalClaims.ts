@@ -10,7 +10,7 @@ import {
   type SyntheticClaimBank,
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
-import { bankIssues, verifyBank } from './bankEvidence.js';
+import { bankIssues, verifyBank, bankPosting, postedEvent } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
@@ -200,21 +200,6 @@ async function history(tx: Tx, batch: string, exclude?: string) {
 async function lock(tx: Tx, batch: string) {
   await tx.$queryRaw`SELECT id FROM local_batches WHERE id=${batch}::uuid FOR UPDATE`;
 }
-// Runs have separate row locks. Serialize the same bank UUID across runs and
-// event columns, then read committed postings in a separate statement.
-async function bankPosting(tx: Tx, reference: string) {
-  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
-    hashtextextended('local-bank:' || ${reference}::uuid::text, 0))`;
-  const matches = await tx.local_events.findMany({
-    where: {
-      OR: [{ bank_reference: reference }, { action: 'PAYMENT_RETURNED', evidence_ref: reference }],
-    },
-    select: { claim_id: true, action: true, amount: true },
-    take: 2,
-  });
-  if (matches.length > 1) throw Error('REFERENCE_CONFLICT');
-  return matches[0];
-}
 // Fixed synthetic actors. This adapter never verifies production credentials.
 function simulation(tx: Tx, id: string) {
   return {
@@ -344,7 +329,7 @@ export function createLocalClaims(
       'payment_approver',
     );
     // An exact repeat is resolved against the recorded posting inside the lock.
-    if (reference && (await bankPosting(db, reference))) return;
+    if (reference && (await postedEvent(db, reference))) return;
     const result = await bank
       .lookup({ clientReference: id, amountCents: saved.amount })
       .catch(() => null);
@@ -554,7 +539,7 @@ export function createLocalClaims(
           employee?.role !== 'finance')
       )
         throw Error('BANK_MISMATCH');
-      const prior = await bankPosting(tx, command.bankReference);
+      const prior = await bankPosting(tx, command.bankReference, c.id);
       if (prior) {
         if (
           ['SETTLE', 'BANK_MISMATCH'].includes(prior.action) &&
@@ -1085,6 +1070,7 @@ export function createLocalClaims(
                     canonical: true,
                     review: true,
                     receipt: { select: { received_at: true } },
+                    bank_dispatch: { select: { bank_reference: true, outcome: true } },
                   },
                 },
               },
@@ -1262,6 +1248,12 @@ export function createLocalClaims(
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
+              ...(c.bank_dispatch?.bank_reference
+                ? {
+                    dispatchReference: c.bank_dispatch.bank_reference,
+                    dispatchOutcome: c.bank_dispatch.outcome,
+                  }
+                : {}),
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
               returnReference:
                 history.find((e) => e.action === 'PAYMENT_RETURNED')?.evidence_ref ?? null,

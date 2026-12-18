@@ -1,3 +1,4 @@
+import { bankPosting } from './bankEvidence.js';
 import type { BankRecord, BankStep, PreparedPayout } from '@rez-claims/domain';
 import type { Prisma } from './generated/prisma/client.js';
 import type { EmployeeAudit } from '@rez-claims/contracts';
@@ -47,6 +48,7 @@ export async function dispatchStep(
     !['ACCEPTED', 'SETTLED', 'REJECTED'].includes(step.state)
   )
     throw Error('BANK_MISMATCH');
+  if (await bankPosting(tx, step.bankReference)) throw Error('REFERENCE_CONFLICT');
   await tx.local_bank_dispatch.update({
     where: { claim_id: id, outcome: null },
     data: {

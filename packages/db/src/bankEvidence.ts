@@ -1,8 +1,39 @@
 import { syntheticApprover } from '@rez-claims/domain';
 import { Prisma } from './generated/prisma/client.js';
 
-// Reference uniqueness spans two separately indexed event columns. Check both
-// against all runs even when the requested register contains only one batch.
+// Runs have separate row locks. Serialize the same bank UUID across runs and
+// event columns, then read committed postings in a separate statement.
+export async function bankPosting(
+  tx: Prisma.TransactionClient,
+  reference: string,
+  settlementClaim?: string,
+) {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
+    hashtextextended('local-bank:' || ${reference}::uuid::text, 0))`;
+  const dispatch = await tx.local_bank_dispatch.findUnique({
+    where: { bank_reference: reference },
+    select: { claim_id: true, outcome: true },
+  });
+  if (dispatch && (dispatch.claim_id !== settlementClaim || dispatch.outcome !== 'ACCEPTED'))
+    throw Error('REFERENCE_CONFLICT');
+  return postedEvent(tx, reference);
+}
+
+// A connector preflight can skip an already posted lookup. The write path
+// always repeats this check under the transaction lock.
+export async function postedEvent(tx: Prisma.TransactionClient, reference: string) {
+  const matches = await tx.local_events.findMany({
+    where: {
+      OR: [{ bank_reference: reference }, { action: 'PAYMENT_RETURNED', evidence_ref: reference }],
+    },
+    select: { claim_id: true, action: true, amount: true },
+    take: 2,
+  });
+  if (matches.length > 1) throw Error('REFERENCE_CONFLICT');
+  return matches[0];
+}
+
+// Check both sides of a cross-run collision even when viewing one batch.
 export async function bankIssues(
   tx: Prisma.TransactionClient,
   scope?: { batches: string[] } | { claim: string },
@@ -70,6 +101,13 @@ export async function bankIssues(
       AND (v.id IS NULL OR (b.id IS NOT NULL AND v.actor='simulated finance'
         AND v.actor_id=${syntheticApprover}::uuid AND v.amount=b.amount
         AND v.revision>b.revision AND v.evidence_ref=b.evidence_ref AND v.bank_reference IS NULL))
+      AND NOT EXISTS (SELECT FROM local_bank_dispatch x
+        WHERE x.bank_reference IN (m.bank_reference,b.evidence_ref)
+          OR (x.bank_reference=s.bank_reference AND x.claim_id<>c.id))
+      AND (d.bank_reference IS NULL OR NOT EXISTS (SELECT FROM local_events x
+        WHERE (x.bank_reference=d.bank_reference AND
+          (x.claim_id<>c.id OR x.action<>'SETTLE' OR d.outcome<>'ACCEPTED'))
+          OR (x.action='PAYMENT_RETURNED' AND x.evidence_ref=d.bank_reference)))
       AND NOT EXISTS (SELECT FROM local_events x WHERE x.action='PAYMENT_RETURNED'
         AND x.evidence_ref IN (m.bank_reference,s.bank_reference))
     ) IS NOT TRUE`;

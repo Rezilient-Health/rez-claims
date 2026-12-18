@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.34 offer explicit decline and escalation alternatives inside Demo investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.14 protect bank references across dispatch, settlement and return records in separate runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
-| Current item | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
+| Previous item | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
+| Current item | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 2460943 |
-| Scope / paths | Demo investigation drawer, decline and escalation controls, browser tests and workflow documentation. |
-| Next concrete step | Review the hold and second opinion paths on WM-10472 and the independent approval on WM-10473. |
-| Next item in phase | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
-| Next queued package | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
+| Branch / base | feat/patient-link-alerts / 55fcccd |
+| Scope / paths | PostgreSQL dispatch and event evidence, Finance reference lookup, synthetic bank races and browser checks. No live payouts. |
+| Next concrete step | Review Finance lookup before settlement and confirm the owner of an accepted or rejected instruction. |
+| Next item in phase | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
+| Next queued package | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.34 evidence below. |
+| Verification | See dated F2.14 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1147,3 +1147,7 @@ Local bank checks now require one audit per financial event with matching actor,
 ### December 18, 2026 — E2.34 offer explicit decline and escalation alternatives inside Demo investigation — awaiting_review
 
 Declining a Demo suggestion leaves it unrecorded and exposes the available independent human decision or a return to the queue on hold. Confirmed AI escalations stay in the panel until the claim advances. Local Claims can return to manual controls. Updated AGENTS, automation and walkthrough instructions. Web build, npm test (180 tests), 24 Demo scenarios including WM-10472 and WM-10473, isolated phone runs at 320, 390 and 430 px and all 14 Local Claims scenarios in desktop and mobile Operations passed. F2.13 rerun passed with the final revision-based audit checks. No live services changed. Human review remains open.
+
+### December 18, 2026 — F2.14 protect bank references across dispatch, settlement and return records in separate runs — awaiting_review
+
+Bank dispatch results, settlement, amount discrepancies and returns now share a reference lock. Only the accepted owning instruction can proceed to settlement. Added cross-run lookup and conflicting-history flags. npm run check passed 181 tests. Six disposable PostgreSQL runs verified competing lock waiters, stale references, no repeat submission and both sides of a restored conflict. Dispatch recovery and return drills, phone Finance lookup and settlement, 24 Demo scenarios and reviewer handoff passed. Synthetic only, no running services changed.
