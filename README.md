@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.18 verify stored employer history and audit evidence before using registered enrollment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.16 allow continuous member coverage across adjacent compatible plan routes | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact · awaiting_review | Verify stored enrollment and audit evidence before deriving labels and report totals | C2.18 verify stored employer history and audit evidence before using registered enrollment |
+| C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact | C2.18 verify stored employer history and audit evidence before using registered enrollment · awaiting_review | Compare registered enrollment with independent evidence after restore | C2.19 verify employer evidence after backup and restore including dates and transfer links |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

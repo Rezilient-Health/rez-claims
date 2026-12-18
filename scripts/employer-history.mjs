@@ -129,6 +129,63 @@ await browserSandbox((lab) =>
         saved.filter((e) => e.change.group === other),
       );
       await verifyAudit(final);
+      const verifyHold = async () => {
+        const directory = await fetch(root + 'employers');
+        assert.equal(directory.status, 409);
+        assert.deepEqual(await directory.json(), { error: 'employer_history' });
+        for (const path of ['registered-report', 'registered-report.csv']) {
+          const response = await fetch(root + path + '?batch=' + batch);
+          assert.equal(response.status, 409);
+          assert.deepEqual(await response.json(), { error: 'unverified_totals' });
+        }
+        const attempt = await post({ ...route, revision: 4, location: 'SYN-BACKUP' });
+        assert.equal(attempt, 409);
+        const rows = (await store.overview(true)).rows;
+        assert.equal(rows.length, 14);
+        assert.ok(rows.every((c) => c.coverageLabel === 'Coverage needs verification'));
+        const [run] = await store.list(undefined, batch, true);
+        assert.ok(run.claims.every((c) => c.coverageLabel === 'Coverage needs verification'));
+        assert.deepEqual((await store.list(undefined, batch))[0], before);
+      };
+      const id = final[3].id;
+      const alter = async (sql, params = [id]) =>
+        assert.equal((await lab.db.query(sql, params)).rowCount, 1);
+      await alter("UPDATE audit_events SET actor='unexpected' WHERE entity_id=$1");
+      await verifyHold();
+      await alter("UPDATE audit_events SET actor='simulated admin' WHERE entity_id=$1");
+      await alter("UPDATE audit_events SET action='OTHER' WHERE entity_id=$1");
+      await verifyHold();
+      await alter("UPDATE audit_events SET action='ADD_COVERAGE' WHERE entity_id=$1");
+      const duplicate = await lab.db.query(
+        'INSERT INTO audit_events(actor,entity,entity_id,action) SELECT actor,entity,entity_id,action FROM audit_events WHERE entity_id=$1 RETURNING id',
+        [id],
+      );
+      await verifyHold();
+      await alter('DELETE FROM audit_events WHERE id=$1', [duplicate.rows[0].id]);
+      await alter(
+        "UPDATE local_employer_history SET change=change || jsonb_build_object('end','2027-01-01') WHERE id=$1",
+      );
+      await verifyHold();
+      await alter('UPDATE local_employer_history SET change=$2 WHERE id=$1', [id, final[3].change]);
+      await lab.db.query(
+        'CREATE TEMP TABLE saved_term AS SELECT * FROM local_employer_history WHERE id=$1',
+        [id],
+      );
+      await alter('DELETE FROM local_employer_history WHERE id=$1');
+      await verifyHold();
+      await alter('INSERT INTO local_employer_history SELECT * FROM saved_term', []);
+      assert.deepEqual(await read(), final);
+      await verifyAudit(final);
+      assert.equal((await fetch(root + 'registered-report?batch=' + batch)).status, 200);
+      assert.equal(
+        (await store.list(undefined, batch, true))[0].claims.find(
+          (c) => c.personId === winner.personId,
+        ).coverageLabel,
+        group,
+      );
+      console.log(
+        'Five employer evidence faults blocked setup and registered reports while preserving claim review. Original evidence recovered.',
+      );
       assert.deepEqual((await store.list(undefined, batch))[0], before);
       console.log(
         'Concurrent enrollments, independent groups, rejected writes, retry, seven exact audit links and original run passed.',

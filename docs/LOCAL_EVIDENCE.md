@@ -137,3 +137,7 @@ One disposable backup contains two generated runs. Each has a professional 835 a
 ### Concurrent enrollment saves · December 17
 
 Run `node scripts/employer-history.mjs` with the built workspace and local PostgreSQL. Two distinct enrollment requests use the same employer revision while a third uses another group. One competing change and the independent change must succeed. A stale retry, overlapping member coverage and a term beyond the route must leave both history and audit records unchanged. Resubmitting the other enrollment with the current revision must produce a seventh linked audit event. This drill checks the simulated administrator role and does not validate real employee authentication.
+
+### Enrollment verification faults · December 17
+
+The disposable employer history drill changes an audit actor, removes a matching audit action, duplicates an audit entry, extends a term beyond its route and removes a final enrollment while leaving its audit record. Each fault must stop directory reads, setup changes, registered totals and CSV downloads. Claim review must remain available with the coverage warning. Restoring the original rows must recover the original labels, reports and seven audit links.

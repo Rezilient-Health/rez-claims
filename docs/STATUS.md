@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.18 verify stored employer history and audit evidence before using registered enrollment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.16 allow continuous member coverage across adjacent compatible plan routes |
-| Current item | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact |
+| Previous item | C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact |
+| Current item | C2.18 verify stored employer history and audit evidence before using registered enrollment |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/enrollment-history-races / 76d2c4d |
-| Scope / paths | GR-03. Isolated synthetic API and database checks for concurrency, stale writes and audit linkage. C2.5, D2.4 and G1.13 remain open. |
-| Next concrete step | Verify stored enrollment and audit evidence before deriving labels and report totals |
-| Next item in phase | C2.18 verify stored employer history and audit evidence before using registered enrollment |
-| Next queued package | C2.18 verify stored employer history and audit evidence before using registered enrollment |
+| Branch / base | feat/verify-employer-history / 1914710 |
+| Scope / paths | GR-03. Verify local registration and audit evidence for employer administration, report and enrollment projections. Preserve underlying claims and existing authorization. C2.5, D2.4 and G1.13 remain open. |
+| Next concrete step | Compare registered enrollment with independent evidence after restore |
+| Next item in phase | C2.19 verify employer evidence after backup and restore including dates and transfer links |
+| Next queued package | C2.19 verify employer evidence after backup and restore including dates and transfer links |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.17 evidence below. |
+| Verification | See dated C2.18 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -767,3 +767,7 @@ GR-02. Codex enabled enrollment across contiguous synthetic routes for one emplo
 ### December 17, 2026 — C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact — awaiting_review
 
 GR-03. Codex added a disposable PostgreSQL API race drill to validate.yml. It passed two competing writes, independent group progress, stale, duplicate and invalid submissions, a current revision retry, seven exact audit links and unchanged recorded claims. The hosted workflow was not run. No role or production change. C2.5, D2.4 and G1.13 remain external.
+
+### December 17, 2026 — C2.18 verify stored employer history and audit evidence before using registered enrollment — awaiting_review
+
+GR-03. Codex added revision, dated membership, key and audit verification before emitting employer data. Five isolated database faults blocked registered reports, CSVs and setup while claim review retained a warning. All 139 workspace tests and isolated Operations and Demo checks passed. The local preview verified 78 rows, refreshed the API and loaded reports. A simulated directory fault and recovery passed mobile checks. This structural check cannot establish original content after coordinated changes or paired record loss. No production approvals. C2.5, D2.4 and G1.13 remain open.

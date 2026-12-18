@@ -45,6 +45,8 @@ import type { createPreview } from './preview.js';
 function conflict(error: unknown, code: string) {
   if (error instanceof Error) {
     switch (error.message) {
+      case 'EMPLOYER_EVIDENCE_MISMATCH':
+        return { error: code, reason: 'employer_history' };
       case 'BANK_EVIDENCE_MISMATCH':
         return { error: code, reason: 'bank_history' };
       case 'REFERENCE_CONFLICT':
@@ -306,7 +308,13 @@ export function createApiServer(
       }
       if (local?.employers && request.method === 'GET' && request.url === '/api/employers') {
         if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
-        return send(200, EmployerDirectory.parse(await local.employers()));
+        try {
+          return send(200, EmployerDirectory.parse(await local.employers()));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'EMPLOYER_EVIDENCE_MISMATCH')
+            return send(409, { error: 'employer_history' });
+          throw error;
+        }
       }
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET')

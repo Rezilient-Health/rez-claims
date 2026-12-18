@@ -129,3 +129,11 @@ A published acknowledgment also needs a matching payload digest, a sent timestam
 If Operations shows **835 response · Verification required**, preserve the original files and journal. Compare the payment event with the run's 835 timing. An initiated transfer requires a document when timing is initiation. Settlement requires one under either setting. A missing document can trigger this warning even when the remittance status and publication history are also absent. Verify the archive and restore the corresponding records together before resuming. Do not create a replacement payout or infer gateway acceptance from settlement.
 
 A reconciled claim with disputed response history blocks the registered report for the run, even outside the selected period or after a bank return. A pending or rejected reply still needs follow-up and does not erase a recorded settlement.
+
+### Employer history needs verification
+
+When a local group revision, membership link or corresponding audit record fails verification, the employer directory and setup writes stop. Registered reports and their CSV downloads also stop, even for filtered periods. The whole directory is checked because a missing or reassigned member can affect attribution across employers. Claim review remains available. Roles that normally receive coverage labels see **Coverage needs verification** until the evidence is recovered.
+
+Preserve the database and compare the original group history, revisions, dated route coverage and audit events with the retained backup. Restore the matching evidence together. Recheck the directory, coverage labels and report before using an export. Do not infer ineligibility or create replacement enrollments to clear the warning.
+
+The local check validates structure and audit linkage. The current audit record does not contain a signed copy of the payload. A coordinated rewrite that leaves valid relationships, or loss of both a final revision and all its audit evidence, requires an independent backup or manifest to detect.

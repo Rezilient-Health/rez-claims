@@ -47,6 +47,7 @@ export function Employers({
     queryKey: key,
     queryFn: async () => {
       const response = await fetch('/api/employers');
+      if (response.status === 409) throw Error('employer_history');
       if (!response.ok) throw Error();
       return EmployerDirectory.parse(await response.json());
     },
@@ -59,6 +60,10 @@ export function Employers({
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: JSON.stringify(change),
       });
+      if (res.status === 409 && (await res.json()).reason === 'employer_history') {
+        await client.invalidateQueries({ queryKey: key });
+        throw Error('Verify employer history before saving.');
+      }
       if (!res.ok)
         throw Error(
           res.status === 409
@@ -73,7 +78,13 @@ export function Employers({
     onError: (e) => setError(e.message),
   });
   if (directory.isError)
-    return <p role="alert">Unable to load groups. Check administrator access.</p>;
+    return (
+      <p role="alert">
+        {directory.error.message === 'employer_history'
+          ? 'Employer history needs verification. Check the original group revisions and audit records before continuing.'
+          : 'Unable to load groups. Check administrator access.'}
+      </p>
+    );
   if (!directory.data) return <p>Loading groups…</p>;
   const { history, people } = directory.data;
   const groups = history.flatMap((e) =>

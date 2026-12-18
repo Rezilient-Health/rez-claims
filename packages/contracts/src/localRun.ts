@@ -157,6 +157,7 @@ export const CoverageLabel = z.union([
     'Overlapping coverage',
     'Group or plan changed',
     'Outside local comparison',
+    'Coverage needs verification',
   ]),
 ]);
 const ReservationGroup = z.strictObject({

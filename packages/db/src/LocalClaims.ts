@@ -1,3 +1,4 @@
+import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankIssues, verifyBank } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
@@ -119,7 +120,8 @@ async function event(
   });
   await tx.audit_events.create({ data: { entity: 'local_claim', entity_id: id, actor, action } });
 }
-function coverageProjection(records: { change: unknown }[]) {
+function coverageProjection(records: { change: unknown }[] | null) {
+  if (records === null) return () => 'Coverage needs verification' as const;
   const lookup = coverageLookup(records.map((r) => EmployerChange.parse(r.change)));
   return (
     batch: { s3_demo: boolean; replay_of: string | null },
@@ -182,16 +184,7 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
     },
     orderBy: { id: 'asc' },
   });
-  const history = await tx.local_employer_history.findMany({
-    where: { person_id: { in: rows.flatMap((c) => (c.person_id ? [c.person_id] : [])) } },
-  });
-  const routes = await tx.local_employer_history.findMany({
-    where: {
-      group_code: { in: [...new Set(history.map((row) => row.group_code))] },
-      person_id: null,
-    },
-    select: { change: true },
-  });
+  const directory = (await verifiedEmployerHistory(tx)).map((e) => e.change);
   const journal = async (ids?: string[]) => {
     const sums = await tx.local_events.groupBy({
       by: ['action'],
@@ -226,7 +219,6 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
       events: row.events,
     };
   });
-  const directory = [...history, ...routes].map((e) => EmployerChange.parse(e.change));
   const report = registeredReport(batch, claims, directory, await journal());
   await verifyGroup(tx, batch);
   if ((await bankIssues(tx, { batches: [batch] })).size) throw Error('BANK_EVIDENCE_MISMATCH');
@@ -961,10 +953,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
                 sent_at: true,
               },
             }),
-            await tx.local_employer_history.findMany({
-              where: withCoverage ? { person_id: { not: null } } : { id: { in: [] } },
-              select: { change: true },
-            }),
+            withCoverage ? await enrollmentEvidence(tx) : [],
           ] as const;
           const issues = await issueLookup(
             tx,
@@ -1200,20 +1189,16 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       );
     },
     async employers() {
-      const [people, history] = await db.$transaction([
-        db.local_claim_people.findMany({ orderBy: { person_token: 'asc' } }),
-        db.local_employer_history.findMany({
-          orderBy: [{ group_code: 'asc' }, { revision: 'asc' }],
-        }),
-      ]);
-      return EmployerDirectory.parse({
-        people: people.map((p) => ({ id: p.id, token: p.person_token })),
-        history: history.map((e) => ({
-          id: e.id,
-          at: e.created_at.toISOString(),
-          change: e.change,
-        })),
-      });
+      return db.$transaction(
+        async (tx) => {
+          const people = await tx.local_claim_people.findMany({ orderBy: { person_token: 'asc' } });
+          return EmployerDirectory.parse({
+            people: people.map((p) => ({ id: p.id, token: p.person_token })),
+            history: await verifiedEmployerHistory(tx),
+          });
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
     },
     async operate(input: OpsCommand) {
       await db.$transaction(
@@ -1227,12 +1212,11 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
             input.action === 'add_route' ||
             input.action === 'add_coverage'
           ) {
-            const previous = await tx.local_employer_history.findMany({
-              where: { group_code: input.group },
-              orderBy: { revision: 'asc' },
-            });
+            const previous = (await verifiedEmployerHistory(tx)).filter(
+              (e) => e.change.group === input.group,
+            );
             checkEmployerChange(
-              previous.map((e) => EmployerChange.parse(e.change)),
+              previous.map((e) => e.change),
               input,
             );
             const record = await tx.local_employer_history.create({
@@ -1606,7 +1590,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
       );
     },
     async list(before?: string, batchId?: string, withCoverage = false) {
-      const batches = await db.$transaction(
+      const { batches, label } = await db.$transaction(
         async (tx) => {
           const runs = await tx.local_batches.findMany({
             orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
@@ -1674,28 +1658,13 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
               groups: grouped ? await reservationGroups(tx, run.id) : [],
             });
           }
-          return result;
+          return {
+            batches: result,
+            label: withCoverage ? coverageProjection(await enrollmentEvidence(tx)) : null,
+          };
         },
         { isolationLevel: 'RepeatableRead' },
       );
-      const label = withCoverage
-        ? coverageProjection(
-            await db.local_employer_history.findMany({
-              where: {
-                person_id: {
-                  in: [
-                    ...new Set(
-                      batches.flatMap((b) =>
-                        b.claims.flatMap((c) => (c.person_id ? [c.person_id] : [])),
-                      ),
-                    ),
-                  ],
-                },
-              },
-              select: { change: true },
-            }),
-          )
-        : null;
       const stopped = batches.filter((b) => b.problem).map((b) => b.id);
       const failures = stopped.length
         ? await db.audit_events.findMany({
