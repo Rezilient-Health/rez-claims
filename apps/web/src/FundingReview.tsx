@@ -8,7 +8,7 @@ import {
   type FundingMode,
 } from '@rez-claims/domain/routing-preview';
 import { money } from './demoModel.js';
-import { human } from './ReviewReason.js';
+import { human, label } from './ReviewReason.js';
 
 export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
   const [mode, select] = useState<FundingMode>('Mixed employers');
@@ -57,7 +57,7 @@ export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
             <div className="op-line" key={i}>
               {link(e)}
               <strong className="routing-held">
-                {e.owner} · {e.reason.includes('_') ? human(e.reason) : e.reason}
+                {e.owner} · {e.reason.includes('_') ? label(e.reason) : e.reason}
               </strong>
             </div>
           ))}
@@ -96,7 +96,7 @@ export function FundingReview({ batch }: { batch: LocalRuns[number] }) {
               ))}
               <div className="op-line" role="status">
                 <strong>{check.status}</strong>
-                <button className="link" onClick={() => setBalances(new Map())}>
+                <button className="claim-button" onClick={() => setBalances(new Map())}>
                   Clear test balances
                 </button>
               </div>

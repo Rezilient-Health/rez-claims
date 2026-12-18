@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { EmployerDirectory, LocalRuns } from '@rez-claims/contracts';
-import { registeredRoute } from '@rez-claims/domain/routing-preview';
-import { human } from './ReviewReason.js';
+import { registeredRoute, routingOwner } from '@rez-claims/domain/routing-preview';
+import { human, label, notes } from './ReviewReason.js';
 
 export function RegisteredRoute({
   events,
@@ -91,14 +91,10 @@ export function RegisteredRoute({
           ) : result.status === 'held' ? (
             <div className="op-line">
               <strong>
-                {result.reason === 'FUNDING_CHANGED'
-                  ? 'Finance'
-                  : result.reason.startsWith('ROUTE_')
-                    ? 'Pricing'
-                    : 'Benefits'}{' '}
-                review · {human(result.reason)}
+                {routingOwner(result.reason)} review · {label(result.reason)}
               </strong>
-              <span>{result.date}</span>
+              {result.date && <span>{result.date}</span>}
+              {notes[result.reason] && <span>{notes[result.reason][2]}</span>}
               {result.reason === 'OVERLAPPING_COVERAGE' && (
                 <span>
                   Check the competing enrollments for this service date in Enrollment history.

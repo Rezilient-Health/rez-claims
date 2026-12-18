@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { previewModes, previewRouting, type PreviewMode } from '@rez-claims/domain/routing-preview';
 import type { LocalRuns } from '@rez-claims/contracts';
-import { human } from './ReviewReason.js';
+import { human, label, notes } from './ReviewReason.js';
 
 const guidance: Record<string, string> = {
   IDENTITY_INCOMPLETE: 'Confirm the individual identifier before choosing between family members.',
@@ -17,7 +17,7 @@ export function RoutingPreview({ batch }: { batch: LocalRuns[number] }) {
   const results = previewRouting(batch.claims, mode);
   const routed = results.filter((r) => r.status === 'matched');
   const held = results.filter((r) => r.status === 'held');
-  const choices = ['All', 'Benefits', 'Pricing'];
+  const choices = ['All', 'Benefits', 'Pricing', 'Operations'];
   const schedules = new Set(routed.flatMap((r) => r.lines.map((l) => l.schedule)));
   const current = new Set(results.flatMap((r) => (r.schedule ? [r.schedule] : [])));
   const visible = results.filter(
@@ -85,7 +85,7 @@ export function RoutingPreview({ batch }: { batch: LocalRuns[number] }) {
               </b>
             ) : r.status === 'held' ? (
               <b className="routing-held">
-                {r.owner} · {human(r.reason)}
+                {r.owner} · {label(r.reason)}
               </b>
             ) : (
               <span>Skipped</span>
@@ -100,11 +100,11 @@ export function RoutingPreview({ batch }: { batch: LocalRuns[number] }) {
             <p>Requires a decoded, linked submission past intake. Rejected claims are excluded.</p>
           ) : (
             <>
-              <p>
-                Group {r.group} · System {r.system} · Location {r.location}
-              </p>
+              {r.group && (
+                <p>Group {r.group} · System {r.system} · Location {r.location}</p>
+              )}
               {r.status === 'held' && (
-                <strong>{guidance[r.reason] ?? 'Check the conflicting routing evidence.'}</strong>
+                <strong>{notes[r.reason]?.[2] ?? guidance[r.reason] ?? 'Check the conflicting routing evidence.'}</strong>
               )}
               {(r.status === 'matched' ? r.lines : r.evidence).map((l, i) => (
                 <p key={i}>

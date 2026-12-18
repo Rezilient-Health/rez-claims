@@ -135,6 +135,8 @@ Existing single-run requests without a version still return the latest verified 
 
 In Operations → Payments, select a completed local run with approvals awaiting reservation. The simulation treats that run's pending approvals as one comparison cohort. The original local bank still uses SYN-E. No proposed account, payee or hold changes the recorded claim, creates a TRN or authorizes payment.
 
+An approval with conflicting receipt, acknowledgment, identity, duplicate, roster or schedule evidence stays out of account demand. The same applies to disputed approval, bank or 835 records. Follow the claim link to verify the original evidence with the named team. Other pending approvals can still be compared, but the run cannot show fully covered while an exception remains. A failed refresh hides the simulation.
+
 The mixed employer fixture assigns SYN-A two payees sharing SYN-FA. SYN-B uses SYN-FB and shares one payee with SYN-A. Each proposed batch has a single employer, funding account and payee. Expand a batch to see amounts and open its claims. Try a missing location route, conflicting identity or missing payee to see affected approvals leave the proposal. Existing reservations, settlements and returns are outside the comparison.
 
 Production approval batches, authoritative payee mappings, funding sources, trace linkage and separation of preparer and approver require finance review under section 12 of the build handoff.

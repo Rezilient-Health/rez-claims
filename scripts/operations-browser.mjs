@@ -411,6 +411,13 @@ try {
     await report.getByText('Check fee schedule', { exact: true }).waitFor();
     assert.equal(await report.getByRole('link').count(), 1);
     await checkPhonePanel(changedEvidence, report);
+    const routes = changedEvidence.getByRole('region', { name: 'Routing comparison' });
+    await routes.getByLabel('Proposed hold owner').selectOption('Pricing');
+    const stopped = routes.locator('.routing-row').filter({ hasText: 'Professional' });
+    await stopped.getByText('Pricing · Fee schedule needs verification').click();
+    await stopped.getByText(/Ask Pricing to verify the imported version/).waitFor();
+    assert.equal(await stopped.getByText(/Funding SYN-/).count(), 0);
+    await checkPhonePanel(changedEvidence, routes);
     await report.getByRole('link').click();
     const detail = changedEvidence.locator('.review-checks');
     await detail.locator('summary').click();
@@ -1104,6 +1111,23 @@ try {
   await p.getByLabel('Recorded submission').selectOption(claimId);
   await p.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
   await p.getByText('Proposed schedule SYN-V1 · Funding SYN-FA').waitFor();
+  const disputed = await newPage();
+  try {
+    const json = structuredClone(beforeRoute);
+    json[0].claims.find((c) => c.id === claimId).referenceIssues = ['PATIENT_LINK_MISMATCH'];
+    await disputed.route(detailPath, (route) => route.fulfill({ json }));
+    await disputed.goto(root + '/operations?tab=Employers&run=' + run);
+    await disputed.getByLabel('Selected employer').selectOption(groupCode);
+    await disputed.getByLabel('Recorded submission').selectOption(claimId);
+    await disputed.getByLabel('Test service location').selectOption('SYN-X · SYN-NORTH');
+    await disputed.getByText('Operations review · Check patient link').waitFor();
+    assert.equal(await disputed.getByText(/Proposed schedule SYN-V1/).count(), 0);
+    await checkPhonePanel(disputed, disputed.locator('.panel').filter({
+      has: disputed.getByRole('heading', { name: 'Check a recorded claim' }),
+    }));
+  } finally {
+    await disputed.close();
+  }
   await p
     .getByLabel('Recorded submission')
     .selectOption(original[0].claims.find((c) => c.scenario === 'facility').id);

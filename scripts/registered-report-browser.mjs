@@ -520,6 +520,31 @@ await browserSandbox((lab) =>
       await page.goto(payments + batch);
       const funding = page.getByRole('region', { name: 'Funding simulation' });
       await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
+      // A directory match must never override a disputed source document.
+      const facilityAck = (await lab.db.query(
+        "SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind='999'",
+        [sample('facility').id],
+      )).rows[0];
+      const setFacilityAck = (hash) => lab.db.query(
+        'UPDATE local_documents SET sha256=$1 WHERE id=$2', [hash, facilityAck.id],
+      );
+      await setFacilityAck('0'.repeat(64));
+      await page.reload();
+      await funding.getByText('Operations · Check acknowledgments').waitFor();
+      await funding.getByText('2 awaiting reservation · 1 proposed batch').waitFor();
+      assert.equal(await funding.getByLabel('Available dollars for SYN-A SYN-FA').count(), 0);
+      await funding.getByLabel('Available dollars for SYN-B SYN-FB').fill('900');
+      await funding.getByText('Resolve claim exceptions').waitFor();
+      await checkPhonePanel(page, funding);
+      await setFacilityAck(facilityAck.sha256);
+      await setHash('2'.repeat(64));
+      await page.reload();
+      await funding.getByText('2 awaiting reservation · 0 proposed batches').waitFor();
+      assert.equal(await funding.getByText('Benefits · Eligibility needs verification').count(), 2);
+      assert.equal(await funding.getByLabel(/Available dollars/).count(), 0);
+      await setHash(roster.source_hash);
+      await page.reload();
+      await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
       await funding.getByText('SYN-A · SYN-FA').click();
       await funding.getByRole('link', { name: 'Facility' }).waitFor();
       await funding.getByText('SYN-B · SYN-FB').waitFor();

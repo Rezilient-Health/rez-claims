@@ -85,7 +85,9 @@ export function syntheticSetupGaps(input: unknown, role: Operator) {
 }
 
 export function routingOwner(reason: string) {
-  return reason.startsWith('ROUTE_')
+  if (['ACKNOWLEDGMENT_MISMATCH', 'REFERENCE_MISMATCH', 'PATIENT_LINK_MISMATCH',
+    'DUPLICATE_EVIDENCE_MISMATCH'].includes(reason)) return 'Operations';
+  return reason === 'SCHEDULE_MISMATCH' || reason.startsWith('ROUTE_')
     ? 'Pricing'
     : reason === 'FUNDING_CHANGED'
       ? 'Finance'

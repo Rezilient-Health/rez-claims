@@ -1490,7 +1490,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             )}
           </section>
           {batch && <ReservationGroups canBrowse={canBrowse} batch={batch} key={batch.id} />}
-          {batch && !batch.s3Demo && batch.ready && !info?.replay && !info?.replayIssue && !detail.isError && (
+          {batch && !batch.s3Demo && batch.ready && info && !info.replay && !info.replayIssue && !stale && (
             <FundingReview key={batch.id} batch={batch} />
           )}
           {batch && (
@@ -1562,7 +1562,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
         ))}
       {tab === 'Employers' &&
         (allowed(role, 'register_employer') ? (
-          <Employers role={role} batch={batch} selection={selection} />
+          <Employers role={role} batch={stale || !info ? null : batch} selection={selection} />
         ) : (
           <p role="alert">Employer setup requires administrator access.</p>
         ))}
@@ -1661,7 +1661,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       {tab === 'Tests' && batch && !batch.s3Demo && !info?.replay && !info?.replayIssue && (
         <ReviewReadiness batch={batch} key={'readiness-' + batch.id} />
       )}
-      {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && !info?.replayIssue && (
+      {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && info && !info.replay && !info.replayIssue && !stale && (
         <RoutingPreview key={batch.id} batch={batch} />
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}

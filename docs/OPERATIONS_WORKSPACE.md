@@ -119,7 +119,7 @@ The history and audit entry commit together. Stale revisions, invalid dates and 
 
 In Employers, after adding a route and enrollment, choose the group and use **Check a recorded claim**. Select a local run, a submission and a system/location pair. The location is a test input because the synthetic 837 does not establish it. The comparison uses the existing person UUID, each line's service date and the selected group's history. It shows the recorded schedule alongside proposed plan, contract, schedule and funding references.
 
-A service date outside coverage goes to Benefits review in the comparison. Missing routes go to Pricing. Changes of funding account within one claim go to Finance. The whole proposal is withheld on any conflict. Rejected, unlinked or queued claims are skipped. This does not prove member matching accuracy or activate any financial or review action.
+A service date outside coverage goes to Benefits review in the comparison. Missing routes go to Pricing. Changes of funding account within one claim go to Finance. The whole proposal is withheld on any conflict. Rejected and queued claims are skipped. A missing identity without a recorded conflict also skips the comparison. When a recorded identity, duplicate, acknowledgment or reference check fails, the simulation identifies the responsible team even if the directory would otherwise match. Benefits checks roster conflicts, Pricing verifies the fee schedule, and Operations checks the remaining source conflicts. Check the original claim before repeating the comparison. This does not prove member matching accuracy or activate any financial or review action.
 
 ### Private rate simulator
 

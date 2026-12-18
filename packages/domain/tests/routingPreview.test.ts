@@ -219,3 +219,49 @@ test('multiple payees share one balance and surplus cannot cross employers', () 
   inputs.clear();
   assert.equal(result().status, 'Check all account balances');
 });
+
+test('source evidence holds precede both simulated and registered directory matches', () => {
+  for (const [reason, owner] of [
+    ['PATIENT_LINK_MISMATCH', 'Operations'],
+    ['DUPLICATE_EVIDENCE_MISMATCH', 'Operations'],
+    ['REFERENCE_MISMATCH', 'Operations'],
+    ['ROSTER_MISMATCH', 'Benefits'],
+    ['SCHEDULE_MISMATCH', 'Pricing'],
+    ['ACKNOWLEDGMENT_MISMATCH', 'Operations'],
+  ] as const) {
+    const row = {
+      ...approvals[0]!,
+      ...(reason === 'ACKNOWLEDGMENT_MISMATCH'
+        ? { acknowledgmentIssue: true }
+        : { referenceIssues: [reason] }),
+    };
+    const [preview] = previewRouting([row], 'Mixed employers');
+    const registered = registeredRoute([], 'SYN-A', { system: 'SYN-X', location: 'SYN-NORTH' }, row);
+    for (const result of [preview!, registered]) {
+      assert.equal(result.status, 'held');
+      assert.equal(result.reason, reason);
+      assert.ok(!('lines' in result));
+    }
+    assert.equal(preview!.status, 'held');
+    assert.equal(preview!.owner, owner);
+    const proposal = previewFunding([row, approvals[1]!], 'Mixed employers');
+    assert.deepEqual(proposal.exceptions.map((e) => [e.owner, e.reason]), [[owner, reason]]);
+    assert.deepEqual(proposal.groups.map((g) => g.total), [101]);
+    assert.equal(fundingCheck(proposal, new Map()).status, 'Resolve claim exceptions');
+  }
+});
+
+test('disputed financial records never contribute to simulated account demand', () => {
+  const claim = approvals[0]!;
+  for (const [flag, owner] of [
+    [{ approvalAuditIssue: true }, 'Finance'],
+    [{ bankIssue: true }, 'Finance'],
+    [{ responseIssue: true, responseProblem: 'PAYMENT' }, 'Finance'],
+    [{ responseIssue: true, responseProblem: 'RESERVATION', missingAcceptance: true }, 'Operations'],
+  ] as const) {
+    const proposal = previewFunding([{ ...claim, ...flag }], 'Mixed employers');
+    assert.equal(proposal.exceptions[0]?.owner, owner);
+    assert.equal(proposal.groups.length, 0);
+    assert.equal(fundingCheck(proposal, new Map()).accounts.length, 0);
+  }
+});

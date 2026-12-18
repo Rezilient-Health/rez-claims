@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.54 maintain a daily Integration log beneath the Claims home · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.27 exclude disputed claim evidence from routing and funding previews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.27 compare specialist evidence before routing mixed claims |
-| Current item | H2.54 maintain a daily Integration log beneath the Claims home |
+| Previous item | H2.54 maintain a daily Integration log beneath the Claims home |
+| Current item | G1.27 exclude disputed claim evidence from routing and funding previews |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / a49d216 |
-| Scope / paths | RP-1718 · Claims pages in Integrations, daily history and release tracking. Preserve existing links and Wearables content. |
-| Next concrete step | Reconcile any newer commits against the daily page. Verify RP-1733 comment 38827 before applying an approved new row |
-| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
-| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Branch / base | feat/patient-link-alerts / aa03445 |
+| Scope / paths | RP-1750 and RP-1733 · Domain previews, Operations and isolated synthetic checks. No live transactions or contract changes. RP-1733 approval pending. |
+| Next concrete step | Review source holds in Operations and compare the RP-1733 and RP-1750 revisions against their live work notes before approved publication |
+| Next item in phase | G1.13 verify the Stripe sandbox when a test account is provided |
+| Next queued package | G1.13 verify the Stripe sandbox when a test account is provided |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.54 evidence below. |
+| Verification | See dated G1.27 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 2 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 367 commits through `a49d216`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` awaits approval.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 3 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 368 commits through `aa03445`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the subsequent G1.27 updates for RP-1733 and RP-1750 await approval. Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1534,3 +1534,7 @@ RP-1733 · Generated dated enrollment and contract evidence from isolated archiv
 ### December 18, 2026 — H2.54 maintain a daily Integration log beneath the Claims home — awaiting_review
 
 Created rezilient-claims under Integrations with links to all 40 verified work notes. Reparented and renamed the existing timeline as rezilient-claims-integrations, preserving the link in RP-1718. Confirmed page 251363329 has parent 251428865 and all 367 commits through a49d216. Documented the Denver daily cadence. After refreshing web only, saved Demo verification and read-only checks passed for 82 runs and 1,128 claims. No ticket status or assignment changes.
+
+### December 18, 2026 — G1.27 exclude disputed claim evidence from routing and funding previews — awaiting_review
+
+RP-1750 and RP-1733 · Disputed claim evidence now prevents the synthetic routing, registered employer and funding previews from presenting an affected proposal. Repaired a small touch target on the funding form. No financial command changes. Web build passed with existing size warning and npm test passed 216 checks. Isolated registered-report browser checks withheld one claim after 999 damage, both after roster damage and restored the original totals on evidence recovery. Operations and Demo passed all 14 and 24 cases respectively. Web refresh retained 82 runs, 1,128 claims and 214 saved Demo actions. RP-1733 comment 38827 and RP-1750 comment 38844 await approval for new text. Partner mappings, sandbox access and Finance approvals remain external.

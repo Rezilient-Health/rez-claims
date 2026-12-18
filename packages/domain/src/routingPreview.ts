@@ -1,6 +1,6 @@
 import { coverageLookup } from './registeredReport.js';
 import { reservationEvidence } from './reservationEvidence.js';
-import { type LocalRuns, scenarios } from '@rez-claims/contracts';
+import { type LocalRuns, remittanceTeam, scenarios } from '@rez-claims/contracts';
 import { routingOwner, syntheticRouter } from './syntheticRouting.js';
 
 const period = { start: '2026-01-01', end: '2026-12-31' };
@@ -67,10 +67,21 @@ export const previewModes = [
   'Missing location route',
 ] as const;
 export type PreviewMode = (typeof previewModes)[number];
-type Row = Pick<LocalRuns[number]['claims'][number], 'scenario' | 'id' | 'personId' | 'claim'> & {
+type LocalClaim = LocalRuns[number]['claims'][number];
+type Row = Pick<LocalClaim,
+  'scenario' | 'id' | 'personId' | 'claim' | 'referenceIssues' | 'acknowledgmentIssue'
+> & {
   submission: { lines: { serviceDate: string }[] } | null;
   review: { schedule: string } | null;
 };
+
+// A synthetic directory can model alternate routes, but cannot repair a broken
+// link to the original receipt or its supporting evidence.
+function sourceHold(row: Row) {
+  const reason = row.acknowledgmentIssue ? 'ACKNOWLEDGMENT_MISMATCH' : row.referenceIssues?.[0];
+  if (!reason) return;
+  return { status: 'held' as const, reason, owner: routingOwner(reason) };
+}
 
 // Only dates and receipt-side evidence come from the selected run. The profile
 // deliberately supplies the identifiers that the fixture 837 cannot establish.
@@ -92,12 +103,12 @@ export function previewRouting(rows: readonly Row[], mode: PreviewMode) {
       schedule: row.review?.schedule ?? null,
       personId: row.personId,
     };
-    if (
-      row.claim === 'REJECTED' ||
-      !row.submission?.lines.length ||
-      !row.personId ||
-      row.claim === 'QUEUED'
-    )
+    if (row.claim === 'REJECTED' || row.claim === 'QUEUED')
+      return { ...current, status: 'skipped' as const };
+    const problem = sourceHold(row);
+    if (problem)
+      return { ...current, ...problem, group: null, system: null, location: null, evidence: [] };
+    if (!row.submission?.lines.length || !row.personId)
       return { ...current, status: 'skipped' as const };
     const { record, route } = profiles.find((p) => p.scenario === row.scenario)!;
     const { group, system, location } = route;
@@ -127,7 +138,10 @@ export function registeredRoute(
   site: { system: string; location: string },
   row: Row,
 ) {
-  if (!row.personId || !row.submission?.lines.length || ['QUEUED', 'REJECTED'].includes(row.claim))
+  if (['QUEUED', 'REJECTED'].includes(row.claim)) return { status: 'skipped' as const };
+  const problem = sourceHold(row);
+  if (problem) return { ...problem, date: undefined };
+  if (!row.personId || !row.submission?.lines.length)
     return { status: 'skipped' as const };
   const lookup = coverageLookup(history.map((e) => e.change));
   const dates = row.submission.lines.map((line) => line.serviceDate);
@@ -201,7 +215,9 @@ export function registeredRoute(
   return { status: 'matched' as const, lines, attribution };
 }
 
-type Candidate = Omit<Row, 'review'> & {
+type Candidate = Omit<Row, 'review'> & Pick<LocalClaim,
+  'approvalAuditIssue' | 'bankIssue' | 'responseIssue' | 'responseProblem' | 'missingAcceptance'
+> & {
   payment: string;
   review: { schedule: string; total: number | null } | null;
   events: Parameters<typeof reservationEvidence>[2];
@@ -251,6 +267,14 @@ export function previewFunding(rows: readonly Candidate[], mode: FundingMode) {
     const hold = (owner: string, reason: string) => exceptions.push({ ...item, owner, reason });
     if (duplicates.has(row.id)) {
       hold('Finance', 'Duplicate claim reference');
+      continue;
+    }
+    if (row.approvalAuditIssue || row.bankIssue) {
+      hold('Finance', row.approvalAuditIssue ? 'APPROVAL_AUDIT_CONFLICT' : 'BANK_HISTORY_CONFLICT');
+      continue;
+    }
+    if (row.responseIssue) {
+      hold(remittanceTeam(row.responseProblem, row.missingAcceptance), 'REMITTANCE_MISMATCH');
       continue;
     }
     if (
@@ -328,6 +352,6 @@ export function fundingCheck(
 }
 
 // Use the same service-date attribution as registered reports in the browser.
-export { coverageLookup };
+export { coverageLookup, routingOwner };
 export { employerReadiness, employerPeriod } from './employerReadiness.js';
 export { planRouteGap } from './employerHistory.js';
