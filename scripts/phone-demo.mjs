@@ -61,7 +61,7 @@ try {
           await launch.waitFor();
           const size = () =>
             page
-              .locator('.flow-detail, .investigation-heading, .ai-track')
+              .locator('.ai-controls, .investigation-heading, .ai-track')
               .evaluateAll((els) =>
                 els.map((el) => [el.offsetLeft, el.offsetWidth, el.offsetHeight]),
               );
@@ -71,7 +71,10 @@ try {
           const planStep = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
           await tap(toggle, 'Disable AI assistance');
-          assert.equal(await launch.isDisabled(), true);
+          const nextCard = page.locator('.flow-detail .next-step');
+          await nextCard.getByText('What happens next').waitFor();
+          assert.equal(await launch.count(), 0);
+          assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
           assert.deepEqual(await size(), initial);
           await tap(toggle, 'Enable AI assistance');
           assert.deepEqual(await size(), initial);
@@ -80,7 +83,11 @@ try {
             'AI assistanceOn',
           );
           assert.equal(await page.locator('.investigation-note').count(), 0);
-          await planStep('Escalate with AI');
+          await nextCard.getByText('AI recommendation').waitFor();
+          await nextCard.getByText('Ask a specialist to review this claim.').waitFor();
+          assert.equal(await nextCard.getByText('What happens next').count(), 0);
+          assert.deepEqual(demo.list(), saved);
+          await tap(nextCard.getByRole('button', { name: 'Escalate with AI' }), 'Escalate with AI');
           await page.getByText(/Scripted claim evidence/).waitFor();
           await planStep('Decline suggestion');
           await page.getByText(/Suggestion declined/).waitFor();
@@ -89,6 +96,8 @@ try {
           assert.deepEqual(demo.list(), saved);
           await planStep('Send demo escalation');
           await page.getByText('AI-assisted referral · Confirmed in Demo').waitFor();
+          await nextCard.getByText(/Sample finding ·/).waitFor();
+          await nextCard.getByRole('button', { name: 'Investigate with AI' }).waitFor();
           await page.getByRole('heading', { name: /Escalated · Manual review/ }).waitFor();
           assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
           continue;

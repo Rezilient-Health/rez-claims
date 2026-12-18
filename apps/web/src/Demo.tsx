@@ -1,5 +1,5 @@
 import { DemoIdentity } from './DemoIdentity.js';
-import { Investigation } from './Investigation.js';
+import { InvestigationPreview } from './Investigation.js';
 import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
@@ -139,7 +139,8 @@ export function Demo() {
             <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>
               <Icon name="history" />
               <strong>{e.id}</strong>
-              {e.action}{e.assisted && ' · AI-assisted referral'}
+              {e.action}
+              {e.assisted && ' · AI-assisted referral'}
               <small>{stamp(e.at)}</small>
               <Icon name="next" />
             </button>
@@ -348,7 +349,7 @@ export function Demo() {
               </button>
             </div>
             <h1>{claim.id}</h1>
-            <Investigation
+            <InvestigationPreview
               key={claim.id}
               reasons={
                 !claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage)
@@ -409,7 +410,8 @@ export function Demo() {
             </div>
             {claim.history.map((h) => (
               <div className="row line" key={h.revision}>
-                {h.action}{h.assisted && ' · AI-assisted referral'}
+                {h.action}
+                {h.assisted && ' · AI-assisted referral'}
                 <small>{stamp(h.at)}</small>
               </div>
             ))}

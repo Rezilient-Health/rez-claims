@@ -14,7 +14,30 @@
   min-width: 0;
   font-size: 14px;
 }
-.ai-controls .ai-launch {
+.flow-detail .next-step:has(.ai-next) {
+  background: #f3f7ff;
+  box-shadow: inset 0 0 0 1px #c9dcff;
+}
+.ai-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #c9dcff;
+}
+.ai-next > div {
+  flex: 2 1 220px;
+  min-width: 0;
+}
+.ai-next strong {
+  color: #174bd1;
+}
+.ai-next p {
+  margin: 5px 0 0;
+}
+.ai-next .ai-launch {
   flex: 1 0 auto;
   min-height: 44px;
   padding: 10px 14px;
@@ -24,7 +47,7 @@
   font-size: 14px;
   font-weight: 600;
 }
-.ai-controls .ai-launch:disabled {
+.ai-next .ai-launch:disabled {
   opacity: 1;
   background: #e9eff6;
   color: #52677a;

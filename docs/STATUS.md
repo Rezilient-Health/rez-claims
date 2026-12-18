@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.31 verify assisted escalation history after restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D4.11 show the assisted workflow in the claim next step · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.10 preserve evidence for confirmed assisted reviews |
-| Current item | H2.31 verify assisted escalation history after restore |
+| Previous item | H2.31 verify assisted escalation history after restore |
+| Current item | D4.11 show the assisted workflow in the claim next step |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c174df8 |
-| Scope / paths | Synthetic handoff v4, status contract, Operations recovery panel and isolated corruption drills. No live connections. |
-| Next concrete step | Review Operations recovery evidence and confirm production response owners |
-| Next item in phase | H2.1 confirm operational ownership and alert response procedures |
-| Next queued package | H2.1 confirm operational ownership and alert response procedures |
+| Branch / base | feat/patient-link-alerts / e51ffcc |
+| Scope / paths | Demo and Local Claims switch, contextual action, guidance and browser tests. No changes to authorization or payment. |
+| Next concrete step | Review the next-step card on a held claim and confirm live investigation governance |
+| Next item in phase | D4.2 confirm live use and investigation governance |
+| Next queued package | D4.2 confirm live use and investigation governance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.31 evidence below. |
+| Verification | See dated D4.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1015,3 +1015,7 @@ Codex added investigation references to local_review_actions, local contracts, L
 ### December 17, 2026 — H2.31 verify assisted escalation history after restore — awaiting_review
 
 Codex updated recovery scripts, contract, API test, Operations panel and guides. npm run check passed 161 tests. npm run test:handoff verified two restores, five corrupted copies and version 3 compatibility. Mobile recovery and phone-demo scripts passed. Generated a separate local synthetic version 4 recovery result and verified Operations at phone through desktop widths. The existing pg deprecation warning remains. This exercise does not establish production recovery approval.
+
+### December 17, 2026 — D4.11 show the assisted workflow in the claim next step — awaiting_review
+
+Codex updated ClaimFlow, LocalRunPage, Demo, investigation components and styles, browser drills, instructions and guides. On supported reviews and holds the switch immediately replaces manual guidance with the suggested next action in the same card. Off restores the manual next step. Evidence and submission remain separate and role-gated. npm run check passed 161 tests. Isolated Operations confirmed the card swap, pricing referral and note. The final phone-demo drill passed at 320, 390 and 430 px including the specialist finding. Verified the running local preview in Chromium with an unassigned synthetic rate hold in both states. No live model or real payment enabled. Human acceptance pending.

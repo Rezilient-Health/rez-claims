@@ -1,5 +1,9 @@
 import { Drawer } from '@mui/material';
-import { canRefer, InvestigationPlan, type InvestigationContext } from './InvestigationPlan.js';
+import {
+  investigationSummary,
+  InvestigationPlan,
+  type InvestigationContext,
+} from './InvestigationPlan.js';
 import { useState } from 'react';
 import guides from './investigationNotes.json';
 import './investigation.css';
@@ -19,22 +23,9 @@ function preference() {
     return true;
   }
 }
-export function Investigation({
-  reasons,
-  context,
-}: {
-  reasons: string[];
-  context?: InvestigationContext;
-}) {
+export function useAssistance() {
   const [enabled, setEnabled] = useState(preference);
-  const topics = [...new Set(reasons.map((r) => aliases.get(r) ?? r))].filter(
-    (r): r is keyof typeof guides => Object.hasOwn(guides, r),
-  );
-  const first = topics[0];
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  const action = context && canRefer(context) ? 'Escalate with AI' : 'Investigate with AI';
-  return (
+  const control = (
     <div className="ai-controls">
       <div className="investigation-heading">
         <strong>AI assistance</strong>
@@ -45,7 +36,6 @@ export function Investigation({
           aria-label="Show AI investigation guidance"
           onClick={() => {
             setEnabled(!enabled);
-            close();
             try {
               localStorage.setItem(storageKey, enabled ? 'off' : 'on');
             } catch {
@@ -57,20 +47,59 @@ export function Investigation({
           {enabled ? 'On' : 'Off'}
         </button>
       </div>
-      {first && (
-        <button
-          type="button"
-          className="ai-launch"
-          aria-haspopup="dialog"
-          disabled={!enabled || context?.disabled}
-          onClick={() => setOpen(true)}
-        >
-          {action}
-        </button>
-      )}
+    </div>
+  );
+  return { enabled, control };
+}
+
+export function InvestigationPreview({ reasons }: { reasons: string[] }) {
+  const { enabled, control } = useAssistance();
+  if (!reasons.some((r) => Object.hasOwn(guides, aliases.get(r) ?? r))) return null;
+  return (
+    <>
+      {control}
+      {enabled && <Investigation reasons={reasons} />}
+    </>
+  );
+}
+
+export function Investigation({
+  reasons,
+  context,
+}: {
+  reasons: string[];
+  context?: InvestigationContext;
+}) {
+  const topics = [...new Set(reasons.map((r) => aliases.get(r) ?? r))].filter(
+    (r): r is keyof typeof guides => Object.hasOwn(guides, r),
+  );
+  if (!topics.length) topics.push('MANUAL_REVIEW');
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const { action, proposal } = context
+    ? investigationSummary(context)
+    : {
+        action: 'Investigate with AI',
+        proposal: guides[topics[0]!].question,
+      };
+  return (
+    <div className="ai-next" aria-live="polite">
+      <div>
+        <strong>AI recommendation</strong>
+        <p>{proposal}</p>
+      </div>
+      <button
+        type="button"
+        className="ai-launch"
+        aria-haspopup="dialog"
+        disabled={context?.disabled}
+        onClick={() => setOpen(true)}
+      >
+        {action}
+      </button>
       <Drawer
         anchor="right"
-        open={open && enabled && !!first}
+        open={open}
         onClose={close}
         PaperProps={{
           role: 'dialog',

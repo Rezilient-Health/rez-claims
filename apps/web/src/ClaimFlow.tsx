@@ -3,7 +3,7 @@ import { DemoDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
-import { Investigation } from './Investigation.js';
+import { Investigation, useAssistance } from './Investigation.js';
 import { Link } from 'react-router-dom';
 import {
   demoCompanionVisit,
@@ -293,6 +293,7 @@ export function ClaimFlow({
   busy: boolean;
   error?: string;
 }) {
+  const assistance = useAssistance();
   const c =
     claims.find((row) => row.id === id) ??
     claims.find((row) => row.reason === 'Manual review') ??
@@ -300,6 +301,7 @@ export function ClaimFlow({
   const otherVisit = demoCompanionVisit(c, claims);
   const [showSteps, toggleSteps] = useState(false);
   const escalatedReceipt = c.status === 'Escalated' && c.stage === 'receipt';
+  const canInvestigate = escalatedReceipt || c.stage === 'held' || c.stage === 'review';
   const [owner, summary, next] = escalatedReceipt
     ? [
         'Claims reviewer',
@@ -433,25 +435,36 @@ export function ClaimFlow({
             <strong>{owner}</strong>
             <p>{summary}</p>
           </div>
-          <Investigation
-            key={c.id + '-' + c.history.length}
-            context={{
-              kind: 'demo',
-              claim: c,
-              disabled: busy,
-              escalate: () =>
-                run({ id: c.id, revision: c.history.length, action: 'Escalate review', assisted: true }),
-            }}
-            reasons={
-              escalatedReceipt || c.stage === 'held' || c.stage === 'review'
-                ? [c.resolved ? 'Manual review' : c.reason]
-                : []
-            }
-          />
+          {canInvestigate && assistance.control}
           <DemoDuplicate claim={c} />
           {priced && <DemoReviewChecks claim={c} />}
           <div className={'next-step ' + (held ? 'caution' : '')}>
-            <strong>What happens next</strong>
+            {assistance.enabled && canInvestigate ? (
+              <Investigation
+                key={c.id + '-' + c.history.length}
+                context={{
+                  kind: 'demo',
+                  claim: c,
+                  disabled: busy,
+                  escalate: () =>
+                    run({
+                      id: c.id,
+                      revision: c.history.length,
+                      action: 'Escalate review',
+                      assisted: true,
+                    }),
+                }}
+                reasons={[c.resolved ? 'Manual review' : c.reason]}
+              />
+            ) : (
+              <>
+                <strong>What happens next</strong>
+                <p>{next}</p>
+              </>
+            )}
+            {assistance.enabled &&
+              (c.stage === 'held' ||
+                (c.stage === 'review' && c.flowActions.includes('Resolve hold'))) && <p>{next}</p>}
             {otherVisit && c.flowActions.includes('Confirm original patient link') && (
               <div className="link-comparison">
                 <strong>Original 837 · {c.serviceDate}</strong>
@@ -469,7 +482,6 @@ export function ClaimFlow({
               </div>
             )}
             {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
-            <p>{next}</p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">
               {escalatedReceipt && (

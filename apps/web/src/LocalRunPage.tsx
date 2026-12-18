@@ -9,7 +9,7 @@ import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { checkCommandAccess } from './commandAccess.js';
-import { Investigation } from './Investigation.js';
+import { Investigation, useAssistance } from './Investigation.js';
 import { Escalation } from './Escalation.js';
 import { useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
@@ -108,6 +108,7 @@ const readable = (text: string) =>
         .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
 export function LocalRunPage() {
+  const assistance = useAssistance();
   const session = useQuery({
     queryKey: ['operator'],
     queryFn: async () => {
@@ -711,41 +712,7 @@ export function LocalRunPage() {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
-                <Investigation
-                  key={[
-                    c.id,
-                    c.version,
-                    role,
-                    c.referenceIssues?.join(),
-                    c.acknowledgmentIssue,
-                    c.bankIssue,
-                    c.responseIssue,
-                    c.reasons.join(),
-                    c.owner,
-                    c.escalated,
-                    c.duplicateOf,
-                    c.personId,
-                    c.claim,
-                    c.submission?.source.sha256,
-                    c.submission?.lines.map((line) => line.serviceDate).join(),
-                    c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
-                    JSON.stringify(c.review),
-                  ].join('-')}
-                  context={{
-                    kind: 'local',
-                    claim: c,
-                    role,
-                    disabled: mutation.isPending || query.isError || session.isError,
-                    submit: (command) => mutation.mutate(command),
-                  }}
-                  reasons={
-                    ['HELD', 'REVIEW'].includes(c.claim)
-                      ? c.reasons.length
-                        ? c.reasons
-                        : ['MANUAL_REVIEW']
-                      : []
-                  }
-                />
+                {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
                 <LocalDuplicate claim={c} rows={rows} />
                 <LocalReviewChecks batch={batch} id={c.id} />
                 <details>
@@ -781,8 +748,44 @@ export function LocalRunPage() {
                 {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
                 {session.data && role !== 'sandbox' && <p>Signed in as {readable(role)}</p>}
                 <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
-                  <strong>{journey(c, batch).finished ? 'Complete' : 'What happens next'}</strong>
-                  <p>{journey(c, batch).next}</p>
+                  {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (
+                    <Investigation
+                      key={[
+                        c.id,
+                        c.version,
+                        role,
+                        c.referenceIssues?.join(),
+                        c.acknowledgmentIssue,
+                        c.bankIssue,
+                        c.responseIssue,
+                        c.reasons.join(),
+                        c.owner,
+                        c.escalated,
+                        c.duplicateOf,
+                        c.personId,
+                        c.claim,
+                        c.submission?.source.sha256,
+                        c.submission?.lines.map((line) => line.serviceDate).join(),
+                        c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
+                        JSON.stringify(c.review),
+                      ].join('-')}
+                      context={{
+                        kind: 'local',
+                        claim: c,
+                        role,
+                        disabled: mutation.isPending || query.isError || session.isError,
+                        submit: (command) => mutation.mutate(command),
+                      }}
+                      reasons={c.reasons.length ? c.reasons : ['MANUAL_REVIEW']}
+                    />
+                  ) : (
+                    <>
+                      <strong>
+                        {journey(c, batch).finished ? 'Complete' : 'What happens next'}
+                      </strong>
+                      <p>{journey(c, batch).next}</p>
+                    </>
+                  )}
                   <AcknowledgmentWarnings claim={c} />
                   <RemittanceReply claim={c} />
                   <Escalation

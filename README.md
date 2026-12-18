@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.31 verify assisted escalation history after restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**D4.11 show the assisted workflow in the claim next step · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,11 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| D4.10 preserve evidence for confirmed assisted reviews | H2.31 verify assisted escalation history after restore · awaiting_review | Review Operations recovery evidence and confirm production response owners | H2.1 confirm operational ownership and alert response procedures |
+| H2.31 verify assisted escalation history after restore | D4.11 show the assisted workflow in the claim next step · awaiting_review | Review the next-step card on a held claim and confirm live investigation governance | D4.2 confirm live use and investigation governance |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
-[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. Enable the switch and choose **Escalate with AI** or **Investigate with AI** on a supported claim, review the evidence, then approve or decline the suggestion. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
+[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** in that card, review the evidence, then approve or decline the suggestion. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
 
 Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
 

@@ -88,38 +88,6 @@ function planState(context: InvestigationContext) {
     (context.claim.escalated
       ? ownsEscalation(context.role, context.claim.owner)
       : allowed(context.role, 'approve'));
-  return { local, demo, draft, owner, blocked, authorized };
-}
-export function canRefer(context: InvestigationContext) {
-  const { demo, draft, blocked, authorized } = planState(context);
-  return demo
-    ? !demo.resolved && demo.flowActions.includes('Escalate review')
-    : authorized && !blocked && draft?.operation === 'ESCALATE';
-}
-
-export function InvestigationPlan({
-  context,
-  close,
-}: {
-  context: InvestigationContext;
-  close: () => void;
-}) {
-  const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
-  const { local, demo, draft, owner, blocked, authorized } = planState(context);
-  const findings = local
-    ? localFindings(local)
-    : demo
-      ? [
-          'Sample ' + demo.type + ' claim · ' + demo.lines.length + ' service lines.',
-          'Recorded stage · ' +
-            (demo.stage === 'held'
-              ? 'Specialist hold'
-              : demo.stage === 'review'
-                ? 'Reviewer decision'
-                : 'Intake escalation'),
-          demo.evidence,
-        ]
-      : [];
   const note = draft?.note;
   const canSend = !!draft && !blocked;
   const demoEscalation = !demo?.resolved && demo?.flowActions.includes('Escalate review');
@@ -138,6 +106,63 @@ export function InvestigationPlan({
         : local?.escalated
           ? 'Add an investigation note for ' + human(owner!) + '. Keep the escalation open.'
           : 'Escalate to ' + human(owner!) + '.';
+  return {
+    local,
+    demo,
+    draft,
+    owner,
+    blocked,
+    authorized,
+    note,
+    canSend,
+    demoEscalation,
+    proposal,
+  };
+}
+
+export function investigationSummary(context: InvestigationContext) {
+  const { demoEscalation, draft, blocked, authorized, proposal } = planState(context);
+  const referral = demoEscalation || (authorized && !blocked && draft?.operation === 'ESCALATE');
+  return {
+    action: referral ? 'Escalate with AI' : 'Investigate with AI',
+    proposal: authorized ? proposal : 'Review the evidence with the assigned team.',
+  };
+}
+
+export function InvestigationPlan({
+  context,
+  close,
+}: {
+  context: InvestigationContext;
+  close: () => void;
+}) {
+  const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
+  const {
+    local,
+    demo,
+    draft,
+    owner,
+    blocked,
+    authorized,
+    note,
+    canSend,
+    demoEscalation,
+    proposal,
+  } = planState(context);
+  const findings = local
+    ? localFindings(local)
+    : demo
+      ? [
+          'Sample ' + demo.type + ' claim · ' + demo.lines.length + ' service lines.',
+          'Recorded stage · ' +
+            (demo.stage === 'held'
+              ? 'Specialist hold'
+              : demo.stage === 'review'
+                ? 'Reviewer decision'
+                : 'Intake escalation'),
+          demo.evidence,
+        ]
+      : [];
   const confirm = demoEscalation
     ? 'Send demo escalation'
     : local && canSend
