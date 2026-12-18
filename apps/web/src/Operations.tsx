@@ -69,7 +69,7 @@ async function read(url: string) {
   return r.json();
 }
 type Action = OpsCommand | LocalCommand;
-export function Operations() {
+export function Operations({ simulation }: { simulation: boolean }) {
   const goTo = useNavigate();
   const location = useLocation();
   const [params, navigate] = useSearchParams();
@@ -814,7 +814,9 @@ export function Operations() {
       )}
       {tab === 'Payments' && (
         <>
-          {allowed(role, 'group') && <PaymentRehearsal finance={role === 'finance'} />}
+          {simulation && allowed(role, 'group') && (
+            <PaymentRehearsal finance={role === 'finance'} />
+          )}
           <section className="panel">
             <div className="tools">
               <h2>Payment batches</h2>

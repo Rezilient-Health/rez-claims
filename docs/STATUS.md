@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.22 expose unresolved test-bank dispatches in Finance review and the register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.23 rehearse signed bank status recovery and manual settlement on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.21 verify settlement and returns against the test bank before changing the register |
-| Current item | G3.22 expose unresolved test-bank dispatches in Finance review and the register |
+| Previous item | G3.22 expose unresolved test-bank dispatches in Finance review and the register |
+| Current item | G3.23 rehearse signed bank status recovery and manual settlement on mobile |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/bank-status-review / 7c25f0e |
-| Scope / paths | RP-1752 · Signed synthetic bank status, Finance alerts and payment controls. Keep manual actions and the role-only Demo. G1.13 open. |
-| Next concrete step | Exercise the signed bank review controls on mobile |
-| Next item in phase | G3.23 rehearse signed bank status recovery and manual settlement on mobile |
-| Next queued package | G3.23 rehearse signed bank status recovery and manual settlement on mobile |
+| Branch / base | test/mobile-bank-review / e537098 |
+| Scope / paths | RP-1752 · Signed mobile browser test, original references and pending recovery. Disposable database only. G1.13 pending. |
+| Next concrete step | Review signed local bank evidence. G1.13 requires an authorized Stripe test account and human confirmation. |
+| Next item in phase | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
+| Next queued package | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.22 evidence below. |
+| Verification | See dated G3.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -847,3 +847,7 @@ RP-1752. Codex verified connected settlement, reconciliation and returns against
 ### December 17, 2026 — G3.22 expose unresolved test-bank dispatches in Finance review and the register — awaiting_review
 
 RP-1752. Codex projected pending and rejected dispatches into Finance alerts, claim review, pilot checks and the register. Added an explicit lookup-only command and retained original settlement references. npm run check passed 141 tests. Exchange drills, interruption and lookup-only assertions and isolated Operations with the full Demo passed. Bank error heading adjusted for uncertain results. Signed mobile checks follow in G3.23. G1.13 remains open.
+
+### December 17, 2026 — G3.23 rehearse signed bank status recovery and manual settlement on mobile — awaiting_review
+
+RP-1752. Signed mobile Finance review passed for rejection, pending lookup, blocked early settlement, confirmed settlement and return. Standalone authorization and mock Stripe recovery passed. Independent Demo passed all 18 actions at 320, 390 and 430px. Restore verified one simulated settlement and one resumed 835. Hosted CI and physical phones untested. Stripe sandbox, production Finance approvals and partner validation remain open.

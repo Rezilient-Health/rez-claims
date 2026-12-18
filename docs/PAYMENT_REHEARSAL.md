@@ -32,3 +32,7 @@ Only use the loopback synthetic preview. Simulated roles are selectable by local
 - Run `npm run check` and, with the local web preview running, `node scripts/payment-rehearsal-browser.mjs`. These tests use loopback and in-memory substitutes. Separate evidence from a configured Stripe sandbox is still required.
 
 See [Connect transfers](https://docs.stripe.com/api/transfers/create) and [test environments](https://docs.stripe.com/testing).
+
+## Signed claim payment review
+
+The separate signed employee workflow hides the standalone $1 test. Run `node scripts/bank-review-browser.mjs` with the local preview and disposable PostgreSQL available. The browser uses two generated claims, a temporary signed Finance session and a loopback bank. It verifies that a rejected instruction cannot be repeated, an uncertain result can be checked without submitting, and an accepted instruction cannot settle before the bank confirms it. The final manual return must put $125 back into the outstanding balance. See [Finance operating steps](OPERATIONS.md#test-bank-confirmation-and-rejection).

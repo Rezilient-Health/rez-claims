@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright';
+import { createLocalClaims } from '@rez-claims/db';
+import { paymentRegister } from '@rez-claims/contracts';
+import { mockBank } from '@rez-claims/integrations';
+import { operatorLab } from './operator-lab.mjs';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { checkPhonePanel } from './phone-layout.mjs';
+
+await browserSandbox((lab) =>
+  stage(lab, 2, async ({ ids, rows: [first, second], worker }) => {
+    const bank = await mockBank();
+    let visible = false,
+      attempts = 0;
+    const store = createLocalClaims(lab.url, undefined, false, {
+      kind: 'loopback-claims-bank',
+      availableCents: () => bank.client.availableCents(),
+      lookup: (p) => (visible ? bank.client.lookup(p) : Promise.resolve(null)),
+      async submit(p) {
+        attempts++;
+        if (p.clientReference === second.id)
+          return { ...p, state: 'REJECTED', bankReference: randomUUID() };
+        return bank.client.submit(p);
+      },
+    });
+    const api = await operatorLab(store);
+    const browser = await chromium.launch();
+    try {
+      const finance = await api.issue('finance');
+      for (const claim of [first, second]) {
+        await api.run('reviewer', { action: 'approve', id: claim.id, version: claim.version });
+        await api.run('finance', { action: 'reserve', id: claim.id, version: claim.version + 1 });
+        const initiate = { action: 'initiate', id: claim.id, version: claim.version + 2 };
+        await assert.rejects(api.run('finance', initiate), /command_conflict/);
+        if (claim === second)
+          await assert.rejects(api.run('finance', initiate), /command_conflict/);
+      }
+      const snapshot = async (i) => (await store.list(undefined, ids[i]))[0];
+      assert.equal(paymentRegister(await snapshot(1)).rows[0].issues, 'Bank payout rejected');
+      assert.equal((await store.alerts({ team: 'Finance' })).total, 2);
+      const page = await browser.newPage({
+        viewport: { width: 320, height: 760 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const root = 'http://127.0.0.1:4311';
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
+      const commands = [];
+      await page.route('**/api/**', async (route) => {
+        const request = route.request(),
+          url = new URL(request.url());
+        const cmd = request.method() === 'POST' ? request.postDataJSON() : undefined;
+        if (cmd) commands.push(cmd);
+        const response = await api.request(finance.jwt, cmd, url.pathname.slice(5) + url.search);
+        await route.fulfill({
+          status: response.status,
+          contentType: 'application/json',
+          body: await response.text(),
+        });
+      });
+      const status = page.locator('.dispatch-status');
+      await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      await status.getByText('Bank payout rejected').waitFor();
+      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(await button('Check bank confirmation').count(), 0);
+      await checkPhonePanel(page, status);
+      await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
+      await status.getByText('Bank confirmation pending').waitFor();
+      const lookup = button('Check bank confirmation');
+      await checkPhonePanel(page, status);
+      await checkPhonePanel(page, lookup.locator('..'));
+      const unavailable = post();
+      await lookup.tap();
+      assert.equal((await unavailable).status(), 409);
+      await page.getByText('Bank review required').waitFor();
+      assert.equal(commands.at(-1).lookupOnly, true);
+      visible = true;
+      const successful = post();
+      await lookup.tap();
+      assert.equal((await successful).status(), 200);
+      await status.getByText('Bank accepted the instruction').waitFor();
+      const payment = { clientReference: first.id, amountCents: 12500 };
+      const accepted = await bank.client.lookup(payment);
+      await status.getByText('Bank reference · ' + accepted.bankReference).waitFor();
+      await checkPhonePanel(page, status);
+      const settle = button('Verify and record settlement');
+      await checkPhonePanel(page, settle.locator('..'));
+      const early = post();
+      await settle.tap();
+      assert.equal((await early).status(), 409);
+      assert.equal(commands.at(-1).bankReference, accepted.bankReference);
+      assert.equal(paymentRegister(await snapshot(0)).paid, 0);
+      bank.settle(first.id);
+      const confirmed = post();
+      await settle.tap();
+      assert.equal((await confirmed).status(), 200);
+      await worker.tick();
+      assert.equal(paymentRegister(await snapshot(0)).paid, 12500);
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
+      const form = page.locator('.dispatch-return');
+      await form.waitFor();
+      assert.equal(
+        await page.getByRole('region', { name: 'Payment authorization test' }).count(),
+        0,
+      );
+      await checkPhonePanel(page, form);
+      bank.returnFunds(first.id);
+      const returned = await bank.client.lookup(payment);
+      await form.getByLabel('Return reference').fill(returned.returnReference);
+      page.once('dialog', (d) => d.accept());
+      const reversal = post();
+      await button('Verify and record return').tap();
+      assert.equal((await reversal).status(), 200);
+      await form.waitFor({ state: 'detached' });
+      const register = paymentRegister(await snapshot(0));
+      assert.equal(register.paid, 0);
+      assert.equal(register.outstanding, 12500);
+      assert.equal(register.rows[0].returnedCents, 12500);
+      assert.equal(attempts, 2);
+      assert.equal(bank.submissions(), 1);
+      console.log(
+        'Mobile rejected and pending claims, lookup-only recovery, early settlement block, bank confirmation and return passed.',
+      );
+    } finally {
+      await browser.close();
+      api.close();
+      await store.close();
+      bank.close();
+    }
+  }),
+);

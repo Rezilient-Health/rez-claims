@@ -145,7 +145,10 @@ function Workspace() {
         >
           <Routes>
             <Route path="/" element={<ReviewHome />} />
-            <Route path="/operations" element={<Operations />} />
+            <Route
+              path="/operations"
+              element={<Operations simulation={session.data?.mode === 'simulation'} />}
+            />
             <Route path="/runs" element={<LocalRunPage />} />
             <Route path="/activity" element={<ReviewHome />} />
             <Route path="/demo" element={<DemoLayout />}>
