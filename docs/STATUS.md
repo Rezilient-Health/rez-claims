@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.11 expose stored mixed claim summaries from receipt detail · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.10 verify mixed receipt index integrity during worker recovery |
-| Current item | B2.11 expose stored mixed claim summaries from receipt detail |
+| Previous item | B2.11 expose stored mixed claim summaries from receipt detail |
+| Current item | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/indexed-receipt-detail / 3265452 |
-| Scope / paths | Mixed receipt API projection, intake dialog, mobile browser and duplicate checks. Generated cases only. |
-| Next concrete step | Load a fixed synthetic receipt through the local worker and verify the preview without changing existing files. |
-| Next item in phase | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
-| Next queued package | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
+| Branch / base | feat/local-mixed-rehearsal / bf1a391 |
+| Scope / paths | Synthetic local worker fixture command and repeatable browser verification. No external connections. |
+| Next concrete step | Compare per-claim intake rules and holds for indexed synthetic receipts before any queue release. |
+| Next item in phase | B2.13 review per-claim intake checks before mixed shadow routing |
+| Next queued package | B2.13 review per-claim intake checks before mixed shadow routing |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.11 evidence below. |
+| Verification | See dated B2.12 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -887,3 +887,7 @@ RP-1724 · §§6–8. Codex added startup verification of archived bytes, index 
 ### December 17, 2026 — B2.11 expose stored mixed claim summaries from receipt detail — awaiting_review
 
 RP-1724 and RP-1725. Codex added a verified projection of both generated mixed examples. The detail response excludes raw files, identifiers for people and providers, hashes and job keys. Original and duplicate dialogs, individual lines, the full $1,250 billed total and phone layout passed in the isolated browser. Corrected a 17px Close target and verified 44px controls. npm run check passed 145 tests. Browser CI added, hosted execution unverified. Arbitrary partner inputs remain unsupported. No new permissions.
+
+### December 17, 2026 — B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview — awaiting_review
+
+RP-1724 and RP-1725 · §§6–8. Codex added a fixed local worker sample loader and direct receipt links. Verified two imports return the same IDs and conflicting input stays untouched. Isolated desktop/mobile Operations and full Demo passed. Preview now has 1,132 receipts, 1,128 unchanged single claims and three shadow claims. API and worker refreshed, four services healthy. Both links opened with touch and passed 320, 390 and 430px layout checks. Only fixed generated fixture variants are supported. No live access or job release. See LOCAL_EVIDENCE.md for commands.

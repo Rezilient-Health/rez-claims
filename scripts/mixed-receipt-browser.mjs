@@ -24,7 +24,10 @@ export async function reviewMixedFiles(root, intake, original, duplicate) {
     const page = await browser.newPage({ hasTouch: true });
     page.setDefaultTimeout(6000);
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
-    await page.goto(origin + '/demo/intake');
+    await page.goto(origin + '/demo/intake?receipt=' + original.id);
+    await page.getByRole('dialog').getByText('3 claims · $1,250.00 billed').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
     for (const receipt of [original, duplicate]) {
       await page.getByLabel('Search receipt ID').fill(receipt.id);
       await page.getByRole('button', { name: receipt.id, exact: true }).tap();

@@ -2,7 +2,7 @@ import { label as reasonLabel, human } from './ReviewReason.js';
 import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
@@ -22,10 +22,27 @@ export function Intake() {
     retry: 1,
   });
   const [filter, setFilter] = useState<number>(0);
+  const [params, setParams] = useSearchParams();
+  const linked = params.get('receipt');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [selected, select] = useState<Receipt>();
   const rows = query.data ?? [];
+  useEffect(() => {
+    if (!linked || !query.data) return;
+    const match = query.data.find((r) => r.id === linked);
+    if (match) {
+      setSearch(match.id);
+      select(match);
+    }
+    setParams(
+      (current) => {
+        current.delete('receipt');
+        return current;
+      },
+      { replace: true },
+    );
+  }, [linked, query.data, setParams]);
   const duplicates = rows.filter((r) => r.duplicateOf).length;
   const counts = [rows.length, rows.length - duplicates, duplicates];
   const visible = rows.filter(

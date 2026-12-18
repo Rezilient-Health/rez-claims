@@ -127,6 +127,12 @@ export function createReceiptStore(url: string) {
       }
     },
 
+    async delivery(source_hash: string, sha256: string) {
+      return db.inbound_files.findUniqueOrThrow({
+        where: { source_hash_sha256: { source_hash, sha256 } },
+        select: { receipt_id: true, duplicate_of: true },
+      });
+    },
     indexMixed: mixedIndex(db, 'index'),
     verifyMixed: mixedIndex(db, 'verify'),
     async *mixedReceipts() {

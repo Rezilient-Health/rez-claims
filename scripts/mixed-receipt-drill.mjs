@@ -7,6 +7,7 @@ import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { indexMixedReceipt, previewMixedReceipt } from '@rez-claims/worker';
+import { loadMixedSample } from '../apps/worker/dist/mixedSample.js';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
 
@@ -305,6 +306,28 @@ await browserSandbox(async ({ url, root: base, db }) => {
     console.log(
       'Initial receipt, one duplicate, three claims, two employers, three schedules. Benefits and Pricing holds isolated. No postings.',
     );
+  } finally {
+    await receipts.close();
+  }
+});
+
+await browserSandbox(async ({ url, root, db }) => {
+  const receipts = createReceiptStore(url);
+  try {
+    const first = await loadMixedSample(root, receipts);
+    assert.equal(first.status, 'indexed');
+    assert.deepEqual(await loadMixedSample(root, receipts), { ...first, status: 'replayed' });
+    assert.equal((await receipts.list()).length, 2);
+    assert.equal((await db.query('SELECT count(*)::int n FROM local_mixed_claims')).rows[0].n, 3);
+    assert.equal((await db.query('SELECT count(*)::int n FROM claim_jobs')).rows[0].n, 0);
+    const bad = join(root, 'conflict');
+    await LocalFolderExchangeAdapter.create(join(bad, 'rehearsal'));
+    const path = join(bad, 'rehearsal', 'inbound', 'mixed-837-example-v1.json');
+    await writeFile(path, 'different', { flag: 'wx' });
+    await assert.rejects(loadMixedSample(bad, receipts), /SAMPLE_NOT_VERIFIED/);
+    assert.equal(await readFile(path, 'utf8'), 'different');
+    assert.equal((await receipts.list()).length, 2);
+    console.log('Repeat sample import and no-overwrite conflict passed.');
   } finally {
     await receipts.close();
   }

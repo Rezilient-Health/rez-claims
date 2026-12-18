@@ -122,7 +122,13 @@ In the local simulation, open [Operations → Files](http://127.0.0.1:4311/opera
 
 After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` against the disposable local lab server. It creates its own database and folder, verifies archive bytes, exercises both holds together and independently, checks duplicate suppression and compares the generated projection with `apps/web/src/mixedReceipt.json`. Use `--write-example` only when intentionally refreshing the synthetic projection. The browser receives no raw archive, receipt identifier or member identifier from this drill.
 
-The mixed decoder uses the internal FIXTURE format. The single-claim queue rejects mixed input. Production parsing, durable storage of several claims per receipt, individual job creation and partner acknowledgments remain separate work.
+### Persist the local example
+
+With a current build, both mixed migrations applied and the local Compose app running, use `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js`. It creates only two named synthetic inbound files under the rehearsal directory. It checks the actual bytes on replay and stops on conflicting content. The output provides the original and duplicate receipt IDs. Use either ID in Demo → File intake or open `/demo/intake?receipt=<receipt-id>`.
+
+The worker verifies the archive, stores the three canonical claims and links individual synthetic tokens to the local person registry in one database transaction after decoding. A duplicate references the original. Startup checks the archive, stored claims, person links and receipt audit before resuming. The dialog displays a limited projection of the two known fixture variants after checking the generated content against the receipt and index. It omits member identifiers, raw bytes and internal job keys.
+
+Run `node scripts/mixed-receipt-drill.mjs --browser` with a built web app, Chromium and the lab server to verify both dialogs, replay, rollback, changed evidence and restart behavior. The example uses the internal FIXTURE format. Production parsing, ownership, MPI linkage, individual job release and partner acknowledgments remain open. The single-claim queue still rejects mixed input.
 
 ## December 17 operational rehearsal
 
