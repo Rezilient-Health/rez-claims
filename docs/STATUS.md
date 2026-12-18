@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.37 verify queue refresh recovery during interrupted browser navigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.36 verify local queue and alert availability after the application refresh |
-| Current item | H2.37 verify queue refresh recovery during interrupted browser navigation |
+| Previous item | H2.37 verify queue refresh recovery during interrupted browser navigation |
+| Current item | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / bf4ffc8 |
-| Scope / paths | Review queue, workspace roles, browser navigation and isolated regression coverage. No live activity. |
-| Next concrete step | Run isolated Operations and Demo rehearsals against the updated queue and refresh the local web UI |
-| Next item in phase | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
-| Next queued package | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
+| Branch / base | feat/patient-link-alerts / 75152b0 |
+| Scope / paths | Isolated Operations and Demo rehearsals, local web-only refresh, read-only verification. Synthetic data only. |
+| Next concrete step | Correct pending reply follow-up in pilot evidence and verify the handoff for both release settings |
+| Next item in phase | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
+| Next queued package | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.37 evidence below. |
+| Verification | See dated H2.38 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1391,3 +1391,7 @@ Updated local web, API and worker via Compose without recreating PostgreSQL. Hea
 ### December 18, 2026 — H2.37 verify queue refresh recovery during interrupted browser navigation — awaiting_review
 
 Queue now reloads after navigation, verifies the active role, limits stale data to 60 seconds and renders the current review reason from the latest row. Web build and node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs passed at 390 and 1440 pixels. Both sessions canceled an interrupted poll, kept team and stage filters, rejected mismatched role and delayed evidence, and dismissed the note on access loss. The test is in CI. No existing claims changed. Human review pending.
+
+### December 18, 2026 — H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures — awaiting_review
+
+Isolated operations-browser passed all tabs, 14 scenario routes, hold resolution, 835 rejection and return persistence with temporary PostgreSQL. All 24 Demo workflows passed independently. Refreshed only the Compose web container. Read-only queue and evidence checks passed at 320/660/1440 pixels for 1128 claims in 82 runs. demo:verify verified 214 saved actions and 12 generated steps, up from 204 saved actions in the earlier check. No journal reset or attribution inferred. Human review pending.
