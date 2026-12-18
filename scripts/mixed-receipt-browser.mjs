@@ -54,6 +54,16 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await registry.getByText('11–11 of 11').waitFor();
       await button('Previous').tap();
       await registry.getByText('Selected claim').waitFor();
+      await paging.receive();
+      await button('Next').tap();
+      await registry.getByText(/claim history changed/).waitFor();
+      assert.equal(await registry.locator('article').count(), 0);
+      await checkPhonePanel(page, registry);
+      await button('Refresh records').tap();
+      await registry.getByText('Claim history · 12').waitFor();
+      await registry.getByText('Selected claim').waitFor();
+      await button('Next').tap();
+      await registry.getByText('11–12 of 12').waitFor();
       assert.ok(
         requests.length >= 7 && requests.every((url) => url === origin + '/api/patients/search'),
       );

@@ -29,7 +29,10 @@ import {
   OpsCommand,
   EmployerDirectory,
   ClaimsPatients,
-  RegistryClaimId, RegistryQuery, type RegistryPage, checkedRegistryPage,
+  RegistryClaimId,
+  RegistryQuery,
+  type RegistryPage,
+  checkedRegistryPage,
   Overview,
   allowed,
   ReceiptId,
@@ -366,7 +369,9 @@ export function createApiServer(
         if (!local?.registryPage) return send(503, { error: 'unavailable' });
         try {
           return send(200, checkedRegistryPage(query, await local.registryPage(query)));
-        } catch {
+        } catch (error) {
+          if (error instanceof Error && error.message === 'REGISTRY_CHANGED')
+            return send(409, { error: 'registry_changed' });
           return send(409, { error: 'registry_unavailable' });
         }
       }

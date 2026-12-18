@@ -12,7 +12,7 @@ After building the web preview, run `node scripts/phone-demo.mjs` for an isolate
 
 Open [Patients](http://127.0.0.1:4311/operations?tab=Patients) as an administrator or sandbox user. Search by synthetic name, individual token, patient ID or claim ID. **Next patients** changes the list of matching people. Select a record to open its history. **Next** below the claim list moves through that person's visits. A claim ID search narrows the displayed visits. Clear the search to browse again.
 
-Opening **View patient history across runs** from a receipt, claim or remittance pins the selected claim first. This view shows one person's visits even when a subscriber and dependent share coverage. Choose **Browse all patients** to leave the focused view. If the underlying selection changes, reset the selection and verify the patient ID before continuing.
+Opening **View patient history across runs** from a receipt, claim or remittance pins the selected claim first. This view shows one person's visits even when a subscriber and dependent share coverage. Choose **Browse all patients** to leave the focused view. If a new submission changes page ordering, the registry pauses navigation. Choose **Refresh records** to restart at the first page. A link from a claim keeps that claim selected. A directory search keeps the search text and returns to the first matching person. Verify the patient ID before continuing.
 
 ## First rehearsal
 

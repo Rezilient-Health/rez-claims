@@ -31,17 +31,19 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
   const [search, filter] = useState('');
   const [selected, select] = useState('');
   const [page, turn] = useState(0);
+  const [revision, remember] = useState<string>();
   const [directoryPage, browse] = useState(0);
   const request: RegistryQuery =
     fromClaim === null
       ? {
           mode: 'browse',
+          revision,
           search: search.trim(),
           directoryPage,
           selected: selected || null,
           historyPage: page,
         }
-      : { mode: 'claim', claim: fromClaim, historyPage: page };
+      : { mode: 'claim', claim: fromClaim, historyPage: page, revision };
   const query = useQuery({
     queryKey: ['operations', 'patients', request],
     queryFn: async ({ signal }) => {
@@ -53,6 +55,8 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
         headers: { 'content-type': 'application/json', 'x-synthetic-run': '1' },
         body: JSON.stringify(request),
       });
+      if (response.status === 409 && (await response.json()).error === 'registry_changed')
+        throw Error('REGISTRY_CHANGED');
       if (!response.ok) throw Error('REGISTRY_UNAVAILABLE');
       return checkedRegistryPage(request, await response.json());
     },
@@ -64,12 +68,14 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
   const total = query.data?.total ?? 0;
   const historyTotal = query.data?.historyTotal ?? 0;
   const offset = page * registryPageSize;
-  function changeDirectory(next: number) {
+  function changeDirectory(next: number, reset = false) {
+    remember(reset ? undefined : (query.data?.revision ?? undefined));
     browse(next);
     select('');
     turn(0);
   }
   function changeHistory(next: number) {
+    remember(query.data?.revision ?? undefined);
     if (person && !fromClaim) select(person.id);
     turn(next);
   }
@@ -100,7 +106,7 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
                 value={search}
                 onChange={(e) => {
                   filter(e.target.value);
-                  changeDirectory(0);
+                  changeDirectory(0, true);
                 }}
               />
             </label>
@@ -110,6 +116,7 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
                 disabled={!people.length}
                 value={person?.id ?? ''}
                 onChange={(e) => {
+                  remember(query.data?.revision ?? undefined);
                   select(e.target.value);
                   turn(0);
                 }}
@@ -122,34 +129,43 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
               </select>
             </label>
           </div>
-          {(directoryPage > 0 || total > registryPageSize) && (
-            <div className="tools">
-              <button
-                className="link"
-                disabled={!directoryPage}
-                onClick={() => changeDirectory(directoryPage - 1)}
-              >
-                Previous patients
-              </button>
-              {people.length > 0 && (
-                <span>
-                  {directoryPage * registryPageSize + 1}–
-                  {directoryPage * registryPageSize + people.length} of {total} patients
-                </span>
-              )}
-              <button
-                className="link"
-                disabled={(directoryPage + 1) * registryPageSize >= total}
-                onClick={() => changeDirectory(directoryPage + 1)}
-              >
-                Next patients
-              </button>
-            </div>
-          )}
+          {!query.isError &&
+            !query.isPending &&
+            (directoryPage > 0 || total > registryPageSize) && (
+              <div className="tools">
+                <button
+                  className="link"
+                  disabled={!directoryPage}
+                  onClick={() => changeDirectory(directoryPage - 1)}
+                >
+                  Previous patients
+                </button>
+                {people.length > 0 && (
+                  <span>
+                    {directoryPage * registryPageSize + 1}–
+                    {directoryPage * registryPageSize + people.length} of {total} patients
+                  </span>
+                )}
+                <button
+                  className="link"
+                  disabled={(directoryPage + 1) * registryPageSize >= total}
+                  onClick={() => changeDirectory(directoryPage + 1)}
+                >
+                  Next patients
+                </button>
+              </div>
+            )}
         </>
       )}
       {query.isPending ? (
         <p role="status">Loading patient registry…</p>
+      ) : query.error?.message === 'REGISTRY_CHANGED' ? (
+        <p role="alert">
+          The patient list or claim history changed. Refresh to review the latest records.{' '}
+          <button className="link" onClick={() => changeDirectory(0, true)}>
+            Refresh records
+          </button>
+        </p>
       ) : query.isError ? (
         <p role="alert">
           Cannot verify patient links or enrollment history.{' '}
@@ -157,7 +173,7 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
             Retry
           </button>
           {fromClaim === null && (
-            <button className="link" onClick={() => changeDirectory(0)}>
+            <button className="link" onClick={() => changeDirectory(0, true)}>
               Reset selection
             </button>
           )}

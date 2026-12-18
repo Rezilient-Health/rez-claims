@@ -122,8 +122,11 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
   const request = RegistryQuery.parse(input);
   const claimId = request.mode === 'claim' ? request.claim : undefined;
   const personId = await resolvePatient(tx, claimId);
-  const empty = { total: 0, people: [], profile: null, historyTotal: 0 };
-  if (personId === null) return empty;
+  const empty = { revision: null, total: 0, people: [], profile: null, historyTotal: 0 };
+  if (personId === null) {
+    if (request.revision) throw Error('REGISTRY_CHANGED');
+    return empty;
+  }
   const term = request.mode === 'browse' ? request.search.toLowerCase() : '';
   const directoryPage = request.mode === 'browse' ? request.directoryPage : 0;
   const family = familyExample().companions.map(({ claimSegment, companion }) => ({
@@ -133,6 +136,7 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
     birth: companion.syntheticParties!.patient.birthDate,
   }));
   type Summary = RegistryPage['people'][number] & {
+    revision: string;
     birth: string | null;
     total: number;
     valid: boolean;
@@ -146,6 +150,7 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
       AS x(segment int, token text, name text, birth text)
     ), directory AS (
       SELECT p.id, p.person_token AS token, max(f.name) AS name, max(f.birth) AS birth,
+        string_agg(v.id::text,'' ORDER BY v.received DESC,v.segment,v.id) AS visits,
         count(v.id)::int AS count, max(v.received) AS latest,
         count(*) FILTER (WHERE strpos(v.id::text, ${term}) > 0)::int AS matches,
         bool_and(v.id IS NULL OR (v.linked IS TRUE AND (NOT v.family OR f.token IS NOT NULL))) AS valid
@@ -158,12 +163,20 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
       SELECT *, (strpos(id::text,${term})>0 OR strpos(lower(token),${term})>0
         OR strpos(lower(coalesce(name,'')),${term})>0) AS personal
       FROM directory
+    ), results AS (
+      SELECT * FROM matched WHERE personal OR matches>0
+    ), version AS (
+      SELECT encode(sha256(convert_to(string_agg(id::text || ':' || coalesce(visits,''),','
+        ORDER BY (name IS NULL), latest DESC NULLS LAST, id),'UTF8')),'hex') AS revision
+      FROM results
     )
-    SELECT *, count(*) OVER()::int AS total FROM matched
-    WHERE personal OR matches>0
+    SELECT id,token,name,birth,count,valid,matches,personal,revision,count(*) OVER()::int AS total
+    FROM results CROSS JOIN version
     ORDER BY (name IS NULL), latest DESC NULLS LAST, id
     LIMIT ${registryPageSize} OFFSET ${directoryPage * registryPageSize}`;
   if (summaries.some((row) => !row.valid)) throw Error('PATIENT_LINK_MISMATCH');
+  if (request.revision && summaries[0]?.revision !== request.revision)
+    throw Error('REGISTRY_CHANGED');
   if (!summaries.length) {
     if (claimId) throw Error('PATIENT_LINK_MISMATCH');
     return empty;
@@ -191,6 +204,7 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
     change.action === 'add_coverage' && change.personId === current.id ? [change] : [],
   );
   return RegistryPage.parse({
+    revision: current.revision,
     total: current.total,
     people: summaries.map(({ id, token, name, count }) => ({ id, token, name, count })),
     profile: {

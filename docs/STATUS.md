@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.24 limit registry browsing and history pages to the requested results · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**C2.25 guard patient history pagination against concurrent claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.23 scope patient history reads to a single verified claim identity |
-| Current item | C2.24 limit registry browsing and history pages to the requested results |
+| Previous item | C2.24 limit registry browsing and history pages to the requested results |
+| Current item | C2.25 guard patient history pagination against concurrent claims |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/paged-registry / ccfc45d |
-| Scope / paths | Synthetic registry search, query contract, database, API, Operations UI and browser drills. Existing roles and independent Demo preserved. |
-| Next concrete step | Verify that changes during paging cannot silently repeat or skip visits between requests |
-| Next item in phase | C2.25 guard patient history pagination against concurrent claims |
-| Next queued package | C2.25 guard patient history pagination against concurrent claims |
+| Branch / base | fix/registry-page-continuity / 367977c |
+| Scope / paths | Synthetic registry query contract, database, API, UI, mixed receipt and browser regression tests. No identity or payment decisions. |
+| Next concrete step | Confirm partner identity authority for C2.9 when available. Continue independently with recovery testing for mixed family identities and scoped histories. |
+| Next item in phase | C2.9 confirm partner identifiers and ownership before live mapping |
+| Next queued package | C2.9 confirm partner identifiers and ownership before live mapping |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.24 evidence below. |
+| Verification | See dated C2.25 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -927,3 +927,7 @@ RP-1743. Updated patient contract, repeatable-read DB lookup, API, web registry,
 ### December 17, 2026 — C2.24 limit registry browsing and history pages to the requested results — awaiting_review
 
 RP-1743. Added a typed paged search to contracts, DB, API and Operations, with separate directory and visit controls, scoped claim navigation, and role and response validation. See LOCAL_EVIDENCE and OPERATIONS_WORKSPACE. npm run check passed 149 tests. Mixed receipt and Operations Chromium suites passed, including 19 patients, 11 visits, an off-page receipt mismatch in an isolated DB, shared subscriber coverage, 837 to 835 and payment reconciliation. The phone Demo passed all 18 actions and both documents at 320, 390 and 430px. Refreshed local preview returned ten summaries for 14 people and only ten visits on page two of 81. Legacy privileged GET remains available for synthetic compatibility. Pages use separate repeatable reads. Concurrent arrivals may shift offsets. Existing pg adapter warning and physical device review remain open. C2.9 still requires approved partner input.
+
+### December 17, 2026 — C2.25 guard patient history pagination against concurrent claims — awaiting_review
+
+RP-1743. Added ordered membership checks across pages in the registry contract, DB, API and UI. Documented refresh behavior in OPERATIONS_WORKSPACE and LOCAL_EVIDENCE. npm run check passed 149 tests. Isolated PostgreSQL and Chromium mixed receipt and Operations drills passed. A twelfth visit arrived after the first page, stale history and directory requests were rejected, an unrelated filtered query stayed valid, and a 320px refresh kept the linked claim selected. The independent Demo completed through reconciliation. Refreshed local preview returned ten claims on page two of 81. Membership validation requires aggregating matching IDs per request, with production volume testing still open. Existing pg deprecation warning remains. No identity authority, access or financial policy changes.

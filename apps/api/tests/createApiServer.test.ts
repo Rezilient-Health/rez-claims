@@ -343,6 +343,7 @@ test('patient search bounds input and rejects a widened claim response', async (
         calls++;
         const first = { id, token: 'SYN-M1', name: null, count: 1 };
         return {
+          revision: '1'.repeat(64),
           total: 2,
           people: [first, { ...first, id: second, token: 'SYN-M2' }],
           profile: {
@@ -389,6 +390,8 @@ test('patient search bounds input and rejects a widened claim response', async (
   for (const invalid of [
     { ...query, search: '' },
     { ...query, historyPage: -1 },
+    { ...query, historyPage: 1 },
+    { ...browse, directoryPage: 1 },
     { ...browse, directoryPage: 1.5 },
     { ...browse, search: 'x'.repeat(97) },
   ])

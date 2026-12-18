@@ -69,24 +69,38 @@ export type ClaimsPatients = z.infer<typeof ClaimsPatients>;
 
 // Search terms stay in the body. Claim-linked requests cannot also browse a directory.
 export const registryPageSize = 10;
+const registryRevision = z.string().regex(/^[a-f0-9]{64}$/);
 const pageNumber = z.int().min(0).max(1_000_000);
-export const RegistryQuery = z.discriminatedUnion('mode', [
-  z.strictObject({
-    mode: z.literal('browse'),
-    search: z
-      .string()
-      .trim()
-      .max(96)
-      .regex(/^[^\x00-\x1f]*$/),
-    directoryPage: pageNumber,
-    selected: z.uuid().nullable(),
-    historyPage: pageNumber,
-  }),
-  z.strictObject({ mode: z.literal('claim'), claim: RegistryClaimId, historyPage: pageNumber }),
-]);
+export const RegistryQuery = z
+  .discriminatedUnion('mode', [
+    z.strictObject({
+      mode: z.literal('browse'),
+      revision: registryRevision.optional(),
+      search: z
+        .string()
+        .trim()
+        .max(96)
+        .regex(/^[^\x00-\x1f]*$/),
+      directoryPage: pageNumber,
+      selected: z.uuid().nullable(),
+      historyPage: pageNumber,
+    }),
+    z.strictObject({
+      mode: z.literal('claim'),
+      claim: RegistryClaimId,
+      historyPage: pageNumber,
+      revision: registryRevision.optional(),
+    }),
+  ])
+  .refine(
+    (q) =>
+      q.revision !== undefined ||
+      (q.historyPage === 0 && (q.mode === 'claim' || q.directoryPage === 0)),
+  );
 export type RegistryQuery = z.infer<typeof RegistryQuery>;
 const patient = ClaimsPatients.element;
 export const RegistryPage = z.strictObject({
+  revision: registryRevision.nullable(),
   total: z.int().nonnegative(),
   people: z
     .array(
@@ -107,6 +121,11 @@ export function checkedRegistryPage(query: RegistryQuery, data: unknown) {
   const fail = () => {
     throw Error('REGISTRY_PAGE_MISMATCH');
   };
+  if (
+    (query.revision && query.revision !== result.revision) ||
+    (total === 0) !== (result.revision === null)
+  )
+    fail();
   const start = query.mode === 'browse' ? query.directoryPage * registryPageSize : 0;
   if (
     people.length !== Math.max(0, Math.min(registryPageSize, total - start)) ||

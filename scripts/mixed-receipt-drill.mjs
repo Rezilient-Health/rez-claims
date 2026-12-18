@@ -305,7 +305,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
     // Add eight unrelated pairs and one recurring person per receipt.
     const local = createLocalClaims(url);
     try {
-      for (let i = 0; i < 8; i++) {
+      const addVisits = async (i) => {
         const sample = JSON.parse(bytes.toString());
         sample.envelope = sample.envelope.replaceAll('000000001', '00000002' + i);
         sample.companions[1].companion.memberId = 'SYN-M6000' + i;
@@ -314,7 +314,8 @@ await browserSandbox(async ({ url, root: base, db }) => {
         await poll('page-' + i + '.json', Buffer.from(JSON.stringify(sample)));
         const added = (await receipts.list()).find((r) => !seen.has(r.id));
         assert.equal((await indexMixedReceipt(receipts, archive, added.id)).status, 'indexed');
-      }
+      };
+      for (let i = 0; i < 8; i++) await addVisits(i);
       const browse = {
         mode: 'browse',
         search: '',
@@ -323,7 +324,11 @@ await browserSandbox(async ({ url, root: base, db }) => {
         historyPage: 0,
       };
       const firstPage = await local.registryPage(browse);
-      const secondPage = await local.registryPage({ ...browse, directoryPage: 1 });
+      const secondPage = await local.registryPage({
+        ...browse,
+        revision: firstPage.revision,
+        directoryPage: 1,
+      });
       assert.equal(firstPage.total, 19);
       assert.equal(firstPage.people.length, 10);
       assert.equal(secondPage.people.length, 9);
@@ -331,7 +336,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
       assert.ok(firstPage.people.every((p) => !('claims' in p) && !('coverage' in p)));
       const start = { mode: 'claim', claim: detail.claims[0].claimId, historyPage: 0 };
       const one = await local.registryPage(start);
-      const two = await local.registryPage({ ...start, historyPage: 1 });
+      const two = await local.registryPage({ ...start, revision: one.revision, historyPage: 1 });
       assert.equal(one.historyTotal, 11);
       assert.equal(one.profile.claims[0].id, start.claim);
       assert.equal(one.profile.claims.length, 10);
@@ -346,17 +351,33 @@ await browserSandbox(async ({ url, root: base, db }) => {
         local.registryPage({ ...browse, selected: secondPage.people[0].id }),
         /PATIENT_SELECTION_CHANGED/,
       );
+      const independent = { ...browse, search: 'SYN-M60000' };
+      const before = await local.registryPage(independent);
+      assert.equal(before.total, 1);
       if (process.argv.includes('--browser')) {
         const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
         await reviewMixedFiles(base, receipts, original, duplicate, null, local, {
+          receive: () => addVisits(8),
           claim: start.claim,
           token: one.profile.token,
         });
-      }
+      } else await addVisits(8);
+      await assert.rejects(
+        local.registryPage({ ...browse, directoryPage: 1, revision: firstPage.revision }),
+        /REGISTRY_CHANGED/,
+      );
+      await assert.rejects(
+        local.registryPage({ ...start, historyPage: 1, revision: one.revision }),
+        /REGISTRY_CHANGED/,
+      );
+      assert.deepEqual(
+        await local.registryPage({ ...independent, revision: before.revision }),
+        before,
+      );
       const byToken = { ...browse, search: one.profile.token };
       const latest = await local.registryPage(byToken);
       assert.ok(latest.profile.claims.every((c) => c.receipt !== original.id));
-      // Only the oldest encounter is outside this history page. Change its
+      // The oldest encounter is outside this history page. Change its
       // receipt metadata in this disposable database, leaving archive bytes intact.
       await db.query(
         "UPDATE inbound_files SET sha256=repeat('0',64),archive_ref=repeat('0',64)||'.bin' WHERE receipt_id=$1",

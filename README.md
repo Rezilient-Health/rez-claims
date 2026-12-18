@@ -1,6 +1,6 @@
 # rez-claims
 
-**C2.24 limit registry browsing and history pages to the requested results · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**C2.25 guard patient history pagination against concurrent claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.23 scope patient history reads to a single verified claim identity | C2.24 limit registry browsing and history pages to the requested results · awaiting_review | Verify that changes during paging cannot silently repeat or skip visits between requests | C2.25 guard patient history pagination against concurrent claims |
+| C2.24 limit registry browsing and history pages to the requested results | C2.25 guard patient history pagination against concurrent claims · awaiting_review | Confirm partner identity authority for C2.9 when available. Continue independently with recovery testing for mixed family identities and scoped histories. | C2.9 confirm partner identifiers and ownership before live mapping |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
