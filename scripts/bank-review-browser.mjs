@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { createLocalClaims } from '@rez-claims/db';
 import { paymentRecordsAgree, paymentRegister, registerCSV } from '@rez-claims/contracts';
@@ -34,6 +35,7 @@ await browserSandbox((lab) =>
     });
     const api = await operatorLab(store);
     const browser = await chromium.launch();
+    let web;
     try {
       const finance = await api.issue('finance');
       for (const claim of [first, second]) {
@@ -80,7 +82,10 @@ await browserSandbox((lab) =>
         hasTouch: true,
         isMobile: true,
       });
-      const root = 'http://127.0.0.1:4311';
+      web = await preview({
+        configFile: false, root: 'apps/web', preview: { host: '127.0.0.1', port: 0 },
+      });
+      const root = 'http://127.0.0.1:' + web.httpServer.address().port;
       const button = (name) => page.getByRole('button', { name, exact: true });
       const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
       const commands = [];
@@ -357,6 +362,23 @@ await browserSandbox((lab) =>
       const rejected = (await snapshot(1)).claims.find((c) => c.id === second.id).bankDispatch
         .reference;
       const beforeSearch = commands.length;
+      // Browser-only collision. The two claim records in PostgreSQL remain distinct.
+      sharedRef = accepted.bankReference;
+      await page.goto(root + '/operations?tab=Reports');
+      const evidence = page.getByRole('region', { name: 'Payment evidence', exact: true });
+      await evidence.getByLabel('Filter payment evidence').selectOption('Shared bank reference');
+      assert.equal(await evidence.locator('.op-line').count(), 2);
+      assert.equal(await daily.count(), 0);
+      assert.equal(await page.getByRole('heading', { name: 'Payment position' }).count(), 0);
+      await holds.getByText(/Reserved on pending or rejected instructions · .0.00/).waitFor();
+      await checkPhonePanel(page, evidence);
+      await evidence.locator('a[href="/operations?tab=Payments&run=' + ids[0] + '&claim=' + first.id + '"]').tap();
+      const collision = page.getByRole('region', { name: 'Shared bank reference' });
+      await collision.getByText(/Multiple claims use this reference/).waitFor();
+      assert.equal(await collision.getByRole('link').count(), 2);
+      await checkPhonePanel(page, collision);
+      assert.equal(commands.length, beforeSearch);
+      sharedRef = undefined;
       await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
       const lookupPanel = page.getByRole('region', { name: 'Bank reference history' });
       const find = lookupPanel.getByRole('searchbox');
@@ -789,6 +811,7 @@ await browserSandbox((lab) =>
       );
     } finally {
       await browser.close();
+      await web?.close();
       api.close();
       await store.close();
       bank.close();

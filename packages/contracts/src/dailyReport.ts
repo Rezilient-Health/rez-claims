@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { bankHoldSummary, claimTotals, type CaseRow, type Overview } from './operations.js';
+import {
+  bankReferenceConflicts,
+  bankHoldSummary,
+  claimTotals,
+  type CaseRow,
+  type Overview,
+} from './operations.js';
 
 export const DailyQuery = z
   .strictObject({
@@ -33,9 +39,14 @@ export function dailyReport(
     (r) =>
       ids.has(r.batch) && (!from || r.at.slice(0, 10) >= from) && (!to || r.at.slice(0, 10) <= to),
   );
-  const { holds, reserved } = bankHoldSummary(rows);
+  // A filter can hide the other owner of a reference, but cannot clear the dispute.
+  const shared = bankReferenceConflicts(data.rows);
+  const { holds, reserved } = bankHoldSummary(
+    rows.map((row) => (shared.has(row.id) ? { ...row, bankIssue: true } : row)),
+  );
   const evidence = rows.flatMap((row) => {
     const reasons = paymentEvidenceIssues(row);
+    if (shared.has(row.id)) reasons.push('Shared bank reference');
     return reasons.length ? [{ row, reasons }] : [];
   });
   const disputedIds = new Set([

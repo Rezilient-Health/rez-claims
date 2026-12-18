@@ -116,7 +116,7 @@ test('pending 835 replies are separate from acceptance and do not disclose recei
   assert.equal(damaged.totals.repliesToConfirm, 0);
 });
 
-test('missing approval records explain the hold without counting a claim twice', () => {
+test('missing approval records and a shared bank reference count each disputed claim once', () => {
   const rows = [
     { ...current, reservationIssue: true, missingBatchApproval: true as const },
     { ...current, id: randomUUID(), reservationIssue: true, missingPaymentActor: true as const,
@@ -126,7 +126,46 @@ test('missing approval records explain the hold without counting a claim twice',
   assert.equal(report.conflicts, 2);
   assert.equal(report.csv, null);
   assert.deepEqual(report.evidence.map((item) => item.reasons), [
-    ['Approval and reservation', 'Batch approval list missing'],
-    ['Approval audit', 'Approval or reservation actor ID missing', '835 history'],
+    ['Approval and reservation', 'Batch approval list missing', 'Shared bank reference'],
+    ['Approval audit', 'Approval or reservation actor ID missing', '835 history', 'Shared bank reference'],
   ]);
+});
+
+test('one reference shared across dates and sources blocks both claims and preserves unrelated days', () => {
+  const shared = current.bank[0]!;
+  const sameClaim = { ...current, dispatchReference: shared };
+  const clean = row(local.id, '2026-04-12T12:00:00.000Z');
+  for (const extra of [
+    { bank: [shared.toUpperCase()] },
+    { dispatchReference: shared },
+    { returnReference: shared },
+    { unmatchedReference: shared },
+  ]) {
+    const other = { ...disputed, bankIssue: false, ...extra };
+    const input = { runs: [local, s3], rows: [sameClaim, other, clean] };
+    const all = dailyReport(input, {});
+    assert.equal(all.conflicts, 2);
+    assert.equal(all.csv, null);
+    assert.deepEqual(all.daily.map((d) => d.disputed), [false, true, true]);
+    for (const source of ['local', 's3'] as const) {
+      const filtered = dailyReport(input, { source });
+      assert.equal(filtered.csv, null);
+      assert.equal(filtered.conflicts, 1);
+      assert.deepEqual(filtered.evidence.map((e) => e.row.id), [source === 'local' ? current.id : other.id]);
+      assert.ok(filtered.evidence[0]?.reasons.includes('Shared bank reference'));
+    }
+    assert.equal(dailyReport(input, { to: '2026-04-10' }).csv, null);
+    assert.ok(dailyReport(input, { from: '2026-04-12' }).csv);
+    assert.ok(dailyReport({ ...input, rows: [sameClaim] }, {}).csv);
+  }
+});
+
+test('a shared reference excludes an otherwise valid pending reserve from verified funds', () => {
+  const pending = { ...disputed, payment: 'RESERVED', dispatchOutcome: 'PENDING' as const,
+    bankIssue: false, bank: [current.bank[0]!] };
+  const report = dailyReport({ runs: [local, s3], rows: [current, pending] }, { source: 's3' });
+  assert.equal(report.conflicts, 1);
+  assert.equal(report.reserved, 0);
+  assert.equal(report.holds[0]?.disputed, true);
+  assert.equal(pending.bankIssue, false);
 });

@@ -222,31 +222,7 @@ export function BankLookup({
             No exact posting found. Check the full reference and refresh Operations.
           </p>
         ) : matches.length > 1 ? (
-          <>
-            <p role="alert">
-              Multiple claims use this reference. Pause settlement and review bank history.
-            </p>
-            {matches.map((row) => (
-              <article key={row.id}>
-                <strong>
-                  Run {row.batch.slice(0, 8)} · Claim {row.id.slice(0, 8)}
-                </strong>
-                <p>
-                  {[
-                    row.dispatchReference?.toLowerCase() === ref && 'Bank instruction',
-                    row.bank.some((value) => value.toLowerCase() === ref) && 'Bank event',
-                    row.returnReference?.toLowerCase() === ref && 'Return',
-                    row.unmatchedReference?.toLowerCase() === ref && 'Missing authorization',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
-                  Review claim {row.id.slice(0, 8)}
-                </Link>
-              </article>
-            ))}
-          </>
+          <SharedReference matches={matches} reference={ref} />
         ) : linked ? (
           <>
             <p role="alert">
@@ -262,5 +238,41 @@ export function BankLookup({
           <OtherRun row={matches[0]!} reference={ref} />
         ))}
     </section>
+  );
+}
+
+export function SharedReference({
+  matches,
+  reference: ref,
+}: {
+  matches: CaseRow[];
+  reference: string;
+}) {
+  return (
+    <>
+      <p role="alert">
+        Multiple claims use this reference. Pause settlement and review bank history.
+      </p>
+      {matches.map((row) => (
+        <article key={row.id}>
+          <strong>
+            Run {row.batch.slice(0, 8)} · Claim {row.id.slice(0, 8)}
+          </strong>
+          <p>
+            {[
+              row.dispatchReference?.toLowerCase() === ref && 'Bank instruction',
+              row.bank.some((value) => value.toLowerCase() === ref) && 'Bank event',
+              row.returnReference?.toLowerCase() === ref && 'Return',
+              row.unmatchedReference?.toLowerCase() === ref && 'Missing authorization',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+            Review claim {row.id.slice(0, 8)}
+          </Link>
+        </article>
+      ))}
+    </>
   );
 }

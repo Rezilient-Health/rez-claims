@@ -1,6 +1,6 @@
 # rez-claims
 
-**G2.7 verify deployed alert navigation and report consistency against preserved synthetic history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G2.6 check the Finance alert handoff for missing posting identities | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history · awaiting_review | Check whether reused bank references can bypass the daily report hold through source or date filters | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers |
+| G2.7 verify deployed alert navigation and report consistency against preserved synthetic history | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers · awaiting_review | Check registered employer comparisons and scoped exports for the same cross-run reference conflict | G3.30 check cross-run bank reference safeguards in other financial views |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G2.7 verify deployed alert navigation and report consistency against preserved synthetic history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G2.6 check the Finance alert handoff for missing posting identities |
-| Current item | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
+| Previous item | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
+| Current item | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 695f9f7 |
-| Scope / paths | Local web and API refresh, read-only scripts/local-review-smoke.mjs, isolated signed bank review. H2.41 and historical recovery await authoritative inputs. |
-| Next concrete step | Check whether reused bank references can bypass the daily report hold through source or date filters |
-| Next item in phase | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers |
-| Next queued package | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers |
+| Branch / base | feat/patient-link-alerts / b24f065 |
+| Scope / paths | Daily report contracts, API and Operations browser. Synthetic evidence only. No changes to payment history or release rules. |
+| Next concrete step | Check registered employer comparisons and scoped exports for the same cross-run reference conflict |
+| Next item in phase | G3.30 check cross-run bank reference safeguards in other financial views |
+| Next queued package | G3.30 check cross-run bank reference safeguards in other financial views |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G2.7 evidence below. |
+| Verification | See dated G3.29 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1419,3 +1419,7 @@ The approval audit alert now identifies missing approval and reservation posting
 ### December 18, 2026 — G2.7 verify deployed alert navigation and report consistency against preserved synthetic history — awaiting_review
 
 Refreshed only local web and API services without migrations. Read-only verification matched all three missing actor alerts with their exact claim, run and posting, including return navigation. Checked 320, 660 and 1440 pixels, 1,128 claims, 82 runs, 42 missing batch approvals and all 214 saved Demo actions. Signed test employee browser drill passed rejected and pending instructions, lookup-only recovery, blocked early settlement, bank confirmation and returns against isolated PostgreSQL. No historical data changes. H2.41 and live acceptance remain open.
+
+### December 18, 2026 — G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers — awaiting_review
+
+Reproduced a filtered CSV counting a disputed settlement in a synthetic overview. Daily reports now check for shared references across the overview, withhold affected daily totals, exclude disputed reserves and block CSV through the API. Finance can compare linked claims. A prior approval test also reused a reference, so it now verifies both reasons with one count per claim. TypeScript and web builds, 203 workspace tests including API 409 and clean recovery, isolated signed bank review, Operations and all 24 Demo scenarios passed. Refreshed local API and web only. Saved history replay and read-only navigation passed at 320, 660 and 1440 pixels. Saved overview had no shared references and 45 existing disputes. Final local refresh sample returned 1,128 claims in 432–479 ms. Prior overview took about 15 seconds during a concurrent build. No throughput guarantee, live bank interaction or historical repairs. H2.41 and human Finance approval remain open.

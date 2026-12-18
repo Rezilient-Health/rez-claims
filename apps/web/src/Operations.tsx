@@ -1,3 +1,4 @@
+import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
 import { paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
@@ -312,6 +313,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
       ? paymentRegister(batch).rows.find((r) => r.trace === c.id)
       : undefined;
   const conflicts = bankReferenceConflicts(tab === 'Payments' ? rows : []);
+  const sharedReference =
+    !stale && payment && focus && batch && c && paymentRecordsAgree(batch.id, c, focus)
+      ? conflicts.get(focus.id)
+      : undefined;
   const paymentCurrent =
     payment &&
     batch &&
@@ -1133,11 +1138,21 @@ export function Operations({ simulation }: { simulation: boolean }) {
           ) : !payment || !batch || !focus || !c || !info || !paymentCurrent || stale ? (
             <>
               <h2>Payment unavailable</h2>
-              <p role="alert">
-                {focus && conflicts.has(focus.id)
-                  ? 'Multiple claims use bank reference ' + conflicts.get(focus.id) + '. Compare their histories in Payment batches.'
-                  : 'The claim and run could not be verified together. Refresh the records or select a payment from the batch list.'}
-              </p>
+              {sharedReference ? (
+                <section className="bank-lookup" aria-label="Shared bank reference">
+                  <p>Bank reference · {sharedReference}</p>
+                  <SharedReference
+                    reference={sharedReference}
+                    matches={rows.filter((row) =>
+                      bankReferences(row).some((ref) => ref.toLowerCase() === sharedReference),
+                    )}
+                  />
+                </section>
+              ) : (
+                <p role="alert">
+                  The claim and run could not be verified together. Refresh the records or select a payment from the batch list.
+                </p>
+              )}
               <Link className="claim-button" to={path('Payments')}>
                 Payment batches
               </Link>
