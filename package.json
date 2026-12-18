@@ -15,7 +15,7 @@
   "scripts": {
     "build": "npm run db:generate && tsc -b && npm run build --workspace @rez-claims/web",
     "typecheck": "npm run db:generate && tsc -b && npm run typecheck --workspace @rez-claims/web",
-    "test": "npm run test --workspaces --if-present && node --test scripts/synthetic-exchange.test.mjs scripts/demo-investigation.test.mjs",
+    "test": "npm run test --workspaces --if-present && node --test scripts/synthetic-exchange.test.mjs scripts/demo-investigation.test.mjs scripts/demo-history.test.mjs",
     "s3:evidence": "node scripts/exchange-evidence.mjs",
     "s3:worker": "node scripts/exchange-worker.mjs",
     "test:browser": "node scripts/browser.mjs",
@@ -35,6 +35,7 @@
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose stop postgres",
     "db:generate": "npm run generate -w @rez-claims/db",
+    "demo:verify": "node scripts/demo-history.mjs",
     "local:health": "node scripts/local-health.mjs",
     "test:schedule-integrity": "node scripts/schedule-integrity.mjs",
     "test:roster-integrity": "node scripts/roster-integrity.mjs",

@@ -1,6 +1,6 @@
 # rez-claims
 
-**G1.24 verify payment authority and run-specific evidence in Demo audit exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G1.25 verify saved simulation history against the active preview before handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.33 confirm Demo review actions inside AI investigation | G1.24 verify payment authority and run-specific evidence in Demo audit exports · awaiting_review | Review the single-run export on an earlier settled payment with an outstanding 835 correction. | G1.25 verify saved simulation history against the active preview before handoff |
+| G1.24 verify payment authority and run-specific evidence in Demo audit exports | G1.25 verify saved simulation history against the active preview before handoff · awaiting_review | Keep the fingerprint outside the repository and verify the next unchanged handoff with npm run demo:verify. | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

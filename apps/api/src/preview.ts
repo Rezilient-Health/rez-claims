@@ -305,6 +305,25 @@ function paymentException(stage: Claim['stage']) {
 export function createPreview(directory: string) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const file = join(directory, 'review-history.json');
+  let saved: string;
+  try {
+    saved = readFileSync(file, 'utf8');
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+    saved = '[]';
+  }
+  return previewFromHistory(saved, (contents) => {
+    writeFileSync(file + '.tmp', contents, { mode: 0o600, flush: true });
+    renameSync(file + '.tmp', file);
+  });
+}
+
+// Project a journal without opening or creating a preview directory.
+export function replayPreview(saved: string) {
+  return previewFromHistory(saved).list();
+}
+
+function previewFromHistory(saved: string, save?: (contents: string) => void) {
   const claims = samples();
   const events: Claim['history'][number][] = [];
   function apply(event: Claim['history'][number], persist: boolean) {
@@ -391,11 +410,8 @@ export function createPreview(directory: string) {
       });
     }
     if (persist) {
-      writeFileSync(file + '.tmp', JSON.stringify([...events, event]), {
-        mode: 0o600,
-        flush: true,
-      });
-      renameSync(file + '.tmp', file);
+      if (!save) throw Error('READ_ONLY_PREVIEW');
+      save(JSON.stringify([...events, event]));
     }
     events.push(event);
     const before = claim.stage;
@@ -424,13 +440,6 @@ export function createPreview(directory: string) {
       },
     });
     return true;
-  }
-  let saved: string;
-  try {
-    saved = readFileSync(file, 'utf8');
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
-    saved = '[]';
   }
   for (const event of ReviewEvent.array().parse(JSON.parse(saved))) {
     if (!apply(event, false)) throw new Error('INVALID_PREVIEW_HISTORY');

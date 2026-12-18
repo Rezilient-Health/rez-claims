@@ -10,6 +10,14 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
 5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
 
+## Verify Demo history before a handoff
+
+After building the current checkout, run `npm run demo:verify` with the local Compose app running. The command reads the synthetic API volume, replays the journal in memory and compares the full queue with the local web preview. It rereads the journal to detect concurrent updates. It does not create a missing journal, restart services or modify the volume.
+
+A successful check reports claim and action counts, generated step counts and a SHA-256 fingerprint. Retain the fingerprint separately. Before resuming an unchanged session, run `npm run demo:verify -- <saved-sha256>` with the previous value. A fingerprint change can also reflect legitimate new actions. Check the audit trail before accepting a new baseline. The check cannot independently prove authorship or detect matching rollbacks without a trusted earlier fingerprint.
+
+A failure exits 1 and names the failed check. For `journal_changed`, finish in-flight work and check again. For `journal_read`, check Docker access and whether a walkthrough action has ever been saved. For replay, fixture or queue mismatches, preserve the volume, confirm the running build and inspect the discrepancy before restarting. Do not replace a missing journal with an empty file.
+
 ## Local archive verification on restart
 
 Keep the worker stopped and pause operator actions while restoring a matching database and file snapshot. On startup the worker reads each linked local rehearsal archive, including intake rejections and partially linked runs. It checks the receipt, any parsed claim's source identifiers, the stored size and the SHA-256 of the actual bytes. The worker derives each filename from the digest. It never follows a database path. Unlinked inbox files and S3 runs are outside this check.

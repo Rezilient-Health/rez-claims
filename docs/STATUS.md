@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.24 verify payment authority and run-specific evidence in Demo audit exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.25 verify saved simulation history against the active preview before handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.33 confirm Demo review actions inside AI investigation |
-| Current item | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
+| Previous item | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
+| Current item | G1.25 verify saved simulation history against the active preview before handoff |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / b822200 |
-| Scope / paths | Demo payment transitions, audit export and synthetic tests. Roles are simulated. |
-| Next concrete step | Review the single-run export on an earlier settled payment with an outstanding 835 correction. |
-| Next item in phase | G1.25 verify saved simulation history against the active preview before handoff |
-| Next queued package | G1.25 verify saved simulation history against the active preview before handoff |
+| Branch / base | feat/patient-link-alerts / 2b07cac |
+| Scope / paths | API replay, read-only Demo handoff check, synthetic tests and operations guide. No writes to the running preview. |
+| Next concrete step | Keep the fingerprint outside the repository and verify the next unchanged handoff with npm run demo:verify. |
+| Next item in phase | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
+| Next queued package | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.24 evidence below. |
+| Verification | See dated G1.25 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1131,3 +1131,7 @@ ClaimFlow and InvestigationPlan now share allowed human controls in the drawer. 
 ### December 18, 2026 — G1.24 verify payment authority and run-specific evidence in Demo audit exports — awaiting_review
 
 Shared payment transitions between preview and the audit check. Added a single-run JSON export with a fresh preview comparison, recorded payee, amounts in cents and simulated roles. No raw claim files or patient fields. npm run check passed 174 tests. All 24 browser scenarios passed, including download checks at 320, 390, 820 and 1280 px, a changed payment and selection of run 2 during run 3. Legacy payments without a recorded payee remain visible without export. Human verification and live authority remain open.
+
+### December 18, 2026 — G1.25 verify saved simulation history against the active preview before handoff — awaiting_review
+
+Extracted in-memory replay from the API. Added npm run demo:verify, synthetic mismatch and rollback tests and an operations runbook. Verified the running preview twice against 24 claims, 196 submitted actions and 12 generated steps with the same fingerprint. npm run check passed 177 tests, then the targeted suite passed all four cases including the added generated-provenance guard. Both browser handoff and all 24 scenarios passed. No preview writes. Independent human verification remains open.
