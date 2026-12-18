@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**A1.4 verify the Prisma patch against dependency findings and local claims workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.41 surface verified 835 reply receipt details in the claim audit view |
-| Current item | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
+| Previous item | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
+| Current item | F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c5cb7ad |
-| Scope / paths | Prisma patch verification in the DB workspace and lockfile. Synthetic tests and existing local app volumes only. No changes to schema, private files or live connections. |
-| Next concrete step | Review local patch and three historical synthetic audit gaps, then verify receipt evidence across restore |
-| Next item in phase | F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange |
-| Next queued package | F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange |
+| Branch / base | feat/patient-link-alerts / 788122c |
+| Scope / paths | Lab-only HTTP and SFTP response receipts, PostgreSQL dump and restore, audit checks and isolated exchange tests. No live data or partner activity. |
+| Next concrete step | Review restore results and recover replies interrupted between archive and acknowledgment |
+| Next item in phase | F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer |
+| Next queued package | F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated A1.4 evidence below. |
+| Verification | See dated F2.42 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1339,3 +1339,7 @@ Claim audit now combines the 835 response and verified reply references and supp
 ### December 18, 2026 — A1.4 verify the Prisma patch against dependency findings and local claims workflows — awaiting_review
 
 Updated Prisma CLI, PostgreSQL adapter and client to 7.10.1 with a scoped Effect 3.22.6 override under @prisma/config. npm audit and clean container install and prune reported zero findings. Workspace build and 196 tests, database migrations and integration tests, concurrent-workers, mixed family drill, receipt restart, both simulated S3 suites, test:restore, isolated Operations browser, 24 Demo scenarios and handoff passed. One parallel exchange test timed out during image build. The six-case test:exchange -- --browser rerun passed unchanged in isolation. Rebuilt and applied only local web, API and worker services. Healthy containers retained 1,128 claims, 82 runs and 1,134 receipts. Read-only Chromium verified queue, specialist workflow and acknowledgment audit on desktop and phone. local:health returned review with one funding wait, no publication failures or blocked runs. Three historical reconciled synthetic claims lacked recorded actor IDs at approval and reservation. Kept their existing integrity warnings and did not alter history. Human review and the next restore drill remain open.
+
+### December 18, 2026 — F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange — awaiting_review
+
+Database and lab worker now cross-check the receipt audit, administrator attribution, response event and 835 before resuming. Worker build and npm run test:exchange -- --restore --browser passed six loopback restores including missing events, missing audits, altered bytes and mobile details. npm run test:restore and concurrent-workers passed in temporary PostgreSQL. No permanent databases or partner materials changed. Partner evidence and human review remain open.

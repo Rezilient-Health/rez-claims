@@ -22,7 +22,7 @@ for (const transport of ['HTTPS', 'SFTP']) {
 }
 
 async function exercise(transport, response) {
-  await sandbox(async ({ url, root, db }) => {
+  await sandbox(async ({ name, url, root, db }) => {
     const id = randomUUID();
     const token = randomBytes(32).toString('hex');
     const paths = Object.fromEntries(
@@ -354,6 +354,10 @@ async function exercise(transport, response) {
           /command_conflict/,
         );
         assert.deepEqual(await claim(), c);
+        await assert.rejects(
+          store.command({ action: 'acknowledge', id: c.id, version: c.version, ...ack }),
+          /EMPLOYEE_EVIDENCE_REQUIRED/,
+        );
         await move('acknowledge', ack);
         const recorded = await claim();
         const delivery = await receipts.delivery(digest(responseKey), listed.revision);
@@ -418,6 +422,11 @@ async function exercise(transport, response) {
       worker = undefined;
       await assert.rejects(localRuns(url, root, lab), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
       await setEvidence(receiptId);
+      if (process.argv.includes('--restore')) {
+        const { restoreReply } = await import('./reply-restore.mjs');
+        await restoreReply({ name, root, id, claim: intact, response, receiptId, hash: listed.revision });
+        assert.equal(bank.submissions(), 1);
+      }
       const responseFile = join(root, 'responses', 'archive', listed.revision + '.bin');
       const displaced = join(root, 'held-response.bin');
       await rename(responseFile, displaced);

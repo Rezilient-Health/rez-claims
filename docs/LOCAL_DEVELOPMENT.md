@@ -121,3 +121,9 @@ A rejection blocks reconciliation even when the bank confirms settlement. An adm
 The isolated HTTP and SFTP runs record the inbound reply receipt on the claim's acknowledgment event. A missing or substituted receipt reference, conflicting file, incorrect digest or missing archive audit flags the response for review. An operator-entered acknowledgment has no exchange receipt. The S3 rehearsal uses its existing versioned object evidence.
 
 When the lab worker restarts, it verifies the referenced reply bytes in the lab response archive. If the preflight fails, preserve the database and the original files. Restore the matching archived copy and receipt evidence before restarting. Sending a new payment or generating a new reply would not repair the original audit record.
+
+### Restore a recorded exchange reply
+
+Run `npm run test:exchange -- --restore --browser` with the local Compose PostgreSQL service and a built app. Each case uses a generated database and directory. After settlement, the rehearsal restores a PostgreSQL dump and copies the matching fixture archives to an isolated target with exchange access disabled. It verifies the claim before and after removing individual audit records and substituting a same-length response. Only the disposable copy is changed.
+
+If the lab worker rejects a restored reply, compare the claim event, administrator audit, receipt archive audit and original response bytes. Restore the matching evidence together. Keep reconciliation on hold if any part cannot be recovered. Recording a new response would obscure the missing history.

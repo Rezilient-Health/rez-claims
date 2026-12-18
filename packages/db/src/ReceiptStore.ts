@@ -1,5 +1,5 @@
 import { mixedIntake } from '@rez-claims/domain';
-import { labReplyReceipts } from './responseEvidence.js';
+import { labReplyReceipts, responseIssues } from './responseEvidence.js';
 import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
@@ -95,6 +95,9 @@ export function createReceiptStore(url: string) {
 
     // Only the isolated HTTP/SFTP lab has a dedicated response archive.
     async *labResponseEvidence() {
+      // Starting from events alone misses a lost acknowledgment event. Check
+      // the payment, document and independent audit before reading the files.
+      if ((await responseIssues(db)).size) throw Error('LOCAL_ARCHIVE_MISMATCH');
       let after: string | undefined;
       for (;;) {
         const events = await db.local_events.findMany({

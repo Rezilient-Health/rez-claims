@@ -127,8 +127,8 @@ async function checkResponses(
   if (!claims.length) return issues;
   const claim_id = { in: claims.map((c) => c.id) };
   const events = await tx.local_events.findMany({ where: { claim_id } });
-  const reviewAudits = await tx.audit_events.findMany({
-    where: { entity: 'local_claim', entity_id: claim_id, action: { in: reviews } },
+  const history = await tx.audit_events.findMany({
+    where: { entity: 'local_claim', entity_id: claim_id, action: { in: [...reviews, ...replies] } },
     select: { entity_id: true, action: true, actor: true, employee_id: true, employee_role: true },
   });
   const documents = await tx.local_documents.findMany({ where: { claim_id, kind: '835' } });
@@ -167,7 +167,10 @@ async function checkResponses(
     const valid = () => {
       if (!d || c.documents.length !== 1) return false;
       const decisions = c.events.filter((e) => reviews.includes(e.action));
-      const logged = reviewAudits.filter((a) => a.entity_id === c.id);
+      const logged = history.filter((a) => a.entity_id === c.id && reviews.includes(a.action));
+      const replyAudits = history.filter((a) => a.entity_id === c.id && replies.includes(a.action));
+      // A surviving audit must never be interpreted as an unanswered remittance.
+      if (!responses.length && replyAudits.length) return false;
       if (decisions.length || logged.length) {
         const decision = decisions[0],
           audit = logged[0],
@@ -258,6 +261,18 @@ async function checkResponses(
         event.revision <= (requests[0]?.revision ?? publication.revision)
       )
         return false;
+      if (receipt) {
+        const audit = replyAudits[0];
+        if (
+          replyAudits.length !== 1 ||
+          !audit ||
+          audit.action !== event.action ||
+          audit.actor !== event.actor ||
+          audit.employee_role !== 'admin' ||
+          !audit.employee_id
+        )
+          return false;
+      }
       if (c.remit_state !== (response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED'))
         return false;
       if (

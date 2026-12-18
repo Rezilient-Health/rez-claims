@@ -564,6 +564,7 @@ export function createLocalClaims(
         const receiptFor = await labReplyReceipts(tx, [d.id]);
         const receipt = receiptFor(d.id, c.id, d.sha256, command.response);
         if (receipt === null) throw Error('RESPONSE_EVIDENCE_MISMATCH');
+        if (receipt && employee?.role !== 'admin') throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
         responseReceipt = receipt?.receipt_id;
       }
       if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
