@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.36 verify recovery when outbound 835 delivery and bank evidence disagree across runs |
-| Current item | F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree |
+| Previous item | F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree |
+| Current item | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ed26bef |
-| Scope / paths | Temporary run recovery and original 835 byte verification in scripts/bank-reference-drill.mjs. Synthetic local files only. |
-| Next concrete step | Review worker restart evidence and check synthetic professional and facility remittance artifacts |
-| Next item in phase | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts |
-| Next queued package | F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts |
+| Branch / base | feat/patient-link-alerts / ba154c5 |
+| Scope / paths | Synthetic JSON remittance review packet, offline verification, negative tests and reviewer instructions. No partner X12 or private schedules. |
+| Next concrete step | Review offline packet verification and add a readable source-to-response comparison for each case |
+| Next item in phase | F3.6 expose per-case source and response comparisons in the generated manual review packet |
+| Next queued package | F3.6 expose per-case source and response comparisons in the generated manual review packet |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.37 evidence below. |
+| Verification | See dated F3.5 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1243,3 +1243,7 @@ scripts/bank-reference-drill.mjs passed in disposable PostgreSQL. A conflicting 
 ### December 18, 2026 — F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree — awaiting_review
 
 scripts/bank-reference-drill.mjs passed against disposable PostgreSQL. Substituting another claim’s valid 835 or changing the publication actor prevented worker startup. The first test expected the same summary during the actor dispute. Inspection showed the service correctly suppressed the summary and flagged a response issue. The corrected test verifies that behavior and the unchanged stored document separately. Restoring both records allowed startup without file rewrite or duplicate events, followed by acknowledgment and reconciliation. Human review pending.
+
+### December 18, 2026 — F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts — awaiting_review
+
+Added scripts/verify-remittance.mjs and instructions in docs/REMITTANCE_REVIEW.md. npm run test:remittance passed for four synthetic cases in two temporary databases. Altered service units, adjustments, trace and reused references failed even after recomputing file hashes. The offline CLI passed with and without a saved digest and rejected a wrong digest. No real rates or trading partner data used. Human acceptance pending.

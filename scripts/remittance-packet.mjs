@@ -1,3 +1,4 @@
+import { verifyPacket } from './verify-remittance.mjs';
 import { paymentRegister, registerCSV } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -365,4 +366,46 @@ for (const [file, bytes] of artifacts) {
 }
 console.log(
   'Synthetic 837P and 837I remittance review passed for both triggers. Open ' + path + '/README.md',
+);
+
+const manifestDigest = digest(artifacts.get('manifest.json'));
+await verifyPacket((file) => readFile(join(path, file)), manifestDigest);
+console.log('Verify later with node scripts/verify-remittance.mjs ' + path + ' ' + manifestDigest);
+
+// Recompute the artifact digests to challenge the independent semantic checks.
+const challenge = async (mutate, expected) => {
+  const changed = new Map(artifacts);
+  const manifest = JSON.parse(changed.get('manifest.json'));
+  const row = manifest.runs[0].rows[0];
+  const replace = (suffix, field, edit) => {
+    const file = 'initiation-837P-' + suffix + '.json';
+    const data = JSON.parse(changed.get(file));
+    edit(data);
+    const bytes = JSON.stringify(data);
+    changed.set(file, bytes);
+    row[field] = digest(bytes);
+  };
+  mutate(row, replace);
+  changed.set('manifest.json', JSON.stringify(manifest));
+  await assert.rejects(
+    verifyPacket((file) => changed.get(file)),
+    expected,
+  );
+  await assert.rejects(
+    verifyPacket((file) => changed.get(file), manifestDigest),
+    /Manifest digest mismatch/,
+  );
+};
+await challenge((row) => (row.bankReference = row.trace), /reused bankReference/);
+await challenge(
+  (_, replace) => replace('input', 'sourceSha256', (d) => (d.companion.lines[0].units = '2')),
+  /submitted service mismatch/,
+);
+await challenge(
+  (_, replace) => replace('835', 'outputSha256', (d) => d.lines[0].adjustment++),
+  /remittance service mismatch/,
+);
+await challenge(
+  (_, replace) => replace('835', 'outputSha256', (d) => (d.trace = randomUUID())),
+  /remittance identity/,
 );

@@ -15,6 +15,16 @@ Run `npm run db:up`, `npm run build` and `npm run test:remittance` from the repo
 
 The drill reads no private workbooks or partner directories. It runs locally and in the validation workflow. No bank or S3 connection is needed.
 
+## Recheck a saved packet offline
+
+Save the verification command printed by `npm run test:remittance` separately from the generated files. It includes the SHA-256 digest of the manifest. Run it from the repository root with Node 24. No database, network connection or installed packages are required for this check.
+
+```sh
+node scripts/verify-remittance.mjs <packet-folder> <saved-manifest-sha256>
+```
+
+The verifier checks both release settings, all four synthetic claims, unique identifiers, file digests, claim and service details, amounts and recorded outcomes. A mismatch exits with a nonzero status. Preserve the original packet and compare the flagged case with the generation log before relying on it. Without a separately saved digest, the verifier checks internal consistency only. It cannot independently attest to bank activity, partner acceptance or the accuracy of a contract rate.
+
 ## Investigate a rejected 835
 
 In the [Operations queue](http://127.0.0.1:4311/?team=admin&stage=Remittance), open a rejected remittance and choose **Review 835 rejection**. The simulated admin and sandbox roles can record a review. Other roles can inspect the evidence.
