@@ -1,3 +1,4 @@
+import { remittanceGuidance } from './remittanceProblem.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useContext, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
@@ -369,7 +370,9 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
       <h2 id="review-note-title">Review reason</h2>
       <p>{row.reference || row.receipt}</p>
       {reasons(row).map((code) => {
-        const note = notes[code];
+        const note = code === 'REMITTANCE_MISMATCH'
+          ? [label(code), ...remittanceGuidance(row.responseProblem)]
+          : notes[code];
         return (
           <section key={code}>
             <h3>{label(code)}</h3>
@@ -377,6 +380,7 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
             <p>
               <strong>Next step</strong> ·{' '}
               {note?.[2] ?? 'Check the claim history and supporting evidence.'}
+              {code === 'REMITTANCE_MISMATCH' && ' Keep reconciliation paused and do not repeat the payment.'}
             </p>
             <small>
               Internal code · <code>{code}</code>

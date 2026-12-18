@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.46 harden concurrent review queue and register reads · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.47 show the evidence behind 835 verification holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.45 identify overdue documents and route aging alerts by responsible team |
-| Current item | H2.46 harden concurrent review queue and register reads |
+| Previous item | H2.46 harden concurrent review queue and register reads |
+| Current item | H2.47 show the evidence behind 835 verification holds |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 9531099 |
-| Scope / paths | Local read-only queue, API and database payment evidence, tests and Operations runbook. Keep writes and authorization independent. |
-| Next concrete step | Trace the three local remittance conflicts to their specific evidence and check the reviewer handoff without altering historical records. |
-| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
-| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Branch / base | feat/patient-link-alerts / 32cb20d |
+| Scope / paths | Read-only remittance diagnostics, Operations alert handoff, local claims and synthetic recovery tests. Preserve original verification gates. No historical repairs or retransmission. |
+| Next concrete step | Verify unresolved specialist guidance and the combined local deployment. |
+| Next item in phase | E2.38 show specialist drafts in the investigation and guide unresolved checks |
+| Next queued package | E2.38 show specialist drafts in the investigation and guide unresolved checks |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.46 evidence below. |
+| Verification | See dated H2.47 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1475,3 +1475,7 @@ Updated Operations alerts, contracts, database, API, runbook and browser drills.
 ### December 18, 2026 — H2.46 harden concurrent review queue and register reads — awaiting_review
 
 Queue and payment CSV reads share only matching pre-read work, verify current access on release and distinguish invalid records from temporary outages. Added bounded read-only transaction windows, timing categories and concurrent checks. Updated API, database, Queue, scripts and docs/OPERATIONS.md. Build, 211 tests, phone and desktop queue recovery, isolated Operations and alert drills and all 24 Demo scenarios passed. The local Docker engine stopped during verification. Restarted Docker Desktop without resetting volumes. All four services recovered. Three mixed bursts returned queue responses in 735–1022 ms and 12 expected register conflicts. Read-only checks passed at 320, 660 and 1440 pixels. All 45 disputed registers remain blocked. Demo history retained 214 actions and 12 generated steps. Local health returned review (exit 2), 1128 claims in 82 runs, 895 alerts and 3 remittance conflicts. Underlying engine failure cause is unknown. No claim repairs, approvals or external traffic.
+
+### December 18, 2026 — H2.47 show the evidence behind 835 verification holds — awaiting_review
+
+Updated the response contract, database checks, team routing, Operations and read-only smoke coverage. Build and 211 tests passed. Isolated synthetic remittance conflict, remittance packet and alert browser tests passed. Two of three saved authorization conflicts also lack 999 evidence. No historical changes, retransmissions or release. Combined local deployment and saved workspace verification follow in E2.38.

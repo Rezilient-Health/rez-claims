@@ -1199,12 +1199,12 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     </div>
                     {(c.claim === 'REJECTED' ||
                       (c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
-                      c.remit === 'REJECTED') && (
+                      c.responseIssue || c.remit === 'REJECTED') && (
                       <Link
                         className="claim-button"
                         to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}
                       >
-                        {c.remit === 'REJECTED' ? 'Review 835 rejection' : 'Review exception'}
+                        {c.responseIssue ? 'Review 835 evidence' : c.remit === 'REJECTED' ? 'Review 835 rejection' : 'Review exception'}
                       </Link>
                     )}
                     {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (

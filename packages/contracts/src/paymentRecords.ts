@@ -38,6 +38,8 @@ export function paymentRecordsAgree(batch: string, c: Claim, row?: CaseRow) {
     !!row.bankIssue === !!c.bankIssue &&
     !!row.approvalAuditIssue === !!c.approvalAuditIssue &&
     !!row.acknowledgmentIssue === !!c.acknowledgmentIssue &&
+    row.missingAcceptance === c.missingAcceptance &&
+    row.responseProblem === c.responseProblem &&
     !!row.responseIssue === !!c.responseIssue
   );
 }

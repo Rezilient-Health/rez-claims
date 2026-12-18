@@ -1,4 +1,4 @@
-import { payoutReview } from '@rez-claims/contracts';
+import { payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
 
@@ -58,8 +58,13 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
   const returned = local ? c.events.some((e) => e.action === 'PAYMENT_RETURNED') : c.returned;
   if (c.acknowledgmentIssue) return [task('Intake', 'admin', 'Verify acknowledgment')];
   if (c.referenceIssues?.length) return [task('Review', 'admin', 'Verify claim evidence')];
-  if (c.approvalAuditIssue) return [task('Payment', 'finance', 'Verify approval audit')];
-  if (blocked || c.bankIssue) return [task('Payment', 'finance', 'Verify payment history')];
+  const financeCheck = c.responseIssue && remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance';
+  if (c.approvalAuditIssue || blocked || c.bankIssue || financeCheck) {
+    const checks = [task('Payment', 'finance', c.approvalAuditIssue ? 'Verify approval audit' : 'Verify payment history')];
+    if (c.responseIssue && !financeCheck)
+      checks.push(task('Remittance', 'admin', c.missingAcceptance ? 'Verify 999 acceptance' : 'Verify 835 history'));
+    return checks;
+  }
   if (returned) return [task('Reconciliation', 'finance', 'Follow up on return')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Failed'))
     return [task('Intake', 'admin', 'Review failed delivery')];

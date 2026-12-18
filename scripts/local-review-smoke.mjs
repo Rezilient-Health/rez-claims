@@ -137,6 +137,16 @@ try {
       await fit();
     }
   }
+  const disputed = data.rows.filter((row) => row.responseProblem === 'RESERVATION');
+  for (const row of disputed) {
+    await page.goto(origin + '/operations?tab=Payments&run=' + row.batch + '&claim=' + row.id);
+    const evidence = page.getByRole('region', { name: '835 response', exact: true });
+    await evidence.getByText('Payment authorization could not be verified').waitFor();
+    assert.equal(await evidence.getByText(/locate the original 999/).count(), Number(!!row.missingAcceptance));
+    await fit();
+  }
+  console.log('Reservation conflicts', disputed.length, 'missing acceptance',
+    disputed.filter((row) => row.missingAcceptance).length);
   // Compare the Finance alert pages to the exact approved claims in the report.
   const affected = data.rows.filter((row) => row.missingPaymentActor && row.claim === 'APPROVED');
   if (finance && affected.length) {

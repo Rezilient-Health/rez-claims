@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { LocalReview, parseCanonicalClaim, scenarios } from '@rez-claims/contracts';
 import { assertBalanced, reservationEvidence } from '@rez-claims/domain';
 
+import type { ResponseProblem } from '@rez-claims/contracts';
 import { fixture } from './fixture.js';
 
 export const identityEvidence = {
@@ -55,6 +56,13 @@ type Claim = Identity & {
   }[];
 };
 
+// Preserve the existing command error while exposing a bounded check to readers.
+export class RemittanceFailure extends Error {
+  constructor(readonly check: Extract<ResponseProblem, 'RESERVATION' | 'PAYMENT'>) {
+    super('INVALID_REMITTANCE');
+  }
+}
+
 export function verifyRemittance(
   doc: { id: string; payload: unknown; sha256: string | null },
   row: Claim,
@@ -70,14 +78,18 @@ export function verifyRemittance(
   if (
     !amount ||
     row.claim_state !== 'APPROVED' ||
-    input.source.receiptId !== row.receipt_id ||
-    !reservationEvidence(
+    input.source.receiptId !== row.receipt_id
+  ) throw new RemittanceFailure('PAYMENT');
+  if (!reservationEvidence(
       row.payment_state,
       amount,
       row.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
-    ).valid ||
+    ).valid) throw new RemittanceFailure('RESERVATION');
+  if (
     !matches('INITIATE') ||
-    !(trigger === 'INITIATION' || (trigger === 'SETTLEMENT' && matches('SETTLE'))) ||
+    !(trigger === 'INITIATION' || (trigger === 'SETTLEMENT' && matches('SETTLE')))
+  ) throw new RemittanceFailure('PAYMENT');
+  if (
     !isDeepStrictEqual(doc.payload, {
       synthetic: true,
       kind: '835',

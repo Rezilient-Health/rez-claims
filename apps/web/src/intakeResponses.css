@@ -82,3 +82,20 @@
   overflow-wrap: anywhere;
   display: block;
 }
+
+.remit-checks {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px 12px;
+  background: white;
+  padding: 12px;
+  border-radius: 8px;
+  color: #123768;
+  overflow-wrap: anywhere;
+}
+.remit-checks dt { font-weight: 600; }
+.remit-checks dd { margin: 0; }
+@media (max-width: 480px) {
+  .remit-checks { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .remit-checks dd:not(:last-child) { margin-bottom: 8px; }
+}

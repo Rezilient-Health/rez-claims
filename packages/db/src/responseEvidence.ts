@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from './generated/prisma/client.js';
-import { identityEvidence, verifyRemittance } from './remittanceEvidence.js';
+import type { ResponseProblem } from '@rez-claims/contracts';
+import { identityEvidence, RemittanceFailure, verifyRemittance } from './remittanceEvidence.js';
 
 const reviews = ['TA1_REJECTION_REVIEWED', '999_REJECTION_REVIEWED'];
 const replies = ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'];
@@ -100,7 +101,8 @@ const needsResponseCheck: Prisma.local_claimsWhereInput = {
 };
 
 // Limit the amount of claim and remittance evidence held at once. Only
-// identifiers of affected claims are returned to the queue queries.
+// opaque identifiers and bounded findings are returned to the queue queries.
+type Finding = { responseProblem: ResponseProblem; missingAcceptance?: true };
 export type PendingReply = { receiptId: string; documentId: string; response: string };
 export async function responseIssues(
   tx: Prisma.TransactionClient,
@@ -118,10 +120,10 @@ export async function responseIssues(
         select: { id: true },
       })
     ).map((b) => b.id);
-  const result = new Set<string>();
+  const result = new Map<string, Finding>();
   for (let start = 0; start < batches.length; start += 10) {
     const issues = await checkResponses(tx, { batches: batches.slice(start, start + 10) }, pending);
-    for (const id of issues) result.add(id);
+    for (const [id, reason] of issues) result.set(id, reason);
   }
   return result;
 }
@@ -131,7 +133,7 @@ async function checkResponses(
   scope: { batches: string[] } | { claim: string },
   pending?: Map<string, PendingReply>,
 ) {
-  const issues = new Set<string>();
+  const issues = new Map<string, Finding>();
   const claims = await tx.local_claims.findMany({
     where: {
       ...('claim' in scope ? { id: scope.claim } : { batch_id: { in: scope.batches } }),
@@ -179,13 +181,13 @@ async function checkResponses(
       (e) => e.action.startsWith('REQUEST_') && replies.includes(e.action.slice(8)),
     );
     const responses = c.events.filter((e) => replies.includes(e.action));
-    const valid = () => {
-      if (!d || c.documents.length !== 1) return false;
+    const failure = (): ResponseProblem | null => {
+      if (!d || c.documents.length !== 1) return 'DOCUMENT';
       const decisions = c.events.filter((e) => reviews.includes(e.action));
       const logged = history.filter((a) => a.entity_id === c.id && reviews.includes(a.action));
       const replyAudits = history.filter((a) => a.entity_id === c.id && replies.includes(a.action));
       // A surviving audit must never be interpreted as an unanswered remittance.
-      if (!responses.length && replyAudits.length) return false;
+      if (!responses.length && replyAudits.length) return 'REPLY_AUDIT';
       if (decisions.length || logged.length) {
         const decision = decisions[0],
           audit = logged[0],
@@ -210,13 +212,16 @@ async function checkResponses(
             ? audit.employee_role !== null
             : audit.employee_role !== 'admin')
         )
-          return false;
+          return 'REJECTION_REVIEW';
       }
       const audits = records.filter((a) => a.entity_id === d.id);
       try {
         verifyRemittance(d, c, !!d.sent_at);
-      } catch {
-        return false;
+      } catch (error) {
+        if (error instanceof RemittanceFailure) return error.check;
+        if (error instanceof Error && error.message === 'INVALID_REMITTANCE_IDENTITY')
+          return 'IDENTITY';
+        return 'CONTENTS';
       }
       if (!d.sent_at)
         return (
@@ -227,7 +232,7 @@ async function checkResponses(
           !requests.length &&
           !d.requested_response &&
           !d.responded_at
-        );
+        ) ? null : 'PUBLICATION';
       if (
         !d.sha256 ||
         d.failed_at ||
@@ -237,10 +242,10 @@ async function checkResponses(
         audits[0]?.actor !== 'worker' ||
         audits[0].action !== (s3 ? 'S3_DEMO_PICKUP' : 'LOCAL_PUBLICATION')
       )
-        return false;
+        return 'PUBLICATION';
       const response = d.response_kind ? d.response_kind + '_' + d.response_result : null;
       const requested = s3 ? (response ?? d.requested_response) : null;
-      if (d.requested_response && !s3) return false;
+      if (d.requested_response && !s3) return 'REQUEST';
       if (requested) {
         const request = requests[0];
         if (
@@ -250,11 +255,11 @@ async function checkResponses(
           request.action !== 'REQUEST_' + requested ||
           request.revision <= publication.revision
         )
-          return false;
-      } else if (requests.length) return false;
+          return 'REQUEST';
+      } else if (requests.length) return 'REQUEST';
       if (!response) {
         const match = s3 ? undefined : pendingLabReply(receiptFor, { ...d, sha256: d.sha256 });
-        if (match === null) return false;
+        if (match === null) return 'ARCHIVE';
         if (match) pending?.set(c.id, {
           receiptId: match.receipt.receipt_id, documentId: d.id, response: match.response,
         });
@@ -264,7 +269,7 @@ async function checkResponses(
           !responses.length &&
           !d.responded_at &&
           c.payment_state !== 'RECONCILED'
-        );
+        ) ? null : 'REPLY';
       }
       const event = responses[0];
       const receipt = s3 ? undefined : receiptFor(d.id, c.id, d.sha256, response);
@@ -282,7 +287,7 @@ async function checkResponses(
         event.action !== response ||
         event.revision <= (requests[0]?.revision ?? publication.revision)
       )
-        return false;
+        return 'REPLY';
       if (receipt) {
         const audit = replyAudits[0];
         if (
@@ -293,16 +298,16 @@ async function checkResponses(
           audit.employee_role !== 'admin' ||
           !audit.employee_id
         )
-          return false;
+          return 'REPLY_AUDIT';
       }
       if (c.remit_state !== (response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED'))
-        return false;
+        return 'REPLY';
       if (
         c.payment_state === 'RECONCILED' &&
         (response !== '999_ACCEPTED' ||
           !c.events.some((e) => e.action === 'RECONCILE' && e.revision > event.revision))
       )
-        return false;
+        return 'RECONCILIATION';
       if (s3) {
         const expected = expectedReply(c.batch_id, d.id, d.sha256, response);
         if (
@@ -316,11 +321,22 @@ async function checkResponses(
             ),
           )
         )
-          return false;
+          return 'ARCHIVE';
       }
-      return true;
+      return null;
     };
-    if (!valid()) issues.add(c.id);
+    const reason = failure();
+    if (reason) {
+      // An earlier failure (for example, a missing reservation actor) must not
+      // hide a separate absence of acceptance evidence for a closed claim.
+      const expected = c.remit_state === 'ACKNOWLEDGED' || c.payment_state === 'RECONCILED';
+      const missing = d?.response_kind !== '999' || d.response_result !== 'ACCEPTED' ||
+        !d.responded_at || !responses.some((e) => e.action === '999_ACCEPTED');
+      issues.set(c.id, {
+        responseProblem: reason,
+        ...(expected && missing ? { missingAcceptance: true } : {}),
+      });
+    }
   }
   return issues;
 }

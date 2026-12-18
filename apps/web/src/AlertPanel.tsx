@@ -1,3 +1,4 @@
+import { remittanceGuidance } from './remittanceProblem.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -66,6 +67,19 @@ function jobEvidence(job: NonNullable<Alerts['rows'][number]['job']>) {
   );
 }
 
+function nextStep(row: Alerts['rows'][number]) {
+  if (row.missingAcceptance)
+    return 'Locate the original 999. The recorded status lacks acceptance evidence.';
+  if (row.responseProblem) return remittanceGuidance(row.responseProblem)[1];
+  if (missingIdentity(row)) return 'Check the original posting and audit trail. Keep payment paused.';
+  if (row.missingApproval) return 'Keep payment paused. Ask Finance for the original approval list.';
+  if (row.kind === 'Review overdue' && row.team !== 'Reviewer')
+    return row.team === 'Operations'
+      ? 'Check the failed pricing attempts with Engineering before replaying.'
+      : 'Review the escalation and latest specialist note. Record the next step.';
+  return recovery[row.kind];
+}
+
 const storage = 'synthetic-alert-settings';
 function initial() {
   try {
@@ -88,7 +102,7 @@ export function AlertPanel({
 }) {
   const goTo = useNavigate();
   function openAlert(row: Alerts['rows'][number]) {
-    if (row.claim && row.kind === 'Dead letter' && remember) {
+    if (row.claim && (row.kind === 'Dead letter' || row.kind === 'Remittance mismatch') && remember) {
       const target = new URLSearchParams({ tab: 'Exceptions', run: row.batch, claim: row.claim });
       goTo('/operations?' + target, { state: { fromAlerts: true } });
     } else if (row.claim && missingIdentity(row)) {
@@ -241,17 +255,7 @@ export function AlertPanel({
                   {new Date(row.since).toLocaleString()}
                   {row.delivery && <small>Awaiting publication · {row.delivery.join(' and ')}</small>}
                   {row.job && jobEvidence(row.job)}
-                  <small>
-                    {missingIdentity(row)
-                      ? 'Check the original posting and audit trail. Keep payment paused.'
-                      : row.missingApproval
-                        ? 'Keep payment paused. Ask Finance for the original approval list.'
-                        : row.kind === 'Review overdue' && row.team !== 'Reviewer'
-                          ? row.team === 'Operations'
-                            ? 'Check the failed pricing attempts with Engineering before replaying.'
-                            : 'Review the escalation and latest specialist note. Record the next step.'
-                          : recovery[row.kind]}
-                  </small>
+                  <small>{nextStep(row)}</small>
                 </span>
                 <strong>Open →</strong>
               </button>

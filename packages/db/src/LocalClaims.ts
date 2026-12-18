@@ -53,6 +53,7 @@ import {
   Alerts,
   AlertSettings,
   alertTeams,
+  remittanceTeam,
   Reference,
   referenceTemplate,
   LocalRuns,
@@ -172,6 +173,9 @@ async function queueChecks(tx: Tx, batch?: string) {
   // The verified lookup has at most one receipt per claim. Use the same
   // snapshot for its arrival time and for the alert and worklist decisions.
   const receipts = Object.fromEntries([...pending].map(([id, reply]) => [id, reply.receiptId]));
+  const findings = Object.fromEntries([...replies].map(([id, finding]) => [id, {
+    ...finding, team: remittanceTeam(finding.responseProblem, finding.missingAcceptance),
+  }]));
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
   const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
@@ -184,7 +188,8 @@ async function queueChecks(tx: Tx, batch?: string) {
  c.id=ANY(${[...bank]}::uuid[]) AS bad_bank,
  c.id=ANY(${[...approvalAudit]}::uuid[]) AS bad_approval_audit,
  c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
- c.id=ANY(${[...replies]}::uuid[]) AS bad_reply,
+ c.id=ANY(${[...replies.keys()]}::uuid[]) AS bad_reply,
+ ${JSON.stringify(findings)}::jsonb -> c.id::text AS reply_finding,
  CASE WHEN c.review IS NOT NULL AND p.valid IS NOT TRUE THEN 'REFERENCE_MISMATCH' END AS problem,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.schedule IS NULL OR p.schedule IS DISTINCT FROM c.review->>'schedule')) AS bad_schedule,
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
@@ -1102,7 +1107,7 @@ export function createLocalClaims(
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.reply_finding,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,dl.created_at dead_at,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  b.trigger_at,
@@ -1168,12 +1173,13 @@ export function createLocalClaims(
  UNION ALL
  SELECT batch,claim,'Delivery overdue',since FROM overdue_documents
  ), routed AS MATERIALIZED (
- SELECT a.*, CASE
+ SELECT a.*, CASE WHEN a.kind='Remittance mismatch' THEN c.reply_finding END AS finding, CASE
+   WHEN a.kind='Remittance mismatch' THEN c.reply_finding->>'team'
    WHEN c.escalated AND c.owner='BENEFITS' THEN 'Benefits'
    WHEN c.escalated AND c.owner='PRICING' THEN 'Pricing'
    WHEN NOT c.escalated AND c.claim_state='HELD' AND 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'Operations'
    ELSE ${JSON.stringify(alertTeams)}::jsonb ->> a.kind END AS team
- FROM all_issues a LEFT JOIN base c ON a.kind='Review overdue' AND c.id=a.claim
+ FROM all_issues a LEFT JOIN base c ON a.kind IN ('Review overdue','Remittance mismatch') AND c.id=a.claim
  WHERE (${settings.batch ?? null}::uuid IS NULL OR a.batch=${settings.batch ?? null}::uuid)
  )
  SELECT requested, result.* FROM unnest(${requested}::text[]) AS filters(requested)
@@ -1183,7 +1189,7 @@ export function createLocalClaims(
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
  jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
- || jsonb_build_object('team',team)
+ || jsonb_build_object('team',team) || COALESCE(finding - 'team','{}'::jsonb)
  || CASE WHEN kind='Delivery overdue' THEN jsonb_build_object('delivery',
   (SELECT d.delivery FROM overdue_documents d WHERE d.claim=page.claim))
   ELSE '{}'::jsonb END
@@ -1498,7 +1504,7 @@ export function createLocalClaims(
               ),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
-              ...(replyIssues.has(c.id) ? { responseIssue: true } :
+              ...(replyIssues.has(c.id) ? { responseIssue: true, ...replyIssues.get(c.id) } :
                 pending.has(c.id) ? { pendingReply: pending.get(c.id) } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
@@ -2219,6 +2225,7 @@ export function createLocalClaims(
                 bankIssue: bankProblems.has(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
                 responseIssue: replyIssues.has(c.id),
+                ...replyIssues.get(c.id),
                 pendingReply: pending.get(c.id),
                 acknowledgmentIssue: ackIssues.has(c.id),
                 acknowledgmentProblems: ackIssues.get(c.id),
@@ -2308,7 +2315,7 @@ export function createLocalClaims(
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
-            ...(c.responseIssue ? { responseIssue: true } :
+            ...(c.responseIssue ? { responseIssue: true, responseProblem: c.responseProblem, missingAcceptance: c.missingAcceptance } :
               c.pendingReply ? { pendingReply: c.pendingReply } : {}),
             ...(c.acknowledgmentIssue
               ? { acknowledgmentIssue: true, acknowledgmentProblems: c.acknowledgmentProblems }

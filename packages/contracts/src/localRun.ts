@@ -1,4 +1,17 @@
 import { z } from 'zod';
+// First failed verification step. No raw errors, document bodies or actor IDs.
+export const ResponseProblem = z.enum([
+  'DOCUMENT', 'REJECTION_REVIEW', 'IDENTITY', 'RESERVATION', 'PAYMENT', 'CONTENTS',
+  'PUBLICATION', 'REQUEST', 'ARCHIVE', 'REPLY', 'REPLY_AUDIT', 'RECONCILIATION',
+]);
+export type ResponseProblem = z.infer<typeof ResponseProblem>;
+
+export function remittanceTeam(problem?: ResponseProblem, missingAcceptance = false) {
+  return !missingAcceptance &&
+    (problem === 'RESERVATION' || problem === 'PAYMENT' || problem === 'RECONCILIATION')
+    ? 'Finance' : 'Operations';
+}
+
 export const ArchivedReply = z.strictObject({
   receiptId: z.uuid(),
   documentId: z.uuid(),
@@ -291,6 +304,8 @@ export const LocalRuns = z.array(
         approvalAuditIssue: z.boolean().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
+        responseProblem: ResponseProblem.optional(),
+        missingAcceptance: z.literal(true).optional(),
         pendingReply: ArchivedReply.optional(),
         duplicateOf: z.uuid().optional(),
         acknowledgmentIssue: z.boolean().optional(),

@@ -190,6 +190,10 @@ A published acknowledgment also needs a matching payload digest, a sent timestam
 
 If Operations shows **835 response · Verification required**, preserve the original files and journal. Compare the payment event with the run's 835 timing. An initiated transfer requires a document when timing is initiation. Settlement requires one under either setting. A missing document can trigger this warning even when the remittance status and publication history are also absent. Verify the archive and restore the corresponding records together before resuming. Do not create a replacement payout or infer gateway acceptance from settlement.
 
+Open **Review 835 evidence** on the claim. Finance compares missing approval and reservation identities with the original posting audit. Operations checks any missing 999 acceptance against the archived reply, timestamp and acceptance event. A claim can appear under both teams in the Review queue. Clearing one finding can expose another. A recorded event alone does not verify the full reply. Keep the original payment and 835 intact.
+
+Run `node scripts/remittance-conflict-browser.mjs` against the isolated browser test database to exercise separate and simultaneous gaps, team filters, mobile review and restoration of the generated evidence.
+
 A reconciled claim with disputed response history blocks the registered report for the run, even outside the selected period or after a bank return. A pending or rejected reply still needs follow-up and does not erase a recorded settlement.
 
 ### Employer history needs verification

@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.46 harden concurrent review queue and register reads · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.47 show the evidence behind 835 verification holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.45 identify overdue documents and route aging alerts by responsible team | H2.46 harden concurrent review queue and register reads · awaiting_review | Trace the three local remittance conflicts to their specific evidence and check the reviewer handoff without altering historical records. | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| H2.46 harden concurrent review queue and register reads | H2.47 show the evidence behind 835 verification holds · awaiting_review | Verify unresolved specialist guidance and the combined local deployment. | E2.38 show specialist drafts in the investigation and guide unresolved checks |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -1,7 +1,7 @@
 import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
-import { paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
+import { paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
@@ -363,7 +363,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
       (i) => i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
     )
       ? 'Operations'
-      : r.bankIssue
+      : r.bankIssue ||
+          (r.responseIssue && remittanceTeam(r.responseProblem, r.missingAcceptance) === 'Finance')
         ? 'Finance'
         : r.responseIssue || r.acknowledgmentIssue
           ? 'Admin'
@@ -718,6 +719,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {c && batch && (
                 <>
+                  {c.responseIssue && <RemittanceReply claim={c} />}
                   {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
                     <ApprovalAuditHold role={role} />
                   )}
@@ -753,7 +755,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     <div className="next-step caution exception-step">
                       <div>
                         <strong>What happens next · {workstream(focus)}</strong>
-                        {findings.map((code) => (
+                        {findings.filter((code) => !c.responseIssue || code !== 'REMITTANCE_MISMATCH').map((code) => (
                           <p key={code}>
                             <b>{label(code)}</b>
                             {notes[code] && ' · ' + notes[code][1]}
@@ -762,7 +764,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         <p>
                           {c.escalated && c.updates.length
                             ? c.updates.at(-1)?.note
-                            : primary && notes[primary]?.[2]}
+                            : primary && primary !== 'REMITTANCE_MISMATCH' && notes[primary]?.[2]}
                         </p>
                       </div>
                       {needsPricingRecovery(focus) && mayAudit && (
@@ -849,7 +851,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
                       </p>
                       <AcknowledgmentWarnings claim={c} />
-                      <RemittanceReply claim={c} />
+                      {!c.responseIssue && <RemittanceReply claim={c} />}
                       <IntakeResponses
                         claim={c}
                         s3={batch.s3Demo}

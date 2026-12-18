@@ -1,3 +1,4 @@
+import { ResponseProblem, remittanceTeam } from './localRun.js';
 import { z } from 'zod';
 export const AlertKind = z.enum([
   'Review overdue',
@@ -87,6 +88,8 @@ export const Alerts = z.object({
       z
         .object({
           kind: AlertKind,
+          responseProblem: ResponseProblem.optional(),
+          missingAcceptance: z.literal(true).optional(),
           team: AlertTeam,
           delivery: z
             .array(z.enum(['TA1', '999', '277CA', '835']))
@@ -114,7 +117,10 @@ export const Alerts = z.object({
           claim: z.uuid().nullable(),
           since: z.iso.datetime(),
         })
-        .refine(({ kind, team, delivery, claim }) => {
+        .refine(({ kind, team, delivery, claim, responseProblem, missingAcceptance }) => {
+          if (kind === 'Remittance mismatch')
+            return !!claim && !!responseProblem && !delivery && team === remittanceTeam(responseProblem, missingAcceptance);
+          if (responseProblem || missingAcceptance) return false;
           if (kind === 'Delivery overdue' ? !claim || !delivery : !!delivery) return false;
           return kind === 'Review overdue'
             ? !!claim && ['Reviewer', 'Benefits', 'Pricing', 'Operations'].includes(team)

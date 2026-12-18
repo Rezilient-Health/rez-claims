@@ -1,7 +1,7 @@
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { ArchivedReply, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { ResponseProblem, ArchivedReply, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -198,6 +198,8 @@ export const Overview = z.object({
       approvalAuditIssue: z.boolean().optional(),
       bankIssue: z.boolean().optional(),
       responseIssue: z.boolean().optional(),
+      responseProblem: ResponseProblem.optional(),
+      missingAcceptance: z.literal(true).optional(),
       pendingReply: ArchivedReply.optional(),
       acknowledgmentIssue: z.boolean().optional(),
       reasons: z.array(z.string()),
