@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.50 distinguish an archived reply from a missing reply in remittance aging alerts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.48 verify the combined Operations payment and remittance changes in the local stack |
-| Current item | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
+| Previous item | F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue |
+| Current item | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c82b36b |
-| Scope / paths | Read-only reservation and remittance diagnostics, aggregate local health and isolated checks. Do not infer historic employee identities or repair existing evidence. |
-| Next concrete step | Review payment evidence gaps and separate archived responses from missing deliveries in the aging alerts |
-| Next item in phase | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
-| Next queued package | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
+| Branch / base | feat/patient-link-alerts / bc57eff |
+| Scope / paths | Synthetic 835 receipt timing and operational routing in contracts, database, web and exchange tests. Keep existing configurable thresholds and administrator approval. |
+| Next concrete step | Exercise alert navigation, worklist selection and administrator confirmation on a phone |
+| Next item in phase | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
+| Next queued package | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.49 evidence below. |
+| Verification | See dated F2.50 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1371,3 +1371,7 @@ Rebuilt and refreshed only web, API and worker with Docker Compose. Counts staye
 ### December 18, 2026 — F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue — awaiting_review
 
 Overview, daily reports and local health now distinguish missing batch lists from missing actor IDs. Read-only PostgreSQL counts matched the refreshed local app and Chromium report (42 missing batch approvals, three missing actor records with overlapping approval and 835 flags). Totals and export stayed withheld. No records repaired. Docker web, API and worker healthy. Health exit 2 for review, 1128 claims, 82 runs, 1134 receipts and one funding wait. TypeScript/web builds, 198 npm tests, isolated 44-alert mobile test and read-only smoke passed. Phone Demo passed at 320, 390 and 430 pixels using temporary fixtures. Original approval evidence and human review remain outstanding.
+
+### December 18, 2026 — F2.50 distinguish an archived reply from a missing reply in remittance aging alerts — awaiting_review
+
+Separate missing and archived response states in the Operations alerts and local worklist. The existing response limit now measures pending confirmation from the verified inbound receipt. TypeScript and web builds, npm test (198 tests) and all six test:exchange -- --restore --browser drills passed including a late publication, fresh receipt, overdue review, Finance exclusion and threshold adjustment. No live partner exchange. Human review pending.

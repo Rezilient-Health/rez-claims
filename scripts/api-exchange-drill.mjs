@@ -332,9 +332,45 @@ async function exercise(transport, response) {
         assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
 
         assert.equal(await worker.pendingReply(c.id), null);
+        // Move only the synthetic delivery clock. The pending reply must have
+        // its own age, even if the original 835 was delivered hours earlier.
+        const sentAt = c.documents.find((doc) => doc.id === documentId).sentAt;
+        const waiting = async (kind) => (await store.worklist({ kind })).items.map((i) => i.claim);
+        const overdue = async (team = 'Operations', response = '60') =>
+          (await store.alerts({ batch: id, team, response })).rows.filter((r) =>
+            r.claim === c.id && ['Response overdue', '835 confirmation overdue'].includes(r.kind));
+        const shifted = await db.query(
+          "UPDATE local_documents SET sent_at=now()-interval '3 hours' WHERE id=$1 RETURNING sent_at",
+          [documentId],
+        );
+        assert.deepEqual(await waiting('RESPONSE_PENDING'), [c.id]);
+        assert.deepEqual(await waiting('CONFIRM_835_REPLY'), []);
+        assert.deepEqual(await overdue(), [{
+          kind: 'Response overdue', batch: id, claim: c.id,
+          since: shifted.rows[0].sent_at.toISOString(),
+        }]);
         corruptResponse = false;
         responses.set(responseKey, ackBytes);
         assert.equal((await poller.poll(now)).recorded, 1);
+        const receipt = await receipts.delivery(digest(responseKey), listed.revision);
+        assert.deepEqual(await waiting('RESPONSE_PENDING'), []);
+        assert.deepEqual(await waiting('CONFIRM_835_REPLY'), [c.id]);
+        assert.deepEqual(await overdue(), []);
+        const original = await db.query('SELECT received_at FROM inbound_files WHERE receipt_id=$1',
+          [receipt.receipt_id]);
+        const aged = await db.query(
+          "UPDATE inbound_files SET received_at=now()-interval '90 minutes' WHERE receipt_id=$1 RETURNING received_at",
+          [receipt.receipt_id],
+        );
+        assert.deepEqual(await overdue(), [{
+          kind: '835 confirmation overdue', batch: id, claim: c.id,
+          since: aged.rows[0].received_at.toISOString(),
+        }]);
+        assert.deepEqual(await overdue('Finance'), []);
+        assert.deepEqual(await overdue('Operations', '120'), []);
+        await db.query('UPDATE inbound_files SET received_at=$2 WHERE receipt_id=$1',
+          [receipt.receipt_id, original.rows[0].received_at]);
+        await db.query('UPDATE local_documents SET sent_at=$2 WHERE id=$1', [documentId, sentAt]);
         const restart = new InboundReceiptPoller(api, receipts);
         await restart.poll(now);
         assert.equal((await restart.poll(now)).replayed, 1);
@@ -392,6 +428,8 @@ async function exercise(transport, response) {
         }
         await move('acknowledge', ack);
         const recorded = await claim();
+        assert.deepEqual(await waiting('CONFIRM_835_REPLY'), []);
+        assert.deepEqual(await waiting('RESPONSE_PENDING'), []);
         const event = recorded.events.find((entry) => entry.action === response);
         assert.equal(event.evidence_ref, delivery.receipt_id);
         assert.equal(event.actor, 'synthetic exchange');

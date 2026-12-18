@@ -370,6 +370,7 @@ export const workKinds = [
   'BANK_MISMATCH',
   'AWAITING_FUNDS',
   'RESPONSE_PENDING',
+  'CONFIRM_835_REPLY',
   'RECONCILE',
   'BANK_RETURN',
   'HELD',

@@ -99,12 +99,18 @@ async function queueChecks(tx: Tx, batch?: string) {
     versions.map((v) => v.version),
   );
   const { issues: bank, approvalAudit } = await bankFindings(tx, batch ? { batches: [batch] } : undefined);
-  const replies = await responseIssues(tx, batch ? { batches: [batch] } : undefined);
+  const pending = new Map<string, PendingReply>();
+  const replies = await responseIssues(tx, batch ? { batches: [batch] } : undefined, pending);
+  // The verified lookup has at most one receipt per claim. Use the same
+  // snapshot for its arrival time and for the alert and worklist decisions.
+  const receipts = Object.fromEntries([...pending].map(([id, reply]) => [id, reply.receiptId]));
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
   const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
+ LEFT JOIN inbound_files reply_file ON reply_file.receipt_id=(${JSON.stringify(receipts)}::jsonb ->> c.id::text)::uuid
  CROSS JOIN LATERAL (SELECT
+ reply_file.received_at AS reply_received,
  c.id=ANY(${[...patients]}::uuid[]) AS bad_patient,
  c.id=ANY(${[...duplicates.issues]}::uuid[]) AS bad_duplicate,
  c.id=ANY(${[...bank]}::uuid[]) AS bad_bank,
@@ -1898,7 +1904,7 @@ export function createLocalClaims(
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1926,7 +1932,8 @@ export function createLocalClaims(
  ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
  ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
  ('Dead letter',CASE WHEN job_state='DEAD' THEN received END),
- ('Response overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND sent_at<response_due THEN sent_at END),
+ ('Response overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received IS NULL AND sent_at<response_due THEN sent_at END),
+ ('835 confirmation overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received<response_due THEN reply_received END),
  ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
  WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
  ('Pickup failed',failed),('Response failed',response_failed_at),
@@ -1989,7 +1996,8 @@ export function createLocalClaims(
  CASE WHEN c.remit_state='REJECTED' THEN 'RESPONSE_REJECTED' END,
  CASE WHEN NOT issue.bad_bank AND c.payment_state='INITIATED' AND EXISTS (SELECT FROM local_events e WHERE e.claim_id=c.id AND e.action='BANK_MISMATCH') THEN 'BANK_MISMATCH' END,
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
- CASE WHEN NOT issue.bad_reply AND c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
+ CASE WHEN NOT issue.bad_reply AND c.remit_state='SENT' THEN
+   CASE WHEN issue.reply_received IS NULL THEN 'RESPONSE_PENDING' ELSE 'CONFIRM_835_REPLY' END END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
  WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,

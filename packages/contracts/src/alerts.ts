@@ -2,6 +2,7 @@ import { z } from 'zod';
 export const AlertKind = z.enum([
   'Review overdue',
   'Response overdue',
+  '835 confirmation overdue',
   'Delivery overdue',
   'Exchange offline',
   'Run stopped',
@@ -39,6 +40,7 @@ export const AlertTeam = z.enum([
 export const alertTeams = {
   'Review overdue': 'Reviewer',
   'Response overdue': 'Operations',
+  '835 confirmation overdue': 'Operations',
   'Delivery overdue': 'Operations',
   'Exchange offline': 'Engineering',
   'Run stopped': 'Engineering',

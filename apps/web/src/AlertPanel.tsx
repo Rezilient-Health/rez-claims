@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Alerts, AlertSettings, AlertTeam, alertTeams } from '@rez-claims/contracts';
 const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Review overdue': 'Check the hold reason and current owner before escalating.',
+  '835 confirmation overdue':
+    'An administrator needs to compare the archived reply with the sent 835 and record the result.',
   'Response overdue': 'Check the 835 controls and delivery receipt before contacting the exchange.',
   'Delivery overdue': 'Check the outbound queue and prior delivery before retrying.',
   'Exchange offline': 'Check worker health and access to the test exchange.',

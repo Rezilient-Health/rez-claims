@@ -488,6 +488,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   </select>
                 </label>
               </div>
+              {work.kind === 'CONFIRM_835_REPLY' && (
+                <p>Open the claim to compare the archived reply with its 835. An administrator records the result.</p>
+              )}
               {work.kind === 'APPROVAL_AUDIT_CONFLICT' && (
                 <p>{notes.APPROVAL_AUDIT_CONFLICT![2]}</p>
               )}

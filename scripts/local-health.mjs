@@ -119,6 +119,7 @@ try {
       queueMs,
       receipts: receipts.length,
       activeAlerts: alerts.total,
+      archivedRepliesToConfirm: queue.rows.filter((r) => r.pendingReply && !r.responseIssue).length,
       ...evidence,
       duplicates: receipts.filter((r) => r.duplicateOf).length,
       ...counts,
