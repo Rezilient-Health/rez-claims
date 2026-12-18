@@ -292,7 +292,7 @@ Open **Run tools → Payment register** and select **Needs verification**. Revie
 
 ### Duplicate bank references
 
-In **Operations → Payments**, import a synthetic statement for the selected run. A repeated reference within the file blocks every affected row. **Reference in use** means a prior posting already uses that identifier. Search all runs for the full bank reference and compare the amount, claim and any return with the statement. **Already posted** means that settlement matches the recorded trace, reference and amount.
+In **Operations → Payments**, import a synthetic statement for the selected run. A repeated reference within the file blocks every affected row. **Reference in use** means a prior posting already uses that identifier. Choose **Inspect prior posting** or enter the full reference under **Find a bank reference across runs**. Compare the recorded event, claim, 835 and any return against the statement. The lookup leaves the selected run unchanged. **Already posted** means that settlement matches the recorded trace, reference and amount.
 
 The local simulator treats a settlement, an amount discrepancy and a return as distinct bank postings. Each needs a unique reference across all runs. An unchanged retry of the same posting has no additional effect. The server checks again when recording a payment, including when two runs submit the same reference concurrently. A corrected settlement needs fresh bank evidence. Confirm the production bank’s identifier rules before connecting a live account.
 

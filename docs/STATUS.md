@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.27 trace settlement and return evidence in the local payment register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.28 investigate bank references across payment runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.26 rehearse a full bank return before or after reconciliation |
-| Current item | G3.27 trace settlement and return evidence in the local payment register |
+| Previous item | G3.27 trace settlement and return evidence in the local payment register |
+| Current item | G3.28 investigate bank references across payment runs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 961c287 |
-| Scope / paths | Handoff §12. Synthetic payment register, CSV and Finance browser test. Keep full-run totals, evidence and existing role permissions. |
-| Next concrete step | Review the register and returned balances with Finance and confirm reversal rules |
-| Next item in phase | G3.3 validate return handling and settlement examples with Finance |
-| Next queued package | G3.3 validate return handling and settlement examples with Finance |
+| Branch / base | feat/patient-link-alerts / 46e89c6 |
+| Scope / paths | Handoff §12. Read-only Payments search and statement investigation in apps/web plus isolated bank browser tests. Existing authorized synthetic data only. |
+| Next concrete step | Review reference conflicts with Finance before approving settlement procedures |
+| Next item in phase | G3.3 validate cross-run reference and reversal examples with Finance |
+| Next queued package | G3.3 validate cross-run reference and reversal examples with Finance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.27 evidence below. |
+| Verification | See dated G3.28 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -991,3 +991,7 @@ Codex added full simulated returns before and after reconciliation to the Demo c
 ### December 17, 2026 — G3.27 trace settlement and return evidence in the local payment register — awaiting_review
 
 Codex added trace, case and bank reference lookup, a Returned filter, return evidence checks and full-run CSV columns in packages/contracts/src/register.ts and the Local Claims register. See docs/LOCAL_RUNS.md. Existing recovery manifest CSV bytes matched the prior code for synthetic settlement and return examples. No access or posting changes. npm run check passed 160 tests. scripts/bank-review-browser.mjs verified lookup, missing results, full CSV, disputed evidence and resize checks including 659px on disposable PostgreSQL and a simulated bank. scripts/isolated-operations.mjs passed Operations and the full standard Demo. Existing pg deprecation warning remains. Finance acceptance is pending.
+
+### December 17, 2026 — G3.28 investigate bank references across payment runs — awaiting_review
+
+Codex added BankLookup in SettlementReview with cross-run reference checks, a link to the claim and 835 status. Existing authorized synthetic read endpoints only. npm run check passed 160 tests. scripts/bank-review-browser.mjs passed on isolated PostgreSQL and mock bank, including reference reuse with no command, original claim navigation and resizing from 320 to 1280px after correcting article width. Finance sign-off remains open.

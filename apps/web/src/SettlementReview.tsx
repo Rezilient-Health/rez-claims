@@ -1,3 +1,4 @@
+import { BankLookup } from './BankLookup.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -23,6 +24,7 @@ export function SettlementReview({
   send: (cmd: LocalCommand) => void;
   disabled: boolean;
 }) {
+  const [reference, search] = useState('');
   const [csv, set] = useState('');
   const report = paymentRegister(batch);
   const payments = report.rows.map((row) => {
@@ -61,6 +63,7 @@ export function SettlementReview({
         {due.length} awaiting bank confirmation · {ready.length} ready to reconcile ·{' '}
         {exceptions.length} exceptions
       </p>
+      <BankLookup rows={rows} query={reference} search={search} />
       {batch.s3Demo ? (
         <p>Use the S3 rehearsal controls for this run.</p>
       ) : (
@@ -116,8 +119,15 @@ export function SettlementReview({
                 <b>{r.status}</b>
                 {r.status === 'Reference in use' && (
                   <span>
-                    Search all runs for this bank reference. Check prior settlements, amount
-                    discrepancies and returns.
+                    <button
+                      className="link"
+                      onClick={() => {
+                        search(r.bankReference);
+                        document.getElementById('posted-reference')?.focus();
+                      }}
+                    >
+                      Inspect prior posting
+                    </button>
                   </span>
                 )}
                 {r.status === 'Repeated reference' && (

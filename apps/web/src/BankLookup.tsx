@@ -1,0 +1,129 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { bankReferences, LocalRuns, paymentRegister, type CaseRow } from '@rez-claims/contracts';
+import { money } from './demoModel.js';
+import { RemittanceReply } from './RemittanceReply.js';
+
+const labels: Record<string, string> = {
+  SETTLE: 'Settlement',
+  PAYMENT_RETURNED: 'Return',
+  BANK_MISMATCH: 'Amount discrepancy',
+};
+
+function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }) {
+  const result = useQuery({
+    queryKey: ['operations', 'bank-lookup', row.batch],
+    queryFn: async () => {
+      const res = await fetch('/api/local-runs?batch=' + row.batch, { cache: 'no-store' });
+      if (!res.ok) throw Error();
+      const runs = LocalRuns.parse(await res.json());
+      if (runs.length !== 1 || runs[0]?.id !== row.batch) throw Error();
+      return runs[0];
+    },
+    retry: false,
+    refetchInterval: 5000,
+    gcTime: 0,
+  });
+  if (result.isError)
+    return <p role="alert">Payment history unavailable. Refresh before comparing the statement.</p>;
+  const batch = result.data;
+  if (!batch) return <p role="status">Checking payment history…</p>;
+  const claim = batch.claims.find((c) => c.id === row.id);
+  const payment = paymentRegister(batch).rows.find((r) => r.trace === row.id);
+  const events = claim?.events.filter(
+    (e) =>
+      labels[e.action] &&
+      (e.action === 'PAYMENT_RETURNED' ? e.evidence_ref : e.bank_reference)?.toLowerCase() ===
+        reference,
+  );
+  const doc = claim?.documents.find((d) => d.kind === '835');
+  if (
+    !claim ||
+    !payment ||
+    events?.length !== 1 ||
+    !events[0] ||
+    claim.receipt !== row.receipt ||
+    claim.payment !== row.payment ||
+    payment.approvedCents !== row.amount ||
+    row.returned !== (payment.payment === 'RETURNED') ||
+    doc?.id !== row.docs.find((d) => d.kind === '835')?.id
+  )
+    return (
+      <p role="alert">
+        Payment records disagree. Refresh Operations and check the original history.
+      </p>
+    );
+  const event = events[0];
+  return (
+    <article>
+      <strong>
+        {labels[event.action]} ·{' '}
+        {event.amount === null ? 'Amount unavailable' : money(event.amount)}
+      </strong>
+      <p>
+        {new Date(event.at).toLocaleString()} · {payment.scenario} · Run {batch.id.slice(0, 8)}
+      </p>
+      <p>Claim trace · {claim.id}</p>
+      {(row.bankIssue || row.responseIssue || payment.verification === 'Needs verification') && (
+        <p role="alert">Check payment evidence · {payment.issues || 'Refresh Operations'}</p>
+      )}
+      <p>
+        Approved {money(payment.approvedCents)} · Returned {money(payment.returnedCents)} · Net paid{' '}
+        {money(payment.paidCents)}
+      </p>
+      {payment.reference && <p>Settlement reference · {payment.reference}</p>}
+      {payment.returnReference && <p>Return reference · {payment.returnReference}</p>}
+      {doc ? (
+        <>
+          <p>835 document · {doc.id}</p>
+          <RemittanceReply claim={claim} />
+        </>
+      ) : (
+        <p>No 835 recorded.</p>
+      )}
+      <Link to={'/runs?batch=' + batch.id + '&claim=' + claim.id}>
+        Open original claim and history
+      </Link>
+    </article>
+  );
+}
+
+export function BankLookup({
+  rows,
+  query,
+  search,
+}: {
+  rows: CaseRow[];
+  query: string;
+  search: (s: string) => void;
+}) {
+  const ref = query.trim().toLowerCase();
+  const matches = ref
+    ? rows.filter((row) => bankReferences(row).some((value) => value.toLowerCase() === ref))
+    : [];
+  return (
+    <section className="bank-lookup" aria-label="Bank reference history">
+      <label htmlFor="posted-reference">Find a bank reference across runs</label>
+      <input
+        id="posted-reference"
+        type="search"
+        autoComplete="off"
+        placeholder="Full bank or return reference"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      {ref &&
+        (matches.length === 0 ? (
+          <p role="status">
+            No exact posting found. Check the full reference and refresh Operations.
+          </p>
+        ) : matches.length > 1 ? (
+          <p role="alert">
+            Multiple claims use this reference. Pause settlement and review bank history.
+          </p>
+        ) : (
+          <RecordedPayment row={matches[0]!} reference={ref} />
+        ))}
+    </section>
+  );
+}

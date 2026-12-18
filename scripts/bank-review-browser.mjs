@@ -138,7 +138,37 @@ await browserSandbox((lab) =>
       posted.evidence_ref = returned.returnReference;
       posted.amount--;
       assert.equal(paymentRegister(inconsistent).rows[0].verification, 'Needs verification');
-      await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[1]);
+      const beforeLookup = commands.length;
+      const history = page.getByRole('region', { name: 'Bank reference history' });
+      const keyInput = history.getByRole('searchbox');
+      await keyInput.fill(accepted.bankReference.toUpperCase());
+      await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
+      await history.getByText(/Net paid \$0.00/).waitFor();
+      await history.getByText(/835 document/).waitFor();
+      await keyInput.fill(randomUUID());
+      await history.getByText(/No exact posting/).waitFor();
+      assert.equal(await history.locator('article').count(), 0);
+      await page.getByLabel('Import synthetic settlement CSV').setInputFiles({
+        name: 'reused.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(
+          [
+            'trace,bankReference,amountCents',
+            [second.id, returned.returnReference, 12500].join(','),
+          ].join('\n'),
+        ),
+      });
+      await button('Inspect prior posting').tap({ timeout: 8000 });
+      await history.getByText('Return · $125.00', { exact: true }).waitFor({ timeout: 8000 });
+      assert.equal(await keyInput.inputValue(), returned.returnReference);
+      assert.equal(await button('Record settlement').count(), 0);
+      assert.equal(new URL(page.url()).searchParams.get('run'), ids[1]);
+      await checkPhonePanel(page, history);
+      await checkResizing(page, history);
+      assert.equal(commands.length, beforeLookup);
+      await history.getByRole('link', { name: 'Open original claim and history' }).tap();
+      await page.waitForURL(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
       await button('Run tools').click();
       const panel = page.locator('.payment-register');
       await panel.locator('summary').click();

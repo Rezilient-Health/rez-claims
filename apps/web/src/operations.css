@@ -412,3 +412,31 @@
   margin-inline: 0;
   box-sizing: border-box;
 }
+
+.ops .bank-lookup {
+  padding: 16px 22px;
+  overflow-wrap: anywhere;
+}
+.ops .bank-lookup label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.ops .bank-lookup input[type='search'] {
+  width: min(100%, 420px);
+  min-height: 44px;
+  font-size: 16px;
+}
+.ops .bank-lookup article {
+  width: 100%;
+  min-width: 0;
+  margin-top: 12px;
+  background: var(--rez-blue3);
+  border-radius: 10px;
+  padding: 14px;
+}
+.ops .bank-lookup a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
