@@ -206,7 +206,9 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     for (const dir of ['rez-claims-demo/archive/', 'rez-claims-demo/other/outbound/'])
       await assert.rejects(call('readdir', dir));
     return {
-      async pickup(documentId) {
+      async pickup(documentId, response = '999_ACCEPTED') {
+        if (!['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'].includes(response))
+          throw Error('INVALID_LAB_RESPONSE');
         const key = documentId + '.json';
         const read = exchange(outside.s, paths, null, paths.remit, published);
         const rows = await read.listInbound();
@@ -223,7 +225,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
               documentId,
               trace: remit.trace,
               sha256: hash(bytes),
-              response: '999_ACCEPTED',
+              response,
             }),
           ),
         );

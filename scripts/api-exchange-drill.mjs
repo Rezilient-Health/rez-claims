@@ -16,7 +16,12 @@ import { createReceiptStore } from '@rez-claims/db';
 import { sandbox } from './lab-db.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-for (const transport of ['HTTPS', 'SFTP'])
+for (const transport of ['HTTPS', 'SFTP']) {
+  for (const response of ['999_REJECTED', 'TA1_REJECTED', '999_ACCEPTED'])
+    await exercise(transport, response);
+}
+
+async function exercise(transport, response) {
   await sandbox(async ({ url, root }) => {
     const id = randomUUID();
     const token = randomBytes(32).toString('hex');
@@ -44,7 +49,7 @@ for (const transport of ['HTTPS', 'SFTP'])
               documentId,
               trace,
               sha256: digest(bytes),
-              response: '999_ACCEPTED',
+              response,
             }),
           ),
         );
@@ -265,7 +270,7 @@ for (const transport of ['HTTPS', 'SFTP'])
       const c = await claim();
       const documentId = c.documents.find((d) => d.kind === '835').id;
       const remit = ssh
-        ? await ssh.pickup(documentId)
+        ? await ssh.pickup(documentId, response)
         : JSON.parse(sent.get(paths.remit + documentId + '.json'));
       assert.equal(remit.documentId, documentId);
       assert.equal(remit.trace, c.id);
@@ -342,8 +347,17 @@ for (const transport of ['HTTPS', 'SFTP'])
         await assert.rejects(verify(stale), /UNMATCHED_RESPONSE/);
         assert.deepEqual(await claim(), c);
         const ack = await verify(c);
-        assert.deepEqual(ack, { documentId, response: '999_ACCEPTED' });
+        assert.deepEqual(ack, { documentId, response });
         await move('acknowledge', ack);
+        const recorded = await claim();
+        await move('acknowledge', ack);
+        const conflict = response === '999_ACCEPTED' ? '999_REJECTED' : '999_ACCEPTED';
+        await assert.rejects(
+          move('acknowledge', { documentId, response: conflict }),
+          /command_conflict/,
+        );
+        assert.deepEqual(await claim(), recorded);
+        assert.equal(recorded.events.filter((event) => event.action === response).length, 1);
       } finally {
         await receipts.close();
       }
@@ -376,6 +390,42 @@ for (const transport of ['HTTPS', 'SFTP'])
       assert.deepEqual(await claim(), awaitingSettlement);
       await move('settle', confirmation);
       await move('settle', confirmation);
+      if (response !== '999_ACCEPTED') {
+        const rejected = await claim();
+        assert.equal(rejected.payment, 'SETTLED');
+        assert.equal(rejected.remit, 'REJECTED');
+        await assert.rejects(move('reconcile'), /command_conflict/);
+        const review = {
+          action: 'review_rejection',
+          version: rejected.version,
+          id: rejected.id,
+          documentId,
+          digest: digest(sent.get(paths.remit + documentId + '.json')),
+          response,
+        };
+        await operators.denied('finance', review, 'operations');
+        await operators.run('admin', review, 'operations');
+        await assert.rejects(operators.run('admin', review, 'operations'), /operation_conflict/);
+        await worker.close();
+        worker = await localRuns(url, root, lab);
+        await worker.tick();
+        const reviewed = await claim();
+        assert.equal(reviewed.events.at(-1).action, response.split('_')[0] + '_REJECTION_REVIEWED');
+        assert.equal(reviewed.events.at(-1).evidence_ref, documentId);
+        assert.deepEqual(reviewed.documents, rejected.documents);
+        assert.equal(reviewed.payment, 'SETTLED');
+        assert.equal(reviewed.remit, 'REJECTED');
+        await assert.rejects(move('reconcile'), /command_conflict/);
+        assert.equal(bank.submissions(), 1);
+        assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
+        console.log(
+          (ssh ? 'SFTP' : 'Loopback HTTP') +
+            ' ' +
+            response +
+            ' retained one settlement and one reviewed rejection after restart.',
+        );
+        return;
+      }
       await move('reconcile');
       await worker.tick();
       assert.equal((await claim()).payment, 'RECONCILED');
@@ -429,3 +479,4 @@ for (const transport of ['HTTPS', 'SFTP'])
       await Promise.all([worker?.close(), store.close()]);
     }
   });
+}

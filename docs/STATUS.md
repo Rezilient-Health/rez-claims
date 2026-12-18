@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.39 verify rejected and conflicting 835 responses through both isolated transports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.13 verify concurrent recovery across mixed 837 batches and patient identities |
-| Current item | F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment |
+| Previous item | F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment |
+| Current item | F2.39 verify rejected and conflicting 835 responses through both isolated transports |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c6a0f3f |
-| Scope / paths | Synthetic HTTP and SFTP fixtures, worker response verification and tests. No production partner format, no automated financial actions. |
-| Next concrete step | Review the synthetic response contract and verify rejection handling across both lab transports |
-| Next item in phase | F2.39 verify rejected and conflicting 835 responses through both isolated transports |
-| Next queued package | F2.39 verify rejected and conflicting 835 responses through both isolated transports |
+| Branch / base | feat/patient-link-alerts / a1d806d |
+| Scope / paths | Isolated HTTP and SFTP exchange drill, generated reply fixtures and simulated bank. Human rejection review only, no automatic corrections or reissue. |
+| Next concrete step | Review rejection results and preserve receipt references in the claim audit |
+| Next item in phase | F2.40 retain synthetic acknowledgment receipt links for audit after restart |
+| Next queued package | F2.40 retain synthetic acknowledgment receipt links for audit after restart |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.38 evidence below. |
+| Verification | See dated F2.39 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1323,3 +1323,7 @@ Mixed sample writer now publishes complete fixtures atomically. Two independent 
 ### December 18, 2026 — F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment — awaiting_review
 
 Loopback HTTP and SFTP acknowledgments now identify the exact 835 document, claim trace and digest. Worker verifies the original receipt, archived bytes and canonical lab envelope before returning only the document ID and disposition. Worker tests (16) and both 14-case exchange rehearsals passed including damaged, stale, misdirected and delayed responses. No change to partner X12, S3 or production actions. Human review pending.
+
+### December 18, 2026 — F2.39 verify rejected and conflicting 835 responses through both isolated transports — awaiting_review
+
+All six lab combinations passed in scripts/api-exchange-drill.mjs. Generated 999 acceptance, 999 rejection and TA1 rejection each ran via HTTP loopback and SFTP. Repeated replies were idempotent, conflicting replies failed, and only the admin recorded review. Rejected remittances stayed unreconciled after restart with one simulated settlement. npm run check (196 tests), local:smoke, 24 Demo scenarios and demo-handoff passed. Human review, live exchange formats and resubmission policy remain open.

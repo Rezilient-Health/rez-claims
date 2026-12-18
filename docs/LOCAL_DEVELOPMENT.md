@@ -107,3 +107,11 @@ Run `npm run test:exchange` after building with local PostgreSQL running on port
 ## Concurrent worker recovery
 
 Run `node scripts/concurrent-workers.mjs` after building with local PostgreSQL running. Two worker instances share one disposable database and fixture directory. Generated inputs appear only after the entire file has been written. The worker waits for committed receipts matching all expected source and content hashes before linking the batch. The drill interrupts 835 confirmation after publication, restarts both workers and verifies the original file, one successful publication audit and one simulated payment initiation.
+
+## Synthetic replies to an 835
+
+`npm run test:exchange` runs a fresh 14-claim batch for each combination of loopback HTTP or SFTP and an accepted 999, rejected 999 or rejected TA1. The lab uses generated JSON. The HTTP listener runs on loopback without TLS. Its checks do not establish partner connectivity or X12 compliance.
+
+The receiver verifies the original receipt, archived bytes, response filename, claim trace, document ID and published 835 checksum. Repeating the same result leaves the claim unchanged. A conflicting result cannot replace the recorded response.
+
+A rejection blocks reconciliation even when the bank confirms settlement. An administrator can record review against the original 835. The payment remains settled and the remittance remains rejected. Correcting and resending the 835 requires a separate decision. Never initiate a replacement payment solely because a response was rejected.

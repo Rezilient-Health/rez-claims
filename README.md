@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.39 verify rejected and conflicting 835 responses through both isolated transports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B3.13 verify concurrent recovery across mixed 837 batches and patient identities | F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment · awaiting_review | Review the synthetic response contract and verify rejection handling across both lab transports | F2.39 verify rejected and conflicting 835 responses through both isolated transports |
+| F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment | F2.39 verify rejected and conflicting 835 responses through both isolated transports · awaiting_review | Review rejection results and preserve receipt references in the claim audit | F2.40 retain synthetic acknowledgment receipt links for audit after restart |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
