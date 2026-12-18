@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.49 verify linked claim reprocessing across backup and restart · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.50 protect replay source and reference history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.48 verify restored specialist follow-up and duplicate protection |
-| Current item | H2.49 verify linked claim reprocessing across backup and restart |
+| Previous item | H2.49 verify linked claim reprocessing across backup and restart |
+| Current item | H2.50 protect replay source and reference history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 217d34e |
-| Scope / paths | Local replay worker, audit checks and isolated PostgreSQL restore tests. Preserve original claims, archives, Demo and payment gates. |
-| Next concrete step | Bind new replay starts to their specific original receipt and reference version so a different eligible source cannot silently replace them. H2.41 still requires pilot decisions. |
-| Next item in phase | H2.50 protect replay source and reference history |
-| Next queued package | H2.50 protect replay source and reference history |
+| Branch / base | feat/patient-link-alerts / 0fcad4e |
+| Scope / paths | Forward migration, replay creation, worker verification, Operations and isolated recovery drills. Keep earlier records intact and separately identified. |
+| Next concrete step | Surface replay conflicts discovered after intake to Operations and verify scoped navigation. Keep historical runs without start evidence separate from active conflicts. H2.41 still needs pilot decisions. |
+| Next item in phase | H2.51 route replay evidence conflicts to Operations |
+| Next queued package | H2.51 route replay evidence conflicts to Operations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.49 evidence below. |
+| Verification | See dated H2.50 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1495,3 +1495,7 @@ Extended synthetic recovery to version 6 with an independent Benefits case. The 
 ### December 18, 2026 — H2.49 verify linked claim reprocessing across backup and restart — awaiting_review
 
 Added replay checks to the local worker and a run-specific Audit button to stopped runs. Corrected Inspect stopped run navigation. Added scripts/replay-restore.mjs to test:restore and extended the isolated browser drill. Build, 213 tests, 24 Demo cases, all three restore scripts and isolated Operations passed. Restored a corrected envelope and pending rate exception. Missing and duplicate starts, wrong role and missing link stopped processing before files changed. The same run resumed after evidence restoration and repeated commands retained one matching receipt and audit start. Current audit links use the stored batch pointer, so swapping it to another eligible original still needs independent detection. Refreshed local API, web and worker after checking no pending runs. Read-only checks passed on 1,128 claims in 82 runs at 320, 660 and 1440 pixels. All 45 disputed registers remain held. Saved Demo history verified. No historical edits, partner activity or live payout. Human review pending.
+
+### December 18, 2026 — H2.50 protect replay source and reference history — awaiting_review
+
+Added the local_replay_starts snapshot and local_replay_checks view in migration 20261218000100, updated replay creation and worker validation, audit and claim comparisons, runbook and recovery tests. The migration leaves earlier replays unverified. New starts record the original receipt and hash, versions, actor and audit event in one transaction. Isolated restores stopped nine faults before intake, including another eligible source and changed receipt hash. Verified immutable evidence, matching retries, scoped audit links and desktop/mobile Operations. Build, 213 tests, 24 Demo scenarios, handoff and all restore scripts passed. Tested migration first on an isolated local copy and then applied it locally with unchanged batch, claim and audit digests. Refreshed API, worker and web. Both earlier replay screens retained direct access without unverified links at 320, 390, 430 and 1440 pixels. Saved Demo and read-only smoke passed with 1,128 claims in 82 runs and 45 register holds preserved. No historical backfill, live integration or financial action. Human review pending.

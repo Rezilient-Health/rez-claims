@@ -37,7 +37,7 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
   const [notice, notify] = useState('');
   const [selected, set] = useState('');
   const [group, choose] = useState('');
-  const available = runs.filter((r) => !r.s3 && r.ready && !r.replay);
+  const available = runs.filter((r) => !r.s3 && r.ready && !r.replay && !r.replayIssue);
   const batch = selected || available[0]?.id;
   const [baseline, compare] = useState('');
   const other = available.find((r) => r.id === baseline && r.id !== batch);

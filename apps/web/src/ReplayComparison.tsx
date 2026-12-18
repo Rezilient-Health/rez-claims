@@ -16,6 +16,17 @@ function outcome(row: CaseRow) {
   );
 }
 
+export function ReplayWarning({ issue }: { issue: 'CONFLICT' | 'UNVERIFIED' }) {
+  return (
+    <p role="alert">
+      {issue === 'UNVERIFIED'
+        ? 'The original receipt and reference versions were not recorded separately for this run.'
+        : 'The replay records disagree with the original start. Ask Operations to check the receipt, reference versions and audit history.'}{' '}
+      Claim comparison is unavailable.
+    </p>
+  );
+}
+
 export function ReplayComparison({
   run,
   rows,
@@ -38,7 +49,14 @@ export function ReplayComparison({
   return (
     <section className="panel replay-comparison" aria-label="Replay comparison">
       <h2>Replay comparison</h2>
-      {stale || !source ? (
+      {run.replayIssue ? (
+        <>
+          <ReplayWarning issue={run.replayIssue} />
+          <Link className="claim-button" to={'/runs?batch=' + run.id}>
+            {run.problem ? 'Inspect stopped run' : 'View run'}
+          </Link>
+        </>
+      ) : stale || !source ? (
         <p role="alert">Refresh the records to verify the original claim.</p>
       ) : (
         <>

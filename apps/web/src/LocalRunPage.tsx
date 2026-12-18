@@ -12,6 +12,7 @@ import { EvidenceGrid } from './EvidenceGrid.js';
 import { useCheckPanel, localChecks } from './ReviewChecks.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
+import { ReplayWarning } from './ReplayComparison.js';
 import { PatientHistoryLink } from './Patients.js';
 import { LocalGuidance } from './LocalGuidance.js';
 import { IntakeResponses } from './IntakeResponses.js';
@@ -639,7 +640,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
         </p>
       )}
       {mutation.isError && <CommandAlert error={mutation.error} grouped={false} />}
-      {tools && batch?.referenceVersion && (
+      {batch?.replayIssue && <ReplayWarning issue={batch.replayIssue} />}
+      {tools && batch?.referenceVersion && !batch.replayIssue && (
         <p>
           Run pinned to synthetic version <b>{batch.referenceVersion}</b>
         </p>

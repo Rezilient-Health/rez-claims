@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.49 verify linked claim reprocessing across backup and restart · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.50 protect replay source and reference history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.48 verify restored specialist follow-up and duplicate protection | H2.49 verify linked claim reprocessing across backup and restart · awaiting_review | Bind new replay starts to their specific original receipt and reference version so a different eligible source cannot silently replace them. H2.41 still requires pilot decisions. | H2.50 protect replay source and reference history |
+| H2.49 verify linked claim reprocessing across backup and restart | H2.50 protect replay source and reference history · awaiting_review | Surface replay conflicts discovered after intake to Operations and verify scoped navigation. Keep historical runs without start evidence separate from active conflicts. H2.41 still needs pilot decisions. | H2.51 route replay evidence conflicts to Operations |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

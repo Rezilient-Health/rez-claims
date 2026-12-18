@@ -249,12 +249,14 @@ export const AcknowledgmentProblem = z.strictObject({
 });
 export type AcknowledgmentProblem = z.infer<typeof AcknowledgmentProblem>;
 
+export const ReplayIssue = z.enum(['UNVERIFIED', 'CONFLICT']);
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
     reservationGroups: z.array(ReservationGroup).optional(),
     createdAt: z.string(),
     replayOf: z.uuid().nullable().optional(),
+    replayIssue: ReplayIssue.optional(),
     s3Demo: z.boolean(),
     referenceVersion: z.string().nullable(),
     expectedClaims: z.int().positive(),

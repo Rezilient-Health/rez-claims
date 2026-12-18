@@ -314,6 +314,8 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
                   Compare replay
                 </Link>
               </div>
+            ) : row.entity === 'local_batch' && row.action === 'REPLAY_STARTED' ? (
+              <span>Replay link unverified</span>
             ) : claim ? (
               <Link to={'/runs?batch=' + claim.batch + '&claim=' + claim.id}>
                 Claim {claim.id.slice(0, 8)}

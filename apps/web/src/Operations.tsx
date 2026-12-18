@@ -975,7 +975,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             </div>
           )}
           {!focus && !params.get('claim') && params.getAll('run').length === 1 &&
-            requestedRun === info?.id && info?.replay && (
+            requestedRun === info?.id && (info?.replay || info?.replayIssue) && (
             <ReplayComparison run={info} rows={rows} stale={index.isError} />
           )}
           {(!inExceptions || !focus) && (
@@ -1472,7 +1472,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             )}
           </section>
           {batch && <ReservationGroups canBrowse={canBrowse} batch={batch} key={batch.id} />}
-          {batch && !batch.s3Demo && batch.ready && !info?.replay && !detail.isError && (
+          {batch && !batch.s3Demo && batch.ready && !info?.replay && !info?.replayIssue && !detail.isError && (
             <FundingReview key={batch.id} batch={batch} />
           )}
           {batch && (
@@ -1628,7 +1628,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             </button>
           </div>
           {batch &&
-            (batch.s3Demo || batch.referenceVersion || info?.replay ? (
+            (batch.s3Demo || batch.referenceVersion || info?.replay || info?.replayIssue ? (
               <p>Choose a baseline local run for these checks.</p>
             ) : (
               <PilotEvidence
@@ -1640,10 +1640,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
         </section>
       )}
       {tab === 'Tests' && <RecoveryStatusPanel />}
-      {tab === 'Tests' && batch && !batch.s3Demo && !info?.replay && (
+      {tab === 'Tests' && batch && !batch.s3Demo && !info?.replay && !info?.replayIssue && (
         <ReviewReadiness batch={batch} key={'readiness-' + batch.id} />
       )}
-      {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && (
+      {tab === 'Tests' && batch && !batch.s3Demo && !batch.referenceVersion && !info?.replay && !info?.replayIssue && (
         <RoutingPreview key={batch.id} batch={batch} />
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}

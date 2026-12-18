@@ -158,6 +158,10 @@ export async function verifyReplays(store, db, worker, stopPolling) {
     await change('REPLAY_STARTED', 'UNVERIFIED_START');
     for (let i = 0; i < 12 && (await store.pending()).length; i++) await worker.tick();
     await page.goto(root + '/operations?tab=Claims&run=' + id);
+    const panel = page.getByRole('region', { name: 'Replay comparison' });
+    await panel.getByText(/replay records disagree/).waitFor();
+    assert.equal(await panel.getByRole('link', { name: 'Original exception' }).count(), 0);
+    await checkPhonePanel(page, panel);
     await page.getByRole('link', { name: 'Inspect stopped run' }).click();
     const stopped = page.getByRole('alert').filter({ hasText: 'Reprocessing paused' });
     await stopped.waitFor();
@@ -180,6 +184,20 @@ export async function verifyReplays(store, db, worker, stopPolling) {
     assert.equal(resumed.ready, true);
     assert.equal(resumed.claims.find((c) => c.scenario === 'unlisted').claim, 'HELD');
     assert.deepEqual(await original(), before);
+    const replaceSource = async (sourceId) => {
+      assert.equal((await db.query('UPDATE local_batches SET replay_of=$2 WHERE id=$1', [id, sourceId])).rowCount, 1);
+    };
+    await replaceSource(find('unknown-provider').id);
+    await page.goto(root + '/operations?tab=Claims&run=' + id);
+    await panel.getByText(/replay records disagree/).waitFor();
+    assert.equal(await panel.getByRole('link', { name: 'Original exception' }).count(), 0);
+    await page.goto(root + '/operations?tab=Audit&run=' + id);
+    await page.getByText('Replay link unverified', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Compare replay' }).count(), 0);
+    await replaceSource(find('unlisted').id);
+    await page.reload();
+    await page.getByRole('link', { name: 'Compare replay' }).click();
+    await panel.getByRole('link', { name: 'Review remaining exception' }).waitFor();
     console.log('Stopped replay opened the scoped audit and resumed after evidence recovery.');
     console.log(
       'Corrected and still-held replays linked matching claims. Siblings isolated, duplicate blocked, originals unchanged.',

@@ -120,8 +120,54 @@ await sandbox(async (source) => {
           start(store, { ...pending, referenceVersion: undefined }),
           /BATCH_CONFLICT/,
         );
+        for (const sql of [
+          'UPDATE local_replay_starts SET original_id=original_id WHERE batch_id=$1',
+          'DELETE FROM local_replay_starts WHERE batch_id=$1',
+        ]) {
+          await assert.rejects(
+            target.db.query(sql, [pending.id]),
+            /Replay start evidence is immutable/,
+          );
+        }
+        // Switch to another eligible claim of the very same scenario in a different run.
+        const substitute = find(completed, 'unlisted');
+        assert.equal(substitute.claim, 'HELD');
+        const receipt = find(original, 'unlisted').receipt;
+        const hash = (
+          await target.db.query('SELECT sha256 FROM inbound_files WHERE receipt_id=$1', [receipt])
+        ).rows[0].sha256;
+        const replaceHash =
+          "UPDATE inbound_files SET sha256=$2::text,archive_ref=$2::text||'.bin' WHERE receipt_id=$1";
         // Change one fact at a time only in the restored copy. Restore exact evidence before retry.
-        for (const [breakSql, restoreSql, key] of [
+        for (const [breakSql, restoreSql, key, changed, saved] of [
+          [replaceHash, replaceHash, receipt, '0'.repeat(64), hash],
+          [
+            'UPDATE local_batches SET replay_of=$2 WHERE id=$1',
+            'UPDATE local_batches SET replay_of=$2 WHERE id=$1',
+            pending.id,
+            substitute.id,
+            pending.replayOf,
+          ],
+          [
+            'UPDATE local_batches SET reference_version=NULL WHERE id=$1',
+            'UPDATE local_batches SET reference_version=$2 WHERE id=$1',
+            pending.id,
+            undefined,
+            referenceVersion,
+          ],
+          [
+            'UPDATE local_batches SET reference_version=$2 WHERE id=$1',
+            'UPDATE local_batches SET reference_version=NULL WHERE id=$1',
+            original.id,
+            referenceVersion,
+          ],
+          [
+            'UPDATE audit_events SET employee_id=$2 WHERE id=$1',
+            'UPDATE audit_events SET employee_id=$2 WHERE id=$1',
+            queued.id,
+            randomUUID(),
+            actor.employeeId,
+          ],
           [
             "UPDATE audit_events SET action='LOST_START' WHERE id=$1",
             "UPDATE audit_events SET action='REPLAY_STARTED' WHERE id=$1",
@@ -136,30 +182,35 @@ await sandbox(async (source) => {
             "INSERT INTO audit_events(id,actor,action,entity,entity_id) VALUES($1,'local operator','REPLAY_STARTED','local_batch',$2)",
             'DELETE FROM audit_events WHERE id=$1',
             randomUUID(),
+            pending.id,
           ],
           [
             'UPDATE local_batches SET replay_of=NULL WHERE id=$1',
             'UPDATE local_batches SET replay_of=$2 WHERE id=$1',
             pending.id,
+            undefined,
+            pending.replayOf,
           ],
         ]) {
           assert.equal(
-            (await target.db.query(breakSql, breakSql.includes('$2') ? [key, pending.id] : [key]))
-              .rowCount,
+            (await target.db.query(breakSql, changed ? [key, changed] : [key])).rowCount,
             1,
           );
           await worker.tick();
           const stopped = await run(store, pending.id);
           assert.equal(stopped.failureStage, 'REPLAY_CHECK');
           assert.equal(stopped.claims.length, 0);
+          assert.equal(stopped.replayIssue, 'CONFLICT');
+          assert.equal(stopped.replayOf, null);
+          const summary = (await store.overview()).runs.find((r) => r.id === pending.id);
+          assert.equal(summary.replayIssue, 'CONFLICT');
+          assert.equal(summary.replay, null);
+          assert.deepEqual(await events(store, substitute.id), []);
+          assert.ok((await events(store, pending.id)).every((e) => !e.replay));
+          await assert.rejects(start(store, pending), /BATCH_CONFLICT/);
           assert.deepEqual(await inventory(target.root), before);
           assert.equal(
-            (
-              await target.db.query(
-                restoreSql,
-                restoreSql.includes('$2') ? [key, pending.replayOf] : [key],
-              )
-            ).rowCount,
+            (await target.db.query(restoreSql, saved ? [key, saved] : [key])).rowCount,
             1,
           );
           const retry = { action: 'retry', id: pending.id };
@@ -186,7 +237,7 @@ await sandbox(async (source) => {
         assert.deepEqual(await compare(store, resumed, original, 'unlisted', 'HELD'), linked);
         assert.deepEqual(await inventory(target.root), after);
         console.log(
-          'Restored both replay paths, stopped four evidence faults before intake and verified repeat requests after restart.',
+          'Restored both replay paths, stopped nine evidence faults before intake and verified repeat requests after restart.',
         );
       } finally {
         await worker.close();

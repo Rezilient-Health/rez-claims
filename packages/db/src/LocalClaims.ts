@@ -90,12 +90,27 @@ import {
 import { createJobStore, enqueueInTransaction, jobKey } from './JobStore.js';
 type Tx = Prisma.TransactionClient;
 
+type ReplayCheck = {
+  id: string;
+  state: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICT';
+  original_id: string | null;
+  scenario: string | null;
+};
+async function replayChecks(tx: Tx, batches?: string[]) {
+  const rows = await tx.$queryRaw<ReplayCheck[]>`SELECT id, state, original_id, scenario
+    FROM local_replay_checks
+    ${batches ? Prisma.sql`WHERE id = ANY(${batches}::uuid[])` : Prisma.empty}`;
+  return new Map(rows.map((row) => [row.id, row]));
+}
+function replayIssue(check?: ReplayCheck) {
+  return check && check.state !== 'VERIFIED' ? check.state : undefined;
+}
+
 // A replay generates multiple scenarios. Only the same scenario in the new
 // batch with a different receipt is the counterpart of the initiating claim.
 const replayJoin = Prisma.sql`
-  FROM local_batches b
-  JOIN local_claims src ON src.id = b.replay_of AND src.batch_id <> b.id
-  JOIN local_batches origin ON origin.id = src.batch_id
+  FROM local_replay_checks b
+  JOIN local_claims src ON b.state = 'VERIFIED' AND src.id = b.original_id
   LEFT JOIN local_claims dest ON dest.batch_id = b.id AND dest.scenario = src.scenario
     AND dest.receipt_id <> src.receipt_id`;
 
@@ -143,7 +158,7 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
   const pairs = replayIds.length
     ? await tx.$queryRaw<(Replay & { id: string })[]>`
         SELECT b.id, src.id AS original, dest.id AS replacement,
-          origin.reference_version AS "originalVersion", b.reference_version AS "replayVersion"
+          b.original_version AS "originalVersion", b.replay_version AS "replayVersion"
         ${replayJoin} WHERE b.id IN (${Prisma.join(replayIds.map((id) => Prisma.sql`${id}::uuid`))})`
     : [];
   const byBatch = new Map(pairs.map(({ id, ...pair }) => [id, pair]));
@@ -1060,18 +1075,22 @@ export function createLocalClaims(
     command: Extract<LocalCommand, { action: 'start' }>,
     employee?: EmployeeAudit,
   ) {
-    if (command.replayOf) {
-      if (exchangeId) throw Error('LOCAL_ONLY');
-      await tx.local_claims.findFirstOrThrow({
-        where: {
-          id: command.replayOf,
-          claim_state: { in: ['HELD', 'REJECTED'] },
-          scenario: { not: 'exact-duplicate' },
-          NOT: { reasons: { has: 'EXACT_DUPLICATE' } },
-        },
-        select: { id: true },
-      });
-    }
+    if (command.replayOf && exchangeId) throw Error('LOCAL_ONLY');
+    const source = command.replayOf
+      ? await tx.local_claims.findFirstOrThrow({
+          where: {
+            id: command.replayOf,
+            claim_state: { in: ['HELD', 'REJECTED'] },
+            scenario: { not: 'exact-duplicate' },
+            NOT: { reasons: { has: 'EXACT_DUPLICATE' } },
+          },
+          select: {
+            id: true, batch_id: true, receipt_id: true, scenario: true,
+            receipt: { select: { sha256: true } },
+            batch: { select: { reference_version: true } },
+          },
+        })
+      : null;
     const [created] = await tx.local_batches.createManyAndReturn({
       data: [
         {
@@ -1086,9 +1105,13 @@ export function createLocalClaims(
       ],
       skipDuplicates: true,
     });
-    if (!created) return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
-    if (command.replayOf || employee)
-      await tx.audit_events.create({
+    if (!created) {
+      const check = (await replayChecks(tx, [command.id])).get(command.id);
+      if (replayIssue(check) || (!!command.replayOf !== !!check)) throw Error('BATCH_CONFLICT');
+      return tx.local_batches.findUniqueOrThrow({ where: { id: command.id } });
+    }
+    if (source || employee) {
+      const event = await tx.audit_events.create({
         data: {
           ...attribution(employee),
           actor: 'local operator',
@@ -1097,6 +1120,24 @@ export function createLocalClaims(
           action: command.replayOf ? 'REPLAY_STARTED' : 'BATCH_STARTED',
         },
       });
+      if (source) {
+        await tx.local_replay_starts.create({
+          data: {
+            batch_id: created.id,
+            event_id: event.id,
+            employee_id: event.employee_id,
+            started_at: event.at,
+            original_id: source.id,
+            original_batch: source.batch_id,
+            receipt_id: source.receipt_id,
+            sha256: source.receipt.sha256,
+            scenario: source.scenario,
+            original_version: source.batch.reference_version,
+            replay_version: created.reference_version,
+          },
+        });
+      }
+    }
     await tx.local_roles.createMany({
       data: [
         { batch_id: created.id, actor_id: preparer, role: 'reviewer' },
@@ -1293,6 +1334,7 @@ export function createLocalClaims(
         replyIssues,
         { issues: bankProblems, approvalAudit },
         blockedMembers,
+        replayHistory,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -1416,6 +1458,7 @@ export function createLocalClaims(
                 `SELECT claim_id, missing_approval FROM (${blockedReservations}) affected`)
                 .map((r) => [r.claim_id, r.missing_approval] as const),
             ),
+            await replayChecks(tx),
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -1470,7 +1513,8 @@ export function createLocalClaims(
           s3: b.s3_demo,
           ready: b.ready,
           problem: b.problem,
-          replay: b.replay_of,
+          replay: replayIssue(replayHistory.get(b.id)) ? null : b.replay_of,
+          replayIssue: replayIssue(replayHistory.get(b.id)),
           revoked: (revokedByBatch.get(b.id) ?? []).map((r) => r.role),
         })),
         rows: batches.flatMap((b) =>
@@ -2155,6 +2199,7 @@ export function createLocalClaims(
           // Read related collections serially on this single PostgreSQL connection.
           // One repeatable snapshot keeps trace checks and displayed history in sync.
           const batch_id = { in: runs.map((r) => r.id) };
+          const replayHistory = await replayChecks(tx, batch_id.in);
           const objects = await tx.demo_objects.findMany({
             where: { batch_id },
             orderBy: { object_key: 'asc' },
@@ -2248,6 +2293,7 @@ export function createLocalClaims(
               rows.some((c) => c.events.some((e) => e.action === 'RESERVE' && e.evidence_ref));
             result.push({
               ...run,
+              replayIssue: replayIssue(replayHistory.get(run.id)),
               objects: objects.filter((o) => o.batch_id === run.id),
               claims: rows,
               groups: grouped ? await reservationGroups(tx, run.id) : [],
@@ -2282,7 +2328,8 @@ export function createLocalClaims(
         batches.map((b) => ({
           id: b.id,
           reservationGroups: b.groups,
-          replayOf: b.replay_of,
+          replayOf: b.replayIssue ? null : b.replay_of,
+          replayIssue: b.replayIssue,
           createdAt: b.created_at.toISOString(),
           s3Demo: b.s3_demo,
           referenceVersion: b.reference_version,
@@ -2360,30 +2407,20 @@ export function createLocalClaims(
     },
     async replayScenario(batch: string, source: string | null) {
       // A missing source link must not turn a restored replay into an ordinary run.
-      const starts = await db.audit_events.findMany({
-        where: { entity: 'local_batch', entity_id: batch, action: 'REPLAY_STARTED' },
-        select: { actor: true, employee_id: true, employee_role: true },
-        take: 2,
-      });
-      if (!source && !starts.length) return undefined;
-      const [start] = starts;
-      if (
-        !source ||
-        starts.length !== 1 ||
-        start?.actor !== 'local operator' ||
-        (start.employee_id ? start.employee_role !== 'admin' : start.employee_role !== null)
-      ) throw Error('INVALID_REPLAY');
+      const check = (await replayChecks(db, [batch])).get(batch);
+      if (!source && !check) return undefined;
+      if (!source || check?.state !== 'VERIFIED' || check.original_id !== source || !check.scenario)
+        throw Error('INVALID_REPLAY');
       const original = await db.local_claims.findUniqueOrThrow({
         where: { id: source },
-        select: { scenario: true, batch_id: true, claim_state: true, reasons: true },
+        select: { claim_state: true, reasons: true },
       });
       if (
-        original.batch_id === batch ||
         !['HELD', 'REJECTED'].includes(original.claim_state) ||
-        original.scenario === 'exact-duplicate' ||
+        check.scenario === 'exact-duplicate' ||
         original.reasons.includes('EXACT_DUPLICATE')
       ) throw Error('INVALID_REPLAY');
-      return original.scenario;
+      return check.scenario;
     },
     pending: () =>
       db.local_batches.findMany({
