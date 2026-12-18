@@ -21,8 +21,24 @@ export async function bankIssues(
     LEFT JOIN local_events s ON s.claim_id=c.id AND s.action='SETTLE'
     LEFT JOIN local_events f ON f.claim_id=c.id AND f.action='RECONCILE'
     LEFT JOIN local_events b ON b.claim_id=c.id AND b.action='PAYMENT_RETURNED'
+    LEFT JOIN local_bank_dispatch d ON d.claim_id=c.id
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS authorizations,
+        bool_and(actor='simulated finance' AND employee_role='finance'
+          AND employee_id=d.employee_id) AS authorized
+      FROM audit_events
+      WHERE entity='local_claim' AND entity_id=c.id AND action='BANK_DISPATCH_AUTHORIZED'
+    ) dispatch ON TRUE
     WHERE TRUE ${filter} AND (
-      (i.id IS NOT NULL) = (c.payment_state IN ('INITIATED','SETTLED','RECONCILED'))
+      ((d.claim_id IS NULL AND dispatch.authorizations=0) OR
+        (d.claim_id IS NOT NULL AND dispatch.authorizations=1 AND dispatch.authorized
+          AND d.amount=r.amount AND r.revision<=d.version
+          AND to_jsonb(d.amount)=c.review->'total' AND c.claim_state='APPROVED'
+          AND CASE WHEN d.outcome='ACCEPTED' THEN
+            i.revision=d.version+1 AND i.amount=d.amount
+            AND (s.id IS NULL OR s.bank_reference=d.bank_reference)
+          ELSE c.payment_state='RESERVED' AND c.version=d.version AND i.id IS NULL END))
+      AND (i.id IS NOT NULL) = (c.payment_state IN ('INITIATED','SETTLED','RECONCILED'))
       AND (s.id IS NOT NULL) = (c.payment_state IN ('SETTLED','RECONCILED'))
       AND (f.id IS NOT NULL) = (c.payment_state='RECONCILED')
       AND (i.id IS NULL OR (c.claim_state='APPROVED' AND a.revision<r.revision AND r.revision<i.revision

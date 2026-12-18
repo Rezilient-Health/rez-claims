@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.23 rehearse signed bank status recovery and manual settlement on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.24 verify dispatch authority and settlement evidence together · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.22 expose unresolved test-bank dispatches in Finance review and the register |
-| Current item | G3.23 rehearse signed bank status recovery and manual settlement on mobile |
+| Previous item | G3.23 rehearse signed bank status recovery and manual settlement on mobile |
+| Current item | G3.24 verify dispatch authority and settlement evidence together |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/mobile-bank-review / e537098 |
-| Scope / paths | RP-1752 · Signed mobile browser test, original references and pending recovery. Disposable database only. G1.13 pending. |
-| Next concrete step | Review signed local bank evidence. G1.13 requires an authorized Stripe test account and human confirmation. |
+| Branch / base | fix/verify-dispatch-evidence / ab098df |
+| Scope / paths | packages/db/src/bankEvidence.ts and scripts/bank-dispatch-drill.mjs. Synthetic evidence only. |
+| Next concrete step | Review the synthetic payment evidence. An authorized Stripe test account and human confirmation are required for G1.13. |
 | Next item in phase | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 | Next queued package | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.23 evidence below. |
+| Verification | See dated G3.24 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -851,3 +851,7 @@ RP-1752. Codex projected pending and rejected dispatches into Finance alerts, cl
 ### December 17, 2026 — G3.23 rehearse signed bank status recovery and manual settlement on mobile — awaiting_review
 
 RP-1752. Signed mobile Finance review passed for rejection, pending lookup, blocked early settlement, confirmed settlement and return. Standalone authorization and mock Stripe recovery passed. Independent Demo passed all 18 actions at 320, 390 and 430px. Restore verified one simulated settlement and one resumed 835. Hosted CI and physical phones untested. Stripe sandbox, production Finance approvals and partner validation remain open.
+
+### December 17, 2026 — G3.24 verify dispatch authority and settlement evidence together — awaiting_review
+
+RP-1752. Codex implemented G3 payment reconciliation checks in bankEvidence.ts and LocalClaims.ts. One matching Finance authorization, reservation amount, posting revision and settlement reference are required for dispatched payments. An extra authorization in the disposable bank-dispatch drill flagged the affected register entry and left the adjacent claim clear. npm run check passed 141 tests. Line proposal, both 14-case test:exchange transports and mobile bank review passed. Local API and worker refreshed, all four services healthy. No external payments, partner certification or human sign-off.

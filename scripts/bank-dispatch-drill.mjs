@@ -152,6 +152,20 @@ if (process.send) {
             lab.db.query('UPDATE local_bank_dispatch SET amount=1 WHERE claim_id=$1', [lost.id]),
             /immutable/,
           );
+          // Even a second identical authorization invalidates the bank history.
+          await lab.db.query(
+            `INSERT INTO audit_events (entity,entity_id,action,actor,employee_id,employee_role)
+             SELECT entity,entity_id,action,actor,employee_id,employee_role FROM audit_events
+             WHERE entity_id=$1 AND action='BANK_DISPATCH_AUTHORIZED'`,
+            [lost.id],
+          );
+          assert.equal((await current(0)).bankIssue, true);
+          assert.equal((await current(1)).bankIssue, undefined);
+          assert.match(
+            paymentRegister((await store.list(undefined, ids[0]))[0]).rows[0].issues,
+            /Check bank history/,
+          );
+          assert.equal(bank.submissions(), 3);
           console.log(
             'Process loss, unavailable, delayed and mismatched replies, concurrent initiation and funds recovery passed. Three claims, three submissions and three 835s.',
           );

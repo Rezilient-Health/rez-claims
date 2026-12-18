@@ -739,6 +739,7 @@ export function createLocalClaims(
       }
     } else if (action === 'initiate' && payment === 'RESERVED') {
       await requireIndependentFinance(tx, id, 'initiate', employee);
+      await verifyBank(tx, id);
       const prepared = await dispatchStep(tx, id, command.version, amount, employee, bankStep);
       if (
         command.action === 'initiate' &&
