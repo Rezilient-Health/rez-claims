@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.36 verify local queue and alert availability after the application refresh · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.36** — Refresh local application images, compare paired requests, confirm no data changes and recheck role and mobile flows.
 - [x] **H2.35** — Measure queue and alert contention, prevent redundant database work and verify role and evidence isolation.
 - [x] **F2.51** — Verify signed mobile navigation from a late reply to evidence and stale review recovery.
 - [x] **F2.50** — Distinguish missing and archived replies in alerts and worklists, time the review from receipt and test both transports.

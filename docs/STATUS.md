@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.36 verify local queue and alert availability after the application refresh · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
-| Current item | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
+| Previous item | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
+| Current item | H2.36 verify local queue and alert availability after the application refresh |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3689e22 |
-| Scope / paths | Bounded local synthetic read probes, API and browser regression checks. Do not share completed snapshots across readers. |
-| Next concrete step | Refresh the synthetic application containers and repeat the queue and alert timing probe |
-| Next item in phase | H2.36 verify local queue and alert availability after the application refresh |
-| Next queued package | H2.36 verify local queue and alert availability after the application refresh |
+| Branch / base | feat/patient-link-alerts / 8a9f1f1 |
+| Scope / paths | Local synthetic web, API and worker images, read-only timing probe, alert and mobile checks. Preserve existing volumes and DB. |
+| Next concrete step | Check queue cancellation and recovery on navigation while a refresh is still running |
+| Next item in phase | H2.37 verify queue refresh recovery during interrupted browser navigation |
+| Next queued package | H2.37 verify queue refresh recovery during interrupted browser navigation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.35 evidence below. |
+| Verification | See dated H2.36 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1383,3 +1383,7 @@ Extended the disposable reply restore drill with aged evidence, signed administr
 ### December 18, 2026 — H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes — awaiting_review
 
 Three paired local reads peaked at 12.45 s versus 635 ms for one pair. Added a 20 ms grouping window before the Operations overview and alert reads start, scoped by role, workspace, session and normalized filters. Every request still authenticates. No completed or in-flight snapshot is reused. API build and 199 npm tests passed including concurrent reads, denial, filter separation, retry after failure and a fresh read while a previous snapshot is open. No claim actions changed. Local deployment measurement pending.
+
+### December 18, 2026 — H2.36 verify local queue and alert availability after the application refresh — awaiting_review
+
+Updated local web, API and worker via Compose without recreating PostgreSQL. Health remains review with 1128 claims, 82 runs, 1134 receipts, 45 reservation flags, one funding wait and zero pending archived confirmations. The new local-refresh-smoke script and original paired read probe returned HTTP 200. Three simultaneous request pairs peaked at 860 ms then 536 ms compared with 12448 ms before. Single pairs still varied between 517 and 7587 ms. No production latency claim. Read-only browser checks passed at 320, 660 and 1440 pixels. Isolated mobile alert drill passed 44 alerts. All 24 Demo scenarios passed, and demo:verify replayed 204 saved actions and 12 generated steps. Human review pending.

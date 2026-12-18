@@ -22,6 +22,10 @@ Keep the original history intact. Recover only from verified matching records. I
 
 ## Check the main review queue
 
+Run `node scripts/local-refresh-smoke.mjs` against the local synthetic app to compare one queue and alert request pair, three simultaneous pairs and a final single pair. The script checks response status, schema and cache policy and prints elapsed milliseconds and counts. Aging alerts can change during this test.
+
+The local API groups identical polls arriving within 20 milliseconds before a read starts. Requests authenticate separately. Each role, employee workspace, simulation session and alert filter has a separate group. Once the database read starts, later polls start a new group. There is no stored response cache. The timing window is for local polling and does not change approval, settlement or aging rules.
+
 The home page reads the Operations overview at `/api/operations`. A successful `/healthz` response alone does not verify the queue. Check `queueClaims`, `queueRuns` and `queueMs` in the local health report. A failure at `review_queue_api_version` means the API is missing claim revisions. Verify migrations and Demo history before updating local services. Preserve the existing database and volumes.
 
 A temporary connection or server failure shows the last recent queue with its refresh time. The queue retries automatically. Access errors and invalid responses hide the records. Claim actions still require fresh claim data and server-side checks. Demo has its own walkthrough records.
