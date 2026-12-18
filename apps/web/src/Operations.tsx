@@ -3,7 +3,7 @@ import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
 import { paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
-import { claimTasks, taskLabel } from './claimTasks.js';
+import { claimTasks, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
@@ -359,7 +359,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
-    r.referenceIssues?.some(
+    needsPricingRecovery(r) || r.referenceIssues?.some(
       (i) => i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
     )
       ? 'Operations'
@@ -437,7 +437,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const preview = (r: CaseRow) => {
     const receipt = receipts.data?.find((x) => x.id === r.receipt);
     return (
-      <button className="link" disabled={!receipt} onClick={() => inspect(receipt)}>
+      <button className={inExceptions ? "claim-button" : "link"} disabled={!receipt} onClick={() => inspect(receipt)}>
         View 837
       </button>
     );
@@ -661,7 +661,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 <>
                   <div className="exception-nav">
                     <button
-                      className="link"
+                      className="claim-button"
                       onClick={() =>
                         location.state?.fromAlerts
                           ? goTo(-1)
@@ -765,6 +765,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             : primary && notes[primary]?.[2]}
                         </p>
                       </div>
+                      {needsPricingRecovery(focus) && mayAudit && (
+                        <Link className="claim-button" to={path('Audit', focus.batch, focus.id)}>
+                          Review pricing attempts
+                        </Link>
+                      )}
                       <Link
                         className="run-button"
                         to={
@@ -914,7 +919,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     </EvidenceSection>
                   </div>
                   {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && !c.reasons.includes('EXACT_DUPLICATE') && (
-                    <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run">
+                    <EvidenceSection folded={inExceptions && !needsPricingRecovery(focus)} title="Reprocess in a fresh local run">
                       <div className="tools">
                         <select
                           aria-label="Replay reference"
@@ -948,6 +953,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             : 'Replay with references'}
                         </button>
                         <small>
+                          {needsPricingRecovery(focus) && 'Confirm worker recovery with Engineering and check previous runs before starting another replay. '}
                           Runs all 14 scenarios with the selected schedule and roster. The original
                           remains unchanged.
                         </small>

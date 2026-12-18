@@ -40,6 +40,10 @@ const task = (stage: Task['stage'], team: Task['team'], title: string): Task => 
   title,
 });
 
+export function needsPricingRecovery(c: Pick<CaseRow, 'claim' | 'reasons' | 'escalated'>) {
+  return c.claim === 'HELD' && !c.escalated && c.reasons.includes('JOB_EXHAUSTED');
+}
+
 // One claim can have independent bank and clearinghouse tasks. Routing is for
 // navigation only. Command permissions and evidence checks remain authoritative.
 export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): Task[] {
@@ -70,6 +74,7 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
         'Review escalation',
       ),
     ];
+  if (needsPricingRecovery(c)) return [task('Review', 'admin', 'Review failed pricing job')];
   if (c.claim === 'HELD') return [task('Review', 'reviewer', 'Investigate hold')];
   if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
   if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];

@@ -218,9 +218,9 @@ export const notes: Record<string, Note> = {
     'Confirm the zero-payment policy before proceeding.',
   ],
   JOB_EXHAUSTED: [
-    'Processing failed',
-    'The pricing job exhausted its retries.',
-    'Check the failure with operations before replaying.',
+    'Pricing stopped',
+    'The worker used all pricing attempts without recording a price.',
+    'Operations should review the failed attempts with Engineering. Keep payment on hold and compare any linked runs before replaying.',
   ],
   BALANCE_ERROR: [
     'Out of balance',

@@ -216,7 +216,9 @@ In **Local claims → Run tools → Operational alerts**, choose **Selected run*
 
 In **Operational alerts**, select **Engineering**. A stalled job shows whether it is waiting for a worker or a worker has already started it. The attempt count includes any active attempt. The last failure describes a previous attempt when one is recorded. An expired lease can be recovered automatically. A dead letter means the attempts are exhausted and pricing has stopped. The time comes from the dead-letter record. When that record is missing, the alert explicitly labels the fallback as the claim receipt time.
 
-Open the claim, then use **Audit trail → View signed and service audit records** in an authorized session. Searching the claim ID includes its pricing job events. Check for completion and prior effects before deciding on a separate replay. Viewing an alert leaves its reporting status unchanged. The read-only UI never clears the hold or requeues an exhausted job.
+Open the dead-letter alert from the Operations overview to review the exception. Once the worker records the hold, **Review queue → Filter by Team → Operations** also lists it under **Review failed pricing job**. Both assisted and manual review lead to **Review exception**. A failed pricing job provides no result for a Benefits or Pricing specialist to verify. Existing escalations retain their assigned team.
+
+Use **Review pricing attempts** with audit access to see the original job history. Check prior effects and linked runs with Engineering. After worker recovery, an authorized operator can select **Replay with references** to generate a separate local run of all 14 scenarios. Compare the matching claim, then open it for review or follow its remaining exception. The original claim stays on hold. Viewing or replaying the exception leaves its dead-letter alert intact and never restarts the failed job or authorizes a payment.
 
 Run `node scripts/pricing-job-browser.mjs` against the disposable lab after a workspace build to exercise waiting, lost leases, retry exhaustion, restart, mobile navigation and claim history.
 

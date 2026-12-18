@@ -1,3 +1,4 @@
+import { needsPricingRecovery } from './claimTasks.js';
 import { payoutReview, registerHoldReason } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
@@ -245,7 +246,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     showActions(c?.id ?? ''),
   );
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
+  const pricingRecovery = c && needsPricingRecovery(c);
   const teamForm = c &&
+    !pricingRecovery &&
     allowed(role, 'approve') &&
     !c.escalated &&
     ['REVIEW', 'HELD'].includes(c.claim) && (
@@ -912,7 +915,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
                         JSON.stringify(c.review),
                       ].join('-')}
-                      enabled={assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim)}
+                      enabled={!pricingRecovery && assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim)}
                       claim={c}
                       earlier={rows.find((r) => r.id === c.duplicateOf)}
                       role={role}
@@ -921,9 +924,14 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       batch={batch.id}
                     >
                       <strong>
-                        {journey(c, batch).finished ? 'Complete' : 'What happens next'}
+                        {pricingRecovery
+                          ? assistance.enabled ? 'Operations · Technical hold' : 'Operations · Pricing recovery'
+                          : journey(c, batch).finished ? 'Complete' : 'What happens next'}
                       </strong>
                       <p>{journey(c, batch).next}</p>
+                      {pricingRecovery && assistance.enabled && (
+                        <p>The failure is technical. No pricing result is available for a specialist to verify.</p>
+                      )}
                     </LocalGuidance>
                     {c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
@@ -1190,7 +1198,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         )}
                     </div>
                     {(c.claim === 'REJECTED' ||
-                      (c.claim === 'HELD' && !c.escalated && c.scenario !== 'possible-duplicate') ||
+                      (c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
                       c.remit === 'REJECTED') && (
                       <Link
                         className="claim-button"
@@ -1225,7 +1233,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       )
                     )}
 
-                    {((!assistance.enabled &&
+                    {((!pricingRecovery && !assistance.enabled &&
                       !c.escalated &&
                       ['HELD', 'REVIEW'].includes(c.claim)) ||
                       c.claim === 'REJECTED') && (

@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.43 show pricing retry evidence and link job history to the claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.44 route exhausted pricing jobs to Operations for recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.37 trace a replay from either claim in the signed audit history | H2.43 show pricing retry evidence and link job history to the claim · awaiting_review | Review retry evidence in Engineering alerts and confirm pilot inputs with the named owners. | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| H2.43 show pricing retry evidence and link job history to the claim | H2.44 route exhausted pricing jobs to Operations for recovery · awaiting_review | Check H2.1 alert coverage against the local runbook and identify any missing operational handoffs before pilot review. | H2.41 review unresolved pilot inputs with the named acceptance owners |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

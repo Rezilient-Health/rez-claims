@@ -88,7 +88,10 @@ export function AlertPanel({
 }) {
   const goTo = useNavigate();
   function openAlert(row: Alerts['rows'][number]) {
-    if (row.claim && missingIdentity(row)) {
+    if (row.claim && row.kind === 'Dead letter' && remember) {
+      const target = new URLSearchParams({ tab: 'Exceptions', run: row.batch, claim: row.claim });
+      goTo('/operations?' + target, { state: { fromAlerts: true } });
+    } else if (row.claim && missingIdentity(row)) {
       const target = new URLSearchParams({ tab: 'Payments', run: row.batch, claim: row.claim });
       goTo('/operations?' + target, { state: { paymentAlert: remember ? 'alerts' : 'run' } });
     } else {

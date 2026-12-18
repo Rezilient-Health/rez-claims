@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.43 show pricing retry evidence and link job history to the claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.44 route exhausted pricing jobs to Operations for recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.37 trace a replay from either claim in the signed audit history |
-| Current item | H2.43 show pricing retry evidence and link job history to the claim |
+| Previous item | H2.43 show pricing retry evidence and link job history to the claim |
+| Current item | H2.44 route exhausted pricing jobs to Operations for recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 72b68cf |
-| Scope / paths | Alert contract, LocalClaims, Operations alert panel, audit search, isolated PostgreSQL and browser drill. Synthetic job faults only. No manual release, redrive or external notification. |
-| Next concrete step | Review retry evidence in Engineering alerts and confirm pilot inputs with the named owners. |
+| Branch / base | feat/patient-link-alerts / 1b4711a |
+| Scope / paths | Web queue, claim actions, alerts, exception detail and scripts/pricing-job-browser.mjs. Local synthetic replay only. Preserve original holds, claim history and authorization. |
+| Next concrete step | Check H2.1 alert coverage against the local runbook and identify any missing operational handoffs before pilot review. |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.43 evidence below. |
+| Verification | See dated H2.44 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1463,3 +1463,7 @@ Updated LocalClaims, AuditPage, Operations audit history, styles, replay browser
 ### December 18, 2026 — H2.43 show pricing retry evidence and link job history to the claim — awaiting_review
 
 Engineering alerts show pricing attempts, retry limits and safe failure categories. Exhausted jobs use the recorded failure time and label fallback timing. Full claim ID searches include job events. Added scripts/pricing-job-browser.mjs to CI. TypeScript and web builds, 207 tests, isolated PostgreSQL pricing recovery, alerts and desktop/mobile Operations including specialist note follow-up, and 24 Demo scenarios passed. Refreshed local API and web only. Demo verification and read-only smoke passed at 320, 660 and 1440 pixels with 1,128 claims across 82 runs. All 45 incomplete payment registers remain held. No live connections, job redrive or financial release. Human review pending.
+
+### December 18, 2026 — H2.44 route exhausted pricing jobs to Operations for recovery — awaiting_review
+
+Web queue and exception filters route unassigned exhausted pricing holds to Operations. Engineering alerts open the matching exception with role-aware audit navigation. The claim keeps its AI toggle and directs both modes to technical recovery. No referral or automatic retry. Updated docs/OPERATIONS_WORKSPACE.md and scripts/pricing-job-browser.mjs. Web typecheck and build, 207 tests with local loopback, isolated PostgreSQL pricing, alerts and Operations drills, and 24 Demo scenarios passed. Fixed 17px exception navigation controls found in phone testing. A new linked local replay reached review with a distinct receipt. The held original, pending alert and unpaid status remained intact. Refreshed web only. Demo verification and read-only checks passed at 320, 660 and 1440 pixels for 1,128 claims in 82 runs. No live traffic or acceptance granted.
