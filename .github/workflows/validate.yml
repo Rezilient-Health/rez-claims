@@ -32,7 +32,6 @@ jobs:
         env:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
       - run: node scripts/queue-precision.mjs
-      - run: node scripts/mixed-receipt-drill.mjs
       - run: npm run test:load -- 3
       - run: node scripts/reference-drill.mjs
       - run: npm run test:draft-pricing
@@ -58,6 +57,7 @@ jobs:
       - run: node scripts/intake-smoke.mjs
       - run: npm run local:health
       - run: npx playwright install --with-deps chromium
+      - run: node scripts/mixed-receipt-drill.mjs --browser
       - run: npm run test:browser
       - run: node scripts/report-browser.mjs
       - run: node scripts/pilot-evidence.mjs

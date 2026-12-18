@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.10 verify mixed receipt index integrity during worker recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.11 expose stored mixed claim summaries from receipt detail · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership |
-| Current item | B2.10 verify mixed receipt index integrity during worker recovery |
+| Previous item | B2.10 verify mixed receipt index integrity during worker recovery |
+| Current item | B2.11 expose stored mixed claim summaries from receipt detail |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/mixed-receipt-recovery / 4d685ea |
-| Scope / paths | Worker recovery, database integrity and isolated corruption checks. Synthetic archive only. |
-| Next concrete step | Show a read-only synthetic mixed-claim summary when opening an indexed receipt. |
-| Next item in phase | B2.11 expose stored mixed claim summaries from receipt detail |
-| Next queued package | B2.11 expose stored mixed claim summaries from receipt detail |
+| Branch / base | feat/indexed-receipt-detail / 3265452 |
+| Scope / paths | Mixed receipt API projection, intake dialog, mobile browser and duplicate checks. Generated cases only. |
+| Next concrete step | Load a fixed synthetic receipt through the local worker and verify the preview without changing existing files. |
+| Next item in phase | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
+| Next queued package | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.10 evidence below. |
+| Verification | See dated B2.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -883,3 +883,7 @@ RP-1724 · §§6–8. Codex added immutable person links to mixed claims. Only g
 ### December 17, 2026 — B2.10 verify mixed receipt index integrity during worker recovery — awaiting_review
 
 RP-1724 · §§6–8. Codex added startup verification of archived bytes, index rows, audit and individual links. No implicit repair. The isolated drill rejected missing archives, conflicting registry records and an orphaned audit. npm run check passed 145 tests. Both local HTTP and SFTP drills, line proposal and desktop/mobile Operations with the independent presentation passed. test:handoff and retained backup restore passed with 14 submissions and six employer revisions. Applied the two additive migrations to the synthetic preview, preserving counts of 1,128 local claims and 1,130 receipts. No mixed rows added to the preview. Refreshed worker, all four services healthy. No live traffic, decisions or permission changes.
+
+### December 17, 2026 — B2.11 expose stored mixed claim summaries from receipt detail — awaiting_review
+
+RP-1724 and RP-1725. Codex added a verified projection of both generated mixed examples. The detail response excludes raw files, identifiers for people and providers, hashes and job keys. Original and duplicate dialogs, individual lines, the full $1,250 billed total and phone layout passed in the isolated browser. Corrected a 17px Close target and verified 44px controls. npm run check passed 145 tests. Browser CI added, hosted execution unverified. Arbitrary partner inputs remain unsupported. No new permissions.

@@ -641,3 +641,19 @@ h3 {
   margin-block: 12px;
 }
 .command-alert p { margin: 6px 0 0; color: inherit; }
+.received-file .indexed-claims summary {
+  cursor: pointer;
+  color: var(--rez-action-blue);
+  font-weight: 650;
+  min-height: 44px;
+  padding: 14px 0;
+  border-top: 1px solid #dce6ef;
+}
+.received-file .indexed-claims details[open] { background: #f5f9ff; }
+.received-file .indexed-claims details p { padding-inline: 8px; }
+.received-file > button.link,
+.received-file .file-options button,
+.received-file p button.link {
+  min-height: 44px;
+  min-width: 44px;
+}

@@ -1,6 +1,6 @@
 # rez-claims
 
-**B2.10 verify mixed receipt index integrity during worker recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.11 expose stored mixed claim summaries from receipt detail · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership | B2.10 verify mixed receipt index integrity during worker recovery · awaiting_review | Show a read-only synthetic mixed-claim summary when opening an indexed receipt. | B2.11 expose stored mixed claim summaries from receipt detail |
+| B2.10 verify mixed receipt index integrity during worker recovery | B2.11 expose stored mixed claim summaries from receipt detail · awaiting_review | Load a fixed synthetic receipt through the local worker and verify the preview without changing existing files. | B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

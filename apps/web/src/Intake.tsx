@@ -43,7 +43,7 @@ export function Intake() {
     <section className="intake">
       <h2>File intake</h2>
       {selected && <FileDetail row={selected} dismiss={() => select(undefined)} />}
-      <p>Select a receipt to inspect its synthetic claim and verified file text.</p>
+      <p>Select a receipt to inspect its synthetic claims and available file details.</p>
       {query.isError && (
         <div role="alert" className="panel empty">
           {query.data ? 'Showing the last available receipts.' : 'Receipts are unavailable.'} Check
@@ -218,7 +218,8 @@ export function FileDetail({
     retry: false,
     gcTime: 0,
   });
-  const file = query.data;
+  const mixed = query.data?.format === 'MIXED_837' ? query.data : null;
+  const file = query.data?.format === 'MIXED_837' ? undefined : query.data;
   const c = file?.claim;
   return (
     <dialog ref={ref} className="received-file" aria-labelledby="file-heading" onCancel={dismiss}>
@@ -240,7 +241,7 @@ export function FileDetail({
         </p>
       )}
       {'duplicateOf' in row && row.duplicateOf && (
-        <p>Duplicate of {row.duplicateOf} · Showing the original claim.</p>
+        <p>Duplicate of {row.duplicateOf} · Showing the original receipt.</p>
       )}
       {query.isPending && <p role="status">Checking receipt…</p>}
       {(query.isError || file === null) && (
@@ -252,6 +253,36 @@ export function FileDetail({
             Retry
           </button>
         </p>
+      )}
+      {mixed && (
+        <section className="indexed-claims" aria-label="Indexed claims">
+          <h3>
+            {mixed.claims.length} claims ·{' '}
+            {money(mixed.claims.reduce((sum, c) => sum + c.billedCents, 0))} billed
+          </h3>
+          <p>
+            Mixed synthetic 837 · Archived for review only. These claims have not entered pricing or
+            payment.
+          </p>
+          {mixed.claims.map((claim) => (
+            <details key={claim.segment}>
+              <summary>
+                Claim {claim.claimReference} · {claim.type} · {money(claim.billedCents)}
+              </summary>
+              <p>
+                Transaction {claim.transaction} · Claim segment {claim.segment}
+              </p>
+              {claim.lines.map((line) => (
+                <p key={line.lineNo}>
+                  <strong>
+                    Line {line.lineNo} · {line.code}
+                  </strong>{' '}
+                  · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
+                </p>
+              ))}
+            </details>
+          ))}
+        </section>
       )}
       {file && (
         <>

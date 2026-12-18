@@ -1,6 +1,7 @@
 import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
+import { mixedExample } from './mixedFixture.js';
 import { fixture } from './fixture.js';
 import { claimsAdapter } from './claimsAdapter.js';
 import { Prisma, PrismaClient } from './generated/prisma/client.js';
@@ -172,7 +173,51 @@ export function createReceiptStore(url: string) {
           reasons: true,
         },
       });
-      if (!row) return null;
+      if (!row) {
+        if (
+          !(await db.local_mixed_claims.findFirst({
+            where: { receipt_id: original },
+            select: { id: true },
+          }))
+        )
+          return null;
+        // Only reconstruct the two generated examples. Never serve arbitrary archive content.
+        const example = [mixedExample(), mixedExample(true)].find(
+          ({ bytes }) =>
+            BigInt(bytes.length) === receipt.size &&
+            createHash('sha256').update(bytes).digest('hex') === receipt.sha256,
+        );
+        if (!example) throw Error('RECEIPT_MISMATCH');
+        const { bytes, companions, interchange } = example;
+        const claims = companions.map((entry) =>
+          parseCanonicalClaim({
+            ...entry.companion,
+            claimReference: entry.claimReference,
+            billedCents: entry.companion.lines.reduce((sum, line) => sum + line.billedCents, 0),
+            source: {
+              receiptId: original,
+              sha256: receipt.sha256,
+              group: entry.group,
+              interchange,
+              transaction: entry.transaction,
+              claimSegment: entry.claimSegment,
+              version: 'FIXTURE',
+            },
+          }),
+        );
+        await mixedIndex(db, 'verify')(original, receipt.sha256, bytes.length, claims);
+        return ReceivedFile.parse({
+          format: 'MIXED_837',
+          claims: claims.map((c) => ({
+            type: c.type,
+            claimReference: c.claimReference,
+            transaction: c.source.transaction,
+            segment: c.source.claimSegment,
+            billedCents: c.billedCents,
+            lines: c.lines,
+          })),
+        });
+      }
       const scenario = scenarios.find((s) => s === row.scenario);
       if (!scenario) throw Error('UNKNOWN_FIXTURE');
       // Only regenerate known synthetic inputs. Never fetch an archive path or an S3 key.

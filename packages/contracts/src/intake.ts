@@ -17,7 +17,7 @@ export const IntakeResponse = z.object({
 export type IntakeResponse = z.infer<typeof IntakeResponse>;
 
 export const ReceiptId = z.uuid();
-export const ReceivedFile = z.object({
+const SingleFile = z.object({
   scenario: z.enum(scenarios),
   format: z.enum(['JSON', '837']),
   text: z.string().max(32768),
@@ -30,4 +30,20 @@ export const ReceivedFile = z.object({
     })
     .nullable(),
 });
+const MixedFile = z.object({
+  format: z.literal('MIXED_837'),
+  claims: z
+    .array(
+      z.object({
+        type: CanonicalClaim.shape.type,
+        claimReference: CanonicalClaim.shape.claimReference,
+        transaction: z.string().min(1),
+        segment: z.int().positive(),
+        billedCents: CanonicalClaim.shape.billedCents,
+        lines: CanonicalClaim.shape.lines,
+      }),
+    )
+    .min(2),
+});
+export const ReceivedFile = z.union([SingleFile, MixedFile]);
 export type ReceivedFile = z.infer<typeof ReceivedFile>;
