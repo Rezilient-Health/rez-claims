@@ -3,6 +3,7 @@ import { useState, useLayoutEffect, useRef } from 'react';
 type Props = {
   path: string;
   filename: string;
+  expected?: string;
   label: string;
   notify: (message: string) => void;
   refresh: () => void;
@@ -13,7 +14,7 @@ export function CsvDownload(props: Props) {
   return <DownloadButton key={props.path} {...props} />;
 }
 
-function DownloadButton({ path, filename, label, notify, refresh }: Props) {
+function DownloadButton({ path, filename, label, notify, refresh, expected }: Props) {
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => pending.current?.abort(), []);
@@ -43,6 +44,15 @@ function DownloadButton({ path, filename, label, notify, refresh }: Props) {
       }
       const blob = await res.blob();
       if (controller.signal.aborted) return;
+      if (expected !== undefined) {
+        const contents = await blob.text();
+        if (controller.signal.aborted) return;
+        if (contents !== expected) {
+          notify('The report changed. Review the refreshed totals before downloading again.');
+          refresh();
+          return;
+        }
+      }
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       link.href = url;

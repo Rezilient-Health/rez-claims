@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { dailyReport, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
+
+const run = (s3: boolean): Overview['runs'][number] => ({
+  id: randomUUID(),
+  at: '2026-04-09T00:00:00.000Z',
+  s3,
+  ready: true,
+  problem: null,
+  replay: null,
+  revoked: [],
+});
+const local = run(false),
+  s3 = run(true);
+const row = (batch: string, at: string): CaseRow => ({
+  id: randomUUID(),
+  batch,
+  receipt: randomUUID(),
+  scenario: 'professional',
+  at,
+  reference: 'SYN-REF',
+  billed: 30000,
+  type: '837P',
+  member: 'SYN-MEMBER',
+  owner: null,
+  escalated: false,
+  claim: 'APPROVED',
+  payment: 'SETTLED',
+  remit: 'SENT',
+  reasons: [],
+  amount: 12500,
+  bank: [randomUUID()],
+  returned: false,
+  docs: [],
+});
+const current = row(local.id, '2026-04-10T23:59:59.999Z');
+const disputed = { ...row(s3.id, '2026-04-11T00:00:00.000Z'), bankIssue: true };
+const data = { runs: [local, s3], rows: [current, disputed] };
+
+test('daily CSV applies inclusive UTC and source filters before checking bank disputes', () => {
+  const all = dailyReport(data, {});
+  assert.equal(all.csv, null);
+  assert.equal(all.conflicts, 1);
+  assert.deepEqual(
+    all.daily.map((d) => [d.day, d.disputed]),
+    [
+      ['2026-04-11', true],
+      ['2026-04-10', false],
+    ],
+  );
+  const scoped = dailyReport(data, { from: '2026-04-10', to: '2026-04-10' });
+  assert.equal(scoped.csv, dailyReport(data, { source: 'local' }).csv);
+  assert.equal(scoped.csv?.split('\r\n')[1], '2026-04-10,1,1,0,0,30000,12500,12500,0,0,17500,,0');
+  assert.doesNotMatch(scoped.csv!, /SYN-|[a-f0-9]{8}-/);
+  assert.equal(dailyReport(data, { from: '2026-04-12' }).csv, null);
+  assert.equal(dailyReport(data, { source: 's3' }).csv, null);
+});
+
+test('daily CSV subtracts returns and rejects unsupported date and scope parameters', () => {
+  const report = dailyReport({ runs: [local], rows: [{ ...current, returned: true }] }, {});
+  assert.equal(report.totals.paid, 0);
+  assert.equal(report.totals.returned, 12500);
+  assert.equal(report.totals.outstanding, 12500);
+  for (const bad of [
+    { from: '2026-04-11', to: '2026-04-10' },
+    { to: '2026-02-29' },
+    { source: 'partner' },
+    { group: 'SYN-A' },
+  ])
+    assert.equal(DailyQuery.safeParse(bad).success, false);
+});

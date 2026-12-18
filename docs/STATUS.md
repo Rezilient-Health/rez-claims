@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries |
-| Current item | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
+| Previous item | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
+| Current item | F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 69b73eb |
-| Scope / paths | Registered payments report, comparison and in-flight downloads, isolated desktop and phone checks. |
-| Next concrete step | Check fresh daily CSV evidence when the selected receipt dates or payment history change |
-| Next item in phase | F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports |
-| Next queued package | F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports |
+| Branch / base | feat/patient-link-alerts / fd55ae1 |
+| Scope / paths | Internal daily report, shared receipt filters and CSV verification, API, Operations browser tests. |
+| Next concrete step | Review the fresh daily export. Check daily and registered financial evidence when non-bank records disagree |
+| Next item in phase | F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence |
+| Next queued package | F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.23 evidence below. |
+| Verification | See dated F2.24 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1187,3 +1187,7 @@ The internal hold list distinguishes pending, rejected, reviewed and conflicting
 ### December 18, 2026 — F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open — awaiting_review
 
 Registered comparisons now pause and cancel active CSV responses when Operations detects a dispute in either run. Refresh rechecks Operations before retrieving a new snapshot. npm run build passed. registered-report-browser passed with temporary PostgreSQL and Chromium, including both conflict directions, delayed CSV, sign-out, changed roles and service cohorts. Updated the walkthrough to open Claim actions for mobile checks. A change is detected on refresh, not through a live bank feed.
+
+### December 18, 2026 — F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports — awaiting_review
+
+The daily CSV now rechecks the internal Operations session and date/source selection with a fresh snapshot. Changed rows trigger refresh instead of saving an outdated file. npm run build and npm test passed 186 tests, bank-review-browser passed changed totals, revoked sessions, source change in transit, disputed totals, invalid filters and mobile download. isolated-operations passed desktop and mobile, demo-scenarios passed 24 claims and demo-handoff passed independent decisions. New endpoints tested against isolated API processes. Existing services were not restarted.

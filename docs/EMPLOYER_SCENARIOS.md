@@ -81,9 +81,13 @@ Employer rows aggregate by site and system. People and encounter counts are dist
 
 The internal **Claims report** uses receipt dates in UTC and the selected exchange source. Finance, admin and sandbox reviewers can open **Bank holds** to inspect pending instructions, rejected instructions, reviewed rejections and disputed bank history. A reviewed rejection still reserves funds. The subtotal counts each pending or rejected reservation once and excludes disputed amounts. It is part of the outstanding balance.
 
+**Download daily CSV** requests a fresh Operations snapshot using the selected exchange source and inclusive UTC receipt dates. The browser checks the returned aggregate rows against the displayed report. If they differ, it discards the file and refreshes the totals. Review the new totals before trying again. Changing the selection or leaving the report cancels an unfinished download. The file contains daily counts and cents without patient, claim or bank identifiers. This internal report uses the same employee access as the Operations overview.
+
 If any selected claim has disputed bank evidence, payment totals and the daily CSV are withheld. The daily table marks the affected dates. Open **Review claim** to compare the instruction and audit trail. The registered payment report verifies the entire selected run and any baseline before applying service dates or employer filters. A bank conflict blocks those exports even if the affected claim falls outside the requested period.
 
 The audience preview uses separate synthetic records for YZ-01. The observer test role can preview an employer summary for SYN-A. Finance can preview carrier detail for SYN-A. Neither audience receives the internal bank hold list or bank references in the preview or CSV. These test grants do not enable partner sign-in or a live Yuzu integration.
+
+### Registered employer totals
 
 In Operations → Reports, an administrator or sandbox user can choose one completed local run and select a registered employer. The selected employer limits matched group rows and the CSV. Choose all groups to see the full run summary and unresolved coverage counts for reconciliation. The sample audience preview uses a separate set of fictional claims.
 

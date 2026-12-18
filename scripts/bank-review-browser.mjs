@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -92,7 +93,7 @@ await browserSandbox((lab) =>
         const response = await api.request(activeJwt, cmd, url.pathname.slice(5) + url.search);
         await route.fulfill({
           status: response.status,
-          contentType: 'application/json',
+          headers: Object.fromEntries(response.headers),
           body: await response.text(),
         });
       });
@@ -171,7 +172,7 @@ await browserSandbox((lab) =>
       assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), [held.id]);
       await alterRejection('MISSING', 'PAYOUT_REVIEWED');
       const holds = page.getByRole('region', { name: 'Bank holds' });
-      const daily = page.getByRole('link', { name: 'Download daily CSV' });
+      const daily = page.getByRole('button', { name: 'Download daily CSV' });
       await page.goto(root + '/operations?tab=Reports');
       await holds.getByText('Awaiting bank confirmation · 1').waitFor({ timeout: 8000 });
       await holds.getByText('Reviewed rejection · 1').tap();
@@ -180,7 +181,51 @@ await browserSandbox((lab) =>
         .waitFor({ timeout: 8000 });
       await daily.waitFor();
       await checkPhonePanel(page, holds);
+      const exports = [];
+      page.on('download', (file) => exports.push(file));
+      await page.route(
+        '**/api/daily-report.csv*',
+        async (route) => {
+          await api.run('reviewer', { action: 'approve', id: older.id, version: older.version });
+          await route.fallback();
+        },
+        { times: 1 },
+      );
+      await daily.tap();
+      await page.getByText(/The report changed/).waitFor({ timeout: 8000 });
+      await page
+        .getByRole('heading', { name: 'Payment position' })
+        .locator('..')
+        .getByText('$375.00')
+        .first()
+        .waitFor({ timeout: 8000 });
+      assert.equal(exports.length, 0);
+      await page.getByLabel('Exchange source').selectOption('local');
+      const [saved] = await Promise.all([
+        page.waitForEvent('download', { timeout: 8000 }),
+        daily.tap(),
+      ]);
+      assert.equal(saved.suggestedFilename(), 'synthetic-claims-report.csv');
+      const dailyText = await readFile(await saved.path(), 'utf8');
+      assert.match(dailyText, /dateUTC,received,approved/);
+      assert.ok(!dailyText.includes(older.id) && !dailyText.includes(review.bankReference));
+      const delayed = Promise.withResolvers();
+      await page.route(
+        '**/api/daily-report.csv*',
+        async (route) => {
+          const result = await api.request(activeJwt, undefined, 'daily-report.csv?source=local');
+          delayed.resolve({ route, body: await result.text() });
+        },
+        { times: 1 },
+      );
+      await daily.tap();
+      const heldCsv = await delayed.promise;
       await page.getByLabel('Exchange source').selectOption('s3');
+      await heldCsv.route.fulfill({
+        body: heldCsv.body,
+        contentType: 'text/csv',
+        headers: { 'content-disposition': 'attachment; filename="synthetic-claims-report.csv"' },
+      });
       assert.equal(await holds.count(), 0);
       assert.equal(await daily.count(), 0);
       await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
@@ -344,7 +389,6 @@ await browserSandbox((lab) =>
       await panel.getByText(returned.returnReference).waitFor();
       await checkPhonePanel(page, panel, 7);
       await checkResizing(page, panel);
-      await api.run('reviewer', { action: 'approve', id: older.id, version: older.version });
       await api.run('finance', { action: 'reserve', id: older.id, version: older.version + 1 });
       await page.setViewportSize({ width: 320, height: 760 });
       await page.goto(root + '/runs?batch=' + ids[2] + '&claim=' + older.id);
@@ -411,6 +455,24 @@ await browserSandbox((lab) =>
       const audience = page.getByRole('region', { name: 'Audience preview' });
       await audience.getByText('Download employer sample CSV').waitFor({ timeout: 8000 });
       assert.ok(!(await audience.innerText()).includes(missingRef));
+      assert.equal(exports.length, 1);
+      for (const [query, status] of [
+        ['', 409],
+        ['?source=local', 409],
+        ['?source=s3', 404],
+        ['?from=2099-01-01', 404],
+        ['?source=local&source=s3', 400],
+        ['?from=2026-01-02&to=2026-01-01', 400],
+        ['?audience=carrier', 400],
+      ]) {
+        const res = await api.request(finance.jwt, undefined, 'daily-report.csv' + query);
+        assert.equal(res.status, status);
+        assert.equal(res.headers.has('content-disposition'), false);
+        await res.body.cancel();
+      }
+      const expired = await api.issue('finance');
+      expired.revoke();
+      assert.equal((await api.request(expired.jwt, undefined, 'daily-report.csv')).status, 401);
       assert.equal(commands.length, afterHold);
       assert.equal(attempts, 2);
       assert.equal(bank.submissions(), 1);

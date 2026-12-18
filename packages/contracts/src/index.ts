@@ -31,3 +31,4 @@ export { TestPayment } from './paymentRehearsal.js';
 
 export * from './recoveryStatus.js';
 export * from './demoPaymentAudit.js';
+export * from './dailyReport.js';

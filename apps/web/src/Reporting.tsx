@@ -1,15 +1,10 @@
+import { CsvDownload } from './CsvDownload.js';
 import { RegisteredPayments } from './RegisteredPayments.js';
 import { ReportLab } from './ReportLab.js';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  allowed,
-  AuditPage,
-  bankHoldSummary,
-  claimTotals,
-  type Overview,
-} from '@rez-claims/contracts';
+import { allowed, AuditPage, DailyQuery, dailyReport, type Overview } from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import { human } from './ReviewReason.js';
 
@@ -17,53 +12,21 @@ export function Reports({ data }: { data: Overview }) {
   const [from, start] = useState(''),
     [to, end] = useState(''),
     [source, choose] = useState('');
-  const valid = !from || !to || to >= from;
-  const ids = new Set(
-    data.runs.filter((r) => !source || (source === 's3') === r.s3).map((r) => r.id),
+  const client = useQueryClient();
+  const [notice, notify] = useState('');
+  const filters = {
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(source ? { source } : {}),
+  };
+  const params = new URLSearchParams(filters);
+  const parsed = DailyQuery.safeParse(filters);
+  const valid = parsed.success;
+  const { daily, holds, conflicts, reserved, totals, csv } = dailyReport(
+    valid ? data : { runs: [], rows: [] },
+    parsed.data ?? {},
   );
-  const rows = data.rows.filter(
-    (r) =>
-      valid &&
-      ids.has(r.batch) &&
-      (!from || r.at.slice(0, 10) >= from) &&
-      (!to || r.at.slice(0, 10) <= to),
-  );
-  const { holds, conflicts, reserved } = bankHoldSummary(rows);
   const finance = allowed(data.role, 'reserve') || allowed(data.role, 'register_employer');
-  const totals = claimTotals(rows);
-  const days = new Map<string, typeof rows>();
-  for (const r of rows) {
-    const d = r.at.slice(0, 10);
-    if (!days.has(d)) days.set(d, []);
-    days.get(d)!.push(r);
-  }
-  const daily = [...days]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([day, items]) => ({
-      day,
-      ...claimTotals(items),
-      disputed: bankHoldSummary(items).conflicts > 0,
-    }));
-  const csv = [
-    'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged',
-    ...daily.map((d) =>
-      [
-        d.day,
-        d.received,
-        d.approved,
-        d.held,
-        d.escalated,
-        d.billed,
-        d.approvedCents,
-        d.paid,
-        d.outstanding,
-        d.returned,
-        d.adjustment,
-        d.averageMinutes,
-        d.acknowledged,
-      ].join(','),
-    ),
-  ].join('\r\n');
   return (
     <>
       <section className="panel">
@@ -72,19 +35,27 @@ export function Reports({ data }: { data: Overview }) {
           <select
             aria-label="Exchange source"
             value={source}
-            onChange={(e) => choose(e.target.value)}
+            onChange={(e) => {
+              notify('');
+              choose(e.target.value);
+            }}
           >
             <option value="">All runs</option>
             <option value="local">Local</option>
             <option value="s3">S3 demo</option>
           </select>
-          {daily.length > 0 && !conflicts && (
-            <a
-              download="synthetic-claims-report.csv"
-              href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csv)}
-            >
-              Download daily CSV
-            </a>
+          {csv && (
+            <CsvDownload
+              key={data.role + csv}
+              path={'/api/daily-report.csv?' + params}
+              filename="synthetic-claims-report.csv"
+              label="Download daily CSV"
+              expected={csv}
+              notify={notify}
+              refresh={() =>
+                void client.invalidateQueries({ queryKey: ['operations'], exact: true })
+              }
+            />
           )}
         </div>
         <p>
@@ -94,13 +65,28 @@ export function Reports({ data }: { data: Overview }) {
         <div className="op-fields">
           <label>
             Received from
-            <input type="date" value={from} onChange={(e) => start(e.target.value)} />
+            <input
+              type="date"
+              value={from}
+              onChange={(e) => {
+                notify('');
+                start(e.target.value);
+              }}
+            />
           </label>
           <label>
             Received through
-            <input type="date" value={to} onChange={(e) => end(e.target.value)} />
+            <input
+              type="date"
+              value={to}
+              onChange={(e) => {
+                notify('');
+                end(e.target.value);
+              }}
+            />
           </label>
         </div>
+        {notice && <p role="alert">{notice}</p>}
         {!valid && <p role="alert">Choose an end date on or after the start date.</p>}
       </section>
       {conflicts > 0 && (

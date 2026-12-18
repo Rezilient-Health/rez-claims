@@ -1072,7 +1072,7 @@ try {
   await check();
   await p.setViewportSize({ width: 1280, height: 800 });
   await tab('Reports');
-  await p.getByRole('link', { name: 'Download daily CSV' }).waitFor();
+  await p.getByRole('button', { name: 'Download daily CSV' }).waitFor();
   const recorded = p.getByRole('region', { name: 'Registered group payments' });
   await recorded.getByLabel('Payment report run').selectOption(run);
   await recorded.getByText('Payment events verified · $125.00 net').waitFor();

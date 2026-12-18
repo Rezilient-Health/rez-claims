@@ -11,6 +11,8 @@ import {
   ScheduleLines,
   ScheduleCoverage,
   type ServicePeriod,
+  DailyQuery,
+  dailyReport,
   RegisteredDownload,
   RegisteredQuery,
   RegisteredComparison,
@@ -240,6 +242,28 @@ export function createApiServer(
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
       };
+      // Same internal session boundary as the Operations overview. The CSV
+      // contains only the selected daily aggregates, never individual rows.
+      if (
+        local?.overview &&
+        local.operate &&
+        request.method === 'GET' &&
+        path === '/api/daily-report.csv'
+      ) {
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const input = DailyQuery.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_report' });
+        try {
+          const current = Overview.parse({ ...(await local.overview(false)), role });
+          const report = dailyReport(current, input.data);
+          if (report.conflicts) return send(409, { error: 'unverified_totals' });
+          if (!report.csv) return send(404, { error: 'empty_report' });
+          return csv('synthetic-claims-report', report.csv);
+        } catch {
+          return send(409, { error: 'unverified_totals' });
+        }
+      }
       if (
         local?.registeredReport &&
         request.method === 'GET' &&
