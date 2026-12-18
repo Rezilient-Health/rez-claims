@@ -9,6 +9,7 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
     'initiation',
     'remittance',
     'acknowledgment',
+    'replyMismatch',
     'settlement',
     'bankMismatch',
     'bankCorrection',

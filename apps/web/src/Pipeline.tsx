@@ -2,7 +2,7 @@ import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
 import { Drawer } from '@mui/material';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Claim } from '@rez-claims/contracts';
+import { demoDelivery, type Claim } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 import {
   reviewKey,
@@ -152,12 +152,21 @@ function Detail({ row, close, currentRun, claims }: { claims: Claim[]; currentRu
             <>
               <p>Claim reference (CLP01) · {claim.id}</p>
               <p>
-                Delivery · 835-{claim.id}-{run}
+                Delivery · {demoDelivery(claim, run)}
                 <br />
                 {doc.status === 'Acknowledged'
                   ? 'Inbound 999 matched this delivery.'
                   : 'Awaiting a matching 999.'}
               </p>
+              {doc.disputed && (
+                <p>
+                  Unmatched 999 · {doc.disputed}
+                  <br />
+                  {doc.verified
+                    ? 'Verified replacement · ' + doc.verified
+                    : 'Operations must verify the replacement reply.'}
+                </p>
+              )}
               <p className="pipe-balance">
                 {balanced ? 'Balanced' : 'Balance mismatch'} · {money(amount.billed)} billed ={' '}
                 {money(amount.allowed)} paid + {money(amount.adjustment)} adjustments
@@ -238,6 +247,8 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
       payment,
       doc?.kind,
       doc?.status,
+      doc?.kind === '835' && demoDelivery(claim, doc.run),
+      doc?.disputed,
       doc && docNames[doc.kind],
       (payment || doc?.kind === '835') && trace(claim, doc?.run ?? claim.run),
       stageLabel(claim.stage),
@@ -290,7 +301,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
                 received
                   ? 'Patient, claim or member'
                   : outbound
-                    ? 'Claim, document or trace'
+                    ? 'Claim, reply or trace'
                     : 'Claim, employer or trace'
               }
               onChange={(e) => setFilter(e.target.value)}

@@ -14,6 +14,7 @@ export const DemoStage = z.enum([
   'initiation',
   'remittance',
   'acknowledgment',
+  'replyMismatch',
   'settlement',
   'bankMismatch',
   'bankCorrection',
@@ -54,6 +55,8 @@ export const ReviewAction = z.enum([
   'Record initiation',
   'Send remittance',
   'Match 999',
+  'Simulate unmatched 999',
+  'Verify replacement 999',
   'Confirm settlement',
   'Simulate bank mismatch',
   'Request corrected confirmation',
@@ -66,6 +69,10 @@ export const ReviewCommand = z.strictObject({
   id: z.string().regex(/^WM-\d{5}$/),
   revision: z.int().nonnegative(),
   action: ReviewAction,
+  replyDelivery: z
+    .string()
+    .regex(/^835-WM-\d{5}-[1-9]\d{0,9}$/)
+    .optional(),
 });
 export type Command = z.infer<typeof ReviewCommand>;
 export const ReviewEvent = ReviewCommand.extend({ at: z.iso.datetime() });
@@ -102,6 +109,13 @@ export const PreviewClaim = z.object({
   history: z.array(ReviewEvent),
 });
 export type Claim = z.infer<typeof PreviewClaim>;
+// Synthetic delivery keys are scoped to a single claim and walkthrough run.
+export function demoDelivery(c: Pick<Claim, 'id' | 'run'>, run = c.run) {
+  return '835-' + c.id + '-' + run;
+}
+export function disputedDelivery(c: Pick<Claim, 'id' | 'run'>) {
+  return demoDelivery(c, c.run === 1 ? 2 : c.run - 1);
+}
 export const PreviewQueue = z.array(PreviewClaim);
 
 // The walkthrough has exactly two encounters per generated person. This is

@@ -7,6 +7,8 @@ import { Investigation } from './Investigation.js';
 import { Link } from 'react-router-dom';
 import {
   demoCompanionVisit,
+  demoDelivery,
+  disputedDelivery,
   type Action,
   type Claim,
   type Command,
@@ -58,6 +60,7 @@ const stepIndex: Record<DemoStage, number> = {
   initiation: 9,
   remittance: 10,
   acknowledgment: 11,
+  replyMismatch: 11,
   settlement: 12,
   bankMismatch: 12,
   bankCorrection: 12,
@@ -207,6 +210,12 @@ function describe(c: Claim): [string, string, string] {
         'The 835 is in Outbound. A simulated 999 has arrived for this delivery.',
         'Match the control reference to the 835. Bank settlement is still outstanding.',
       ];
+    case 'replyMismatch':
+      return [
+        'Operations',
+        c.evidence,
+        'Compare the reply references below. Select the matching 999 without resending the 835 or payment.',
+      ];
     case 'settlement':
       return [
         'Demo Bank',
@@ -295,10 +304,26 @@ export function ClaimFlow({
       : stepIndex[c.stage];
   const held =
     escalatedReceipt ||
-    ['held', 'bankMismatch', 'bankCorrection', 'shortfall', 'quarantine', 'rejected'].includes(
-      c.stage,
-    );
-  const submit = (action: Action) => run({ id: c.id, revision: c.history.length, action });
+    [
+      'held',
+      'replyMismatch',
+      'bankMismatch',
+      'bankCorrection',
+      'shortfall',
+      'quarantine',
+      'rejected',
+    ].includes(c.stage);
+  const submit = (action: Action, replyDelivery?: string) =>
+    run({
+      id: c.id,
+      revision: c.history.length,
+      action,
+      ...(action === 'Simulate unmatched 999'
+        ? { replyDelivery: disputedDelivery(c) }
+        : replyDelivery
+          ? { replyDelivery }
+          : {}),
+    });
   const total = totals(c);
   const priced = index >= 5;
   const docs = documents(c).filter((d) => d.run === c.run);
@@ -427,7 +452,14 @@ export function ClaimFlow({
                 c.flowActions
                   .filter((a) => a !== 'Restart demo')
                   .map((a) =>
-                    a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
+                    a === 'Verify replacement 999' ? (
+                      <ReplyComparison
+                        key={c.id + '-' + c.run}
+                        claim={c}
+                        disabled={busy}
+                        onMatch={(ref) => submit(a, ref)}
+                      />
+                    ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
                       <ConfirmEncounter
                         key={c.id + c.history.length}
                         disabled={busy}
@@ -517,7 +549,7 @@ export function ClaimFlow({
               CLP01 · {c.id} <br />
               TRN · {trace(c)} <br />
               BPR02 · {money(total.allowed)} <br />
-              Delivery · 835-{c.id}-{c.run}
+              Delivery · {demoDelivery(c)}
             </aside>
           )}
           {!!docs.length && (
@@ -537,5 +569,47 @@ export function ClaimFlow({
         </section>
       </div>
     </>
+  );
+}
+
+function ReplyComparison({
+  claim,
+  disabled,
+  onMatch,
+}: {
+  claim: Claim;
+  disabled: boolean;
+  onMatch: (ref: string) => void;
+}) {
+  const [selected, choose] = useState('');
+  const sent = demoDelivery(claim);
+  const disputed = claim.history.at(-1)?.replyDelivery;
+  if (!disputed) return <p role="alert">Original reply unavailable. Verification paused.</p>;
+  return (
+    <div className="reply-comparison">
+      <strong>835 delivery · {sent}</strong>
+      <p>Disputed 999 · {disputed}</p>
+      <label htmlFor="reply-choice">Inbound 999 reference</label>
+      <select
+        id="reply-choice"
+        value={selected}
+        disabled={disabled}
+        onChange={(e) => choose(e.target.value)}
+      >
+        <option value="">Choose a reply</option>
+        <option>{disputed}</option>
+        <option>{sent}</option>
+      </select>
+      <p role="status">
+        {!selected
+          ? ''
+          : selected === sent
+            ? 'Delivery matches. Settlement is still pending.'
+            : 'Different delivery. Keep this reply on hold.'}
+      </p>
+      <button disabled={disabled || selected !== sent} onClick={() => onMatch(selected)}>
+        Verify replacement 999
+      </button>
+    </div>
   );
 }

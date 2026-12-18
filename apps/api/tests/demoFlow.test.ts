@@ -11,8 +11,13 @@ function fixture(t: TestContext, index: number) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const demo = createPreview(dir);
   const get = () => demo.list()[index]!;
-  const attempt = (action: Action) =>
-    demo.update({ id: get().id, revision: get().history.length, action });
+  const attempt = (action: Action, replyDelivery?: string) =>
+    demo.update({
+      id: get().id,
+      revision: get().history.length,
+      action,
+      ...(replyDelivery ? { replyDelivery } : {}),
+    });
   return {
     get,
     attempt,
@@ -221,5 +226,65 @@ test('a bank mismatch keeps the original payout on hold until Finance confirms t
   assert.equal(get().stage, 'complete');
   assert.equal(get().history.filter((e) => e.action === 'Record initiation').length, 1);
   assert.equal(get().history.filter((e) => e.action === 'Send remittance').length, 1);
+  replay();
+});
+
+test('unmatched 999 persists until the exact current 835 delivery is verified', (t) => {
+  const { get, attempt, run, replay } = fixture(t, 1);
+  run(
+    ...toEligibility,
+    'Check eligibility',
+    'Price claim',
+    'Approve claim',
+    'Prepare payment run',
+    'Confirm funding',
+    'Approve payment',
+    'Record initiation',
+    'Send remittance',
+    'Match 999',
+    'Confirm settlement',
+    'Reconcile payment',
+    'Restart demo',
+    ...toEligibility,
+    'Check eligibility',
+    'Price claim',
+    'Approve claim',
+    'Prepare payment run',
+    'Confirm funding',
+    'Approve payment',
+    'Record initiation',
+    'Send remittance',
+  );
+  const sent = '835-WM-10481-2';
+  const prior = '835-WM-10481-1';
+  assert.equal(attempt('Verify replacement 999', sent), false);
+  assert.equal(attempt('Simulate unmatched 999', sent), false);
+  assert.equal(attempt('Simulate unmatched 999', prior), true);
+  assert.equal(get().status, 'Escalated');
+  assert.equal(get().history.at(-1)?.replyDelivery, prior);
+  assert.deepEqual(get().flowActions, ['Verify replacement 999']);
+  for (const action of [
+    'Match 999',
+    'Confirm settlement',
+    'Restart demo',
+    'Send remittance',
+    'Record initiation',
+    'Reconcile payment',
+    'Verify replacement 999',
+  ] as const)
+    assert.equal(attempt(action), false);
+  assert.equal(attempt('Verify replacement 999', prior), false);
+  assert.equal(attempt('Verify replacement 999', '835-WM-10482-2'), false);
+  replay();
+  assert.equal(attempt('Verify replacement 999', sent), true);
+  assert.equal(attempt('Verify replacement 999', sent), false);
+  assert.equal(get().stage, 'settlement');
+  assert.equal(get().status, 'Reviewed');
+  run('Confirm settlement', 'Reconcile payment');
+  assert.deepEqual(
+    get().history.flatMap((e) => (e.replyDelivery ? [e.replyDelivery] : [])),
+    [prior, sent],
+  );
+  assert.equal(get().history.filter((e) => e.action === 'Send remittance').length, 2);
   replay();
 });

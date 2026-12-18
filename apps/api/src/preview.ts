@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   demoCompanionVisit,
+  demoDelivery,
+  disputedDelivery,
   PreviewQueue,
   ReviewEvent,
   type Claim,
@@ -136,7 +138,8 @@ const transitions: Record<Claim['stage'], Transitions> = {
   approval: { 'Approve payment': 'initiation' },
   initiation: { 'Record initiation': 'remittance' },
   remittance: { 'Send remittance': 'acknowledgment' },
-  acknowledgment: { 'Match 999': 'settlement' },
+  acknowledgment: { 'Match 999': 'settlement', 'Simulate unmatched 999': 'replyMismatch' },
+  replyMismatch: { 'Verify replacement 999': 'settlement' },
   settlement: { 'Confirm settlement': 'reconciliation', 'Simulate bank mismatch': 'bankMismatch' },
   bankMismatch: { 'Request corrected confirmation': 'bankCorrection' },
   bankCorrection: { 'Confirm corrected settlement': 'reconciliation' },
@@ -190,6 +193,7 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
       'initiation',
       'remittance',
       'acknowledgment',
+      'replyMismatch',
       'settlement',
       'bankMismatch',
       'bankCorrection',
@@ -219,6 +223,7 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
   } else if (destination === 'review') {
     claim.status = 'In review';
   } else if (
+    destination === 'replyMismatch' ||
     destination === 'bankMismatch' ||
     destination === 'bankCorrection' ||
     destination === 'held' ||
@@ -226,7 +231,11 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
     destination === 'rejected'
   ) {
     claim.status = 'Escalated';
-  } else if (destination === 'approved' || destination === 'reconciliation') {
+  } else if (
+    destination === 'approved' ||
+    destination === 'settlement' ||
+    destination === 'reconciliation'
+  ) {
     claim.status = 'Reviewed';
   }
 }
@@ -239,6 +248,13 @@ export function createPreview(directory: string) {
   function apply(event: Claim['history'][number], persist: boolean) {
     const claim = claims.find((row) => row.id === event.id);
     if (!claim || event.revision !== claim.history.length) return false;
+    const expectedReply =
+      event.action === 'Simulate unmatched 999'
+        ? disputedDelivery(claim)
+        : event.action === 'Verify replacement 999'
+          ? demoDelivery(claim)
+          : undefined;
+    if (event.replyDelivery !== expectedReply) return false;
     const destination = flow(claim, claims)[event.action];
     if (!destination && !available(claim).includes(event.action)) return false;
     if (event.action === 'Approve claim' || event.action === 'Send remittance') {
@@ -286,6 +302,14 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
+          ...(c.stage === 'replyMismatch'
+            ? {
+                reason: 'Unmatched 999',
+                resolved: false,
+                evidence:
+                  'The inbound 999 references a different delivery. Operations must match a replacement reply to the original 835. Keep the payout reserved.',
+              }
+            : {}),
           ...(['bankMismatch', 'bankCorrection'].includes(c.stage)
             ? {
                 reason: 'Bank amount mismatch',

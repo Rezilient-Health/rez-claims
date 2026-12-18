@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.25 rehearse a payment mismatch and Finance recovery in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.10 recover an unmatched 999 in the independent Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D2.11 preview percentage pricing and cost sharing on one claim |
-| Current item | G3.25 rehearse a payment mismatch and Finance recovery in Demo |
+| Previous item | G3.25 rehearse a payment mismatch and Finance recovery in Demo |
+| Current item | F2.10 recover an unmatched 999 in the independent Demo |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 77e8b5e |
-| Scope / paths | Handoff §12. Synthetic Demo API, command schema, queue, pipeline and mobile tests. No financial writes. |
-| Next concrete step | Review the simulated correction workflow with Finance and confirm required settlement evidence |
-| Next item in phase | G3.3 confirm settlement and mismatch results with Finance |
-| Next queued package | G3.3 confirm settlement and mismatch results with Finance |
+| Branch / base | feat/patient-link-alerts / 7dfc006 |
+| Scope / paths | Handoff §12. Demo command, API, queue, claim and outbound document views, mobile and replay tests. Synthetic delivery references only. |
+| Next concrete step | Compare the simulated reply references and recovery steps with partner acceptance requirements |
+| Next item in phase | F2.3 validate partner reply and recovery evidence |
+| Next queued package | F2.3 validate partner reply and recovery evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.25 evidence below. |
+| Verification | See dated F2.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -979,3 +979,7 @@ Codex added a read-only percentage preview to ClaimCostShare in Local Claims and
 ### December 17, 2026 — G3.25 rehearse a payment mismatch and Finance recovery in Demo — awaiting_review
 
 Codex added two persisted Demo stages in contracts and API, Finance escalation in the queue and payment pipeline, and a corrected notice comparison in Demo Bank and ClaimFlow. See docs/REVIEW_PREVIEW.md. The $10 discrepancy and Finance role are simulated. No Operations access, ledger or connector changes. npm run check passed 157 tests. Reran all 29 API tests after correcting the resolved flag for claims with earlier holds. Replay, duplicate payout prevention and separate reconciliation verified. scripts/isolated-operations.mjs passed with disposable PostgreSQL and standard settlement, with the existing pg deprecation warning. scripts/phone-demo.mjs passed the correction flow at 320, 390 and 430px. Refreshed the idle local preview and verified healthy services and 1,128 existing Operations rows. Finance acceptance remains open.
+
+### December 17, 2026 — F2.10 recover an unmatched 999 in the independent Demo — awaiting_review
+
+Codex added an Operations hold for an unmatched 999 to the independent Demo. The preview API replays both disputed and corrected delivery keys, and requires the exact current claim and run for recovery. ClaimFlow, queue and Pipeline retain the reservation and display searchable reply evidence. See docs/REVIEW_PREVIEW.md. No real X12 controls, ledger changes or partner calls. npm run check passed 158 tests including prior-run rejection and replay. scripts/isolated-operations.mjs passed standard settlement and Operations on disposable PostgreSQL with the existing pg warning. Rebuilt web and reran scripts/phone-demo.mjs at 320, 390 and 430px with reference lookup, wrong reply, recovery, Finance correction, both documents and duplicate review. Local services healthy. Partner validation remains open.

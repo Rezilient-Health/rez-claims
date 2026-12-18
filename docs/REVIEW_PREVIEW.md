@@ -4,6 +4,12 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Recover an unmatched 999
+
+After sending the simulated 835 for WM-10481, choose **Simulate unmatched 999**. The original reply references another run. The payment stays reserved and the 835 remains unacknowledged. In **Pipeline → Outbound** search for the disputed reference shown on the claim and open **Review 835**.
+
+Reopen the claim from **Review queue**. Select the disputed reference to see why **Verify replacement 999** is disabled. Choose the reference matching the 835 delivery and verify it. Continue to settlement. After reconciliation, **Review 835** still shows both references. These are fictional delivery keys. Partner control numbers and response rules require separate validation.
+
 ## Rehearse a bank discrepancy
 
 On WM-10481, send the simulated 835 and match the 999. Choose **Simulate bank mismatch**. Demo Bank shows $1,050 against the $1,060 remittance. The full $1,060 stays reserved. Find the Finance hold under **Pipeline → Payments** or reopen the escalated claim from **Review queue**.

@@ -34,6 +34,7 @@ const labels: Record<DemoStage, string> = {
   initiation: 'Ready to pay',
   remittance: '835 ready',
   acknowledgment: 'Awaiting 999',
+  replyMismatch: '999 mismatch',
   settlement: 'Awaiting settlement',
   bankMismatch: 'Bank discrepancy',
   bankCorrection: 'Correction received',
@@ -48,6 +49,7 @@ const paymentLabels: Partial<Record<DemoStage, string>> = {
   initiation: 'Reserved',
   remittance: 'Initiated',
   acknowledgment: 'Initiated',
+  replyMismatch: 'Operations hold',
   settlement: 'Initiated',
   bankMismatch: 'Finance hold',
   bankCorrection: 'Finance hold',
@@ -55,11 +57,18 @@ const paymentLabels: Partial<Record<DemoStage, string>> = {
   complete: 'Reconciled',
 };
 export const paymentStatus = (c: Claim) => paymentLabels[c.stage] ?? null;
-type Document = { kind: 'TA1' | '999' | '277CA' | '835'; status: string; run: number; at: string };
+type Document = {
+  kind: 'TA1' | '999' | '277CA' | '835';
+  status: string;
+  run: number;
+  at: string;
+  disputed?: string;
+  verified?: string;
+};
 export function documents(c: Claim) {
   let run = 1;
   const result: Document[] = [];
-  for (const { action, at } of c.history) {
+  for (const { action, at, replyDelivery } of c.history) {
     if (action === 'Restart demo' || action === 'Resubmit correction') run++;
     if (action === 'Reject interchange') result.push({ kind: 'TA1', status: 'Rejected', run, at });
     if (action === 'Accept interchange') result.push({ kind: '999', status: 'Accepted', run, at });
@@ -71,9 +80,15 @@ export function documents(c: Claim) {
         at,
       });
     if (action === 'Send remittance') result.push({ kind: '835', status: 'Sent', run, at });
-    if (action === 'Match 999') {
-      const remit = result.at(-1);
-      if (remit?.kind === '835' && remit.run === run) remit.status = 'Acknowledged';
+    const remit = result.at(-1);
+    if (remit?.kind !== '835' || remit.run !== run) continue;
+    if (action === 'Simulate unmatched 999' && replyDelivery) {
+      remit.status = 'Unmatched 999';
+      remit.disputed = replyDelivery;
+    }
+    if (action === 'Match 999' || action === 'Verify replacement 999') {
+      remit.status = 'Acknowledged';
+      if (replyDelivery) remit.verified = replyDelivery;
     }
   }
   return result;

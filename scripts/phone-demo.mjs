@@ -90,6 +90,31 @@ try {
           await command('Confirm original patient link');
           await page.getByText(/Operations verified the original patient link/).waitFor();
         }
+        if (action === 'Match 999 response') {
+          await tap(page.getByRole('button', { name: 'Simulate unmatched 999' }), 'Flag reply');
+          await page.getByRole('heading', { name: '999 mismatch' }).waitFor();
+          await page.goto(root + '/pipeline?view=outbound');
+          const search = page.getByRole('searchbox', { name: /Search outbound/ });
+          await search.fill('835-WM-10481-3');
+          await page.locator('.pipeline li').first().waitFor({ state: 'detached' });
+          await search.fill('835-WM-10481-1');
+          await page.locator('.pipeline li').getByText('Unmatched 999').waitFor();
+          await search.fill('835-WM-10481-2');
+          const held = page.locator('.pipeline li').filter({ hasText: 'Unmatched 999' });
+          await tap(held.getByRole('button', { name: 'Review 835' }), 'Inspect disputed 835');
+          await page.getByText(/Operations must verify the replacement/).waitFor();
+          await page.goto(root + '/queue');
+          await page.getByText('Operations · Match 835 delivery').waitFor();
+          await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Open reply hold');
+          const choice = page.getByLabel('Inbound 999 reference');
+          const confirm = page.getByRole('button', { name: 'Verify replacement 999' });
+          await choice.selectOption('835-WM-10481-2');
+          await page.getByText(/Different delivery/).waitFor();
+          assert.ok(await confirm.isDisabled());
+          await choice.selectOption('835-WM-10481-1');
+          await tap(confirm, 'Verify the replacement 999');
+          continue;
+        }
         if (action === 'Simulate bank settlement') {
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           await command('Simulate bank mismatch');
@@ -133,6 +158,8 @@ try {
         .getByText(/WM-10481/)
         .first()
         .waitFor();
+      await dialog.getByText(/Unmatched 999 · 835-WM-10481-2/).waitFor();
+      await dialog.getByText(/Verified replacement · 835-WM-10481-1/).waitFor();
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 835');
       await page.goto(root + '/pipeline');
       await tap(row.getByRole('button', { name: 'Review 837' }), 'Review 837');
@@ -168,7 +195,7 @@ try {
       assert.deepEqual(errors, []);
       console.log(
         width +
-          'px touch workflow passed for payment correction, patient recovery, both documents and duplicate review',
+          'px touch workflow passed for 999 recovery, payment correction, patient recovery, both documents and duplicate review',
       );
     } finally {
       await page.close();

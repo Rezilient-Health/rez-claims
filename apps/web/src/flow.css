@@ -278,3 +278,14 @@
   padding-inline-start: 20px;
   line-height: 1.6;
 }
+.reply-comparison {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reply-comparison select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
