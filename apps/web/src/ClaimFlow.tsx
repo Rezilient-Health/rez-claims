@@ -305,7 +305,7 @@ export function ClaimFlow({
   const otherVisit = demoCompanionVisit(c, claims);
   const [showSteps, toggleSteps] = useState(false);
   const escalatedReceipt = c.status === 'Escalated' && c.stage === 'receipt';
-  const canInvestigate = escalatedReceipt || c.stage === 'held' || c.stage === 'review';
+  const canInvestigate = c.stage === 'held' || c.stage === 'review';
   const [owner, summary, next] = escalatedReceipt
     ? [
         'Claims reviewer',
@@ -359,34 +359,28 @@ export function ClaimFlow({
         : 'Step ' + (index + 1) + ' of ' + steps.length;
   const actions = (
     <div className="actions">
-      {escalatedReceipt && (
-        <button disabled={busy} onClick={() => submit('Reopen')}>
-          Reopen for review
-        </button>
-      )}
-      {!escalatedReceipt &&
-        c.flowActions
-          .filter((a) => a !== 'Restart demo')
-          .map((a) =>
-            a === 'Verify replacement 999' ? (
-              <ReplyComparison
-                key={c.id + '-' + c.run}
-                claim={c}
-                disabled={busy}
-                onMatch={(ref) => submit(a, ref)}
-              />
-            ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
-              <ConfirmEncounter
-                key={c.id + c.history.length}
-                disabled={busy}
-                onConfirm={() => submit(a)}
-              />
-            ) : (
-              <button key={a} disabled={busy} onClick={() => submit(a)}>
-                {buttonText[a] ?? a}
-              </button>
-            ),
-          )}
+      {c.flowActions
+        .filter((a) => a !== 'Restart demo')
+        .map((a) =>
+          a === 'Verify replacement 999' ? (
+            <ReplyComparison
+              key={c.id + '-' + c.run}
+              claim={c}
+              disabled={busy}
+              onMatch={(ref) => submit(a, ref)}
+            />
+          ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
+            <ConfirmEncounter
+              key={c.id + c.history.length}
+              disabled={busy}
+              onConfirm={() => submit(a)}
+            />
+          ) : (
+            <button key={a} disabled={busy} onClick={() => submit(a)}>
+              {buttonText[a] ?? a}
+            </button>
+          ),
+        )}
       {['complete', 'returned', 'returnReviewed'].includes(c.stage) && (
         <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
           View payments
@@ -476,9 +470,27 @@ export function ClaimFlow({
             <strong>{owner}</strong>
             <p>{summary}</p>
           </div>
-          {canInvestigate && assistance.control}
+          {(escalatedReceipt || canInvestigate) && assistance.control}
           <div className={'next-step ' + (held ? 'caution' : '')}>
-            {assistance.enabled && canInvestigate ? (
+            {escalatedReceipt ? (
+              <div
+                className={assistance.enabled ? 'ai-next intake-next' : 'intake-next'}
+                aria-live="polite"
+              >
+                <div>
+                  <strong>{assistance.enabled ? 'AI recommendation' : 'What happens next'}</strong>
+                  <p>{next}</p>
+                </div>
+                <button
+                  type="button"
+                  className={assistance.enabled ? 'ai-launch' : 'run-button'}
+                  disabled={busy}
+                  onClick={() => submit('Reopen')}
+                >
+                  Reopen for review
+                </button>
+              </div>
+            ) : assistance.enabled && canInvestigate ? (
               <Investigation
                 key={c.id + '-' + c.history.length}
                 context={{
@@ -522,16 +534,17 @@ export function ClaimFlow({
             )}
             {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
             {error && <p role="alert">{error}</p>}
-            {canInvestigate && !assistance.enabled ? (
-              <ManualReview key={c.id + ':' + c.run + ':' + c.history.length}>
-                <strong>
-                  {c.reason} · {owner}
-                </strong>
-                {actions}
-              </ManualReview>
-            ) : (
-              actions
-            )}
+            {!escalatedReceipt &&
+              (canInvestigate && !assistance.enabled ? (
+                <ManualReview key={c.id + ':' + c.run + ':' + c.history.length}>
+                  <strong>
+                    {c.reason} · {owner}
+                  </strong>
+                  {actions}
+                </ManualReview>
+              ) : (
+                actions
+              ))}
           </div>
           {payment && <DemoBank claim={c} />}
           <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>

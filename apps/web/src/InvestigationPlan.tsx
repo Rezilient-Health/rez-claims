@@ -60,9 +60,7 @@ function planState(context: InvestigationContext) {
       ? 'Ask a specialist to review this claim.'
       : demo.resolved
         ? 'Review the recorded finding before deciding the claim.'
-        : demo.stage === 'receipt'
-          ? 'Reopen for intake checks before reviewing eligibility or pricing.'
-          : 'Compare the sample finding with the claim before resolving the hold.'
+        : 'Compare the sample finding with the claim before resolving the hold.'
     : blocked
       ? 'Pause for manual evidence verification.'
       : !canSend

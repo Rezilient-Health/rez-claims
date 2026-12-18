@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.21 keep manual review in the claim flow and redesign Exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.22 show one direct recommendation for reopening intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.20 put claim actions first and group supporting evidence |
-| Current item | E2.21 keep manual review in the claim flow and redesign Exceptions |
+| Previous item | E2.21 keep manual review in the claim flow and redesign Exceptions |
+| Current item | E2.22 show one direct recommendation for reopening intake |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 2309ba5 |
-| Scope / paths | Local Claims, Demo, Operations Exceptions and responsive browser tests. E2.19 remains queued. |
-| Next concrete step | Review manual workflow and clarify the AI intake recommendation |
-| Next item in phase | E2.22 show one direct recommendation for reopening intake |
-| Next queued package | E2.22 show one direct recommendation for reopening intake |
+| Branch / base | feat/patient-link-alerts / 73cb3b2 |
+| Scope / paths | Demo ClaimFlow, Investigation, Operations browser checks and reviewer guidance. |
+| Next concrete step | Review the intake recommendation and resume E2.19 escalation timing |
+| Next item in phase | E2.19 distinguish escalation age from current team wait |
+| Next queued package | E2.19 distinguish escalation age from current team wait |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.21 evidence below. |
+| Verification | See dated E2.22 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1035,3 +1035,7 @@ Codex moved both action modes above Claim evidence in LocalRunPage and ClaimFlow
 ### December 17, 2026 — E2.21 keep manual review in the claim flow and redesign Exceptions — awaiting_review
 
 Manual review stays on the selected Demo or local claim. Operations Exceptions separates the next action from history, documents and replay. Removed side accents on escalation reasons, proposal impact, alerts and responses. npm run check passed 161 tests. Isolated Operations and Demo browser checks passed, including manual duplicate resolution at 320, 390 and 430 pixels. The Docker preview showed intermittent latency and a 500, then the local API returned 200. Human review pending.
+
+### December 17, 2026 — E2.22 show one direct recommendation for reopening intake — awaiting_review
+
+Escalated Demo receipts show a single Reopen for review action with AI on or off. Read-only claim details offer evidence. Holds and review decisions retain investigation and human gates. Exceptions separates escalation status from the underlying reason. Updated AGENTS.md and Demo guidance. npm run check passed 161 tests. Final web build, isolated PostgreSQL Operations browser checks and Demo touch workflows at 320, 390 and 430 pixels passed. Verified the action takes WM-10479 to Archive file and that the Pricing exception retains its Rate missing heading. Synthetic preview only. Human review pending.

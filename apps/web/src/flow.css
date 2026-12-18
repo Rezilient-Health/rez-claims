@@ -319,3 +319,12 @@
   .manual-review button {width: 100%;}
   .manual-review > div {padding: 12px;}
 }
+
+.manual-review .run-actions button {
+  min-height: 44px;
+}
+.manual-review .run-actions .link {
+  border: 1px solid #bfd1ec;
+  border-radius: 8px;
+  padding: 10px 14px;
+}

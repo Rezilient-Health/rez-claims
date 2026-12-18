@@ -226,3 +226,13 @@
 :is(.ai-evidence, .service-evidence) dl {
   grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
 }
+
+.intake-next.ai-next {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.intake-next:not(.ai-next) button {
+  min-height: 44px;
+  margin-top: 10px;
+}

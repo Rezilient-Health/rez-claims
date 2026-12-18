@@ -218,7 +218,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 ? 'Admin'
                 : 'Reviewer';
   const inExceptions = tab === 'Exceptions';
-  const findings = focus ? reasons(focus) : [];
+  const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
   const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
@@ -568,7 +568,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         <strong>What happens next · {workstream(focus)}</strong>
                         {findings.map((code) => (
                           <p key={code}>
-                            <b>{label(code)}</b> {notes[code]?.[1]}
+                            <b>{label(code)}</b>{notes[code] && ' · ' + notes[code][1]}
                           </p>
                         ))}
                         <p>

@@ -2,7 +2,9 @@
 
 [Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. For an escalated sample at receipt, choose **Reopen for review** to begin intake. During processing, use **Resolve hold** for a review hold or submit a corrected 837 for a rejected submission. Demo has separate history from Operations.
 
-With **AI assistance** off, choose **Review manually** under **What happens next**. The available actions open inside the current Demo claim. Escalation, resolution and approval are separate decisions. Closing the panel without choosing an action leaves the walkthrough unchanged.
+For an escalated receipt such as WM-10479, **Reopen for review** is the single next action with assistance on or off. It starts intake and leaves later checks and approvals in place. **Investigate with AI** is for unresolved evidence or competing options.
+
+At the review or hold stage with **AI assistance** off, choose **Review manually** under **What happens next**. The available actions open inside the current Demo claim. Escalation, resolution and approval are separate decisions. Closing the panel without choosing an action leaves the walkthrough unchanged.
 
 After opening a claim, the walkthrough’s **Review queue** link and the Demo **Review queue** tab restore the last search, status, employer, review reason and page in this tab. The filters survive a refresh and switching to another visit. Updated claims appear only if they still match. Choose **Reset** to clear filters.
 

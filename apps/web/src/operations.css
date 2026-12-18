@@ -444,7 +444,7 @@
 .exception-teams, .ops .exception-case {
   padding: clamp(14px, 2vw, 24px);
 }
-.exception-teams h2, .exception-heading h2 {margin: 0 0 10px;}
+.exception-teams h2, .exception-heading h2 {margin: 0 0 10px; padding: 0;}
 .exception-teams > div, .exception-nav, .exception-step {
   display: flex;
   gap: 10px;

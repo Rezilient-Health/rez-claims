@@ -83,8 +83,11 @@ export function Investigation({
   const { action, proposal } = context
     ? investigationSummary(context)
     : {
-        action: 'Investigate with AI',
-        proposal: guides[topics[0]!].question,
+        action: 'Review evidence',
+        proposal:
+          preview?.stage === 'receipt' && preview.status === 'Escalated'
+            ? 'Reopen the claim in the walkthrough to start intake checks.'
+            : guides[topics[0]!].question,
       };
   return (
     <div className="ai-next" aria-live="polite">
