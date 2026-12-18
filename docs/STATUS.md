@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.10 verify exchange recovery when an acknowledgment is missing or corrupted · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B3.9 verify SFTP listing and read consistency in the isolated exchange |
-| Current item | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
+| Previous item | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
+| Current item | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 315108a |
-| Scope / paths | Exchange drill only, loopback HTTP and SFTP using disposable fixtures and databases. No live remittance or transfers. |
-| Next concrete step | Review recovery evidence and identify the source of the PostgreSQL client warning |
-| Next item in phase | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
-| Next queued package | B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification |
+| Branch / base | feat/patient-link-alerts / 6e9311c |
+| Scope / paths | Shared PostgreSQL adapter and synthetic database tests. Preserve transactional boundaries and concurrency across independent transactions. |
+| Next concrete step | Review pipeline behavior and repeat worker retry and rollback checks under contention |
+| Next item in phase | B3.12 verify integration retries and rollback under concurrent worker activity |
+| Next queued package | B3.12 verify integration retries and rollback under concurrent worker activity |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.10 evidence below. |
+| Verification | See dated B3.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1307,3 +1307,7 @@ Synthetic SFTP lab and API exchange drill now check stale revisions, unpublished
 ### December 18, 2026 — B3.10 verify exchange recovery when an acknowledgment is missing or corrupted — awaiting_review
 
 node --trace-deprecation scripts/api-exchange-drill.mjs passed 14 generated cases per loopback transport. Missing and damaged 999 inputs left the claim unchanged. No corrupt archive, duplicate payment or additional 835. Valid retry recorded once, restart identified a replay, reconciliation and return passed. The trace points to Prisma PgTransaction. Lab evidence only, partner acknowledgment contract pending.
+
+### December 18, 2026 — B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification — awaiting_review
+
+Prisma submitted overlapping queries within one transaction. Enabled native ordered pipelining and aligned pg and types minimums to the locked 8.23.1. Database build, six store tests, both local payment timings, both simulated S3 runs, receipt-restart, HTTP and SFTP drills and desktop/mobile isolated Operations passed without the warning. The new local-runs.postgres transaction check passed separately with a unique violation, a subsequent write rejected as transaction aborted and successful reads after rollback. Prisma can skip batched operations following an error, so issue dependent writes sequentially and propagate failures. Synthetic local PostgreSQL only. Human review pending.

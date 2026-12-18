@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { Client } from 'pg';
 import { paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
+import { claimsAdapter } from '../packages/db/dist/claimsAdapter.js';
+import { PrismaClient } from '../packages/db/dist/generated/prisma/client.js';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 
 for (const trigger of ['INITIATION', 'SETTLEMENT'])
@@ -507,3 +509,28 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.deepEqual((await getCase('facility')).reasons, ['JOB_EXHAUSTED']);
     await assert.rejects(move('approve', 'facility'));
   });
+
+test('overlapping transaction queries stay ordered and recover after rollback', async (t) => {
+  const db = new PrismaClient({ adapter: claimsAdapter(process.env.DATABASE_URL) });
+  t.after(() => db.$disconnect());
+  await assert.rejects(db.$transaction(async (tx) => {
+    await tx.$executeRaw`CREATE TEMP TABLE synthetic_order (seq int PRIMARY KEY) ON COMMIT DROP`;
+    const outcomes = await Promise.allSettled([
+      tx.$executeRaw`INSERT INTO synthetic_order VALUES (1)`,
+      tx.$queryRaw`SELECT seq FROM synthetic_order`,
+      tx.$executeRaw`INSERT INTO synthetic_order VALUES (1)`,
+    ]);
+    assert.deepEqual(outcomes.map((r) => r.status), ['fulfilled', 'fulfilled', 'rejected']);
+    assert.deepEqual(outcomes[1].value, [{ seq: 1 }]);
+    assert.match(outcomes[2].reason.message, /23505/);
+    await assert.rejects(tx.$executeRaw`INSERT INTO synthetic_order VALUES (2)`,
+      /25P02/);
+    throw Error('ROLLBACK_SYNTHETIC_ORDER');
+  }), /ROLLBACK_SYNTHETIC_ORDER/);
+  const recovered = await db.$transaction((tx) => Promise.all([
+    tx.$queryRaw`SELECT 1 AS seq`,
+    tx.$queryRaw`SELECT 2 AS seq`,
+    tx.$queryRaw`SELECT 3 AS seq`,
+  ]));
+  assert.deepEqual(recovered, [[{ seq: 1 }], [{ seq: 2 }], [{ seq: 3 }]]);
+});
