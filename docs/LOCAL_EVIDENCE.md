@@ -145,3 +145,7 @@ The disposable employer history drill changes an audit actor, removes a matching
 ### Restored membership and timestamps · December 17
 
 The first restore exercise registers a person with different employers in 2025 and 2026. It compares the source membership digest to the restored data and tests four changes inside transactions that roll back. Removing the last enrollment together with its audit record, changing the coverage start date, detaching the person from the claim and changing the audit timestamp each fail the comparison. The original six revisions, 2026 attribution and $125 net payment must survive. A non-UTC source database also checks that a restored missing 835 appears in the worklist on time.
+
+### Fresh-process recovery · December 17
+
+`npm run test:handoff` generates a synthetic handoff in a temporary directory, closes preparation, then starts a fresh verifier for each case. It verifies two clean restores and rejects an unknown or malformed fingerprint, altered manifest, changed dump, changed archive, unexpected file, missing file and symbolic link. Temporary test data is removed after the test. The standalone preparation command retains its own backup for later verification.

@@ -20,6 +20,7 @@ export async function sandbox(task, { migrate = true, port = 54329 } = {}) {
     created = true;
     if (migrate)
       execFileSync('npm', ['run', 'migrate', '-w', '@rez-claims/db'], {
+        cwd: join(import.meta.dirname, '..'),
         env: { ...process.env, DATABASE_URL: url },
         stdio: 'pipe',
       });

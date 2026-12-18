@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.19 verify employer evidence after backup and restore including dates and transfer links · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.22 verify locally archived member and employer evidence during handoff recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.18 verify stored employer history and audit evidence before using registered enrollment |
-| Current item | C2.19 verify employer evidence after backup and restore including dates and transfer links |
+| Previous item | C2.19 verify employer evidence after backup and restore including dates and transfer links |
+| Current item | H2.22 verify locally archived member and employer evidence during handoff recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/employer-restore-evidence / 87c6ee6 |
-| Scope / paths | GR-02 and GR-03. Synthetic recovery drill only. Verify member links, enrollment dates, audit and group attribution before resuming in an isolated restore. C2.5, D2.4 and G1.13 remain open. |
-| Next concrete step | Retain and check a separate local recovery manifest across process restarts |
-| Next item in phase | H2.22 verify locally archived member and employer evidence during handoff recovery |
-| Next queued package | H2.22 verify locally archived member and employer evidence during handoff recovery |
+| Branch / base | feat/local-recovery-handoff / acd00df |
+| Scope / paths | Local synthetic backup and restore tooling, PostgreSQL and archive verification. No external access. C2.5, D2.4 and G1.13 remain open. |
+| Next concrete step | Check payment evidence and pending remittance resumption across fresh processes |
+| Next item in phase | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
+| Next queued package | H2.23 verify payment and 835 continuity across a persisted recovery handoff |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.19 evidence below. |
+| Verification | See dated H2.22 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -775,3 +775,7 @@ GR-03. Codex added revision, dated membership, key and audit verification before
 ### December 17, 2026 — C2.19 verify employer evidence after backup and restore including dates and transfer links — awaiting_review
 
 GR-02 and GR-03. Codex added a source membership digest, paired record loss, shifted date, detached identity and altered audit time checks in the synthetic restore drill. A Denver-default database exposed new timestamps seven hours ahead of database time, hiding work. The shared Prisma adapter now uses UTC sessions. No historical data was rewritten. PostgreSQL 16 restore passed including $125 attribution and remittance alerts. All 139 workspace tests, six database cases, two 14-claim runs, Operations and Demo passed. The preview refreshed successfully and all 18 actions and both documents passed at 320, 390 and 430 pixels. Digest retained in memory for this drill only. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.22 verify locally archived member and employer evidence during handoff recovery — awaiting_review
+
+RP-1755. Codex added recovery:prepare, recovery:verify and test:handoff. A retained fingerprint checks the manifest, dump, complete archive and membership evidence across processes. Temporary PostgreSQL 16 passed test:handoff including two clean restores and eight blocked inputs, and the full test:restore drill. CI configuration updated but hosted CI not run. No live records, authorization changes or production recovery. C2.5, D2.4 and G1.13 remain open.

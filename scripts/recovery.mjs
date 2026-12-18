@@ -3,49 +3,14 @@ import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { paymentRegister, registerCSV, bankReferences } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { sandbox, archiveDatabase, stageTransfer } from './recovery-lab.mjs';
 import { cp, readFile, readdir, rename, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { stage } from './contention.mjs';
-import { sandbox as databaseSandbox } from './lab-db.mjs';
-
-const localPort = process.env.CLAIMS_RESTORE_LOCAL_PORT;
-const sandbox = (task, options = {}) =>
-  databaseSandbox(task, { ...options, port: localPort === undefined ? 54329 : Number(localPort) });
 
 const hash = (data) => createHash('sha256').update(data).digest('hex');
-function archiveDatabase(command, name, flags, input) {
-  assert.match(name, /^claims_drill_[a-f0-9]{32}$/);
-  if (localPort !== undefined) {
-    return execFileSync(
-      command,
-      [
-        '-h',
-        '127.0.0.1',
-        '-p',
-        String(Number(localPort)),
-        '-U',
-        'claims_local',
-        '-d',
-        name,
-        ...flags,
-      ],
-      {
-        input,
-        maxBuffer: 64 * 1024 * 1024,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env, PGPASSWORD: 'claims_local_only' },
-      },
-    );
-  }
-  return execFileSync(
-    'docker',
-    ['compose', 'exec', '-T', 'postgres', command, '-U', 'claims_local', '-d', name, ...flags],
-    { input, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] },
-  );
-}
 async function files(root) {
   const result = {};
   for (const key of (await readdir(root, { recursive: true, withFileTypes: true })).filter((f) =>
@@ -81,35 +46,7 @@ await sandbox(async (source) => {
     const [run] = await store.list(undefined, ids[0]);
     const facility = run.claims.find((c) => c.scenario === 'facility');
     await store.command({ action: 'approve', id: facility.id, version: facility.version });
-    for (const year of [2025, 2026]) {
-      const group = 'SYN-G' + year;
-      const period = { group, start: year + '-01-01', end: year + '-12-31', plan: 'SYN-PLAN' };
-      await store.operate({
-        action: 'register_employer',
-        revision: 0,
-        group,
-        issuer: 'SYN-I',
-        roster: 'SYN-R',
-      });
-      await store.operate({
-        ...period,
-        action: 'add_route',
-        revision: 1,
-        system: 'SYN-X',
-        location: 'SYN-NORTH',
-        contract: 'SYN-C',
-        schedule: 'SYN-S',
-        funding: 'SYN-F',
-      });
-      await store.operate({
-        ...period,
-        action: 'add_coverage',
-        revision: 2,
-        personId: row.personId,
-        eligibilityId: 'SYN-EL' + year,
-        individual: 'SYN-1',
-      });
-    }
+    await stageTransfer(store, row.personId);
     const [before] = await store.list(undefined, ids[0]);
     assert.equal(before.claims.find((c) => c.id === row.id).remit, 'READY');
     return { id: ids[0], command, before };
