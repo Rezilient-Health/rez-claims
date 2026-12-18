@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting |
-| Current item | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts |
+| Previous item | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts |
+| Current item | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / a35af66 |
-| Scope / paths | Local claims Finance confirmation, PostgreSQL evidence and role checks, register and worklist, isolated tests. No payout or release. |
-| Next concrete step | Review the Finance hold in the signed rehearsal. Confirm the rejected reference and reservation persist after restore |
-| Next item in phase | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
-| Next queued package | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
+| Branch / base | feat/patient-link-alerts / fd564ef |
+| Scope / paths | Synthetic recovery manifest, bank evidence, recovery status and isolated restore tests |
+| Next concrete step | Review the version 5 recovery result and verify pending bank lookup after restoring the database |
+| Next item in phase | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
+| Next queued package | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.16 evidence below. |
+| Verification | See dated F2.17 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1159,3 +1159,7 @@ Separated pending and rejected instructions in the queue, worklist, claim journe
 ### December 18, 2026 — F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts — awaiting_review
 
 Signed local Finance can confirm the rejected reference and reserved amount once. The review keeps the claim reserved without a payout or 835. Disposition, reissue and release remain unavailable. npm run check passed 181 tests. demo-scenarios and demo-handoff passed 24 walkthroughs and two-reviewer recovery. Isolated PostgreSQL runs passed bank-review-browser at 320px, dispatch-references including concurrent decisions and altered evidence, bank-dispatch-drill and return-review. No live services or funds were used.
+
+### December 18, 2026 — F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore — awaiting_review
+
+Version 5 verifies four bank instructions, their reservations and Finance review before and after worker restart. npm run test:handoff passed with temporary PostgreSQL, separate restores for timestamp, identity and audit changes, immutable dispatch checks and legacy v3/v4 manifest projections. npm run check passed 181 tests. recovery-status-browser passed at 320px. demo-scenarios and demo-handoff passed 24 cases and two-reviewer recovery. No existing backup or service state was changed.

@@ -1,3 +1,4 @@
+import { dispatchDigest } from './dispatch-backup.mjs';
 import { createLocalClaims } from '@rez-claims/db';
 import { archiveDatabase, sandbox } from './recovery-lab.mjs';
 import { reviewDigest } from './review-backup.mjs';
@@ -28,7 +29,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 4, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 5, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Four bank instructions and Finance review/);
     assert.match(verified.stdout, /Open Pricing escalation/);
     assert.match(verified.stdout, /12 mixed claims verified across pages/);
     assert.match(verified.stdout, /14 submissions · 6 employer revisions/);
@@ -44,6 +46,7 @@ try {
   verify();
   const manifest = join(root, '.local', 'recovery-manifests', key + '.json');
   const record = JSON.parse(await readFile(manifest, 'utf8'));
+  assert.match(record.dispatch, /^[a-f0-9]{64}$/);
   assert.match(record.review, /^[a-f0-9]{64}$/);
   assert.match(record.family, /^[a-f0-9]{64}$/);
   assert.doesNotMatch(JSON.stringify(record), /Avery|Riley|SYN-M|SYN-SUB/);
@@ -51,12 +54,37 @@ try {
   const archive = join(folder, 'exchange');
   // Change one fact at a time in a new restored copy. Never edit the source.
   const dump = await readFile(join(folder, 'claims.dump'));
-  for (const sql of [
+  const reviewFaults = [
     "UPDATE local_claims SET owner='BENEFITS' WHERE id=$1",
     "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='ESCALATE'",
     "UPDATE local_review_actions SET note='Changed finding.' WHERE claim_id=$1 AND action='NOTE'",
     "DELETE FROM audit_events WHERE entity_id=$1 AND action='REVIEW_NOTE'",
     "UPDATE audit_events SET at=at+interval '1 second' WHERE entity_id=$1 AND action='REVIEW_ESCALATE'",
+  ].map((sql) => ['unlisted', sql]);
+  for (const [scenario, sql] of [
+    ...reviewFaults,
+    [
+      'facility',
+      "UPDATE local_bank_dispatch SET authorized_at=authorized_at+interval '1 second' WHERE claim_id=$1",
+    ],
+    [
+      'multi-line',
+      'UPDATE local_bank_dispatch SET bank_reference=gen_random_uuid() WHERE claim_id=$1',
+    ],
+    [
+      'multi-unit',
+      "DELETE FROM audit_events WHERE entity_id=$1 AND action='BANK_DISPATCH_REJECTED'",
+    ],
+    [
+      'modifier',
+      "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='PAYOUT_REVIEWED'",
+    ],
+    ['modifier', "DELETE FROM local_events WHERE claim_id=$1 AND action='PAYOUT_REVIEWED'"],
+    [
+      'facility',
+      "UPDATE audit_events SET at=at+interval '1 second' WHERE entity_id=$1 AND action='BANK_DISPATCH_AUTHORIZED'",
+    ],
+    ['multi-line', "DELETE FROM audit_events WHERE entity_id=$1 AND action='INITIATE'"],
   ]) {
     await sandbox(
       async (target) => {
@@ -68,13 +96,21 @@ try {
         );
         const store = createLocalClaims(target.url);
         try {
+          await target.db.query("SET TIME ZONE 'America/Denver'");
           const check = async () =>
-            assert.equal(await reviewDigest(target.db, store, record.batch), record.review);
+            scenario === 'unlisted'
+              ? assert.equal(await reviewDigest(target.db, store, record.batch), record.review)
+              : assert.equal(await dispatchDigest(target.db, store, record.batch), record.dispatch);
           await check();
           const [batch] = await store.list(undefined, record.batch);
-          const claim = batch.claims.find((c) => c.scenario === 'unlisted');
-          assert.equal((await target.db.query(sql, [claim.id])).rowCount, 1);
-          await assert.rejects(check, { code: 'ERR_ASSERTION' });
+          const claim = batch.claims.find((c) => c.scenario === scenario);
+          if (sql.startsWith('UPDATE local_bank_dispatch')) {
+            await assert.rejects(target.db.query(sql, [claim.id]), /Bank dispatch is immutable/);
+            await check();
+          } else {
+            assert.equal((await target.db.query(sql, [claim.id])).rowCount, 1);
+            await assert.rejects(check, { code: 'ERR_ASSERTION' });
+          }
         } finally {
           await store.close();
         }
@@ -83,24 +119,37 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  const { review, ...legacy } = record;
-  legacy.version = 3;
-  const legacyBytes = JSON.stringify(legacy);
-  const legacyKey = createHash('sha256').update(legacyBytes).digest('hex');
-  await writeFile(join(root, '.local', 'recovery-manifests', legacyKey + '.json'), legacyBytes, {
-    flag: 'wx',
-  });
-  const previous = run('verify', legacyKey);
-  assert.equal(previous.status, 0, previous.stderr);
-  assert.equal(status().version, 3);
-  assert.doesNotMatch(previous.stdout, /Open Pricing escalation/);
+  for (const version of [3, 4]) {
+    const legacy = { ...record, version };
+    delete legacy.dispatch;
+    if (version === 3) delete legacy.review;
+    const legacyBytes = JSON.stringify(legacy);
+    const legacyKey = createHash('sha256').update(legacyBytes).digest('hex');
+    await writeFile(join(root, '.local', 'recovery-manifests', legacyKey + '.json'), legacyBytes, {
+      flag: 'wx',
+    });
+    const previous = run('verify', legacyKey);
+    assert.equal(previous.status, 0, previous.stderr);
+    assert.equal(status().version, version);
+    assert.equal(previous.stdout.includes('Open Pricing escalation'), version === 4);
+    assert.doesNotMatch(previous.stdout, /Four bank instructions/);
+  }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
   // A well-formed manifest can still describe the wrong register or pending file.
-  for (const field of ['register', 'content', 'document', 'family', 'review', 'version']) {
+  for (const field of [
+    'register',
+    'content',
+    'document',
+    'family',
+    'review',
+    'dispatch',
+    'version',
+  ]) {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 3;
-    else if (field === 'family' || field === 'review') mismatch[field] = '0'.repeat(64);
+    else if (field === 'dispatch' || field === 'family' || field === 'review')
+      mismatch[field] = '0'.repeat(64);
     else mismatch.settlement[field] = field === 'document' ? crypto.randomUUID() : '0'.repeat(64);
     const bytes = JSON.stringify(mismatch);
     const hash = createHash('sha256').update(bytes).digest('hex');
@@ -132,7 +181,7 @@ try {
   await rename(saved, sample);
   verify();
   console.log(
-    'Fresh process verified twice. Wrong review digest, family digest, payment register, remittance content or ID, invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
+    'Fresh process verified twice. Bank evidence faults, wrong dispatch digest, review digest, family digest, payment register, remittance content or ID, invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
   );
 } finally {
   await rm(root, { recursive: true, force: true });

@@ -56,8 +56,15 @@ try {
   await family.waitFor();
   await payment.waitFor();
   await checkPhonePanel(page, panel);
+  const bank = panel.getByText('Bank instructions verified');
+  assert.equal(await bank.count(), 0);
+  assert.equal(await set({ ...success, version: 5 }), 200);
+  await bank.waitFor();
+  await review.waitFor();
+  await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await bank.count(), 0);
   assert.equal(await family.count(), 0);
   assert.equal(await review.count(), 0);
   assert.equal(await payment.count(), 0);

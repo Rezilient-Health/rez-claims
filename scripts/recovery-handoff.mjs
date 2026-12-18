@@ -1,3 +1,4 @@
+import { stageDispatch, dispatchDigest } from './dispatch-backup.mjs';
 import { stageReview, reviewDigest } from './review-backup.mjs';
 import { stageFamily, familyDigest } from './registry-backup.mjs';
 import { RecoveryStatus } from '@rez-claims/contracts';
@@ -92,6 +93,8 @@ async function resumeRemittance(target, store, manifest) {
     );
     assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
     await verifyEmployerDigest(target.db, manifest.members);
+    if (manifest.version >= 5)
+      assert.equal(await dispatchDigest(target.db, store, batch), manifest.dispatch);
     if (manifest.version >= 4)
       assert.equal(await reviewDigest(target.db, store, batch), manifest.review);
     if (manifest.version >= 3) assert.equal(await familyDigest(target, store), manifest.family);
@@ -108,26 +111,37 @@ async function prepare() {
   await mkdir(folder, { mode: 0o700 });
   try {
     const manifest = await sandbox(async (source) => {
-      const { batch, settlement, review } = await stage(source, 1, async ({ store, rows, ids }) => {
-        await stageTransfer(store, rows[0].personId);
-        const { id, version } = rows[0];
-        await store.command({ id, version, action: 'approve' }, 'reviewer');
-        await store.command({ id, version: version + 1, action: 'reserve' }, 'finance');
-        await store.command({ id, version: version + 2, action: 'initiate' }, 'finance');
-        await store.command(
-          {
-            id,
-            version: version + 3,
-            action: 'settle',
-            confirmedCents: 12500,
-            bankReference: randomUUID(),
-          },
-          'finance',
-        );
-        await stageReview(store, ids[0]);
-        const review = await reviewDigest(source.db, store, ids[0]);
-        return { batch: ids[0], review, settlement: await settlementEvidence(store, ids[0]) };
-      });
+      const { batch, settlement, review, dispatch } = await stage(
+        source,
+        1,
+        async ({ store, rows, ids }) => {
+          await stageTransfer(store, rows[0].personId);
+          const { id, version } = rows[0];
+          await store.command({ id, version, action: 'approve' }, 'reviewer');
+          await store.command({ id, version: version + 1, action: 'reserve' }, 'finance');
+          await store.command({ id, version: version + 2, action: 'initiate' }, 'finance');
+          await store.command(
+            {
+              id,
+              version: version + 3,
+              action: 'settle',
+              confirmedCents: 12500,
+              bankReference: randomUUID(),
+            },
+            'finance',
+          );
+          await stageReview(store, ids[0]);
+          await stageDispatch(source, store, ids[0]);
+          const dispatch = await dispatchDigest(source.db, store, ids[0]);
+          const review = await reviewDigest(source.db, store, ids[0]);
+          return {
+            batch: ids[0],
+            dispatch,
+            review,
+            settlement: await settlementEvidence(store, ids[0]),
+          };
+        },
+      );
       await stageFamily(source);
       const registry = createLocalClaims(source.url);
       let family;
@@ -145,7 +159,8 @@ async function prepare() {
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 4,
+        version: 5,
+        dispatch,
         review,
         family,
         id,
@@ -177,7 +192,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'dispatch'), manifest.version >= 5);
+  if (manifest.version >= 5) assert.match(manifest.dispatch, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'review'), manifest.version >= 4);
   if (manifest.version >= 4) assert.match(manifest.review, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'family'), manifest.version >= 3);
@@ -218,6 +235,8 @@ async function verify(fingerprint) {
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',
         );
+        if (manifest.version >= 5)
+          assert.equal(await dispatchDigest(target.db, store, manifest.batch), manifest.dispatch);
         if (manifest.version >= 4)
           assert.equal(await reviewDigest(target.db, store, manifest.batch), manifest.review);
         if (manifest.version >= 3) assert.equal(await familyDigest(target, store), manifest.family);
@@ -235,6 +254,8 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 5)
+    console.log('Four bank instructions and Finance review verified across worker restart.');
   if (manifest.version >= 4)
     console.log(
       'Open Pricing escalation, evidence and audit history verified across worker restart.',

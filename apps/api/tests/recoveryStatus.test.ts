@@ -34,7 +34,7 @@ test('local status serves only the closed synthetic summary and rejects changes'
   assert.equal((await fetch(await endpoint('admin'))).status, 404);
   for (const bad of [
     { ...valid, path: 'private' },
-    { ...valid, version: 5 },
+    { ...valid, version: 6 },
     { state: 'failed', checkedAt, claim: 'SYN-ID' },
     'x'.repeat(600),
   ]) {

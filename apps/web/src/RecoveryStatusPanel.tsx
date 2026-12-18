@@ -75,6 +75,13 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 5 && (
+                <div className="op-line">
+                  <strong>Bank instructions verified</strong>
+                  <span>One pending, one accepted and two rejected</span>
+                  <span>Reservations and the Finance review matched after restart</span>
+                </div>
+              )}
               {data.version >= 2 ? (
                 <div className="op-line">
                   <strong>$125.00 simulated settlement</strong>
