@@ -3,7 +3,7 @@ import { parseCanonicalClaim, type CanonicalClaim } from '@rez-claims/contracts'
 import type { PrismaClient } from './generated/prisma/client.js';
 import { jobKey } from './JobStore.js';
 
-export function mixedIndex(db: PrismaClient) {
+export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
   return async (
     receiptId: string,
     sha256: string,
@@ -55,7 +55,7 @@ export function mixedIndex(db: PrismaClient) {
           actor: 'system',
         };
         const events = await tx.audit_events.count({ where: audit });
-        if (!prior.length && !events) {
+        if (!prior.length && !events && mode === 'index') {
           await tx.local_mixed_claims.createMany({ data: rows });
           await tx.audit_events.create({ data: audit });
         } else if (events !== 1 || !prior.length) throw Error('MIXED_INDEX_MISMATCH');

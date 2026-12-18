@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.10 verify mixed receipt index integrity during worker recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.10** — Re-read mixed archives and verify every saved claim and identity link before startup without creating or repairing records.
 - [x] **B2.9** — Reuse the existing synthetic person registry for multiple claims and verify links survive replay and rollback.
 - [x] **B2.8** — Persist verified claims atomically by receipt, verify exact replay and suppress duplicate receipts without posting jobs.
 - [x] **B2.7** — Expose the generated mixed file, hold reasons and resolution comparison in a mobile-friendly Files rehearsal.

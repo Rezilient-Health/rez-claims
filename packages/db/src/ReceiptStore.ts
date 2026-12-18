@@ -126,11 +126,35 @@ export function createReceiptStore(url: string) {
       }
     },
 
-    indexMixed: mixedIndex(db),
+    indexMixed: mixedIndex(db, 'index'),
+    verifyMixed: mixedIndex(db, 'verify'),
+    async *mixedReceipts() {
+      // Include the audit side too. A restore missing an entire receipt index must fail.
+      let after: string | null = null;
+      for (;;) {
+        const rows: { id: string }[] = await db.$queryRaw`
+        SELECT id FROM (
+          SELECT receipt_id AS id FROM local_mixed_claims
+          UNION SELECT entity_id FROM audit_events
+            WHERE entity='inbound_file' AND action='MIXED_CLAIMS_INDEXED'
+        ) evidence WHERE (${after}::uuid IS NULL OR id>${after}::uuid) ORDER BY id LIMIT 100`;
+        for (const row of rows) {
+          after = row.id;
+          yield row.id;
+        }
+        if (rows.length < 100) return;
+      }
+    },
     async archiveMetadata(id: string) {
       return db.inbound_files.findUnique({
         where: { receipt_id: id },
-        select: { receipt_id: true, duplicate_of: true, sha256: true, size: true, archive_ref: true },
+        select: {
+          receipt_id: true,
+          duplicate_of: true,
+          sha256: true,
+          size: true,
+          archive_ref: true,
+        },
       });
     },
     async detail(id: string) {

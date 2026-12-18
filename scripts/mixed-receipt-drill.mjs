@@ -8,6 +8,7 @@ import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { indexMixedReceipt, previewMixedReceipt } from '@rez-claims/worker';
+import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
 
 const id = randomUUID();
@@ -63,7 +64,8 @@ const routes = enrollments.map(({ group, plan }, i) => ({
   schedule: 'SYN-V' + i,
   funding: 'SYN-F' + group.slice(-1),
 }));
-await browserSandbox(async ({ url, root, db }) => {
+await browserSandbox(async ({ url, root: base, db }) => {
+  const root = join(base, 'rehearsal');
   const archive = await LocalFolderExchangeAdapter.create(root);
   const receipts = createReceiptStore(url);
   try {
@@ -161,6 +163,17 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.equal(await count(), 0);
     assert.equal(await people(), 1);
     await db.query('DROP TRIGGER interrupt_link ON local_mixed_people');
+    const metadata = await receipts.archiveMetadata(original.id);
+    await assert.rejects(
+      receipts.verifyMixed(
+        original.id,
+        metadata.sha256,
+        bytes.length,
+        baseline.claims.map((r) => r.claim),
+      ),
+      /MIXED_INDEX_MISMATCH/,
+    );
+    assert.equal(await count(), 0);
     const attempts = await Promise.all([index(), index()]);
     assert.deepEqual(attempts.map((r) => r.status).sort(), ['indexed', 'replayed']);
     const expected = attempts[0].claims;
@@ -237,6 +250,30 @@ await browserSandbox(async ({ url, root, db }) => {
     );
     for (const table of ['claim_jobs', 'local_claims', 'local_documents', 'local_bank_dispatch'])
       assert.equal((await db.query('SELECT count(*)::int n FROM ' + table)).rows[0].n, 0);
+    const startup = async (path = base) => {
+      const worker = await localRuns(url, path);
+      await worker.close();
+    };
+    await startup();
+    await assert.rejects(startup(join(base, 'missing')), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+    await db.query("UPDATE local_claim_people SET person_token='SYN-M99999' WHERE id=$1", [
+      priorPerson,
+    ]);
+    await assert.rejects(startup(), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+    await db.query('UPDATE local_claim_people SET person_token=$1 WHERE id=$2', [
+      inputs[0].memberId,
+      priorPerson,
+    ]);
+    await startup();
+    await db.query(
+      "INSERT INTO audit_events(entity,entity_id,actor,action) VALUES ('inbound_file',$1,'system','MIXED_CLAIMS_INDEXED')",
+      [duplicate.id],
+    );
+    await assert.rejects(startup(), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+    assert.equal(await count(), 6);
+    console.log(
+      'Startup verified all mixed receipts. Missing archive, incorrect identity and orphaned audit prevented startup.',
+    );
     // The UI replays only sanitized generated evidence. Exercise both holds together
     // and each independently so changing one row cannot mask another hold.
     const combined = await review(missing, { enrollments, routes: routes.slice(0, 2) });

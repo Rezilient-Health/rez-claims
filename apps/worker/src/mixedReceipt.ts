@@ -1,7 +1,7 @@
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { syntheticRouter, routingOwner } from '@rez-claims/domain';
-import { decodeSyntheticBatch } from './localRuns.js';
+import { decodeSyntheticBatch } from './fixtureDecoder.js';
 
 type Assignment = {
   receiptId: string;
@@ -86,4 +86,22 @@ export async function indexMixedReceipt(
   const decoded = await readMixed(receipts, archive, receiptId);
   if (decoded.status === 'duplicate') return decoded;
   return receipts.indexMixed(receiptId, decoded.sha256, decoded.size, decoded.claims);
+}
+
+export async function verifyMixedArchives(
+  receipts: Pick<
+    ReturnType<typeof createReceiptStore>,
+    'archiveMetadata' | 'mixedReceipts' | 'verifyMixed'
+  >,
+  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
+) {
+  for await (const id of receipts.mixedReceipts()) {
+    try {
+      const result = await readMixed(receipts, archive, id);
+      if (result.status !== 'verified') throw Error('INVALID_RECEIPT');
+      await receipts.verifyMixed(id, result.sha256, result.size, result.claims);
+    } catch {
+      throw Error('LOCAL_ARCHIVE_MISMATCH');
+    }
+  }
 }

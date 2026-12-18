@@ -27,5 +27,5 @@ export async function runIntake(
     }
   }
 }
-export { decode as decodeSynthetic837, decodeSyntheticBatch } from './localRuns.js';
+export { decode as decodeSynthetic837, decodeSyntheticBatch } from './fixtureDecoder.js';
 export { indexMixedReceipt, previewMixedReceipt } from './mixedReceipt.js';

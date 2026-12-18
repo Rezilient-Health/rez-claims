@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.10 verify mixed receipt index integrity during worker recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.8 persist a synthetic multi-claim receipt index with idempotent replay |
-| Current item | B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership |
+| Previous item | B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership |
+| Current item | B2.10 verify mixed receipt index integrity during worker recovery |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/mixed-claim-identities / d5451c3 |
-| Scope / paths | Database mixed identity links and isolated registry tests. No organization or MPI inference. |
-| Next concrete step | Verify the mixed index and identity links against the original archive during synthetic worker startup. |
-| Next item in phase | B2.10 verify mixed receipt index integrity during worker recovery |
-| Next queued package | B2.10 verify mixed receipt index integrity during worker recovery |
+| Branch / base | fix/mixed-receipt-recovery / 4d685ea |
+| Scope / paths | Worker recovery, database integrity and isolated corruption checks. Synthetic archive only. |
+| Next concrete step | Show a read-only synthetic mixed-claim summary when opening an indexed receipt. |
+| Next item in phase | B2.11 expose stored mixed claim summaries from receipt detail |
+| Next queued package | B2.11 expose stored mixed claim summaries from receipt detail |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.9 evidence below. |
+| Verification | See dated B2.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -879,3 +879,7 @@ RP-1724 · §§6–8 and I8. Codex added a local shadow index with unique receip
 ### December 17, 2026 — B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership — awaiting_review
 
 RP-1724 · §§6–8. Codex added immutable person links to mixed claims. Only generated individual tokens in synthetic-v1 qualify. Disposable PostgreSQL verified backfill with two prior records, reuse of a pre-existing identity, six claims across two original receipts with three identities, transaction rollback on link failure, concurrent replay and no employer registration. Worker build passed. No organization ownership, production identity or MPI mapping. Migration not yet applied to local preview.
+
+### December 17, 2026 — B2.10 verify mixed receipt index integrity during worker recovery — awaiting_review
+
+RP-1724 · §§6–8. Codex added startup verification of archived bytes, index rows, audit and individual links. No implicit repair. The isolated drill rejected missing archives, conflicting registry records and an orphaned audit. npm run check passed 145 tests. Both local HTTP and SFTP drills, line proposal and desktop/mobile Operations with the independent presentation passed. test:handoff and retained backup restore passed with 14 submissions and six employer revisions. Applied the two additive migrations to the synthetic preview, preserving counts of 1,128 local claims and 1,130 receipts. No mixed rows added to the preview. Refreshed worker, all four services healthy. No live traffic, decisions or permission changes.
