@@ -24,6 +24,8 @@ On the escalated WM-10482 duplicate, choose **Simulate missing 837**. Reopen the
 
 Open WM-10481 after pricing and expand **Compare cost sharing** below the service lines. The fictional $1,060 allowance splits into $532 for the subscriber and $528 for the standard plan. In the high deductible example, the subscriber would owe the full $1,060. Choose **Dependent** to see the standard member share change to $772 because the family has $700 left toward its deductible.
 
+With **Subscriber** and **Sample balances** selected, enter **50** in **Preview % of billed**. The two lines total $756.25 at half of billed charges. The standard example allocates $471.25 to the member and $285 to the plan. This illustrative percentage applies across all lines and rounds each service to cents. **Clear preview** restores the original view. No schedule version is saved or activated.
+
 Choose **Unknown** under **Deductible progress** to see why the estimate needs a starting balance. Close the comparison and continue the walkthrough. The simulated bank and 835 still use the original $1,060. The same comparison is available on eligible, priced Local Claims under the service breakdown.
 
 ## Show a patient link escalation

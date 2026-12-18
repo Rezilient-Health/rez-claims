@@ -1,3 +1,4 @@
+import { percentageCents } from './percentage.js';
 import type { CanonicalClaim, LocalReview } from '@rez-claims/contracts';
 import { reviewGate } from './reviewGate.js';
 
@@ -79,7 +80,7 @@ export function localLine<T extends Service>(
     if (match.basis === 'PER_UNIT' && match.rate_cents !== null)
       allowed = BigInt(match.rate_cents) * BigInt(line.units);
     if (match.basis === 'PERCENT_OF_CHARGES' && match.percent_bps !== null)
-      allowed = (BigInt(line.billedCents) * BigInt(match.percent_bps) + 5000n) / 10000n;
+      allowed = percentageCents(line.billedCents, match.percent_bps);
     if (allowed === null) hold = 'UNSUPPORTED_RATE_OR_UNITS';
     else if (allowed < 0n || allowed > BigInt(Number.MAX_SAFE_INTEGER)) hold = 'BALANCE_ERROR';
     else if (allowed > BigInt(line.billedCents)) hold = 'BILLED_LESS_THAN_ALLOWED';

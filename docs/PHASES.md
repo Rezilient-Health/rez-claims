@@ -1,6 +1,6 @@
 # Phase plan
 
-**D5.7 verify rule candidates against current evidence and recorded approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.11 preview percentage pricing and cost sharing on one claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **D2.11** — Compare billed, recorded and hypothetical amounts with member and plan impact in Local Claims and Demo.
 - [x] **D5.7** — Check evidence exceptions, decision mismatches and incomplete runs in Operations, Local Claims and the independent Demo.
 - [x] **E2.17** — Verify that changed duplicate evidence pauses worklist actions and registered reporting, and confirm recovery after restoration.
 - [x] **E2.16** — Verify both synthetic sources under the run lock and show the original submission alongside the flagged encounter in Local Claims and Demo.

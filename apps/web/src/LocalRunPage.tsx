@@ -1005,6 +1005,7 @@ export function LocalRunPage() {
                           total={c.review.total}
                           lines={c.review.lines.map((l) => ({
                             date: l.serviceDate,
+                            billed: l.billed,
                             allowed: l.paid,
                           }))}
                         />

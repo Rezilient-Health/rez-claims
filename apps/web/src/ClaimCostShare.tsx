@@ -1,12 +1,24 @@
 import { useState } from 'react';
-import { claimCostShare, type ExampleLine } from '@rez-claims/domain/benefit-lab';
+import {
+  claimCostShare,
+  percentagePreview,
+  type ExampleLine,
+} from '@rez-claims/domain/benefit-lab';
 import { high, initial, standard } from './benefitExamples.js';
 import { money } from './demoModel.js';
 import './claimCostShare.css';
 
-export function ClaimCostShare({ lines, total }: { lines: ExampleLine[]; total: number }) {
+export function ClaimCostShare({
+  lines,
+  total,
+}: {
+  lines: (ExampleLine & { billed: number })[];
+  total: number;
+}) {
   const [member, setMember] = useState<'Subscriber' | 'Dependent'>('Subscriber');
   const [balance, setBalance] = useState('sample');
+  const [percent, setPercent] = useState('');
+  const preview = percentagePreview(lines, percent);
   const examples = [standard, high].map((plan) => {
     const opening =
       balance === 'missing'
@@ -21,7 +33,11 @@ export function ClaimCostShare({ lines, total }: { lines: ExampleLine[]; total: 
                   [member]: balance === 'met' ? plan.individual : 0,
                 },
           );
-    return { plan, split: claimCostShare(plan, opening, member, lines, total) };
+    return {
+      plan,
+      alternate: preview && claimCostShare(plan, opening, member, preview.lines, preview.total),
+      split: claimCostShare(plan, opening, member, lines, total),
+    };
   });
   return (
     <details className="claim-cost">
@@ -50,11 +66,48 @@ export function ClaimCostShare({ lines, total }: { lines: ExampleLine[]; total: 
             <option value="missing">Unknown</option>
           </select>
         </label>
+        <label>
+          Preview % of billed
+          <input
+            type="text"
+            inputMode="decimal"
+            maxLength={6}
+            placeholder="Use recorded rates"
+            value={percent}
+            onChange={(e) => setPercent(e.target.value)}
+          />
+        </label>
       </div>
       {balance === 'sample' && (
         <p>2026 credit · Subscriber $600, dependent $200. Both start 2027 at zero.</p>
       )}
       <div aria-live="polite">
+        {percent && (
+          <div className="cost-line">
+            {preview ? (
+              <>
+                <strong>
+                  Allowed at {percent}% · {money(total)} → {money(preview.total)}
+                </strong>
+                {lines.map((line, i) => (
+                  <div key={i}>
+                    Line {i + 1} · {money(line.billed)} billed · {money(line.allowed!)} →{' '}
+                    {money(preview.lines[i]!.allowed!)}
+                  </div>
+                ))}
+                <p>Each line rounds to cents. The same example balances apply to both amounts.</p>
+              </>
+            ) : (
+              <p>
+                Enter 0.01 to 100 with up to two decimals. Each service must price to at least one
+                cent.
+              </p>
+            )}
+            <button type="button" className="link" onClick={() => setPercent('')}>
+              Clear preview
+            </button>
+          </div>
+        )}
         {examples.some((e) => !e.split) ? (
           <p role="status">
             {balance === 'missing'
@@ -63,7 +116,7 @@ export function ClaimCostShare({ lines, total }: { lines: ExampleLine[]; total: 
           </p>
         ) : (
           examples.map(
-            ({ plan, split }) =>
+            ({ plan, split, alternate }) =>
               split && (
                 <section
                   key={plan.individual}
@@ -78,6 +131,18 @@ export function ClaimCostShare({ lines, total }: { lines: ExampleLine[]; total: 
                     <b>Member {money(split.responsibility)}</b>
                     <b>Plan {money(split.planShare)}</b>
                   </div>
+                  {alternate ? (
+                    <div className="cost-line">
+                      <strong>At {percent}% of billed</strong>
+                      <div className="cost-totals">
+                        <b>Preview member {money(alternate.responsibility)}</b>
+                        <b>Preview plan {money(alternate.planShare)}</b>
+                      </div>
+                    </div>
+                  ) : (
+                    preview && <p>Unable to split the preview. Check the service amounts.</p>
+                  )}
+                  {preview && <h4>Recorded pricing breakdown</h4>}
                   {split.rows.map((row) => (
                     <div key={row.id} className="cost-line">
                       <b>

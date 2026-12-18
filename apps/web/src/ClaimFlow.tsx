@@ -488,7 +488,11 @@ export function ClaimFlow({
             <ClaimCostShare
               key={c.id + '-' + c.run}
               total={total.allowed}
-              lines={c.pricedLines.map((l) => ({ date: c.serviceDate, allowed: l.allowed }))}
+              lines={c.pricedLines.map((l) => ({
+                date: c.serviceDate,
+                billed: l.billed,
+                allowed: l.allowed,
+              }))}
             />
           )}
           {remit && (

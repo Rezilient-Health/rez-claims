@@ -115,6 +115,14 @@ try {
     const high = panel.getByRole('region', { name: 'High deductible', exact: true });
     await standard.getByText(isDemo ? 'Member $532.00' : 'Member $125.00').waitFor();
     await high.getByText(isDemo ? 'Member $1,060.00' : 'Member $125.00').waitFor();
+    const rate = panel.getByLabel('Preview % of billed');
+    await rate.fill('50');
+    await standard.getByText(/Preview member/).waitFor();
+    if (isDemo) {
+      await panel.getByText('Allowed at 50% · $1,060.00 → $756.25').waitFor();
+      await standard.getByText('Preview member $471.25').waitFor();
+      await standard.getByText('Preview plan $285.00').waitFor();
+    }
     await checkResizing(p, panel);
     await checkPhonePanel(p, panel);
     await panel.getByLabel('Example member').selectOption('Dependent');
@@ -125,6 +133,10 @@ try {
     await progress.selectOption('missing');
     await panel.getByText(/Opening balance unavailable/).waitFor();
     assert.equal(await panel.locator('.cost-totals').count(), 0);
+    await rate.fill('101');
+    await panel.getByText(/Enter 0.01 to 100/).waitFor();
+    await panel.getByRole('button', { name: 'Clear preview' }).click();
+    assert.equal(await rate.inputValue(), '');
     await progress.selectOption('zero');
     await high.getByText('Plan $0.00').waitFor();
     await summary.click();

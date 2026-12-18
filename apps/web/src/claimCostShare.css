@@ -23,6 +23,7 @@
   gap: 6px;
   min-width: 0;
 }
+.claim-cost .cost-options input,
 .claim-cost .cost-options select {
   width: 100%;
   min-width: 0;

@@ -1,3 +1,4 @@
+import { percentageCents } from './percentage.js';
 import { LabPlan, LabOpening, LabEvent } from '@rez-claims/contracts';
 
 // Fictional two-person calendar-year family. Rebuild from the opening snapshot
@@ -176,4 +177,30 @@ export function claimCostShare(
   const planShare = result.rows.reduce((n, r) => n + r.planShare, 0);
   if (responsibility + planShare !== total) return;
   return { rows: result.rows, responsibility, planShare };
+}
+
+// A temporary alternative to the recorded allowance. Never apply a partial estimate.
+export function percentagePreview(lines: (ExampleLine & { billed: number })[], percent: string) {
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(percent) || !lines.length) return;
+  const [whole, fraction = ''] = percent.split('.');
+  const bps = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  if (bps < 1 || bps > 10000) return;
+  let total = 0;
+  const preview: ExampleLine[] = [];
+  for (const line of lines) {
+    if (
+      !Number.isSafeInteger(line.billed) ||
+      line.billed <= 0 ||
+      line.allowed === null ||
+      !Number.isSafeInteger(line.allowed) ||
+      line.allowed < 0 ||
+      line.allowed > line.billed
+    )
+      return;
+    const allowed = Number(percentageCents(line.billed, bps));
+    total += allowed;
+    if (!allowed || !Number.isSafeInteger(total)) return;
+    preview.push({ date: line.date, allowed });
+  }
+  return { lines: preview, total };
 }

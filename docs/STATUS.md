@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D5.7 verify rule candidates against current evidence and recorded approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D2.11 preview percentage pricing and cost sharing on one claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.17 flag inconsistent duplicate decisions across review and financial workflows |
-| Current item | D5.7 verify rule candidates against current evidence and recorded approval |
+| Previous item | D5.7 verify rule candidates against current evidence and recorded approval |
+| Current item | D2.11 preview percentage pricing and cost sharing on one claim |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ee3cbc0 |
-| Scope / paths | Handoff §§9–11. Read-only rule readiness and approval comparison, claim guidance and Demo, database and browser checks. No automatic decisions. |
-| Next concrete step | Compare the pilot results with independently approved expectations and agree on the production decision controls |
-| Next item in phase | D5.2 confirm production finalization gates and human acceptance criteria |
-| Next queued package | D5.2 confirm production finalization gates and human acceptance criteria |
+| Branch / base | feat/patient-link-alerts / e2f6d6d |
+| Scope / paths | Handoff §9. Synthetic percentage illustration in domain benefit lab, shared claim UI and mobile tests. No active rate changes. |
+| Next concrete step | Review the line rounding and member shares against approved examples when available |
+| Next item in phase | D2.4 validate approved benefit responsibility and accumulator examples |
+| Next queued package | D2.4 validate approved benefit responsibility and accumulator examples |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D5.7 evidence below. |
+| Verification | See dated D2.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -971,3 +971,7 @@ Codex extended the duplicate checks from E2.16 across local runs, Operations, wo
 Codex added current evidence checks, separate approval verification, incomplete run suppression and a limited readiness summary in the synthetic pilot export. See CLAIMS_AUTOMATION, OPERATIONS_WORKSPACE and REVIEW_PREVIEW. Local Claims shows the reasons behind the rule result. Demo shows its own current run history. No access grants, claim actions, model calls or payment behavior changed. Review remains mandatory. An independently approved contract, high-confidence cross-check and human pilot acceptance are still outstanding.
 
 `npm run check` passed 154 tests. `node scripts/pilot-evidence.mjs` passed for both 835 timings, including malformed, incomplete and repeated evidence. Four disposable PostgreSQL tests passed in local-runs.postgres.mjs and exchange.postgres.mjs with fake S3. The four-case set had two candidates. `node scripts/alert-browser.mjs` verified an altered roster suppressed all five fresh candidates until restoration. `node scripts/isolated-operations.mjs` verified drill-down, export, desktop and phone layouts and the original walkthrough. `node scripts/phone-demo.mjs` passed before and after approval at 320, 390 and 430 CSS pixels. The local preview also passed a 659-pixel check. The latest saved run had four candidates because a professional claim had escalation history. Existing data was unchanged. Physical device review remains pending. The existing pg client concurrency deprecation persists.
+
+### December 17, 2026 — D2.11 preview percentage pricing and cost sharing on one claim — awaiting_review
+
+Codex added a read-only percentage preview to ClaimCostShare in Local Claims and Demo, documented in docs/REVIEW_PREVIEW.md. The domain benefit lab shares per-service rounding with localPricing. No role changes, writes, active pricing changes or payment effects. A single illustrative percentage covers all lines. Contract and benefit decisions remain open. npm run check passed 156 tests. scripts/isolated-operations.mjs passed with disposable PostgreSQL, both claim views, resize checks including 659px and the full presentation. The existing pg client concurrency deprecation warning remains. scripts/phone-demo.mjs passed all 18 actions plus patient recovery and duplicate review at 320, 390 and 430px.

@@ -66,6 +66,12 @@ try {
           const summary = page.locator('.claim-cost summary');
           await tap(summary, 'Compare cost sharing');
           await page.getByText('Member $532.00', { exact: true }).waitFor();
+          await page.getByLabel('Preview % of billed').fill('50');
+          await page.getByText('Preview member $471.25').waitFor();
+          await tap(
+            page.getByRole('button', { name: 'Clear preview' }),
+            'Restore recorded allowance',
+          );
           await page.getByLabel('Deductible progress').selectOption('missing');
           await page.getByText(/Opening balance unavailable/).waitFor();
           await tap(summary, 'Close cost sharing');

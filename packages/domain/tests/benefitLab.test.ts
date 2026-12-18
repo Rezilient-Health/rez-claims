@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { LabEvent, LabPlan, LabOpening } from '@rez-claims/contracts';
 import {
   claimCostShare,
+  percentagePreview,
   openingImpact,
   benefitImpact,
   simulateBenefits,
@@ -252,4 +253,29 @@ test('incomplete pricing, missing year or mismatched total withholds the entire 
     undefined,
   );
   assert.equal(claimCostShare(plan, opening, 'Subscriber', [line], 501), undefined);
+});
+
+test('percentage preview rounds each service, preserves original pricing and balances both shares', () => {
+  const line = Object.freeze({ date: '2026-01-02', billed: 10001, allowed: 4200 });
+  const lines = [line, line];
+  const preview = percentagePreview(lines, '50.00')!;
+  assert.equal(preview.total, 10002);
+  assert.equal(percentagePreview(lines, '12.34')?.total, 2468);
+  const split = claimCostShare(plan, opening, 'Subscriber', preview.lines, preview.total)!;
+  assert.equal(split.responsibility, 5200);
+  assert.equal(split.planShare, 4802);
+  assert.equal(line.allowed, 4200);
+});
+test('percentage preview rejects partial totals, unsafe charges and malformed rates', () => {
+  const line = { billed: 10000, allowed: 5000 };
+  for (const input of ['', '0', '-5', '100.01', '1e1', '2.555', '5%'])
+    assert.equal(percentagePreview([line], input), undefined);
+  for (const billed of [0, -1, 1.1, 4999, Infinity])
+    assert.equal(percentagePreview([line, { ...line, billed }], '100'), undefined);
+  assert.equal(percentagePreview([line, { ...line, allowed: null }], '100'), undefined);
+  assert.equal(percentagePreview([line, { billed: 1, allowed: 1 }], '0.01'), undefined);
+  assert.equal(
+    percentagePreview([line, { ...line, billed: Number.MAX_SAFE_INTEGER }], '100'),
+    undefined,
+  );
 });
