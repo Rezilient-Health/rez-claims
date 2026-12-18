@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { cp, readFile } from 'node:fs/promises';
 import { paymentRegister } from '@rez-claims/contracts';
@@ -27,6 +27,11 @@ async function loseConfirmation(source, bank, trigger) {
       try {
         await api.run('reviewer', { action: 'approve', id, version });
         await api.run('finance', { action: 'reserve', id, version: version + 1 });
+        const beforeAuthorization = archiveDatabase('pg_dump', source.name, [
+          '-Fc',
+          '--no-owner',
+          '--no-acl',
+        ]);
         const command = { action: 'initiate', id, version: version + 2 };
         await assert.rejects(api.run('finance', command), /command_conflict/);
         assert.equal(bank.submissions(), 1);
@@ -35,7 +40,7 @@ async function loseConfirmation(source, bank, trigger) {
         const [run] = await store.list(undefined, ids[0]);
         const pending = run.claims.find((c) => c.id === id);
         assert.equal(pending.bankDispatch.state, 'PENDING');
-        return { batch: ids[0], pending, command, record };
+        return { batch: ids[0], pending, command, record, beforeAuthorization };
       } finally {
         api.close();
         await store.close();
@@ -133,29 +138,89 @@ async function resume(target, bank, { batch, pending, command, record }, trigger
   }
 }
 
+// An older snapshot has the reservation but no local authority to adopt the bank result.
+async function olderSnapshot(target, bank, { batch, command, record }) {
+  const { id } = command;
+  const store = createLocalClaims(target.url, undefined, false, bank.client);
+  const api = await operatorLab(store);
+  try {
+    const finance = await api.issue('finance');
+    const res = await api.request(finance.jwt, command);
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).reason, 'bank_authorization_missing');
+    const [run] = await store.list(undefined, batch);
+    const claim = run.claims.find((c) => c.id === id);
+    assert.equal(claim.bankIssue, true);
+    assert.equal(claim.bankDispatch, undefined);
+    assert.equal(claim.payment, 'RESERVED');
+    assert.equal(claim.remit, 'NONE');
+    assert.equal(paymentRegister(run).paid, 0);
+    assert.equal(paymentRegister(run).reserved, 12500);
+    const event = claim.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
+    assert.equal(event.evidence_ref, record.bankReference);
+    assert.equal(event.amount, 12500);
+    assert.equal((await store.worklist({ kind: 'INITIATE' })).total, 0);
+    assert.equal((await store.worklist({ kind: 'BANK_HISTORY_CONFLICT' })).total, 1);
+    assert.ok(
+      (await store.alerts({ team: 'Finance' })).rows.some(
+        (r) => r.kind === 'Bank history conflict',
+      ),
+    );
+    const audit = await target.db.query(
+      "SELECT employee_id FROM audit_events WHERE entity_id=$1 AND action='BANK_AUTHORIZATION_MISSING'",
+      [id],
+    );
+    assert.deepEqual(audit.rows, [{ employee_id: finance.employeeId }]);
+  } finally {
+    api.close();
+    await store.close();
+  }
+  const offline = createLocalClaims(target.url);
+  try {
+    const [run] = await offline.list(undefined, batch);
+    const claim = run.claims.find((c) => c.id === id);
+    const retry = { ...command, version: claim.version };
+    const finance = { role: 'finance', employeeId: randomUUID() };
+    await assert.rejects(offline.command(retry, 'finance', finance), /BANK_EVIDENCE_MISMATCH/);
+    await target.db.query(
+      "DELETE FROM local_events WHERE claim_id=$1 AND action='BANK_AUTHORIZATION_MISSING'",
+      [id],
+    );
+    await assert.rejects(offline.command(retry, 'finance', finance), /BANK_EVIDENCE_MISMATCH/);
+    assert.equal((await offline.unsent()).length, 0);
+    assert.equal(bank.submissions(), 1);
+  } finally {
+    await offline.close();
+  }
+}
+
 for (const trigger of ['INITIATION', 'SETTLEMENT']) {
   const bank = await mockBank();
   try {
     await sandbox(async (source) => {
       const saved = await loseConfirmation(source, bank, trigger);
       const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
-      await sandbox(
-        async (target) => {
-          archiveDatabase(
-            'pg_restore',
-            target.name,
-            ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
-            dump,
-          );
-          await cp(source.root, target.root, { recursive: true });
-          await resume(target, bank, saved, trigger);
-        },
-        { migrate: false },
-      );
+      for (const [snapshot, check] of [
+        [saved.beforeAuthorization, olderSnapshot],
+        [dump, resume],
+      ])
+        await sandbox(
+          async (target) => {
+            archiveDatabase(
+              'pg_restore',
+              target.name,
+              ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+              snapshot,
+            );
+            await cp(source.root, target.root, { recursive: true });
+            await check(target, bank, saved, trigger);
+          },
+          { migrate: false },
+        );
     });
     console.log(
       trigger +
-        ' passed with a lost reply, restored authorization, concurrent lookup, one bank POST, one 835 and one reconciliation.',
+        ' passed with a pre-authorization hold, lost reply, restored authorization, concurrent lookup, one bank POST, one 835 and one reconciliation.',
     );
   } finally {
     bank.close();

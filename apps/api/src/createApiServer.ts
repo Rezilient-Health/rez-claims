@@ -59,6 +59,8 @@ function conflict(error: unknown, code: string) {
         return { error: code, reason: 'independent_finance' };
       case 'EMPLOYER_EVIDENCE_MISMATCH':
         return { error: code, reason: 'employer_history' };
+      case 'BANK_AUTHORIZATION_MISSING':
+        return { error: code, reason: 'bank_authorization_missing' };
       case 'BANK_REJECTED':
         return { error: code, reason: 'bank_rejected' };
       case 'AWAITING_FUNDS':

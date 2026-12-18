@@ -11,7 +11,7 @@ export async function dispatchStep(
   version: number,
   amount: number,
   employee: EmployeeAudit | undefined,
-  step: BankStep | undefined,
+  step: Exclude<BankStep, { unmatched: BankRecord }> | undefined,
 ): Promise<PreparedPayout | undefined> {
   const prior = await tx.local_bank_dispatch.findUnique({ where: { claim_id: id } });
   if (!step) {

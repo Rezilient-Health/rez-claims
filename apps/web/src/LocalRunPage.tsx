@@ -240,6 +240,7 @@ export function LocalRunPage() {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
   const checks = batch && c ? localChecks(batch, c.id) : undefined;
   const checkPanel = useCheckPanel(c?.id + ':' + c?.version + ':' + role, () =>
     showActions(c?.id ?? ''),
@@ -1028,8 +1029,18 @@ export function LocalRunPage() {
                     )}
                     {c.bankIssue && (
                       <aside role="alert">
-                        Check bank history. Ask Finance to compare the original bank statement,
-                        amount and return reference with the payment history before continuing.
+                        {unmatchedBank ? (
+                          <>
+                            <strong>Bank instruction found without local authorization</strong>
+                            <p>
+                              Finance must compare the original authorization and bank statement.
+                              Keep funds reserved and do not repeat the payout.
+                            </p>
+                            <p>Bank reference · {unmatchedBank.evidence_ref}</p>
+                          </>
+                        ) : (
+                          'Check bank history. Ask Finance to compare the original bank statement, amount and return reference with the payment history before continuing.'
+                        )}
                       </aside>
                     )}
                     {mismatch && (

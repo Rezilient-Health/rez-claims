@@ -20,6 +20,10 @@ export async function checkCommandAccess(response: Response) {
       throw new VerificationError(
         'Payment paused. Ask Finance to verify the signed reviewer and reservation records before continuing.',
       );
+    case 'bank_authorization_missing':
+      throw new BankStatusError(
+        'The bank already has this instruction. Local authorization is missing. Finance must reconcile the original records before continuing. No new payout was sent.',
+      );
     case 'bank_rejected':
       throw new BankStatusError(
         'The test bank rejected the payout. Keep the reservation on hold and ask Finance to check the original instruction.',

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
-| Current item | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
+| Previous item | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
+| Current item | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4d4817d |
-| Scope / paths | Disposable PostgreSQL restore, loopback bank and signed Finance actions. No live payments or partner files. |
-| Next concrete step | Review the lookup-only restore drill and check older snapshots that predate the bank authorization |
-| Next item in phase | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
-| Next queued package | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
+| Branch / base | feat/patient-link-alerts / 8e1e004 |
+| Scope / paths | Local synthetic bank, Finance hold and audit, claims UI and earlier backup recovery. No release or automatic payment. |
+| Next concrete step | Review missing authorization evidence and verify the bank reference can be located from Finance |
+| Next item in phase | F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile |
+| Next queued package | F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.18 evidence below. |
+| Verification | See dated F2.19 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1167,3 +1167,7 @@ Version 5 verifies four bank instructions, their reservations and Finance review
 ### December 18, 2026 — F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission — awaiting_review
 
 npm run test:restore passed on disposable PostgreSQL. Both 835 timing options recovered an accepted payment after response loss, denied reviewer lookup and premature settlement, allowed only one competing Finance lookup to advance, and verified one $125 submission, one published 835 with matching hash and one reconciliation. All bank and acknowledgment data were synthetic. Production connector behavior remains unverified.
+
+### December 18, 2026 — F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation — awaiting_review
+
+A matching synthetic bank instruction without local authorization now records a Finance hold at preflight. The restored reservation remains unpaid and cannot be retried. dispatch-restore passed for both timing settings including a missing local event and a surviving signed audit. dispatch-references, bank-dispatch-drill, return-review and bank-review-browser passed in isolated PostgreSQL. npm run check passed 181 tests and demo-scenarios plus demo-handoff passed. This check requires a visible bank record. Resolution and reissue policy remain open.

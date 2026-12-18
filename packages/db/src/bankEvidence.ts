@@ -3,13 +3,17 @@ import { Prisma } from './generated/prisma/client.js';
 
 // Runs have separate row locks. Serialize the same bank UUID across runs and
 // event columns, then read committed postings in a separate statement.
+export async function lockBankReference(tx: Prisma.TransactionClient, reference: string) {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
+    hashtextextended('local-bank:' || ${reference}::uuid::text, 0))`;
+}
+
 export async function bankPosting(
   tx: Prisma.TransactionClient,
   reference: string,
   settlementClaim?: string,
 ) {
-  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
-    hashtextextended('local-bank:' || ${reference}::uuid::text, 0))`;
+  await lockBankReference(tx, reference);
   const dispatch = await tx.local_bank_dispatch.findUnique({
     where: { bank_reference: reference },
     select: { claim_id: true, outcome: true },
@@ -24,7 +28,13 @@ export async function bankPosting(
 export async function postedEvent(tx: Prisma.TransactionClient, reference: string) {
   const matches = await tx.local_events.findMany({
     where: {
-      OR: [{ bank_reference: reference }, { action: 'PAYMENT_RETURNED', evidence_ref: reference }],
+      OR: [
+        { bank_reference: reference },
+        {
+          action: { in: ['PAYMENT_RETURNED', 'BANK_AUTHORIZATION_MISSING'] },
+          evidence_ref: reference,
+        },
+      ],
     },
     select: { claim_id: true, action: true, amount: true },
     take: 2,
@@ -79,7 +89,11 @@ export async function bankIssues(
         ('INITIATE','BANK_MISMATCH','SETTLE','RECONCILE','PAYMENT_RETURNED','RETURN_REVIEWED','PAYOUT_REVIEWED')
     ) evidence ON TRUE
     WHERE TRUE ${filter} AND (
-      evidence.total=num_nonnulls(i.id,m.id,s.id,f.id,b.id,v.id,pr.id)
+      NOT EXISTS (SELECT FROM local_events x WHERE x.action='BANK_AUTHORIZATION_MISSING'
+        AND (x.claim_id=c.id OR x.evidence_ref IN (d.bank_reference,m.bank_reference,s.bank_reference,b.evidence_ref)))
+      AND NOT EXISTS (SELECT FROM audit_events x WHERE x.entity='local_claim'
+        AND x.entity_id=c.id AND x.action='BANK_AUTHORIZATION_MISSING')
+      AND evidence.total=num_nonnulls(i.id,m.id,s.id,f.id,b.id,v.id,pr.id)
       AND evidence.total=evidence.actions AND (evidence.total=0 OR evidence.valid)
       AND (pr.id IS NULL OR (d.outcome='REJECTED' AND pr.actor='simulated finance'
         AND pr.revision=d.version+1 AND pr.amount=d.amount AND pr.evidence_ref=d.bank_reference

@@ -10,7 +10,7 @@ import {
   type SyntheticClaimBank,
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
-import { bankIssues, verifyBank, bankPosting, postedEvent } from './bankEvidence.js';
+import { bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
@@ -811,6 +811,23 @@ export function createLocalClaims(
     } else if (action === 'initiate' && payment === 'RESERVED') {
       await requireIndependentFinance(tx, id, 'initiate', employee);
       await verifyBank(tx, id);
+      if (typeof bankStep === 'object' && 'unmatched' in bankStep) {
+        const record = bankStep.unmatched;
+        if (employee?.role !== 'finance' || command.lookupOnly ||
+            record.clientReference !== id || record.amountCents !== amount)
+          throw Error('BANK_MISMATCH');
+        // Another reviewer may have authorized this payment during lookup.
+        if (await tx.local_bank_dispatch.findUnique({ where: { claim_id: id } }))
+          throw Error('BANK_OUTCOME_UNKNOWN');
+        await lockBankReference(tx, record.bankReference);
+        await tx.local_claims.update({
+          where: { id, version: c.version },
+          data: { version: { increment: 1 } },
+        });
+        await event(tx, id, c.version + 1, 'BANK_AUTHORIZATION_MISSING', 'simulated finance',
+          amount, undefined, { actor_id: approver, evidence_ref: record.bankReference }, employee);
+        return;
+      }
       const prepared = await dispatchStep(tx, id, command.version, amount, employee, bankStep);
       if (
         command.action === 'initiate' &&
