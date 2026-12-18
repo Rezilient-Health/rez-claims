@@ -331,6 +331,7 @@ async function exercise(transport, response) {
         assert.equal(bank.submissions(), 1);
         assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
 
+        assert.equal(await worker.pendingReply(c.id), null);
         corruptResponse = false;
         responses.set(responseKey, ackBytes);
         assert.equal((await poller.poll(now)).recorded, 1);
@@ -358,6 +359,14 @@ async function exercise(transport, response) {
           store.command({ action: 'acknowledge', id: c.id, version: c.version, ...ack }),
           /EMPLOYEE_EVIDENCE_REQUIRED/,
         );
+        if (process.argv.includes('--restore')) {
+          const { restoreReply } = await import('./reply-restore.mjs');
+          const delivery = await receipts.delivery(digest(responseKey), listed.revision);
+          await restoreReply({
+            name, root, id, claim: c, response, receiptId: delivery.receipt_id,
+            hash: listed.revision, pending: true,
+          });
+        }
         await move('acknowledge', ack);
         const recorded = await claim();
         const delivery = await receipts.delivery(digest(responseKey), listed.revision);

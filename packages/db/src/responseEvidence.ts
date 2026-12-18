@@ -43,6 +43,18 @@ export async function labReplyReceipts(tx: Prisma.TransactionClient, documentIds
   };
 }
 
+export function pendingLabReply(
+  lookup: Awaited<ReturnType<typeof labReplyReceipts>>,
+  doc: { id: string; claim_id: string; sha256: string },
+) {
+  for (const response of replies) {
+    const receipt = lookup(doc.id, doc.claim_id, doc.sha256, response);
+    if (receipt === undefined) return undefined;
+    if (receipt) return { response, receipt };
+  }
+  return null;
+}
+
 // The existing synthetic exchange writes three verified copies of a reply.
 // Verify those same objects at response recording and again at reconciliation.
 export function expectedReply(
@@ -239,6 +251,8 @@ async function checkResponses(
       } else if (requests.length) return false;
       if (!response)
         return (
+          (s3 || pendingLabReply(receiptFor, { ...d, sha256: d.sha256 }) !== null) &&
+          !d.response_kind && !d.response_result &&
           c.remit_state === 'SENT' &&
           !responses.length &&
           !d.responded_at &&

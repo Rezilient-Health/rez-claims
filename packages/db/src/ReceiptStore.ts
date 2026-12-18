@@ -1,5 +1,5 @@
 import { mixedIntake } from '@rez-claims/domain';
-import { labReplyReceipts, responseIssues } from './responseEvidence.js';
+import { labReplyReceipts, pendingLabReply, responseIssues } from './responseEvidence.js';
 import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
@@ -129,6 +129,42 @@ export function createReceiptStore(url: string) {
           after = event.id;
         }
         if (events.length < 100) return;
+      }
+    },
+
+    async *pendingLabReplies(claimId?: string) {
+      if (claimId && (await responseIssues(db, { claim: claimId })).size)
+        throw Error('LOCAL_ARCHIVE_MISMATCH');
+      let after: string | undefined;
+      for (;;) {
+        const docs = await db.local_documents.findMany({
+          where: {
+            kind: '835', sent_at: { not: null }, responded_at: null,
+            claim: { remit_state: 'SENT', batch: { s3_demo: false } },
+            ...(claimId ? { claim_id: claimId } : {}),
+            ...(after ? { id: { gt: after } } : {}),
+          },
+          select: { id: true, sha256: true, claim_id: true, claim: { select: { version: true } } },
+          orderBy: { id: 'asc' },
+          take: 100,
+        });
+        const lookup = await labReplyReceipts(db, docs.map((d) => d.id));
+        for (const doc of docs) {
+          after = doc.id;
+          if (!doc.sha256) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          const pending = pendingLabReply(lookup, { ...doc, sha256: doc.sha256 });
+          if (pending === null) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          if (!pending) continue;
+          const { receipt, response } = pending;
+          yield {
+            sha256: receipt.sha256, size: receipt.size, receiptId: receipt.receipt_id,
+            command: {
+              action: 'acknowledge', id: doc.claim_id, version: doc.claim.version,
+              documentId: doc.id, response,
+            },
+          };
+        }
+        if (docs.length < 100) return;
       }
     },
 

@@ -122,8 +122,12 @@ The isolated HTTP and SFTP runs record the inbound reply receipt on the claim's 
 
 When the lab worker restarts, it verifies the referenced reply bytes in the lab response archive. If the preflight fails, preserve the database and the original files. Restore the matching archived copy and receipt evidence before restarting. Sending a new payment or generating a new reply would not repair the original audit record.
 
+### Recover a pending exchange reply
+
+In the isolated HTTP and SFTP drills, the worker also checks replies archived before a crash interrupted acknowledgment. Calling `pendingReply(claimId)` verifies the original bytes against the receipt and the sent 835. It returns a proposed action for administrator review. Repeating the lookup has no side effects. Missing archive evidence or conflicting replies require investigation. Acknowledgment records the original receipt once and leaves bank settlement for Finance.
+
 ### Restore a recorded exchange reply
 
-Run `npm run test:exchange -- --restore --browser` with the local Compose PostgreSQL service and a built app. Each case uses a generated database and directory. After settlement, the rehearsal restores a PostgreSQL dump and copies the matching fixture archives to an isolated target with exchange access disabled. It verifies the claim before and after removing individual audit records and substituting a same-length response. Only the disposable copy is changed.
+Run `npm run test:exchange -- --restore --browser` with the local Compose PostgreSQL service and a built app. Each case uses a generated database and directory. The first snapshot tests recovery before acknowledgment with the exchange disconnected. After settlement, the rehearsal restores a PostgreSQL dump and copies the matching fixture archives to an isolated target with exchange access disabled. It verifies the claim before and after removing individual audit records and substituting a same-length response. Only the disposable copy is changed.
 
 If the lab worker rejects a restored reply, compare the claim event, administrator audit, receipt archive audit and original response bytes. Restore the matching evidence together. Keep reconciliation on hold if any part cannot be recovered. Recording a new response would obscure the missing history.

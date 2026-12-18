@@ -58,12 +58,15 @@ export async function localRuns(
     const bytes = await storage.readVerifiedArchive(evidence.sha256);
     if (!bytes || BigInt(bytes.length) !== evidence.size) throw Error('LOCAL_ARCHIVE_MISMATCH');
   }
+  let replies: LocalFolderExchangeAdapter | undefined;
   try {
     await verifyMixedArchives(receipts, archive);
     for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
     if (lab) {
-      const replies = await LocalFolderExchangeAdapter.create(join(root, 'responses'));
+      replies = await LocalFolderExchangeAdapter.create(join(root, 'responses'));
       for await (const evidence of receipts.labResponseEvidence())
+        await verifyArchive(evidence, replies);
+      for await (const evidence of receipts.pendingLabReplies())
         await verifyArchive(evidence, replies);
     }
     // Remote transports have independent pickup semantics and no retained local copy.
@@ -146,6 +149,15 @@ export async function localRuns(
     await priceBatch(claims, batch, rosters, schedules);
   }
   return {
+    // Read-only proposal. Only a separate signed administrator action can record it.
+    async pendingReply(claimId: string) {
+      if (!replies || !claimId) return null;
+      for await (const evidence of receipts.pendingLabReplies(claimId)) {
+        await verifyArchive(evidence, replies);
+        return { receiptId: evidence.receiptId, command: evidence.command };
+      }
+      return null;
+    },
     async tick() {
       if (!lab) await claims.scheduledTick();
       for (const b of await claims.pending()) {

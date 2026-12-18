@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { cp, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLocalClaims } from '@rez-claims/db';
+import { operatorLab } from './operator-lab.mjs';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { archiveDatabase, sandbox } from './recovery-lab.mjs';
 
 // Restore only freshly generated loopback databases. Keep all exchange and bank
 // clients disconnected so a restored worker cannot reissue an external effect.
-export async function restoreReply({ name, root, id, claim, response, receiptId, hash }) {
+export async function restoreReply({ name, root, id, claim, response, receiptId, hash, pending = false }) {
   if (process.env.CLAIMS_RESTORE_LOCAL_PORT && process.env.CLAIMS_RESTORE_LOCAL_PORT !== '54329')
     throw Error('EXCHANGE_RESTORE_PORT_MISMATCH');
   const dump = archiveDatabase('pg_dump', name, ['-Fc', '--no-owner', '--no-acl']);
@@ -44,10 +45,19 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
           await worker.close();
         }, /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
       };
+      const proposal = pending ? {
+        receiptId,
+        command: {
+          action: 'acknowledge', id: claim.id, version: claim.version,
+          documentId: claim.documents.find((doc) => doc.kind === '835').id, response,
+        },
+      } : null;
       const verify = async () => {
         const worker = await start();
         try {
+          assert.deepEqual(await worker.pendingReply(claim.id), proposal);
           await worker.tick();
+          assert.deepEqual(await worker.pendingReply(claim.id), proposal);
           assert.deepEqual(await snapshot(), claim);
           assert.equal(effects, 0);
         } finally {
@@ -59,8 +69,10 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
         // Remove one side of each relationship in the disposable copy, then
         // recover only from its saved row, preserving original IDs and timestamps.
         for (const [table, key, value, action] of [
-          ['local_events', 'claim_id', claim.id, response],
-          ['audit_events', 'entity_id', claim.id, response],
+          ...pending ? [] : [
+            ['local_events', 'claim_id', claim.id, response],
+            ['audit_events', 'entity_id', claim.id, response],
+          ],
           ['audit_events', 'entity_id', receiptId, 'FILE_ARCHIVED'],
         ]) {
           await db.query(
@@ -82,6 +94,30 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
         await rename(path, join(target.root, 'damaged-reply.bin'));
         await rename(original, path);
         await verify();
+        if (pending) {
+          const operators = await operatorLab(store);
+          const worker = await start();
+          try {
+            const { command } = await worker.pendingReply(claim.id);
+            await operators.denied('finance', command);
+            assert.deepEqual(await snapshot(), claim);
+            await operators.run('admin', command);
+            const recorded = await snapshot();
+            assert.equal(recorded.payment, 'INITIATED');
+            assert.equal(recorded.remit, response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED');
+            assert.deepEqual(recorded.events.filter((e) => e.action === response)
+              .map((e) => e.evidence_ref), [receiptId]);
+            assert.equal(await worker.pendingReply(claim.id), null);
+            await operators.run('admin', command);
+            assert.deepEqual(await snapshot(), recorded);
+            assert.equal(effects, 0);
+            console.log(response + ' recovered offline with one administrator acknowledgment.');
+          } finally {
+            await worker.close();
+            await operators.close();
+          }
+          return;
+        }
         console.log(
           response + ' restored. Missing events, missing audits and changed bytes blocked startup.',
         );
