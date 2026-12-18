@@ -176,3 +176,50 @@ test('missing duplicate evidence survives replay and restoration leaves approval
   assert.equal(attempt('Prepare payment run'), false);
   replay();
 });
+
+test('a bank mismatch keeps the original payout on hold until Finance confirms the corrected notice', (t) => {
+  const { get, attempt, run, replay } = fixture(t, 1);
+  run(
+    ...toEligibility,
+    'Check eligibility',
+    'Price claim',
+    'Escalate review',
+    'Resolve hold',
+    'Approve claim',
+    'Prepare payment run',
+    'Confirm funding',
+    'Approve payment',
+    'Record initiation',
+    'Send remittance',
+  );
+  assert.equal(get().resolved, true);
+  assert.equal(attempt('Simulate bank mismatch'), false);
+  run('Match 999', 'Simulate bank mismatch');
+  assert.equal(attempt('Confirm corrected settlement'), false);
+  for (const stage of ['bankMismatch', 'bankCorrection']) {
+    assert.equal(get().stage, stage);
+    assert.equal(get().status, 'Escalated');
+    assert.equal(get().resolved, false);
+    for (const action of [
+      'Restart demo',
+      'Record initiation',
+      'Send remittance',
+      'Confirm settlement',
+      'Reconcile payment',
+      'Resolve hold',
+      'Reopen',
+    ] as const)
+      assert.equal(attempt(action), false);
+    replay();
+    if (stage === 'bankMismatch') run('Request corrected confirmation');
+  }
+  run('Confirm corrected settlement');
+  assert.equal(get().status, 'Reviewed');
+  assert.equal(get().resolved, true);
+  assert.equal(attempt('Confirm corrected settlement'), false);
+  run('Reconcile payment');
+  assert.equal(get().stage, 'complete');
+  assert.equal(get().history.filter((e) => e.action === 'Record initiation').length, 1);
+  assert.equal(get().history.filter((e) => e.action === 'Send remittance').length, 1);
+  replay();
+});

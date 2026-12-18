@@ -137,7 +137,9 @@ const transitions: Record<Claim['stage'], Transitions> = {
   initiation: { 'Record initiation': 'remittance' },
   remittance: { 'Send remittance': 'acknowledgment' },
   acknowledgment: { 'Match 999': 'settlement' },
-  settlement: { 'Confirm settlement': 'reconciliation' },
+  settlement: { 'Confirm settlement': 'reconciliation', 'Simulate bank mismatch': 'bankMismatch' },
+  bankMismatch: { 'Request corrected confirmation': 'bankCorrection' },
+  bankCorrection: { 'Confirm corrected settlement': 'reconciliation' },
   reconciliation: { 'Reconcile payment': 'complete' },
   complete: {},
   quarantine: { 'Resubmit correction': 'receipt' },
@@ -184,9 +186,15 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
     next = { ...next, 'Simulate patient mismatch': 'held' };
   // Keep an approved reservation visible until the simulated payment reconciles.
   if (
-    ['initiation', 'remittance', 'acknowledgment', 'settlement', 'reconciliation'].includes(
-      claim.stage,
-    )
+    [
+      'initiation',
+      'remittance',
+      'acknowledgment',
+      'settlement',
+      'bankMismatch',
+      'bankCorrection',
+      'reconciliation',
+    ].includes(claim.stage)
   )
     return next;
   return { ...next, 'Restart demo': 'receipt' };
@@ -210,9 +218,15 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
     claim.status = destination === 'pricing' ? 'Pending' : 'In review';
   } else if (destination === 'review') {
     claim.status = 'In review';
-  } else if (destination === 'held' || destination === 'quarantine' || destination === 'rejected') {
+  } else if (
+    destination === 'bankMismatch' ||
+    destination === 'bankCorrection' ||
+    destination === 'held' ||
+    destination === 'quarantine' ||
+    destination === 'rejected'
+  ) {
     claim.status = 'Escalated';
-  } else if (destination === 'approved') {
+  } else if (destination === 'approved' || destination === 'reconciliation') {
     claim.status = 'Reviewed';
   }
 }
@@ -272,6 +286,14 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
+          ...(['bankMismatch', 'bankCorrection'].includes(c.stage)
+            ? {
+                reason: 'Bank amount mismatch',
+                resolved: false,
+                evidence:
+                  'The original bank notice is $10 below the approved amount. Finance must verify a corrected confirmation against the original trace and 835.',
+              }
+            : {}),
           ...(c.history.at(-1)?.action === 'Simulate missing 837'
             ? {
                 reason: 'Check duplicate evidence',

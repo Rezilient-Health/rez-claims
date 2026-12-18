@@ -15,6 +15,8 @@ export const DemoStage = z.enum([
   'remittance',
   'acknowledgment',
   'settlement',
+  'bankMismatch',
+  'bankCorrection',
   'reconciliation',
   'complete',
   'quarantine',
@@ -53,6 +55,9 @@ export const ReviewAction = z.enum([
   'Send remittance',
   'Match 999',
   'Confirm settlement',
+  'Simulate bank mismatch',
+  'Request corrected confirmation',
+  'Confirm corrected settlement',
   'Reconcile payment',
   'Restart demo',
 ]);

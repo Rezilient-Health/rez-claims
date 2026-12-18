@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D2.11 preview percentage pricing and cost sharing on one claim · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.25 rehearse a payment mismatch and Finance recovery in Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D5.7 verify rule candidates against current evidence and recorded approval |
-| Current item | D2.11 preview percentage pricing and cost sharing on one claim |
+| Previous item | D2.11 preview percentage pricing and cost sharing on one claim |
+| Current item | G3.25 rehearse a payment mismatch and Finance recovery in Demo |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / e2f6d6d |
-| Scope / paths | Handoff §9. Synthetic percentage illustration in domain benefit lab, shared claim UI and mobile tests. No active rate changes. |
-| Next concrete step | Review the line rounding and member shares against approved examples when available |
-| Next item in phase | D2.4 validate approved benefit responsibility and accumulator examples |
-| Next queued package | D2.4 validate approved benefit responsibility and accumulator examples |
+| Branch / base | feat/patient-link-alerts / 77e8b5e |
+| Scope / paths | Handoff §12. Synthetic Demo API, command schema, queue, pipeline and mobile tests. No financial writes. |
+| Next concrete step | Review the simulated correction workflow with Finance and confirm required settlement evidence |
+| Next item in phase | G3.3 confirm settlement and mismatch results with Finance |
+| Next queued package | G3.3 confirm settlement and mismatch results with Finance |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D2.11 evidence below. |
+| Verification | See dated G3.25 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -975,3 +975,7 @@ Codex added current evidence checks, separate approval verification, incomplete 
 ### December 17, 2026 — D2.11 preview percentage pricing and cost sharing on one claim — awaiting_review
 
 Codex added a read-only percentage preview to ClaimCostShare in Local Claims and Demo, documented in docs/REVIEW_PREVIEW.md. The domain benefit lab shares per-service rounding with localPricing. No role changes, writes, active pricing changes or payment effects. A single illustrative percentage covers all lines. Contract and benefit decisions remain open. npm run check passed 156 tests. scripts/isolated-operations.mjs passed with disposable PostgreSQL, both claim views, resize checks including 659px and the full presentation. The existing pg client concurrency deprecation warning remains. scripts/phone-demo.mjs passed all 18 actions plus patient recovery and duplicate review at 320, 390 and 430px.
+
+### December 17, 2026 — G3.25 rehearse a payment mismatch and Finance recovery in Demo — awaiting_review
+
+Codex added two persisted Demo stages in contracts and API, Finance escalation in the queue and payment pipeline, and a corrected notice comparison in Demo Bank and ClaimFlow. See docs/REVIEW_PREVIEW.md. The $10 discrepancy and Finance role are simulated. No Operations access, ledger or connector changes. npm run check passed 157 tests. Reran all 29 API tests after correcting the resolved flag for claims with earlier holds. Replay, duplicate payout prevention and separate reconciliation verified. scripts/isolated-operations.mjs passed with disposable PostgreSQL and standard settlement, with the existing pg deprecation warning. scripts/phone-demo.mjs passed the correction flow at 320, 390 and 430px. Refreshed the idle local preview and verified healthy services and 1,128 existing Operations rows. Finance acceptance remains open.

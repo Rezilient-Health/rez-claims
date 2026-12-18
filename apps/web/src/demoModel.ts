@@ -35,6 +35,8 @@ const labels: Record<DemoStage, string> = {
   remittance: '835 ready',
   acknowledgment: 'Awaiting 999',
   settlement: 'Awaiting settlement',
+  bankMismatch: 'Bank discrepancy',
+  bankCorrection: 'Correction received',
   reconciliation: 'Settled',
   complete: 'Reconciled',
 };
@@ -47,6 +49,8 @@ const paymentLabels: Partial<Record<DemoStage, string>> = {
   remittance: 'Initiated',
   acknowledgment: 'Initiated',
   settlement: 'Initiated',
+  bankMismatch: 'Finance hold',
+  bankCorrection: 'Finance hold',
   reconciliation: 'Settled',
   complete: 'Reconciled',
 };
@@ -80,5 +84,8 @@ export function reviewKey(claim: Claim, kind = '837', run = claim.run) {
 }
 export function reviewUrl(claim: Claim, kind = '837') {
   const view = kind === '837' ? 'received' : 'outbound';
-  return '/demo/pipeline?' + new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) });
+  return (
+    '/demo/pipeline?' +
+    new URLSearchParams({ view, claim: claim.id, review: reviewKey(claim, kind) })
+  );
 }

@@ -90,6 +90,35 @@ try {
           await command('Confirm original patient link');
           await page.getByText(/Operations verified the original patient link/).waitFor();
         }
+        if (action === 'Simulate bank settlement') {
+          const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
+          await command('Simulate bank mismatch');
+          const comparison = page.getByRole('region', { name: 'Settlement comparison' });
+          await comparison.getByText('$1,050.00').waitFor();
+          await page.goto(root + '/pipeline?view=payments');
+          await page
+            .locator('.pipeline li')
+            .filter({ hasText: 'WM-10481' })
+            .getByText('Finance hold')
+            .waitFor();
+          await page.goto(root + '/queue');
+          await page.getByText('Finance · Verify settlement').waitFor();
+          await tap(
+            page.getByRole('link', { name: 'WM-10481', exact: true }),
+            'Reopen bank mismatch',
+          );
+          await command('Request corrected confirmation');
+          await comparison.getByText('Corrected notice').waitFor();
+          assert.equal(await comparison.getByText('$1,060.00').count(), 2);
+          assert.equal(await comparison.getByText('DEMO-WM-10481-1').count(), 2);
+          await page
+            .locator('.bank-balances div')
+            .filter({ hasText: 'Reserved' })
+            .getByText('$1,060.00')
+            .waitFor();
+          await command('Confirm corrected settlement');
+          continue;
+        }
         await tap(page.getByRole('button', { name: action, exact: true }), action);
       }
       await page.getByRole('link', { name: 'View payments' }).waitFor();
@@ -139,7 +168,7 @@ try {
       assert.deepEqual(errors, []);
       console.log(
         width +
-          'px touch workflow passed for 18 actions, patient recovery, both documents and duplicate review',
+          'px touch workflow passed for payment correction, patient recovery, both documents and duplicate review',
       );
     } finally {
       await page.close();

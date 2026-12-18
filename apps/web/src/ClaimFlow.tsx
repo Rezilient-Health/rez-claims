@@ -59,6 +59,8 @@ const stepIndex: Record<DemoStage, number> = {
   remittance: 10,
   acknowledgment: 11,
   settlement: 12,
+  bankMismatch: 12,
+  bankCorrection: 12,
   reconciliation: 13,
   complete: 14,
 };
@@ -211,6 +213,18 @@ function describe(c: Claim): [string, string, string] {
         'The 999 acknowledges the 835. Funds remain reserved until the bank confirms the transfer.',
         'Simulate settlement to credit WakeMed and record a bank reference.',
       ];
+    case 'bankMismatch':
+      return [
+        'Finance reviewer',
+        c.evidence,
+        'Keep the full amount reserved. Request a corrected bank notice for this payment. Do not send another payment or 835.',
+      ];
+    case 'bankCorrection':
+      return [
+        'Finance reviewer',
+        'Demo Bank returned a corrected notice. Funds are still reserved.',
+        'Check the corrected amount and trace against the acknowledged 835 below. Confirm settlement only when both match.',
+      ];
     case 'reconciliation':
       return [
         'Finance reviewer',
@@ -280,7 +294,10 @@ export function ClaimFlow({
           : 5
       : stepIndex[c.stage];
   const held =
-    escalatedReceipt || ['held', 'shortfall', 'quarantine', 'rejected'].includes(c.stage);
+    escalatedReceipt ||
+    ['held', 'bankMismatch', 'bankCorrection', 'shortfall', 'quarantine', 'rejected'].includes(
+      c.stage,
+    );
   const submit = (action: Action) => run({ id: c.id, revision: c.history.length, action });
   const total = totals(c);
   const priced = index >= 5;

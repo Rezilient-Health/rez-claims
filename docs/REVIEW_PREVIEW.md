@@ -4,6 +4,12 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Rehearse a bank discrepancy
+
+On WM-10481, send the simulated 835 and match the 999. Choose **Simulate bank mismatch**. Demo Bank shows $1,050 against the $1,060 remittance. The full $1,060 stays reserved. Find the Finance hold under **Pipeline → Payments** or reopen the escalated claim from **Review queue**.
+
+Choose **Request corrected confirmation**. Compare the corrected $1,060 and bank trace with the acknowledged 835. Choose **Confirm corrected settlement**, then **Reconcile payment**. The original payment and 835 remain on the same run. Finance ownership and the $10 shortfall are scripted for the walkthrough. No bank is contacted.
+
 ## Show the review checks
 
 Open [WM-10481](http://127.0.0.1:4311/demo/flow?claim=WM-10481) after pricing. Expand **Review checks** to show the current run's 999 and 277CA, pricing progress, exception history and reviewer approval. Escalate, resolve and return to review. The escalation stays visible while approval remains pending. After approval, reopen the checklist to show the recorded outcome. Restarting the walkthrough begins a new checklist while retaining earlier events in history.
