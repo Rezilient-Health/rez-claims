@@ -768,3 +768,15 @@ button.claim-button {
   background: #fff9eb;
   color: #001d3d;
 }
+
+body[data-check-access] > *,
+body[data-check-access] dialog {
+  display: none !important;
+}
+
+body[data-check-access]::before {
+  display: block;
+  padding: 2rem;
+  text-align: center;
+  content: 'Checking employee access…';
+}

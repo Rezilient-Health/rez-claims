@@ -143,11 +143,12 @@ function ScopedWorkspace({
 }
 
 function Workspace() {
-  const session = useEmployeeSession();
   const [interrupted, interrupt] = useState<'read' | 'action' | null>(null);
   const location = useLocation();
   const demo = useMatch('/demo/*');
-  const publicDemo = demo && demo.pathname !== '/demo/intake';
+  const intake = useMatch('/demo/intake');
+  const publicDemo = !!demo && !intake;
+  const session = useEmployeeSession(!publicDemo);
   const workspace = publicDemo
     ? 'demo'
     : JSON.stringify([

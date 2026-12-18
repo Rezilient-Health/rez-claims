@@ -101,7 +101,39 @@ await browserSandbox((lab) =>
       await page.locator('.received-file').getByText(claim.id, { exact: true }).waitFor();
       await button('File text').tap();
       await page.locator('.received-file pre').waitFor();
-      await button('Close').tap();
+      const transition = (type) => page.evaluate((name) => {
+        window.dispatchEvent(new PageTransitionEvent(name, { persisted: true }));
+      }, type);
+      const raw = page.locator('.received-file pre');
+      const pending = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      await transition('pagehide');
+      assert.equal(await raw.isVisible(), false);
+      await page.route('**/api/session', async (route) => {
+        pending.resolve();
+        await release.promise;
+        await route.continue();
+      }, { times: 1 });
+      await transition('pageshow');
+      await pending.promise;
+      assert.equal(await raw.isVisible(), false);
+      release.resolve();
+      await raw.waitFor();
+      await transition('pagehide');
+      await signIn('admin');
+      // Check the first reveal, not just the eventual state after a re-render.
+      await page.evaluate(() => {
+        const observer = new MutationObserver(() => {
+          if (document.body.hasAttribute('data-check-access')) return;
+          window.staleReceipt = !!document.querySelector('.received-file pre');
+          observer.disconnect();
+        });
+        observer.observe(document.body, { attributeFilter: ['data-check-access'] });
+      });
+      await transition('pageshow');
+      await raw.waitFor({ state: 'detached' });
+      assert.equal(await page.evaluate(() => window.staleReceipt), false);
+      await page.getByText(claim.receipt, { exact: true }).waitFor();
 
       const downloads = [];
       page.on('download', (item) => downloads.push(item.suggestedFilename()));
@@ -123,6 +155,32 @@ await browserSandbox((lab) =>
       assert.deepEqual(downloads, []);
       await Promise.all([page.waitForEvent('download'), download()]);
       assert.deepEqual(downloads, ['synthetic-payments-' + batch + '.csv']);
+      const background = (hidden) => page.evaluate((value) => {
+        if (value) Object.defineProperty(document, 'hidden', { configurable: true, value });
+        else delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+      await background(true);
+      assert.equal(await button('Export full register · cents').isVisible(), false);
+      await signIn('admin');
+      await background(false);
+      await page.locator('.employee-trigger').getByText('Admin', { exact: true }).waitFor();
+      assert.equal(await button('Export full register · cents').count(), 0);
+      await showRegister();
+      await background(true);
+      await page.context().setOffline(true);
+      await page.waitForFunction(() => !navigator.onLine);
+      await background(false);
+      await page.getByText('Offline. Reconnect to verify employee access.').waitFor();
+      assert.equal(await page.locator('.payment-register').count(), 0);
+      await page.context().setOffline(false);
+      await button('Run tools').waitFor();
+      await page.goto(root + '/demo/queue');
+      await page.locator('main').waitFor();
+      await transition('pagehide');
+      assert.equal(await page.locator('main').isVisible(), true);
+      await transition('pageshow');
+      console.log('Restored same-session evidence, cleared replaced or offline views and preserved Demo.');
       console.log(
         'Mobile file and payment handoffs withheld stale bytes and allowed fresh requests.',
       );

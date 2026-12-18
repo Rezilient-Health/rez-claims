@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.59 verify role changes during file and payment evidence review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.60 verify reviewer evidence access on restored and background tabs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.58 verify cancellation and recovery in the browser after session changes |
-| Current item | H2.59 verify role changes during file and payment evidence review |
+| Previous item | H2.59 verify role changes during file and payment evidence review |
+| Current item | H2.60 verify reviewer evidence access on restored and background tabs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / bf89372 |
-| Scope / paths | RP-1744 · Scoped synthetic evidence reads, file and export handoffs, local API and browser verification. Independent Demo preserved. |
-| Next concrete step | Check whether an already open receipt or payment view is hidden when a suspended browser tab returns under a different session |
-| Next item in phase | H2.60 verify reviewer evidence access on restored and background tabs |
-| Next queued package | H2.60 verify reviewer evidence access on restored and background tabs |
+| Branch / base | feat/patient-link-alerts / 917e3ad |
+| Scope / paths | RP-1744 · Browser session lifecycle and mobile checks with synthetic users. Preserve Demo and active reviewer drafts. |
+| Next concrete step | Verify that a replacement specialist cannot see or save the previous reviewer’s unsent note when a claim is reopened |
+| Next item in phase | H2.61 verify draft recovery across interrupted claim reviews |
+| Next queued package | H2.61 verify draft recovery across interrupted claim reviews |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.59 evidence below. |
+| Verification | See dated H2.60 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 8 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 373 commits through `bf89372`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.59 update RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 9 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 374 commits through `917e3ad`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.60 update RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1558,3 +1558,9 @@ RP-1744 · A browser action carries the role and workspace that displayed its ev
 ### December 18, 2026 — H2.59 verify role changes during file and payment evidence review — awaiting_review
 
 RP-1744 · Protected evidence requests carry the displayed role and workspace. File details and CSV downloads recheck access after receiving bytes. Stale sessions and unavailable verification withhold the file until a fresh request. Already downloaded files remain on the device. The default sandbox and fixed-role previews lack individual keys. Live Okta and G1.13 remain external. npm run build passed with the existing bundle warning. npm test passed 254 checks. Added workspace-evidence-browser to CI and ran the 320px session replacement and failed verification cases twice. Disposable PostgreSQL workspace-action-browser, mixed-receipt-drill --browser, registered-report-browser, isolated-operations and demo-scenarios passed, including 14 Operations scenarios and 24 Demo claims. Rebuilt local API and web. employee-browser, local-review-smoke and demo:verify preserved 1,128 claims, 82 runs, 45 disputed holds and 214 saved Demo actions.
+
+### December 18, 2026 — H2.60 verify reviewer evidence access on restored and background tabs — awaiting_review
+
+RP-1744 · Protected views hide on page hide or backgrounding. A fresh access check precedes display. A matching session retained an open 837 and unsaved specialist note without submitting it. The first reveal after a same-role session replacement excluded the old receipt. Offline recovery cleared the register and the independent Demo stayed accessible.
+
+Build, 254 tests, mobile session and audit checks, 14 Operations scenarios and all 24 Demo claims passed locally. The refreshed preview retained 1,128 claims across 82 runs and 214 saved Demo actions. Browser lifecycle events were simulated in Chromium. Device suspension and live Okta remain unverified.

@@ -1622,6 +1622,13 @@ try {
   const specialistField = p.getByLabel('Specialist note', { exact: true });
   const beforeFinding = await snapshotRun();
   await specialistField.fill('Checking service dates.');
+  // A restored tab must keep the same specialist's draft without submitting it.
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  assert.equal(await specialistField.isVisible(), false);
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await specialistField.waitFor();
+  assert.equal(await specialistField.inputValue(), 'Checking service dates.');
+  assert.deepEqual(await snapshotRun(), beforeFinding);
   await button('Investigate with AI').click();
   await plan.getByText(/draft has been preserved/).waitFor();
   assert.equal(await plan.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
