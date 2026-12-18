@@ -43,6 +43,18 @@ Version 4 adds a seven-step timeline under **Payment and delivery evidence**. Th
 
 The verifier checks the recorded revisions, UTC event order, actors, amounts and settlement reference. The worker writes the document and audit event separately. The verifier checks the publication and response times against the surrounding workflow steps. These example sequences do not establish a production release policy.
 
+## Compare independent amounts
+
+Give the reviewer a copy of `worksheet.csv` before sharing the calculated results. A blank copy is also available through **Blank comparison worksheet** on the offline page. Enter the independently calculated billed amount, adjustment and payable amount in whole cents for each claim type. Preserve the original headers, claim types and manifest digests. Keep the completed CSV outside Git.
+
+From the repository root, use the digest saved separately when the drill ran.
+
+```sh
+node scripts/compare-remittance.mjs <packet-folder> <saved-manifest-sha256> <completed.csv>
+```
+
+The command verifies the packet first and checks both release settings against the same independent values. An unbalanced row, blank field, repeated claim type, incorrect digest or mismatch exits with a nonzero status. A balanced discrepancy identifies the affected claim type, release setting and fields. A match confirms arithmetic agreement only. The tool does not authenticate reviewers or record signoff. Record WakeMed feedback and the FinThrive pickup result separately.
+
 ## Recheck a saved packet offline
 
 Save the verification command printed by `npm run test:remittance` separately from the generated files. It includes the SHA-256 digest of the manifest. Run it from the repository root with Node 24. No database, network connection or installed packages are required for this check.

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
-| Current item | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
+| Previous item | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
+| Current item | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 719d7c9 |
-| Scope / paths | Synthetic manual packet only. Use recorded claim, payment and document times, preserve release gates and existing packets. |
-| Next concrete step | Review the offline timeline and prepare a blank independent comparison worksheet |
-| Next item in phase | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
-| Next queued package | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
+| Branch / base | feat/patient-link-alerts / f47e141 |
+| Scope / paths | Standalone offline synthetic comparison tool, packet generation, documentation and tests. No user data, live payments or acceptance decisions. |
+| Next concrete step | Review the offline worksheet and investigate ambiguous worker health warnings |
+| Next item in phase | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
+| Next queued package | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.10 evidence below. |
+| Verification | See dated F3.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1279,3 +1279,7 @@ F3 / Gate F synthetic drill. Copied the actual local worker 999 and 277CA bytes,
 ### December 18, 2026 — F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets — awaiting_review
 
 F3 / Gate F local tooling. Captured seven recorded claim events, revisions, synthetic roles, approval identities, posting amounts, bank reference and delivery times. A first run demonstrated that the document update can precede its audit event. Verified both writes within surrounding workflow steps. npm run test:remittance -- --browser passed four cases, both triggers, altered evidence checks and five widths. Node verified v3 and v4. No application, role or release policy change. Human and partner review remain pending.
+
+### December 18, 2026 — F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff — awaiting_review
+
+F3 / Gate F local tooling. Added a blank CSV per verified packet and a Node comparison command that checks a separately saved digest, integer balances and both release settings. npm run test:remittance -- --browser passed including worksheet download and all four examples at five widths. Direct CLI tests accepted synthetic matching amounts, flagged a balanced one-cent difference for both 837P runs and rejected a blank worksheet. No real reviewer evidence or partner signoff inferred. Continue to B3.6 while F3 awaits external inputs.

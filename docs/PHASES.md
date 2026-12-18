@@ -1,6 +1,6 @@
 # Phase plan
 
-**F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F3.11** — Generate a blank independent comparison worksheet and validate entered amounts against a pinned offline packet without granting approval.
 - [x] **F3.10** — Verify the recorded event order and roles for both release settings and expose the timeline on the offline review page.
 - [x] **F3.9** — Attach original synthetic 999 and 277CA files to the manual packet and verify receipt, type, acceptance and digest.
 - [x] **F3.8** — Validate 837 envelope controls, line references and 835 links in offline packets and show control pairs in the generated review.

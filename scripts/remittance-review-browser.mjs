@@ -9,6 +9,10 @@ export async function reviewInBrowser(folder, packet) {
     const page = await browser.newPage({ offline: true, hasTouch: true });
     await page.goto(pathToFileURL(join(folder, 'review.html')).href);
     assert.ok(await page.locator('img').evaluate((img) => img.naturalWidth > 0));
+    const worksheet = page.getByRole('link', { name: 'Blank comparison worksheet' });
+    const [download] = await Promise.all([page.waitForEvent('download'), worksheet.click()]);
+    assert.equal(download.suggestedFilename(), 'worksheet.csv');
+    assert.equal(await download.failure(), null);
     const rows = packet.flatMap((run) => run.rows);
     await page.getByText(/Partner acceptance pending/).tap();
     await page.getByText(/Verify dedicated S3 paths/).waitFor();

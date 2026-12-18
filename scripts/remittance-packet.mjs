@@ -1,3 +1,4 @@
+import { worksheet, compareRemittance } from './compare-remittance.mjs';
 import { inspectFixture837, inspectEnvelope } from '@rez-claims/x12';
 import { manualRemittance } from '@rez-claims/domain/review-readiness';
 import { renderReview } from './remittance-review.mjs';
@@ -444,13 +445,47 @@ artifacts.set(
     2,
   ) + '\n',
 );
+const manifestDigest = digest(artifacts.get('manifest.json'));
+artifacts.set('worksheet.csv', worksheet(manifestDigest));
+summary.push(
+  '',
+  'Copy worksheet.csv and enter independently calculated integer cents for each claim type. Keep the original packet and separately saved manifest digest for verification.',
+);
 artifacts.set('README.md', summary.join('\n') + '\n');
 for (const [file, bytes] of artifacts) {
   await writeFile(join(path, file), bytes, { flag: 'wx', mode: 0o600 });
   assert.equal(digest(await readFile(join(path, file))), digest(bytes));
 }
-const manifestDigest = digest(artifacts.get('manifest.json'));
-await verifyPacket((file) => readFile(join(path, file)), manifestDigest);
+const readSaved = (file) => readFile(join(path, file));
+await verifyPacket(readSaved, manifestDigest);
+const blank = await readFile(join(path, 'worksheet.csv'), 'utf8');
+const compare = (csv) => compareRemittance(readSaved, manifestDigest, csv);
+await assert.rejects(compare(blank), /whole cents/);
+const filled = blank
+  .replace('837P,,,,', '837P,30000,17500,12500,')
+  .replace('837I,,,,', '837I,60000,20000,40000,');
+const matches = await compare(filled.replaceAll('\n', '\r\n'));
+assert.equal(matches.length, 4);
+assert.ok(matches.every((item) => !item.differences.length));
+const delta = await compare(filled.replace('17500,12500', '17499,12501'));
+assert.deepEqual(
+  delta.filter((item) => item.type === '837P').map((item) => item.differences),
+  [
+    ['adjusted', 'paid'],
+    ['adjusted', 'paid'],
+  ],
+);
+assert.ok(delta.filter((item) => item.type === '837I').every((item) => !item.differences.length));
+for (const [from, to, reason] of [
+  ['837P', '837I', /one 837P/],
+  ['30000', '30001', /balance/],
+  ['30000', '300.00', /whole cents/],
+  ['12500', '=12500', /whole cents/],
+  ['40000', '9007199254740992', /whole cents/],
+  [manifestDigest, '0'.repeat(64), /different packet/],
+])
+  await assert.rejects(compare(filled.replace(from, to)), reason);
+await assert.rejects(compareRemittance(readSaved, '0'.repeat(64), filled), /Manifest digest/);
 // Recompute the artifact digests to challenge the independent semantic checks.
 const challenge = async (mutate, expected) => {
   const changed = new Map(artifacts);

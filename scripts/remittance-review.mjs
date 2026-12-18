@@ -116,7 +116,7 @@ nav{margin-top:18px;gap:8px}
 <header><div><img width="124" src="data:image/svg+xml;base64,${logo}" alt="Rezilient"><b>Claims · Synthetic review</b></div></header>
 <main><h1>Remittance review</h1>
 <p>Compare the same two sample claims under two release settings. Each run stands alone. No funds moved and no files were sent to FinThrive.</p>
-<nav><a href="#initiation">At initiation</a><a href="#settlement">At settlement</a><a href="manifest.json">View manifest</a></nav>
+<nav><a href="#initiation">At initiation</a><a href="#settlement">At settlement</a><a href="manifest.json">View manifest</a><a href="worksheet.csv" download>Blank comparison worksheet</a></nav>
 ${packet
   .map(
     ({ trigger, rows }) => `
