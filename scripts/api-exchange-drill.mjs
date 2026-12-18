@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { template, scenarios, assess, paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims, fixture } from '@rez-claims/db';
@@ -22,7 +22,7 @@ for (const transport of ['HTTPS', 'SFTP']) {
 }
 
 async function exercise(transport, response) {
-  await sandbox(async ({ url, root }) => {
+  await sandbox(async ({ url, root, db }) => {
     const id = randomUUID();
     const token = randomBytes(32).toString('hex');
     const paths = Object.fromEntries(
@@ -348,10 +348,20 @@ async function exercise(transport, response) {
         assert.deepEqual(await claim(), c);
         const ack = await verify(c);
         assert.deepEqual(ack, { documentId, response });
+        const conflict = response === '999_ACCEPTED' ? '999_REJECTED' : '999_ACCEPTED';
+        await assert.rejects(
+          move('acknowledge', { documentId, response: conflict }),
+          /command_conflict/,
+        );
+        assert.deepEqual(await claim(), c);
         await move('acknowledge', ack);
         const recorded = await claim();
+        const delivery = await receipts.delivery(digest(responseKey), listed.revision);
+        const event = recorded.events.find((entry) => entry.action === response);
+        assert.equal(event.evidence_ref, delivery.receipt_id);
+        assert.equal(event.actor, 'synthetic exchange');
+        assert.ok(!recorded.responseIssue);
         await move('acknowledge', ack);
-        const conflict = response === '999_ACCEPTED' ? '999_REJECTED' : '999_ACCEPTED';
         await assert.rejects(
           move('acknowledge', { documentId, response: conflict }),
           /command_conflict/,
@@ -390,6 +400,34 @@ async function exercise(transport, response) {
       assert.deepEqual(await claim(), awaitingSettlement);
       await move('settle', confirmation);
       await move('settle', confirmation);
+      const intact = await claim();
+      const receiptId = intact.events.find((event) => event.action === response).evidence_ref;
+      const setEvidence = async (value) => {
+        const result = await db.query(
+          'UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action=$3',
+          [value, c.id, response],
+        );
+        assert.equal(result.rowCount, 1);
+      };
+      for (const wrong of [null, c.receipt]) {
+        await setEvidence(wrong);
+        assert.equal((await claim()).responseIssue, true);
+        await assert.rejects(move('reconcile'), /command_conflict/);
+      }
+      await worker.close();
+      worker = undefined;
+      await assert.rejects(localRuns(url, root, lab), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+      await setEvidence(receiptId);
+      const responseFile = join(root, 'responses', 'archive', listed.revision + '.bin');
+      const displaced = join(root, 'held-response.bin');
+      await rename(responseFile, displaced);
+      try {
+        await assert.rejects(localRuns(url, root, lab), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+      } finally {
+        await rename(displaced, responseFile);
+      }
+      worker = await localRuns(url, root, lab);
+      assert.deepEqual(await claim(), intact);
       if (response !== '999_ACCEPTED') {
         const rejected = await claim();
         assert.equal(rejected.payment, 'SETTLED');

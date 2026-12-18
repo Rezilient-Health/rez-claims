@@ -115,3 +115,7 @@ Run `node scripts/concurrent-workers.mjs` after building with local PostgreSQL r
 The receiver verifies the original receipt, archived bytes, response filename, claim trace, document ID and published 835 checksum. Repeating the same result leaves the claim unchanged. A conflicting result cannot replace the recorded response.
 
 A rejection blocks reconciliation even when the bank confirms settlement. An administrator can record review against the original 835. The payment remains settled and the remittance remains rejected. Correcting and resending the 835 requires a separate decision. Never initiate a replacement payment solely because a response was rejected.
+
+The isolated HTTP and SFTP runs record the inbound reply receipt on the claim's acknowledgment event. A missing or substituted receipt reference, conflicting file, incorrect digest or missing archive audit flags the response for review. An operator-entered acknowledgment has no exchange receipt. The S3 rehearsal uses its existing versioned object evidence.
+
+When the lab worker restarts, it verifies the referenced reply bytes in the lab response archive. If the preflight fails, preserve the database and the original files. Restore the matching archived copy and receipt evidence before restarting. Sending a new payment or generating a new reply would not repair the original audit record.

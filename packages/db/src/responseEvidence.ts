@@ -6,6 +6,43 @@ const reviews = ['TA1_REJECTION_REVIEWED', '999_REJECTION_REVIEWED'];
 const replies = ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'];
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
+// The loopback reply filename is the 835 document ID. Manual entries have
+// no such receipt. Never choose a winner between competing replies.
+export async function labReplyReceipts(tx: Prisma.TransactionClient, documentIds: string[]) {
+  const sources = new Map(documentIds.map((id) => [digest(id + '.json'), id]));
+  const rows = sources.size
+    ? await tx.inbound_files.findMany({ where: { source_hash: { in: [...sources.keys()] } } })
+    : [];
+  const audits = rows.length
+    ? await tx.audit_events.findMany({
+        where: {
+          entity: 'inbound_file',
+          entity_id: { in: rows.map((row) => row.receipt_id) },
+          action: 'FILE_ARCHIVED',
+          actor: 'system',
+        },
+        select: { entity_id: true },
+      })
+    : [];
+  const byDocument = new Map<string, (typeof rows)[number] | null>();
+  for (const row of rows) {
+    const id = sources.get(row.source_hash)!;
+    const verified = !byDocument.has(id) && !row.duplicate_of &&
+      row.archive_ref === row.sha256 + '.bin' &&
+      audits.filter((audit) => audit.entity_id === row.receipt_id).length === 1;
+    byDocument.set(id, verified ? row : null);
+  }
+  // undefined denotes manual recording, null denotes disputed receipt evidence.
+  return (documentId: string, trace: string, sha256: string, response: string) => {
+    const row = byDocument.get(documentId);
+    if (!row) return row;
+    const expected = JSON.stringify({ synthetic: true, documentId, trace, sha256, response });
+    return row.sha256 === digest(expected) && row.size === BigInt(Buffer.byteLength(expected))
+      ? row
+      : null;
+  };
+}
+
 // The existing synthetic exchange writes three verified copies of a reply.
 // Verify those same objects at response recording and again at reconciliation.
 export function expectedReply(
@@ -101,6 +138,9 @@ async function checkResponses(
     documents: documents.filter((d) => d.claim_id === c.id),
   }));
   const ids = rows.flatMap((c) => c.documents.map((d) => d.id));
+  const receiptFor = await labReplyReceipts(tx,
+    rows.flatMap((c) => c.batch.s3_demo ? [] : c.documents.map((d) => d.id)),
+  );
   const records = await tx.audit_events.findMany({
     where: {
       entity: 'local_document',
@@ -202,6 +242,7 @@ async function checkResponses(
           c.payment_state !== 'RECONCILED'
         );
       const event = responses[0];
+      const receipt = s3 ? undefined : receiptFor(d.id, c.id, d.sha256, response);
       if (
         !replies.includes(response) ||
         !d.responded_at ||
@@ -210,7 +251,9 @@ async function checkResponses(
         d.response_failed_at ||
         responses.length !== 1 ||
         !event ||
-        event.actor !== 'synthetic gateway' ||
+        receipt === null ||
+        event.evidence_ref !== (receipt?.receipt_id ?? null) ||
+        event.actor !== (receipt ? 'synthetic exchange' : 'synthetic gateway') ||
         event.action !== response ||
         event.revision <= (requests[0]?.revision ?? publication.revision)
       )

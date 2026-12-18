@@ -53,14 +53,19 @@ export async function localRuns(
   // Verify before scheduling, intake, or resuming any pending publication.
   const receipts = createReceiptStore(url);
   type Evidence = { sha256: string; size: bigint };
-  async function verifyArchive(evidence: Evidence | null | undefined) {
+  async function verifyArchive(evidence: Evidence | null | undefined, storage = archive) {
     if (!evidence) throw Error('LOCAL_ARCHIVE_MISMATCH');
-    const bytes = await archive.readVerifiedArchive(evidence.sha256);
+    const bytes = await storage.readVerifiedArchive(evidence.sha256);
     if (!bytes || BigInt(bytes.length) !== evidence.size) throw Error('LOCAL_ARCHIVE_MISMATCH');
   }
   try {
     await verifyMixedArchives(receipts, archive);
     for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
+    if (lab) {
+      const replies = await LocalFolderExchangeAdapter.create(join(root, 'responses'));
+      for await (const evidence of receipts.labResponseEvidence())
+        await verifyArchive(evidence, replies);
+    }
     // Remote transports have independent pickup semantics and no retained local copy.
     if (!lab) {
       for await (const doc of receipts.localPublicationEvidence()) {

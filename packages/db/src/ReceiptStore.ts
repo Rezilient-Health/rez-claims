@@ -1,4 +1,5 @@
 import { mixedIntake } from '@rez-claims/domain';
+import { labReplyReceipts } from './responseEvidence.js';
 import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
@@ -89,6 +90,42 @@ export function createReceiptStore(url: string) {
           after = row.id;
         }
         if (rows.length < 100) return;
+      }
+    },
+
+    // Only the isolated HTTP/SFTP lab has a dedicated response archive.
+    async *labResponseEvidence() {
+      let after: string | undefined;
+      for (;;) {
+        const events = await db.local_events.findMany({
+          where: {
+            action: { in: ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] },
+            ...(after ? { id: { gt: after } } : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: 100,
+          select: {
+            id: true, action: true, actor: true, evidence_ref: true, claim_id: true,
+            claim: { select: { documents: {
+              where: { kind: '835' }, select: { id: true, sha256: true, sent_at: true },
+            } } },
+          },
+        });
+        const receiptFor = await labReplyReceipts(db,
+          events.flatMap((event) => event.claim.documents.map((doc) => doc.id)),
+        );
+        for (const event of events) {
+          const [doc] = event.claim.documents;
+          if (
+            event.actor !== 'synthetic exchange' || !event.evidence_ref ||
+            event.claim.documents.length !== 1 || !doc?.sent_at || !doc.sha256
+          ) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          const receipt = receiptFor(doc.id, event.claim_id, doc.sha256, event.action);
+          if (receipt?.receipt_id !== event.evidence_ref) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          yield { sha256: receipt.sha256, size: receipt.size };
+          after = event.id;
+        }
+        if (events.length < 100) return;
       }
     },
 

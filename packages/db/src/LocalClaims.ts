@@ -11,7 +11,7 @@ import {
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankFindings, bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
-import { expectedReply, responseIssues } from './responseEvidence.js';
+import { expectedReply, labReplyReceipts, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
   savedReference,
@@ -552,6 +552,7 @@ export function createLocalClaims(
       }
       await confirmDispatch(tx, id, employee, proof);
     }
+    let responseReceipt: string | undefined;
     if (command.action === 'acknowledge') {
       const d = c.documents.find(
         (d) => d.id === command.documentId && d.kind === '835' && d.sent_at,
@@ -559,6 +560,12 @@ export function createLocalClaims(
       if (!d || d.sha256 !== createHash('sha256').update(JSON.stringify(d.payload)).digest('hex'))
         throw new Error('UNMATCHED_RESPONSE');
       verifyRemittance(d, c, true);
+      if (!c.batch.s3_demo) {
+        const receiptFor = await labReplyReceipts(tx, [d.id]);
+        const receipt = receiptFor(d.id, c.id, d.sha256, command.response);
+        if (receipt === null) throw Error('RESPONSE_EVIDENCE_MISMATCH');
+        responseReceipt = receipt?.receipt_id;
+      }
       if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       await verifyGroup(tx, batch_id, id);
       if (d.response_kind) {
@@ -884,7 +891,7 @@ export function createLocalClaims(
           responded_at: new Date(),
         },
       });
-      actor = 'synthetic gateway';
+      actor = responseReceipt ? 'synthetic exchange' : 'synthetic gateway';
       remit = command.response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED';
     } else if (action === 'reconcile' && payment === 'SETTLED' && remit === 'ACKNOWLEDGED') {
       const doc = c.documents.find((d) => d.kind === '835' && d.sent_at);
@@ -943,7 +950,7 @@ export function createLocalClaims(
       actor,
       posting,
       command.action === 'settle' ? command.bankReference : undefined,
-      action === 'resolve'
+      responseReceipt ? { evidence_ref: responseReceipt } : action === 'resolve'
         ? {
             actor_id: preparer,
             evidence_ref: c.receipt_id,
