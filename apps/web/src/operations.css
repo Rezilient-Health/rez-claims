@@ -544,3 +544,46 @@
   width: 18px;
   height: 18px;
 }
+
+.ops .claim-payment {
+  padding: clamp(14px, 3vw, 26px);
+  overflow-wrap: anywhere;
+}
+.claim-payment .payment-heading,
+.claim-payment .payment-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.claim-payment .payment-heading {
+  justify-content: space-between;
+}
+.ops .claim-payment h2 {
+  padding: 0;
+  margin: 6px 0;
+}
+.claim-payment .payment-amounts {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+  padding: 16px;
+  margin: 16px 0;
+  background: var(--rez-primary);
+  color: white;
+  border-radius: 10px;
+}
+.claim-payment .payment-amounts b {
+  display: block;
+  font-size: 18px;
+  margin-top: 5px;
+}
+.ops .claim-payment a.primary,
+.ops .claim-payment a.claim-button:hover {
+  color: white;
+}
+@media (max-width: 480px) {
+  .claim-payment .payment-links > * {
+    width: 100%;
+  }
+}

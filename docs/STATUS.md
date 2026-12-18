@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.30 record Finance review of local bank returns · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.31 keep Finance handoffs on the selected payment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.29 verify scenario paths and make claim actions visible |
-| Current item | E2.30 record Finance review of local bank returns |
+| Previous item | E2.30 record Finance review of local bank returns |
+| Current item | E2.31 keep Finance handoffs on the selected payment |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4ffe862 |
-| Scope / paths | Operations command, local claim journal, Finance controls, audit and isolated PostgreSQL/browser drills. |
-| Next concrete step | Verify the return handoff with pilot Finance reviewers and confirm reissue and 835 correction rules |
-| Next item in phase | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
-| Next queued package | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
+| Branch / base | feat/patient-link-alerts / 0c7e5a1 |
+| Scope / paths | Operations Payments, exception and local claim navigation, focused payment evidence and browser coverage. |
+| Next concrete step | Review the focused Finance view and verify Operations handoffs for rejected 835 replies |
+| Next item in phase | F2.11 guide Operations through rejected 835 responses |
+| Next queued package | F2.11 guide Operations through rejected 835 responses |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.30 evidence below. |
+| Verification | See dated E2.31 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1075,3 +1075,7 @@ Updated the Demo contract and API, claim screens, exception actions, review chec
 ### December 17, 2026 — E2.30 record Finance review of local bank returns — awaiting_review
 
 Updated Operations, local claim history, register and Finance permission checks. The new review matches the settlement and return under a run lock and writes the local event and actor audit together. Finance follow-up stays open. No replacement payment or correction is authorized. npm run check passed 170 tests and the expanded API suite passed 40 tests including the new role test. scripts/return-review.mjs verified role revocation, concurrency, amount and reference checks, missing journal and audit evidence. Isolated Operations browser tests passed after scoping the status assertion to the visible claim. Demo scenarios, handoff and phone checks at 320, 390 and 430 px passed. Before local reload, verified 147 existing actions on 24 claims. After reload, verified stage-specific AI actions on WM-10472 and WM-10481 and the Finance button on WM-10479 read-only.
+
+### December 17, 2026 — E2.31 keep Finance handoffs on the selected payment — awaiting_review
+
+Operations and Local claims now open a single verified payment with bank evidence, 835 status, role-checked Finance review and claim audit. No new posting permissions. npm run check passed 171 tests. Isolated Operations browser verified both entry paths, mismatched and repeated IDs, stale bank references, reload and return to the same claim. Demo scenarios, competing reviewers and 320/390/430 px touch workflows passed. Reissue and partner policy remain open.

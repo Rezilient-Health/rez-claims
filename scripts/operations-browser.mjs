@@ -1512,6 +1512,42 @@ try {
   await reviewReturn
     .getByText(returnedBefore.events.find((e) => e.action === 'PAYMENT_RETURNED').evidence_ref)
     .waitFor();
+  const claimPayment = p.getByRole('region', { name: 'Claim payment', exact: true });
+  const opened = root + '/operations?tab=Payments&run=' + run + '&claim=' + claimId;
+  await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await p.locator('.run-detail').getByRole('link', { name: 'View payments' }).click();
+  await claimPayment.getByText('Payment trace · ' + claimId).waitFor();
+  assert.equal(new URL(p.url()).searchParams.get('claim'), claimId);
+  await claimPayment.getByText('835 response · Awaiting gateway reply').waitFor();
+  assert.equal(await button('Approve and reserve batch').count(), 0);
+  await checkPhonePanel(p, claimPayment);
+  for (const link of [
+    opened.replace('run=' + run, 'run=' + crypto.randomUUID()),
+    opened.replace('claim=' + claimId, 'claim=' + crypto.randomUUID()),
+    opened.replace('claim=' + claimId, 'claim=' + heldClaim.id),
+    opened + '&claim=' + claimId,
+    opened + '&run=' + run,
+  ]) {
+    await p.goto(link);
+    await claimPayment.getByText('Payment unavailable').waitFor();
+    assert.equal(await record.count(), 0);
+    assert.equal(await button('Approve and reserve batch').count(), 0);
+  }
+  const staleOverview = async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.rows.find((r) => r.id === claimId).returnReference = crypto.randomUUID();
+    await route.fulfill({ json: data });
+  };
+  await p.route('**/api/operations', staleOverview);
+  await p.goto(opened);
+  await claimPayment.getByText('Payment unavailable').waitFor();
+  assert.equal(await record.count(), 0);
+  await p.unroute('**/api/operations', staleOverview);
+  assert.deepEqual(await returnedClaim(), returnedBefore);
+  await p.goto(root + '/operations?tab=Exceptions&run=' + run + '&claim=' + claimId);
+  await p.locator('.exception-step').getByRole('link', { name: 'Review payment' }).click();
+  await claimPayment.getByText('Payment trace · ' + claimId).waitFor();
   await reviewReturn.getByRole('checkbox').check();
   await record.click();
   await reviewReturn.getByText('Return reviewed', { exact: true }).waitFor();
@@ -1521,8 +1557,19 @@ try {
   const reviewedClaim = await returnedClaim();
   assert.equal(reviewedClaim.events.filter((e) => e.action === 'RETURN_REVIEWED').length, 1);
   assert.deepEqual(reviewedClaim.documents, returnedBefore.documents);
-  await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
-  await p.locator('.run-detail .next-step').getByText(/Return reviewed · Unpaid/).waitFor();
+  await claimPayment.getByRole('heading', { name: 'Return reviewed · Unpaid' }).waitFor();
+  await claimPayment.getByRole('link', { name: 'View payment batch' }).click();
+  await p.getByRole('heading', { name: 'Payment batches' }).waitFor();
+  await p
+    .locator('a[href*="' + claimId + '"]')
+    .filter({ hasText: 'View payment' })
+    .click();
+  await claimPayment.getByRole('link', { name: 'Open claim' }).click();
+  assert.equal(new URL(p.url()).searchParams.get('claim'), claimId);
+  await p
+    .locator('.run-detail .next-step')
+    .getByText(/Return reviewed · Unpaid/)
+    .waitFor();
   await button('Audit trail').click();
   await p
     .getByRole('dialog', { name: 'Claim audit trail' })

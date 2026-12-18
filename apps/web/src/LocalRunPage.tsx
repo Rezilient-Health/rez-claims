@@ -1081,7 +1081,7 @@ export function LocalRunPage() {
                       </strong>
                       <Link
                         className="claim-button"
-                        to={'/operations?tab=Payments&run=' + batch.id}
+                        to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}
                       >
                         View payments
                       </Link>

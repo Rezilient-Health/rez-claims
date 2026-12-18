@@ -6,6 +6,7 @@ import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
+import { ClaimAudit } from './ClaimAudit.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
@@ -39,6 +40,7 @@ import {
   IntakeResponse,
   Reference,
   type CaseRow,
+  paymentRegister,
   type LocalCommand,
   type OpsCommand,
 } from '@rez-claims/contracts';
@@ -203,7 +205,18 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const data = index.data;
   const rows = data?.rows ?? [];
   const focus = rows.find((c) => c.id === params.get('claim'));
-  const run = focus?.batch || params.get('run')?.match(/^[a-f0-9-]{36}$/)?.[0] || data?.runs[0]?.id;
+  const paymentFocus =
+    tab === 'Payments' && (!!params.get('claim') || params.getAll('claim').length > 1);
+  const requestedRun = params.get('run');
+  // Never substitute the latest run for a stale claim link.
+  const run = paymentFocus
+    ? focus &&
+      params.getAll('claim').length === 1 &&
+      params.getAll('run').length <= 1 &&
+      (!requestedRun || requestedRun === focus.batch)
+      ? focus.batch
+      : undefined
+    : focus?.batch || requestedRun?.match(/^[a-f0-9-]{36}$/)?.[0] || data?.runs[0]?.id;
   const info = data?.runs.find((r) => r.id === run);
   const detail = useQuery({
     ...immediateCommand,
@@ -217,13 +230,13 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const reservationWarning = batch && c && reservationProblem(batch, c.id);
   const receipts = useQuery({
     queryKey: ['intake', 'receipts'],
-    enabled: tab === 'Files' || !!focus,
+    enabled: tab === 'Files' || (!!focus && !paymentFocus),
     queryFn: async () => IntakeResponse.parse(await read('intake')).receipts,
     refetchInterval: 15000,
   });
   const versions = useQuery({
     queryKey: ['local-references'],
-    enabled: !!focus || tab === 'Reference data',
+    enabled: (!!focus && !paymentFocus) || tab === 'Reference data',
     queryFn: async () => Reference.array().parse(await read('local-references')),
   });
   const stale = index.isError || (detail.isEnabled && detail.isError);
@@ -275,6 +288,26 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const can = (action: string) => !stale && !mutation.isPending && allowed(role, action);
   const send = (input: Action) => mutation.mutate(input);
 
+  const payment =
+    paymentFocus &&
+    batch &&
+    c &&
+    focus &&
+    info &&
+    run === batch.id &&
+    c.receipt === focus.receipt &&
+    c.claim === 'APPROVED' &&
+    focus.claim === 'APPROVED'
+      ? paymentRegister(batch).rows.find((r) => r.trace === c.id)
+      : undefined;
+  const paymentCurrent =
+    payment &&
+    focus &&
+    payment.approvedCents === focus.amount &&
+    payment.payment === (focus.returned ? 'RETURNED' : focus.payment) &&
+    payment.returnReference === (focus.returnReference ?? '') &&
+    payment.remittance === focus.remit &&
+    (!payment.reference || focus.bank.includes(payment.reference));
   const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
@@ -676,7 +709,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         className="run-button"
                         to={
                           workstream(focus) === 'Finance'
-                            ? path('Payments', focus.batch)
+                            ? path('Payments', focus.batch, focus.id)
                             : review(focus)
                         }
                       >
@@ -1033,7 +1066,82 @@ export function Operations({ simulation }: { simulation: boolean }) {
           )}
         </>
       )}
-      {tab === 'Payments' && (
+      {paymentFocus && (
+        <section className="panel claim-payment" aria-label="Claim payment">
+          {run && detail.isPending ? (
+            <p role="status">Loading claim payment…</p>
+          ) : !payment || !batch || !focus || !c || !info || !paymentCurrent || stale ? (
+            <>
+              <h2>Payment unavailable</h2>
+              <p role="alert">
+                The claim and run could not be verified together. Refresh the records or select a
+                payment from the batch list.
+              </p>
+              <Link className="claim-button" to={path('Payments')}>
+                Payment batches
+              </Link>
+            </>
+          ) : (
+            <>
+              <div className="payment-heading">
+                <div>
+                  <small>
+                    Run {short(batch.id)} · Claim {short(c.id)}
+                  </small>
+                  <h2>{payment.verification}</h2>
+                </div>
+                <ClaimAudit key={c.id} local={c} batch={batch} role={role} />
+              </div>
+              <div className="payment-amounts">
+                <span>
+                  Approved<b>{money(payment.approvedCents)}</b>
+                </span>
+                <span>
+                  Net paid<b>{money(payment.paidCents)}</b>
+                </span>
+                <span>
+                  Outstanding<b>{money(payment.outstandingCents)}</b>
+                </span>
+              </div>
+              <p>Payment trace · {payment.trace}</p>
+              {payment.verification === 'Needs verification' && (
+                <p role="alert">{payment.issues}</p>
+              )}
+              {focus.returned && !batch.s3Demo ? (
+                <ReturnReview
+                  key={c.id + '-' + c.version}
+                  claim={c}
+                  send={send}
+                  authorized={
+                    allowed(role, 'review_return') && !info.revoked.includes('payment_approver')
+                  }
+                  disabled={!can('review_return')}
+                  blocked={traceBlocked(batch, c.id) || !!c.bankIssue || !!focus.bankIssue}
+                />
+              ) : payment.reference ? (
+                <p>Bank confirmation · {payment.reference}</p>
+              ) : (
+                <p>Open the claim to check funding and the next payment action.</p>
+              )}
+              <RemittanceReply claim={c} />
+              <div className="payment-links">
+                <Link className="claim-button primary" to={review(focus)}>
+                  Open claim
+                </Link>
+                <Link className="claim-button" to={path('Payments', batch.id)}>
+                  View payment batch
+                </Link>
+                {exception(focus) && (
+                  <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
+                    Review exception
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      {tab === 'Payments' && !paymentFocus && (
         <>
           {simulation && allowed(role, 'group') && (
             <PaymentRehearsal finance={role === 'finance'} />
@@ -1116,6 +1224,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       <div className="op-line" key={x.id}>
                         <Link to={'/runs?batch=' + batch.id + '&claim=' + x.id}>
                           {x.scenario} · {money(x.review?.total ?? 0)}
+                        </Link>
+                        <Link className="claim-button" to={path('Payments', batch.id, x.id)}>
+                          View payment
                         </Link>
                         <span>
                           {x.bankDispatch?.state === 'PENDING' && (

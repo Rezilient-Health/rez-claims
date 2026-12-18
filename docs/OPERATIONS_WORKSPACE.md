@@ -26,6 +26,12 @@ Opening **View patient history across runs** from a receipt, claim or remittance
 4. Open a reserved claim, initiate the simulated payout, confirm its settlement and match the 999 when the synthetic 835 is visible. Reconcile the matched payment. For a return exercise, select Record bank return on a locally settled or reconciled claim. The original events remain visible. A return reduces net settled, increases outstanding and flags finance review. Funds stay unavailable pending a human reversal policy. There is no automatic reissue.
 5. In Exceptions, select a bad ISA or reused control and expand **Reprocess in a fresh local run**. Choose Correct envelope and replay. A new local run regenerates the scenario with a corrected envelope. Compare the original and replay links. For roster and pricing experiments, import a new synthetic version under Local claims and select it when replaying a held case. Duplicate holds still require review. Stopped runs and failed S3 demo documents use explicit retry controls. A separate synthetic exchange worker must be running for S3 pickup.
 
+## Follow one payment
+
+Open **View payment** from a payment batch, **Review payment** from a Finance exception or **View payments** from a returned local claim. The focused view keeps the claim and run together. Check the approved amount, net paid, outstanding balance, bank references, 835 response and audit trail. **Open claim** returns to the same submission. **View payment batch** exposes the separate run-level controls.
+
+If the selected claim cannot be verified against the run, refresh the records. A stale link, competing payment state or inconsistent bank reference hides the decision until matching records are available. Finance can record a verified full return without releasing funds. The unpaid balance remains open.
+
 ## Finding evidence
 
 Overview aggregates linked synthetic submissions across runs. UTC days use receipt timestamps. Aging includes review and held claims. Claims searches across run, claim, member, receipt, document and bank IDs. Select the scenario for history or follow the review link to act. Files shows inbound and archive evidence, outbound JSON and response states. File text is regenerated from synthetic fixtures and checked against the receipt digest and size. The viewer never reads arbitrary archive keys. Acknowledgments and remittances are structured test data. The global index is designed for local volumes and currently loads all linked cases before client-side filtering and pagination.
