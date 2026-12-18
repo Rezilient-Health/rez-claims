@@ -57,13 +57,15 @@ Choose **Open worklist · All runs** in Local claims to find stopped batches, pu
 
 ## Test thresholds and alert ownership
 
-Expand **Operational alerts** under Local claims to change the three limits for the current browser. The feed refreshes every 15 seconds. The CLI accepts the same limits through environment variables. Values are whole minutes from 1 through 999999. The synthetic defaults are 1440 minutes for reviews, 60 for delivery, reply and reconciliation, and 5 for overdue jobs and S3 demo inactivity. These are test settings only.
+Expand **Operational alerts** on the [Operations overview](http://127.0.0.1:4311/operations) or under Local claims to change the three limits for the current browser. The feed refreshes every 15 seconds. The CLI accepts the same limits through environment variables. Values are whole minutes from 1 through 999999. The synthetic defaults are 1440 minutes for reviews, 60 for delivery, reply and reconciliation, and 5 for overdue jobs and S3 demo inactivity. These are test settings only.
 
 ```sh
 CLAIMS_REVIEW_MINUTES=30 CLAIMS_RESPONSE_MINUTES=15 CLAIMS_WORKER_MINUTES=2 npm run local:health
 ```
 
 Review age is measured from receipt. Response age starts at publication. Reconciliation age starts at the later of acceptance and settlement. A stopped S3 worker alerts only when work is waiting. Deliberate idle runs remain readable. A stopped run, failed publication or reply, negative response, bank mismatch, dead letter or funding wait triggers review immediately. CLI exit 2 includes overdue items. No external notification is sent.
+
+Choose **Suggested team** to filter all matching alerts before pagination. Reviewer handles review age, Benefits handles roster checks and Pricing handles rate checks. Finance reviews reservations, funding, settlement, returns and reconciliation. Engineering investigates stalled jobs and runs. Operations checks exchange documents and import versions. Each row suggests the next check. The timestamp is the supporting event time, which can precede discovery of a mismatch. Open the row for claim or run evidence. In Local claims, use **Alert scope** to narrow the list to a single run. These suggestions do not assign cases, grant access or send notifications.
 
 ## Isolated drills
 

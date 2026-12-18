@@ -1,3 +1,4 @@
+import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
@@ -344,6 +345,10 @@ export function Operations() {
               </Link>
             ))}
           </div>
+          <AlertPanel
+            batch={undefined}
+            open={(id, claim) => navigate(claim ? path('Claims', id, claim) : '/runs?batch=' + id)}
+          />
           {data.processing && <Processing data={data} send={send} disabled={!can('schedule')} />}
           <div className="op-grid">
             <section className="panel">

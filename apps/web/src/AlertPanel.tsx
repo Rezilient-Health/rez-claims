@@ -1,7 +1,22 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alerts, AlertSettings } from '@rez-claims/contracts';
-const recovery: Partial<Record<Alerts['rows'][number]['kind'], string>> = {
+import { Alerts, AlertSettings, AlertTeam, alertTeams } from '@rez-claims/contracts';
+const recovery: Record<Alerts['rows'][number]['kind'], string> = {
+  'Review overdue': 'Check the hold reason and current owner before escalating.',
+  'Response overdue': 'Check the 835 controls and delivery receipt before contacting the exchange.',
+  'Delivery overdue': 'Check the outbound queue and prior delivery before retrying.',
+  'Exchange offline': 'Check worker health and access to the test exchange.',
+  'Run stopped': 'Inspect the run failure and preserve the archived submission.',
+  'Job stalled': 'Verify the worker lease and prior activity before recovery.',
+  'Dead letter': 'Review exhausted attempts and prior effects before any replay.',
+  'Pickup failed': 'Compare the outbound record with the destination before retrying.',
+  'Response failed': 'Check the response file and controls against the original delivery.',
+  'Reservation mismatch': 'Pause release and verify the batch total and approval history.',
+  'Funding wait': 'Check available funds and the full reservation before retrying.',
+  'Bank mismatch': 'Compare the bank amount and payment reference before settlement.',
+  'Bank return': 'Verify the reversal and preserve the original payment history.',
+  'Response rejected': 'Review the rejected 835 and its controls before any correction.',
+  'Reconciliation overdue': 'Match the settlement, 835 total and acceptance before reconciling.',
   'Bank history conflict': 'Ask Finance to verify the payment and return against the statement.',
   'Remittance mismatch': 'Ask Operations to confirm the 835 and gateway reply.',
   'Acknowledgment mismatch': 'Ask Operations to compare the 837 receipt and intake responses.',
@@ -28,14 +43,16 @@ export function AlertPanel({
   open: (id: string, claim: string | null) => void;
 }) {
   const [settings, set] = useState(initial);
+  const [team, setTeam] = useState('');
   const [selectedOnly, scope] = useState(false);
   const selected = selectedOnly ? batch : undefined;
   const alerts = useQuery({
-    queryKey: ['local-runs', 'alerts', settings, selected],
+    queryKey: ['local-runs', 'alerts', settings, selected, team],
     refetchInterval: 15000,
     retry: 1,
     queryFn: async () => {
       const params = new URLSearchParams(settings);
+      if (team) params.set('team', team);
       if (selected) params.set('batch', selected);
       const r = await fetch('/api/local-alerts?' + params);
       if (!r.ok) throw Error();
@@ -51,8 +68,23 @@ export function AlertPanel({
         {selected ? 'Run ' + selected.slice(0, 6) : 'All synthetic runs'} · Thresholds in minutes
         for this browser. Reference, funding, delivery and response failures appear immediately.
       </p>
-      {batch && (
-        <div className="run-controls">
+      <div className="run-controls">
+        <label>
+          Suggested team
+          <select
+            value={team}
+            onChange={(e) => {
+              setTeam(e.target.value);
+              set({ ...settings, page: '0' });
+            }}
+          >
+            <option value="">All teams</option>
+            {AlertTeam.options.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        {batch && (
           <label>
             Alert scope
             <select
@@ -66,8 +98,8 @@ export function AlertPanel({
               <option value="selected">Selected run</option>
             </select>
           </label>
-        </div>
-      )}
+        )}
+      </div>
       <form
         className="run-controls"
         onSubmit={(e) => {
@@ -118,12 +150,9 @@ export function AlertPanel({
               >
                 <b>{row.kind}</b>
                 <span>
-                  Run {row.batch.slice(0, 6)} ·{' '}
-                  {row.kind === 'Remittance mismatch'
-                    ? 'Delivery or receipt '
-                    : recovery[row.kind] && 'Claim received '}
+                  {alertTeams[row.kind]} · Run {row.batch.slice(0, 6)} ·{' '}
                   {new Date(row.since).toLocaleString()}
-                  {recovery[row.kind] && <small>{recovery[row.kind]}</small>}
+                  <small>{recovery[row.kind]}</small>
                 </span>
                 <strong>Open →</strong>
               </button>

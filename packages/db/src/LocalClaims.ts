@@ -38,6 +38,8 @@ import {
   type OpsCommand,
   Alerts,
   AlertSettings,
+  alertTeams,
+  AlertKind,
   Reference,
   referenceTemplate,
   LocalRuns,
@@ -1480,6 +1482,9 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
     },
     async alerts(input: AlertSettings) {
       const settings = AlertSettings.parse(input);
+      const kinds = AlertKind.options.filter(kind => alertTeams[kind] === settings.team);
+      const byTeam = !settings.team ? Prisma.empty : kinds.length
+        ? Prisma.sql`AND kind IN (${Prisma.join(kinds)})` : Prisma.sql`AND FALSE`;
       return db.$transaction(
         async (tx) => {
           const checks = await queueChecks(tx, settings.batch);
@@ -1530,7 +1535,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
  ('Reconciliation overdue',CASE WHEN NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), issues AS (
- SELECT * FROM all_issues WHERE ${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid
+ SELECT * FROM all_issues WHERE (${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid) ${byTeam}
  ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim,kind),'[]'::json) AS rows FROM page`;
           return Alerts.parse(result);

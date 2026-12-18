@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H1.15 verify payment exceptions in the exported handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.26 route operational alerts by review team · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H1.14 include recovery checks in the pilot evidence handoff |
-| Current item | H1.15 verify payment exceptions in the exported handoff |
+| Previous item | H1.15 verify payment exceptions in the exported handoff |
+| Current item | H2.26 route operational alerts by review team |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/pilot-payment-evidence / fcd86a3 |
-| Scope / paths | RP-1754 · scripts/operations-browser.mjs and evidence docs. Browser-only synthetic payment errors. No live Stripe access. |
-| Next concrete step | Review the local evidence. G1.13 needs a provisioned Stripe test account and Finance confirmation. |
-| Next item in phase | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
-| Next queued package | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
+| Branch / base | feat/alert-routing / b16edfb |
+| Scope / paths | RP-1755 · Alert contracts, database query, Operations overview and Local claims. Proposed synthetic triage only. Live routing and G1.13 pending. |
+| Next concrete step | Verify mixed alerts and claim navigation on mobile |
+| Next item in phase | H2.27 verify filtered alerts across runs and mobile claim navigation |
+| Next queued package | H2.27 verify filtered alerts across runs and mobile claim navigation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H1.15 evidence below. |
+| Verification | See dated H2.26 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -799,3 +799,7 @@ RP-1754. Codex added a local JSON snapshot in Operations Tests with all 14 basel
 ### December 17, 2026 — H1.15 verify payment exceptions in the exported handoff — awaiting_review
 
 RP-1754. Codex ran scripts/isolated-operations.mjs with disposable PostgreSQL and Chromium. The download showed $125 settled and the 835 awaiting response. Browser-only bank and response errors preserved the passing intake result and both issues. Reload restored the original evidence. Full Demo and Operations passed. Mobile payment and recovery scripts passed on a separate rerun after an initial preview timeout. Stripe responses were mocked. No external transfer or acceptance. C2.5, D2.4, G1.13 and partner validation remain open.
+
+### December 17, 2026 — H2.26 route operational alerts by review team — awaiting_review
+
+RP-1755. Codex added team filtering before pagination for 21 alert types and next actions in Operations and Local claims. npm run check passed 140 tests. Disposable PostgreSQL verified 22 aged claims, per-run paging, no Finance matches and invalid team rejection. Full Demo and Operations passed in isolated Chromium. Proposed team routing only. G1.13 and approved operating ownership remain open.
