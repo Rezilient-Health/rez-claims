@@ -65,6 +65,24 @@ export function DemoReviewChecks({ claim }: { claim: Claim }) {
   const accepted = ['999', '277CA'].every((kind) =>
     docs.some((d) => d.kind === kind && d.status === 'Accepted'),
   );
+  if (['duplicateClosed', 'rejected', 'quarantine'].includes(claim.stage)) {
+    const envelope = claim.stage === 'quarantine';
+    return (
+      <EvidenceCard
+        kind="review-checks"
+        title="Review checks"
+        finding={envelope ? 'Interchange rejected' : 'Duplicate rejected'}
+      >
+        <strong>Stopped at intake · Run {claim.run}</strong>
+        <p>
+          {envelope
+            ? 'TA1 rejection recorded. The file did not reach claim intake.'
+            : 'The 999 accepted the file. The 277CA rejected the duplicate claim.'}
+        </p>
+        <p>Pricing, approval and payment do not apply to this submission.</p>
+      </EvidenceCard>
+    );
+  }
   const exception =
     claim.reason !== 'Manual review' ||
     history.some((e) =>
@@ -100,9 +118,11 @@ export function DemoReviewChecks({ claim }: { claim: Claim }) {
             : 'Pending'}
         </li>
         <li>
-          {exception
-            ? 'Exception history requires manual review'
-            : 'No exception recorded this run'}
+          {approved && exception
+            ? 'Claim review complete. See the audit trail for earlier exceptions.'
+            : exception
+              ? 'Exception history requires manual review'
+              : 'No exception recorded this run'}
         </li>
         <li>Reviewer approval · {approved ? 'Recorded' : 'Pending'}</li>
       </ul>

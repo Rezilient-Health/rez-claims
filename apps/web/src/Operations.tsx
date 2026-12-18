@@ -529,7 +529,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       </button>
                     )}
                     {preview(focus)}
-                    <Link className="link" to={review(focus)}>
+                    <Link className="claim-button" to={review(focus)}>
                       Open claim
                     </Link>
                     <button className="link" onClick={() => navigate({ tab })}>
@@ -594,12 +594,14 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           : 'Review claim and evidence'}
                       </Link>
                       {info?.replay && (
-                        <Link to={path('Claims', '', info.replay)}>Original claim</Link>
+                        <Link className="claim-button" to={path('Claims', '', info.replay)}>
+                          Original claim
+                        </Link>
                       )}
                       {runs
                         .filter((r) => r.replay === focus.id)
                         .map((r) => (
-                          <Link key={r.id} to={path('Tests', r.id)}>
+                          <Link className="claim-button" key={r.id} to={path('Tests', r.id)}>
                             Replay {short(r.id)}
                           </Link>
                         ))}
@@ -725,7 +727,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       )}
                     </EvidenceSection>
                   </div>
-                  {['HELD', 'REJECTED'].includes(c.claim) && (
+                  {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && (
                     <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run">
                       <div className="tools">
                         <select

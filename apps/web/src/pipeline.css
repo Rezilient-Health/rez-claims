@@ -101,10 +101,17 @@
   font-weight: 600;
   font-size: 13px;
   gap: 3px;
-  padding: 10px 0;
+  background: white;
+  border: 1px solid #b3c9ef;
+  border-radius: 8px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 .pipeline .pipe-secondary:hover {
-  text-decoration: underline;
+  background: var(--rez-blue3);
 }
 .pipe-detail .pipe-action,
 .pipeline .pipe-action {
@@ -201,7 +208,7 @@
   gap: 4px;
 }
 .pipeline .pipe-review-actions .pipe-secondary {
-  padding: 4px 0;
+  padding: 8px 10px;
 }
 .pipe-review {
   color: var(--rez-primary);

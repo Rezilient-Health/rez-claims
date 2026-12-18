@@ -508,3 +508,76 @@ test('older decisions replay without snapshots and pending requests require fres
   assert.ok(pending.update({ id, revision: 6, action: 'Confirm provider match' }));
   assert.deepEqual(createPreview(dir).list(), pending.list());
 });
+
+test('a confirmed exact duplicate closes at intake without pricing or payment', (t) => {
+  const { get, run, attempt, replay } = fixture(t, 1);
+  assert.equal(attempt('Close confirmed duplicate'), false);
+  run('Archive file', 'Accept interchange', 'Reject exact duplicate', 'Close confirmed duplicate');
+  assert.equal(get().status, 'Reviewed');
+  assert.equal(get().stage, 'duplicateClosed');
+  assert.deepEqual(get().flowActions, ['Restart demo']);
+  for (const action of [
+    'Price claim',
+    'Approve claim',
+    'Approve payment',
+    'Send remittance',
+    'Resubmit correction',
+  ] as const)
+    assert.equal(attempt(action), false);
+  replay();
+});
+
+test('all 24 Demo claims reach reconciliation through their own checks and separate approvals', (t) => {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < 24; i++) {
+    const { get, run, attempt, replay } = fixture(t, i);
+    const { reason, stage, id } = get();
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    if (stage === 'receipt') run(...toEligibility, 'Check eligibility');
+    if (reason === 'Provider unmatched')
+      run('Request updated provider roster', 'Confirm provider match');
+    if (reason === 'Eligibility gap') run('Request coverage history', 'Confirm active coverage');
+    if (reason === 'Rate missing')
+      run('Price claim', 'Request fee schedule entry', 'Confirm schedule entry');
+    if (get().stage === 'pricing') run('Price claim');
+    if (reason === 'Potential duplicate') {
+      if (get().stage === 'review') run('Escalate review');
+      assert.equal(attempt('Approve claim'), false);
+      run('Resolve hold');
+    }
+    assert.equal(get().stage, 'review', id);
+    run('Escalate review');
+    assert.equal(get().reason, 'Manual review');
+    assert.equal(attempt('Approve claim'), false);
+    run('Resolve hold', 'Approve claim', 'Prepare payment run', 'Report shortfall');
+    assert.equal(get().status, 'Escalated');
+    assert.equal(get().reason, 'Funding shortfall');
+    assert.equal(attempt('Approve payment'), false);
+    run('Restore funding');
+    assert.equal(get().status, 'Reviewed');
+    assert.equal(attempt('Approve payment'), false);
+    run(
+      'Confirm funding',
+      'Approve payment',
+      'Record initiation',
+      'Send remittance',
+      'Match 999',
+      'Confirm settlement',
+      'Reconcile payment',
+    );
+    assert.equal(get().stage, 'complete', id);
+    for (const action of [
+      'Archive file',
+      'Accept claim',
+      'Approve claim',
+      'Approve payment',
+      'Record initiation',
+      'Send remittance',
+      'Confirm settlement',
+      'Reconcile payment',
+    ])
+      assert.equal(get().history.filter((e) => e.action === action).length, 1, id + ' ' + action);
+    replay();
+  }
+  assert.equal(counts.size, 5);
+});

@@ -39,6 +39,12 @@ function nextReview(c: Claim) {
   const issue = demoResolution(c);
   if (issue) return issue.team + ' · ' + (issue.received ? 'Review response' : issue.request);
   switch (c.stage) {
+    case 'shortfall':
+      return 'Funding team · Replenish account';
+    case 'rejected':
+      return 'Operations · Verify duplicate';
+    case 'quarantine':
+      return 'Operations · Request corrected file';
     case 'returned':
       return 'Finance · Check returned funds';
     case 'returnReviewed':
@@ -446,10 +452,11 @@ export function Demo() {
             <aside>
               <strong>
                 {claim.reason}
-                {claim.resolved && ' · Resolved'}
+                {claim.resolved && claim.stage !== 'held' && ' · Resolved'}
               </strong>
               <p>
-                {claim.resolved && claim.stage !== 'returnResolved'
+                {claim.resolved &&
+                !['returnResolved', 'duplicateClosed', 'held'].includes(claim.stage)
                   ? 'The specialist cleared the original hold. See claim history for the decision.'
                   : claim.evidence}
               </p>

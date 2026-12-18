@@ -59,6 +59,7 @@ const stepIndex: Record<DemoStage, number> = {
   quarantine: 1,
   intake: 2,
   rejected: 2,
+  duplicateClosed: 2,
   eligibility: 3,
   pricing: 4,
   held: 5,
@@ -132,7 +133,7 @@ function describe(c: Claim): [string, string, string] {
       ];
     case 'quarantine':
       return [
-        'Submitter',
+        'Operations',
         'A TA1 reports the interchange error. The file is quarantined. No claim entered pricing.',
         'Resubmit a corrected 837 as a new delivery. The original rejection stays in Outbound.',
       ];
@@ -144,14 +145,20 @@ function describe(c: Claim): [string, string, string] {
       ];
     case 'rejected':
       return [
-        'Submitter',
+        'Operations',
         'The 277CA reports an exact duplicate. This submission cannot produce a payment or an 835.',
-        'Correct the submission and return to the start of intake.',
+        'Compare the references below. Close a confirmed duplicate. Submit a corrected 837 only if the submitter supplies a distinct corrected claim.',
+      ];
+    case 'duplicateClosed':
+      return [
+        'Intake review complete',
+        'The duplicate was closed without payment. The original 277CA rejection is preserved.',
+        'Return to the queue to review another claim.',
       ];
     case 'eligibility':
       return [
         'Eligibility team',
-        'The 277CA accepted the claim. Now check engagement, Raleigh location, active employer coverage and the billing provider on the service date.',
+        'The 277CA accepted the claim. Check the submitted facility, active employer coverage and billing provider on the service date.',
         ['Eligibility gap', 'Provider unmatched'].includes(c.reason)
           ? 'This example will stop for a specialist to verify missing evidence.'
           : 'A successful match sends both service lines to pricing.',
@@ -392,13 +399,15 @@ export function ClaimFlow({
   const remit = index >= 10;
   const payment = paymentStatus(c);
   const stage =
-    c.stage === 'returnResolved'
-      ? 'Resolved · Unpaid'
-      : c.stage === 'complete'
-        ? 'Complete'
-        : held
-          ? 'On hold'
-          : 'Step ' + (index + 1) + ' of ' + steps.length;
+    c.stage === 'duplicateClosed'
+      ? 'Closed · Duplicate'
+      : c.stage === 'returnResolved'
+        ? 'Resolved · Unpaid'
+        : c.stage === 'complete'
+          ? 'Complete'
+          : held
+            ? 'On hold'
+            : 'Step ' + (index + 1) + ' of ' + steps.length;
   const actions = (
     <div className="actions">
       {c.flowActions
@@ -423,13 +432,13 @@ export function ClaimFlow({
             </button>
           ),
         )}
-      {c.stage === 'returnResolved' && (
-        <Link className="run-button" to="/demo/queue" state={state}>
+      {['duplicateClosed', 'returnResolved'].includes(c.stage) && (
+        <Link className="claim-button primary" to="/demo/queue" state={state}>
           Back to review queue
         </Link>
       )}
       {['complete', 'returned', 'returnReviewed', 'returnResolved'].includes(c.stage) && (
-        <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
+        <Link className="claim-button" to={'/demo/pipeline?view=payments&claim=' + c.id}>
           View payments
         </Link>
       )}
@@ -438,7 +447,7 @@ export function ClaimFlow({
   return (
     <>
       <div className="flow-picker">
-        <Link className="link" to="/demo/queue" state={state}>
+        <Link className="claim-button" to="/demo/queue" state={state}>
           <Icon name="back" />
           Review queue
         </Link>
@@ -457,7 +466,7 @@ export function ClaimFlow({
         {c.flowActions.includes('Restart demo') && (
           <button
             disabled={busy}
-            className="link"
+            className="claim-button"
             onClick={() => {
               if (
                 window.confirm(
@@ -482,7 +491,12 @@ export function ClaimFlow({
             onClick={() => toggleSteps(!showSteps)}
           >
             <span>
-              Claim flow · {index === steps.length ? 'Complete' : index + 1 + ' of ' + steps.length}
+              Claim flow ·{' '}
+              {c.stage === 'duplicateClosed'
+                ? 'Closed at intake'
+                : index === steps.length
+                  ? 'Complete'
+                  : index + 1 + ' of ' + steps.length}
             </span>
             <span>{showSteps ? 'Hide steps' : 'View steps'}</span>
           </button>
@@ -490,11 +504,21 @@ export function ClaimFlow({
             {steps.map((label, i) => (
               <li
                 key={label}
-                aria-current={index === i ? 'step' : undefined}
-                className={index > i ? 'done' : index === i ? 'current' : ''}
+                aria-current={c.stage !== 'duplicateClosed' && index === i ? 'step' : undefined}
+                className={
+                  c.stage === 'duplicateClosed' && i === index
+                    ? 'closed'
+                    : index > i
+                      ? 'done'
+                      : index === i
+                        ? 'current'
+                        : ''
+                }
               >
-                <span>{index > i ? '✓' : i + 1}</span>
-                {label}
+                <span>
+                  {c.stage === 'duplicateClosed' && i === index ? '×' : index > i ? '✓' : i + 1}
+                </span>
+                {c.stage === 'duplicateClosed' && i === index ? 'Duplicate closed' : label}
               </li>
             ))}
           </ol>
@@ -650,7 +674,7 @@ export function ClaimFlow({
           <p>
             {c.facility} · {c.employer} · Service {c.serviceDate}
           </p>
-          <Link className="link" to={reviewUrl(c)}>
+          <Link className="claim-button" to={reviewUrl(c)}>
             Review 837
           </Link>
           <div className="flow-lines">
@@ -717,7 +741,7 @@ export function ClaimFlow({
               <h3>Outbound this run</h3>
               {docs.map((d) => (
                 <div className="row line" key={d.kind}>
-                  <Link className="link" to={reviewUrl(c, d.kind)}>
+                  <Link className="claim-button" to={reviewUrl(c, d.kind)}>
                     {d.kind === '835' ? 'Review 835' : d.kind}
                   </Link>
                   {d.status}

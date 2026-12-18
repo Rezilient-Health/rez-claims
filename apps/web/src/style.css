@@ -716,3 +716,44 @@ h3 {
   color: var(--rez-action-blue);
   font-weight: 600;
 }
+
+a.claim-button,
+button.claim-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #b3c9ef;
+  border-radius: 8px;
+  color: var(--rez-action-blue);
+  background: white;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.claim-button.primary {
+  background: var(--rez-primary);
+  border-color: var(--rez-primary);
+  color: white;
+}
+.claim-button:hover {
+  background: var(--rez-action-blue);
+  border-color: var(--rez-action-blue);
+  color: white;
+  text-decoration: none;
+}
+.claim-button:focus-visible {
+  outline: 3px solid var(--rez-action-blue);
+  outline-offset: 3px;
+}
+.claim-trail .claim-button {
+  margin-bottom: 8px;
+}
+.flow-steps .closed {
+  font-weight: 600;
+  color: #922e25;
+}

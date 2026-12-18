@@ -209,7 +209,20 @@ try {
         }
         await tap(page.getByRole('button', { name: action, exact: true }), action);
       }
-      await page.getByRole('link', { name: 'View payments' }).waitFor();
+      const paymentAction = page.getByRole('link', { name: 'View payments' });
+      await paymentAction.waitFor();
+      for (const action of [
+        paymentAction,
+        page.getByRole('button', { name: 'Audit trail', exact: true }),
+        page.getByRole('link', { name: 'Review 837', exact: true }),
+      ])
+        assert.ok(
+          await action.evaluate(
+            (el) =>
+              getComputedStyle(el).borderTopStyle === 'solid' &&
+              el.getBoundingClientRect().height >= 44,
+          ),
+        );
       await tap(page.locator('.review-checks summary'), 'Verify reviewer approval');
       await page.getByText('Reviewer approval · Recorded').waitFor();
       await tap(page.getByRole('link', { name: 'View payments' }), 'View payments');
@@ -291,6 +304,16 @@ try {
       await tap(row.getByRole('button', { name: 'Review 835' }), 'Review original remittance');
       await dialog.getByText(/Payment returned · Net paid/).waitFor();
       await dialog.getByText(/Inbound 999 matched/).waitFor();
+      await page.goto(root + '/flow?claim=WM-10478');
+      for (const name of [
+        ...presentationActions.slice(0, 2),
+        'Reject exact duplicate',
+        'Close confirmed duplicate',
+      ])
+        await tap(page.getByRole('button', { name, exact: true }), name);
+      await page.getByText('Closed · Duplicate').waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
+      await tap(page.getByRole('link', { name: 'Back to review queue' }), 'Return after duplicate');
       await page.goto(root + '/flow?claim=WM-10482');
       const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
       for (const step of presentationActions.slice(0, 2)) await command(step);

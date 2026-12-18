@@ -2,6 +2,27 @@
 
 [Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. Demo keeps its own history separate from Operations.
 
+## Scenario outcomes
+
+Demo uses fictional evidence and bank responses. Operations evaluates generated files against local references. A specialist returning a case to the reviewer records a finding. Only successful checks can clear an underlying hold.
+
+| Scenario | Reviewer action | Expected outcome |
+| --- | --- | --- |
+| Professional, facility, multi-line, multi-unit, modifier | Check the units, rates and service lines. Approve the reviewed amount. | Finance must reserve and initiate the payment separately. |
+| Possible duplicate | Compare both visits. Restore missing evidence first. Confirm a distinct encounter only with supporting records. | The claim returns to review for separate approval. |
+| Exact duplicate | Compare the original submission and 277CA. Close the confirmed duplicate in Demo. | The local rejection remains final. No pricing, payment or 835. |
+| Invalid ISA or reused control | Operations checks the envelope and requests a corrected interchange. Use the corrected envelope rehearsal in Exceptions. | A separate linked run retains the original rejection. |
+| Unknown provider or ineligible member | Benefits verifies the provider roster or coverage on the service date. | Demo accepts or rejects the simulated match. Local holds require verified reference evidence. |
+| Unlisted code | Pricing checks the applicable fee schedule entry. | Demo resumes pricing on confirmation. A local replay with unchanged references stays held. |
+| Below-rate or zero-pay result | Pricing reviews the billed amount, allowed amount and applicable rules. | No automatic adjustment or release. Approved rules are still needed. |
+| Patient mismatch | Operations compares the original 837 with the patient and payer evidence. | Demo retains the verified original link. Approval remains separate. |
+| Shortfall | The employer funding team replenishes the simulated balance. | A fresh funding check and explicit approval are required. |
+| Unmatched 999 or rejected reply | Compare delivery references. Match a verified replacement reply in Demo. | A rejected local reply remains blocked pending an approved correction process. |
+| Bank discrepancy | Finance checks the trace and amount against the approved payout. | Confirm corrected settlement on the original payment before reconciliation. |
+| Bank return | Finance reviews and matches the full return. | Demo closes the escalation unpaid. Local Finance retains the exception for follow-up. No automatic reissue. |
+
+Run `node scripts/demo-scenarios.mjs` after building the workspace to drive all 24 fixtures in an isolated browser session. With the local test PostgreSQL service running, `node scripts/local-scenarios.mjs` exercises all 14 local scenarios in disposable databases at both 835 timings. The six payable cases include a verified separate encounter. The other five holds and three rejections must have zero payments and no 835.
+
 ## When another reviewer changes a claim
 
 Demo submits the claim revision shown to the reviewer. If another reviewer acts first, the earlier view refreshes and reports the last recorded action. If a reply is lost, check **Audit trail** before retrying. Demo does not automatically repeat the decision. A failed refresh pauses decisions and offers **Refresh claim**. The previous comparison can still be viewed while paused.
@@ -64,7 +85,7 @@ The Demo shows recorded walkthrough actions. **Operations → Tests → Review r
 
 ## Compare a possible duplicate
 
-Open [WM-10482](http://127.0.0.1:4311/demo/flow?claim=WM-10482) in Demo. If the walkthrough is complete, choose **Restart demo** to start a new run and retain prior history. Archive the claim and accept the interchange. Choose **Reject exact duplicate** to see a matching reference and a 277CA rejection. Submit the correction to start another run.
+Open [WM-10482](http://127.0.0.1:4311/demo/flow?claim=WM-10482) in Demo. If the walkthrough is complete, choose **Restart demo** to start a new run and retain prior history. Archive the claim and accept the interchange. Choose **Reject exact duplicate** to see a matching reference and a 277CA rejection. Choose **Close confirmed duplicate** when the rejection is correct. The claim stops at intake and the original 277CA remains visible. Use **Submit corrected 837** only to demonstrate a distinct corrected delivery in a new run.
 
 Accept the corrected file and claim, verify eligibility and price the claim. **Compare submissions** shows a scripted prior submission alongside the current visit. The illustration uses the same services with a different reference. Escalate the review and verify the simulated separate visit before choosing **Confirm separate encounter**. The claim returns to review for separate approval. The earlier example exists only in the walkthrough and has no operational receipt.
 

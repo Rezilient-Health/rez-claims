@@ -320,6 +320,56 @@ try {
   const snapshotRun = async () =>
     (await p.request.get(api + '/api/local-runs?batch=' + run)).json();
   const original = await snapshotRun();
+  const scenarioPage = await newPage();
+  scenarioPage.setDefaultTimeout(6000);
+  try {
+    const card = scenarioPage.locator('.run-detail .next-step');
+    const approve = card.getByRole('button', { name: 'Approve as priced' });
+    const expectedReview = ['professional', 'facility', 'multi-line', 'multi-unit', 'modifier'];
+    const rejected = ['exact-duplicate', 'bad-isa', 'reused-control'];
+    for (const c of original[0].claims) {
+      const name = c.scenario;
+      const review = expectedReview.includes(name);
+      const reject = rejected.includes(name);
+      assert.equal(c.claim, review ? 'REVIEW' : reject ? 'REJECTED' : 'HELD', name);
+      await scenarioPage.goto(root + '/runs?batch=' + run + '&claim=' + c.id);
+      await card.waitFor();
+      if (!reject) {
+        const ai = scenarioPage.getByRole('switch', { name: 'Show AI investigation guidance' });
+        if ((await ai.getAttribute('aria-checked')) === 'true') await ai.click();
+      }
+      await card.getByRole('button', { name: 'Review manually' }).click();
+      assert.equal(await approve.count(), Number(review), name);
+      assert.equal(await card.getByRole('button', { name: 'Reserve funds' }).count(), 0, name);
+      if (!reject)
+        await card.getByRole('button', { name: 'Escalate to selected specialist' }).waitFor();
+      if (name === 'possible-duplicate') {
+        assert.ok(
+          await card.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
+        );
+      } else if (!review) {
+        await card.getByRole('link', { name: 'Review exception', exact: true }).click();
+        await scenarioPage.locator('.exception-step').waitFor();
+        const replay = scenarioPage.getByText('Reprocess in a fresh local run');
+        if (name === 'exact-duplicate') assert.equal(await replay.count(), 0);
+        else {
+          await replay.click();
+          await scenarioPage
+            .getByRole('button', {
+              name: reject ? 'Correct envelope and replay' : 'Replay with references',
+            })
+            .waitFor();
+        }
+        assert.equal(new URL(scenarioPage.url()).searchParams.get('claim'), c.id);
+      }
+    }
+    assert.deepEqual(await snapshotRun(), original);
+    console.log(
+      'Verified next actions on all 14 local scenarios and claim-specific exception routes.',
+    );
+  } finally {
+    await scenarioPage.close();
+  }
   const changedEvidence = await newPage();
   try {
     const json = structuredClone(original);

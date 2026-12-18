@@ -29,6 +29,7 @@ const labels: Record<DemoStage, string> = {
   held: 'Escalated',
   quarantine: 'Quarantined',
   rejected: 'Intake rejected',
+  duplicateClosed: 'Duplicate closed',
   approved: 'Claim approved',
   funding: 'Funding check',
   shortfall: 'Awaiting funds',

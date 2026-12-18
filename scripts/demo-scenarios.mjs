@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createPreview, createApiServer } from '@rez-claims/api';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { presentationActions } from './presentation-actions.mjs';
+
+const dir = await mkdtemp(join(tmpdir(), 'claims-handoff-'));
+const demo = createPreview(dir);
+const server = createApiServer(demo);
+let web;
+let browser;
+try {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  web = await preview({
+    configFile: false,
+    root: 'apps/web',
+    preview: {
+      host: '127.0.0.1',
+      port: 0,
+      proxy: { '/api': 'http://127.0.0.1:' + server.address().port },
+    },
+  });
+  const root = 'http://127.0.0.1:' + web.httpServer.address().port + '/demo/flow?claim=';
+  browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.setDefaultTimeout(4500);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const card = page.locator('.flow-detail .next-step');
+  const click = async (name) => {
+    if (await card.getByRole('button', { name: 'Review manually' }).isVisible())
+      await button('Review manually').click();
+    await button(name).click();
+  };
+  const fixtures = demo.list();
+  assert.equal(fixtures.length, 24);
+  for (const [index, c] of fixtures.entries()) {
+    try {
+      await page.goto(root + c.id);
+      await card.waitFor();
+      if (c.stage === 'receipt') {
+        for (const name of presentationActions.slice(0, 4)) await click(name);
+      }
+      const pair = {
+        'Provider unmatched': ['Request updated provider roster', 'Confirm provider match'],
+        'Eligibility gap': ['Request coverage history', 'Confirm active coverage'],
+        'Rate missing': ['Request fee schedule entry', 'Confirm schedule entry'],
+      }[c.reason];
+      if (c.reason === 'Rate missing') await click('Price claim');
+      if (pair) for (const name of pair) await click(name);
+      if (c.stage === 'receipt' || pair) await click('Price claim');
+      const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
+      await toggle.waitFor();
+      if ((await toggle.getAttribute('aria-checked')) !== (index % 2 ? 'true' : 'false'))
+        await toggle.click();
+      if (c.reason === 'Potential duplicate') {
+        if (c.stage === 'receipt') await click('Escalate review');
+        if (index % 2 === 0) await button('Review manually').click();
+        await page.getByLabel(/I reviewed both/).check();
+        await click('Confirm separate encounter');
+      }
+      if (index % 2 === 0) await button('Review manually').click();
+      await click('Approve claim');
+      for (const name of presentationActions.slice(8)) await click(name);
+      await page.getByRole('heading', { name: 'Reconciled', exact: true }).waitFor();
+      const row = demo.list().find((r) => r.id === c.id);
+      assert.equal(row.stage, 'complete');
+      assert.equal(row.run, 1);
+      assert.equal(row.history.filter((e) => e.action === 'Record initiation').length, 1);
+      assert.equal(row.history.filter((e) => e.action === 'Send remittance').length, 1);
+    } catch (error) {
+      console.error(c.id, c.reason, await card.innerText().catch(() => ''));
+      throw error;
+    }
+  }
+  assert.deepEqual(errors, []);
+  assert.deepEqual(createPreview(dir).list(), demo.list());
+  console.log(
+    'All 24 Demo claims completed via browser controls, including funding recovery and independent approvals.',
+  );
+} finally {
+  await browser?.close();
+  await web?.close();
+  server.close();
+  server.closeAllConnections();
+  await rm(dir, { recursive: true, force: true });
+}

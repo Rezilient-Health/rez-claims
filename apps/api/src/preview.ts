@@ -153,7 +153,8 @@ const transitions: Record<Claim['stage'], Transitions> = {
   returnReviewed: { 'Resolve bank return': 'returnResolved' },
   returnResolved: {},
   quarantine: { 'Resubmit correction': 'receipt' },
-  rejected: { 'Resubmit correction': 'receipt' },
+  rejected: { 'Close confirmed duplicate': 'duplicateClosed', 'Resubmit correction': 'receipt' },
+  duplicateClosed: {},
 };
 
 function patientHold(c: Claim) {
@@ -237,12 +238,13 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
   } else if (verified || action === 'Resolve hold' || action === 'Confirm original patient link') {
     claim.resolved = true;
     claim.status = destination === 'pricing' ? 'Pending' : 'In review';
-  } else if (destination === 'returnResolved') {
+  } else if (destination === 'returnResolved' || destination === 'duplicateClosed') {
     claim.status = 'Reviewed';
     claim.resolved = true;
   } else if (destination === 'review') {
     claim.status = 'In review';
   } else if (
+    destination === 'shortfall' ||
     destination === 'returned' ||
     destination === 'returnReviewed' ||
     destination === 'replyMismatch' ||
@@ -254,6 +256,7 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
   ) {
     claim.status = 'Escalated';
   } else if (
+    action === 'Restore funding' ||
     destination === 'approved' ||
     destination === 'settlement' ||
     destination === 'reconciliation'
@@ -408,6 +411,33 @@ export function createPreview(directory: string) {
       PreviewQueue.parse(
         claims.map((c) => ({
           ...c,
+          ...(c.stage === 'shortfall'
+            ? {
+                reason: 'Funding shortfall',
+                evidence:
+                  'The account cannot cover the full payment. Replenish the simulated account and verify funds before approval.',
+              }
+            : {}),
+          ...(['rejected', 'duplicateClosed'].includes(c.stage)
+            ? {
+                reason: 'Exact duplicate',
+                evidence:
+                  'The 277CA rejected this duplicate. No payment or 835 is due on this submission.',
+              }
+            : {}),
+          ...(c.stage === 'quarantine'
+            ? {
+                reason: 'Interchange rejected',
+                evidence: 'The TA1 reports an envelope error. Request a corrected interchange.',
+              }
+            : {}),
+          ...(c.stage === 'held' && c.resolved && c.history.at(-1)?.action === 'Escalate review'
+            ? {
+                reason: 'Manual review',
+                evidence:
+                  'The previous exception was cleared. A second reviewer must verify the service lines and allowed amounts.',
+              }
+            : {}),
           ...(c.stage === 'returnResolved'
             ? {
                 reason: 'Payment returned',

@@ -25,6 +25,7 @@ export const DemoStage = z.enum([
   'returnResolved',
   'quarantine',
   'rejected',
+  'duplicateClosed',
   'shortfall',
   'held',
 ]);
@@ -39,6 +40,7 @@ export const ReviewAction = z.enum([
   'Reject interchange',
   'Accept claim',
   'Reject exact duplicate',
+  'Close confirmed duplicate',
   'Resubmit correction',
   'Check eligibility',
   'Price claim',

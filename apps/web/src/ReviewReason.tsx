@@ -130,7 +130,7 @@ export const notes: Record<string, Note> = {
   EXACT_DUPLICATE: [
     'Duplicate',
     'This is an exact duplicate. The claim reference, member, billing provider and service dates match an earlier accepted submission.',
-    'Compare the original receipt before requesting a corrected claim.',
+    'Compare the original receipt. A confirmed duplicate stays rejected with no payment or resubmission.',
   ],
   POTENTIAL_DUPLICATE: [
     'Possible duplicate',

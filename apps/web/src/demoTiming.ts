@@ -32,6 +32,8 @@ export function demoTiming(c: Claim) {
       }
       return sameTeam('Claims specialist', last.at);
     }
+    case 'shortfall':
+      return sameTeam('Employer funding team', last.at);
     case 'replyMismatch':
     case 'rejected':
     case 'quarantine':

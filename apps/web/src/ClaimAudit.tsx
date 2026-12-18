@@ -190,12 +190,15 @@ function Timeline(props: Source) {
             Claim {props.local.id} · Receipt {props.local.receipt}
           </p>
           {props.batch.replayOf && (
-            <Link to={'/operations?tab=Claims&claim=' + props.batch.replayOf}>
+            <Link
+              className="claim-button"
+              to={'/operations?tab=Claims&claim=' + props.batch.replayOf}
+            >
               View the submission that started this replay
             </Link>
           )}
           {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
-            <Link to={'/operations?tab=Audit&claim=' + props.local.id}>
+            <Link className="claim-button" to={'/operations?tab=Audit&claim=' + props.local.id}>
               View signed and service audit records
             </Link>
           )}
@@ -258,7 +261,7 @@ export function ClaimAudit(props: Source) {
   return (
     <>
       <button
-        className="link audit-trigger"
+        className="claim-button audit-trigger"
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
@@ -278,7 +281,7 @@ export function ClaimAudit(props: Source) {
         <section className="claim-trail">
           <div className="trail-heading">
             <h2>Claim audit trail</h2>
-            <button type="button" className="link" onClick={() => setOpen(false)}>
+            <button type="button" className="claim-button" onClick={() => setOpen(false)}>
               Close audit trail
             </button>
           </div>

@@ -935,7 +935,7 @@ export function LocalRunPage() {
                     </aside>
                   )}
                   {traceBlocked(batch, c.id) && (
-                    <Link to={'/operations?tab=Payments&run=' + batch.id}>
+                    <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
                       Review batch evidence
                     </Link>
                   )}
@@ -1060,8 +1060,26 @@ export function LocalRunPage() {
                         ),
                       )}
                   </div>
+                  {(c.claim === 'REJECTED' ||
+                    (c.claim === 'HELD' && !c.escalated && c.scenario !== 'possible-duplicate') ||
+                    c.remit === 'REJECTED') && (
+                    <Link
+                      className="claim-button"
+                      to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}
+                    >
+                      Review exception
+                    </Link>
+                  )}
                   {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
-                    <strong>Bank returned this payment. Finance review required.</strong>
+                    <>
+                      <strong>Bank returned this payment. Finance review required.</strong>
+                      <Link
+                        className="claim-button"
+                        to={'/operations?tab=Payments&run=' + batch.id}
+                      >
+                        View payments
+                      </Link>
+                    </>
                   ) : (
                     !c.responseIssue &&
                     !c.acknowledgmentIssue &&
@@ -1084,8 +1102,9 @@ export function LocalRunPage() {
                               'Verify the submission and intake responses before requesting a correction.'}
                           </p>
                           <p>
-                            Compare the original 837 and acknowledgments in Files and history. The
-                            rejected claim stays on file.
+                            {c.scenario === 'exact-duplicate'
+                              ? 'Compare both submissions below. A confirmed duplicate needs no resubmission or payment.'
+                              : 'Review the rejected file and acknowledgment. Request a corrected interchange from the sender.'}
                           </p>
                         </>
                       ) : (
@@ -1326,7 +1345,10 @@ export function LocalRunPage() {
                                     <PatientHistoryLink claimId={c.id} />
                                   </div>
                                 )}
-                                <Link to={'/demo/intake?receipt=' + c.receipt}>
+                                <Link
+                                  className="claim-button"
+                                  to={'/demo/intake?receipt=' + c.receipt}
+                                >
                                   Open original 837
                                 </Link>
                               </section>

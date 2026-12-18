@@ -41,6 +41,7 @@ jobs:
       - run: node scripts/bank-dispatch-drill.mjs
       - run: node scripts/operations-drill.mjs
       - run: node scripts/duplicate-review-drill.mjs
+      - run: node scripts/local-scenarios.mjs
       - run: node scripts/employer-history.mjs
       - run: node scripts/line-proposal-drill.mjs
       - run: node scripts/schedule-drill.mjs
@@ -66,6 +67,7 @@ jobs:
       - run: node scripts/alert-browser.mjs
       - run: node scripts/phone-demo.mjs
       - run: node scripts/demo-handoff.mjs
+      - run: node scripts/demo-scenarios.mjs
       - run: node scripts/operations-browser.mjs
       - run: node scripts/employee-browser.mjs
       - run: node scripts/signed-employee-browser.mjs

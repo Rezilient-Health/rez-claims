@@ -39,7 +39,7 @@ function Comparison({
               <div key={index}>{line}</div>
             ))}
             {item.receipt && (
-              <Link className="link" to={'/demo/intake?receipt=' + item.receipt}>
+              <Link className="claim-button" to={'/demo/intake?receipt=' + item.receipt}>
                 Open {i ? 'current' : 'earlier'} 837
               </Link>
             )}
@@ -88,7 +88,7 @@ export function LocalDuplicate({ claim, rows }: { claim: Row; rows: Row[] }) {
 }
 
 export function DemoDuplicate({ claim }: { claim: Claim }) {
-  const exact = claim.stage === 'rejected';
+  const exact = ['rejected','duplicateClosed'].includes(claim.stage);
   if (
     !exact &&
     !(claim.reason === 'Potential duplicate' && ['review', 'held'].includes(claim.stage))
