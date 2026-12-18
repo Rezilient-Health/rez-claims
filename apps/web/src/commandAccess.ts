@@ -127,7 +127,10 @@ export async function postCommand(
     submit,
     route,
     command,
-    'Check the latest claim history and payment status before trying again. The request may have been saved.',
+    route === 'local-runs' && command && typeof command === 'object' &&
+      'action' in command && command.action === 'review_update'
+      ? 'Check the latest review history before trying again. The update may have been saved.'
+      : 'Check the latest claim history and payment status before trying again. The request may have been saved.',
   );
   await checkCommandAccess(response);
   return response;

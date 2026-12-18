@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.60 verify reviewer evidence access on restored and background tabs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.61 verify draft recovery across interrupted claim reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.61** — Preserve a specialist draft after a failed save within the same review and clear it when another specialist takes over.
 - [x] **H2.60** — Hide suspended claim views until access is verified and preserve work only for the same session.
 - [x] **H2.59** — Bind evidence reads to the displayed workspace and recheck access before opening received files or saving report downloads. Test late mobile handoffs.
 - [x] **H2.58** — Bind pending browser decisions to the displayed workspace and require a fresh decision after access changes. Verify mobile recovery and audit attribution.

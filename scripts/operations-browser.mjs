@@ -1621,6 +1621,43 @@ try {
     .waitFor();
   const specialistField = p.getByLabel('Specialist note', { exact: true });
   const beforeFinding = await snapshotRun();
+  // A second phone can open the same escalation without sharing the first
+  // reviewer's cookies. Replace its Pricing session without a broadcast.
+  const phoneReview = await newPage({ viewport: { width: 390, height: 820 }, hasTouch: true });
+  phoneReview.setDefaultTimeout(9000);
+  try {
+    const signInPricing = async () => {
+      const response = await phoneReview.request.post(root + '/api/session', {
+        headers: { 'x-synthetic-operator': 'pricing', 'x-synthetic-run': '1' },
+      });
+      assert.equal(response.status(), 200);
+    };
+    const openActions = phoneReview.getByRole('button', { name: 'Claim actions', exact: true });
+    const field = phoneReview.getByLabel('Specialist note', { exact: true });
+    const addNote = phoneReview.getByRole('button', { name: 'Add note and keep escalated' });
+    await signInPricing();
+    await phoneReview.goto(p.url());
+    await openActions.tap();
+    await field.fill('Unsent pricing finding.');
+    await phoneReview.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    await signInPricing();
+    await phoneReview.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await field.waitFor({ state: 'detached' });
+    await openActions.tap();
+    await field.waitFor();
+    assert.equal(await field.inputValue(), '');
+    // A session can also change after restore and just before a save.
+    await field.fill('Another unsent finding.');
+    await signInPricing();
+    await addNote.tap();
+    await phoneReview.getByText(/Access changed.*action was declined/).waitFor();
+    await openActions.tap();
+    await field.waitFor();
+    assert.equal(await field.inputValue(), '');
+    assert.deepEqual(await snapshotRun(), beforeFinding);
+  } finally {
+    await phoneReview.close();
+  }
   await specialistField.fill('Checking service dates.');
   // A restored tab must keep the same specialist's draft without submitting it.
   await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
@@ -1676,7 +1713,18 @@ try {
   assert.deepEqual(await snapshotRun(), beforeFinding);
   await button('Investigate with AI').click();
   await button('Approve suggestion').click();
+  await p.route('**/api/local-runs', async (route) => {
+    assert.equal(route.request().postDataJSON().operation, 'NOTE');
+    await route.fulfill({ status: 503, json: {} });
+  }, { times: 1 });
   await plan.getByRole('button', { name: 'Save specialist note' }).click();
+  const drawer = p.getByRole('dialog', { name: 'Claim actions' });
+  await drawer.getByText('Result unconfirmed').waitFor();
+  await drawer.getByText(/Check the latest review history/).waitFor();
+  assert.equal(await specialistField.inputValue(), finding);
+  assert.equal(await specialistField.isEditable(), false);
+  assert.deepEqual(await snapshotRun(), beforeFinding);
+  await drawer.getByRole('button', { name: 'Save specialist note' }).click();
   await p.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.locator('.escalation-case').getByText('Follow-up recorded').waitFor();

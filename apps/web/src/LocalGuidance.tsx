@@ -48,9 +48,11 @@ export function LocalGuidance({
         })
       : undefined;
   useEffect(() => {
-    if (!enabled || disabled) acceptNote(undefined);
-  }, [enabled, disabled]);
-  const pending = enabled && !disabled && !manual ? accepted : undefined;
+    // A pending save disables actions but does not confirm the finding. The
+    // workspace and claim keys discard the draft on handoff or new evidence.
+    if (!enabled) acceptNote(undefined);
+  }, [enabled]);
+  const pending = enabled && !manual ? accepted : undefined;
   return (
     <>
       {enabled ? (

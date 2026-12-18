@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.60 verify reviewer evidence access on restored and background tabs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.61 verify draft recovery across interrupted claim reviews · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.59 verify role changes during file and payment evidence review |
-| Current item | H2.60 verify reviewer evidence access on restored and background tabs |
+| Previous item | H2.60 verify reviewer evidence access on restored and background tabs |
+| Current item | H2.61 verify draft recovery across interrupted claim reviews |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 917e3ad |
-| Scope / paths | RP-1744 · Browser session lifecycle and mobile checks with synthetic users. Preserve Demo and active reviewer drafts. |
-| Next concrete step | Verify that a replacement specialist cannot see or save the previous reviewer’s unsent note when a claim is reopened |
-| Next item in phase | H2.61 verify draft recovery across interrupted claim reviews |
-| Next queued package | H2.61 verify draft recovery across interrupted claim reviews |
+| Branch / base | feat/patient-link-alerts / e4720f9 |
+| Scope / paths | RP-1744 · Mobile specialist draft recovery and same-role handoff in isolated synthetic Operations. |
+| Next concrete step | Compare expected and observed amounts from the original 837, pricing, bank and 835 for each pilot case and identify missing or conflicting evidence |
+| Next item in phase | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
+| Next queued package | F3.12 reconcile manual remittance evidence with the pilot readiness checklist |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.60 evidence below. |
+| Verification | See dated H2.61 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 9 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 374 commits through `917e3ad`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.60 update RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 10 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 375 commits through `e4720f9`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1564,3 +1564,9 @@ RP-1744 · Protected evidence requests carry the displayed role and workspace. F
 RP-1744 · Protected views hide on page hide or backgrounding. A fresh access check precedes display. A matching session retained an open 837 and unsaved specialist note without submitting it. The first reveal after a same-role session replacement excluded the old receipt. Offline recovery cleared the register and the independent Demo stayed accessible.
 
 Build, 254 tests, mobile session and audit checks, 14 Operations scenarios and all 24 Demo claims passed locally. The refreshed preview retained 1,128 claims across 82 runs and 214 saved Demo actions. Browser lifecycle events were simulated in Chromium. Device suspension and live Okta remain unverified.
+
+### December 18, 2026 — H2.61 verify draft recovery across interrupted claim reviews — awaiting_review
+
+RP-1744 · An unconfirmed save retains the AI-assisted specialist finding in the current review and points to review history before a manual retry. No automatic retry or browser persistence was added. A replacement Pricing session lost access to the draft on resume. A switch before submission declined the stale note and left the run unchanged.
+
+Build, 254 automated tests, 14 Operations scenarios, mobile workspace handoffs and 24 Demo claims passed on isolated synthetic data. Chromium simulated the handoff and a 503 followed by an explicit save. Live employee and physical device tests remain open.

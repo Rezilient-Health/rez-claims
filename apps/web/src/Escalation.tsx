@@ -176,6 +176,7 @@ export function Escalation({
                   id="specialist-response"
                   ref={noteRef}
                   name="note"
+                  autoComplete="off"
                   required
                   minLength={3}
                   maxLength={240}
