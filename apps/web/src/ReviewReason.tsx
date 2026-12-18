@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { QueueNavigation } from './queueNavigation.js';
+import { useContext, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { exception, type CaseRow } from '@rez-claims/contracts';
 
@@ -277,6 +278,7 @@ export function reasons(row: CaseRow) {
   ];
 }
 export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
+  const { origin } = useContext(QueueNavigation);
   if (
     row.escalated &&
     !row.bankIssue &&
@@ -287,6 +289,7 @@ export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
     return (
       <Link
         className="review-badge escalation-link"
+        state={origin}
         to={'/runs?batch=' + row.batch + '&claim=' + row.id}
       >
         Review escalation · {human(row.owner ?? 'Specialist')} ›
@@ -296,7 +299,7 @@ export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
   const first = codes[0];
   if (!first)
     return (
-      <Link to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+      <Link state={origin} to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
         {row.claim === 'REVIEW' ? 'Ready for review' : 'View claim'}
       </Link>
     );
@@ -314,6 +317,7 @@ export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
   );
 }
 export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) {
+  const { origin } = useContext(QueueNavigation);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -353,7 +357,7 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
           </section>
         );
       })}
-      <Link className="link" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+      <Link className="link" state={origin} to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
         Open claim history →
       </Link>
     </dialog>

@@ -1,7 +1,8 @@
+import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
 import { Overview, type CaseRow } from '@rez-claims/contracts';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { Icon } from './Icon.js';
 import { money } from './demoModel.js';
@@ -25,6 +26,7 @@ const stamp = (s: string) =>
 export function Queue({ activity }: { activity: boolean }) {
   const [params, set] = useSearchParams();
   const go = useNavigate();
+  const { origin } = useContext(QueueNavigation);
   const [note, show] = useState<CaseRow>();
   const { data, isError, refetch } = useQuery({
     queryKey: ['operations'],
@@ -72,7 +74,7 @@ export function Queue({ activity }: { activity: boolean }) {
   const labels = Array.from(
     new Set(all.flatMap((r) => (r.coverageLabel ? [r.coverageLabel] : []))),
   ).sort();
-  const employer = labels.length ? (params.get('employer') ?? '') : '';
+  const employer = params.get('employer') ?? '';
   const scoped = employer ? all.filter((r) => r.coverageLabel === employer) : all;
   const escalations = status === 'Escalated';
   const owner = escalations ? (params.get('owner') ?? '') : '';
@@ -188,7 +190,7 @@ export function Queue({ activity }: { activity: boolean }) {
             value={search}
             onChange={(e) => change({ search: e.target.value })}
           />
-          {labels.length > 0 && (
+          {(labels.length > 0 || employer) && (
             <select
               aria-label="Employer coverage"
               value={employer}
@@ -222,7 +224,7 @@ export function Queue({ activity }: { activity: boolean }) {
             </button>
           )}
         </div>
-        {labels.length > 0 && (
+        {(labels.length > 0 || employer) && (
           <small>
             Employer groups reflect simulated enrollment on all service dates. Pricing stays tied to
             the original run.
@@ -244,11 +246,12 @@ export function Queue({ activity }: { activity: boolean }) {
                 <tr
                   key={r.id}
                   onClick={(e) => {
-                    if (!(e.target as HTMLElement).closest('a,button')) go(url(r));
+                    if (!(e.target as HTMLElement).closest('a,button'))
+                      go(url(r), { state: origin });
                   }}
                 >
                   <td>
-                    <Link className="link" to={url(r)}>
+                    <Link className="link" to={url(r)} state={origin}>
                       {r.id.slice(0, 8).toUpperCase()}
                     </Link>
                     <small>{r.member}</small>

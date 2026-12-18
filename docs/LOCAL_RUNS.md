@@ -2,6 +2,8 @@
 
 Open the [Review queue](http://127.0.0.1:4311/). The queue and Operations → Claims use the same synthetic submissions. Select a claim ID to open its guided view. Select a review badge to see the reason and suggested next step. Activity shows the latest 100 local claim events and team updates. [Demo → Review queue](http://127.0.0.1:4311/demo/queue) retains the presentation samples.
 
+After opening a claim from the main queue, use **Review queue** on the claim or in the main navigation to return to the same search, status, review reason, employer, escalation team, wait filter and page. The link survives a refresh in the same tab and employee workspace. Opening a copied claim link starts with the default queue. The queue uses current records, so a resolved escalation leaves the Escalated list. The underlying hold can still be active. If the last page is empty, the queue shows the last available page. Choose **Clear filters** to see all claims.
+
 The claim flow shows completed checks and the current step. Bank settlement and the 835 response can arrive in different orders. What happens next shows the available actions. Use Review team for assignment, notes and escalation. Expand Files and history for the original identifiers, acknowledgments, remittance and audit trail. The submissions picker includes the run filters. Run tools contains alerts, reference data, run setup, register and bank totals.
 
 For S3 demo runs, follow the [host worker instructions](S3_READINESS.md#integrated-test-worker). The local start button creates a separate local run. Only the dedicated test command creates or resumes an S3 exchange.

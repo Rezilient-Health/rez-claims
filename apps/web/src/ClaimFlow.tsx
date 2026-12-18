@@ -4,7 +4,7 @@ import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
 import { Investigation, useAssistance } from './Investigation.js';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   demoCompanionVisit,
   demoDelivery,
@@ -293,6 +293,7 @@ export function ClaimFlow({
   busy: boolean;
   error?: string;
 }) {
+  const {state} = useLocation();
   const assistance = useAssistance();
   const c =
     claims.find((row) => row.id === id) ??
@@ -356,7 +357,7 @@ export function ClaimFlow({
   return (
     <>
       <div className="flow-picker">
-        <Link className="link" to="/demo">
+        <Link className="link" to="/demo/queue" state={state}>
           <Icon name="back" />
           Review queue
         </Link>

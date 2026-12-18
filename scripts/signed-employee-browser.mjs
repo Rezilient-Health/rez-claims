@@ -36,6 +36,18 @@ await browserSandbox((lab) =>
       });
       const session = () => page.waitForResponse((r) => r.url().endsWith('/api/session'));
       const search = page.getByLabel('Search across runs');
+      const claim = (await store.list())[0].claims.find((c) => c.scenario === 'unlisted');
+      await page.goto('http://127.0.0.1:4311/?search=' + claim.id + '&unrelated=discard');
+      await page.locator('.live-list tbody tr td a').first().tap();
+      const back = page.locator('main.runs').getByRole('link', { name: 'Review queue' });
+      await back.waitFor();
+      assert.equal(await back.getAttribute('href'), '/?search=' + claim.id);
+      assert.ok(!page.url().includes('search='));
+      current = second;
+      await page.reload();
+      await back.waitFor();
+      assert.equal(await back.getAttribute('href'), '/');
+      current = first;
       const start = session();
       await page.goto('http://127.0.0.1:4311/operations?tab=Claims');
       const initial = await (await start).json();

@@ -50,7 +50,8 @@ try {
   await checkPhonePanel(p, p.locator('.demo-list'), 7);
   await checkResizing(p, p.locator('.demo-list'));
   const searchDemo = p.getByLabel('Search claims');
-  await searchDemo.fill('DEMO-PT-1002');
+  await searchDemo.pressSequentially('DEMO-PT-1002');
+  assert.equal(await searchDemo.inputValue(), 'DEMO-PT-1002');
   await button('Details for WM-10481').waitFor();
   await button('Details for WM-10469').waitFor();
   assert.equal(await p.locator('.demo-list tbody tr').count(), 2);
@@ -63,8 +64,25 @@ try {
   await p.getByRole('dialog').waitFor({ state: 'hidden' });
   await p.locator('.flow-detail .demo-identity').getByText('DEMO-PT-1002').waitFor();
   assert.equal(intercepted, 0);
-  await p.goto(root + '/demo');
+  await p.reload();
+  await p.locator('.flow-picker').getByRole('link', { name: 'Review queue' }).click();
+  await searchDemo.waitFor();
+  assert.equal(await searchDemo.inputValue(), 'DEMO-PT-1002');
+  assert.equal(await p.locator('.demo-list tbody tr').count(), 2);
   await searchDemo.fill('');
+  await button('Next page').click();
+  await p.locator('.demo-list footer').filter({ hasText: /11–/ }).waitFor();
+  const pageTwo = await p.locator('.demo-list tbody tr td a').first().innerText();
+  await p.locator('.demo-list tbody tr td a').first().click();
+  await p.getByLabel('Choose demo claim').selectOption('WM-10481');
+  await p.reload();
+  await p
+    .getByRole('navigation', { name: 'Demo pages' })
+    .getByRole('link', { name: 'Review queue' })
+    .click();
+  await p.locator('.demo-list tbody tr td a').first().waitFor();
+  assert.equal(await p.locator('.demo-list tbody tr td a').first().innerText(), pageTwo);
+  await button('Previous page').click();
   await button('Details for WM-10479').click();
   await p.getByRole('dialog').getByText('DEMO-PT-1004').waitFor();
   const plan = p.getByRole('dialog', { name: 'AI investigation' });
@@ -336,7 +354,10 @@ try {
   });
   try {
     const invalid = original[0].claims.find((c) => c.scenario === 'bad-isa');
-    await queue.goto(root + '/?search=' + invalid.receipt);
+    await queue.goto(root + '/');
+    const liveSearch = queue.getByLabel('Search claims');
+    await liveSearch.pressSequentially(invalid.receipt);
+    assert.equal(await liveSearch.inputValue(), invalid.receipt);
     await queue.getByLabel('Employer coverage').selectOption('Missing identity');
     await queue.locator('tbody tr').getByText('Missing identity', { exact: true }).waitFor();
     await queue.reload();
@@ -350,6 +371,24 @@ try {
     await queue.locator('summary').filter({ hasText: 'Submissions' }).click();
     await queue.getByLabel('Employer coverage').selectOption('Missing identity');
     await queue.getByText('Submissions · 1', { exact: true }).waitFor();
+    await queue.reload();
+    await queue.locator('main.runs').getByRole('link', { name: 'Review queue' }).tap();
+    await queue.getByLabel('Employer coverage').waitFor();
+    assert.equal(await queue.getByLabel('Employer coverage').inputValue(), 'Missing identity');
+    assert.equal(await queue.getByLabel('Search claims').inputValue(), invalid.receipt);
+    await queue.getByRole('button', { name: 'Clear filters' }).tap();
+    await queue.getByRole('button', { name: 'Next page' }).tap();
+    await queue.locator('.live-list footer').filter({ hasText: /11–/ }).waitFor();
+    const id = await queue.locator('tbody tr td a').first().innerText();
+    await queue.locator('tbody tr').first().locator('td').nth(1).tap();
+    await queue.locator('.flow-detail').waitFor();
+    await queue
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Review queue' })
+      .tap();
+    await queue.locator('tbody tr td a').first().waitFor();
+    assert.equal(await queue.locator('tbody tr td a').first().innerText(), id);
+    assert.equal(new URL(queue.url()).searchParams.get('page'), '1');
   } finally {
     await queue.unrouteAll({ behavior: 'wait' });
     await queue.close();
@@ -1170,6 +1209,21 @@ try {
   await plan.getByText(/Read only/).waitFor();
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Save specialist note').count(), 0);
+  await p.unroute('**/api/operator');
+  await p.goto(root + '/?status=Escalated&owner=PRICING&search=' + heldClaim.id);
+  await p.getByRole('link', { name: /Review escalation/ }).click();
+  await p.reload();
+  await p.getByLabel('Specialist note').fill('Rate missing. Keep on hold for review.');
+  await button('Resolve and return to review').click();
+  await p.getByText(/The escalation is closed/).waitFor();
+  await p.locator('main.runs').getByRole('link', { name: 'Review queue' }).click();
+  await p.getByText('No matching claims.').waitFor();
+  assert.equal(await p.getByLabel('Assigned role').inputValue(), 'PRICING');
+  assert.equal(await p.getByLabel('Search claims').inputValue(), heldClaim.id);
+  const resolved = (await snapshotRun())[0].claims.find((c) => c.id === heldClaim.id);
+  assert.equal(resolved.claim, 'HELD');
+  assert.equal(resolved.escalated, false);
+  assert.equal(resolved.payment, 'NONE');
   await p.goto('about:blank');
   assert.deepEqual(errors, []);
   assert.equal(intercepted, 18);

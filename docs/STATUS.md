@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**D4.11 show the assisted workflow in the claim next step · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.18 preserve reviewer queue context through claim work · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.31 verify assisted escalation history after restore |
-| Current item | D4.11 show the assisted workflow in the claim next step |
+| Previous item | D4.11 show the assisted workflow in the claim next step |
+| Current item | E2.18 preserve reviewer queue context through claim work |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / e51ffcc |
-| Scope / paths | Demo and Local Claims switch, contextual action, guidance and browser tests. No changes to authorization or payment. |
-| Next concrete step | Review the next-step card on a held claim and confirm live investigation governance |
-| Next item in phase | D4.2 confirm live use and investigation governance |
-| Next queued package | D4.2 confirm live use and investigation governance |
+| Branch / base | feat/patient-link-alerts / 3d50424 |
+| Scope / paths | Review queue navigation, local and Demo claim flows and browser regression checks. No workflow permissions change. |
+| Next concrete step | Review filtered returns and escalation closure with pilot reviewers |
+| Next item in phase | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
+| Next queued package | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated D4.11 evidence below. |
+| Verification | See dated E2.18 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1019,3 +1019,7 @@ Codex updated recovery scripts, contract, API test, Operations panel and guides.
 ### December 17, 2026 — D4.11 show the assisted workflow in the claim next step — awaiting_review
 
 Codex updated ClaimFlow, LocalRunPage, Demo, investigation components and styles, browser drills, instructions and guides. On supported reviews and holds the switch immediately replaces manual guidance with the suggested next action in the same card. Off restores the manual next step. Evidence and submission remain separate and role-gated. npm run check passed 161 tests. Isolated Operations confirmed the card swap, pricing referral and note. The final phone-demo drill passed at 320, 390 and 430 px including the specialist finding. Verified the running local preview in Chromium with an unassigned synthetic rate hold in both states. No live model or real payment enabled. Human acceptance pending.
+
+### December 17, 2026 — E2.18 preserve reviewer queue context through claim work — awaiting_review
+
+Codex updated queueNavigation, main, Queue, ReviewReason, LocalRunPage, Demo, ClaimFlow, DemoIdentity and walkthroughs. The claim return link keeps supported filters and page in browser history for the same workspace. Direct claim links open with a default return link. A manual keyboard check found dropped characters during deferred navigation. Synchronous routing fixed both search fields. npm run check passed 161 tests. Final web build, isolated-operations, signed-employee-browser and phone-demo passed on disposable fixtures, including rapid typing, page two, employer scope, refresh, same-role employee replacement and a resolved Pricing escalation leaving the queue with its original hold and no payment. Verified rapid typing in both running queues. Existing pg warning remains. Human acceptance pending.

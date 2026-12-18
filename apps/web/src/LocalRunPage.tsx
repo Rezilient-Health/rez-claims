@@ -1,3 +1,4 @@
+import { QueueNavigation } from './queueNavigation.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { LocalReviewChecks } from './ReviewChecks.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
@@ -11,7 +12,7 @@ import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { checkCommandAccess } from './commandAccess.js';
 import { Investigation, useAssistance } from './Investigation.js';
 import { Escalation } from './Escalation.js';
-import { useRef, useEffect } from 'react';
+import { useContext, useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
 import { notes, suggestedRoles, label as reasonLabel } from './ReviewReason.js';
 import './flow.css';
@@ -108,6 +109,7 @@ const readable = (text: string) =>
         .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
 export function LocalRunPage() {
+  const { back } = useContext(QueueNavigation);
   const assistance = useAssistance();
   const session = useQuery({
     queryKey: ['operator'],
@@ -261,7 +263,7 @@ export function LocalRunPage() {
   const used = payments.reduce((sum, r) => sum + r.review!.total!, 0);
   return (
     <main className="runs">
-      <Link className="link" to="/">
+      <Link className="link" to={back}>
         <Icon name="back" /> Review queue
       </Link>
       <div className="row case-heading">

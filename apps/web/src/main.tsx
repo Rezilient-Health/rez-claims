@@ -1,3 +1,4 @@
+import { QueueNavigation, queueNavigation } from './queueNavigation.js';
 import { allowed } from '@rez-claims/contracts';
 import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
@@ -32,6 +33,7 @@ function DemoStart() {
 }
 function DemoLayout() {
   const flow = useMatch('/demo/flow');
+  const { state } = useLocation();
   return (
     <main>
       <div className="eyebrow">
@@ -39,7 +41,11 @@ function DemoLayout() {
       </div>
       <h1>Demo</h1>
       <nav className="demo-tabs" aria-label="Demo pages">
-        <NavLink className={({ isActive }) => (isActive || flow ? 'active' : '')} to="/demo/queue">
+        <NavLink
+          className={({ isActive }) => (isActive || flow ? 'active' : '')}
+          to="/demo/queue"
+          state={state}
+        >
           <Icon name="queue" /> Review queue
         </NavLink>
         <NavLink to="/demo/pipeline">
@@ -87,8 +93,17 @@ function Workspace() {
   const session = useEmployeeSession();
   const demo = useMatch('/demo/*');
   const publicDemo = demo && demo.pathname !== '/demo/intake';
+  const workspace = publicDemo
+    ? 'demo'
+    : JSON.stringify([
+        session.data?.mode,
+        session.data?.role,
+        session.data?.expiresAt,
+        session.data?.workspaceKey,
+      ]);
+  const queue = queueNavigation(workspace, useLocation());
   return (
-    <>
+    <QueueNavigation.Provider value={queue}>
       <header>
         <div className="bar">
           <div className="brand">
@@ -96,7 +111,7 @@ function Workspace() {
             <span>Claims</span>
           </div>
           <nav aria-label="Main">
-            <NavLink to="/">
+            <NavLink to={queue.back}>
               <Icon name="queue" />
               Review queue
             </NavLink>
@@ -132,18 +147,7 @@ function Workspace() {
       ) : !publicDemo && session.data && !session.data.role ? (
         <EmployeeSession inline session={session.data} />
       ) : (
-        <ScopedWorkspace
-          key={
-            publicDemo
-              ? 'demo'
-              : JSON.stringify([
-                  session.data?.mode,
-                  session.data?.role,
-                  session.data?.expiresAt,
-                  session.data?.workspaceKey,
-                ])
-          }
-        >
+        <ScopedWorkspace key={workspace}>
           <Routes>
             <Route path="/" element={<ReviewHome />} />
             <Route
@@ -155,7 +159,14 @@ function Workspace() {
             <Route path="/demo" element={<DemoLayout />}>
               <Route index element={<DemoStart />} />
               <Route path="pipeline" element={<Demo />} />
-              <Route path="intake" element={<Intake canBrowse={allowed(session.data?.role ?? 'observer', 'register_employer')} />} />
+              <Route
+                path="intake"
+                element={
+                  <Intake
+                    canBrowse={allowed(session.data?.role ?? 'observer', 'register_employer')}
+                  />
+                }
+              />
               <Route path="flow" element={<Demo />} />
               <Route path="queue" element={<Demo />} />
               <Route path="activity" element={<Demo />} />
@@ -172,12 +183,13 @@ function Workspace() {
           </Routes>
         </ScopedWorkspace>
       )}
-    </>
+    </QueueNavigation.Provider>
   );
 }
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
-    <BrowserRouter>
+    {/* Queue searches are controlled by history and must commit each keystroke synchronously. */}
+    <BrowserRouter useTransitions={false}>
       <Workspace />
     </BrowserRouter>
   </QueryClientProvider>,

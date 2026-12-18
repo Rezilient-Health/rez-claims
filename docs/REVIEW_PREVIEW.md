@@ -2,6 +2,8 @@
 
 [Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. For an escalated sample at receipt, choose **Reopen for review** to begin intake. During processing, use **Resolve hold** for a review hold or submit a corrected 837 for a rejected submission. Demo has separate history from Operations.
 
+After opening a claim, the walkthrough’s **Review queue** link and the Demo **Review queue** tab restore the last search, status, employer, review reason and page in this tab. The filters survive a refresh and switching to another visit. Updated claims appear only if they still match. Choose **Reset** to clear filters.
+
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
 ## Demonstrate a guided investigation

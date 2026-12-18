@@ -1,6 +1,6 @@
 # Phase plan
 
-**D4.11 show the assisted workflow in the claim next step · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.18 preserve reviewer queue context through claim work · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E2.18** — Restore the filtered review queue after opening a claim, reloading, or completing an escalation in Operations and Demo.
 - [x] **D4.11** — Replace manual next-step guidance with the recommended action when AI is on and keep confirmation separate.
 - [x] **H2.31** — Verify the assigned team, confirmed referral, specialist note, evidence and audit records across restore and worker restart.
 - [x] **D4.10** — Record verified evidence references with confirmed review actions and distinguish assisted referrals in Demo history.

@@ -1,9 +1,10 @@
+import { demoFilters, emptyDemoFilters } from './queueNavigation.js';
 import { DemoIdentity } from './DemoIdentity.js';
 import { InvestigationPreview } from './Investigation.js';
 import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { NavLink, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 import { PreviewQueue, ReviewStatus, type Claim, type Command } from '@rez-claims/contracts';
 import { Pipeline } from './Pipeline.js';
 import { stageLabel } from './demoModel.js';
@@ -64,11 +65,11 @@ export function Demo() {
   const homeActivity = useMatch('/activity');
   const activity = !!(demoActivity || homeActivity);
   useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity]);
-  const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [reason, setReason] = useState('');
-  const [employer, setEmployer] = useState('');
-  const [page, setPage] = useState(0);
+  const { state } = useLocation();
+  const filters = demoFilters(state);
+  const { status, search, reason, employer, page } = filters;
+  const change = (patch: Partial<typeof filters>) =>
+    setParams(params, { replace: true, state: { demoFilters: { ...filters, page: 0, ...patch } } });
   const [selected, select] = useState('');
   const [notice, notify] = useState('');
   const query = useQuery({ queryKey: ['demo', 'claims'], queryFn: () => load(), retry: 1 });
@@ -102,13 +103,7 @@ export function Demo() {
   const events = claims
     .flatMap((c) => c.history.map((event) => ({ ...event, claim: c })))
     .sort((a, b) => b.at.localeCompare(a.at));
-  const reset = () => {
-    setStatus('');
-    setReason('');
-    setEmployer('');
-    setSearch('');
-    setPage(0);
-  };
+  const reset = () => change(emptyDemoFilters);
   return (
     <>
       {query.isPending ? (
@@ -125,7 +120,7 @@ export function Demo() {
           id={params.get('claim')}
           choose={(id) => {
             mutation.reset();
-            setParams({ claim: id });
+            setParams({ claim: id }, { state });
           }}
           run={(command) => mutation.mutate(command)}
           busy={mutation.isPending}
@@ -155,8 +150,7 @@ export function Demo() {
                 aria-pressed={s === status}
                 className={'card tone' + i}
                 onClick={() => {
-                  setStatus(status === s ? '' : s);
-                  setPage(0);
+                  change({ status: status === s ? '' : s });
                 }}
               >
                 <span className="tile">
@@ -182,8 +176,7 @@ export function Demo() {
                   placeholder="Patient, claim or member"
                   value={search}
                   onChange={(e) => {
-                    setPage(0);
-                    setSearch(e.target.value);
+                    change({ search: e.target.value });
                   }}
                 />
               </label>
@@ -191,8 +184,7 @@ export function Demo() {
                 aria-label="Employer"
                 value={employer}
                 onChange={(e) => {
-                  setEmployer(e.target.value);
-                  setPage(0);
+                  change({ employer: e.target.value });
                 }}
               >
                 <option value="">All employers</option>
@@ -204,8 +196,7 @@ export function Demo() {
                 aria-label="Review reason"
                 value={reason}
                 onChange={(e) => {
-                  setReason(e.target.value);
-                  setPage(0);
+                  change({ reason: e.target.value });
                 }}
               >
                 <option value="">All reasons</option>
@@ -242,11 +233,11 @@ export function Demo() {
                       key={c.id}
                       onClick={(event) => {
                         if (!(event.target as HTMLElement).closest('button,a'))
-                          navigate('/demo/flow?claim=' + c.id);
+                          navigate('/demo/flow?claim=' + c.id, { state });
                       }}
                     >
                       <td>
-                        <NavLink className="link" to={'/demo/flow?claim=' + c.id}>
+                        <NavLink className="link" state={state} to={'/demo/flow?claim=' + c.id}>
                           {c.id}
                         </NavLink>
                         <small>{c.patient.name}</small>
@@ -317,14 +308,14 @@ export function Demo() {
                 <button
                   aria-label="Previous page"
                   disabled={!current}
-                  onClick={() => setPage(current - 1)}
+                  onClick={() => change({ page: current - 1 })}
                 >
                   <Icon name="back" />
                 </button>
                 <button
                   aria-label="Next page"
                   disabled={(current + 1) * 10 >= rows.length}
-                  onClick={() => setPage(current + 1)}
+                  onClick={() => change({ page: current + 1 })}
                 >
                   <Icon name="next" />
                 </button>
@@ -397,6 +388,7 @@ export function Demo() {
             <NavLink
               className="flow-link"
               onClick={() => open('')}
+              state={state}
               to={'/demo/flow?claim=' + claim.id}
             >
               <Icon name="file" />{' '}

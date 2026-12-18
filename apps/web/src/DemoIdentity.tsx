@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { stageLabel } from './demoModel.js';
 import type { Claim } from '@rez-claims/contracts';
 
@@ -11,6 +11,7 @@ export function DemoIdentity({
   claims: Claim[];
   onNavigate?: () => void;
 }) {
+  const { state } = useLocation();
   const visits = claims.filter(
     (other) => other.patient.id === claim.patient.id && other.id !== claim.id,
   );
@@ -49,6 +50,7 @@ export function DemoIdentity({
             <div key={visit.id}>
               <Link
                 className="patient-history-link"
+                state={state}
                 onClick={onNavigate}
                 to={'/demo/flow?claim=' + visit.id}
               >
