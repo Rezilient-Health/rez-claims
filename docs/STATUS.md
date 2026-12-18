@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.44 route exhausted pricing jobs to Operations for recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.45 identify overdue documents and route aging alerts by responsible team · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.43 show pricing retry evidence and link job history to the claim |
-| Current item | H2.44 route exhausted pricing jobs to Operations for recovery |
+| Previous item | H2.44 route exhausted pricing jobs to Operations for recovery |
+| Current item | H2.45 identify overdue documents and route aging alerts by responsible team |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 1b4711a |
-| Scope / paths | Web queue, claim actions, alerts, exception detail and scripts/pricing-job-browser.mjs. Local synthetic replay only. Preserve original holds, claim history and authorization. |
-| Next concrete step | Check H2.1 alert coverage against the local runbook and identify any missing operational handoffs before pilot review. |
+| Branch / base | feat/patient-link-alerts / f33e9f9 |
+| Scope / paths | H2.1 local alert evidence. Alert contract, LocalClaims, AlertPanel, runbook and PostgreSQL browser drills. No partner deadlines, notifications or assignment changes. |
+| Next concrete step | Trace intermittent slow local queue and payment reads under concurrent refresh. Preserve access checks and the distinction between a hold and temporary unavailability. |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.44 evidence below. |
+| Verification | See dated H2.45 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1467,3 +1467,7 @@ Engineering alerts show pricing attempts, retry limits and safe failure categori
 ### December 18, 2026 — H2.44 route exhausted pricing jobs to Operations for recovery — awaiting_review
 
 Web queue and exception filters route unassigned exhausted pricing holds to Operations. Engineering alerts open the matching exception with role-aware audit navigation. The claim keeps its AI toggle and directs both modes to technical recovery. No referral or automatic retry. Updated docs/OPERATIONS_WORKSPACE.md and scripts/pricing-job-browser.mjs. Web typecheck and build, 207 tests with local loopback, isolated PostgreSQL pricing, alerts and Operations drills, and 24 Demo scenarios passed. Fixed 17px exception navigation controls found in phone testing. A new linked local replay reached review with a distinct receipt. The held original, pending alert and unpaid status remained intact. Refreshed web only. Demo verification and read-only checks passed at 320, 660 and 1440 pixels for 1,128 claims in 82 runs. No live traffic or acceptance granted.
+
+### December 18, 2026 — H2.45 identify overdue documents and route aging alerts by responsible team — awaiting_review
+
+Updated Operations alerts, contracts, database, API, runbook and browser drills. Overdue documents name the outstanding response and age from the configured trigger. Overdue review follows current escalations and routes exhausted pricing holds to Operations. Concurrent team reads now share a scoped repeatable snapshot. Build, 209 tests, 24 Demo scenarios, isolated PostgreSQL alert, pricing and Operations checks passed. Refreshed API and web. Before grouping, simultaneous reads failed on the saved workspace. After grouping, nine rounds of six team filters matched the full count of 895 with review=1. One browser run timed out opening the queue and another saw a temporary 503 on a held register. The unchanged full check then passed at 320, 660 and 1440 pixels with 1,128 claims in 82 runs and 45 register conflicts returning 409. Saved Demo verification passed with 214 actions and 12 generated steps. Local latency remains under investigation. No live notification, partner threshold or sign-off.

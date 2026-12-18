@@ -53,7 +53,6 @@ import {
   Alerts,
   AlertSettings,
   alertTeams,
-  AlertKind,
   Reference,
   referenceTemplate,
   LocalRuns,
@@ -1091,6 +1090,126 @@ export function createLocalClaims(
     });
     return created;
   }
+  async function alertPages(input: AlertSettings, teams: AlertSettings['team'][]) {
+    const settings = AlertSettings.parse(input);
+    const requested = teams.map((team) => AlertSettings.parse({ team }).team ?? '');
+    return db.$transaction(
+      async (tx) => {
+        const checks = await queueChecks(tx, settings.batch);
+        const results = await tx.$queryRaw<{ requested: string; total: number; rows: unknown }[]>`
+ WITH blocked AS MATERIALIZED (${blockedReservations}), cutoff AS (
+ SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
+ now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
+ now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
+ ), base AS (
+ SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,dl.created_at dead_at,
+ (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
+ b.trigger_at,
+ (SELECT at FROM local_events WHERE claim_id=c.id AND action='INITIATE') AS initiated_at,
+ (SELECT at FROM local_events WHERE claim_id=c.id AND action='SETTLE') AS settled_at,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='BANK_MISMATCH') AS mismatch,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='PAYMENT_RETURNED') AS returned_at,
+ (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
+ FROM local_claims c LEFT JOIN local_events e ON e.claim_id=c.id AND e.revision=0
+ JOIN local_batches b ON b.id=c.batch_id
+ ${checks}
+ LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
+ LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
+ LEFT JOIN claim_jobs j ON j.id=c.job_id
+ LEFT JOIN dead_letters dl ON dl.job_id=j.id
+ ), overdue_documents AS (
+ SELECT id AS claim, batch_id AS batch, min(started) AS since,
+      array_agg(document ORDER BY document DESC) AS delivery
+ FROM (
+   SELECT c.id,c.batch_id,c.received AS started,d.kind AS document
+   FROM base c JOIN local_documents d ON d.claim_id=c.id CROSS JOIN cutoff
+   WHERE d.kind<>'835' AND d.sent_at IS NULL AND c.received<response_due
+   UNION ALL
+   SELECT c.id,c.batch_id,clock.started,'835'
+   FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (
+   SELECT CASE WHEN c.trigger_at='INITIATION' THEN c.initiated_at ELSE c.settled_at END AS started
+   ) clock WHERE c.remit_state='READY' AND clock.started<response_due
+ ) late GROUP BY id,batch_id
+ ), all_issues AS (
+ SELECT b.id batch,NULL::uuid claim,CASE WHEN b.problem IS NOT NULL THEN 'Run stopped' ELSE 'Exchange offline' END kind,
+ COALESCE(b.exchange_tick,b.created_at) since FROM local_batches b CROSS JOIN cutoff
+ WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
+ SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
+ UNION ALL
+ SELECT c.batch_id,c.id,CASE WHEN p.outcome IS NULL THEN 'Bank confirmation pending'
+ WHEN EXISTS (SELECT FROM local_events pr WHERE pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED')
+ THEN 'Rejected payout on hold' ELSE 'Bank payout rejected' END,p.authorized_at
+ FROM local_bank_dispatch p JOIN base c ON c.id=p.claim_id WHERE NOT c.bad_bank AND p.outcome IS DISTINCT FROM 'ACCEPTED'
+ UNION ALL
+ SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
+ ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
+ ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
+ ('Dead letter',CASE WHEN job_state='DEAD' THEN COALESCE(dead_at,received) END),
+ ('Response overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received IS NULL AND sent_at<response_due THEN sent_at END),
+ ('835 confirmation overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received<response_due THEN reply_received END),
+ ('Pickup failed',failed),('Response failed',response_failed_at),
+ ('Remittance mismatch',CASE WHEN bad_reply THEN COALESCE(sent_at,received) END),
+ ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
+ ('Duplicate evidence mismatch',CASE WHEN bad_duplicate THEN received END),
+ ('Patient link mismatch',CASE WHEN bad_patient THEN received END),
+ ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
+ ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
+ ('Roster mismatch',CASE WHEN bad_roster THEN received END),
+ ('Reservation mismatch',CASE WHEN trace_issue THEN received END),
+ ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
+ ('Approval audit conflict',CASE WHEN bad_approval_audit THEN received END),
+ ('Bank history conflict',CASE WHEN bad_bank AND NOT bad_approval_audit THEN received END),
+ ('Bank return',returned_at),
+ ('Bank mismatch',CASE WHEN NOT bad_bank AND payment_state='INITIATED' THEN mismatch END),
+ ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
+ ('Reconciliation overdue',CASE WHEN NOT bad_duplicate AND NOT bad_patient AND NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(settled_at,responded_at)<response_due THEN greatest(settled_at,responded_at) END)
+ ) v(kind,since) WHERE v.since IS NOT NULL
+ UNION ALL
+ SELECT batch,claim,'Delivery overdue',since FROM overdue_documents
+ ), routed AS MATERIALIZED (
+ SELECT a.*, CASE
+   WHEN c.escalated AND c.owner='BENEFITS' THEN 'Benefits'
+   WHEN c.escalated AND c.owner='PRICING' THEN 'Pricing'
+   WHEN NOT c.escalated AND c.claim_state='HELD' AND 'JOB_EXHAUSTED'=ANY(c.reasons) THEN 'Operations'
+   ELSE ${JSON.stringify(alertTeams)}::jsonb ->> a.kind END AS team
+ FROM all_issues a LEFT JOIN base c ON a.kind='Review overdue' AND c.id=a.claim
+ WHERE (${settings.batch ?? null}::uuid IS NULL OR a.batch=${settings.batch ?? null}::uuid)
+ )
+ SELECT requested, result.* FROM unnest(${requested}::text[]) AS filters(requested)
+ CROSS JOIN LATERAL (
+ WITH issues AS (
+ SELECT * FROM routed WHERE filters.requested='' OR team=filters.requested
+ ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
+ SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
+ jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ || jsonb_build_object('team',team)
+ || CASE WHEN kind='Delivery overdue' THEN jsonb_build_object('delivery',
+  (SELECT d.delivery FROM overdue_documents d WHERE d.claim=page.claim))
+  ELSE '{}'::jsonb END
+ || CASE WHEN kind IN ('Dead letter','Job stalled') THEN jsonb_build_object('job',(
+   SELECT jsonb_build_object('status',j.status,'attempts',j.attempts,'limit',j.max_attempts,
+   'lastFailure',j.last_error,'deadLetterRecorded',dl.job_id IS NOT NULL)
+   FROM local_claims c JOIN claim_jobs j ON j.id=c.job_id
+   LEFT JOIN dead_letters dl ON dl.job_id=j.id
+   WHERE c.id=page.claim AND c.batch_id=page.batch
+ )) ELSE '{}'::jsonb END
+ || CASE WHEN kind='Reservation mismatch' AND EXISTS (
+ SELECT FROM blocked b WHERE b.batch_id=page.batch AND b.claim_id=page.claim AND b.missing_approval
+ ) THEN '{"missingApproval":true}'::jsonb ELSE '{}'::jsonb END
+ || CASE WHEN kind='Approval audit conflict' THEN jsonb_strip_nulls(jsonb_build_object(
+ 'missingActors', (SELECT jsonb_agg(e.action ORDER BY e.action)
+   FROM local_events e JOIN local_claims c ON c.id=e.claim_id
+   WHERE c.id=page.claim AND c.batch_id=page.batch AND c.claim_state='APPROVED'
+   AND e.action IN ('APPROVE','RESERVE') AND e.actor_id IS NULL)
+ )) ELSE '{}'::jsonb END
+ ORDER BY since,batch,claim,kind),'[]'::jsonb) AS rows FROM page
+ ) result`;
+        return new Map(results.map((row) => [row.requested, Alerts.parse(row)]));
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
   return {
     async scheduledTick() {
       if (exchangeId) return;
@@ -1943,99 +2062,10 @@ export function createLocalClaims(
         data: { verified_at: new Date() },
       });
     },
+    alertPages,
     async alerts(input: AlertSettings) {
-      const settings = AlertSettings.parse(input);
-      const kinds = AlertKind.options.filter((kind) => alertTeams[kind] === settings.team);
-      const byTeam = !settings.team
-        ? Prisma.empty
-        : kinds.length
-          ? Prisma.sql`AND kind IN (${Prisma.join(kinds)})`
-          : Prisma.sql`AND FALSE`;
-      return db.$transaction(
-        async (tx) => {
-          const checks = await queueChecks(tx, settings.batch);
-          const [result] = await tx.$queryRaw<{ total: number; rows: unknown }[]>`
- WITH blocked AS MATERIALIZED (${blockedReservations}), cutoff AS (
- SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
- now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
- now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
- ), base AS (
- SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
- j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,dl.created_at dead_at,
- (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
- (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
- (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='BANK_MISMATCH') AS mismatch,
- (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='PAYMENT_RETURNED') AS returned_at,
- (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action='FUNDING_SHORTFALL') AS shortfall
- FROM local_claims c LEFT JOIN local_events e ON e.claim_id=c.id AND e.revision=0
- JOIN local_batches b ON b.id=c.batch_id
- ${checks}
- LEFT JOIN blocked ON blocked.batch_id=c.batch_id AND blocked.claim_id=c.id
- LEFT JOIN local_documents d ON d.claim_id=c.id AND d.kind='835'
- LEFT JOIN claim_jobs j ON j.id=c.job_id
- LEFT JOIN dead_letters dl ON dl.job_id=j.id
- ), all_issues AS (
- SELECT b.id batch,NULL::uuid claim,CASE WHEN b.problem IS NOT NULL THEN 'Run stopped' ELSE 'Exchange offline' END kind,
- COALESCE(b.exchange_tick,b.created_at) since FROM local_batches b CROSS JOIN cutoff
- WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
- SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
- UNION ALL
- SELECT c.batch_id,c.id,CASE WHEN p.outcome IS NULL THEN 'Bank confirmation pending'
- WHEN EXISTS (SELECT FROM local_events pr WHERE pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED')
- THEN 'Rejected payout on hold' ELSE 'Bank payout rejected' END,p.authorized_at
- FROM local_bank_dispatch p JOIN base c ON c.id=p.claim_id WHERE NOT c.bad_bank AND p.outcome IS DISTINCT FROM 'ACCEPTED'
- UNION ALL
- SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
- ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
- ('Job stalled',CASE WHEN job_state IN ('READY','RUNNING') AND job_time<worker_due THEN job_time END),
- ('Dead letter',CASE WHEN job_state='DEAD' THEN COALESCE(dead_at,received) END),
- ('Response overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received IS NULL AND sent_at<response_due THEN sent_at END),
- ('835 confirmation overdue',CASE WHEN NOT bad_reply AND c.remit_state='SENT' AND reply_received<response_due THEN reply_received END),
- ('Delivery overdue',CASE WHEN c.remit_state='READY' AND payment_at<response_due THEN payment_at
- WHEN c.received<response_due AND EXISTS(SELECT FROM local_documents a WHERE a.claim_id=c.id AND a.kind<>'835' AND a.sent_at IS NULL) THEN received END),
- ('Pickup failed',failed),('Response failed',response_failed_at),
- ('Remittance mismatch',CASE WHEN bad_reply THEN COALESCE(sent_at,received) END),
- ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
- ('Duplicate evidence mismatch',CASE WHEN bad_duplicate THEN received END),
- ('Patient link mismatch',CASE WHEN bad_patient THEN received END),
- ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
- ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
- ('Roster mismatch',CASE WHEN bad_roster THEN received END),
- ('Reservation mismatch',CASE WHEN trace_issue THEN received END),
- ('Funding wait',CASE WHEN payment_state='AWAITING_FUNDS' THEN shortfall END),
- ('Approval audit conflict',CASE WHEN bad_approval_audit THEN received END),
- ('Bank history conflict',CASE WHEN bad_bank AND NOT bad_approval_audit THEN received END),
- ('Bank return',returned_at),
- ('Bank mismatch',CASE WHEN NOT bad_bank AND payment_state='INITIATED' THEN mismatch END),
- ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN NOT bad_duplicate AND NOT bad_patient AND NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
- ) v(kind,since) WHERE v.since IS NOT NULL
- ), issues AS (
- SELECT * FROM all_issues WHERE (${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid) ${byTeam}
- ), page AS (SELECT * FROM issues ORDER BY since,batch,claim,kind LIMIT 10 OFFSET ${Number(settings.page) * 10})
- SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
- jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
- || CASE WHEN kind IN ('Dead letter','Job stalled') THEN jsonb_build_object('job',(
-   SELECT jsonb_build_object('status',j.status,'attempts',j.attempts,'limit',j.max_attempts,
-     'lastFailure',j.last_error,'deadLetterRecorded',dl.job_id IS NOT NULL)
-   FROM local_claims c JOIN claim_jobs j ON j.id=c.job_id
-   LEFT JOIN dead_letters dl ON dl.job_id=j.id
-   WHERE c.id=page.claim AND c.batch_id=page.batch
- )) ELSE '{}'::jsonb END
- || CASE WHEN kind='Reservation mismatch' AND EXISTS (
- SELECT FROM blocked b WHERE b.batch_id=page.batch AND b.claim_id=page.claim AND b.missing_approval
- ) THEN '{"missingApproval":true}'::jsonb ELSE '{}'::jsonb END
- || CASE WHEN kind='Approval audit conflict' THEN jsonb_strip_nulls(jsonb_build_object(
- 'missingActors', (SELECT jsonb_agg(e.action ORDER BY e.action)
-   FROM local_events e JOIN local_claims c ON c.id=e.claim_id
-   WHERE c.id=page.claim AND c.batch_id=page.batch AND c.claim_state='APPROVED'
-     AND e.action IN ('APPROVE','RESERVE') AND e.actor_id IS NULL)
- )) ELSE '{}'::jsonb END
- ORDER BY since,batch,claim,kind),'[]'::jsonb) AS rows FROM page`;
-          return Alerts.parse(result);
-        },
-        { isolationLevel: 'RepeatableRead' },
-      );
+      const pages = await alertPages(input, [input.team]);
+      return pages.get(input.team ?? '')!;
     },
     async worklist(input: WorkFilter) {
       const { kind, hours, page } = WorkFilter.parse(input);

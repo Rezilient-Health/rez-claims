@@ -87,6 +87,13 @@ export const Alerts = z.object({
       z
         .object({
           kind: AlertKind,
+          team: AlertTeam,
+          delivery: z
+            .array(z.enum(['TA1', '999', '277CA', '835']))
+            .min(1)
+            .max(4)
+            .refine((items) => new Set(items).size === items.length)
+            .optional(),
           job: z
             .strictObject({
               status: z.enum(['READY', 'RUNNING', 'DEAD']),
@@ -106,6 +113,12 @@ export const Alerts = z.object({
           batch: z.uuid(),
           claim: z.uuid().nullable(),
           since: z.iso.datetime(),
+        })
+        .refine(({ kind, team, delivery, claim }) => {
+          if (kind === 'Delivery overdue' ? !claim || !delivery : !!delivery) return false;
+          return kind === 'Review overdue'
+            ? !!claim && ['Reviewer', 'Benefits', 'Pricing', 'Operations'].includes(team)
+            : team === alertTeams[kind];
         })
         .refine(({ job, kind, claim }) => {
           if (!job) return kind !== 'Dead letter' && kind !== 'Job stalled';

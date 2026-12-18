@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.44 route exhausted pricing jobs to Operations for recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.45 identify overdue documents and route aging alerts by responsible team · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.45** — Show pending 999, TA1, 277CA and 835 deliveries and route overdue reviews by current escalation or technical hold before pagination. Verify transfer and recovery on synthetic claims.
 - [x] **H2.44** — Connect job alerts and review queues to the Operations exception, audit and linked local replay. Verify isolation and recovery with a synthetic worker failure.
 - [x] **H2.43** — Use the recorded dead-letter time, expose attempt counts and safe failure categories in Engineering alerts, and include job events in the claim audit search.
 - [x] **E2.37** — Include recorded replay starts in both claim searches, show the reference versions and preserve role checks, pagination and sibling isolation.

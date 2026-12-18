@@ -127,6 +127,7 @@ export function createApiServer(
     overview?(withCoverage?: boolean): Promise<Overview>;
     operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
+    alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
     references?(): Promise<Reference[]>;
     importReference?(input: unknown, employee?: EmployeeAudit): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
@@ -141,6 +142,26 @@ export function createApiServer(
 ) {
   const overviews = refreshReads<Overview>();
   const alerts = refreshReads<Alerts>();
+  const pages = refreshReads<Map<string, Alerts>>();
+  const filters = new Map<string, Set<AlertSettings['team']>>();
+  async function readAlerts(scope: string, settings: AlertSettings) {
+    if (!local?.alertPages)
+      return alerts(scope + JSON.stringify(settings), async () =>
+        Alerts.parse(await local!.alerts!(settings)),
+      );
+    // Group only simultaneous team selections within the same authorized scope,
+    // batch, thresholds and page. Never reuse an in-flight or completed snapshot.
+    const { team, ...common } = settings;
+    const key = JSON.stringify([scope, common]);
+    const teams = filters.get(key) ?? new Set<AlertSettings['team']>();
+    teams.add(team);
+    filters.set(key, teams);
+    const result = await pages(key, () => {
+      filters.delete(key);
+      return local.alertPages!(common, [...teams]);
+    });
+    return Alerts.parse(result.get(team ?? ''));
+  }
   let testing = false;
   const lab = access === 'sandbox' ? localSessions() : null;
   const api = createServer(async (request, response) => {
@@ -581,9 +602,7 @@ export function createApiServer(
         const input = AlertSettings.safeParse(Object.fromEntries(params));
         if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_thresholds' });
-        const result = await alerts(scope() + JSON.stringify(input.data), async () =>
-          Alerts.parse(await local.alerts!(input.data)),
-        );
+        const result = await readAlerts(scope(), input.data);
         if (employee && employee.expiresAt <= Date.now()) return send(401, { error: 'unauthorized' });
         return send(200, result);
       }

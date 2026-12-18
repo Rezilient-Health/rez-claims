@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readinessSummary } from '@rez-claims/domain/review-readiness';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -9,8 +10,42 @@ import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
+// Delay publication across settlement. The configured 835 trigger determines
+// its age even if the bank settles before the next worker poll.
+for (const trigger of ['INITIATION', 'SETTLEMENT']) {
+  await browserSandbox((lab) =>
+    stage(lab, 1, async ({ store, rows, worker }) => {
+      const { id, version } = rows[0];
+      await store.command({ action: 'approve', id, version }, 'reviewer');
+      await store.command({ action: 'reserve', id, version: version + 1 }, 'finance');
+      await store.command({ action: 'initiate', id, version: version + 2 }, 'finance');
+      await store.command({
+        action: 'settle', id, version: version + 3, confirmedCents: 12500, bankReference: randomUUID(),
+      }, 'finance');
+      const late = async () => (await store.alerts({ team: 'Operations' })).rows
+        .filter((row) => row.kind === 'Delivery overdue');
+      assert.deepEqual(await late(), []);
+      const age = async (action, minutes) => (await lab.db.query(
+        "UPDATE local_events SET at=now()-$3::int*interval '1 minute' WHERE claim_id=$1 AND action=$2 RETURNING at",
+        [id, action, minutes],
+      )).rows[0].at.toISOString();
+      const initiated = await age('INITIATE', 120);
+      assert.equal((await late()).length, Number(trigger === 'INITIATION'));
+      const settled = await age('SETTLE', 90);
+      const alerts = await late();
+      assert.equal(alerts.length, 1);
+      assert.deepEqual(alerts[0].delivery, ['835']);
+      assert.equal(alerts[0].claim, id);
+      assert.equal(alerts[0].since, trigger === 'INITIATION' ? initiated : settled);
+      await worker.tick();
+      assert.deepEqual(await late(), []);
+      console.log('835 delivery and recovery passed for', trigger);
+    }, trigger),
+  );
+}
+
 await browserSandbox((lab) =>
-  stage(lab, 2, async ({ store, ids, rows }) => {
+  stage(lab, 2, async ({ store, ids, rows, worker }) => {
     await lab.db.query("UPDATE local_events SET at=now()-interval '2 days' WHERE revision=0");
     const roster = (
       await lab.db.query('SELECT source_hash FROM roster_snapshots WHERE id=$1', [
@@ -48,6 +83,15 @@ await browserSandbox((lab) =>
       const api = 'http://127.0.0.1:' + server.address().port;
       for (const invalid of ['team=Other', 'team=Reviewer&team=Finance']) {
         assert.equal((await fetch(api + '/api/local-alerts?' + invalid)).status, 400);
+      }
+      const teams = ['', 'Reviewer', 'Benefits', 'Operations', 'Pricing', 'Finance', 'Engineering'];
+      const pages = await Promise.all(teams.map(async (team) => {
+        const result = await fetch(api + '/api/local-alerts?page=1' + (team ? '&team=' + team : ''));
+        assert.equal(result.status, 200);
+        return result.json();
+      }));
+      for (const [i, team] of teams.entries()) {
+        assert.deepEqual(pages[i], await store.alerts({ page: '1', ...(team && { team }) }));
       }
       const page = await browser.newPage({
         hasTouch: true,
@@ -114,6 +158,34 @@ await browserSandbox((lab) =>
       const restored = await readiness();
       assert.equal(restored.evidenceConflicts, 0);
       assert.equal(restored.candidates, 5);
+      const [batch] = await store.list(undefined, ids[0]);
+      const held = batch.claims.find((c) => c.scenario === 'unlisted');
+      let version = held.version;
+      const update = async (role, operation, owner) => {
+        await store.command({
+          action: 'review_update', id: held.id, version: version++, operation, owner,
+          note: 'Check the synthetic service date.',
+        }, role);
+      };
+      const scoped = (team) => store.alerts({ team, batch: ids[0] });
+      await update('reviewer', 'ESCALATE', 'PRICING');
+      const [late] = (await scoped('Pricing')).rows;
+      assert.equal(late.claim, held.id);
+      assert.equal(late.team, 'Pricing');
+      assert.equal((await scoped('Reviewer')).total, 10);
+      assert.equal((await store.alerts({ team: 'Reviewer', batch: ids[0], page: '1' })).rows.length, 0);
+      await update('pricing', 'ASSIGN', 'BENEFITS');
+      await update('benefits', 'NOTE', 'BENEFITS');
+      assert.equal((await scoped('Pricing')).total, 0);
+      assert.deepEqual((await scoped('Benefits')).rows, [{ ...late, team: 'Benefits' }]);
+      await page.goto(root + '/operations?alerts=0&alertTeam=Benefits');
+      await count(1).waitFor();
+      await panel.getByRole('button', { name: /Review overdue.*Benefits.*specialist note/ }).tap();
+      await page.waitForURL((u) => u.searchParams.get('claim') === held.id);
+      await update('benefits', 'RETURN', 'REVIEWER');
+      assert.equal((await scoped('Benefits')).total, 0);
+      assert.equal((await scoped('Reviewer')).total, 11);
+      console.log('Overdue review followed escalation, transfer, note and return without resetting age.');
       for (const row of rows)
         await store.command({ action: 'approve', id: row.id, version: row.version }, 'reviewer');
       await store.operate({
@@ -304,6 +376,36 @@ await browserSandbox((lab) =>
       assert.deepEqual(await store.alerts({ team: 'Finance' }), finance);
       console.log('Verified blocked payments for both missing and conflicting approval evidence.');
 
+      // Simulate delayed publication in this disposable run only.
+      const facility = batch.claims.find((c) => c.scenario === 'facility');
+      const invalid = batch.claims.find((c) => c.scenario === 'bad-isa');
+      const pause = async (id, kind) => {
+        const { rows: [doc] } = await lab.db.query(
+          'UPDATE local_documents SET sha256=NULL,sent_at=NULL WHERE claim_id=$1 AND kind=$2 RETURNING id',
+          [id, kind],
+        );
+        await lab.db.query(
+          "DELETE FROM audit_events WHERE entity='local_document' AND action='LOCAL_PUBLICATION' AND entity_id=$1",
+          [doc.id],
+        );
+      };
+      await pause(facility.id, '999');
+      await pause(facility.id, '277CA');
+      await pause(invalid.id, 'TA1');
+      const delivery = async () => (await scoped('Operations')).rows.filter((a) => a.kind === 'Delivery overdue');
+      const pending = await delivery();
+      assert.equal(pending.length, 2);
+      assert.deepEqual(pending.find((a) => a.claim === facility.id).delivery, ['999', '277CA']);
+      assert.deepEqual(pending.find((a) => a.claim === invalid.id).delivery, ['TA1']);
+      await page.goto(root + '/operations?alerts=0&alertTeam=Operations');
+      const pair = panel.getByRole('button', { name: /Delivery overdue.*Awaiting publication · 999 and 277CA/ });
+      await pair.waitFor();
+      await checkPhonePanel(page, panel);
+      await pair.tap();
+      await page.waitForURL((u) => u.searchParams.get('claim') === facility.id);
+      await worker.tick();
+      assert.deepEqual(await delivery(), []);
+      console.log('Overdue intake documents grouped by claim, mobile navigation and worker recovery passed.');
       console.log(
         'Verified 44 mixed alerts, team and run filters, phone pagination and read-only claim navigation.',
       );

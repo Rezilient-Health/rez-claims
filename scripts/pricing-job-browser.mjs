@@ -102,6 +102,15 @@ await browserSandbox(async ({ db, url, root }) => {
     assert.equal(pending.length, 1);
     assert.equal(pending[0].job_id, last.id);
     assert.equal(dead.since, pending[0].created_at.toISOString());
+    await db.query(
+      "UPDATE local_events SET at=now()-interval '2 days' WHERE revision=0 AND claim_id=$1",
+      [exhausted.id],
+    );
+    const aged = await store.alerts({ batch, team: "Operations" });
+    assert.equal(aged.total, 1);
+    assert.equal(aged.rows[0].kind, "Review overdue");
+    assert.equal(aged.rows[0].claim, exhausted.id);
+    assert.equal((await store.alerts({ batch, team: "Reviewer" })).total, 0);
     const [run] = await store.list(undefined, batch);
     assert.ok(run.ready);
     const held = run.claims.find((r) => r.id === exhausted.id);

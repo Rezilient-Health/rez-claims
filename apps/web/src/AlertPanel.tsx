@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alerts, AlertSettings, AlertTeam, alertTeams } from '@rez-claims/contracts';
+import { Alerts, AlertSettings, AlertTeam } from '@rez-claims/contracts';
 const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Review overdue': 'Check the hold reason and current owner before escalating.',
   '835 confirmation overdue':
@@ -234,18 +234,23 @@ export function AlertPanel({
                     (row.missingApproval ? 'Batch approval missing' : row.kind)}
                 </b>
                 <span>
-                  {alertTeams[row.kind]} · Run {row.batch.slice(0, 6)} ·{' '}
+                  {row.team} · Run {row.batch.slice(0, 6)} ·{' '}
                   {row.kind === 'Dead letter' && !row.job?.deadLetterRecorded
                     ? 'Failure time missing · Claim received '
                     : ''}
                   {new Date(row.since).toLocaleString()}
+                  {row.delivery && <small>Awaiting publication · {row.delivery.join(' and ')}</small>}
                   {row.job && jobEvidence(row.job)}
                   <small>
                     {missingIdentity(row)
                       ? 'Check the original posting and audit trail. Keep payment paused.'
                       : row.missingApproval
                         ? 'Keep payment paused. Ask Finance for the original approval list.'
-                        : recovery[row.kind]}
+                        : row.kind === 'Review overdue' && row.team !== 'Reviewer'
+                          ? row.team === 'Operations'
+                            ? 'Check the failed pricing attempts with Engineering before replaying.'
+                            : 'Review the escalation and latest specialist note. Record the next step.'
+                          : recovery[row.kind]}
                   </small>
                 </span>
                 <strong>Open →</strong>

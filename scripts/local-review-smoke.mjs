@@ -2,11 +2,27 @@
 // submit a claim. Compare the displayed totals to the exact overview rendered.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { Alerts, FrameworkStatusSchema, Overview, allowed, dailyReport } from '@rez-claims/contracts';
+import { Alerts, AlertTeam, FrameworkStatusSchema, Overview, allowed, dailyReport } from '@rez-claims/contracts';
 
 const origin = 'http://127.0.0.1:4311';
 const status = await fetch(origin + '/api/status', { redirect: 'error' });
 assert.ok(status.ok && FrameworkStatusSchema.safeParse(await status.json()).success);
+// Exercise simultaneous team reads at the current workspace size. Use a
+// one-minute test threshold for this request only. Nothing is persisted.
+for (let cycle = 1; cycle <= 3; cycle++) {
+  const totals = await Promise.all(['', ...AlertTeam.options].map(async (team) => {
+    const url = new URL('/api/local-alerts?review=1', origin);
+    if (team) url.searchParams.set('team', team);
+    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+    assert.ok(res.ok, 'Alert read failed for ' + (team || 'all teams') + ' · ' + res.status);
+    const result = Alerts.parse(await res.json());
+    if (team) assert.ok(result.rows.every((row) => row.team === team));
+    return result.total;
+  }));
+  assert.equal(totals[0], totals.slice(1).reduce((sum, n) => sum + n, 0),
+    'Team counts diverged. Check for concurrent updates or an aging threshold crossing.');
+  console.log('Verified concurrent team totals', cycle, totals[0]);
+}
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ serviceWorkers: 'block' });

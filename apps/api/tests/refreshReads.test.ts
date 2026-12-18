@@ -79,3 +79,46 @@ test('queue and alert refreshes share only matching reads before snapshot start'
   assert.equal((await get('admin', 'local-alerts?team=Engineering')).status, 500);
   assert.equal(alerts, 4);
 });
+
+test('simultaneous alert team filters share a snapshot only within a matching employee scope and page', async (t) => {
+  const employeeId = randomUUID();
+  const workspaceKey = randomUUID();
+  const otherWorkspace = randomUUID();
+  const requests: string[][] = [];
+  let authenticated = 0;
+  const server = createApiServer(undefined, undefined, {
+    worklist: async () => ({ total: 0, items: [] }),
+    list: async () => [],
+    command: async () => assert.fail('unexpected command'),
+    alerts: async () => assert.fail('expected grouped read'),
+    alertPages: async (_, teams) => {
+      const version = requests.push(teams.map((team) => team ?? '').sort());
+      return new Map(teams.map((team) => [team ?? '', { total: version, rows: [] }]));
+    },
+  }, async (token) => {
+    authenticated++;
+    return { role: 'admin', employeeId, workspaceKey: token === 'other' ? otherWorkspace : workspaceKey,
+      expiresAt: Date.now() + 60000 };
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const get = async (query: string, authorization = 'first') => {
+    const response = await fetch('http://127.0.0.1:' + address.port + '/api/local-alerts?' + query,
+      { headers: { authorization } });
+    assert.equal(response.status, 200);
+    return (await response.json()).total;
+  };
+  const [all, pricing, finance, other, next, limit] = await Promise.all([
+    get(''), get('team=Pricing'), get('team=Finance'), get('team=Pricing', 'other'),
+    get('team=Pricing&page=1'), get('team=Pricing&review=5'),
+  ]);
+  assert.equal(authenticated, 6);
+  assert.equal(all, pricing);
+  assert.equal(all, finance);
+  assert.equal(new Set([all, other, next, limit]).size, 4);
+  assert.deepEqual(requests[all - 1], ['', 'Finance', 'Pricing']);
+  assert.notEqual(await get('team=Pricing'), pricing);
+});
