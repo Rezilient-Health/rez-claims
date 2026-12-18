@@ -1,3 +1,4 @@
+import { payoutReview } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
@@ -1258,7 +1259,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             <strong>Bank confirmation pending · </strong>
                           )}
                           {x.bankDispatch?.state === 'REJECTED' && (
-                            <strong>Bank payout rejected · </strong>
+                            <strong>
+                              {payoutReview(x)
+                                ? 'Rejection reviewed · Funds on hold'
+                                : 'Bank payout rejected'}{' '}
+                              ·{' '}
+                            </strong>
                           )}
                           {x.bankIssue && <strong>Check bank history · </strong>}
                           {x.responseIssue && <strong>Check 835 response · </strong>}

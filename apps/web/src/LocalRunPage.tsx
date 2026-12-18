@@ -1,3 +1,4 @@
+import { payoutReview } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ClaimAudit } from './ClaimAudit.js';
@@ -68,7 +69,13 @@ const recovery: Record<IntakeStage, string> = {
 type Row = LocalRuns[number]['claims'][number];
 type Step = Exclude<
   LocalCommand['action'],
-  'propose_line' | 'review_update' | 'start' | 'retry' | 'acknowledge' | 'retry_exchange'
+  | 'review_payout'
+  | 'propose_line'
+  | 'review_update'
+  | 'start'
+  | 'retry'
+  | 'acknowledge'
+  | 'retry_exchange'
 >;
 function options(c: Row, funded: boolean): [Step, string][] {
   if (
@@ -106,6 +113,7 @@ const readable = (text: string) =>
   text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
   text === 'BANK_CONFIRMATION_PENDING' ||
+  text === 'BANK_PAYOUT_REVIEWED' ||
   text === 'BANK_PAYOUT_REJECTED' ||
   text === 'BANK_HISTORY_CONFLICT' ||
   text === 'REMITTANCE_MISMATCH' ||
@@ -952,7 +960,9 @@ export function LocalRunPage() {
                           {c.bankDispatch.state === 'PENDING'
                             ? 'Bank confirmation pending'
                             : c.bankDispatch.state === 'REJECTED'
-                              ? 'Bank payout rejected'
+                              ? payoutReview(c)
+                                ? 'Rejection reviewed · Funds on hold'
+                                : 'Bank payout rejected'
                               : 'Bank accepted the instruction'}
                         </strong>
                         <p>Authorized {new Date(c.bankDispatch.authorizedAt).toLocaleString()}</p>
@@ -962,7 +972,54 @@ export function LocalRunPage() {
                           <p>Bank reference · {c.bankDispatch.reference}</p>
                         )}
                         {c.bankDispatch.state === 'REJECTED' && (
-                          <p>Keep funds reserved. Ask Finance to investigate before any reissue.</p>
+                          <>
+                            <p>
+                              {payoutReview(c)
+                                ? 'Finance recorded the rejection review.'
+                                : 'Finance must compare the rejection with the original instruction.'}{' '}
+                              Funds remain reserved. No payout or 835 was issued.
+                            </p>
+                            {role === 'finance' &&
+                              c.bankDispatch.rejectedAt &&
+                              !c.bankIssue &&
+                              !payoutReview(c) &&
+                              c.payment === 'RESERVED' &&
+                              c.remit === 'NONE' &&
+                              !!c.review?.total && (
+                                <>
+                                  <p>
+                                    Rejected {new Date(c.bankDispatch.rejectedAt).toLocaleString()}{' '}
+                                    · Reserved {money(c.review.total)}
+                                  </p>
+                                  <button
+                                    className="run-button"
+                                    disabled={
+                                      traceBlocked(batch, c.id) ||
+                                      mutation.isPending ||
+                                      query.isError
+                                    }
+                                    onClick={() => {
+                                      if (c.bankDispatch?.state !== 'REJECTED' || !c.review?.total)
+                                        return;
+                                      if (
+                                        window.confirm(
+                                          'Confirm you compared the rejected bank reference and reserved amount with the original instruction. Funds will stay on hold.',
+                                        )
+                                      )
+                                        mutation.mutate({
+                                          action: 'review_payout',
+                                          id: c.id,
+                                          version: c.version,
+                                          bankReference: c.bankDispatch.reference,
+                                          amount: c.review.total,
+                                        });
+                                    }}
+                                  >
+                                    Record payout review
+                                  </button>
+                                </>
+                              )}
+                          </>
                         )}
                         {c.bankDispatch.state === 'ACCEPTED' && c.payment === 'INITIATED' && (
                           <p>Settlement still needs bank confirmation.</p>

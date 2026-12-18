@@ -42,6 +42,11 @@ export const notes: Record<string, Note> = {
     'The payment instruction was authorized but the bank result is unknown.',
     'Finance can look up the existing instruction. Keep funds reserved and do not send another payment.',
   ],
+  BANK_PAYOUT_REVIEWED: [
+    'Keep rejected payout on hold',
+    'Finance reviewed the rejected bank instruction. Funds remain reserved.',
+    'Wait for an approved disposition. No payment or 835 was issued.',
+  ],
   BANK_PAYOUT_REJECTED: [
     'Review rejected payout',
     'The bank rejected the payment instruction. The amount remains reserved.',
@@ -249,6 +254,7 @@ export const notes: Record<string, Note> = {
   ],
 };
 const red = new Set([
+  'BANK_PAYOUT_REVIEWED',
   'BANK_PAYOUT_REJECTED',
   'BANK_HISTORY_CONFLICT',
   'REMITTANCE_MISMATCH',

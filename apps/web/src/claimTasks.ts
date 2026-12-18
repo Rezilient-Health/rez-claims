@@ -1,3 +1,4 @@
+import { payoutReview } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
 
@@ -112,7 +113,9 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
           instruction === 'PENDING'
             ? 'Check bank confirmation'
             : instruction === 'REJECTED'
-              ? 'Review rejected payout'
+              ? (local ? payoutReview(c) : c.payoutReviewed)
+                ? 'Keep rejected payout on hold'
+                : 'Review rejected payout'
               : 'Review payout',
         ),
       );

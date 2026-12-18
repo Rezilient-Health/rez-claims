@@ -122,6 +122,47 @@ await browserSandbox((lab) =>
       assert.equal(await button('Initiate simulated payout').count(), 0);
       assert.equal(await button('Check bank confirmation').count(), 0);
       await checkPhonePanel(page, status);
+      const held = (await snapshot(1)).claims.find((c) => c.id === second.id);
+      const review = {
+        action: 'review_payout',
+        id: held.id,
+        version: held.version,
+        bankReference: held.bankDispatch.reference,
+        amount: 12500,
+      };
+      await api.denied('reviewer', review);
+      for (const change of [
+        { amount: 12501 },
+        { bankReference: first.id },
+        { version: held.version - 1 },
+      ])
+        assert.equal((await api.request(finance.jwt, { ...review, ...change })).status, 409);
+      page.once('dialog', (dialog) => dialog.accept());
+      const decision = post();
+      await button('Record payout review').tap({ timeout: 8000 });
+      assert.equal((await decision).status(), 200);
+      await tasks
+        .getByText('Keep rejected payout on hold', { exact: true })
+        .waitFor({ timeout: 8000 });
+      await openActions();
+      await status.getByText('Rejection reviewed · Funds on hold').waitFor({ timeout: 8000 });
+      assert.equal(await button('Record payout review').count(), 0);
+      assert.equal((await api.request(finance.jwt, review)).status, 409);
+      const reviewed = await snapshot(1);
+      const reviewedClaim = reviewed.claims.find((c) => c.id === held.id);
+      assert.equal(reviewedClaim.events.filter((e) => e.action === 'PAYOUT_REVIEWED').length, 1);
+      assert.equal(
+        reviewedClaim.documents.some((d) => d.kind === '835'),
+        false,
+      );
+      assert.equal(paymentRegister(reviewed).reserved, 12500);
+      assert.equal(paymentRegister(reviewed).paid, 0);
+      assert.deepEqual(await work('BANK_PAYOUT_REVIEWED'), [held.id]);
+      assert.deepEqual(await work('BANK_PAYOUT_REJECTED'), []);
+      assert.deepEqual(await work('INITIATE'), []);
+      await alterRejection('PAYOUT_REVIEWED', 'MISSING');
+      assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), [held.id]);
+      await alterRejection('MISSING', 'PAYOUT_REVIEWED');
       await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
       await openActions();
       await status.getByText('Bank confirmation pending').waitFor();
@@ -164,6 +205,7 @@ await browserSandbox((lab) =>
       await lookupPanel
         .getByText('Bank instruction rejected', { exact: true })
         .waitFor({ timeout: 8000 });
+      await lookupPanel.getByText(/Finance reviewed the rejection/).waitFor({ timeout: 8000 });
       await checkPhonePanel(page, lookupPanel);
       await find.fill(accepted.bankReference);
       await lookupPanel

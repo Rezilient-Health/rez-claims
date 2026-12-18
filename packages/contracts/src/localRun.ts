@@ -76,6 +76,13 @@ export const LocalCommand = z.discriminatedUnion('action', [
     failedAt: z.iso.datetime(),
   }),
   z.strictObject({
+    action: z.literal('review_payout'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    bankReference: z.uuid(),
+    amount: z.int().positive(),
+  }),
+  z.strictObject({
     action: z.literal('settle'),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -340,6 +347,7 @@ export const workKinds = [
   'BANK_HISTORY_CONFLICT',
   'BANK_CONFIRMATION_PENDING',
   'BANK_PAYOUT_REJECTED',
+  'BANK_PAYOUT_REVIEWED',
   'REMITTANCE_MISMATCH',
   'RESERVATION_MISMATCH',
   'ESCALATED',

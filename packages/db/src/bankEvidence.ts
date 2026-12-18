@@ -53,6 +53,7 @@ export async function bankIssues(
     LEFT JOIN local_events f ON f.claim_id=c.id AND f.action='RECONCILE'
     LEFT JOIN local_events b ON b.claim_id=c.id AND b.action='PAYMENT_RETURNED'
     LEFT JOIN local_events v ON v.claim_id=c.id AND v.action='RETURN_REVIEWED'
+    LEFT JOIN local_events pr ON pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED'
     LEFT JOIN local_bank_dispatch d ON d.claim_id=c.id
     LEFT JOIN LATERAL (
       SELECT count(*) FILTER (WHERE action='BANK_DISPATCH_AUTHORIZED') AS authorizations,
@@ -69,17 +70,20 @@ export async function bankIssues(
     LEFT JOIN LATERAL (
       SELECT count(*) AS total, count(DISTINCT t.action) AS actions,
         bool_and(e.id IS NOT NULL AND e.actor=t.actor
-          AND e.revision<=c.version AND
+          AND e.revision<=c.version AND (t.action<>'PAYOUT_REVIEWED' OR t.employee_id IS NOT NULL) AND
           ((t.employee_id IS NULL AND t.employee_role IS NULL) OR
            (t.employee_id IS NOT NULL AND t.employee_role IS NOT DISTINCT FROM 'finance'))) AS valid
       FROM audit_events t
       LEFT JOIN local_events e ON e.claim_id=t.entity_id AND e.action=t.action
       WHERE t.entity='local_claim' AND t.entity_id=c.id AND t.action IN
-        ('INITIATE','BANK_MISMATCH','SETTLE','RECONCILE','PAYMENT_RETURNED','RETURN_REVIEWED')
+        ('INITIATE','BANK_MISMATCH','SETTLE','RECONCILE','PAYMENT_RETURNED','RETURN_REVIEWED','PAYOUT_REVIEWED')
     ) evidence ON TRUE
     WHERE TRUE ${filter} AND (
-      evidence.total=num_nonnulls(i.id,m.id,s.id,f.id,b.id,v.id)
+      evidence.total=num_nonnulls(i.id,m.id,s.id,f.id,b.id,v.id,pr.id)
       AND evidence.total=evidence.actions AND (evidence.total=0 OR evidence.valid)
+      AND (pr.id IS NULL OR (d.outcome='REJECTED' AND pr.actor='simulated finance'
+        AND pr.revision=d.version+1 AND pr.amount=d.amount AND pr.evidence_ref=d.bank_reference
+        AND pr.bank_reference IS NULL AND pr.actor_id=${syntheticApprover}::uuid))
       AND dispatch.rejections=CASE WHEN d.outcome='REJECTED' THEN 1 ELSE 0 END
       AND ((d.claim_id IS NULL AND dispatch.authorizations=0) OR
         (d.claim_id IS NOT NULL AND dispatch.authorizations=1 AND dispatch.authorized
@@ -88,7 +92,7 @@ export async function bankIssues(
           AND CASE WHEN d.outcome='ACCEPTED' THEN
             i.revision=d.version+1 AND i.amount=d.amount
             AND (s.id IS NULL OR s.bank_reference=d.bank_reference)
-          ELSE c.payment_state='RESERVED' AND c.version=d.version AND i.id IS NULL END))
+          ELSE c.payment_state='RESERVED' AND c.version=COALESCE(pr.revision,d.version) AND i.id IS NULL END))
       AND (i.id IS NOT NULL) = (c.payment_state IN ('INITIATED','SETTLED','RECONCILED'))
       AND (s.id IS NOT NULL) = (c.payment_state IN ('SETTLED','RECONCILED'))
       AND (f.id IS NOT NULL) = (c.payment_state='RECONCILED')

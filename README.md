@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.14 protect bank references across dispatch, settlement and return records in separate runs | F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting · awaiting_review | Review pending and rejected payment tasks in the signed Finance rehearsal. | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts |
+| F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts · awaiting_review | Review the Finance hold in the signed rehearsal. Confirm the rejected reference and reservation persist after restore | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

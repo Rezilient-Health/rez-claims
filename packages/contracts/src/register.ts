@@ -1,4 +1,28 @@
 import type { LocalRuns } from './localRun.js';
+export function payoutReview(c: LocalRuns[number]['claims'][number]) {
+  const dispatch = c.bankDispatch;
+  if (
+    c.bankIssue ||
+    dispatch?.state !== 'REJECTED' ||
+    !dispatch.rejectedAt ||
+    c.payment !== 'RESERVED' ||
+    c.remit !== 'NONE' ||
+    !c.review?.total ||
+    c.documents.some((d) => d.kind === '835')
+  )
+    return;
+  const reviews = c.events.filter((e) => e.action === 'PAYOUT_REVIEWED');
+  const review = reviews[0];
+  if (
+    reviews.length === 1 &&
+    review?.actor === 'simulated finance' &&
+    review.evidence_ref === dispatch.reference &&
+    review.amount === c.review.total &&
+    review.revision === c.version
+  )
+    return review;
+}
+
 // Response verification on the server checks the corresponding audit event.
 // Only project a review that belongs to this exact rejected delivery.
 export function rejectionReview(c: LocalRuns[number]['claims'][number]) {
@@ -50,7 +74,8 @@ export function paymentRegister(batch: LocalRuns[number]) {
       const doc = c.documents.find((d) => d.kind === '835');
       const issues: string[] = [];
       if (c.bankDispatch?.state === 'PENDING') issues.push('Bank confirmation pending');
-      if (c.bankDispatch?.state === 'REJECTED') issues.push('Bank payout rejected');
+      if (c.bankDispatch?.state === 'REJECTED')
+        issues.push(payoutReview(c) ? 'Payout reviewed · Funds on hold' : 'Bank payout rejected');
       if (c.bankIssue) issues.push('Check bank history');
       if (c.responseIssue) issues.push('Check 835 response');
       if (c.acknowledgmentIssue) issues.push('Check intake response');

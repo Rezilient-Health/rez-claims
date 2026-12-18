@@ -1,3 +1,4 @@
+import { payoutReview } from '@rez-claims/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { bankReferences, LocalRuns, paymentRegister, type CaseRow } from '@rez-claims/contracts';
@@ -76,7 +77,9 @@ function RecordedPayment({ row, reference }: { row: CaseRow; reference: string }
           <p>
             {instruction.state === 'ACCEPTED'
               ? 'Awaiting settlement. Verify the bank confirmation before recording payment.'
-              : 'No payment was initiated. Ask Finance to review the rejection before any new attempt.'}
+              : claim && payoutReview(claim)
+                ? 'Finance reviewed the rejection. Funds remain reserved pending a decision.'
+                : 'No payment was initiated. Ask Finance to review the rejection before any new attempt.'}
           </p>
           <p>
             Authorized {new Date(instruction.authorizedAt).toLocaleString()} · {payment.scenario} ·

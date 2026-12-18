@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.16** — Record the Finance decision against the exact rejected instruction. Preserve the audit trail, reservation and no-resubmission guard.
 - [x] **F2.15** — Separate pending and rejected bank instructions from new payout work and verify rejection audit evidence for Finance.
 - [x] **F2.14** — Check reference ownership across bank dispatches, settlements, mismatches and returns under a shared lock. Show outstanding dispatches in Finance lookup.
 - [x] **E2.34** — Keep a declined suggestion read-only and show the current alternative or return to queue. Verify separate escalation and reviewer decisions.

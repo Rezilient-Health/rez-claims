@@ -14,6 +14,8 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Response failed': 'Check the response file and controls against the original delivery.',
   'Reservation mismatch': 'Pause release and verify the batch total and approval history.',
   'Bank confirmation pending': 'Check the original bank instruction. Do not issue another payout.',
+  'Rejected payout on hold':
+    'Finance reviewed the rejection. Keep the reservation on hold until a disposition is authorized.',
   'Bank payout rejected': 'Ask Finance to investigate the rejection. Keep the reservation on hold.',
   'Funding wait': 'Check available funds and the full reservation before retrying.',
   'Bank mismatch': 'Compare the bank amount and payment reference before settlement.',

@@ -402,7 +402,7 @@ export function createLocalClaims(
       events: await tx.local_events.findMany({ where: { claim_id: id } }),
       documents: await tx.local_documents.findMany({ where: { claim_id: id } }),
     };
-    if (['reserve', 'replenish', 'initiate', 'settle', 'reconcile'].includes(command.action))
+    if (['reserve', 'replenish', 'initiate', 'settle', 'reconcile', 'review_payout'].includes(command.action))
       await requireGrant(
         simulation(tx, approver),
         'Bearer synthetic',
@@ -592,12 +592,12 @@ export function createLocalClaims(
     if (!amount || c.documents.some((d) => d.kind !== '835' && !d.sent_at))
       throw new Error('BLOCKED');
     const canonical = parseCanonicalClaim(c.canonical);
-    if (['approve', 'reserve', 'initiate', 'settle', 'reconcile'].includes(command.action))
+    if (['approve', 'reserve', 'initiate', 'settle', 'reconcile', 'review_payout'].includes(command.action))
       verifyClaimIdentity(c);
     if (
       command.action === 'resolve' ||
       (c.scenario === 'possible-duplicate' &&
-        ['approve', 'reserve', 'initiate', 'settle', 'reconcile'].includes(command.action))
+        ['approve', 'reserve', 'initiate', 'settle', 'reconcile', 'review_payout'].includes(command.action))
     ) {
       if (command.action === 'resolve') verifyClaimIdentity(c);
       await verifyDuplicate(tx, c, c.batch.s3_demo, preparer, command.action === 'resolve');
@@ -682,7 +682,7 @@ export function createLocalClaims(
       return;
     }
     let { payment_state: payment, claim_state: state, remit_state: remit, reasons } = c;
-    if (['reserve', 'initiate', 'settle', 'reconcile', 'replenish'].includes(command.action)) {
+    if (['reserve', 'initiate', 'settle', 'reconcile', 'replenish', 'review_payout'].includes(command.action)) {
       if (state !== 'APPROVED') throw Error('INVALID_RESULT');
       const evidence = reservationEvidence(
         payment,
@@ -691,6 +691,25 @@ export function createLocalClaims(
       );
       if (!evidence.valid) throw Error('INVALID_RESULT');
       if (!trace) await verifyGroup(tx, batch_id, id);
+    }
+    if (command.action === 'review_payout') {
+      if (employee?.role !== 'finance') throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
+      await verifyBank(tx, id);
+      const instruction = await tx.local_bank_dispatch.findUnique({ where: { claim_id: id } });
+      if (
+        c.batch.s3_demo || payment !== 'RESERVED' || remit !== 'NONE' ||
+        c.documents.some(d => d.kind === '835') ||
+        instruction?.outcome !== 'REJECTED' || instruction.version !== c.version ||
+        instruction.bank_reference !== command.bankReference ||
+        command.amount !== amount || instruction.amount !== amount
+      ) throw Error('BANK_EVIDENCE_MISMATCH');
+      await tx.local_claims.update({
+        where: { id, version: c.version },
+        data: { version: { increment: 1 } },
+      });
+      await event(tx, id, c.version + 1, 'PAYOUT_REVIEWED', 'simulated finance', amount,
+        undefined, {actor_id: approver, evidence_ref: command.bankReference}, employee);
+      return;
     }
     let actor = 'simulated reviewer',
       posting: number | undefined;
@@ -1115,6 +1134,7 @@ export function createLocalClaims(
                       in: [
                         'APPROVE',
                         'PAYMENT_RETURNED',
+                        'PAYOUT_REVIEWED',
                         'TA1_REJECTION_REVIEWED',
                         '999_REJECTION_REVIEWED',
                       ],
@@ -1248,6 +1268,7 @@ export function createLocalClaims(
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
               amount: c.review ? LocalReview.parse(c.review).total : null,
+              ...(history.some(e => e.action === 'PAYOUT_REVIEWED') && !bankProblems.has(c.id) ? { payoutReviewed: true } : {}),
               ...(c.bank_dispatch
                 ? {
                     ...(c.bank_dispatch.bank_reference
@@ -1836,8 +1857,10 @@ export function createLocalClaims(
  WHERE b.problem IS NOT NULL OR (b.s3_demo AND COALESCE(b.exchange_tick,b.created_at)<worker_due AND (NOT b.ready OR EXISTS(
  SELECT FROM local_claims c JOIN local_documents d ON c.id=d.claim_id WHERE c.batch_id=b.id AND (d.sent_at IS NULL OR d.requested_response IS NOT NULL))))
  UNION ALL
- SELECT c.batch_id,c.id,CASE WHEN p.outcome IS NULL THEN 'Bank confirmation pending' ELSE 'Bank payout rejected' END,p.authorized_at
- FROM local_bank_dispatch p JOIN local_claims c ON c.id=p.claim_id WHERE p.outcome IS DISTINCT FROM 'ACCEPTED'
+ SELECT c.batch_id,c.id,CASE WHEN p.outcome IS NULL THEN 'Bank confirmation pending'
+ WHEN EXISTS (SELECT FROM local_events pr WHERE pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED')
+ THEN 'Rejected payout on hold' ELSE 'Bank payout rejected' END,p.authorized_at
+ FROM local_bank_dispatch p JOIN base c ON c.id=p.claim_id WHERE NOT c.bad_bank AND p.outcome IS DISTINCT FROM 'ACCEPTED'
  UNION ALL
  SELECT c.batch_id,c.id,v.kind,v.since FROM base c CROSS JOIN cutoff CROSS JOIN LATERAL (VALUES
  ('Review overdue',CASE WHEN c.claim_state IN ('REVIEW','HELD') AND received<review_due THEN received END),
@@ -1911,6 +1934,8 @@ export function createLocalClaims(
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
  CASE WHEN NOT issue.bad_duplicate AND NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN
    CASE WHEN payout.claim_id IS NULL THEN 'INITIATE' WHEN payout.outcome IS NULL THEN 'BANK_CONFIRMATION_PENDING'
+     WHEN payout.outcome='REJECTED' AND EXISTS (SELECT FROM local_events pr WHERE pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED')
+       THEN 'BANK_PAYOUT_REVIEWED'
      WHEN payout.outcome='REJECTED' THEN 'BANK_PAYOUT_REJECTED' END
    WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)

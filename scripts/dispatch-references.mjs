@@ -138,6 +138,31 @@ await browserSandbox((lab) =>
         bankReferences(r).includes(references[4]),
       );
       assert.equal(owners.length, 1);
+      const hold = await current(rejected);
+      const review = {
+        action: 'review_payout',
+        id: hold.id,
+        version: hold.version,
+        amount: hold.review.total,
+        bankReference: hold.bankDispatch.reference,
+      };
+      const decisions = await Promise.allSettled(
+        [store, bank].map((client) => client.command(review, 'finance', finance)),
+      );
+      assert.equal(decisions.filter((r) => r.status === 'fulfilled').length, 1);
+      assert.match(decisions.find((r) => r.status === 'rejected').reason.message, /STALE/);
+      const after = await current(rejected);
+      assert.equal(after.version, hold.version + 1);
+      assert.equal(after.payment, 'RESERVED');
+      assert.equal(after.events.filter((e) => e.action === 'PAYOUT_REVIEWED').length, 1);
+      assert.ok(!after.bankIssue);
+      for (const ref of [randomUUID(), review.bankReference]) {
+        await lab.db.query(
+          "UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='PAYOUT_REVIEWED'",
+          [ref, hold.id],
+        );
+        assert.equal(!!(await current(rejected)).bankIssue, ref !== review.bankReference);
+      }
       assert.equal(submitted.size, 4);
       console.log(
         'Six synthetic runs passed dispatch ownership, conflict, replay, recovery and competing posting checks.',

@@ -1,3 +1,4 @@
+import { payoutReview } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
@@ -35,7 +36,9 @@ export function journey(c: Claim, b: Batch) {
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
   const bankHold =
     c.bankDispatch?.state === 'REJECTED'
-      ? 'BANK_PAYOUT_REJECTED'
+      ? payoutReview(c)
+        ? 'BANK_PAYOUT_REVIEWED'
+        : 'BANK_PAYOUT_REJECTED'
       : c.bankDispatch?.state === 'PENDING'
         ? 'BANK_CONFIRMATION_PENDING'
         : undefined;

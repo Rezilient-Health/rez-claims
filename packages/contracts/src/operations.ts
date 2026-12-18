@@ -28,6 +28,7 @@ export function ownsEscalation(role: Operator, owner: string | null) {
   );
 }
 export function allowed(role: Operator, action: string) {
+  if (action === 'review_payout') return role === 'finance';
   if (role === 'pricing' || role === 'benefits') return action === 'review_update';
   const permission = ['approve', 'resolve', 'review_update', 'propose_line'].includes(action)
     ? 'reviewer'
@@ -196,6 +197,7 @@ export const Overview = z.object({
       reasons: z.array(z.string()),
       amount: z.int().nullable(),
       bank: z.array(z.string()),
+      payoutReviewed: z.boolean().optional(),
       dispatchReference: z.uuid().optional(),
       dispatchOutcome: z.enum(['PENDING', 'ACCEPTED', 'REJECTED']).optional(),
       returnReference: z.uuid().nullish(),
@@ -225,7 +227,8 @@ export function bankReferences(row: CaseRow) {
 }
 export function exception(c: CaseRow) {
   if (c.dispatchOutcome === 'PENDING') return 'BANK_CONFIRMATION_PENDING';
-  if (c.dispatchOutcome === 'REJECTED') return 'BANK_PAYOUT_REJECTED';
+  if (c.dispatchOutcome === 'REJECTED')
+    return c.payoutReviewed ? 'BANK_PAYOUT_REVIEWED' : 'BANK_PAYOUT_REJECTED';
   if (c.returned) return 'Bank return';
   if (c.docs.some((d) => d.state === 'Failed')) return 'Delivery failed';
   if (c.remit === 'REJECTED') return 'Gateway rejected';

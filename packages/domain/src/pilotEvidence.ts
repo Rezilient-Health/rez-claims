@@ -1,3 +1,4 @@
+import { payoutReview } from '@rez-claims/contracts';
 import { rejectionReview, assess, type LocalRuns } from '@rez-claims/contracts';
 import { reservationEvidence } from './reservationEvidence.js';
 
@@ -10,7 +11,8 @@ export function pilotFollowUp(c: Claim, trigger: string) {
   const amount = c.review?.total;
   const problems: string[] = [];
   if (c.bankDispatch?.state === 'PENDING') problems.push('Check bank confirmation');
-  if (c.bankDispatch?.state === 'REJECTED') problems.push('Review rejected payout');
+  if (c.bankDispatch?.state === 'REJECTED')
+    problems.push(payoutReview(c) ? 'Keep rejected payout on hold' : 'Review rejected payout');
   if (c.bankIssue) problems.push('Check bank evidence');
   if (c.responseIssue || doc?.responseFailed) problems.push('Verify the 835 response');
   if (c.claim !== 'APPROVED') {
