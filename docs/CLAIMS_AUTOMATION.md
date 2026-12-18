@@ -1,10 +1,10 @@
 # From a received claim to a paid claim
 
-**Current status** · Local synthetic processing only. The demo shows prepared CLI guidance by default. Runtime AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
+**Current status** · Local synthetic processing only. Demo offers prepared CLI guidance on request. Runtime AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
 
 ## Show investigation guidance
 
-Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. **Details** previews the guide. Open the claim to work on it. On a supported review or hold, turning the switch on opens the evidence checks. If it is already on, choose **Start investigation**. Switching off clears the draft and leaves manual controls available. A saved preference never authorizes a claim action.
+Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. In **Details**, choose **Investigate with AI** to preview the guide. Open the claim to work on it. The switch only enables the separate action. Choose **Escalate with AI** to review a possible referral or **Investigate with AI** to check an existing escalation or blocked case. Closing the panel discards unsaved suggestions. Manual controls remain available. A saved preference never authorizes a claim action.
 
 Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. No runtime inference, claim submission to a model, rate lookup, automated approval or payment is enabled.
 
@@ -16,7 +16,7 @@ These are local execution and file limits. They do not impose a provider token o
 
 ## Work through an escalation
 
-**Start investigation** combines a prepared claims guide with checks of the current screen's synthetic data. It shows the evidence, gaps and suggested action. The app makes no live model call. The switch hides this assistance and leaves manual review available.
+The investigation panel combines a prepared claims guide with checks of the current screen's synthetic data. It shows the evidence, gaps and suggested action. The app makes no live model call. Turning the switch off disables the panel button.
 
 | Decision | Demo | Local Claims |
 | --- | --- | --- |

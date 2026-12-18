@@ -61,8 +61,7 @@ function localFindings(c: Local) {
   return findings;
 }
 
-export function InvestigationPlan({ context }: { context: InvestigationContext }) {
-  const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
+function planState(context: InvestigationContext) {
   const local = context.kind === 'local' ? context.claim : undefined;
   const demo = context.kind === 'demo' ? context.claim : undefined;
   const draft = local && investigationDraft(local.reasons, local.escalated, local.owner);
@@ -89,6 +88,24 @@ export function InvestigationPlan({ context }: { context: InvestigationContext }
     (context.claim.escalated
       ? ownsEscalation(context.role, context.claim.owner)
       : allowed(context.role, 'approve'));
+  return { local, demo, draft, owner, blocked, authorized };
+}
+export function canRefer(context: InvestigationContext) {
+  const { demo, draft, blocked, authorized } = planState(context);
+  return demo
+    ? !demo.resolved && demo.flowActions.includes('Escalate review')
+    : authorized && !blocked && draft?.operation === 'ESCALATE';
+}
+
+export function InvestigationPlan({
+  context,
+  close,
+}: {
+  context: InvestigationContext;
+  close: () => void;
+}) {
+  const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
+  const { local, demo, draft, owner, blocked, authorized } = planState(context);
   const findings = local
     ? localFindings(local)
     : demo
@@ -130,6 +147,7 @@ export function InvestigationPlan({ context }: { context: InvestigationContext }
       : null;
   function apply() {
     if (step !== 'approved' || !confirm || !authorized || context.disabled) return;
+    close();
     if (context.kind === 'demo') context.escalate();
     else if (draft && canSend && local?.submission && local.review)
       context.submit({
@@ -189,7 +207,7 @@ export function InvestigationPlan({ context }: { context: InvestigationContext }
                 Plan accepted.{' '}
                 {confirm
                   ? 'Confirm below to record the action.'
-                  : 'Continue with the manual checks below.'}{' '}
+                  : 'Return to the claim to continue manual checks.'}{' '}
                 Claim approval and payment remain separate.
               </p>
               <div className="plan-actions">

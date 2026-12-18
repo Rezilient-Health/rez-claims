@@ -1,9 +1,47 @@
-.investigation {
+.ai-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 14px 0;
-  padding: 14px 16px;
+}
+.ai-controls .investigation-heading {
+  flex: 1 1 215px;
   background: #f3f7ff;
   border: 1px solid #c9dcff;
   border-radius: 12px;
+  padding: 4px 12px;
+  min-width: 0;
+  font-size: 14px;
+}
+.ai-controls .ai-launch {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 10px 14px;
+  background: #174bd1;
+  color: white;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ai-controls .ai-launch:disabled {
+  opacity: 1;
+  background: #e9eff6;
+  color: #52677a;
+}
+.ai-panel-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #c9dcff;
+}
+.ai-panel-header button {
+  min-height: 44px;
+}
+.investigation {
+  padding: 20px;
   color: #082646;
   font-size: 14px;
   line-height: 1.5;
@@ -17,10 +55,11 @@
   color: #184fc2;
 }
 .investigation-heading button[role='switch'] {
-  min-width: 78px;
+  flex: 0 0 78px;
   min-height: 44px;
   padding: 0;
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: 40px 26px;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;

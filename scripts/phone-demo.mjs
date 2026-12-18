@@ -57,13 +57,30 @@ try {
       await tap(page.getByRole('button', { name: /Hide steps/ }), 'Hide stages');
       for (const action of presentationActions) {
         if (action === 'Escalate review') {
-          await page.getByRole('button', { name: 'Start investigation' }).waitFor();
+          const launch = page.getByRole('button', { name: 'Escalate with AI' });
+          await launch.waitFor();
+          const size = () =>
+            page
+              .locator('.flow-detail, .investigation-heading, .ai-track')
+              .evaluateAll((els) =>
+                els.map((el) => [el.offsetLeft, el.offsetWidth, el.offsetHeight]),
+              );
+          const initial = await size();
+          assert.equal(initial.length, 3);
           const saved = structuredClone(demo.list());
           const planStep = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
           await tap(toggle, 'Disable AI assistance');
-          assert.equal(await page.getByRole('button', { name: 'Start investigation' }).count(), 0);
+          assert.equal(await launch.isDisabled(), true);
+          assert.deepEqual(await size(), initial);
           await tap(toggle, 'Enable AI assistance');
+          assert.deepEqual(await size(), initial);
+          assert.equal(
+            await page.locator('.investigation-heading').textContent(),
+            'AI assistanceOn',
+          );
+          assert.equal(await page.locator('.investigation-note').count(), 0);
+          await planStep('Escalate with AI');
           await page.getByText(/Scripted claim evidence/).waitFor();
           await planStep('Decline suggestion');
           await page.getByText(/Suggestion declined/).waitFor();

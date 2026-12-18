@@ -1,4 +1,5 @@
-import { InvestigationPlan, type InvestigationContext } from './InvestigationPlan.js';
+import { Drawer } from '@mui/material';
+import { canRefer, InvestigationPlan, type InvestigationContext } from './InvestigationPlan.js';
 import { useState } from 'react';
 import guides from './investigationNotes.json';
 import './investigation.css';
@@ -30,9 +31,11 @@ export function Investigation({
     (r): r is keyof typeof guides => Object.hasOwn(guides, r),
   );
   const first = topics[0];
-  const [started, start] = useState(false);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const action = context && canRefer(context) ? 'Escalate with AI' : 'Investigate with AI';
   return (
-    <section className="investigation" aria-label="AI investigation">
+    <div className="ai-controls">
       <div className="investigation-heading">
         <strong>AI assistance</strong>
         <button
@@ -42,7 +45,7 @@ export function Investigation({
           aria-label="Show AI investigation guidance"
           onClick={() => {
             setEnabled(!enabled);
-            start(!enabled);
+            close();
             try {
               localStorage.setItem(storageKey, enabled ? 'off' : 'on');
             } catch {
@@ -54,43 +57,49 @@ export function Investigation({
           {enabled ? 'On' : 'Off'}
         </button>
       </div>
-      {enabled && !first && (
-        <small>
-          {reasons.length
-            ? 'Manual review required for this issue.'
-            : 'Available during supported claim reviews and holds.'}
-        </small>
+      {first && (
+        <button
+          type="button"
+          className="ai-launch"
+          aria-haspopup="dialog"
+          disabled={!enabled || context?.disabled}
+          onClick={() => setOpen(true)}
+        >
+          {action}
+        </button>
       )}
-      {enabled && first && (
-        <>
+      <Drawer
+        anchor="right"
+        open={open && enabled && !!first}
+        onClose={close}
+        PaperProps={{
+          role: 'dialog',
+          'aria-label': 'AI investigation',
+          sx: { width: 'min(100%, 460px)' },
+        }}
+      >
+        <div className="investigation">
+          <div className="ai-panel-header">
+            <h2>AI investigation</h2>
+            <button type="button" className="link" onClick={close}>
+              Close investigation
+            </button>
+          </div>
           {topics.map((key) => (
             <div className="investigation-note" key={key}>
               <b>{guides[key].question}</b>
-              {(!context || started) && (
-                <>
-                  <p>
-                    <strong>Check</strong> {guides[key].check}
-                  </p>
-                  <p>
-                    <strong>Escalation example</strong> {guides[key].escalate}
-                  </p>
-                </>
-              )}
+              <p>
+                <strong>Check</strong> {guides[key].check}
+              </p>
+              <p>
+                <strong>Escalation example</strong> {guides[key].escalate}
+              </p>
             </div>
           ))}
-          {context &&
-            (started ? (
-              <InvestigationPlan context={context} />
-            ) : (
-              <div className="investigation-plan">
-                <button type="button" disabled={context.disabled} onClick={() => start(true)}>
-                  Start investigation
-                </button>
-              </div>
-            ))}
+          {context && <InvestigationPlan context={context} close={close} />}
           <small>Prepared with Codex CLI for this sample scenario · Reviewer decides</small>
-        </>
-      )}
-    </section>
+        </div>
+      </Drawer>
+    </div>
   );
 }

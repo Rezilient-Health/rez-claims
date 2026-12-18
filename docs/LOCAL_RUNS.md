@@ -78,7 +78,7 @@ Outstanding includes reserved funds and returned payments that need Finance foll
 
 ## Investigate a held claim
 
-Open **Unlisted** in a generated run. Use **AI assistance** at the top of the claim. Turn it on or choose **Start investigation** if already enabled. Review the service evidence, proposed Pricing assignment and exact draft note. **Decline suggestion** leaves the record unchanged. **Approve suggestion** prepares the referral. **Send escalation to Pricing** submits it under the current reviewer role. On the escalated claim, the assigned specialist can start another investigation and approve a suggested note. **Save specialist note** records the check to perform and leaves the case open. Independently verify the schedule and record the finding before returning the case. An unresolved rate still blocks approval.
+Open **Unlisted** in a generated run. Set **AI assistance** to On and choose **Escalate with AI** beside the switch. Review the service evidence, proposed Pricing assignment and exact draft note. **Decline suggestion** leaves the record unchanged. **Approve suggestion** prepares the referral. **Send escalation to Pricing** submits it under the current reviewer role. On the escalated claim, the assigned specialist can choose **Investigate with AI** and approve a suggested note. **Save specialist note** records the check to perform and leaves the case open. Independently verify the schedule and record the finding before returning the case. An unresolved rate still blocks approval.
 
 The local assistant combines prepared Codex guidance with checks of this synthetic claim only. No live inference or external action occurs. See [the decision boundaries](CLAIMS_AUTOMATION.md#work-through-an-escalation).
 

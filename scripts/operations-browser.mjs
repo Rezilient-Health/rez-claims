@@ -67,13 +67,20 @@ try {
   await searchDemo.fill('');
   await button('Details for WM-10479').click();
   await p.getByRole('dialog').getByText('DEMO-PT-1004').waitFor();
-  await p.getByRole('dialog').locator('.investigation-note').waitFor();
+  const plan = p.getByRole('dialog', { name: 'AI investigation' });
+  const closePlan = async () => {
+    await button('Close investigation').click();
+    await plan.waitFor({ state: 'hidden' });
+  };
+  await button('Investigate with AI').click();
+  await plan.locator('.investigation-note').waitFor();
   await p.getByText(/Prepared with Codex CLI/).waitFor();
+  await closePlan();
   await button('Close').click();
   await p.getByRole('link', { name: 'WM-10479', exact: true }).click();
   await p.getByRole('heading', { name: /^Escalated ·/ }).waitFor();
   const assist = p.getByRole('switch', { name: 'Show AI investigation guidance' });
-  await p.locator('.investigation-note').first().waitFor();
+  await button('Investigate with AI').waitFor();
   assert.equal(await assist.getAttribute('aria-checked'), 'true');
   await assist.click();
   await p.reload();
@@ -81,7 +88,10 @@ try {
   assert.equal(await assist.getAttribute('aria-checked'), 'false');
   assert.equal(await p.locator('.investigation-note').count(), 0);
   await assist.click();
-  await p.locator('.investigation-note').first().waitFor();
+  assert.equal(await p.locator('.investigation-note').count(), 0);
+  await button('Investigate with AI').click();
+  await plan.locator('.investigation-note').first().waitFor();
+  await closePlan();
   assert.equal(intercepted, 0);
   await button('Reopen for review').click();
   await button('Archive file').waitFor();
@@ -1064,10 +1074,11 @@ try {
   }
   const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
   await p.goto(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
-  const plan = p.getByRole('region', { name: 'AI investigation' });
   const savedPlan = await snapshotRun();
-  await button('Start investigation').click();
+  await button('Escalate with AI').click();
   await plan.getByText('Escalate to Pricing.').waitFor();
+  // Measure the drawer once its slide-in transition has finished.
+  await plan.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   await checkPhonePanel(p, plan);
   await checkResizing(p, plan);
   await button('Decline suggestion').click();
@@ -1080,18 +1091,24 @@ try {
   incompleteReview[0].claims.find((claim) => claim.id === heldClaim.id).review.evidence = [];
   const alteredSnapshot = (route) => route.fulfill({ json: incompleteReview });
   await p.route(runPath, alteredSnapshot);
-  await button('Start investigation').waitFor();
-  await button('Start investigation').click();
+  await button('Investigate with AI').waitFor();
+  await button('Investigate with AI').click();
   await plan.getByText(/Assisted updates paused/).waitFor();
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Send escalation to Pricing').count(), 0);
   await p.unroute(runPath, alteredSnapshot);
-  await button('Start investigation').waitFor();
-  await button('Start investigation').click();
+  await button('Escalate with AI').waitFor();
+  await button('Escalate with AI').click();
   await button('Approve suggestion').click();
+  await closePlan();
+  const headerSize = () =>
+    p.locator('.ai-controls').evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+  const enabledSize = await headerSize();
   await assist.click();
-  assert.equal(await button('Send escalation to Pricing').count(), 0);
+  assert.equal(await button('Escalate with AI').isDisabled(), true);
+  assert.deepEqual(await headerSize(), enabledSize);
   await assist.click();
+  await button('Escalate with AI').click();
   assert.equal(await button('Send escalation to Pricing').count(), 0);
   await button('Approve suggestion').click();
   assert.deepEqual(await snapshotRun(), savedPlan);
@@ -1100,7 +1117,7 @@ try {
     .locator('.escalation-reason')
     .filter({ hasText: /Investigation plan accepted/ })
     .waitFor();
-  await button('Start investigation').click();
+  await button('Investigate with AI').click();
   await button('Approve suggestion').click();
   await button('Save specialist note').click();
   await p
@@ -1122,7 +1139,7 @@ try {
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
   await p.reload();
   await p.getByText('Signed in as Benefits').waitFor();
-  await button('Start investigation').click();
+  await button('Investigate with AI').click();
   await plan.getByText(/Read only/).waitFor();
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Save specialist note').count(), 0);
