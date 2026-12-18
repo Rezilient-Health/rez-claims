@@ -45,7 +45,7 @@ async function settlementEvidence(store, batch) {
   const register = paymentRegister(run);
   assert.equal(register.paid, 12500);
   return {
-    register: digest(registerCSV(register)),
+    register: digest(registerCSV(register, 'recovery-v1')),
     document: doc.id,
     content: digest(JSON.stringify(doc.payload)),
   };

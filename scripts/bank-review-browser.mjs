@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createLocalClaims } from '@rez-claims/db';
-import { paymentRegister } from '@rez-claims/contracts';
+import { paymentRegister, registerCSV } from '@rez-claims/contracts';
 import { mockBank } from '@rez-claims/integrations';
 import { operatorLab } from './operator-lab.mjs';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
-import { checkPhonePanel } from './phone-layout.mjs';
+import { checkPhonePanel, checkResizing } from './phone-layout.mjs';
 
 await browserSandbox((lab) =>
   stage(lab, 2, async ({ ids, rows: [first, second], worker }) => {
@@ -119,6 +119,50 @@ await browserSandbox((lab) =>
       assert.equal(register.paid, 0);
       assert.equal(register.outstanding, 12500);
       assert.equal(register.rows[0].returnedCents, 12500);
+      assert.equal(register.returned, 12500);
+      assert.equal(register.rows[0].returnReference, returned.returnReference);
+      assert.equal(register.rows[0].reference, accepted.bankReference);
+      assert.ok(register.rows[0].returnedAt);
+      const legacy = registerCSV(register, 'recovery-v1');
+      assert.equal(
+        legacy.split('\r\n')[0],
+        '"scenario","trace","approvedCents","outstandingCents","reservedCents","paidCents","returnedCents","unmatchedCents","payment","remittance","reference","settledAt","issues","verification"',
+      );
+      assert.ok(!legacy.includes(returned.returnReference));
+      const inconsistent = await snapshot(0);
+      const posted = inconsistent.claims
+        .find((c) => c.id === first.id)
+        .events.find((e) => e.action === 'PAYMENT_RETURNED');
+      posted.evidence_ref = accepted.bankReference;
+      assert.match(paymentRegister(inconsistent).rows[0].issues, /Check return evidence/);
+      posted.evidence_ref = returned.returnReference;
+      posted.amount--;
+      assert.equal(paymentRegister(inconsistent).rows[0].verification, 'Needs verification');
+      await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
+      await button('Run tools').click();
+      const panel = page.locator('.payment-register');
+      await panel.locator('summary').click();
+      await panel.getByLabel('Payment view').selectOption('Returned');
+      const search = panel.getByLabel('Find payment');
+      await search.fill(randomUUID());
+      await panel.getByText('No payments in this view.').waitFor();
+      const csv = decodeURIComponent(
+        (
+          await panel.getByRole('link', { name: /Export full register/ }).getAttribute('href')
+        ).split(',')[1],
+      );
+      assert.equal(csv, registerCSV(register));
+      for (const key of [
+        first.id,
+        accepted.bankReference,
+        returned.returnReference.toUpperCase(),
+      ]) {
+        await search.fill(key);
+        await panel.getByText('Returned · $125.00').waitFor();
+      }
+      await panel.getByText(returned.returnReference).waitFor();
+      await checkPhonePanel(page, panel, 7);
+      await checkResizing(page, panel);
       assert.equal(attempts, 2);
       assert.equal(bank.submissions(), 1);
       console.log(

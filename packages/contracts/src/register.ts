@@ -72,6 +72,15 @@ export function paymentRegister(batch: LocalRuns[number]) {
         c.remit === 'ACKNOWLEDGED';
       if (!!reconciled !== (c.payment === 'RECONCILED') || !!event('RECONCILE') !== !!reconciled)
         issues.push('Reconciliation evidence');
+      if (
+        returned &&
+        (!settlement ||
+          returned.amount !== settlement.amount ||
+          !returned.evidence_ref ||
+          returned.evidence_ref === settlement.bank_reference ||
+          returned.actor !== 'simulated finance')
+      )
+        issues.push('Check return evidence');
       const needsVerification = issues.length > 0;
       const matched = reconciled && !needsVerification && !returned;
       if (returned) issues.push('Returned');
@@ -104,10 +113,18 @@ export function paymentRegister(batch: LocalRuns[number]) {
         settledAt: settlement?.at ?? '',
         issues: issues.join(', '),
         verification,
+        returnReference: returned?.evidence_ref ?? '',
+        returnedAt: returned?.at ?? '',
       };
     });
   const sum = (
-    field: 'approvedCents' | 'outstandingCents' | 'reservedCents' | 'paidCents' | 'unmatchedCents',
+    field:
+      | 'approvedCents'
+      | 'outstandingCents'
+      | 'reservedCents'
+      | 'paidCents'
+      | 'unmatchedCents'
+      | 'returnedCents',
   ) => rows.reduce((n, r) => n + r[field], 0);
   return {
     rows,
@@ -116,18 +133,26 @@ export function paymentRegister(batch: LocalRuns[number]) {
     reserved: sum('reservedCents'),
     paid: sum('paidCents'),
     unmatched: sum('unmatchedCents'),
+    returned: sum('returnedCents'),
     exceptions: rows.filter((r) => r.issues).length,
   };
 }
-export function registerCSV(report: ReturnType<typeof paymentRegister>) {
+export function registerCSV(
+  report: ReturnType<typeof paymentRegister>,
+  format: 'full' | 'recovery-v1' = 'full',
+) {
   const cell = (v: unknown) => {
     const s = String(v);
     return '"' + (/^[=+@\-\s]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"';
   };
   const [first] = report.rows;
   if (!first) return '';
+  // Existing recovery manifests hash the original column set byte for byte.
+  const keys = (Object.keys(first) as (keyof typeof first)[]).filter(
+    (key) => format === 'full' || (key !== 'returnReference' && key !== 'returnedAt'),
+  );
   return (
-    [Object.keys(first), ...report.rows.map((r) => Object.values(r))]
+    [keys, ...report.rows.map((r) => keys.map((key) => r[key]))]
       .map((line) => line.map(cell).join(','))
       .join('\r\n') + '\r\n'
   );

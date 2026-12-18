@@ -324,3 +324,23 @@
 }
 .run-detail .remit-identity h4 { margin: 4px 0; }
 .run-detail .remit-identity a { display: inline-flex; align-items:center; min-height:44px; }
+
+.runs .payment-register .run-controls label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.payment-register .run-controls :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  font-size: 16px;
+}
+.payment-register td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.payment-register td small {
+  display: block;
+}
