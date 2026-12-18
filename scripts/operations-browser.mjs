@@ -1031,8 +1031,34 @@ try {
   const field = p.getByLabel('Group code', { exact: true });
   await p.getByText('Register a group', { exact: true }).waitFor();
   if (!(await field.isVisible())) await p.getByText('Register a group', { exact: true }).click();
+  const checkOfflineSave = async (label, path) => {
+    const posts = [];
+    const count = (req) => {
+      if (req.method() === 'POST' && req.url().endsWith(path)) posts.push(req.url());
+    };
+    p.on('request', count);
+    try {
+      await p.context().setOffline(true);
+      await p.waitForFunction(() => !navigator.onLine);
+      await button(label).click();
+      await p.getByText(/No request was sent/).waitFor({ timeout: 5000 });
+      await p.context().setOffline(false);
+      await p.waitForFunction(() => navigator.onLine);
+      assert.ok(await p.evaluate(async () => (await fetch('/api/operator')).ok));
+      assert.deepEqual(posts, []);
+      const [saved] = await Promise.all([
+        p.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(path)),
+        button(label).click(),
+      ]);
+      assert.equal(saved.status(), 200);
+      assert.equal(posts.length, 1);
+    } finally {
+      p.off('request', count);
+      await p.context().setOffline(false);
+    }
+  };
   await field.fill(groupCode);
-  await button('Register employer').click();
+  await checkOfflineSave('Register employer', '/api/operations');
   await p.getByRole('heading', { name: 'Group history · ' + groupCode }).waitFor();
   const setup = p.getByRole('region', { name: 'Employer setup check' });
   const proposed = setup.getByLabel('Proposed reporting group');
@@ -1303,6 +1329,10 @@ try {
   await button('Clear schedule').click();
   assert.equal(await simulator.count(), 0);
   assert.equal(await p.getByText(/Synthetic error/).count(), 0);
+  await p.getByLabel('Draft version').fill(groupCode);
+  await checkOfflineSave('Save test version', '/api/local-references');
+  await p.getByText('Saved. Use Run saved version to test it.').waitFor();
+  console.log('Employer and reference drafts required a fresh save after reconnect.');
   await p.getByLabel('Find a record').fill('VISIT');
   assert.equal(await p.locator('.ops tbody tr').count(), 2);
   await p.getByRole('button', { name: /Members ·/ }).click();

@@ -9,6 +9,7 @@ await browserSandbox((lab) =>
   stage(lab, 2, async ({ store, ids: [batch, mixed], rows: [claim] }) => {
     const api = await operatorLab(store);
     const browser = await chromium.launch();
+    let page;
     try {
       const reviewer = await api.issue('reviewer');
       const finance = await api.issue('finance');
@@ -32,6 +33,14 @@ await browserSandbox((lab) =>
         400,
       );
       assert.equal((await search(reviewer.employeeId)).length, 0);
+      const verifyInterrupted = async (role, command, route) => {
+        const snapshot = async () => (await store.list(undefined, batch))[0];
+        const before = await snapshot();
+        const interrupted = await api.revokeDuringSubmission(role, command, route);
+        assert.deepEqual(await snapshot(), before);
+        assert.deepEqual(await search(interrupted), []);
+      };
+      await verifyInterrupted('reviewer', approve);
       const concurrent = await Promise.all([1, 2].map(() => api.request(reviewer.jwt, approve)));
       assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409]);
       const approvals = await search(reviewer.employeeId);
@@ -62,6 +71,7 @@ await browserSandbox((lab) =>
       await renameApproval('MISSING', 'APPROVE');
       await denied(reserve);
       await denied(group, 'operations');
+      await verifyInterrupted('finance', group, 'operations');
       await assert.rejects(store.command(reserve, 'finance'), /EMPLOYEE_EVIDENCE_REQUIRED/);
       assert.deepEqual(await search(reviewer.employeeId), approvals);
       assert.equal((await api.request(finance.jwt, group, 'operations')).status, 200);
@@ -70,6 +80,8 @@ await browserSandbox((lab) =>
       assert.deepEqual(reserved.map((r) => r.action).sort(), ['GROUP_RESERVED', 'RESERVE']);
       assert.ok(reserved.every((r) => r.employee_role === 'finance'));
       const initiate = { action: 'initiate', id: claim.id, version: claim.version + 2 };
+      await verifyInterrupted('finance', initiate);
+      console.log('Revocation prevented approval, grouped reservation and payment initiation without changing the ledger or recording a completed action.');
       const groupId = reserved.find((e) => e.action === 'GROUP_RESERVED').entity_id;
       const changeAudit = (entity, action, employee) =>
         lab.db.query(
@@ -106,7 +118,7 @@ await browserSandbox((lab) =>
       );
       const overview = await (await api.request(reviewer.jwt, undefined, 'operations')).text();
       assert.ok(!overview.includes(reviewer.employeeId) && !overview.includes(finance.employeeId));
-      const page = await browser.newPage({
+      page = await browser.newPage({
         viewport: { width: 320, height: 760 },
         hasTouch: true,
         isMobile: true,
@@ -194,8 +206,12 @@ await browserSandbox((lab) =>
         'Employee audit verified attribution, role checks, concurrent approval, rollback and mobile search.',
       );
     } finally {
-      await browser.close();
-      api.close();
+      try {
+        await page?.unrouteAll({ behavior: 'wait' });
+      } finally {
+        await browser.close();
+        api.close();
+      }
     }
   }),
 );

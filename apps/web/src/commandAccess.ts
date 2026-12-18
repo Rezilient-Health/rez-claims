@@ -80,7 +80,11 @@ export async function checkCommandAccess(response: Response) {
 // A reviewer must make a fresh decision after reconnecting.
 export const immediateCommand = { networkMode: 'always', retry: false } as const;
 
-export async function postCommand(route: 'operations' | 'local-runs', command: unknown) {
+async function submitOnce(
+  route: 'operations' | 'local-runs' | 'local-references',
+  command: unknown,
+  uncertain: string,
+) {
   if (!navigator.onLine)
     throw Error('You are offline. No request was sent. Reconnect and review the current status.');
   const response = await fetch('/api/' + route, {
@@ -88,11 +92,29 @@ export async function postCommand(route: 'operations' | 'local-runs', command: u
     headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
     body: JSON.stringify(command),
   }).catch(() => null);
-  if (!response || response.status >= 500)
-    throw new UnconfirmedCommand(
-      'Check the latest claim history and payment status before trying again. The request may have been saved.',
-    );
+  if (!response || response.status >= 500) throw new UnconfirmedCommand(uncertain);
+  return response;
+}
+
+export async function postCommand(route: 'operations' | 'local-runs', command: unknown) {
+  const response = await submitOnce(
+    route,
+    command,
+    'Check the latest claim history and payment status before trying again. The request may have been saved.',
+  );
   await checkCommandAccess(response);
+  return response;
+}
+
+export async function saveDirectoryChange(route: 'operations' | 'local-references', change: unknown) {
+  const source = route === 'operations' ? 'employer history' : 'saved versions';
+  const response = await submitOnce(
+    route,
+    change,
+    'The change may have been saved. Refresh and check ' + source + ' before trying again.',
+  );
+  // Leave conflict details for the form that submitted the change.
+  if (response.status === 401 || response.status === 403) await checkCommandAccess(response);
   return response;
 }
 

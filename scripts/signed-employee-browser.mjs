@@ -8,8 +8,9 @@ await browserSandbox((lab) =>
   stage(lab, 1, async ({ store }) => {
     const api = await operatorLab(store);
     const browser = await chromium.launch();
+    let page;
     try {
-      const page = await browser.newPage({
+      page = await browser.newPage({
         viewport: { width: 320, height: 760 },
         isMobile: true,
         hasTouch: true,
@@ -87,8 +88,13 @@ await browserSandbox((lab) =>
         'Signed mobile sessions cleared same-role workspaces and rejected revoked and expired access.',
       );
     } finally {
-      await browser.close();
-      api.close();
+      // Finish gateway reads before closing the disposable employee API.
+      try {
+        await page?.unrouteAll({ behavior: 'wait' });
+      } finally {
+        await browser.close();
+        api.close();
+      }
     }
   }),
 );

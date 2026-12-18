@@ -1,3 +1,4 @@
+import { immediateCommand, saveDirectoryChange } from './commandAccess.js';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
@@ -54,12 +55,9 @@ export function Employers({
     retry: false,
   });
   const save = useMutation({
+    ...immediateCommand,
     mutationFn: async (change: EmployerChange) => {
-      const res = await fetch('/api/operations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: JSON.stringify(change),
-      });
+      const res = await saveDirectoryChange('operations', change);
       if (res.status === 409 && (await res.json()).reason === 'employer_history') {
         await client.invalidateQueries({ queryKey: key });
         throw Error('Verify employer history before saving.');

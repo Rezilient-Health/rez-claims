@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.56 recheck employee scope before delivering reports and claim records · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.57 verify employee authorization at submission after request data arrives · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.55 verify approved claim references before reporting |
-| Current item | H2.56 recheck employee scope before delivering reports and claim records |
+| Previous item | H2.56 recheck employee scope before delivering reports and claim records |
+| Current item | H2.57 verify employee authorization at submission after request data arrives |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 31e8fd1 |
-| Scope / paths | RP-1756 and RP-1744 · Read-only API delivery and synthetic session tests. No permissions, write paths or live connections changed. |
-| Next concrete step | Verify that changed access stops a pending synthetic command before it reaches the store |
-| Next item in phase | H2.57 verify employee authorization at submission after request data arrives |
-| Next queued package | H2.57 verify employee authorization at submission after request data arrives |
+| Branch / base | feat/patient-link-alerts / 086deea |
+| Scope / paths | RP-1744 · API action checks, delayed HTTP tests and offline employer and reference saves in the web UI using synthetic sessions only. Preserve independent Demo and existing role grants. |
+| Next concrete step | Verify that a role change during a pending browser action clears stale controls and requires another explicit decision |
+| Next item in phase | H2.58 verify cancellation and recovery in the browser after session changes |
+| Next queued package | H2.58 verify cancellation and recovery in the browser after session changes |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.56 evidence below. |
+| Verification | See dated H2.57 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 5 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 370 commits through `31e8fd1`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 also updates RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 6 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 371 commits through `086deea`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 and H2.57 update RP-1744 (38838) after approval. Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1546,3 +1546,7 @@ RP-1756 · The daily report now flags disputed identity, duplicate review, refer
 ### December 18, 2026 — H2.56 recheck employee scope before delivering reports and claim records — awaiting_review
 
 RP-1744 and RP-1756 · Reused session verification after delayed daily, registered, schedule, audit, registry, employer, intake, worklist, alert, reference and local claim reads. Source failures and missing results are withheld on access loss. This covers verified employee sessions and named simulations. The default cookie-free sandbox is still unrestricted and simulated. No change to role grants or write paths. Local API build and npm test passed 240 checks, including 23 delayed request cases. Disposable PostgreSQL registered-report-browser, isolated-operations and demo-scenarios passed mobile exports, all 14 Operations cases, audit replay and all 24 Demo claims. Local API refresh, local-review-smoke and demo:verify preserved 82 runs, 1,128 claims, 45 disputed holds and 214 saved Demo actions. Live Okta mapping, G1.13 sandbox credentials and report audience approval remain open.
+
+### December 18, 2026 — H2.57 verify employee authorization at submission after request data arrives — awaiting_review
+
+RP-1744 · Claim commands, Operations, reference imports and route checks now revalidate access after parsing and before dispatch. Offline employer and reference saves require a fresh click. This covers signed employee sessions and named synthetic sessions. The cookie-free sandbox remains unrestricted. Work already dispatched is not canceled or automatically retried. Live Okta policy and G1.13 sandbox credentials remain external. npm run build passed with the existing bundle warning. npm test passed 252 tests including 12 interrupted uploads. Disposable PostgreSQL employee-audit verified revoked approval, grouped reservation and initiation left the original claim, ledger and completion audit unchanged. signed-employee-browser passed twice after waiting for pending gateway reads at teardown. isolated-operations and demo-scenarios passed 14 Operations scenarios, reconnect checks and 24 Demo claims. Rebuilt local API and web. local-review-smoke and demo:verify confirmed 82 runs, 1,128 claims, 45 existing disputed holds and 214 saved Demo actions.

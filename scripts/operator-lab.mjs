@@ -40,7 +40,16 @@ export async function operatorLab(store) {
     };
   }
   const verify = syntheticEmployeeAccess(publicKey, (id) => sessions.get(id));
-  const server = createApiServer(undefined, undefined, store, verify);
+  const afterVerification = new Map();
+  const server = createApiServer(undefined, undefined, store, async (authorization) => {
+    const verified = await verify(authorization);
+    const interrupt = afterVerification.get(authorization);
+    if (verified && interrupt) {
+      afterVerification.delete(authorization);
+      interrupt();
+    }
+    return verified;
+  });
   const close = () => {
     sessions.clear();
     server.close();
@@ -109,6 +118,21 @@ export async function operatorLab(store) {
       request,
       issue,
       denied,
+      // Keep the valid first verification result, then revoke its grant before dispatch.
+      async revokeDuringSubmission(role, command, route) {
+        const session = await issue(role);
+        const key = 'Bearer ' + session.jwt;
+        afterVerification.set(key, session.revoke);
+        try {
+          const response = await request(session.jwt, command, route);
+          assert.equal(afterVerification.has(key), false);
+          assert.equal(response.status, 401);
+          assert.deepEqual(await response.json(), { error: 'unauthorized' });
+          return session.employeeId;
+        } finally {
+          afterVerification.delete(key);
+        }
+      },
       async staleSession(role, command, route) {
         const session = await issue(role);
         const current = await request(session.jwt, undefined, 'session');

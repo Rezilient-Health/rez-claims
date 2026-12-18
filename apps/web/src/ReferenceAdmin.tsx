@@ -1,3 +1,4 @@
+import { immediateCommand, saveDirectoryChange } from './commandAccess.js';
 import { DraftPricing } from './DraftPricing.js';
 import { DraftDates } from './ScheduleDates.js';
 import { useState } from 'react';
@@ -42,12 +43,9 @@ export function ReferenceAdmin({
   const [selected, choose] = useState('');
   const [uploading, busy] = useState(false);
   const save = useMutation({
+    ...immediateCommand,
     mutationFn: async (input: Reference) => {
-      const res = await fetch('/api/local-references', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: JSON.stringify(input),
-      });
+      const res = await saveDirectoryChange('local-references', input);
       if (!res.ok)
         throw Error(
           res.status === 409

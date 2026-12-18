@@ -263,6 +263,7 @@ export function createApiServer(
           await access(request.headers.authorization).catch(() => null),
         );
         return (
+          !response.destroyed &&
           !!employee &&
           employee.expiresAt > Date.now() &&
           next.success &&
@@ -271,6 +272,13 @@ export function createApiServer(
           next.data.employeeId === employee.employeeId &&
           next.data.workspaceKey === employee.workspaceKey
         );
+      };
+      // An upload can outlive its original authorization. Check once after parsing,
+      // before dispatch. Never retry a write or report it as canceled after dispatch.
+      const maySubmit = async () => {
+        if (await currentAccess()) return true;
+        if (!response.destroyed) send(401, { error: 'unauthorized' });
+        return false;
       };
       // Revalidate before revealing even a missing batch or an evidence conflict.
       // Keep the endpoint's existing error mapping and never repeat the read.
@@ -502,6 +510,7 @@ export function createApiServer(
         const flow = routes.find((r) => r === parsed?.flow);
         const profile = Connections.safeParse(parsed?.profiles);
         if (!flow || !profile.success) return send(400, { error: 'invalid_profile' });
+        if (!(await maySubmit())) return;
         if (testing) return send(409, { error: 'busy' });
         testing = true;
         try {
@@ -607,6 +616,7 @@ export function createApiServer(
             return send(400, { error: 'invalid_request' });
           }
           if (!allowed(role, command.action)) return send(403, { error: 'permission_denied' });
+          if (!(await maySubmit())) return;
           try {
             await local.operate(command, attribution);
           } catch (error) {
@@ -681,6 +691,7 @@ export function createApiServer(
           } catch {
             return send(400, { error: 'invalid_reference' });
           }
+          if (!(await maySubmit())) return;
           try {
             await local.importReference(value, attribution);
           } catch {
@@ -739,8 +750,9 @@ export function createApiServer(
           }
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
+          if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
+          if (!(await maySubmit())) return;
           try {
-            if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
             await local.command(input.data, role, attribution);
           } catch (error) {
             if (error instanceof Error && ['ROLE_DENIED', 'FORBIDDEN'].includes(error.message))
