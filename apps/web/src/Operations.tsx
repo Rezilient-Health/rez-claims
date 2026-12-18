@@ -13,7 +13,7 @@ import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, reservationProblem, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
-import { checkCommandAccess } from './commandAccess.js';
+import { immediateCommand, postCommand } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
@@ -91,7 +91,7 @@ function EvidenceSection({
 
 const review = (c: CaseRow) => '/runs?batch=' + c.batch + '&claim=' + c.id;
 async function read(url: string) {
-  const r = await fetch('/api/' + url);
+  const r = await fetch('/api/' + url, { cache: 'no-store' });
   if (!r.ok) throw Error();
   return r.json();
 }
@@ -109,6 +109,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const [revision, change] = useState('');
   const client = useQueryClient();
   const index = useQuery({
+    ...immediateCommand,
     queryKey: ['operations'],
     queryFn: async () => Overview.parse(await read('operations')),
     refetchInterval: (q) => (q.state.data?.settings.interval ?? 15) * 1000,
@@ -119,6 +120,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const run = focus?.batch || params.get('run')?.match(/^[a-f0-9-]{36}$/)?.[0] || data?.runs[0]?.id;
   const info = data?.runs.find((r) => r.id === run);
   const detail = useQuery({
+    ...immediateCommand,
     queryKey: ['operations', run],
     enabled: !!run && (['Payments', 'Tests', 'Employers'].includes(tab) || !!focus),
     queryFn: async () => LocalRuns.parse(await read('local-runs?batch=' + run))[0] ?? null,
@@ -138,19 +140,17 @@ export function Operations({ simulation }: { simulation: boolean }) {
     enabled: !!focus || tab === 'Reference data',
     queryFn: async () => Reference.array().parse(await read('local-references')),
   });
+  const stale = index.isError || (detail.isEnabled && detail.isError);
   const mutation = useMutation({
+    ...immediateCommand,
     mutationFn: async (input: Action) => {
+      if (stale) throw Error('Refresh the run before continuing.');
       const route = ['schedule', 'configure', 'access', 'group', 'return_payment'].includes(
         input.action,
       )
         ? 'operations'
         : 'local-runs';
-      const res = await fetch('/api/' + route, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: JSON.stringify(input),
-      });
-      await checkCommandAccess(res);
+      const res = await postCommand(route, input);
       if (res.status === 409 && input.action === 'settle')
         throw Error(
           'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',
@@ -163,6 +163,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
     },
     onSettled: async () => {
       await client.invalidateQueries({ queryKey: ['operations'] });
+      await client.invalidateQueries({ queryKey: ['local-runs'] });
       await client.invalidateQueries({ queryKey: ['intake'] });
     },
   });
@@ -180,7 +181,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       </main>
     );
   const { settings, role, runs } = data;
-  const can = (action: string) => !mutation.isPending && allowed(role, action);
+  const can = (action: string) => !stale && !mutation.isPending && allowed(role, action);
   const send = (input: Action) => mutation.mutate(input);
 
   const paid = (r: CaseRow) => !r.returned && ['SETTLED', 'RECONCILED'].includes(r.payment);
@@ -259,7 +260,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       aria-label="Select run"
       value={run ?? ''}
       onChange={(e) => {
-        mutation.reset();
+        if (!mutation.isPending) mutation.reset();
         navigate({ tab, run: e.target.value });
       }}
     >
@@ -314,7 +315,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
     filter('');
     setQuery('');
     change('');
-    mutation.reset();
+    if (!mutation.isPending) mutation.reset();
   }
   return (
     <main className="ops">
@@ -371,7 +372,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
         <p role="status">Saved · {mutation.variables.action.replaceAll('_', ' ')}</p>
       )}
       {(index.isError || detail.isError || receipts.isError) && (
-        <p role="alert">Some records are unavailable. Refresh to retry.</p>
+        <p role="alert">
+          Some records are unavailable. {stale && 'Actions are paused. '}Refresh to retry.
+        </p>
       )}
       {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
       {file && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}

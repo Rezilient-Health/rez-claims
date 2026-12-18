@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.26 prevent stale Demo decisions during reviewer handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.27 prevent offline or stale local claim and payment submissions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E2.27** — Pause decisions after failed reads, avoid queued writes on reconnect and verify recovery without duplicate approvals or payments.
 - [x] **E2.26** — Verify competing reviewers, preserve the winning decision and suspend stale actions until the claim refreshes.
 - [x] **E2.25** — Capture synthetic reference snapshots for future decisions and mark older entries where only an action was recorded.
 - [x] **E2.24** — Show receipt, reopening, review, remediation and financial history with available attribution and links to associated records.

@@ -13,7 +13,7 @@ import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
-import { checkCommandAccess } from './commandAccess.js';
+import { immediateCommand, postCommand } from './commandAccess.js';
 import { Investigation, useAssistance } from './Investigation.js';
 import { Escalation } from './Escalation.js';
 import { useContext, useRef, useEffect } from 'react';
@@ -117,8 +117,9 @@ export function LocalRunPage() {
   const assistance = useAssistance();
   const session = useQuery({
     queryKey: ['operator'],
+    ...immediateCommand,
     queryFn: async () => {
-      const response = await fetch('/api/operator');
+      const response = await fetch('/api/operator', { cache: 'no-store' });
       if (!response.ok) throw Error('Operator unavailable');
       return Operator.parse((await response.json()).role);
     },
@@ -151,7 +152,7 @@ export function LocalRunPage() {
     setRun('');
     select('');
     filter(defaults);
-    mutation.reset();
+    if (!mutation.isPending) mutation.reset();
   }
   const [run, setRun] = useState('');
   const defaults = { owner: '', search: '', status: '', reason: '', age: '', employer: '' };
@@ -160,25 +161,24 @@ export function LocalRunPage() {
   const [trigger, change] = useState<'SETTLEMENT' | 'INITIATION'>('INITIATION');
   const query = useQuery({
     queryKey: [...key, before, target],
+    ...immediateCommand,
     queryFn: async () => {
       const response = await fetch(
         '/api/local-runs' + (target ? '?batch=' + target : before ? '?before=' + before : ''),
+        { cache: 'no-store' },
       );
       if (!response.ok) throw new Error();
       return LocalRuns.parse(await response.json());
     },
     refetchInterval: 3000,
-    retry: 1,
   });
   const mutation = useMutation({
+    ...immediateCommand,
     mutationFn: async (command: LocalCommand) => {
+      if (query.isError || session.isError)
+        throw Error('Refresh the run and role before continuing.');
       if ('version' in command) select(command.id);
-      const res = await fetch('/api/local-runs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: JSON.stringify(command),
-      });
-      await checkCommandAccess(res);
+      const res = await postCommand('local-runs', command);
       if (!res.ok) throw Error('Action unavailable. Review the refreshed status before retrying.');
     },
     onSuccess: (_, command) => {
@@ -326,7 +326,7 @@ export function LocalRunPage() {
   const update = (field: keyof typeof defaults, value: string) => {
     filter({ ...filters, [field]: value });
     select('');
-    mutation.reset();
+    if (!mutation.isPending) mutation.reset();
   };
   const controls: [keyof typeof defaults, string, string[]][] = [
     [
@@ -401,7 +401,7 @@ export function LocalRunPage() {
                   setRun(e.target.value);
                   filter(defaults);
                   select('');
-                  mutation.reset();
+                  if (!mutation.isPending) mutation.reset();
                 }}
               >
                 {query.data?.map((b) => (
@@ -601,7 +601,7 @@ export function LocalRunPage() {
       {query.isPending && <p role="status">Loading local claims…</p>}
       {query.isError && (
         <p role="alert">
-          Local database unavailable.{' '}
+          Local database unavailable. Actions are paused until the run refreshes.{' '}
           <button className="link" onClick={() => query.refetch()}>
             Retry
           </button>
@@ -683,7 +683,7 @@ export function LocalRunPage() {
           </p>
           <button
             className="run-button"
-            disabled={mutation.isPending || !allowed(role, 'retry')}
+            disabled={mutation.isPending || query.isError || !allowed(role, 'retry')}
             onClick={() => mutation.mutate({ action: 'retry', id: batch.id })}
           >
             Retry run
@@ -705,7 +705,7 @@ export function LocalRunPage() {
               open={(id) => {
                 filter(defaults);
                 select(id);
-                mutation.reset();
+                if (!mutation.isPending) mutation.reset();
                 requestAnimationFrame(() =>
                   document.querySelector('.run-layout')?.scrollIntoView(),
                 );
@@ -781,7 +781,7 @@ export function LocalRunPage() {
                   onClick={() => {
                     select(r.id);
                     if (picker.current) picker.current.open = false;
-                    mutation.reset();
+                    if (!mutation.isPending) mutation.reset();
                   }}
                 >
                   <span>{readable(r.scenario)}</span>

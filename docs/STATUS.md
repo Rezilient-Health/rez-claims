@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.26 prevent stale Demo decisions during reviewer handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.27 prevent offline or stale local claim and payment submissions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.25 retain the exact Demo evidence used for remediation |
-| Current item | E2.26 prevent stale Demo decisions during reviewer handoffs |
+| Previous item | E2.26 prevent stale Demo decisions during reviewer handoffs |
+| Current item | E2.27 prevent offline or stale local claim and payment submissions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / cab69d7 |
-| Scope / paths | Demo mutation and refresh handling, revision conflicts, isolated browser verification. |
-| Next concrete step | Review competing decisions and extend recovery to Local Claims and Operations |
-| Next item in phase | E2.27 prevent offline or stale local claim and payment submissions |
-| Next queued package | E2.27 prevent offline or stale local claim and payment submissions |
+| Branch / base | feat/patient-link-alerts / ec2516d |
+| Scope / paths | LocalRunPage, Operations and synthetic stale decision/payment recovery browser tests. |
+| Next concrete step | Review synthetic recovery and address the reviewed bank return |
+| Next item in phase | E2.28 resolve reviewed bank returns in Demo |
+| Next queued package | E2.28 resolve reviewed bank returns in Demo |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.26 evidence below. |
+| Verification | See dated E2.27 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1059,3 +1059,7 @@ Added server-recorded Demo provider, coverage and fee schedule snapshots with th
 ### December 17, 2026 — E2.26 prevent stale Demo decisions during reviewer handoffs — awaiting_review
 
 Updated Demo and ClaimFlow, review preview guide and CI. The web build, node scripts/demo-handoff.mjs, phone Demo at 320/390/430 and isolated Operations browser suite passed. Two synthetic reviewers competed on a provider request. A failed refresh paused decisions, and a lost response recovered without a second request. Pilot review remains open.
+
+### December 17, 2026 — E2.27 prevent offline or stale local claim and payment submissions — awaiting_review
+
+LocalRunPage, Operations and command alerts now avoid deferred submissions and distinguish unknown results. npm run check passed 168 tests. Isolated Operations browser passed offline approval, stale batch and lost reservation response tests. Human pilot remains pending.

@@ -563,15 +563,49 @@ try {
     await setAccess(false);
   }
   await p.reload();
+  const writes = [];
+  const countWrites = (request) => {
+    if (request.method() === 'POST' && /\/api\/(local-runs|operations)$/.test(request.url()))
+      writes.push(request.postDataJSON().action);
+  };
+  p.on('request', countWrites);
+  await button('Approve as priced').waitFor();
+  await p.context().setOffline(true);
+  await button('Approve as priced').click();
+  await p.getByText(/No request was sent/).waitFor();
+  await p.context().setOffline(false);
+  await p.waitForResponse((r) => r.url().includes('/api/local-runs?') && r.ok());
+  assert.deepEqual(writes, []);
   await button('Approve as priced').click();
   await button('Reserve funds').waitFor();
+  assert.equal(writes.length, 1);
   await p.goto(root + '/operations?tab=Payments&run=' + run);
-  p.once('dialog', (d) => d.accept());
+  const reserveBatch = button('Approve and reserve batch');
   await p
     .getByText(/Ready for reservation/)
     .first()
     .waitFor();
-  await button('Approve and reserve batch').click();
+  const failRead = (route) => route.fulfill({ status: 503 });
+  await p.route('**/api/operations', failRead);
+  await button('Refresh').first().click();
+  await p.getByText(/Actions are paused/).waitFor();
+  assert.equal(await reserveBatch.isDisabled(), true);
+  await p.unroute('**/api/operations', failRead);
+  await button('Refresh').first().click();
+  await p.getByText(/Actions are paused/).waitFor({ state: 'hidden' });
+  const loseReply = async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const result = await route.fetch();
+    assert.equal(result.status(), 200);
+    await route.abort('failed');
+  };
+  await p.route('**/api/operations', loseReply);
+  p.once('dialog', (d) => d.accept());
+  await reserveBatch.click();
+  await p.getByText('Result unconfirmed').waitFor();
+  await p.unroute('**/api/operations', loseReply);
+  assert.deepEqual(writes.slice(1), ['group']);
+  p.off('request', countWrites);
   await p
     .getByText(/Reservation matched/)
     .first()

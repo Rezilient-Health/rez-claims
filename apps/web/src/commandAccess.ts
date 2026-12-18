@@ -66,3 +66,24 @@ export async function checkCommandAccess(response: Response) {
       );
   }
 }
+
+// A reviewer must make a fresh decision after reconnecting.
+export const immediateCommand = { networkMode: 'always', retry: false } as const;
+
+export async function postCommand(route: 'operations' | 'local-runs', command: unknown) {
+  if (!navigator.onLine)
+    throw Error('You are offline. No request was sent. Reconnect and review the current status.');
+  const response = await fetch('/api/' + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+    body: JSON.stringify(command),
+  }).catch(() => null);
+  if (!response || response.status >= 500)
+    throw new UnconfirmedCommand(
+      'Check the latest claim history and payment status before trying again. The request may have been saved.',
+    );
+  await checkCommandAccess(response);
+  return response;
+}
+
+export class UnconfirmedCommand extends VerificationError {}
