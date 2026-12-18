@@ -54,6 +54,8 @@ try {
       await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Open claim');
       await tap(page.getByRole('button', { name: /View steps/ }), 'View stages');
       assert.equal(await page.locator('#flow-stages li:visible').count(), 14);
+      await page.locator('#flow-stages li.current').getByText('Automation').waitFor();
+      await page.locator('#flow-stages').getByText('Finance · Approver').first().waitFor();
       await tap(page.getByRole('button', { name: /Hide steps/ }), 'Hide stages');
       for (const action of presentationActions) {
         if (action === 'Escalate review') {
@@ -287,7 +289,15 @@ try {
       await audit.getByText('Record return review', { exact: true }).waitFor();
       await audit.getByText('Resolve bank return', { exact: true }).waitFor();
       await audit.getByText(/Full return matched/).waitFor();
-      await audit.getByText('Demo · AI-assisted referral', { exact: false }).waitFor();
+      await audit.getByText('Claims reviewer · AI-assisted referral', { exact: false }).waitFor();
+      await audit
+        .getByText(/Demo · Finance · Preparer/)
+        .first()
+        .waitFor();
+      await audit
+        .getByText(/Demo · Automation/)
+        .first()
+        .waitFor();
       await audit.getByLabel('Audit run').selectOption('2');
       await audit.getByText('Restart demo', { exact: true }).waitFor();
       assert.equal(await audit.getByText('Record return review', { exact: true }).count(), 0);

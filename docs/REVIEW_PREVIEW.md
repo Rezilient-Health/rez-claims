@@ -147,3 +147,9 @@ These views are read-only summaries from synthetic records. They contain no orig
 This single-process preview shares one local reviewer across sessions. The API validates actions and revisions and atomically replaces a local event file in the Docker `review_data` volume or host `.local/review` directory. Removing that volume clears history. The intake database is separate.
 
 Amounts, evidence, bank balances and role changes are illustrative. The demo uses one claim per run and sends the remittance at initiation for illustration. [Q2](DECISIONS.md) remains open. No authenticated separation of duties, live eligibility, approved schedule, production audit, actual X12 exchange or bank connection is involved.
+
+## Who performs each action
+
+**Acting role** shows who takes the next step in the walkthrough. Open **View steps** on mobile to see the usual role at each stage. Escalation can change the current role. The audit trail and Activity show the role modeled for each action, including generated steps and AI-assisted referrals. These labels describe the simulation. They do not identify a signed-in employee or grant permission.
+
+Automation handles routine checks and file processing. Reviewers approve claims, specialists investigate exceptions, and Finance prepares and approves payments in separate steps. The bank supplies settlement evidence. Finance reconciles the payment or investigates a return.

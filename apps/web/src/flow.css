@@ -389,3 +389,33 @@
     flex-direction: column;
   }
 }
+
+.flow-role,
+.flow-role strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.flow-role {
+  color: #516981;
+  font-size: 13px;
+}
+.flow-role strong {
+  flex-wrap: nowrap;
+  background: var(--rez-blue3);
+  color: var(--rez-primary);
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.flow-steps li > span {
+  flex-shrink: 0;
+}
+#flow-stages li small {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+  color: #526980;
+  font-weight: 400;
+}

@@ -1,3 +1,4 @@
+import { eventRole, responsibility } from './demoRoles.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { demoTiming } from './demoTiming.js';
 import { demoFilters, emptyDemoFilters } from './queueNavigation.js';
@@ -242,8 +243,9 @@ export function Demo() {
             <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>
               <Icon name="history" />
               <strong>{e.id}</strong>
-              {e.action}
-              {e.assisted && ' · AI-assisted referral'}
+              <span>
+                {e.action} · {eventRole(e)}
+              </span>
               <small>{stamp(e.at)}</small>
               <Icon name="next" />
             </button>
@@ -375,6 +377,10 @@ export function Demo() {
                       <td data-field="Billed">{total(c)}</td>
                       <td>
                         <Badge claim={c} />
+                        <small>
+                          {responsibility(c).closed ? 'Completed by' : 'Next'} ·{' '}
+                          {responsibility(c).role}
+                        </small>
                         {c.stage !== 'receipt' && <small>{stageLabel(c.stage)}</small>}
                       </td>
                       <td>
@@ -497,12 +503,13 @@ export function Demo() {
             <p>Flow step · {stageLabel(claim.stage)}</p>
             <h3>Claim history</h3>
             <div className="row line">
-              Sample received<small>{date(claim.received)}</small>
+              837 received · FinThrive<small>{date(claim.received)}</small>
             </div>
             {claim.history.map((h) => (
               <div className="row line" key={h.revision}>
-                {h.action}
-                {h.assisted && ' · AI-assisted referral'}
+                <span>
+                  {h.action} · {eventRole(h)}
+                </span>
                 <small>{stamp(h.at)}</small>
               </div>
             ))}

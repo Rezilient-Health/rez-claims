@@ -1,3 +1,4 @@
+import { demoRole, responsibility } from './demoRoles.js';
 import { paymentRoute } from './demoModel.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { DemoResolution } from './DemoResolution.js';
@@ -38,21 +39,21 @@ import {
 import { Icon } from './Icon.js';
 import './flow.css';
 
-const steps = [
-  'Receive 837',
-  'Validate file',
-  'Accept claim',
-  'Verify coverage',
-  'Price services',
-  'Review claim',
-  'Prepare payment',
-  'Check funds',
-  'Approve payment',
-  'Initiate payout',
-  'Send 835',
-  'Match response',
-  'Settle funds',
-  'Reconcile',
+const steps: [string, Action][] = [
+  ['Receive 837', 'Archive file'],
+  ['Validate file', 'Accept interchange'],
+  ['Accept claim', 'Accept claim'],
+  ['Verify coverage', 'Check eligibility'],
+  ['Price services', 'Price claim'],
+  ['Review claim', 'Approve claim'],
+  ['Prepare payment', 'Prepare payment run'],
+  ['Check funds', 'Confirm funding'],
+  ['Approve payment', 'Approve payment'],
+  ['Initiate payout', 'Record initiation'],
+  ['Send 835', 'Send remittance'],
+  ['Match response', 'Match 999'],
+  ['Settle funds', 'Confirm settlement'],
+  ['Reconcile', 'Reconcile payment'],
 ];
 const stepIndex: Record<DemoStage, number> = {
   receipt: 0,
@@ -159,7 +160,7 @@ function describe(c: Claim): [string, string, string] {
       ];
     case 'eligibility':
       return [
-        'Eligibility team',
+        'Eligibility checks',
         'The 277CA accepted the claim. Check the submitted facility, active employer coverage and billing provider on the service date.',
         ['Eligibility gap', 'Provider unmatched'].includes(c.reason)
           ? 'This example will stop for a specialist to verify missing evidence.'
@@ -368,6 +369,7 @@ export function ClaimFlow({
             : 'Reopen this claim for intake checks.',
         ]
       : describe(c);
+  const { role, closed, automated } = responsibility(c);
   const action = c.history.at(-1)?.action;
   const index = issue
     ? issue.team === 'Pricing'
@@ -512,7 +514,7 @@ export function ClaimFlow({
             <span>{showSteps ? 'Hide steps' : 'View steps'}</span>
           </button>
           <ol id="flow-stages">
-            {steps.map((label, i) => (
+            {steps.map(([label, stepAction], i) => (
               <li
                 key={label}
                 aria-current={c.stage !== 'duplicateClosed' && index === i ? 'step' : undefined}
@@ -529,7 +531,12 @@ export function ClaimFlow({
                 <span>
                   {c.stage === 'duplicateClosed' && i === index ? '×' : index > i ? '✓' : i + 1}
                 </span>
-                {c.stage === 'duplicateClosed' && i === index ? 'Duplicate closed' : label}
+                <div>
+                  {c.stage === 'duplicateClosed' && i === index ? 'Duplicate closed' : label}
+                  {!(c.stage === 'duplicateClosed' && i > index) && (
+                    <small>{i === index ? role : demoRole(stepAction)}</small>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
@@ -550,7 +557,14 @@ export function ClaimFlow({
                 ? 'Escalated · ' + c.reason
                 : stageLabel(c.stage)}
             </h2>
-            <strong>{owner}</strong>
+            <div className="flow-role" aria-label="Action responsibility" role="group">
+              <span>{closed ? 'Completed by' : 'Acting role'}</span>
+              <strong>
+                <Icon name={automated ? 'automation' : role === 'Demo Bank' ? 'bank' : 'person'} />
+                {role ?? 'Awaiting assignment'}
+              </strong>
+              {automated && !escalatedReceipt && <span>{owner}</span>}
+            </div>
             {c.status === 'Escalated' && (
               <div className="escalation-wait">
                 <EscalationWait timing={demoTiming(c)} now={now} />

@@ -1,3 +1,4 @@
+import { eventRole } from './demoRoles.js';
 import { isDemoReferenceAction } from '@rez-claims/contracts';
 import { ReferenceComparison } from './DemoResolution.js';
 import { Drawer } from '@mui/material';
@@ -24,7 +25,9 @@ type Entry = {
 
 function demoEntries(c: Claim): Entry[] {
   let run = 1;
-  const entries: Entry[] = [{ at: c.received, title: '837 received', actor: 'Demo fixture', run }];
+  const entries: Entry[] = [
+    { at: c.received, title: '837 received', actor: 'Demo · FinThrive', run },
+  ];
   for (const e of c.history) {
     const step = e.transition;
     if (e.action === 'Restart demo' || e.action === 'Resubmit correction') run++;
@@ -40,13 +43,7 @@ function demoEntries(c: Claim): Entry[] {
       revision: e.revision,
       run: step?.run ?? run,
       title: e.action,
-      actor: ['Resolve bank return', 'Record return review'].includes(e.action)
-        ? 'Demo · Finance reviewer'
-        : e.generated
-          ? 'Generated Demo step'
-          : e.assisted
-            ? 'Demo · AI-assisted referral'
-            : 'Demo action',
+      actor: 'Demo · ' + eventRole(e),
       evidence: e.snapshot ? (
         <details>
           <summary>

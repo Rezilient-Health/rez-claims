@@ -36,6 +36,25 @@ try {
   const click = async (name) => {
     if (await card.getByRole('button', { name: 'Review manually' }).isVisible())
       await button('Review manually').click();
+    const expected = {
+      'Archive file': 'Automation',
+      'Price claim': 'Automation',
+      'Approve claim': 'Claims reviewer',
+      'Confirm provider match': 'Benefits',
+      'Confirm active coverage': 'Benefits',
+      'Confirm schedule entry': 'Pricing',
+      'Confirm separate encounter': 'Claims specialist',
+      'Prepare payment run': 'Finance · Preparer',
+      'Replenish account': 'WakeMed funding team',
+      'Approve & reserve funds': 'Finance · Approver',
+      'Pay provider via Demo Bank': 'Finance · Approver',
+      'Send simulated 835': 'Automation',
+      'Match 999 response': 'Automation',
+      'Simulate bank settlement': 'Demo Bank',
+      'Reconcile payment': 'Finance · Reviewer',
+    }[name];
+    await button(name).waitFor();
+    if (expected) assert.equal(await page.locator('.flow-role strong').innerText(), expected, name);
     await button(name).click();
   };
   const fixtures = demo.list();
