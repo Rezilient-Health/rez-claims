@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.57 verify employee authorization at submission after request data arrives · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.58 verify cancellation and recovery in the browser after session changes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.56 recheck employee scope before delivering reports and claim records | H2.57 verify employee authorization at submission after request data arrives · awaiting_review | Verify that a role change during a pending browser action clears stale controls and requires another explicit decision | H2.58 verify cancellation and recovery in the browser after session changes |
+| H2.57 verify employee authorization at submission after request data arrives | H2.58 verify cancellation and recovery in the browser after session changes · awaiting_review | Review the mobile handoff and verify file and payment evidence stays within the workspace that requested it | H2.59 verify role changes during file and payment evidence review |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

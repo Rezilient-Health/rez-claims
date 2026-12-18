@@ -20,7 +20,7 @@ import { ScheduleDates } from './ScheduleDates.js';
 import { HoldGuide } from './HoldGuide.js';
 import { ReservationGroups, reservationProblem, traceBlocked } from './ReservationGroups.js';
 import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
-import { immediateCommand, postCommand } from './commandAccess.js';
+import { immediateCommand, useWorkspaceSubmit, postCommand } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
 import { BenefitLab } from './BenefitLab.js';
@@ -202,6 +202,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
   const [note, showNote] = useState<CaseRow>();
   const [revision, change] = useState('');
+  const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const index = useQuery({
     ...immediateCommand,
@@ -271,7 +272,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       ].includes(input.action)
         ? 'operations'
         : 'local-runs';
-      const res = await postCommand(route, input);
+      const res = await postCommand(submitAction, route, input);
       if (res.status === 409 && input.action === 'settle')
         throw Error(
           'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',

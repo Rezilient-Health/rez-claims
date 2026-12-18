@@ -1,3 +1,4 @@
+import { useWorkspaceSubmit } from './commandAccess.js';
 import { useEffect, useState } from 'react';
 import { TestPayment } from '@rez-claims/contracts';
 
@@ -13,6 +14,7 @@ const messages = {
 };
 
 export function PaymentRehearsal({ finance }: { finance: boolean }) {
+  const submitAction = useWorkspaceSubmit();
   const [data, set] = useState<TestPayment>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
@@ -33,7 +35,7 @@ export function PaymentRehearsal({ finance }: { finance: boolean }) {
     wait(true);
     fail('');
     try {
-      const res = await fetch('/api/payment-rehearsal', {
+      const res = await submitAction('/api/payment-rehearsal', {
         method: 'POST',
         headers: {
           'x-synthetic-run': '1',

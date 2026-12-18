@@ -1,3 +1,4 @@
+import { useWorkspaceSubmit } from './commandAccess.js';
 import { useState } from 'react';
 import {
   available,
@@ -34,6 +35,7 @@ export function ConnectionsEditor({
   disabled: boolean;
   update: (profiles: Profiles) => void;
 }) {
+  const submitAction = useWorkspaceSubmit();
   const [flow, select] = useState<Flow>('inbound');
   const [busy, checking] = useState(false);
   const [result, report] = useState<{
@@ -47,7 +49,7 @@ export function ConnectionsEditor({
     checking(true);
     report(undefined);
     try {
-      const response = await fetch('/api/route-check', {
+      const response = await submitAction('/api/route-check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
         body: key,

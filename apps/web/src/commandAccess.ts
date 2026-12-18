@@ -1,3 +1,13 @@
+import { createContext, useContext } from 'react';
+
+type Submit = (path: string, options: RequestInit) => Promise<Response>;
+export const WorkspaceSubmit = createContext<Submit | null>(null);
+export function useWorkspaceSubmit() {
+  const submit = useContext(WorkspaceSubmit);
+  if (!submit) throw Error('Employee workspace unavailable');
+  return submit;
+}
+
 export class VerificationError extends Error {}
 export class BankStatusError extends VerificationError {}
 export async function checkCommandAccess(response: Response) {
@@ -81,13 +91,14 @@ export async function checkCommandAccess(response: Response) {
 export const immediateCommand = { networkMode: 'always', retry: false } as const;
 
 async function submitOnce(
+  submit: Submit,
   route: 'operations' | 'local-runs' | 'local-references',
   command: unknown,
   uncertain: string,
 ) {
   if (!navigator.onLine)
     throw Error('You are offline. No request was sent. Reconnect and review the current status.');
-  const response = await fetch('/api/' + route, {
+  const response = await submit('/api/' + route, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
     body: JSON.stringify(command),
@@ -96,8 +107,13 @@ async function submitOnce(
   return response;
 }
 
-export async function postCommand(route: 'operations' | 'local-runs', command: unknown) {
+export async function postCommand(
+  submit: Submit,
+  route: 'operations' | 'local-runs',
+  command: unknown,
+) {
   const response = await submitOnce(
+    submit,
     route,
     command,
     'Check the latest claim history and payment status before trying again. The request may have been saved.',
@@ -106,9 +122,14 @@ export async function postCommand(route: 'operations' | 'local-runs', command: u
   return response;
 }
 
-export async function saveDirectoryChange(route: 'operations' | 'local-references', change: unknown) {
+export async function saveDirectoryChange(
+  submit: Submit,
+  route: 'operations' | 'local-references',
+  change: unknown,
+) {
   const source = route === 'operations' ? 'employer history' : 'saved versions';
   const response = await submitOnce(
+    submit,
     route,
     change,
     'The change may have been saved. Refresh and check ' + source + ' before trying again.',

@@ -757,3 +757,14 @@ button.claim-button {
   font-weight: 600;
   color: #922e25;
 }
+
+.session-interrupted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px max(16px, calc((100% - 1200px) / 2));
+  background: #fff9eb;
+  color: #001d3d;
+}

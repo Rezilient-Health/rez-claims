@@ -1,4 +1,4 @@
-import { immediateCommand, saveDirectoryChange } from './commandAccess.js';
+import { immediateCommand, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Reference, referenceRows, referenceTemplate } from '@rez-claims/contracts';
@@ -6,6 +6,7 @@ const base = Reference.parse(referenceTemplate);
 const pretty = (r: Reference) => JSON.stringify(r, null, 2);
 const key = ['local-references'];
 export function References({ value, choose }: { value: string; choose: (value: string) => void }) {
+  const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const [text, set] = useState(pretty(base));
   const [compare, setCompare] = useState('');
@@ -20,7 +21,7 @@ export function References({ value, choose }: { value: string; choose: (value: s
   const save = useMutation({
     ...immediateCommand,
     mutationFn: async (input: Reference) => {
-      const r = await saveDirectoryChange('local-references', input);
+      const r = await saveDirectoryChange(submitAction, 'local-references', input);
       if (!r.ok)
         throw Error(
           r.status === 409 ? 'Use a new version for changed data.' : 'Unable to save the draft.',

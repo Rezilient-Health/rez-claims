@@ -1,4 +1,4 @@
-import { immediateCommand, saveDirectoryChange } from './commandAccess.js';
+import { immediateCommand, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { planRouteGap } from '@rez-claims/domain/routing-preview';
 import { EmployerReadiness } from './EmployerReadiness.js';
 import { EnrollmentHistory } from './EnrollmentHistory.js';
@@ -40,6 +40,7 @@ export function Employers({
   batch,
   selection,
 }: Pick<React.ComponentProps<typeof RegisteredRoute>, 'batch' | 'selection'> & { role: Operator }) {
+  const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const [selected, select] = useState('');
   const [error, setError] = useState('');
@@ -57,7 +58,7 @@ export function Employers({
   const save = useMutation({
     ...immediateCommand,
     mutationFn: async (change: EmployerChange) => {
-      const res = await saveDirectoryChange('operations', change);
+      const res = await saveDirectoryChange(submitAction, 'operations', change);
       if (res.status === 409 && (await res.json()).reason === 'employer_history') {
         await client.invalidateQueries({ queryKey: key });
         throw Error('Verify employer history before saving.');

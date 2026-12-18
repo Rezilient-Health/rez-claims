@@ -16,7 +16,7 @@ const employeeSession = z.union([
     mode: z.literal('simulation'),
     role: Operator.nullable(),
     expiresAt: z.number().int().positive().nullable(),
-    workspaceKey: z.never().optional(),
+    workspaceKey: z.uuidv4().optional(),
   }),
 ]);
 type Session = z.infer<typeof employeeSession>;

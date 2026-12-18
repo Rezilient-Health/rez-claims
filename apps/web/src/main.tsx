@@ -1,10 +1,11 @@
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
-import { allowed, type Operator } from '@rez-claims/contracts';
+import { WorkspaceSubmit } from './commandAccess.js';
+import { allowed, commandWorkspace, type Operator } from '@rez-claims/contracts';
 import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
 import { LocalRunPage } from './LocalRunPage.js';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -85,13 +86,42 @@ function ReviewHome({ role }: { role: Operator | null | undefined }) {
   );
 }
 
-function ScopedWorkspace({ children }: { children: ReactNode }) {
+function ScopedWorkspace({
+  children,
+  scope,
+  onRejected,
+}: {
+  children: ReactNode;
+  scope: string | undefined;
+  onRejected: () => void;
+}) {
   const [queries] = useState(() => new QueryClient());
-  return <QueryClientProvider client={queries}>{children}</QueryClientProvider>;
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  async function submit(path: string, options: RequestInit) {
+    if (!active.current || !scope) throw Error('Employee workspace unavailable');
+    const headers = new Headers(options.headers);
+    headers.set('X-Claims-Workspace', scope);
+    const response = await fetch(path, { ...options, headers });
+    // A late response from a previous workspace must not reset a new review.
+    if (!active.current) throw Error('Workspace closed. Check the action history.');
+    if (response.status === 401) onRejected();
+    return response;
+  }
+  return (
+    <WorkspaceSubmit.Provider value={submit}>
+      <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+    </WorkspaceSubmit.Provider>
+  );
 }
 
 function Workspace() {
   const session = useEmployeeSession();
+  const [interrupted, interrupt] = useState(false);
+  const location = useLocation();
   const demo = useMatch('/demo/*');
   const publicDemo = demo && demo.pathname !== '/demo/intake';
   const workspace = publicDemo
@@ -102,7 +132,10 @@ function Workspace() {
         session.data?.expiresAt,
         session.data?.workspaceKey,
       ]);
-  const queue = queueNavigation(workspace, useLocation());
+  const queue = queueNavigation(workspace, location);
+  const role = session.data?.role;
+  const scope = role && !publicDemo ? commandWorkspace(role, session.data?.workspaceKey) : undefined;
+  useLayoutEffect(() => interrupt(false), [location.pathname]);
   return (
     <QueueNavigation.Provider value={queue}>
       <header>
@@ -134,6 +167,12 @@ function Workspace() {
           )}
         </div>
       </header>
+      {!publicDemo && interrupted && (
+        <div className="session-interrupted" role="alert">
+          <span>Access changed. The action was declined. Review the current status before submitting again.</span>
+          <button className="claim-button" onClick={() => interrupt(false)}>Dismiss</button>
+        </div>
+      )}
       {!publicDemo && session.isPaused && !session.data ? (
         <main role="status">Offline. Reconnect to verify employee access.</main>
       ) : !publicDemo && session.isError ? (
@@ -148,7 +187,14 @@ function Workspace() {
       ) : !publicDemo && session.data && !session.data.role ? (
         <EmployeeSession inline session={session.data} />
       ) : (
-        <ScopedWorkspace key={workspace}>
+        <ScopedWorkspace
+          key={workspace}
+          scope={scope}
+          onRejected={() => {
+            interrupt(true);
+            void client.resetQueries({ queryKey: ['employee-session'] });
+          }}
+        >
           <Routes>
             <Route path="/" element={<ReviewHome role={session.data?.role} />} />
             <Route
@@ -156,7 +202,13 @@ function Workspace() {
               element={<Operations simulation={session.data?.mode === 'simulation'} />}
             />
             <Route path="/runs" element={
-              <LocalRunPage signedAdmin={session.data?.role === 'admin' && !!session.data.workspaceKey} />
+              <LocalRunPage
+                signedAdmin={
+                  session.data?.mode === 'managed' &&
+                  session.data.role === 'admin' &&
+                  !!session.data.workspaceKey
+                }
+              />
             } />
             <Route path="/activity" element={<ReviewHome role={session.data?.role} />} />
             <Route path="/demo" element={<DemoLayout />}>

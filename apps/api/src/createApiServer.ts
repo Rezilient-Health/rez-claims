@@ -45,6 +45,7 @@ import {
   checkedRegistryPage,
   Overview,
   allowed,
+  commandWorkspace,
   ReceiptId,
   ReceivedFile,
   LocalCommand,
@@ -177,14 +178,17 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
       let role: Operator;
+      let simulationKey: string | undefined;
       let employee: VerifiedEmployee | undefined;
       if (lab) {
         const session = lab(request, response);
         if (session && 'changed' in session) return send(200, { ok: true });
+        simulationKey = session?.workspaceKey;
         if (request.url === '/api/session') {
           if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
           return send(200, {
             mode: 'simulation',
+            workspaceKey: simulationKey,
             role: session?.role ?? null,
             expiresAt: session?.expiresAt ?? null,
           });
@@ -203,6 +207,14 @@ export function createApiServer(
         employee = resolved.data;
         role = employee.role;
       } else role = access;
+      // Browser decisions must belong to the session that displayed the evidence.
+      // Direct API clients still authenticate independently without a UI workspace.
+      const displayed = request.headers['x-claims-workspace'];
+      if (
+        request.method === 'POST' &&
+        displayed !== undefined &&
+        displayed !== commandWorkspace(role, employee?.workspaceKey ?? simulationKey)
+      ) return send(401, { error: 'workspace_changed' });
       // Authenticate every request before grouping reads. Keep role, managed
       // workspace and synthetic session boundaries separate without retaining tokens.
       const scope = () => JSON.stringify([

@@ -154,3 +154,34 @@ for (const change of ['employee', 'workspace', 'role', 'expiry', 'revoked', 'una
     },
   );
 }
+
+test('replacement simulated reviewer must act from a fresh workspace', async (t) => {
+  const lab = await fixture(t, 'sandbox');
+  const workspace = async (cookie: string) => {
+    const res = await fetch(lab.root + 'session', { headers: { cookie } });
+    const { role, workspaceKey } = await res.json();
+    assert.equal(role, 'reviewer');
+    assert.ok(workspaceKey);
+    assert.ok(!cookie.includes(workspaceKey));
+    return role + ':' + workspaceKey;
+  };
+  const first = await lab.login('reviewer');
+  const oldScope = await workspace(first);
+  const cookie = await lab.login('reviewer', first);
+  const current = await workspace(cookie);
+  assert.notEqual(current, oldScope);
+  const send = (scope: string) =>
+    fetch(lab.root + 'local-runs', {
+      method: 'POST',
+      headers: { ...headers, cookie, 'x-claims-workspace': scope },
+      body: JSON.stringify(approve),
+    });
+  for (const stale of [oldScope, 'sandbox:local', '']) {
+    const denied = await send(stale);
+    assert.equal(denied.status, 401);
+    assert.deepEqual(await denied.json(), { error: 'workspace_changed' });
+  }
+  assert.deepEqual(lab.writes, []);
+  assert.equal((await send(current)).status, 200);
+  assert.deepEqual(lab.writes, [[approve, 'reviewer', undefined]]);
+});

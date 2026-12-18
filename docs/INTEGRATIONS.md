@@ -63,11 +63,19 @@ The operator rehearsal leaves the default browser sandbox and Demo unchanged. Fo
 
 Run `node scripts/employee-audit.mjs` with the preview and disposable PostgreSQL available to verify permissions, concurrent approvals, failed reservations and mobile audit search. Restoring an older local handoff now applies migrations only to its disposable copy before starting the worker.
 
+### Changing employees during a claim decision
+
+The browser sends the displayed role and workspace key in `X-Claims-Workspace` when submitting claim decisions, Operations changes, reference imports, connector tests and payment rehearsals. Named simulated sessions also receive a random key when they sign in. The default sandbox and fixed-role previews have no individual session key. The header serves only to catch stale screens. Direct API clients can omit it. Each request still uses the server's session and role checks.
+
+A mismatch returns 401 before dispatch. The browser closes the old workspace, checks access again and displays a notice. Verify the current claim status and evidence before making another decision. A late response from an earlier workspace cannot close the new review. If a request already reached the store, check the audit and payment history before retrying.
+
+Run `node scripts/workspace-action-browser.mjs` with the built web app and disposable PostgreSQL to test a reviewer replacement, a Finance handoff and a delayed rejection. The drill verifies the original claim stays unchanged until a fresh approval and checks the recorded employee.
+
+The signed mobile drill (`node scripts/signed-employee-browser.mjs`) uses a temporary database and a loopback gateway that supplies signed test credentials outside the browser. Two sessions share a role and expiry. The drill verifies that the second session clears the first reviewer’s search and dialog, that revocation removes the workspace on the next check, and that offline expiry removes access. This does not exercise Okta sign-in.
+
 ## Test an unsaved route
 
 An admin or local sandbox operator can open **Operations → Settings**, select a route and choose **Test synthetic route**. The API validates the full profile and runs one isolated check using the selected path and transport. SFTP uses ephemeral keys and a loopback server. The bank uses a fictional account and a local API. The S3 and HTTP adapters use in-memory receivers. The check does not resolve the configured host, access credentials, save the draft, activate a destination or verify partner readiness. The UI clears the result when the draft changes.
-
-The signed mobile drill (`node scripts/signed-employee-browser.mjs`) uses a temporary database and a loopback gateway that supplies signed test credentials outside the browser. Two sessions share a role and expiry. The drill verifies that the second session clears the first reviewer’s search and dialog, that revocation removes the workspace on the next check, and that offline expiry removes access. This does not exercise Okta sign-in.
 
 ### Signed claim dispatch to the loopback bank
 

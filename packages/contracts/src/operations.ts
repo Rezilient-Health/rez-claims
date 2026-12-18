@@ -12,6 +12,10 @@ export const Operator = z.enum([
   'observer',
 ]);
 export type Operator = z.infer<typeof Operator>;
+// A stale-screen guard only. Authorization always comes from the verified session.
+export function commandWorkspace(role: Operator, key?: string) {
+  return role + ':' + (key ?? 'local');
+}
 export const ManagedEmployee = z.strictObject({
   role: Operator.exclude(['sandbox']),
   expiresAt: z.int().positive(),

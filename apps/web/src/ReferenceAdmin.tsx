@@ -1,4 +1,4 @@
-import { immediateCommand, saveDirectoryChange } from './commandAccess.js';
+import { immediateCommand, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { DraftPricing } from './DraftPricing.js';
 import { DraftDates } from './ScheduleDates.js';
 import { useState } from 'react';
@@ -33,6 +33,7 @@ export function ReferenceAdmin({
   admin: boolean;
   start: (version: string) => void;
 }) {
+  const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const [base, select] = useState(original);
   const [draft, set] = useState(original);
@@ -45,7 +46,7 @@ export function ReferenceAdmin({
   const save = useMutation({
     ...immediateCommand,
     mutationFn: async (input: Reference) => {
-      const res = await saveDirectoryChange('local-references', input);
+      const res = await saveDirectoryChange(submitAction, 'local-references', input);
       if (!res.ok)
         throw Error(
           res.status === 409

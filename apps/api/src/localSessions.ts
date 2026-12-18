@@ -1,10 +1,10 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Operator } from '@rez-claims/contracts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 // Only composed for the unrestricted synthetic sandbox. No passwords or external accounts.
 export function localSessions(now = Date.now) {
-  const sessions = new Map<string, { role: Operator; expiresAt: number }>();
+  const sessions = new Map<string, { role: Operator; expiresAt: number; workspaceKey: string }>();
   const cookie = 'rez_claims_lab';
   return (req: IncomingMessage, res: ServerResponse) => {
     const current = req.headers.cookie
@@ -26,7 +26,11 @@ export function localSessions(now = Date.now) {
         else {
           if (sessions.size >= 256) return null;
           value = randomBytes(32).toString('hex');
-          sessions.set(value, { role: parsed.data, expiresAt: time + 30 * 60000 });
+          sessions.set(value, {
+            role: parsed.data,
+            workspaceKey: randomUUID(),
+            expiresAt: time + 30 * 60000,
+          });
         }
       }
       res.setHeader(
@@ -40,7 +44,7 @@ export function localSessions(now = Date.now) {
       return { changed: true } as const;
     }
     return current === undefined
-      ? { role: 'sandbox' as const, expiresAt: null }
+      ? { role: 'sandbox' as const, expiresAt: null, workspaceKey: undefined }
       : (sessions.get(current) ?? null);
   };
 }

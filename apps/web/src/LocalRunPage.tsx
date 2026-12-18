@@ -19,7 +19,7 @@ import { IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
-import { immediateCommand, postCommand } from './commandAccess.js';
+import { immediateCommand, useWorkspaceSubmit, postCommand } from './commandAccess.js';
 import { useAssistance } from './Investigation.js';
 import { useContext, useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
@@ -143,6 +143,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   });
   const role = session.isError ? 'observer' : (session.data ?? 'observer');
   const picker = useRef<HTMLDetailsElement>(null);
+  const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const [drawerClaim, showActions] = useState('');
   const [referenceVersion, setReference] = useState('');
@@ -195,7 +196,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       if (query.isError || session.isError)
         throw Error('Refresh the run and role before continuing.');
       if ('version' in command) select(command.id);
-      const res = await postCommand('local-runs', command);
+      const res = await postCommand(submitAction, 'local-runs', command);
       if (!res.ok) throw Error('Action unavailable. Review the refreshed status before retrying.');
     },
     onSuccess: (_, command) => {
