@@ -449,6 +449,13 @@ async function exercise(transport, response) {
           store.command({ action: 'acknowledge', id: c.id, version: c.version, ...ack }),
           /EMPLOYEE_EVIDENCE_REQUIRED/,
         );
+        if (process.argv.includes('--restore')) {
+          const { restoreReply } = await import('./reply-restore.mjs');
+          await restoreReply({
+            name, root, id, claim: pending, response, receiptId: delivery.receipt_id,
+            hash: listed.revision, pending: true, mobile: !!ssh,
+          });
+        }
         if (returnFirst) {
           await worker.close();
           worker = await localRuns(url, root, lab);
@@ -461,12 +468,6 @@ async function exercise(transport, response) {
             const { checkReturnedReply } = await import('./reply-audit-browser.mjs');
             await checkReturnedReply({ operators, id, claim: pending, mobile: !!ssh, store });
           }
-        } else if (process.argv.includes('--restore')) {
-          const { restoreReply } = await import('./reply-restore.mjs');
-          await restoreReply({
-            name, root, id, claim: pending, response, receiptId: delivery.receipt_id,
-            hash: listed.revision, pending: true, mobile: !!ssh,
-          });
         }
         await move('acknowledge', ack);
         const recorded = await claim();
@@ -505,6 +506,13 @@ async function exercise(transport, response) {
           worker = await localRuns(url, root, lab);
           await worker.tick();
           assert.deepEqual(await claim(), recorded);
+          if (process.argv.includes('--restore')) {
+            const { restoreReply } = await import('./reply-restore.mjs');
+            await restoreReply({
+              name, root, id, claim: recorded, response, receiptId: delivery.receipt_id,
+              hash: listed.revision,
+            });
+          }
           console.log(ssh ? 'SFTP' : 'Loopback HTTP', response, 'confirmed after bank return. Outstanding balance retained.');
           return;
         }

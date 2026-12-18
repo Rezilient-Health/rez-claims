@@ -100,4 +100,6 @@ Open **Payment register** and filter by **Returned** or **835 reply to confirm**
 
 The local sandbox pilot JSON keeps the recorded settlement in `payment`. Use `returned` to identify a reversal and `replyToConfirm` to identify an archived response awaiting confirmation. The signed workspace does not offer this sandbox download.
 
-Run `npm run test:exchange -- --browser --return-first` with local PostgreSQL and Playwright installed to exercise all three replies over loopback HTTP and simulated SFTP. The test uses generated claims and a simulated bank.
+Run `npm run test:exchange -- --browser --return-first --restore` with local PostgreSQL and Playwright installed to exercise all three replies over loopback HTTP and simulated SFTP. The test uses generated claims and a simulated bank.
+
+The restore drill takes a backup before Operations confirms the reply and another after confirmation. Each backup runs in a separate offline database. Check that the original return reference and full unpaid balance survive, duplicate confirmations add no events and Finance cannot reconcile the returned payment. A missing return audit puts the register on hold. Missing reply evidence or changed archive bytes block worker startup. Restore the original evidence before retrying.

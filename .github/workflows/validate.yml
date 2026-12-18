@@ -50,7 +50,7 @@ jobs:
       - run: node scripts/schedule-drill.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:exchange -- --browser --restore
-      - run: npm run test:exchange -- --browser --return-first
+      - run: npm run test:exchange -- --browser --return-first --restore
       - run: npm run test:remittance -- --browser
       - run: npm run test:restore
       - run: npm run test:handoff

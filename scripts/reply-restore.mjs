@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { cp, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLocalClaims } from '@rez-claims/db';
+import { paymentRegister, registerOnHold } from '@rez-claims/contracts';
 import { operatorLab } from './operator-lab.mjs';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { archiveDatabase, sandbox } from './recovery-lab.mjs';
@@ -23,8 +24,24 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
       await cp(root, target.root, { recursive: true });
       const { db, url } = target;
       const store = createLocalClaims(url);
-      const snapshot = async () =>
-        (await store.list(undefined, id))[0].claims.find((row) => row.id === claim.id);
+      const run = async () => (await store.list(undefined, id))[0];
+      const snapshot = async () => (await run()).claims.find((row) => row.id === claim.id);
+      const returned = claim.events.find((event) => event.action === 'PAYMENT_RETURNED');
+      const verifyReturn = async (awaiting) => {
+        const batch = await run();
+        const restored = batch.claims.find((row) => row.id === claim.id);
+        assert.equal(registerOnHold(batch), false);
+        assert.equal(restored.documents.filter((doc) => doc.kind === '835').length, 1);
+        for (const action of ['INITIATE', 'SETTLE', 'PAYMENT_RETURNED'])
+          assert.equal(restored.events.filter((event) => event.action === action).length, 1);
+        const row = paymentRegister(batch).rows.find((entry) => entry.trace === claim.id);
+        assert.equal(row.payment, 'RETURNED');
+        assert.equal(row.returnReference, returned.evidence_ref);
+        assert.equal(row.paidCents, 0);
+        assert.equal(row.returnedCents, returned.amount);
+        assert.equal(row.outstandingCents, returned.amount);
+        assert.equal(row.issues.includes('835 reply to confirm'), awaiting);
+      };
       let effects = 0;
       const offline = () => {
         const unexpected = async () => {
@@ -45,13 +62,11 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
           await worker.close();
         }, /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
       };
-      const proposal = pending ? {
-        receiptId,
-        command: {
-          action: 'acknowledge', receiptId, id: claim.id, version: claim.version,
-          documentId: claim.documents.find((doc) => doc.kind === '835').id, response,
-        },
-      } : null;
+      const command = {
+        action: 'acknowledge', receiptId, id: claim.id, version: claim.version,
+        documentId: claim.documents.find((doc) => doc.kind === '835').id, response,
+      };
+      const proposal = pending ? { receiptId, command } : null;
       const verify = async () => {
         const worker = await start();
         try {
@@ -59,6 +74,7 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
           await worker.tick();
           assert.deepEqual(await worker.pendingReply(claim.id), proposal);
           assert.deepEqual(await snapshot(), claim);
+          if (returned) await verifyReturn(pending);
           assert.equal(effects, 0);
         } finally {
           await worker.close();
@@ -66,6 +82,16 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
       };
       try {
         await verify();
+        if (returned) {
+          await db.query(`CREATE TEMP TABLE saved_return AS
+            WITH removed AS (DELETE FROM audit_events
+              WHERE entity_id=$1 AND action='PAYMENT_RETURNED' RETURNING *)
+            SELECT * FROM removed`, [claim.id]);
+          assert.equal((await snapshot()).bankIssue, true);
+          assert.equal(registerOnHold(await run()), true);
+          await db.query('INSERT INTO audit_events SELECT * FROM saved_return; DROP TABLE pg_temp.saved_return');
+          await verify();
+        }
         // Remove one side of each relationship in the disposable copy, then
         // recover only from its saved row, preserving original IDs and timestamps.
         for (const [table, key, value, action] of [
@@ -101,7 +127,7 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
             const { command } = await worker.pendingReply(claim.id);
             await operators.denied('finance', command);
             assert.deepEqual(await snapshot(), claim);
-            if (process.argv.includes('--browser') && response === '999_REJECTED') {
+            if (!returned && process.argv.includes('--browser') && response === '999_REJECTED') {
               const { checkPendingReply } = await import('./reply-audit-browser.mjs');
               // Age the isolated copy only. The same receipt and response
               // must remain attached across the alert, drawer and recovery.
@@ -135,7 +161,8 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
               assert.ok(remaining.rows.some((a) => a.kind === 'Response rejected' && a.claim === claim.id));
             } else await operators.run('admin', command);
             const recorded = await snapshot();
-            assert.equal(recorded.payment, 'INITIATED');
+            assert.equal(recorded.payment, claim.payment);
+            if (returned) await verifyReturn(false);
             assert.equal(recorded.remit, response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED');
             assert.deepEqual(recorded.events.filter((e) => e.action === response)
               .map((e) => e.evidence_ref), [receiptId]);
@@ -149,6 +176,18 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
             await operators.close();
           }
           return;
+        }
+        if (returned) {
+          const operators = await operatorLab(store);
+          try {
+            await operators.run('admin', command);
+            await assert.rejects(operators.run('finance', {
+              id: claim.id, version: claim.version, action: 'reconcile',
+            }), /command_conflict/);
+            await verify();
+          } finally {
+            await operators.close();
+          }
         }
         console.log(
           response + ' restored. Missing events, missing audits and changed bytes blocked startup.',
