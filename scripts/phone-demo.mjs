@@ -362,6 +362,11 @@ try {
       assert.ok(
         await page.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
       );
+      const actionSizes = await page
+        .locator('.next-step .actions button:visible, .next-step .ai-launch:visible')
+        .evaluateAll((els) => els.map((el) => [el.offsetWidth, el.offsetHeight]));
+      assert.ok(actionSizes.length >= 2);
+      assert.ok(actionSizes.every(([w, h]) => w === actionSizes[0][0] && h >= 44));
       const manualUrl = page.url();
       await tap(page.getByRole('switch', { name: 'Show AI investigation guidance' }), 'Disable AI');
       await command('Review manually');

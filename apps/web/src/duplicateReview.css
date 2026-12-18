@@ -20,17 +20,18 @@
   min-height: 44px;
 }
 .flow-detail .encounter-check {
-  flex-basis: 100%;
-  min-width: 0;
+  display: contents;
 }
 .flow-detail .encounter-check label {
   display: flex;
+  flex-basis: 100%;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   height: auto;
   min-height: 44px;
   padding: 8px 0;
-  margin-bottom: 8px;
+  margin: 0;
   line-height: 1.45;
   border: 0;
   cursor: pointer;
@@ -40,9 +41,4 @@
   width: 20px;
   height: 20px;
   margin: 0;
-}
-.flow-detail .encounter-check button {
-  min-height: 44px;
-  max-width: 100%;
-  white-space: normal;
 }

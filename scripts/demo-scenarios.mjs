@@ -79,7 +79,33 @@ try {
       if ((await toggle.getAttribute('aria-checked')) !== (index % 2 ? 'true' : 'false'))
         await toggle.click();
       if (c.reason === 'Potential duplicate') {
-        if (c.stage === 'receipt') await click('Escalate review');
+        if (c.stage === 'receipt') {
+          if (index % 2 === 0) await toggle.click();
+          const confirm = button('Confirm separate encounter');
+          await confirm.waitFor();
+          assert.ok(await confirm.isDisabled());
+          const sizes = async () =>
+            Promise.all(
+              ['Escalate with AI', 'Confirm separate encounter', 'Escalate review'].map((name) =>
+                button(name).evaluate((el) => [el.offsetWidth, el.offsetHeight]),
+              ),
+            );
+          assert.deepEqual(await sizes(), [
+            [256, 44],
+            [256, 44],
+            [256, 44],
+          ]);
+          const check = page.getByLabel(/I reviewed both/);
+          await check.check();
+          assert.deepEqual(await sizes(), [
+            [256, 44],
+            [256, 44],
+            [256, 44],
+          ]);
+          await check.uncheck();
+          if (index % 2 === 0) await toggle.click();
+          await click('Escalate review');
+        }
         if (index % 2 === 0) await button('Review manually').click();
         await page.getByLabel(/I reviewed both/).check();
         await click('Confirm separate encounter');

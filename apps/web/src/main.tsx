@@ -22,6 +22,7 @@ import { Intake } from './Intake.js';
 import { Icon } from './Icon.js';
 import './style.css';
 import './mobile.css';
+import './claimActions.css';
 
 const client = new QueryClient();
 

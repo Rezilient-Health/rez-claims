@@ -38,9 +38,6 @@
   margin: 5px 0 0;
 }
 .ai-next .ai-launch {
-  flex: 1 0 auto;
-  min-height: 44px;
-  padding: 10px 14px;
   background: #174bd1;
   color: white;
   border-radius: 8px;

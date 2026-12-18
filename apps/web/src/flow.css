@@ -89,9 +89,6 @@
 .flow-detail .actions {
   flex-wrap: wrap;
 }
-.flow-detail .actions button {
-  padding: 11px 15px;
-}
 .flow-detail .actions button:not(:first-child) {
   background: white;
 }
