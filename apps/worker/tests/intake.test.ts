@@ -16,6 +16,7 @@ async function fixture(t: TestContext) {
   const receipts = {
     async record(row: ArchivedReceipt) {
       records.push(row);
+      return 'recorded' as const;
     },
   };
   const inbound = join(root, 'inbound', 'synthetic.dat');
@@ -58,7 +59,7 @@ test('old files ingest immediately and retry a failed database write using the s
   const poller = new InboundReceiptPoller(files, {
     async record(row) {
       if (!attempts++) throw new Error('database offline');
-      await receipts.record(row);
+      return receipts.record(row);
     },
   });
   const failure = await poller.poll(now);
@@ -95,7 +96,7 @@ test('shutdown drains the active poll without an additional pass', async (t) => 
   const poller = new InboundReceiptPoller(files, {
     async record(row) {
       controller.abort();
-      await receipts.record(row);
+      return receipts.record(row);
     },
   });
   let heartbeats = 0;

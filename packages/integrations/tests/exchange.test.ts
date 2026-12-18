@@ -67,7 +67,9 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
   const exchange = new S3ExchangeAdapter(s3, layout);
   const receipts = {
     async record(row: { sha256: string }) {
+      if (stored.has(row.sha256)) return 'replayed' as const;
       stored.add(row.sha256);
+      return 'recorded' as const;
     },
   };
   const poll = new InboundReceiptPoller(exchange, receipts);
@@ -80,7 +82,9 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
   version = 'version2';
   assert.equal((await poll.poll(Date.now())).recorded, 1);
   const restart = new InboundReceiptPoller(new S3ExchangeAdapter(s3, layout), receipts);
-  assert.equal((await restart.poll(Date.now())).recorded, 1);
+  const replay = await restart.poll(Date.now());
+  assert.equal(replay.recorded, 0);
+  assert.equal(replay.replayed, 1);
   assert.equal(stored.size, 2);
   assert.equal(copies.size, 2);
 });

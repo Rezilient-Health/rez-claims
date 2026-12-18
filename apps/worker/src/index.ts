@@ -20,6 +20,10 @@ export async function runIntake(
             firstFailure: result.firstFailure,
           }),
         );
+      if (result.replayed)
+        console.info(
+          JSON.stringify({ event: 'receipt_replay_verified', replayed: result.replayed }),
+        );
       if (result.recorded) {
         console.info(
           JSON.stringify({ event: 'receipt_poll_completed', recorded: result.recorded }),

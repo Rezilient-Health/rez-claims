@@ -38,6 +38,7 @@ try {
   const poller = new InboundReceiptPoller(exchange, {
     async record(receipt) {
       stored.push(receipt);
+      return 'recorded';
     },
   });
   await poller.poll(Date.now());

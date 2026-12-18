@@ -29,6 +29,7 @@ export class InboundReceiptPoller {
     this.previous = new Map();
     const result = {
       recorded: 0,
+      replayed: 0,
       failed: 0,
       verificationFailures: 0,
       firstFailure: null as IntakeStage | null,
@@ -67,9 +68,10 @@ export class InboundReceiptPoller {
           continue;
         }
         stage = 'SAVE_RECEIPT';
-        await this.receipts.record({ sourceHash, sha256, size, archiveRef });
+        const outcome = await this.receipts.record({ sourceHash, sha256, size, archiveRef });
+        if (outcome !== 'recorded' && outcome !== 'replayed') throw Error('INVALID_RECEIPT_RESULT');
         current.recorded = true;
-        result.recorded++;
+        result[outcome]++;
       } catch {
         // The next poll retries failed files without blocking unrelated receipts.
         result.firstFailure ??= stage;

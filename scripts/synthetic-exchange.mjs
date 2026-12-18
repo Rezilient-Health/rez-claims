@@ -128,6 +128,7 @@ export async function exercise(client, scope) {
     {
       async record(item) {
         receipt = item;
+        return 'recorded';
       },
     },
   );

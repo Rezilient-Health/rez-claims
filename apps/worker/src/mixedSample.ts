@@ -41,7 +41,7 @@ export async function loadMixedSample(
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = await poller.poll(Date.now());
       if (result.failed || result.verificationFailures) throw Error('SAMPLE_NOT_VERIFIED');
-      if (result.recorded === 1) return receipts.delivery(hash(key), sha256);
+      if (result.recorded + result.replayed === 1) return receipts.delivery(hash(key), sha256);
     }
     throw Error('SAMPLE_NOT_RECEIVED');
   }

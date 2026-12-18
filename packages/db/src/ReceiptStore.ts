@@ -12,7 +12,7 @@ type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveR
 export function createReceiptStore(url: string) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
-    async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<void> {
+    async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<'recorded' | 'replayed'> {
       const digest = /^[a-f0-9]{64}$/;
       if (
         !digest.test(sourceHash) ||
@@ -23,7 +23,7 @@ export function createReceiptStore(url: string) {
       )
         throw new Error('INVALID_RECEIPT');
 
-      await db.$transaction(
+      return db.$transaction(
         async (tx) => {
           // A digest-scoped lock serializes original selection even before the first row exists.
           // READ COMMITTED gives the lookup a fresh snapshot after waiting on another delivery.
@@ -46,7 +46,7 @@ export function createReceiptStore(url: string) {
             select: { receipt_id: true },
             skipDuplicates: true,
           });
-          if (!receipt) return;
+          if (!receipt) return 'replayed' as const;
           await tx.audit_events.create({
             data: {
               actor: 'system',
@@ -55,6 +55,7 @@ export function createReceiptStore(url: string) {
               action: original ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
             },
           });
+          return 'recorded' as const;
         },
         { isolationLevel: 'ReadCommitted' },
       );

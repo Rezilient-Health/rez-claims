@@ -102,6 +102,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
       {
         async record(item) {
           receipt = item;
+          return 'recorded';
         },
       },
     );

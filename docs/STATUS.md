@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.7 verify saved receipt behavior after worker restarts and archive integrity failures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
-| Current item | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
+| Previous item | B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker |
+| Current item | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 7a5de67 |
-| Scope / paths | Worker intake loop, local bootstrap, tests and operational docs. Keep synthetic-only settings, five-second cadence and health gating intact. |
-| Next concrete step | Verify ordinary receipt replay across worker restarts with disposable PostgreSQL |
-| Next item in phase | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
-| Next queued package | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures |
+| Branch / base | feat/patient-link-alerts / e3fda78 |
+| Scope / paths | Receipt store and poller, worker diagnostics, generated restart test in disposable PostgreSQL. No persistent data changes. |
+| Next concrete step | Review restart verification and address specialist note handoff in E2.35 |
+| Next item in phase | E2.35 connect investigation findings to specialist notes and unresolved follow-up |
+| Next queued package | E2.35 connect investigation findings to specialist notes and unresolved follow-up |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.6 evidence below. |
+| Verification | See dated B3.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1287,3 +1287,7 @@ F3 / Gate F local tooling. Added a blank CSV per verified packet and a Node comp
 ### December 18, 2026 — B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker — awaiting_review
 
 B3 local synthetic worker. Distinguished polling, processing and heartbeat failures, retained the receipt stage and emitted a single recovery event. No raw exceptions or claim details. Worker build, 11 tests and local:smoke passed, including a real five-second archive retry and failure isolation. The earlier warning predates these events and its cause is unknown. Source updated, running container unchanged. No partner access. Human review open.
+
+### December 18, 2026 — B3.7 verify saved receipt behavior after worker restarts and archive integrity failures — awaiting_review
+
+B3 local synthetic intake. Receipt store reports replay or new receipt. Worker logs each separately. Fresh-process PostgreSQL test verifies racing first reads, archive corruption, recovery, duplicates, restart and same-size replacement, added to CI. Build, 190 tests, local smoke, restart and mixed receipt drills passed in isolation. Loopback-restricted API tests passed on authorized rerun. No remote exchange, migration or live data changes. Human review pending.
