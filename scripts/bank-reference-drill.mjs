@@ -6,11 +6,11 @@ import {
   paymentRegister,
   settlementHeader,
 } from '@rez-claims/contracts';
-import { sandbox } from './lab-db.mjs';
+import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
-await sandbox((lab) =>
-  stage(lab, 3, async ({ store, rows, ids }) => {
+await browserSandbox((lab) =>
+  stage(lab, 3, async ({ store, rows, ids, worker }) => {
     const commands = [];
     for (const c of rows) {
       let version = c.version;
@@ -79,10 +79,58 @@ await sandbox((lab) =>
     assert.equal(await preview(2, ret.reference), 'Reference in use');
     assert.equal(await preview(2, c.bankReference), 'Matched');
     await store.command(c);
+    // Challenge a completed settlement after the 835 has been acknowledged.
+    // This fixture only changes the competing return, leaving the selected claim untouched.
+    const claim = async (i) =>
+      (await store.list(undefined, ids[i]))[0].claims.find((r) => r.id === rows[i].id);
+    await worker.tick();
+    const sent = await claim(1);
+    const remit = sent.documents.find((d) => d.kind === '835');
+    assert.ok(remit?.sent);
+    await store.command({
+      action: 'acknowledge',
+      id: b.id,
+      version: sent.version,
+      documentId: remit.id,
+      response: '999_ACCEPTED',
+    });
+    const before = await claim(1);
+    const reconcile = { action: 'reconcile', id: b.id, version: before.version };
+    const work = async (kind) =>
+      new Set((await store.worklist({ kind })).items.map((r) => r.claim));
+    const changeReturn = async (from, to) => {
+      const update = await lab.db.query(
+        "UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action='PAYMENT_RETURNED' AND evidence_ref=$2",
+        [a.id, from, to],
+      );
+      assert.equal(update.rowCount, 1);
+    };
+    assert.ok((await work('RECONCILE')).has(b.id));
+    await changeReturn(ret.reference, b.bankReference);
+    try {
+      assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), new Set([a.id, b.id]));
+      assert.ok(!(await work('RECONCILE')).has(b.id));
+      assert.equal(!!(await claim(2)).bankIssue, false);
+      await assert.rejects(store.command(reconcile), /BANK_EVIDENCE_MISMATCH/);
+      const held = await claim(1);
+      assert.equal(held.version, before.version);
+      assert.deepEqual(held.events, before.events);
+      assert.deepEqual(held.documents, before.documents);
+    } finally {
+      await changeReturn(b.bankReference, ret.reference);
+    }
+    assert.equal((await work('BANK_HISTORY_CONFLICT')).size, 0);
+    assert.ok((await work('RECONCILE')).has(b.id));
+    await store.command(reconcile);
+    const after = await claim(1);
+    assert.equal(after.payment, 'RECONCILED');
+    assert.deepEqual(after.documents, before.documents);
+    assert.equal(after.events.filter((e) => e.action === 'RECONCILE').length, 1);
+    assert.equal(after.events.filter((e) => e.action === 'SETTLE').length, 1);
     const returns = [b, c].map((cmd) => ({
       action: 'return_payment',
       id: cmd.id,
-      version: cmd.version + 1,
+      version: cmd.id === b.id ? after.version : cmd.version + 1,
       reference: randomUUID(),
     }));
     await conflict(store.operate({ ...returns[0], reference: ret.reference }));

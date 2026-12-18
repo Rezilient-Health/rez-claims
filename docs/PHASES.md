@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.34 verify bank statement matching across disputed references and multiple claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.35** — Challenge a saved settlement with a return from another run, verify reconciliation is rejected, then restore evidence and verify exactly one reconciliation.
 - [x] **F2.34** — Detect cross-claim bank reference conflicts, show each affected claim and withhold settlement and return controls until records agree.
 - [x] **F2.33** — Share the verified run snapshot between settlement review and lookup, withhold inconsistent results and test automatic recovery without posting.
 - [x] **F2.32** — Compare claim revisions, return and settlement references, and approval holds across the Operations overview and payment detail before enabling Finance actions.

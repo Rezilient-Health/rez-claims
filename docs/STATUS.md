@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.34 verify bank statement matching across disputed references and multiple claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads |
-| Current item | F2.34 verify bank statement matching across disputed references and multiple claims |
+| Previous item | F2.34 verify bank statement matching across disputed references and multiple claims |
+| Current item | F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 2098b57 |
-| Scope / paths | Operations Finance controls, lookup and statement verification, synthetic reference conflicts in contract and isolated browser tests. No external connections. |
-| Next concrete step | Review the Finance comparison and verify recovery against conflicting saved bank evidence |
-| Next item in phase | F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary |
-| Next queued package | F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary |
+| Branch / base | feat/patient-link-alerts / ff70e8e |
+| Scope / paths | Bank reference database drill using temporary synthetic PostgreSQL. Verify reconciliation, bank worklist and 835 preservation. |
+| Next concrete step | Review reconciliation recovery and verify that the same collision prevents 835 publication |
+| Next item in phase | F2.36 verify recovery when outbound 835 delivery and bank evidence disagree across runs |
+| Next queued package | F2.36 verify recovery when outbound 835 delivery and bank evidence disagree across runs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.34 evidence below. |
+| Verification | See dated F2.35 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1231,3 +1231,7 @@ Finance lookup shares the selected run with settlement review and verifies the c
 ### December 18, 2026 — F2.34 verify bank statement matching across disputed references and multiple claims — awaiting_review
 
 Operations identifies references shared across claims and shows links to the affected histories. Settlement, reconciliation and return actions pause for conflicting claims. A dispatch and settlement for the same claim remain valid. npm run check passed 188 tests, all 24 Demo claims and demo-handoff passed. scripts/bank-review-browser.mjs passed in isolated PostgreSQL with direct and linked conflicts, mobile resizing, hidden posting controls, and recovery without automatic writes. Synthetic overview faults only. Human review pending.
+
+### December 18, 2026 — F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary — awaiting_review
+
+Extended scripts/bank-reference-drill.mjs in the existing CI path. Three disposable PostgreSQL runs passed. A conflicting return after 999 acknowledgment put both affected claims in Finance review. The service rejected reconciliation without changing the version, events or documents. Restoring the reference allowed one explicit reconciliation with the original settlement and 835. The third claim remained unaffected. No production data. Human review pending.
