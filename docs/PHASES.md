@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.21 verify settlement and returns against the test bank before changing the register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,7 +8,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-- [ ] **G3.21** — Verify settlement and returns against the test bank before changing the register.
+- [ ] **G3.22** — Expose unresolved test-bank dispatches in Finance review and the register.
+- [x] **G3.21** — Verify settlement and returns against the test bank before changing the register.
 - [x] **G1.16** — Verify uncertain bank outcomes across process restarts and concurrent attempts.
 - [x] **G1.15** — Gate bank submission on signed Finance authorization and persist the attempt before dispatch.
 - [x] **E1.13** — Prevent one signed employee from preparing and reserving the same payment.

@@ -1,4 +1,4 @@
-import type { BankStep, PreparedPayout } from '@rez-claims/domain';
+import type { BankRecord, BankStep, PreparedPayout } from '@rez-claims/domain';
 import type { Prisma } from './generated/prisma/client.js';
 import type { EmployeeAudit } from '@rez-claims/contracts';
 
@@ -66,4 +66,30 @@ export async function dispatchStep(
       },
     });
   }
+}
+
+// Re-read the immutable dispatch under the claim's batch lock. A lookup made
+// outside the transaction cannot authorize a posting for another claim.
+export async function confirmDispatch(
+  tx: Prisma.TransactionClient,
+  id: string,
+  employee: EmployeeAudit | undefined,
+  proof: BankRecord | undefined,
+  returnReference?: string,
+) {
+  const saved = await tx.local_bank_dispatch.findUnique({ where: { claim_id: id } });
+  if (!saved && !proof) return;
+  if (
+    !saved ||
+    saved.outcome !== 'ACCEPTED' ||
+    employee?.role !== 'finance' ||
+    !proof ||
+    proof.clientReference !== id ||
+    proof.bankReference !== saved.bank_reference ||
+    proof.amountCents !== saved.amount ||
+    (returnReference === undefined
+      ? proof.state !== 'SETTLED'
+      : proof.state !== 'RETURNED' || proof.returnReference !== returnReference)
+  )
+    throw Error('BANK_MISMATCH');
 }

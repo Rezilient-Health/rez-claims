@@ -1,5 +1,10 @@
-import { dispatchStep } from './bankDispatch.js';
-import { dispatchReserved, type BankStep, type SyntheticClaimBank } from '@rez-claims/domain';
+import { confirmDispatch, dispatchStep } from './bankDispatch.js';
+import {
+  dispatchReserved,
+  type BankRecord,
+  type BankStep,
+  type SyntheticClaimBank,
+} from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankIssues, verifyBank } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
@@ -295,6 +300,33 @@ export function createLocalClaims(
     transactionOptions: { timeout: 15000 },
   });
   const jobs = createJobStore(url, policy);
+  async function lookupDispatch(
+    id: string,
+    employee: EmployeeAudit | undefined,
+    reference?: string,
+  ) {
+    if (!bank) return;
+    if (bank.kind !== 'loopback-claims-bank' || employee?.role !== 'finance')
+      throw Error('FORBIDDEN');
+    const saved = await db.local_bank_dispatch.findUnique({
+      where: { claim_id: id },
+      include: { claim: { select: { batch_id: true } } },
+    });
+    if (!saved || saved.outcome !== 'ACCEPTED') throw Error('BANK_MISMATCH');
+    await requireGrant(
+      simulation(db, approver),
+      'Bearer synthetic',
+      saved.claim.batch_id,
+      'payment_approver',
+    );
+    // An exact repeat is resolved against the recorded posting inside the lock.
+    if (reference && (await bankPosting(db, reference))) return;
+    const result = await bank
+      .lookup({ clientReference: id, amountCents: saved.amount })
+      .catch(() => null);
+    if (!result) throw Error('BANK_OUTCOME_UNKNOWN');
+    return result;
+  }
   async function checkOutbound(
     tx: Tx,
     doc: {
@@ -348,6 +380,7 @@ export function createLocalClaims(
     role: Operator = 'sandbox',
     employee?: EmployeeAudit,
     bankStep?: BankStep,
+    proof?: BankRecord,
   ) {
     const id = command.id;
     const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
@@ -474,6 +507,7 @@ export function createLocalClaims(
           return;
         throw new Error('REFERENCE_CONFLICT');
       }
+      await confirmDispatch(tx, id, employee, proof);
     }
     if (command.action === 'acknowledge') {
       const d = c.documents.find(
@@ -767,6 +801,7 @@ export function createLocalClaims(
       verifyRemittance(doc, c, true);
       if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       await verifyBank(tx, c.id);
+      await confirmDispatch(tx, id, employee, proof);
       actor = 'simulated finance';
       payment = 'RECONCILED';
     } else throw new Error('INVALID_TRANSITION');
@@ -1284,6 +1319,10 @@ export function createLocalClaims(
       );
     },
     async operate(input: OpsCommand, employee?: EmployeeAudit) {
+      const proof =
+        input.action === 'return_payment'
+          ? await lookupDispatch(input.id, employee, input.reference)
+          : undefined;
       await db.$transaction(
         async (tx) => {
           const audit = async (id: string, action: string, actor = 'simulated admin') =>
@@ -1371,6 +1410,7 @@ export function createLocalClaims(
               if (prior.action === 'PAYMENT_RETURNED' && prior.claim_id === c.id) return;
               throw Error('REFERENCE_CONFLICT');
             }
+            await confirmDispatch(tx, c.id, employee, proof, input.reference);
             const amount = c.events.find((e) => e.action === 'SETTLE')?.amount;
             if (
               previous ||
@@ -2158,7 +2198,17 @@ export function createLocalClaims(
         );
         return;
       }
-      await db.$transaction((tx) => applyClaim(tx, command, undefined, role, employee));
+      const proof =
+        command.action === 'settle' || command.action === 'reconcile'
+          ? await lookupDispatch(
+              command.id,
+              employee,
+              command.action === 'settle' ? command.bankReference : undefined,
+            )
+          : undefined;
+      await db.$transaction((tx) =>
+        applyClaim(tx, command, undefined, role, employee, undefined, proof),
+      );
     },
     async close() {
       await Promise.all([jobs.close(), db.$disconnect()]);

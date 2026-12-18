@@ -275,19 +275,50 @@ for (const transport of ['HTTPS', 'SFTP'])
         await receipts.close();
       }
       await assert.rejects(move('reconcile'), /command_conflict/);
+      const awaitingSettlement = await claim();
+      await assert.rejects(
+        move('settle', {
+          confirmedCents: accepted.amountCents,
+          bankReference: accepted.bankReference,
+        }),
+        /command_conflict/,
+      );
+      assert.deepEqual(await claim(), awaitingSettlement);
       bank.settle(instruction.clientReference);
       const settled = await bank.client.lookup(instruction);
       assert.equal(settled.state, 'SETTLED');
       assert.equal(settled.bankReference, accepted.bankReference);
-      await move('settle', {
+      const confirmation = {
         confirmedCents: settled.amountCents,
         bankReference: settled.bankReference,
-      });
+      };
+      await assert.rejects(
+        move('settle', { ...confirmation, confirmedCents: settled.amountCents - 1 }),
+        /command_conflict/,
+      );
+      await assert.rejects(
+        move('settle', { ...confirmation, bankReference: randomUUID() }),
+        /command_conflict/,
+      );
+      assert.deepEqual(await claim(), awaitingSettlement);
+      await move('settle', confirmation);
+      await move('settle', confirmation);
       await move('reconcile');
       await worker.tick();
       assert.equal((await claim()).payment, 'RECONCILED');
       assert.equal([...sent.keys()].filter((k) => k.startsWith(paths.remit)).length, 1);
+      const beforeReturn = await claim();
+      const premature = {
+        action: 'return_payment',
+        id: c.id,
+        version: beforeReturn.version,
+        reference: randomUUID(),
+      };
+      await assert.rejects(operators.run('finance', premature, 'operations'), /operation_conflict/);
+      assert.deepEqual(await claim(), beforeReturn);
       bank.returnFunds(c.id);
+      await assert.rejects(operators.run('finance', premature, 'operations'), /operation_conflict/);
+      assert.deepEqual(await claim(), beforeReturn);
       const returned = await bank.client.lookup(instruction);
       assert.equal(returned.state, 'RETURNED');
       assert.equal(returned.bankReference, accepted.bankReference);

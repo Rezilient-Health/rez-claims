@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.21 verify settlement and returns against the test bank before changing the register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.15 authorize signed claim payouts before contacting the test bank |
-| Current item | G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts |
+| Previous item | G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts |
+| Current item | G3.21 verify settlement and returns against the test bank before changing the register |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | test/bank-dispatch-recovery / 899f8ba |
-| Scope / paths | RP-1750 · Signed bank recovery drill, disposable database and ephemeral loopback bank. G1.13 remains open. |
-| Next concrete step | Confirm bank settlement and returns against the original dispatch |
-| Next item in phase | G3.21 verify settlement and returns against the test bank before changing the register |
-| Next queued package | G3.21 verify settlement and returns against the test bank before changing the register |
+| Branch / base | feat/bank-confirmation / 067af8e |
+| Scope / paths | RP-1752 · Verify signed simulated bank settlement and returns. Keep manual confirmation and check retries. No live connectors. G1.13 pending. |
+| Next concrete step | Show pending and rejected bank instructions in Finance review |
+| Next item in phase | G3.22 expose unresolved test-bank dispatches in Finance review and the register |
+| Next queued package | G3.22 expose unresolved test-bank dispatches in Finance review and the register |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.16 evidence below. |
+| Verification | See dated G3.21 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -839,3 +839,7 @@ RP-1750. Codex moved mock bank dispatch inside the signed initiation workflow wi
 ### December 17, 2026 — G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts — awaiting_review
 
 RP-1750. Codex ran scripts/bank-dispatch-drill.mjs with fresh PostgreSQL and a loopback bank. An unsigned retry stopped at employee verification. A signed request without the connector stopped at the pending dispatch. Recovered from process loss, unavailable and mismatched replies, concurrent calls and low funds. Three payouts had three submissions and three 835s. CI step added. No hosted run or live bank. G1.13 remains open.
+
+### December 17, 2026 — G3.21 verify settlement and returns against the test bank before changing the register — awaiting_review
+
+RP-1752. Codex verified connected settlement, reconciliation and returns against the original bank instruction. npm run check passed 141 tests. Signed proposal and both exchange drills passed with early and incorrect confirmations rejected, exact repeats idempotent and the original bank return preserved. The dispatch interruption drill passed. Loopback only. G1.13 and production sign-off remain open.
