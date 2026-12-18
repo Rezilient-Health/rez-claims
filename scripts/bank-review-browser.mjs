@@ -83,12 +83,13 @@ await browserSandbox((lab) =>
       const button = (name) => page.getByRole('button', { name, exact: true });
       const post = () => page.waitForResponse((r) => r.request().method() === 'POST');
       const commands = [];
+      let activeJwt = finance.jwt;
       await page.route('**/api/**', async (route) => {
         const request = route.request(),
           url = new URL(request.url());
         const cmd = request.method() === 'POST' ? request.postDataJSON() : undefined;
         if (cmd) commands.push(cmd);
-        const response = await api.request(finance.jwt, cmd, url.pathname.slice(5) + url.search);
+        const response = await api.request(activeJwt, cmd, url.pathname.slice(5) + url.search);
         await route.fulfill({
           status: response.status,
           contentType: 'application/json',
@@ -169,6 +170,19 @@ await browserSandbox((lab) =>
       await alterRejection('PAYOUT_REVIEWED', 'MISSING');
       assert.deepEqual(await work('BANK_HISTORY_CONFLICT'), [held.id]);
       await alterRejection('MISSING', 'PAYOUT_REVIEWED');
+      const holds = page.getByRole('region', { name: 'Bank holds' });
+      const daily = page.getByRole('link', { name: 'Download daily CSV' });
+      await page.goto(root + '/operations?tab=Reports');
+      await holds.getByText('Awaiting bank confirmation · 1').waitFor({ timeout: 8000 });
+      await holds.getByText('Reviewed rejection · 1').tap();
+      await holds
+        .getByText(/Reserved on pending or rejected instructions · .250.00/)
+        .waitFor({ timeout: 8000 });
+      await daily.waitFor();
+      await checkPhonePanel(page, holds);
+      await page.getByLabel('Exchange source').selectOption('s3');
+      assert.equal(await holds.count(), 0);
+      assert.equal(await daily.count(), 0);
       await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
       await openActions();
       await status.getByText('Bank confirmation pending').waitFor();
@@ -375,6 +389,28 @@ await browserSandbox((lab) =>
       await page.waitForURL('**/runs?batch=' + ids[2] + '&claim=' + older.id);
       await openActions();
       await missing.waitFor({ timeout: 8000 });
+      await page.goto(root + '/operations?tab=Reports');
+      await holds.getByText('Missing local authorization · 1').tap({ timeout: 8000 });
+      await holds.getByText(/Verify amount/).waitFor();
+      await holds
+        .getByText(/Reserved on pending or rejected instructions · .125.00/)
+        .waitFor({ timeout: 8000 });
+      await page.getByText(/Payment totals and the daily CSV are paused/).waitFor();
+      assert.equal(await daily.count(), 0);
+      assert.equal(await page.getByRole('heading', { name: 'Payment position' }).count(), 0);
+      await checkPhonePanel(page, holds);
+      await holds.getByRole('link', { name: 'Review claim' }).tap();
+      await page.waitForURL('**/runs?batch=' + ids[2] + '&claim=' + older.id);
+      await openActions();
+      await missing.waitFor({ timeout: 8000 });
+      activeJwt = (await api.issue('observer')).jwt;
+      await page.goto(root + '/operations?tab=Reports');
+      await page.getByText(/Payment totals and the daily CSV are paused/).waitFor();
+      assert.equal(await holds.count(), 0);
+      assert.equal(await daily.count(), 0);
+      const audience = page.getByRole('region', { name: 'Audience preview' });
+      await audience.getByText('Download employer sample CSV').waitFor({ timeout: 8000 });
+      assert.ok(!(await audience.innerText()).includes(missingRef));
       assert.equal(commands.length, afterHold);
       assert.equal(attempts, 2);
       assert.equal(bank.submissions(), 1);

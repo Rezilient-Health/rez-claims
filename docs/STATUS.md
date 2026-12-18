@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile |
-| Current item | F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement |
+| Previous item | F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement |
+| Current item | F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 1ea1c7a |
-| Scope / paths | Settlement CSV preview, Finance investigation and mobile drill with synthetic bank references |
-| Next concrete step | Review the Finance statement preview. Check unresolved instructions in reports and verify employer and carrier boundaries |
-| Next item in phase | F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries |
-| Next queued package | F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries |
+| Branch / base | feat/patient-link-alerts / 3a71bf9 |
+| Scope / paths | Internal Operations reports and synthetic Finance drill, role-scoped audience fixtures and export verification. |
+| Next concrete step | Review Bank holds in Operations reports. Check a change to bank evidence with a comparison and CSV request in progress |
+| Next item in phase | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
+| Next queued package | F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.21 evidence below. |
+| Verification | See dated F2.22 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1179,3 +1179,7 @@ The full reference search now distinguishes unmatched bank evidence from posted 
 ### December 18, 2026 — F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement — awaiting_review
 
 Settlement preview marks held references across runs and links to the evidence before any posting. The server also blocks reuse for settlement, mismatch, dispatch and return. npm run check passed 182 tests. Seven isolated PostgreSQL runs passed dispatch-references. Signed bank-review-browser checked the CSV hold and navigation at 320, 390 and 430px without a new payment request. All 24 Demo scenarios and the two-reviewer handoff passed. No changes to live bank or partner services.
+
+### December 18, 2026 — F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries — awaiting_review
+
+The internal hold list distinguishes pending, rejected, reviewed and conflicting bank evidence. Receipt filters apply before calculating the subtotal. Disputed records withhold payment totals and the daily CSV. Signed dispatch-restore verified scoped employer and carrier JSON and CSV permissions and rejected registered downloads outside the affected period. bank-review-browser checked Finance and observer views on mobile. npm run check passed 184 tests, demo-scenarios passed 24 cases, demo-handoff passed independent review and isolated-operations passed desktop and mobile. Yuzu and external access remain simulations.

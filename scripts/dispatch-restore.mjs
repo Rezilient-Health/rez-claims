@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { cp, readFile } from 'node:fs/promises';
-import { paymentRegister } from '@rez-claims/contracts';
+import { paymentRegister, ReportResult } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
 import { mockBank } from '@rez-claims/integrations';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
@@ -138,6 +138,58 @@ async function resume(target, bank, { batch, pending, command, record }, trigger
   }
 }
 
+// These are employee test grants for audience previews, never partner sessions.
+async function checkReportBoundaries(api, finance, batch, id, reference) {
+  const observer = await api.issue('observer');
+  const admin = await api.issue('admin');
+  const sample = '?group=SYN-A&from=2026-01-01&through=2026-12-31&basis=service&site=all&audience=';
+  const ask = (actor, path) => api.request(actor.jwt, undefined, path);
+  for (const suffix of ['', '.csv']) {
+    const registered = 'registered-report' + suffix + '?batch=' + batch;
+    for (const actor of [finance, observer]) {
+      const denied = await ask(actor, registered);
+      assert.equal(denied.status, 403);
+      assert.deepEqual(await denied.json(), { error: 'permission_denied' });
+    }
+    for (const range of ['', '&from=2025-01-01&through=2025-01-31']) {
+      const result = await ask(
+        admin,
+        registered + range + (suffix ? '&group=SYN-A&version=' + '0'.repeat(64) : ''),
+      );
+      assert.equal(result.status, 409);
+      assert.equal(result.headers.has('content-disposition'), false);
+      assert.equal(result.headers.has('X-Report-Version'), false);
+      assert.deepEqual(await result.json(), { error: 'unverified_totals' });
+    }
+    for (const [actor, audience, forbidden] of [
+      [observer, 'employer', 'carrier'],
+      [finance, 'carrier', 'employer'],
+    ]) {
+      const path = 'sample-report' + suffix + sample;
+      for (const url of [path + forbidden, path.replace('SYN-A', 'SYN-B') + audience]) {
+        const denied = await ask(actor, url);
+        assert.equal(denied.status, 403);
+        assert.deepEqual(await denied.json(), { error: 'permission_denied' });
+      }
+      const response = await ask(actor, path + audience);
+      assert.equal(response.status, 200);
+      const text = await response.text();
+      for (const key of [batch, id, reference, 'SYN-B', 'bankReference', 'unmatchedReference'])
+        assert.ok(!text.includes(key));
+      if (suffix) {
+        const header = text.split('\r\n')[0].split(',');
+        for (const key of ['person', 'claim', 'encounter'])
+          assert.equal(header.includes(key), audience === 'carrier');
+      } else {
+        const report = ReportResult.parse(JSON.parse(text));
+        assert.equal(report.audience, audience);
+        assert.equal(report.group, 'SYN-A');
+        assert.equal('detail' in report, audience === 'carrier');
+      }
+    }
+  }
+}
+
 // An older snapshot has the reservation but no local authority to adopt the bank result.
 async function olderSnapshot(target, bank, { batch, command, record }) {
   const { id } = command;
@@ -171,6 +223,7 @@ async function olderSnapshot(target, bank, { batch, command, record }) {
       [id],
     );
     assert.deepEqual(audit.rows, [{ employee_id: finance.employeeId }]);
+    await checkReportBoundaries(api, finance, batch, id, record.bankReference);
   } finally {
     api.close();
     await store.close();

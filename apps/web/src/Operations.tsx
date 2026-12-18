@@ -1404,7 +1404,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           </section>
         </>
       )}
-      {tab === 'Reports' && <Reports data={data} />}
+      {tab === 'Reports' && !index.isError && <Reports data={data} />}
       {tab === 'Audit' &&
         (mayAudit ? (
           <Audit key={focus?.id} data={data} claimId={focus?.id} />

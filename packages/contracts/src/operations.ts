@@ -340,6 +340,40 @@ export const AuditPage = z.object({
   next: z.uuid().nullable(),
 });
 export type AuditPage = z.infer<typeof AuditPage>;
+// A conflicting bank record takes precedence over any apparent dispatch status.
+// A reviewed rejection remains reserved until an approved disposition exists.
+type BankPosition = Pick<
+  CaseRow,
+  'bankIssue' | 'unmatchedReference' | 'dispatchOutcome' | 'payoutReviewed' | 'amount' | 'payment'
+>;
+export function bankHold(row: BankPosition) {
+  if (row.unmatchedReference) return 'Missing local authorization';
+  if (row.bankIssue) return 'Bank history conflict';
+  if (row.dispatchOutcome === 'PENDING') return 'Awaiting bank confirmation';
+  if (row.dispatchOutcome === 'REJECTED')
+    return row.payoutReviewed ? 'Reviewed rejection' : 'Rejected instruction';
+}
+export function bankHoldSummary<T extends BankPosition>(rows: T[]) {
+  const holds = rows.flatMap((row) => {
+    const reason = bankHold(row);
+    if (!reason) return [];
+    const disputed = !!(
+      row.bankIssue ||
+      row.unmatchedReference ||
+      row.payment !== 'RESERVED' ||
+      !row.amount ||
+      row.amount < 0
+    );
+    return [{ row, reason, disputed }];
+  });
+  const conflicts = holds.filter((h) => h.disputed).length;
+  return {
+    holds,
+    conflicts,
+    reserved: holds.reduce((sum, h) => (h.disputed ? sum : sum + (h.row.amount ?? 0)), 0),
+  };
+}
+
 export function claimTotals(rows: CaseRow[]) {
   const approved = rows.filter((r) => r.claim === 'APPROVED');
   const sum = (items: CaseRow[], key: 'amount' | 'billed' = 'amount') =>

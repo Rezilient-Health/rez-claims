@@ -3,7 +3,13 @@ import { ReportLab } from './ReportLab.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { allowed, AuditPage, claimTotals, type Overview } from '@rez-claims/contracts';
+import {
+  allowed,
+  AuditPage,
+  bankHoldSummary,
+  claimTotals,
+  type Overview,
+} from '@rez-claims/contracts';
 import { money } from './demoModel.js';
 import { human } from './ReviewReason.js';
 
@@ -22,6 +28,8 @@ export function Reports({ data }: { data: Overview }) {
       (!from || r.at.slice(0, 10) >= from) &&
       (!to || r.at.slice(0, 10) <= to),
   );
+  const { holds, conflicts, reserved } = bankHoldSummary(rows);
+  const finance = allowed(data.role, 'reserve') || allowed(data.role, 'register_employer');
   const totals = claimTotals(rows);
   const days = new Map<string, typeof rows>();
   for (const r of rows) {
@@ -31,7 +39,11 @@ export function Reports({ data }: { data: Overview }) {
   }
   const daily = [...days]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([day, items]) => ({ day, ...claimTotals(items) }));
+    .map(([day, items]) => ({
+      day,
+      ...claimTotals(items),
+      disputed: bankHoldSummary(items).conflicts > 0,
+    }));
   const csv = [
     'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged',
     ...daily.map((d) =>
@@ -66,7 +78,7 @@ export function Reports({ data }: { data: Overview }) {
             <option value="local">Local</option>
             <option value="s3">S3 demo</option>
           </select>
-          {daily.length > 0 && (
+          {daily.length > 0 && !conflicts && (
             <a
               download="synthetic-claims-report.csv"
               href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csv)}
@@ -91,6 +103,53 @@ export function Reports({ data }: { data: Overview }) {
         </div>
         {!valid && <p role="alert">Choose an end date on or after the start date.</p>}
       </section>
+      {conflicts > 0 && (
+        <p className="panel" role="alert">
+          Payment totals and the daily CSV are paused. Finance must verify bank history for{' '}
+          {conflicts} {conflicts === 1 ? 'claim' : 'claims'} in this selection.
+        </p>
+      )}
+      {finance && holds.length > 0 && (
+        <section className="panel" aria-label="Bank holds">
+          <div className="tools">
+            <h2>Bank holds</h2>
+            <strong>
+              {holds.length} {holds.length === 1 ? 'claim' : 'claims'}
+            </strong>
+          </div>
+          <p>
+            Reserved on pending or rejected instructions · {money(reserved)}. Disputed amounts are
+            excluded.
+          </p>
+          {Array.from(new Set(holds.map((h) => h.reason))).map((reason) => {
+            const items = holds.filter((h) => h.reason === reason);
+            return (
+              <details key={reason}>
+                <summary>
+                  {reason} · {items.length}
+                </summary>
+                {items.map(({ row, disputed }) => (
+                  <div className="op-line" key={row.id}>
+                    <strong>
+                      {human(row.scenario.replaceAll('-', ' '))} · {row.id.slice(0, 8)}
+                    </strong>
+                    <span>
+                      Received {new Date(row.at).toLocaleDateString()} ·{' '}
+                      {disputed ? 'Verify amount' : money(row.amount!) + ' reserved'}
+                    </span>
+                    <Link
+                      className="claim-button"
+                      to={'/runs?batch=' + row.batch + '&claim=' + row.id}
+                    >
+                      Review claim
+                    </Link>
+                  </div>
+                ))}
+              </details>
+            );
+          })}
+        </section>
+      )}
       <div className="op-grid">
         <section className="panel">
           <h2>Review outcomes</h2>
@@ -109,22 +168,24 @@ export function Reports({ data }: { data: Overview }) {
             </div>
           ))}
         </section>
-        <section className="panel">
-          <h2>Payment position</h2>
-          {Object.entries({
-            'Billed · known amounts': totals.billed,
-            Approved: totals.approvedCents,
-            'Billed less approved · approved claims': totals.adjustment,
-            'Net settled': totals.paid,
-            Returned: totals.returned,
-            Outstanding: totals.outstanding,
-          }).map(([k, v]) => (
-            <div key={k} className="op-line">
-              {k}
-              <strong>{money(v)}</strong>
-            </div>
-          ))}
-        </section>
+        {!conflicts && (
+          <section className="panel">
+            <h2>Payment position</h2>
+            {Object.entries({
+              'Billed · known amounts': totals.billed,
+              Approved: totals.approvedCents,
+              'Billed less approved · approved claims': totals.adjustment,
+              'Net settled': totals.paid,
+              Returned: totals.returned,
+              Outstanding: totals.outstanding,
+            }).map(([k, v]) => (
+              <div key={k} className="op-line">
+                {k}
+                <strong>{money(v)}</strong>
+              </div>
+            ))}
+          </section>
+        )}
       </div>
       {allowed(data.role, 'register_employer') && <RegisteredPayments runs={data.runs} />}
       <ReportLab role={data.role} />
@@ -155,8 +216,8 @@ export function Reports({ data }: { data: Overview }) {
                   <td data-field="Approved">{d.approved}</td>
                   <td data-field="Held">{d.held}</td>
                   <td data-field="Escalated">{d.escalated}</td>
-                  <td data-field="Net settled">{money(d.paid)}</td>
-                  <td data-field="Outstanding">{money(d.outstanding)}</td>
+                  <td data-field="Net settled">{d.disputed ? 'Withheld' : money(d.paid)}</td>
+                  <td data-field="Outstanding">{d.disputed ? 'Withheld' : money(d.outstanding)}</td>
                 </tr>
               ))}
             </tbody>
