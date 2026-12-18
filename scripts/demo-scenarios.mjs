@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPreview, createApiServer } from '@rez-claims/api';
@@ -315,6 +315,33 @@ try {
           assert.equal(await audit.getByLabel('Audit run').inputValue(), '2');
           await audit.getByText('Record 835 rejection review', { exact: true }).waitFor();
           assert.equal(await audit.getByText('Simulate TA1 rejection', { exact: true }).count(), 0);
+          const exportButton = audit.getByRole('button', { name: 'Export payment evidence' });
+          await exportButton.waitFor();
+          if (width === 320) {
+            const changed = structuredClone(historyBefore);
+            changed.find((row) => row.id === c.id).history.find((e) => e.payout?.run === 2).payout
+              .amount++;
+            const stale = (route) => route.fulfill({ json: changed });
+            await page.route('**/api/preview', stale);
+            await exportButton.click();
+            await audit.getByRole('alert').waitFor();
+            await page.unroute('**/api/preview', stale);
+          }
+          const [file] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
+          const report = JSON.parse(await readFile(await file.path(), 'utf8'));
+          assert.equal(report.run, 2);
+          assert.equal(report.stage, 'awaitingCorrection');
+          assert.equal(report.delivery, '835-WM-10481-2');
+          assert.equal(
+            report.events.find((e) => e.action === 'Approve payment').role,
+            'Finance · Approver',
+          );
+          assert.doesNotMatch(
+            JSON.stringify(report),
+            /Simulate TA1 rejection|DEMO-PT-|SYN-P|snapshot|patient/,
+          );
+          await audit.getByLabel('Audit run').selectOption('');
+          assert.equal(await exportButton.count(), 0);
           await audit.getByRole('button', { name: 'Close audit trail' }).click();
           await drawer.getByRole('button', { name: 'Close', exact: true }).click();
           await drawer.waitFor({ state: 'detached' });

@@ -194,3 +194,9 @@ Amounts, evidence, bank balances and role changes are illustrative. The demo use
 **Acting role** shows who takes the next step in the walkthrough. Open **View steps** on mobile to see the usual role at each stage. Escalation can change the current role. The audit trail and Activity show the role modeled for each action, including generated steps and AI-assisted referrals. These labels describe the simulation. They do not identify a signed-in employee or grant permission.
 
 Automation handles routine checks and file processing. Reviewers approve claims, specialists investigate exceptions, and Finance prepares and approves payments in separate steps. The bank supplies settlement evidence. Finance reconciles the payment or investigates a return.
+
+## Export one Demo payment
+
+In **Audit trail**, select one run and choose **Export payment evidence**. The JSON covers claim approval through reconciliation, a resolved return or settlement with a reviewed 835 rejection. An outstanding correction remains labeled as pending. Search and sort only affect the on-screen timeline.
+
+The download rechecks the latest Demo history. Incomplete runs, legacy payments without a recorded payee and conflicting evidence cannot be exported. Amounts are in USD cents. Roles describe the walkthrough and do not identify authenticated staff. The export excludes patient information, notes and raw files.

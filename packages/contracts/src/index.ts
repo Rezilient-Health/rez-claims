@@ -30,3 +30,4 @@ export * from './scheduleCoverage.js';
 export { TestPayment } from './paymentRehearsal.js';
 
 export * from './recoveryStatus.js';
+export * from './demoPaymentAudit.js';

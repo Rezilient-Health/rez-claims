@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.33 confirm Demo review actions inside AI investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.24 verify payment authority and run-specific evidence in Demo audit exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -9,7 +9,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 ## Local integration outside production gates
 
 - [x] **E2.33** — Confirm the proposed WM-10472 review step in the investigation drawer and verify the audit event.
-- [ ] **G1.24** — Check the role sequence, recorded payee and amount, delivery and settlement for one selected run. Block stale or incomplete evidence.
+- [x] **G1.24** — Check the role sequence, recorded payee and amount, delivery and settlement for one selected run. Block stale or incomplete evidence.
 - [x] **G1.22** — Separate funding, settlement, bank returns and 835 response handoffs. Verify queue filters, wait clocks and cross-run evidence.
 - [x] **G1.23** — Verify responsive drawers, confirmation, review check details and browser-cached evidence card ordering.
 - [x] **G1.21** — Link the queue to unresolved deliveries, distinguish review from correction and verify per-run evidence and audit on phones and desktop.

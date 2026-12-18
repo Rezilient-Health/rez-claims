@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import {
   demoPayout,
+  demoPaymentAudit,
   ReviewCommand,
   demoRemainingChecks,
   demoCompanionVisit,
@@ -648,3 +649,42 @@ for (const kind of ['TA1', '999'] as const) {
     replay();
   });
 }
+
+test('payment evidence requires the recorded payee, balanced lines and ordered decisions for one run', (t) => {
+  const { get, run } = fixture(t, 1);
+  run(
+    ...toEligibility,
+    'Check eligibility',
+    'Price claim',
+    'Approve claim',
+    'Prepare payment run',
+    'Confirm funding',
+    'Approve payment',
+    'Record initiation',
+    'Send remittance',
+    'Match 999',
+    'Confirm settlement',
+  );
+  assert.equal(demoPaymentAudit(get(), 1), null);
+  run('Reconcile payment');
+  const report = demoPaymentAudit(get(), 1);
+  assert.ok(report);
+  assert.equal(report.netPaid, report.payout.amount);
+  assert.equal(report.events[0]?.action, 'Approve claim');
+  for (const damage of ['payee', 'amount', 'trace', 'legacy', 'approval', 'price', 'run']) {
+    const c = structuredClone(get());
+    const prep = c.history.find((e) => e.payout)!;
+    if (damage === 'legacy') delete prep.payout;
+    if (damage === 'payee') prep.payout!.payee = 'WakeMed';
+    if (damage === 'amount') prep.payout!.amount++;
+    if (damage === 'trace') prep.payout!.trace += '-other';
+    if (damage === 'approval')
+      c.history.find((e) => e.action === 'Approve payment')!.action = 'Confirm funding';
+    if (damage === 'price') c.pricedLines[0]!.adjustment++;
+    if (damage === 'run') prep.transition!.run++;
+    assert.equal(demoPaymentAudit(c, 1), null, damage);
+  }
+  run('Simulate bank return', 'Record return review', 'Resolve bank return', 'Restart demo');
+  assert.equal(demoPaymentAudit(get(), 1)?.netPaid, 0);
+  assert.equal(demoPaymentAudit(get(), 2), null);
+});

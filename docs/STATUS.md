@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.33 confirm Demo review actions inside AI investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.24 verify payment authority and run-specific evidence in Demo audit exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
-| Current item | E2.33 confirm Demo review actions inside AI investigation |
+| Previous item | E2.33 confirm Demo review actions inside AI investigation |
+| Current item | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 2897f16 |
-| Scope / paths | Demo investigation, review controls and browser tests. G1.24 scoped and queued after this fix. |
-| Next concrete step | Verify WM-10472 in Demo from separate encounter through reviewer approval. |
-| Next item in phase | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
-| Next queued package | G1.24 verify payment authority and run-specific evidence in Demo audit exports |
+| Branch / base | feat/patient-link-alerts / b822200 |
+| Scope / paths | Demo payment transitions, audit export and synthetic tests. Roles are simulated. |
+| Next concrete step | Review the single-run export on an earlier settled payment with an outstanding 835 correction. |
+| Next item in phase | G1.25 verify saved simulation history against the active preview before handoff |
+| Next queued package | G1.25 verify saved simulation history against the active preview before handoff |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.33 evidence below. |
+| Verification | See dated G1.24 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1127,3 +1127,7 @@ The Escalated queue filters current funding, 835 response, settlement and bank r
 ### December 18, 2026 — E2.33 confirm Demo review actions inside AI investigation — awaiting_review
 
 ClaimFlow and InvestigationPlan now share allowed human controls in the drawer. Reconsider resets the attestation. Approval of a suggestion alone is temporary. Updated AGENTS, walkthrough and automation instructions. npm run check passed 173 tests. Demo scenarios passed all 24 claims with one audit event per WM-10472 confirmation. Demo handoff and isolated 320, 390 and 430 px phone walkthroughs passed. Human verification remains open. G1.24 was scoped before this priority fix and resumes next.
+
+### December 18, 2026 — G1.24 verify payment authority and run-specific evidence in Demo audit exports — awaiting_review
+
+Shared payment transitions between preview and the audit check. Added a single-run JSON export with a fresh preview comparison, recorded payee, amounts in cents and simulated roles. No raw claim files or patient fields. npm run check passed 174 tests. All 24 browser scenarios passed, including download checks at 320, 390, 820 and 1280 px, a changed payment and selection of run 2 during run 3. Legacy payments without a recorded payee remain visible without export. Human verification and live authority remain open.

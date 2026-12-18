@@ -1,3 +1,4 @@
+import { PaymentAuditExport } from './PaymentAuditExport.js';
 import { paymentHold } from './paymentHold.js';
 import { eventRole } from './demoRoles.js';
 import { isDemoReferenceAction } from '@rez-claims/contracts';
@@ -245,6 +246,13 @@ function Timeline(props: Source) {
           {shown.length} recorded {shown.length === 1 ? 'step' : 'steps'}
         </span>
       </div>
+      {demo && (
+        <PaymentAuditExport
+          key={props.demo.id + ':' + selected + ':' + props.demo.history.length}
+          claim={props.demo}
+          run={props.demo.run === 1 ? 1 : Number(selected)}
+        />
+      )}
       {!shown.length && <p>No actions match this view.</p>}
       <ol>
         {shown.map((e, i) => (
