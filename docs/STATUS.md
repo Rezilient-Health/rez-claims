@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts |
-| Current item | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
+| Previous item | F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore |
+| Current item | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / fd564ef |
-| Scope / paths | Synthetic recovery manifest, bank evidence, recovery status and isolated restore tests |
-| Next concrete step | Review the version 5 recovery result and verify pending bank lookup after restoring the database |
-| Next item in phase | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
-| Next queued package | F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission |
+| Branch / base | feat/patient-link-alerts / 4d4817d |
+| Scope / paths | Disposable PostgreSQL restore, loopback bank and signed Finance actions. No live payments or partner files. |
+| Next concrete step | Review the lookup-only restore drill and check older snapshots that predate the bank authorization |
+| Next item in phase | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
+| Next queued package | F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.17 evidence below. |
+| Verification | See dated F2.18 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1163,3 +1163,7 @@ Signed local Finance can confirm the rejected reference and reserved amount once
 ### December 18, 2026 — F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore — awaiting_review
 
 Version 5 verifies four bank instructions, their reservations and Finance review before and after worker restart. npm run test:handoff passed with temporary PostgreSQL, separate restores for timestamp, identity and audit changes, immutable dispatch checks and legacy v3/v4 manifest projections. npm run check passed 181 tests. recovery-status-browser passed at 320px. demo-scenarios and demo-handoff passed 24 cases and two-reviewer recovery. No existing backup or service state was changed.
+
+### December 18, 2026 — F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission — awaiting_review
+
+npm run test:restore passed on disposable PostgreSQL. Both 835 timing options recovered an accepted payment after response loss, denied reviewer lookup and premature settlement, allowed only one competing Finance lookup to advance, and verified one $125 submission, one published 835 with matching hash and one reconciliation. All bank and acknowledgment data were synthetic. Production connector behavior remains unverified.
