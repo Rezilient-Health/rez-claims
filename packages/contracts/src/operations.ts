@@ -191,6 +191,7 @@ export const Overview = z.object({
       payment: z.string(),
       remit: z.string(),
       referenceIssues: z.array(ReferenceIssue).optional(),
+      reservationIssue: z.boolean().optional(),
       bankIssue: z.boolean().optional(),
       responseIssue: z.boolean().optional(),
       acknowledgmentIssue: z.boolean().optional(),
@@ -344,7 +345,13 @@ export type AuditPage = z.infer<typeof AuditPage>;
 // A reviewed rejection remains reserved until an approved disposition exists.
 type BankPosition = Pick<
   CaseRow,
-  'bankIssue' | 'unmatchedReference' | 'dispatchOutcome' | 'payoutReviewed' | 'amount' | 'payment'
+  | 'reservationIssue'
+  | 'bankIssue'
+  | 'unmatchedReference'
+  | 'dispatchOutcome'
+  | 'payoutReviewed'
+  | 'amount'
+  | 'payment'
 >;
 export function bankHold(row: BankPosition) {
   if (row.unmatchedReference) return 'Missing local authorization';
@@ -358,6 +365,7 @@ export function bankHoldSummary<T extends BankPosition>(rows: T[]) {
     const reason = bankHold(row);
     if (!reason) return [];
     const disputed = !!(
+      row.reservationIssue ||
       row.bankIssue ||
       row.unmatchedReference ||
       row.payment !== 'RESERVED' ||

@@ -191,7 +191,7 @@ export async function acknowledgmentIssues(tx: Prisma.TransactionClient, batches
       ORDER BY c.id LIMIT 250`;
     for (const row of rows) {
       const problems = intakeProblems(row, row.source);
-      for (const issue of publicationProblems(row.documents, row.audits, row.s3_demo, true)) {
+      for (const issue of publicationProblems(row.documents, row.audits, row.s3_demo, row.claim_state !== 'APPROVED')) {
         if (!problems.some((p) => p.kind === issue.kind)) problems.push(issue);
       }
       if (problems.length) issues.set(row.id, problems);

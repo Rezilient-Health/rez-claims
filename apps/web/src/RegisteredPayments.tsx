@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ServicePeriod,
+  paymentEvidenceIssues,
   RegisteredComparison,
   RegisteredReport,
   type Overview,
@@ -44,8 +45,12 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
   const period = ServicePeriod.safeParse({ from, through }).data;
   const invalid = !!(from || through) && !period;
   // Check both complete runs, even when the report and receipt filters differ.
+  const selectedRows = rows.filter((r) => r.batch === batch || r.batch === other?.id);
+  const reasons = new Set(selectedRows.flatMap(paymentEvidenceIssues));
   const conflicts = new Set(
-    rows.filter((r) => r.bankIssue || r.unmatchedReference).map((r) => r.batch),
+    selectedRows
+      .filter((r) => r.bankIssue || r.unmatchedReference || paymentEvidenceIssues(r).length)
+      .map((r) => r.batch),
   );
   const currentBlocked = !!batch && conflicts.has(batch);
   const baselineBlocked = !!other && conflicts.has(other.id);
@@ -189,14 +194,17 @@ export function RegisteredPayments({ runs, rows }: Pick<Overview, 'runs' | 'rows
         <p role="alert">Enter both dates with the end on or after the start.</p>
       ) : blocked ? (
         <p role="alert">
-          Bank verification required for{' '}
+          {reasons.size ? 'Payment evidence' : 'Bank'} verification required for{' '}
           {currentBlocked && baselineBlocked
             ? 'both runs'
             : baselineBlocked
               ? 'the baseline run'
               : 'the selected run'}
-          . Totals and downloads are paused. Ask Finance to check the original bank records, then
-          refresh the payment report.
+          . Totals and downloads are paused.{' '}
+          {reasons.size
+            ? 'Check ' + Array.from(reasons).join(' and ') + '.'
+            : 'Ask Finance to check the original bank records.'}{' '}
+          Refresh the payment report after verification.
         </p>
       ) : result.isError ? (
         <p role="alert">

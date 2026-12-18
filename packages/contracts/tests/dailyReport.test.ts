@@ -71,3 +71,29 @@ test('daily CSV subtracts returns and rejects unsupported date and scope paramet
   ])
     assert.equal(DailyQuery.safeParse(bad).success, false);
 });
+
+test('payment disputes count once and only affect reports containing the claim', () => {
+  const invalid = {
+    ...disputed,
+    reservationIssue: true,
+    acknowledgmentIssue: true,
+    responseIssue: true,
+  };
+  const input = { ...data, rows: [current, invalid] };
+  const report = dailyReport(input, {});
+  assert.equal(report.conflicts, 1);
+  assert.deepEqual(report.evidence[0]?.reasons, [
+    'Approval and reservation',
+    '837 acknowledgments',
+    '835 history',
+  ]);
+  assert.equal(report.csv, null);
+  assert.ok(dailyReport(input, { source: 'local' }).csv);
+  for (const remit of ['SENT', 'REJECTED'] as const) {
+    assert.ok(dailyReport({ ...data, rows: [{ ...current, remit }] }, {}).csv);
+  }
+  const reserved = { ...current, payment: 'RESERVED' as const, reservationIssue: true };
+  const blocked = dailyReport({ ...data, rows: [reserved] }, {});
+  assert.equal(blocked.reserved, 0);
+  assert.equal(blocked.csv, null);
+});

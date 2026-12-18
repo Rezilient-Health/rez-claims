@@ -231,11 +231,13 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   // Reject the snapshot before grouping or filtering by service period.
   const brokenLinks = await patientLinkIssues(tx, [batch]);
   if (rows.some((row) => brokenLinks.has(row.id))) throw Error('PATIENT_LINK_MISMATCH');
+  const intake = await acknowledgmentIssues(tx, [batch]);
+  if (rows.some((row) => intake.has(row.id))) throw Error('INVALID_ACKNOWLEDGMENT');
   if (rows.some((row) => row.scenario === 'possible-duplicate')) {
     const duplicates = await duplicateChecks(
       tx,
       brokenLinks,
-      await acknowledgmentIssues(tx, [batch]),
+      intake,
       [batch],
     );
     if (rows.some((row) => row.scenario === 'possible-duplicate' && !duplicates.links.has(row.id)))
@@ -279,12 +281,10 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   const report = registeredReport(batch, claims, directory, await journal());
   await verifyGroup(tx, batch);
   if ((await bankIssues(tx, { batches: [batch] })).size) throw Error('BANK_EVIDENCE_MISMATCH');
-  // A reconciled balance also asserts that the associated 835 was accepted.
-  const reconciled = rows.filter((row) => row.payment_state === 'RECONCILED');
-  if (reconciled.length) {
-    const disputed = await responseIssues(tx, { batches: [batch] });
-    if (reconciled.some((row) => disputed.has(row.id))) throw Error('RESPONSE_EVIDENCE_MISMATCH');
-  }
+  // A queued, pending or rejected 835 can be valid. Verify its evidence
+  // before filtering, even if Finance has not yet reconciled the payment.
+  const disputed = await responseIssues(tx, { batches: [batch] });
+  if (rows.some((row) => disputed.has(row.id))) throw Error('RESPONSE_EVIDENCE_MISMATCH');
   if (!period) return report;
   const selected = claims.filter((c) => firstServiceInPeriod(c.dates, period));
   const scoped = registeredReport(
@@ -1083,6 +1083,7 @@ export function createLocalClaims(
         ackIssues,
         replyIssues,
         bankProblems,
+        blockedMembers,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -1150,6 +1151,7 @@ export function createLocalClaims(
                     action: {
                       in: [
                         'APPROVE',
+                        'RESERVE',
                         'PAYMENT_RETURNED',
                         'PAYOUT_REVIEWED',
                         'BANK_AUTHORIZATION_MISSING',
@@ -1163,6 +1165,9 @@ export function createLocalClaims(
               },
               select: {
                 claim_id: true,
+                amount: true,
+                actor_id: true,
+                consumed_at: true,
                 bank_reference: true,
                 evidence_ref: true,
                 action: true,
@@ -1196,6 +1201,10 @@ export function createLocalClaims(
             acks,
             await responseIssues(tx),
             await bankIssues(tx),
+            new Set(
+              (await tx.$queryRaw<{ claim_id: string }[]>`SELECT claim_id FROM (${blockedReservations}) affected`)
+                .map((r) => r.claim_id),
+            ),
           ] as const;
         },
         { isolationLevel: 'RepeatableRead' },
@@ -1254,6 +1263,11 @@ export function createLocalClaims(
         rows: batches.flatMap((b) =>
           b.claims.map((c) => {
             const history = eventsByClaim.get(c.id) ?? [];
+            const amount = c.review ? LocalReview.parse(c.review).total : null;
+            const invalidReservation = blockedMembers.has(c.id) ||
+              (c.claim_state === 'APPROVED' && !reservationEvidence(
+                c.payment_state, amount, history.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+              ).valid);
             const unmatchedReference = history.find(
               (e) => e.action === 'BANK_AUTHORIZATION_MISSING',
             )?.evidence_ref;
@@ -1288,7 +1302,8 @@ export function createLocalClaims(
               ...(replyIssues.has(c.id) ? { responseIssue: true } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
               reasons: c.reasons,
-              amount: c.review ? LocalReview.parse(c.review).total : null,
+              amount,
+              ...(invalidReservation ? { reservationIssue: true } : {}),
               ...(history.some(e => e.action === 'PAYOUT_REVIEWED') && !bankProblems.has(c.id) ? { payoutReviewed: true } : {}),
               ...(c.bank_dispatch
                 ? {

@@ -22,7 +22,7 @@ export function Reports({ data }: { data: Overview }) {
   const params = new URLSearchParams(filters);
   const parsed = DailyQuery.safeParse(filters);
   const valid = parsed.success;
-  const { daily, holds, conflicts, reserved, totals, csv } = dailyReport(
+  const { daily, holds, evidence, conflicts, reserved, totals, csv } = dailyReport(
     valid ? data : { runs: [], rows: [] },
     parsed.data ?? {},
   );
@@ -91,9 +91,29 @@ export function Reports({ data }: { data: Overview }) {
       </section>
       {conflicts > 0 && (
         <p className="panel" role="alert">
-          Payment totals and the daily CSV are paused. Finance must verify bank history for{' '}
-          {conflicts} {conflicts === 1 ? 'claim' : 'claims'} in this selection.
+          Payment totals and the daily CSV are paused. Verify payment evidence for {conflicts}{' '}
+          {conflicts === 1 ? 'claim' : 'claims'} in this selection.
         </p>
+      )}
+      {finance && evidence.length > 0 && (
+        <section className="panel" aria-label="Payment evidence">
+          <h2>Payment evidence</h2>
+          <p>
+            Finance checks approvals and reservations. Operations checks intake acknowledgments and
+            835 history.
+          </p>
+          {evidence.map(({ row, reasons }) => (
+            <div className="op-line" key={row.id}>
+              <strong>{reasons.join(' · ')}</strong>
+              <span>
+                {human(row.scenario.replaceAll('-', ' '))} · {row.id.slice(0, 8)}
+              </span>
+              <Link className="claim-button" to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+                Review claim
+              </Link>
+            </div>
+          ))}
+        </section>
       )}
       {finance && holds.length > 0 && (
         <section className="panel" aria-label="Bank holds">
@@ -144,7 +164,9 @@ export function Reports({ data }: { data: Overview }) {
             Approved: totals.approved,
             Held: totals.held,
             'Open escalations': totals.escalated,
-            '835 acknowledged': totals.acknowledged,
+            '835 acknowledged': evidence.some(({ row }) => row.responseIssue)
+              ? 'Withheld'
+              : totals.acknowledged,
             'Mean time to approval':
               totals.averageMinutes === null ? '—' : totals.averageMinutes + ' min',
           }).map(([k, v]) => (

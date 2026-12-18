@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bankHoldSummary, claimTotals, type Overview } from './operations.js';
+import { bankHoldSummary, claimTotals, type CaseRow, type Overview } from './operations.js';
 
 export const DailyQuery = z
   .strictObject({
@@ -8,6 +8,16 @@ export const DailyQuery = z
     source: z.enum(['local', 's3']).optional(),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to);
+
+export function paymentEvidenceIssues(row: CaseRow) {
+  const issues: string[] = [];
+  if (row.reservationIssue) issues.push('Approval and reservation');
+  if (row.claim === 'APPROVED') {
+    if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
+    if (row.responseIssue) issues.push('835 history');
+  }
+  return issues;
+}
 
 export function dailyReport(
   data: Pick<Overview, 'runs' | 'rows'>,
@@ -20,7 +30,16 @@ export function dailyReport(
     (r) =>
       ids.has(r.batch) && (!from || r.at.slice(0, 10) >= from) && (!to || r.at.slice(0, 10) <= to),
   );
-  const { holds, conflicts, reserved } = bankHoldSummary(rows);
+  const { holds, reserved } = bankHoldSummary(rows);
+  const evidence = rows.flatMap((row) => {
+    const reasons = paymentEvidenceIssues(row);
+    return reasons.length ? [{ row, reasons }] : [];
+  });
+  const disputedIds = new Set([
+    ...holds.filter((h) => h.disputed).map((h) => h.row.id),
+    ...evidence.map((e) => e.row.id),
+  ]);
+  const conflicts = disputedIds.size;
 
   const days = new Map<string, typeof rows>();
   for (const r of rows) {
@@ -33,7 +52,7 @@ export function dailyReport(
     .map(([day, items]) => ({
       day,
       ...claimTotals(items),
-      disputed: bankHoldSummary(items).conflicts > 0,
+      disputed: items.some((r) => disputedIds.has(r.id)),
     }));
   const csv = [
     'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged',
@@ -57,6 +76,7 @@ export function dailyReport(
   ].join('\r\n');
   return {
     holds,
+    evidence,
     conflicts,
     reserved,
     totals: claimTotals(rows),

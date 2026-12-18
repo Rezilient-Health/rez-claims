@@ -661,6 +661,63 @@ await browserSandbox((lab) =>
         );
       const refreshOverview = () =>
         page.getByRole('button', { name: 'Refresh', exact: true }).click();
+      const evidencePanel = page.getByRole('region', { name: 'Payment evidence' });
+      for (const kind of ['999', '277CA', '835', 'reserve']) {
+        const doc =
+          kind === 'reserve'
+            ? null
+            : (
+                await lab.db.query(
+                  'SELECT id,sha256 FROM local_documents WHERE claim_id=$1 AND kind=$2',
+                  [id, kind],
+                )
+              ).rows[0];
+        const alter = (bad) =>
+          doc === null
+            ? changeReserve(bad ? 14999 : 15000)
+            : lab.db.query('UPDATE local_documents SET sha256=$1 WHERE id=$2', [
+                bad ? '0'.repeat(64) : doc.sha256,
+                doc.id,
+              ]);
+        await alter(true);
+        await refreshOverview();
+        const reason =
+          kind === 'reserve'
+            ? /Approval and reservation/
+            : kind === '835'
+              ? /835 history/
+              : /837 acknowledgments/;
+        await evidencePanel.getByText(reason).first().waitFor({ timeout: 8000 });
+        await panel
+          .getByText(/Payment evidence verification required for the baseline run/)
+          .waitFor({ timeout: 8000 });
+        assert.equal(await panel.getByRole('button', { name: /CSV/ }).count(), 0);
+        assert.equal(await comparison.getByText(/Change in net/).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Download daily CSV' }).count(), 0);
+        if (kind === 'reserve') {
+          assert.equal(await evidencePanel.getByRole('link', { name: 'Review claim' }).count(), 2);
+          await checkPhonePanel(page, evidencePanel);
+        }
+        for (const url of [
+          api + '/api/daily-report.csv',
+          base,
+          paired,
+          api +
+            '/api/registered-report?batch=' +
+            baseline +
+            '&baseline=' +
+            batch +
+            '&from=2025-01-01&through=2025-01-31',
+        ]) {
+          const response = await fetch(url);
+          assert.equal(response.status, 409, kind + ' ' + url);
+          assert.equal(response.headers.get('content-disposition'), null);
+          assert.deepEqual(await response.json(), { error: 'unverified_totals' });
+        }
+        await alter(false);
+        await panel.getByRole('button', { name: 'Refresh payment report' }).click();
+        await comparison.getByText('Change in net −$125.00').waitFor();
+      }
       const verifyHold = async (label) => {
         await changeBank(null);
         await refreshOverview();
@@ -714,6 +771,7 @@ await browserSandbox((lab) =>
           [actor, id],
         );
       await changeActor('unexpected');
+      await assert.rejects(store.registeredReport(batch), /RESPONSE_EVIDENCE_MISMATCH/);
       await page.reload();
       await openActions();
       await replyPanel.getByText(/Verification required/).waitFor();
