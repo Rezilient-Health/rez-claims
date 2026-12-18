@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.34 offer explicit decline and escalation alternatives inside Demo investigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate |
-| Current item | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
+| Previous item | F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts |
+| Current item | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 85d4bbe |
-| Scope / paths | Local PostgreSQL bank evidence, settlement match and Operations UI, isolated ledger and browser tests. No external connections. |
-| Next concrete step | Review the Finance hold and conflicting statement guidance. |
-| Next item in phase | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
-| Next queued package | E2.34 offer explicit decline and escalation alternatives inside Demo investigation |
+| Branch / base | feat/patient-link-alerts / 2460943 |
+| Scope / paths | Demo investigation drawer, decline and escalation controls, browser tests and workflow documentation. |
+| Next concrete step | Review the hold and second opinion paths on WM-10472 and the independent approval on WM-10473. |
+| Next item in phase | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
+| Next queued package | F2.14 protect bank references across dispatch, settlement and return records in separate runs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.13 evidence below. |
+| Verification | See dated E2.34 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1143,3 +1143,7 @@ Added fingerprinted, exclusive Demo snapshots and disposable recovery checks in 
 ### December 18, 2026 — F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts — awaiting_review
 
 Local bank checks now require one audit per financial event with matching actor, valid employee attribution and a bounded event revision. Identical timestamps were unreliable in the drill, so event order uses revisions. Added guidance for late, missing and returned statement rows. Build and 12 contract tests passed. Disposable PostgreSQL passed repeated fault and return checks and bank dispatch recovery. Desktop and mobile Operations passed for all 14 scenarios. Repeat the browser test with the final revision check during E2.34. Active services have not been redeployed.
+
+### December 18, 2026 — E2.34 offer explicit decline and escalation alternatives inside Demo investigation — awaiting_review
+
+Declining a Demo suggestion leaves it unrecorded and exposes the available independent human decision or a return to the queue on hold. Confirmed AI escalations stay in the panel until the claim advances. Local Claims can return to manual controls. Updated AGENTS, automation and walkthrough instructions. Web build, npm test (180 tests), 24 Demo scenarios including WM-10472 and WM-10473, isolated phone runs at 320, 390 and 430 px and all 14 Local Claims scenarios in desktop and mobile Operations passed. F2.13 rerun passed with the final revision-based audit checks. No live services changed. Human review remains open.

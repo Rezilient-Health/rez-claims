@@ -127,12 +127,12 @@ try {
     const panel = page.getByRole('dialog', { name: 'AI investigation' });
     const decision = (name) => panel.getByRole('button', { name, exact: true });
     await decision('Show evidence').click();
-    if (action === 'Resolve hold') {
+    if (label === 'Confirm separate encounter') {
       await panel.getByText(/Checked in at 9 AM/).waitFor();
       await panel.getByText(/Checked in at 3 PM/).waitFor();
     }
     await decision('Approve suggestion').click();
-    if (action === 'Resolve hold') {
+    if (label === 'Confirm separate encounter') {
       assert.ok(await decision(label).isDisabled());
       await panel.getByLabel(/I reviewed both/).check();
       await decision('Reconsider').click();
@@ -171,8 +171,48 @@ try {
         await toggle.click();
       if (c.id === 'WM-10472') {
         if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+        const current = () => demo.list().find((row) => row.id === c.id);
+        const panel = page.getByRole('dialog', { name: 'AI investigation' });
+        const decline = async () => {
+          const before = structuredClone(current());
+          await click('Investigate with AI');
+          await panel.getByRole('button', { name: 'Decline suggestion' }).click();
+          await panel.getByText(/Suggestion declined/).waitFor();
+          assert.equal(await panel.getByRole('button', { name: 'Approve claim' }).count(), 0);
+          assert.deepEqual(current(), before);
+        };
+        await decline();
+        assert.equal(await panel.getByRole('button', { name: 'Escalate review' }).count(), 0);
+        await panel.getByRole('link', { name: 'Keep on hold and return to queue' }).click();
+        await page.waitForURL('**/demo/queue');
+        assert.deepEqual(current(), c);
+        await page.goto(root + c.id);
+        await card.waitFor();
         await confirmInvestigation(c.id, 'Confirm separate encounter', 'Resolve hold', 'review');
+        await decline();
+        const prior = current().history.length;
+        await panel.getByRole('button', { name: 'Escalate review', exact: true }).click();
+        await panel.waitFor({ state: 'detached' });
+        assert.equal(current().stage, 'held');
+        assert.equal(current().history.length, prior + 1);
+        assert.equal(current().history.at(-1).action, 'Escalate review');
+        assert.ok(!current().history.at(-1).assisted);
+        assert.ok(!current().flowActions.includes('Approve claim'));
+        await confirmInvestigation(c.id, 'Resolve hold', 'Resolve hold', 'review');
         await confirmInvestigation(c.id, 'Approve claim', 'Approve claim', 'approved');
+      } else if (c.id === 'WM-10473') {
+        const snapshot = () => demo.list().find((row) => row.id === c.id).history;
+        const before = structuredClone(snapshot());
+        await click('Escalate with AI');
+        const panel = page.getByRole('dialog', { name: 'AI investigation' });
+        await panel.getByRole('button', { name: 'Decline suggestion' }).click();
+        await panel.getByText(/Suggestion declined/).waitFor();
+        assert.deepEqual(snapshot(), before);
+        await panel.getByRole('button', { name: 'Approve claim', exact: true }).click();
+        await panel.waitFor({ state: 'detached' });
+        assert.equal(snapshot().length, before.length + 1);
+        assert.equal(snapshot().at(-1).action, 'Approve claim');
+        assert.ok(!snapshot().at(-1).assisted);
       } else {
         if (c.reason === 'Potential duplicate') {
           if (c.stage === 'receipt') {

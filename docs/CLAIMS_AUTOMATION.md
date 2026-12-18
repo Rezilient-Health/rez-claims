@@ -41,7 +41,7 @@ The investigation panel combines a prepared claims guide with checks of the curr
 | Decision | Demo | Local Claims |
 | --- | --- | --- |
 | Approve suggestion | Show the current confirmation in the investigation panel without saving a change | Preview the specific role and note when authorized |
-| Decline suggestion | Keep the current stage | Leave the claim, assignment and history unchanged |
+| Decline suggestion | Keep the current stage and offer the permitted human alternative in the panel, or keep an existing hold with its owner | Leave the claim, assignment and history unchanged and offer a return to manual controls |
 | Confirm a referral | **Send demo escalation** moves a review to the sample hold | A reviewer sends the displayed request to Benefits or Pricing when one team applies |
 | Work an open escalation | Compare the scripted finding and confirm the specialist action in the panel | The assigned specialist can save a proposed note. The escalation stays open |
 | Resolve | Use the separate resolution step and return to review or pricing | The specialist records their own findings and returns the claim for independent review |

@@ -14,7 +14,7 @@
 }
 .flow-detail .next-step :is(.actions button, .run-actions button, .run-button, .claim-button),
 .ai-next button.ai-launch,
-.investigation .investigation-plan .plan-actions button,
+.investigation .investigation-plan .plan-actions :is(button, .claim-button),
 .ops .rejection-review .run-button,
 .ops .exception-step .run-button {
   box-sizing: border-box;

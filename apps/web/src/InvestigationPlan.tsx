@@ -21,6 +21,8 @@ export type InvestigationContext =
       disabled: boolean;
       escalate: () => void;
       notice: ReactNode;
+      manualEscalation: ReactNode;
+      leaveOnHold: ReactNode;
       review?: { proposal: string; comparison: ReactNode; control: ReactNode };
     }
   | {
@@ -129,9 +131,12 @@ export function InvestigationPlan({
   const actionable = !!confirm || !!review;
   function apply() {
     if (step !== 'approved' || !confirm || !authorized || context.disabled) return;
+    if (context.kind === 'demo') {
+      context.escalate();
+      return;
+    }
     close();
-    if (context.kind === 'demo') context.escalate();
-    else if (draft && canSend && local?.submission && local.review)
+    if (draft && canSend && local?.submission && local.review)
       context.submit({
         id: context.claim.id,
         version: context.claim.version,
@@ -226,10 +231,32 @@ export function InvestigationPlan({
           )}
           {step === 'declined' && (
             <>
-              <p role="status">Suggestion declined. No changes saved. Continue manual review.</p>
-              <button type="button" onClick={() => set('review')}>
-                Review suggestion again
-              </button>
+              <p role="status">Suggestion declined. The claim is unchanged.</p>
+              {context.kind === 'demo' && (
+                <p>
+                  {demoEscalation
+                    ? context.review?.proposal
+                    : context.manualEscalation
+                      ? 'Send the claim back to a specialist for another review. Approval and payment will stay on hold.'
+                      : 'The assigned team keeps this hold. Return to the queue or review the evidence again.'}
+                </p>
+              )}
+              <div className="plan-actions">
+                {context.kind === 'demo' ? (
+                  demoEscalation ? (
+                    context.review?.control
+                  ) : (
+                    context.manualEscalation || context.leaveOnHold
+                  )
+                ) : (
+                  <button type="button" onClick={close}>
+                    Continue manual review
+                  </button>
+                )}
+                <button type="button" disabled={context.disabled} onClick={() => set('review')}>
+                  Review suggestion again
+                </button>
+              </div>
             </>
           )}
         </>

@@ -138,6 +138,13 @@ try {
           await planStep('Hide evidence');
           await planStep('Decline suggestion');
           await page.getByText(/Suggestion declined/).waitFor();
+          const declinedPlan = page.getByRole('dialog', { name: 'AI investigation' });
+          await declinedPlan.getByRole('button', { name: 'Approve claim', exact: true }).waitFor();
+          assert.equal(
+            await declinedPlan.getByRole('button', { name: 'Send demo escalation' }).count(),
+            0,
+          );
+          assert.deepEqual(demo.list(), saved);
           await planStep('Review suggestion again');
           await planStep('Approve suggestion');
           assert.deepEqual(demo.list(), saved);

@@ -817,10 +817,20 @@ export function ClaimFlow({
                   claim: c,
                   disabled: busy,
                   notice: notice(c.id),
+                  manualEscalation: c.flowActions.includes('Escalate review')
+                    ? renderAction('Escalate review')
+                    : null,
+                  leaveOnHold: c.stage === 'held' && (
+                    <Link className="claim-button" to="/demo/queue" state={state}>
+                      Keep on hold and return to queue
+                    </Link>
+                  ),
                   review: reviewAction && {
                     proposal:
                       reviewAction === 'Approve claim'
-                        ? 'Verify the recorded finding and decide whether to approve ' +
+                        ? (c.resolved
+                            ? 'Verify the recorded finding and decide whether to approve '
+                            : 'Check the service lines and decide whether to approve ') +
                           money(total.allowed) +
                           '. Payment requires separate authorization.'
                         : next,
