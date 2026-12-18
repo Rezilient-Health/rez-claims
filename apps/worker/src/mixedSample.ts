@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createReceiptStore, mixedFixture, familyExample } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
@@ -22,9 +21,9 @@ export async function loadMixedSample(
   const sha256 = hash(bytes);
   async function receive(key: string) {
     try {
-      await writeFile(join(folder, 'inbound', key), bytes, { flag: 'wx', mode: 0o600 });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      await files.publishFixture(key, bytes);
+    } catch {
+      throw Error('SAMPLE_NOT_VERIFIED');
     }
     const poller = new InboundReceiptPoller(
       {

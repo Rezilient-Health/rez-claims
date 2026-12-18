@@ -418,7 +418,48 @@ await browserSandbox(async ({ url, root, db }) => {
     await assert.rejects(loadMixedSample(bad, receipts), /SAMPLE_NOT_VERIFIED/);
     assert.equal(await readFile(path, 'utf8'), 'different');
     assert.equal((await receipts.list()).length, 2);
-    const family = await loadMixedSample(root, receipts, 'family');
+    const peer = createReceiptStore(url);
+    const importFamily = () => [receipts, peer].map((store) => loadMixedSample(root, store, 'family'));
+    const rows = async (sql) => (await db.query(sql)).rowCount;
+    let family;
+    try {
+      const before = await rows('SELECT id FROM local_claim_people');
+      await db.query(`
+        CREATE FUNCTION interrupt_family() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'FAMILY_LINK_INTERRUPTED'; END $$;
+        CREATE TRIGGER fail_family_link AFTER INSERT ON local_mixed_people
+        FOR EACH ROW EXECUTE FUNCTION interrupt_family();
+      `);
+      const failed = await Promise.allSettled(importFamily());
+      for (const result of failed) {
+        assert.equal(result.status, 'rejected');
+        assert.match(result.reason.message, /FAMILY_LINK_INTERRUPTED/);
+      }
+      assert.equal(await rows('SELECT id FROM local_claim_people'), before);
+      assert.equal(await rows('SELECT id FROM local_mixed_claims'), 3);
+      assert.equal(await rows('SELECT claim_id FROM local_mixed_people'), 3);
+      assert.equal(await rows("SELECT id FROM audit_events WHERE action='MIXED_CLAIMS_INDEXED'"), 1);
+      const pending = (await receipts.list()).filter((row) =>
+        ![first.original, first.duplicate].includes(row.id));
+      assert.equal(pending.length, 1);
+      await db.query('DROP TRIGGER fail_family_link ON local_mixed_people');
+      const recovered = await Promise.all(importFamily());
+      assert.deepEqual(recovered.map((r) => r.status).sort(), ['indexed', 'replayed']);
+      family = recovered.find((r) => r.status === 'indexed');
+      assert.equal(family.original, pending[0].id);
+      const replay = { ...family, status: 'replayed' };
+      assert.deepEqual(recovered.find((r) => r.status === 'replayed'), replay);
+      const snapshot = await receipts.detail(family.original);
+      assert.deepEqual(await Promise.all(importFamily()), [replay, replay]);
+      assert.deepEqual(await peer.detail(family.duplicate), snapshot);
+      assert.equal((await receipts.list()).length, 4);
+      assert.equal(await rows('SELECT id FROM local_mixed_claims'), 9);
+      assert.equal(await rows('SELECT claim_id FROM local_mixed_people'), 9);
+      assert.equal(await rows("SELECT id FROM audit_events WHERE action='MIXED_CLAIMS_INDEXED'"), 2);
+      console.log('Concurrent family retries reused one receipt after link rollback and preserved all IDs.');
+    } finally {
+      await peer.close();
+    }
     const detail = await receipts.detail(family.original);
     assert.deepEqual(await receipts.detail(family.duplicate), detail);
     assert.equal(new Set(detail.claims.map((c) => c.claimId)).size, 6);
