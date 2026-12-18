@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.40 review pilot coverage for the remaining partner and human acceptance gates · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
-| Current item | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
+| Previous item | H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios |
+| Current item | H2.40 review pilot coverage for the remaining partner and human acceptance gates |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3a7acca |
-| Scope / paths | Pilot and manual evidence projections, synthetic comparisons and browser exports. No sign-off or live instructions. |
-| Next concrete step | Compare recorded local evidence with outstanding release decisions and partner tests |
-| Next item in phase | H2.40 review pilot coverage for the remaining partner and human acceptance gates |
-| Next queued package | H2.40 review pilot coverage for the remaining partner and human acceptance gates |
+| Branch / base | feat/patient-link-alerts / 8331c5b |
+| Scope / paths | Review docs/READINESS.md, pilot gates, local smoke and independent Demo. No external sign-off or partner activity. |
+| Next concrete step | Review the pilot handoff in docs/READINESS.md and collect external evidence for the pending decisions |
+| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.39 evidence below. |
+| Verification | See dated H2.40 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1399,3 +1399,7 @@ Isolated operations-browser passed all tabs, 14 scenario routes, hold resolution
 ### December 18, 2026 — H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios — awaiting_review
 
 Pilot and manual review now distinguish missing, disputed and archived 835 replies. Operations confirms the reply and Finance sees any outstanding settlement. TypeScript and web build, 199 workspace tests, both pilot timing drills, isolated Operations desktop and mobile including JSON export, and all six loopback HTTP/SFTP exchange and restore cases passed. Browser injection covers the rejection display. The exchange tests use archived synthetic receipts. No live acknowledgment, funds or partner acceptance. Local web refresh verification follows in H2.40.
+
+### December 18, 2026 — H2.40 review pilot coverage for the remaining partner and human acceptance gates — awaiting_review
+
+Matched all 24 readiness rows to the phase plan and verified linked files. Corrected approval recovery and replay evidence and documented pending partner, pricing, Finance, employee and launch decisions. All 24 isolated Demo scenarios passed. Refreshed only the local web container. Read-only queue, remittance and Demo smoke passed at 320, 660 and 1440 pixels across 1,128 claims in 82 runs. Demo replay verified 214 saved actions and 12 generated steps. Left 42 missing batch approval lists and three missing actor IDs flagged. No invented historical evidence or live access. Human acceptance remains open.
