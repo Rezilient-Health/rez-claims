@@ -2,6 +2,12 @@
 
 [Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. Demo keeps its own history separate from Operations.
 
+## When another reviewer changes a claim
+
+Demo submits the claim revision shown to the reviewer. If another reviewer acts first, the earlier view refreshes and reports the last recorded action. If a reply is lost, check **Audit trail** before retrying. Demo does not automatically repeat the decision. A failed refresh pauses decisions and offers **Refresh claim**. The previous comparison can still be viewed while paused.
+
+Run `node scripts/demo-handoff.mjs` after the web build to exercise this behavior in two isolated browser sessions with a temporary Demo history.
+
 ## Follow one claim across runs
 
 Open **Audit trail** on the selected claim. Search for an action such as Reopen or Reject, choose oldest or newest first, or narrow the history to a single run. Reopening keeps the same run. Restarting the Demo or resubmitting a correction begins a new one. Each recorded transition retains its revision, time and outcome. An 837 received date without a timestamp is shown as a date.

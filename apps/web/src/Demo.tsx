@@ -69,7 +69,8 @@ function Badge({ claim }: { claim: Claim }) {
   );
 }
 
-async function load(command?: Command) {
+const demoKey = ['demo', 'claims'] as const;
+async function load(command?: Command, signal?: AbortSignal) {
   const response = await fetch(
     '/api/preview',
     command
@@ -78,8 +79,12 @@ async function load(command?: Command) {
           headers: { 'Content-Type': 'application/json', 'X-Claims-Preview': '1' },
           body: JSON.stringify(command),
         }
-      : {},
-  );
+      : { signal, cache: 'no-store' },
+  ).catch(() => {
+    throw new Error(
+      'The review service did not confirm this action. Check the latest audit trail before retrying.',
+    );
+  });
   if (response.status === 400)
     throw new Error(
       'The review service did not recognize this action. Refresh to check for an updated Demo.',
@@ -114,10 +119,19 @@ export function Demo() {
     setParams(params, { replace: true, state: { demoFilters: { ...filters, page: 0, ...patch } } });
   const [selected, select] = useState('');
   const [notice, notify] = useState('');
-  const query = useQuery({ queryKey: ['demo', 'claims'], queryFn: () => load(), retry: 1 });
+  const query = useQuery({
+    queryKey: demoKey,
+    queryFn: ({ signal }) => load(undefined, signal),
+    retry: 1,
+    networkMode: 'always',
+  });
   const claims = query.data ?? [];
   const claim = claims.find((c) => c.id === selected);
   const mutation = useMutation({
+    // Never queue a reviewer decision for automatic submission on reconnect.
+    networkMode: 'always',
+    retry: false,
+    onMutate: () => client.cancelQueries({ queryKey: demoKey }),
     mutationFn: async (command: Command) => {
       const selected = claims.find((c) => c.id === command.id);
       const pending = selected && demoRemainingChecks(selected);
@@ -132,15 +146,46 @@ export function Demo() {
       return result;
     },
     onSuccess: (data, cmd) => {
-      client.setQueryData(['demo', 'claims'], data);
+      client.setQueryData(demoKey, data);
       if (!flow) notify(cmd.id + ' · ' + data.find((c) => c.id === cmd.id)!.status);
     },
-    onError: () => {
-      void query.refetch();
+    onError: async () => {
+      await query.refetch();
     },
   });
+  const busy = mutation.isPending || query.isFetching || query.isError;
+  function updateNotice(id: string) {
+    if (query.isError)
+      return (
+        <div className="command-alert" role="alert">
+          <strong>Claim status unavailable</strong>
+          <p>
+            This view may be out of date. Decisions are paused until the latest status is loaded.
+          </p>
+          <button
+            className="run-button"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Refresh claim
+          </button>
+        </div>
+      );
+    if (!mutation.isError || mutation.variables.id !== id) return null;
+    const latest = claims.find((c) => c.id === id)?.history.at(-1);
+    return (
+      <div className="command-alert" role="alert">
+        <strong>{mutation.error.message}</strong>
+        {latest && (
+          <p>
+            Last recorded action · {latest.action} · {stamp(latest.at)}
+          </p>
+        )}
+      </div>
+    );
+  }
   const open = (id: string) => {
-    mutation.reset();
+    if (!mutation.isPending) mutation.reset();
     select(id);
   };
   const rows = claims.filter(
@@ -180,8 +225,8 @@ export function Demo() {
             setParams({ claim: id }, { state });
           }}
           run={(command) => mutation.mutate(command)}
-          busy={mutation.isPending}
-          error={mutation.error?.message}
+          busy={busy}
+          notice={updateNotice}
         />
       ) : activity ? (
         <section className="panel">
@@ -457,12 +502,12 @@ export function Demo() {
             <p className="hint">
               Actions update this synthetic workspace only. No payments or remittances are sent.
             </p>
-            {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+            {updateNotice(claim.id)}
             <div className="actions">
               {!demoRemainingChecks(claim).length &&
                 claim.actions.map((action) => (
                   <button
-                    disabled={mutation.isPending}
+                    disabled={busy}
                     key={action}
                     onClick={() =>
                       mutation.mutate({ id: claim.id, revision: claim.history.length, action })

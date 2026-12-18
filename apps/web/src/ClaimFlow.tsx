@@ -9,7 +9,7 @@ import { DemoReviewChecks } from './ReviewChecks.js';
 import { DemoDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Investigation, useAssistance } from './Investigation.js';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -300,7 +300,7 @@ export function ClaimFlow({
   choose,
   run,
   busy,
-  error,
+  notice,
 }: {
   now: number;
   claims: Claim[];
@@ -308,7 +308,7 @@ export function ClaimFlow({
   choose: (id: string) => void;
   run: (command: Command) => void;
   busy: boolean;
-  error?: string;
+  notice: (id: string) => ReactNode;
 }) {
   const { state } = useLocation();
   const assistance = useAssistance();
@@ -500,6 +500,7 @@ export function ClaimFlow({
             )}
             <p>{summary}</p>
           </div>
+          {notice(c.id)}
           {(escalatedReceipt || canInvestigate) && assistance.control}
           <div className={'next-step ' + (held ? 'caution' : '')}>
             {issue ? (
@@ -576,7 +577,7 @@ export function ClaimFlow({
               </div>
             )}
             {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
-            {error && <p role="alert">{error}</p>}
+
             {!issue &&
               !escalatedReceipt &&
               (canInvestigate && !assistance.enabled ? (
