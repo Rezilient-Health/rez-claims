@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.10 bind signed employee sessions to a distinct workspace and expiry · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E1.11 exercise employee replacement and revocation on mobile with signed sessions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G1.14 explain missing approval evidence on reservation alerts | E1.10 bind signed employee sessions to a distinct workspace and expiry · awaiting_review | Verify signed employee changes and revocation in the mobile browser | E1.11 exercise employee replacement and revocation on mobile with signed sessions |
+| E1.10 bind signed employee sessions to a distinct workspace and expiry | E1.11 exercise employee replacement and revocation on mobile with signed sessions · awaiting_review | Record synthetic employee attribution alongside review and payment audit events | E1.12 attribute synthetic employee review and payment actions to individual operators |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

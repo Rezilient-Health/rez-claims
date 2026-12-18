@@ -1,22 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { Operator } from '@rez-claims/contracts';
+import { ManagedEmployee, Operator } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
 
-const employeeSession = z.object({
-  workspaceKey: z.uuidv4().optional(),
-  mode: z.enum(['simulation', 'managed']),
-  role: Operator.nullable(),
-  expiresAt: z.number().int().positive().nullable(),
-});
+const employeeSession = z.union([
+  ManagedEmployee.extend({ mode: z.literal('managed') }),
+  z.strictObject({
+    mode: z.literal('managed'),
+    role: Operator.exclude(['sandbox']),
+    expiresAt: z.null(),
+    workspaceKey: z.never().optional(),
+  }),
+  z.strictObject({
+    mode: z.literal('simulation'),
+    role: Operator.nullable(),
+    expiresAt: z.number().int().positive().nullable(),
+    workspaceKey: z.never().optional(),
+  }),
+]);
 type Session = z.infer<typeof employeeSession>;
 const sessionChannel = 'rez-claims-session';
 export function useEmployeeSession() {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['employee-session'],
-    retry: 1,
+    retry: false,
     refetchInterval: 15000,
     queryFn: async ({ signal }): Promise<Session> => {
       const res = await fetch('/api/session', { signal, cache: 'no-store' });

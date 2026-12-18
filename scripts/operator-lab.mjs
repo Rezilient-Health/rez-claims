@@ -104,6 +104,8 @@ export async function operatorLab(store) {
     await denied('observer', { action: 'start', id: randomUUID(), trigger: 'INITIATION' });
     return {
       close,
+      endpoint,
+      issue,
       denied,
       async staleSession(role, command, route) {
         const session = await issue(role);

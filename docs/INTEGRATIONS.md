@@ -64,3 +64,5 @@ The operator rehearsal leaves the default browser sandbox and Demo unchanged. Us
 ## Test an unsaved route
 
 An admin or local sandbox operator can open **Operations → Settings**, select a route and choose **Test synthetic route**. The API validates the full profile and runs one isolated check using the selected path and transport. SFTP uses ephemeral keys and a loopback server. The bank uses a fictional account and a local API. The S3 and HTTP adapters use in-memory receivers. The check does not resolve the configured host, access credentials, save the draft, activate a destination or verify partner readiness. The UI clears the result when the draft changes.
+
+The signed mobile drill (`node scripts/signed-employee-browser.mjs`) uses a temporary database and a loopback gateway that supplies signed test credentials outside the browser. Two sessions share a role and expiry. The drill verifies that the second session clears the first reviewer’s search and dialog, that revocation removes the workspace on the next check, and that offline expiry removes access. This does not exercise Okta sign-in.

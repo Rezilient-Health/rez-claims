@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E1.10 bind signed employee sessions to a distinct workspace and expiry · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E1.11 exercise employee replacement and revocation on mobile with signed sessions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G1.14 explain missing approval evidence on reservation alerts |
-| Current item | E1.10 bind signed employee sessions to a distinct workspace and expiry |
+| Previous item | E1.10 bind signed employee sessions to a distinct workspace and expiry |
+| Current item | E1.11 exercise employee replacement and revocation on mobile with signed sessions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/employee-session-boundaries / 35be5d1 |
-| Scope / paths | RP-1742 · Synthetic verifier, session contract, API and browser cache. No Okta connection or production authority. G1.13 open. |
-| Next concrete step | Verify signed employee changes and revocation in the mobile browser |
-| Next item in phase | E1.11 exercise employee replacement and revocation on mobile with signed sessions |
-| Next queued package | E1.11 exercise employee replacement and revocation on mobile with signed sessions |
+| Branch / base | test/signed-employee-mobile / 51405fc |
+| Scope / paths | RP-1742 · Temporary signed issuer, mobile employee sessions and offline tests. No external accounts or partner access. |
+| Next concrete step | Record synthetic employee attribution alongside review and payment audit events |
+| Next item in phase | E1.12 attribute synthetic employee review and payment actions to individual operators |
+| Next queued package | E1.12 attribute synthetic employee review and payment actions to individual operators |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.10 evidence below. |
+| Verification | See dated E1.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -819,3 +819,7 @@ RP-1750. Codex verified npm run check (140 tests), scripts/operations-drill.mjs,
 ### December 17, 2026 — E1.10 bind signed employee sessions to a distinct workspace and expiry — awaiting_review
 
 RP-1742. Codex moved the synthetic signed employee verifier into the API and scoped browser caches to an independent workspace key. npm run check passed 141 tests, including managed expiry and malformed session rejection. Line proposal, loopback HTTP and SFTP drills passed with temporary keys and databases. No live issuer or partner access. G1.13 and employee policy remain open.
+
+### December 17, 2026 — E1.11 exercise employee replacement and revocation on mobile with signed sessions — awaiting_review
+
+RP-1742. Codex verified signed session replacement with the same role and expiry on a simulated phone. scripts/signed-employee-browser.mjs and scripts/employee-browser.mjs passed, including role restriction, cache removal, revocation, offline expiry and retry. Added a CI step. Hosted CI and Okta untested. G1.13 open.
