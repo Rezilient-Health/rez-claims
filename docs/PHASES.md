@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.55 verify approved claim references before reporting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.56 recheck employee scope before delivering reports and claim records · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **H2.56** — Recheck session, employee, workspace and role after delayed reporting, registry, audit and claim reads. Verify revocation and recovery.
 - [x] **H2.55** — Pause daily totals and registered comparisons and exports on disputed approved claim evidence. Verify recovery and scope isolation.
 - [x] **G1.27** — Withhold proposals on failed intake, identity, reference or financial checks and verify recovery with isolated fixtures.
 - [x] **H2.54** — Preserve the existing timeline ID, record all commits by Denver day and verify both pages.

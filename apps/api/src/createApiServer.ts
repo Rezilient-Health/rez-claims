@@ -272,6 +272,20 @@ export function createApiServer(
           next.data.workspaceKey === employee.workspaceKey
         );
       };
+      // Revalidate before revealing even a missing batch or an evidence conflict.
+      // Keep the endpoint's existing error mapping and never repeat the read.
+      const readForSession = async <T>(read: T) => {
+        const result = await Promise.resolve(read).then(
+          (data) => ({ data }),
+          (error: unknown) => ({ error }),
+        );
+        if (!(await currentAccess())) {
+          if (!response.destroyed) send(401, { error: 'unauthorized' });
+          return;
+        }
+        if ('error' in result) throw result.error;
+        return result;
+      };
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
@@ -287,9 +301,11 @@ export function createApiServer(
         if (params.size !== 1 || !parsed.success) return send(400, { error: 'invalid_batch' });
         try {
           const lines = path === '/api/schedule-lines';
-          const report = lines
-            ? await local.scheduleLines?.(parsed.data.batch)
-            : await local.scheduleCoverage?.(parsed.data.batch);
+          const result = await readForSession(
+            lines ? local.scheduleLines?.(parsed.data.batch) : local.scheduleCoverage?.(parsed.data.batch),
+          );
+          if (!result) return;
+          const report = result.data;
           if (!report) return send(404, { error: 'batch_unavailable' });
           if (report.batch !== parsed.data.batch) throw Error('BATCH_MISMATCH');
           return send(200, lines ? ScheduleLines.parse(report) : ScheduleCoverage.parse(report));
@@ -365,7 +381,9 @@ export function createApiServer(
         if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_report' });
         try {
-          const current = Overview.parse({ ...(await local.overview(false)), role });
+          const result = await readForSession(local.overview(false));
+          if (!result) return;
+          const current = Overview.parse({ ...result.data, role });
           const report = dailyReport(current, input.data);
           if (report.conflicts) return send(409, { error: 'unverified_totals' });
           if (!report.csv) return send(404, { error: 'empty_report' });
@@ -393,9 +411,13 @@ export function createApiServer(
           const period = from && through ? { from, through } : undefined;
           const matchesPeriod = (r: RegisteredReport) =>
             r.period?.from === from && r.period?.through === through;
-          const value = baseline
-            ? await local.registeredComparison?.(batch, baseline, period)
-            : await local.registeredReport(batch, period);
+          const result = await readForSession(
+            baseline
+              ? local.registeredComparison?.(batch, baseline, period)
+              : local.registeredReport(batch, period),
+          );
+          if (!result) return;
+          const value = result.data;
           if (!value) return send(404, { error: 'batch_unavailable' });
           const snapshot = baseline
             ? RegisteredComparison.parse(value)
@@ -455,7 +477,9 @@ export function createApiServer(
           Object.fromEntries(new URLSearchParams(request.url.split('?')[1])),
         );
         if (!filter.success) return send(400, { error: 'invalid_filter' });
-        return send(200, AuditPage.parse(await local.audit(filter.data)));
+        const result = await readForSession(local.audit(filter.data));
+        if (!result) return;
+        return send(200, AuditPage.parse(result.data));
       }
       if (request.method === 'POST' && request.url === '/api/route-check') {
         if (
@@ -508,7 +532,9 @@ export function createApiServer(
         }
         if (!local?.registryPage) return send(503, { error: 'unavailable' });
         try {
-          return send(200, checkedRegistryPage(query, await local.registryPage(query)));
+          const result = await readForSession(local.registryPage(query));
+          if (!result) return;
+          return send(200, checkedRegistryPage(query, result.data));
         } catch (error) {
           if (error instanceof Error && error.message === 'REGISTRY_CHANGED')
             return send(409, { error: 'registry_changed' });
@@ -525,7 +551,9 @@ export function createApiServer(
           return send(400, { error: 'invalid_claim' });
         if (!local?.patients) return send(503, { error: 'unavailable' });
         try {
-          const people = ClaimsPatients.parse(await local.patients(claimId));
+          const result = await readForSession(local.patients(claimId));
+          if (!result) return;
+          const people = ClaimsPatients.parse(result.data);
           if (claimId !== undefined && people.length > 0 &&
               (people.length !== 1 || people[0]!.claims.filter((c) => c.id === claimId).length !== 1))
             return send(409, { error: 'registry_unavailable' });
@@ -537,7 +565,9 @@ export function createApiServer(
       if (local?.employers && request.method === 'GET' && request.url === '/api/employers') {
         if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
         try {
-          return send(200, EmployerDirectory.parse(await local.employers()));
+          const result = await readForSession(local.employers());
+          if (!result) return;
+          return send(200, EmployerDirectory.parse(result.data));
         } catch (error) {
           if (error instanceof Error && error.message === 'EMPLOYER_EVIDENCE_MISMATCH')
             return send(409, { error: 'employer_history' });
@@ -594,7 +624,9 @@ export function createApiServer(
         if (!id.success) return send(404, { error: 'unknown_receipt' });
         if (!intake?.detail) return send(503, { error: 'intake_unavailable' });
         try {
-          const detail = await intake.detail(id.data);
+          const result = await readForSession(intake.detail(id.data));
+          if (!result) return;
+          const detail = result.data;
           return send(200, detail ? ReceivedFile.parse(detail) : null);
         } catch {
           return send(503, { error: 'verification_unavailable' });
@@ -603,7 +635,9 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/intake') {
         if (!intake) return send(503, { error: 'intake_unavailable' });
         try {
-          return send(200, IntakeResponse.parse({ receipts: await intake.list() }));
+          const result = await readForSession(intake.list());
+          if (!result) return;
+          return send(200, IntakeResponse.parse({ receipts: result.data }));
         } catch {
           return send(503, { error: 'intake_unavailable' });
         }
@@ -617,12 +651,16 @@ export function createApiServer(
         const input = AlertSettings.safeParse(Object.fromEntries(params));
         if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_thresholds' });
-        const result = await readAlerts(scope(), input.data);
-        if (employee && employee.expiresAt <= Date.now()) return send(401, { error: 'unauthorized' });
-        return send(200, result);
+        const result = await readForSession(readAlerts(scope(), input.data));
+        if (!result) return;
+        return send(200, result.data);
       }
       if (local?.references && local.importReference && request.url === '/api/local-references') {
-        if (request.method === 'GET') return send(200, await local.references());
+        if (request.method === 'GET') {
+          const result = await readForSession(local.references());
+          if (!result) return;
+          return send(200, result.data);
+        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
@@ -656,7 +694,9 @@ export function createApiServer(
         const filter = WorkFilter.safeParse(Object.fromEntries(params));
         if (!filter.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_filter' });
-        return send(200, WorkPage.parse(await local.worklist(filter.data)));
+        const result = await readForSession(local.worklist(filter.data));
+        if (!result) return;
+        return send(200, WorkPage.parse(result.data));
       }
       if (local && request.method === 'GET' && request.url?.startsWith('/api/local-runs?')) {
         const cursor =
@@ -664,20 +704,22 @@ export function createApiServer(
             request.url,
           );
         if (!cursor) return send(400, { error: 'invalid_cursor' });
-        return send(
-          200,
-          LocalRuns.parse(
-            await local.list(
-              cursor[1] === 'before' ? cursor[2] : undefined,
-              cursor[1] === 'batch' ? cursor[2] : undefined,
-              withCoverage,
-            ),
+        const result = await readForSession(
+          local.list(
+            cursor[1] === 'before' ? cursor[2] : undefined,
+            cursor[1] === 'batch' ? cursor[2] : undefined,
+            withCoverage,
           ),
         );
+        if (!result) return;
+        return send(200, LocalRuns.parse(result.data));
       }
       if (local && request.url === '/api/local-runs') {
-        if (request.method === 'GET')
-          return send(200, LocalRuns.parse(await local.list(undefined, undefined, withCoverage)));
+        if (request.method === 'GET') {
+          const result = await readForSession(local.list(undefined, undefined, withCoverage));
+          if (!result) return;
+          return send(200, LocalRuns.parse(result.data));
+        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||

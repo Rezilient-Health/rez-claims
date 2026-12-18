@@ -168,6 +168,8 @@ test('comparison downloads verify both runs and recheck employee access on every
   };
   let reversal = 0;
   let admin = true;
+  const workspaceKey = crypto.randomUUID();
+  const employeeId = crypto.randomUUID();
   const server = createApiServer(
     undefined,
     undefined,
@@ -183,8 +185,8 @@ test('comparison downloads verify both runs and recheck employee access on every
     },
     async () => ({
       role: admin ? 'admin' : 'reviewer',
-      workspaceKey: crypto.randomUUID(),
-      employeeId: crypto.randomUUID(),
+      workspaceKey,
+      employeeId,
       expiresAt: Date.now() + 60000,
     }),
   );

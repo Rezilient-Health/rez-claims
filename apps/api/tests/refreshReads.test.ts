@@ -115,7 +115,9 @@ test('simultaneous alert team filters share a snapshot only within a matching em
     get(''), get('team=Pricing'), get('team=Finance'), get('team=Pricing', 'other'),
     get('team=Pricing&page=1'), get('team=Pricing&review=5'),
   ]);
-  assert.equal(authenticated, 6);
+  // Each request checks access before joining a read and again before delivery.
+  assert.equal(authenticated, 12);
+  assert.equal(requests.length, 4);
   assert.equal(all, pricing);
   assert.equal(all, finance);
   assert.equal(new Set([all, other, next, limit]).size, 4);
