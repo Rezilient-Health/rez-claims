@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.15 authorize signed claim payouts before contacting the test bank · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.13 prevent one signed employee from both preparing and reserving the same payment |
-| Current item | G1.15 authorize signed claim payouts before contacting the test bank |
+| Previous item | G1.15 authorize signed claim payouts before contacting the test bank |
+| Current item | G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/authorized-bank-dispatch / 6a222f7 |
-| Scope / paths | RP-1750 · Local bank connector, transactional authorization, exchange rehearsals and safe recovery. Signed synthetic sessions only. G1.13 and production release policy pending. |
-| Next concrete step | Verify concurrent attempts and recovery after an unavailable bank result |
-| Next item in phase | G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts |
-| Next queued package | G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts |
+| Branch / base | test/bank-dispatch-recovery / 899f8ba |
+| Scope / paths | RP-1750 · Signed bank recovery drill, disposable database and ephemeral loopback bank. G1.13 remains open. |
+| Next concrete step | Confirm bank settlement and returns against the original dispatch |
+| Next item in phase | G3.21 verify settlement and returns against the test bank before changing the register |
+| Next queued package | G3.21 verify settlement and returns against the test bank before changing the register |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.15 evidence below. |
+| Verification | See dated G1.16 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -835,3 +835,7 @@ RP-1742 / RP-1750. Codex checked the original employee identity inside reservati
 ### December 17, 2026 — G1.15 authorize signed claim payouts before contacting the test bank — awaiting_review
 
 RP-1750. Codex moved mock bank dispatch inside the signed initiation workflow with a durable pre-submission authorization and reference check. Applied the additive migration to the synthetic preview and confirmed zero initial dispatch records. npm run check passed 141 tests. Line proposal and both HTTP and SFTP exchanges passed with revoked Finance attempts producing zero submissions, one accepted payout despite a lost reply, one 835, reconciliation and return. No live connector. G1.13 open.
+
+### December 17, 2026 — G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts — awaiting_review
+
+RP-1750. Codex ran scripts/bank-dispatch-drill.mjs with fresh PostgreSQL and a loopback bank. An unsigned retry stopped at employee verification. A signed request without the connector stopped at the pending dispatch. Recovered from process loss, unavailable and mismatched replies, concurrent calls and low funds. Three payouts had three submissions and three 835s. CI step added. No hosted run or live bank. G1.13 remains open.
