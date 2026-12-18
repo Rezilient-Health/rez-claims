@@ -252,8 +252,7 @@
 }
 .escalation-case .escalation-reason {
   font-size: 16px;
-  border-left: 3px solid #d78a22;
-  padding-left: 12px;
+  line-height: 1.5;
 }
 .escalation-case label {
   display: block;

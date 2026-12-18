@@ -2,6 +2,10 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Exception review
+
+Filter **Exceptions** by team and select a claim. The next step shows the reason and routes finance cases to payment review. Expand History for notes or Archive and outbound files for receipts and responses. For held and rejected claims, expand **Reprocess in a fresh local run** to review replay options. Opening the panel does not start a run. **Back to exceptions** retains the team filter.
+
 ## Phone workflow
 
 Use the **Operations section** picker to reach Claims, Payments, Reports and other sections available to your role. The claim queues and register stack fields under each record. Tap a claim ID for its next action, or tap a review badge to read why the claim needs attention. In **Demo**, tap **View steps** to see all 14 stages without leaving the current claim. **Hide steps** returns to the compact view.
@@ -20,7 +24,7 @@ Opening **View patient history across runs** from a receipt, claim or remittance
 2. Select professional. Inspect the 837, then open the claim in Local claims and approve it as priced. Repeat for facility. Each case has an immutable receipt link.
 3. Select the same run under Payments. Approve and reserve the group. The service checks every pending approved item and the expected total under a run lock. Any stale selection, revoked grant or shortfall cancels the entire transaction. For an empty account, use the bank controls to request funds and replenish before retrying the group.
 4. Open a reserved claim, initiate the simulated payout, confirm its settlement and match the 999 when the synthetic 835 is visible. Reconcile the matched payment. For a return exercise, select Record bank return on a locally settled or reconciled claim. The original events remain visible. A return reduces net settled, increases outstanding and flags finance review. Funds stay unavailable pending a human reversal policy. There is no automatic reissue.
-5. In Exceptions, select a bad ISA or reused control and choose Correct envelope and replay. A new local run regenerates the scenario with a corrected envelope. Compare the original and replay links. For roster and pricing experiments, import a new synthetic version under Local claims and select it when replaying a held case. Duplicate holds still require review. Stopped runs and failed S3 demo documents use explicit retry controls. A separate synthetic exchange worker must be running for S3 pickup.
+5. In Exceptions, select a bad ISA or reused control and expand **Reprocess in a fresh local run**. Choose Correct envelope and replay. A new local run regenerates the scenario with a corrected envelope. Compare the original and replay links. For roster and pricing experiments, import a new synthetic version under Local claims and select it when replaying a held case. Duplicate holds still require review. Stopped runs and failed S3 demo documents use explicit retry controls. A separate synthetic exchange worker must be running for S3 pickup.
 
 ## Finding evidence
 

@@ -440,3 +440,73 @@
   align-items: center;
   min-height: 44px;
 }
+
+.exception-teams, .ops .exception-case {
+  padding: clamp(14px, 2vw, 24px);
+}
+.exception-teams h2, .exception-heading h2 {margin: 0 0 10px;}
+.exception-teams > div, .exception-nav, .exception-step {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.exception-teams button {
+  flex: 1 0 auto;
+  padding: 12px;
+  min-height: 44px;
+  background: white;
+  color: var(--rez-primary);
+  border: 1px solid #d6e2f1;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.exception-teams button[aria-pressed=true], .exception-teams button:hover {
+  color: var(--rez-action-blue);
+  border-color: #93b4ff;
+  background: #f0f5ff;
+}
+.exception-nav {padding-bottom: 16px; border-bottom: 1px solid #dce6f3;}
+.exception-heading {margin: 20px 0;}
+.exception-heading .badge {float:right;margin:0 0 8px 8px;}
+.exception-heading h2 {font-size: 23px;}
+.exception-heading p, .exception-step p {
+  margin: 6px 0 0;
+  color: #506680;
+  line-height: 1.5;
+}
+.exception-step > div {flex:1 1 350px;}
+.exception-step strong {font-size: 16px;}
+.exception-facts {
+  display:grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  padding:16px;
+  gap:16px;
+  margin:16px 0;
+  border-radius:10px;
+  background:#f1f6fb;
+  color:#52677a;
+  font-size:13px;
+}
+.exception-facts b {display:block; margin-top:5px;color:var(--rez-primary);font-size:15px;}
+.ops .exception-case .op-grid {padding:0;align-items:start;gap:12px;margin-bottom:12px;}
+.exception-evidence {
+  min-width:0;
+  border:1px solid #d6e2f1;
+  border-radius:10px;
+  padding:4px 14px;
+}
+.ops .exception-case .exception-evidence > summary {
+  padding:12px 0;
+  font-weight:600;
+}
+.exception-case .op-grid .exception-evidence[open] {grid-column:1/-1;}
+.exception-evidence[open] {padding-bottom:14px;}
+@media(max-width:700px){
+  .exception-facts,.exception-teams > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .exception-teams button:first-child {grid-column:1/-1;}
+  .exception-step .run-button {width:100%;}
+  .ops .exception-case .op-grid {grid-template-columns:minmax(0,1fr);}
+  .exception-evidence .tools {padding:0;}
+}

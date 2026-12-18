@@ -1,3 +1,4 @@
+import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
 import { QueueNavigation } from './queueNavigation.js';
@@ -224,6 +225,97 @@ export function LocalRunPage() {
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
+  const teamForm = c &&
+    allowed(role, 'approve') &&
+    !c.escalated &&
+    ['REVIEW', 'HELD'].includes(c.claim) && (
+      <form
+        key={c.id + '/' + c.version}
+        className="run-controls"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
+          if (op !== 'ASSIGN' && op !== 'NOTE' && op !== 'ESCALATE') return;
+          const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
+          const note = e.currentTarget.querySelector('input')!;
+          if (
+            (op === 'ESCALATE' && team === 'REVIEWER') ||
+            (op === 'ASSIGN' && team === c.owner) ||
+            note.value.trim().length < 3
+          ) {
+            note.setCustomValidity(
+              note.value.trim().length < 3
+                ? 'Enter at least three characters.'
+                : op === 'ASSIGN'
+                  ? 'Choose a different team.'
+                  : 'Choose Benefits or Pricing to escalate.',
+            );
+            note.reportValidity();
+            note.setCustomValidity('');
+            return;
+          }
+          mutation.mutate({
+            id: c.id,
+            version: c.version,
+            action: 'review_update',
+            operation: op,
+            owner: op === 'NOTE' ? c.owner! : team,
+            note: String(f.get('note')).trim(),
+          });
+        }}
+      >
+        <p>
+          Choose Benefits or Pricing and explain what needs investigation to escalate this claim.
+        </p>
+        {!!suggested.length && (
+          <p>
+            Suggested review · {suggested.join(' and ')}. Choose the team that should investigate
+            first.
+          </p>
+        )}
+        <label>
+          Assign to role
+          <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
+            {reviewTeams.map((t) => (
+              <option key={t} value={t}>
+                {readable(t)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Internal note · synthetic only, letters and punctuation
+          <input
+            required
+            name="note"
+            minLength={3}
+            maxLength={240}
+            pattern="[a-zA-Z .,!?'\x2D]{3,240}"
+            placeholder="No patient details or IDs"
+          />
+        </label>
+        <fieldset
+          style={{ border: 0, padding: 0, minWidth: 0 }}
+          disabled={mutation.isPending || query.isError}
+          className="run-actions"
+        >
+          <button className="run-button" value="ASSIGN">
+            Assign
+          </button>
+
+          {c.owner && (
+            <button className="link" value="NOTE">
+              Add note
+            </button>
+          )}
+          <button className="link" value="ESCALATE">
+            Escalate to selected specialist
+          </button>
+        </fieldset>
+      </form>
+    );
   useEffect(() => {
     if (!batch?.ready || !c) return;
     const url = '/runs?batch=' + batch.id + '&claim=' + c.id;
@@ -972,10 +1064,33 @@ export function LocalRunPage() {
                     )
                   )}
 
-                  {(c.claim === 'HELD' || c.claim === 'REJECTED') && (
-                    <Link className="link" to={'/operations?tab=Exceptions&claim=' + c.id}>
-                      Review exception and replay →
-                    </Link>
+                  {((!assistance.enabled && !c.escalated && ['HELD', 'REVIEW'].includes(c.claim)) ||
+                    c.claim === 'REJECTED') && (
+                    <ManualReview key={c.id + ':' + c.version}>
+                      {c.claim === 'REJECTED' ? (
+                        <>
+                          <strong>Check the original submission</strong>
+                          <p>
+                            {c.reasons
+                              .map((r) => notes[r]?.[2])
+                              .filter(Boolean)
+                              .join(' ') ||
+                              'Verify the submission and intake responses before requesting a correction.'}
+                          </p>
+                          <p>
+                            Compare the original 837 and acknowledgments in Files and history. The
+                            rejected claim stays on file.
+                          </p>
+                        </>
+                      ) : (
+                        teamForm || (
+                          <p>
+                            A reviewer must assign or escalate this claim. You can inspect the
+                            evidence below.
+                          </p>
+                        )
+                      )}
+                    </ManualReview>
                   )}
                 </div>
                 <section className="claim-evidence" aria-label="Claim evidence">
@@ -1106,7 +1221,7 @@ export function LocalRunPage() {
                       )}
                   </>
                 )}
-                {(['REVIEW', 'HELD'].includes(c.claim) || c.updates.length > 0) && (
+                {((assistance.enabled && teamForm) || c.updates.length > 0) && (
                   <details key={c.escalated ? 'history' : 'review-team'}>
                     <summary>
                       Review team · {readable(c.owner ?? 'UNASSIGNED')}
@@ -1130,99 +1245,7 @@ export function LocalRunPage() {
                         </small>
                       </div>
                     ))}
-                    {allowed(role, 'approve') &&
-                      !c.escalated &&
-                      ['REVIEW', 'HELD'].includes(c.claim) && (
-                        <form
-                          key={c.id + '/' + c.version}
-                          className="run-controls"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const f = new FormData(e.currentTarget);
-                            const op = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                              'value',
-                            );
-                            if (op !== 'ASSIGN' && op !== 'NOTE' && op !== 'ESCALATE') return;
-                            const team = reviewTeams.find((v) => v === f.get('team')) ?? 'REVIEWER';
-                            const note = e.currentTarget.querySelector('input')!;
-                            if (
-                              (op === 'ESCALATE' && team === 'REVIEWER') ||
-                              (op === 'ASSIGN' && team === c.owner) ||
-                              note.value.trim().length < 3
-                            ) {
-                              note.setCustomValidity(
-                                note.value.trim().length < 3
-                                  ? 'Enter at least three characters.'
-                                  : op === 'ASSIGN'
-                                    ? 'Choose a different team.'
-                                    : 'Choose Benefits or Pricing to escalate.',
-                              );
-                              note.reportValidity();
-                              note.setCustomValidity('');
-                              return;
-                            }
-                            mutation.mutate({
-                              id: c.id,
-                              version: c.version,
-                              action: 'review_update',
-                              operation: op,
-                              owner: op === 'NOTE' ? c.owner! : team,
-                              note: String(f.get('note')).trim(),
-                            });
-                          }}
-                        >
-                          <p>
-                            Choose Benefits or Pricing and explain what needs investigation to
-                            escalate this claim.
-                          </p>
-                          {!!suggested.length && (
-                            <p>
-                              Suggested review · {suggested.join(' and ')}. Choose the team that
-                              should investigate first.
-                            </p>
-                          )}
-                          <label>
-                            Assign to role
-                            <select name="team" defaultValue={c.owner ?? 'REVIEWER'}>
-                              {reviewTeams.map((t) => (
-                                <option key={t} value={t}>
-                                  {readable(t)}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-
-                          <label>
-                            Internal note · synthetic only, letters and punctuation
-                            <input
-                              required
-                              name="note"
-                              minLength={3}
-                              maxLength={240}
-                              pattern="[a-zA-Z .,!?'\x2D]{3,240}"
-                              placeholder="No patient details or IDs"
-                            />
-                          </label>
-                          <fieldset
-                            style={{ border: 0, padding: 0, minWidth: 0 }}
-                            disabled={mutation.isPending || query.isError}
-                            className="run-actions"
-                          >
-                            <button className="run-button" value="ASSIGN">
-                              Assign
-                            </button>
-
-                            {c.owner && (
-                              <button className="link" value="NOTE">
-                                Add note
-                              </button>
-                            )}
-                            <button className="link" value="ESCALATE">
-                              Escalate to selected specialist
-                            </button>
-                          </fieldset>
-                        </form>
-                      )}
+                    {assistance.enabled && teamForm}
                   </details>
                 )}
 

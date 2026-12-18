@@ -1148,7 +1148,14 @@ try {
     await closePlan();
   }
   const heldClaim = original[0].claims.find((c) => c.scenario === 'unlisted');
-  await p.goto(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
+  await p.goto(root + '/operations?tab=Exceptions&claim=' + heldClaim.id);
+  const exceptionCase = p.locator('.exception-case');
+  await exceptionCase.getByRole('heading', { name: 'Rate missing' }).waitFor();
+  await exceptionCase.getByText('Reprocess in a fresh local run').waitFor();
+  assert.equal(await exceptionCase.getByText(/Archive SHA-256/).isVisible(), false);
+  await checkResizing(p, exceptionCase);
+  await exceptionCase.getByRole('link', { name: 'Review claim and evidence' }).click();
+  await p.waitForURL(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   const savedPlan = await snapshotRun();
   await button('Escalate with AI').click();
   await plan.getByText('Escalate to Pricing.').waitFor();
@@ -1202,6 +1209,12 @@ try {
   const nextCard = p.locator('.flow-detail .next-step');
   await nextCard.getByText('What happens next').waitFor();
   await checkEvidenceOrder(p);
+  await button('Review manually').click();
+  await nextCard.getByLabel('Assign to role').selectOption('PRICING');
+  await nextCard.getByLabel('Internal note').fill('Verify the service rate');
+  assert.equal(p.url(), root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
+  await checkResizing(p, nextCard);
+  await button('Close manual review').click();
   await checkEvidenceLayout(p);
   const rates = p.locator('.claim-evidence .rates');
   await rates.locator('> summary').click();
@@ -1238,6 +1251,10 @@ try {
     .waitFor();
   await p.reload();
   await p.getByLabel('Specialist note').waitFor();
+  assert.equal(
+    await p.locator('.escalation-reason').first().evaluate((el) => getComputedStyle(el).borderLeftWidth),
+    '0px',
+  );
   const afterPlan = (await snapshotRun())[0].claims.find((c) => c.id === heldClaim.id);
   await p
     .locator('summary')

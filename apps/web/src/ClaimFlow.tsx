@@ -1,3 +1,4 @@
+import { ManualReview } from './ManualReview.js';
 import { DemoServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
 import { DemoReviewChecks } from './ReviewChecks.js';
@@ -356,6 +357,43 @@ export function ClaimFlow({
       : held
         ? 'On hold'
         : 'Step ' + (index + 1) + ' of ' + steps.length;
+  const actions = (
+    <div className="actions">
+      {escalatedReceipt && (
+        <button disabled={busy} onClick={() => submit('Reopen')}>
+          Reopen for review
+        </button>
+      )}
+      {!escalatedReceipt &&
+        c.flowActions
+          .filter((a) => a !== 'Restart demo')
+          .map((a) =>
+            a === 'Verify replacement 999' ? (
+              <ReplyComparison
+                key={c.id + '-' + c.run}
+                claim={c}
+                disabled={busy}
+                onMatch={(ref) => submit(a, ref)}
+              />
+            ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
+              <ConfirmEncounter
+                key={c.id + c.history.length}
+                disabled={busy}
+                onConfirm={() => submit(a)}
+              />
+            ) : (
+              <button key={a} disabled={busy} onClick={() => submit(a)}>
+                {buttonText[a] ?? a}
+              </button>
+            ),
+          )}
+      {['complete', 'returned', 'returnReviewed'].includes(c.stage) && (
+        <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
+          View payments
+        </Link>
+      )}
+    </div>
+  );
   return (
     <>
       <div className="flow-picker">
@@ -484,41 +522,16 @@ export function ClaimFlow({
             )}
             {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
             {error && <p role="alert">{error}</p>}
-            <div className="actions">
-              {escalatedReceipt && (
-                <button disabled={busy} onClick={() => submit('Reopen')}>
-                  Reopen for review
-                </button>
-              )}
-              {!escalatedReceipt &&
-                c.flowActions
-                  .filter((a) => a !== 'Restart demo')
-                  .map((a) =>
-                    a === 'Verify replacement 999' ? (
-                      <ReplyComparison
-                        key={c.id + '-' + c.run}
-                        claim={c}
-                        disabled={busy}
-                        onMatch={(ref) => submit(a, ref)}
-                      />
-                    ) : a === 'Resolve hold' && c.reason === 'Potential duplicate' ? (
-                      <ConfirmEncounter
-                        key={c.id + c.history.length}
-                        disabled={busy}
-                        onConfirm={() => submit(a)}
-                      />
-                    ) : (
-                      <button key={a} disabled={busy} onClick={() => submit(a)}>
-                        {buttonText[a] ?? a}
-                      </button>
-                    ),
-                  )}
-              {['complete', 'returned', 'returnReviewed'].includes(c.stage) && (
-                <Link className="link" to={'/demo/pipeline?view=payments&claim=' + c.id}>
-                  View payments
-                </Link>
-              )}
-            </div>
+            {canInvestigate && !assistance.enabled ? (
+              <ManualReview key={c.id + ':' + c.run + ':' + c.history.length}>
+                <strong>
+                  {c.reason} · {owner}
+                </strong>
+                {actions}
+              </ManualReview>
+            ) : (
+              actions
+            )}
           </div>
           {payment && <DemoBank claim={c} />}
           <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>

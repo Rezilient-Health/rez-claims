@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.20 put claim actions first and group supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.21 keep manual review in the claim flow and redesign Exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | D4.12 compare claim evidence before assisted decisions |
-| Current item | E2.20 put claim actions first and group supporting evidence |
+| Previous item | E2.20 put claim actions first and group supporting evidence |
+| Current item | E2.21 keep manual review in the claim flow and redesign Exceptions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 6eb9c63 |
-| Scope / paths | ClaimFlow, LocalRunPage, shared evidence cards and responsive browser tests. E2.19 remains queued. |
-| Next concrete step | Review responsive evidence cards and resume E2.19 escalation timing |
-| Next item in phase | E2.19 distinguish escalation age from current team wait |
-| Next queued package | E2.19 distinguish escalation age from current team wait |
+| Branch / base | feat/patient-link-alerts / 2309ba5 |
+| Scope / paths | Local Claims, Demo, Operations Exceptions and responsive browser tests. E2.19 remains queued. |
+| Next concrete step | Review manual workflow and clarify the AI intake recommendation |
+| Next item in phase | E2.22 show one direct recommendation for reopening intake |
+| Next queued package | E2.22 show one direct recommendation for reopening intake |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.20 evidence below. |
+| Verification | See dated E2.21 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1031,3 +1031,7 @@ Codex updated InvestigationEvidence, Investigation, InvestigationPlan, Demo, Loc
 ### December 17, 2026 — E2.20 put claim actions first and group supporting evidence — awaiting_review
 
 Codex moved both action modes above Claim evidence in LocalRunPage and ClaimFlow. Shared EvidenceCard and ReviewChecks show review, identity and service summaries. One expanded card occupies the first full row. The others divide the remaining row evenly, stacking on narrow screens. Manual reviewers can open the same recorded service comparison as the assisted flow. Updated browser checks, styles and guides. Web build and 161 workspace tests passed. Isolated Operations verified card geometry in both flows at 1440, 820 and 390 px, including switching and closing cards. Phone Demo passed at 320, 390 and 430 px through reconciliation and recovery. Inspected the running preview with desktop and mobile layouts. Existing pg warning remains. No decision or payment permissions changed. Human review pending.
+
+### December 17, 2026 — E2.21 keep manual review in the claim flow and redesign Exceptions — awaiting_review
+
+Manual review stays on the selected Demo or local claim. Operations Exceptions separates the next action from history, documents and replay. Removed side accents on escalation reasons, proposal impact, alerts and responses. npm run check passed 161 tests. Isolated Operations and Demo browser checks passed, including manual duplicate resolution at 320, 390 and 430 pixels. The Docker preview showed intermittent latency and a 500, then the local API returned 200. Human review pending.

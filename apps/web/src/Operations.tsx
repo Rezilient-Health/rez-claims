@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
 import { MixedReceipt } from './MixedReceipt.js';
@@ -24,7 +25,7 @@ import { Reports, Audit } from './Reporting.js';
 import { SettlementReview } from './SettlementReview.js';
 import { ReferenceAdmin } from './ReferenceAdmin.js';
 import { ConnectionsEditor } from './Connections.js';
-import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
+import { ReviewBadge, ReviewNote, human, label, reasons, notes } from './ReviewReason.js';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -66,6 +67,28 @@ const stamp = (at: string) =>
 const short = (id: string) => id.slice(0, 8);
 const path = (tab: string, run = '', claim = '') =>
   '/operations?' + new URLSearchParams({ tab, run, claim });
+function EvidenceSection({
+  title,
+  folded,
+  children,
+}: {
+  title: string;
+  folded: boolean;
+  children: ReactNode;
+}) {
+  return folded ? (
+    <details className="exception-evidence">
+      <summary>{title}</summary>
+      {children}
+    </details>
+  ) : (
+    <section>
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 const review = (c: CaseRow) => '/runs?batch=' + c.batch + '&claim=' + c.id;
 async function read(url: string) {
   const r = await fetch('/api/' + url);
@@ -194,6 +217,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   r.claim === 'REJECTED'
                 ? 'Admin'
                 : 'Reviewer';
+  const inExceptions = tab === 'Exceptions';
+  const findings = focus ? reasons(focus) : [];
+  const primary = findings[0];
   const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
@@ -436,70 +462,92 @@ export function Operations({ simulation }: { simulation: boolean }) {
       {tab === 'Files' && simulation && !focus && <MixedReceipt />}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>
-          {tab === 'Exceptions' && (
-            <section className="panel">
-              <div className="tools">
-                <h2>Route exceptions</h2>
-                <button
-                  className={!owner ? 'run-button' : 'link'}
-                  onClick={() => {
-                    turn(0);
-                    navigate({ tab });
-                  }}
-                >
-                  All teams
-                </button>
-                {['Reviewer', 'Benefits', 'Pricing', 'Admin', 'Finance'].map((team) => (
-                  <button
-                    key={team}
-                    className={owner === team ? 'run-button' : 'link'}
-                    onClick={() => {
-                      turn(0);
-                      navigate({ tab, team });
-                    }}
-                  >
-                    {team} · {issues.filter((r) => workstream(r) === team).length}
-                  </button>
-                ))}
+          {inExceptions && !focus && (
+            <section className="panel exception-teams" aria-label="Filter exceptions by team">
+              <h2>Review by team</h2>
+              <div>
+                {['', 'Reviewer', 'Benefits', 'Pricing', 'Operations', 'Admin', 'Finance'].map(
+                  (team) => (
+                    <button
+                      key={team}
+                      aria-pressed={team ? owner === team : !owner}
+                      onClick={() => {
+                        turn(0);
+                        navigate(team ? { tab, team } : { tab });
+                      }}
+                    >
+                      {team || 'All teams'}{' '}
+                      <span>
+                        ·{' '}
+                        {team ? issues.filter((r) => workstream(r) === team).length : issues.length}
+                      </span>
+                    </button>
+                  ),
+                )}
               </div>
-              <p>
-                Choose a team to review its exceptions. Reprocessing creates a separate linked run
-                and preserves the original submission.
-              </p>
             </section>
           )}
           {focus && (
-            <section className="panel op-detail">
-              <div className="tools">
-                <h2>
-                  {focus.scenario} · {short(focus.id)}
-                </h2>
-                {location.state?.fromAlerts && (
-                  <button className="link" onClick={() => goTo(-1)}>
-                    Back to alerts
-                  </button>
-                )}
-                {preview(focus)}
-                <Link className="link" to={review(focus)}>
-                  Open claim
-                </Link>
-                <button className="link" onClick={() => navigate({ tab })}>
-                  Close details
-                </button>
-              </div>
-              <p>
-                {focus.reference || focus.receipt} · {focus.member} · {focus.owner ?? 'Unassigned'}{' '}
-                ·{' '}
-                {focus.bankIssue ||
-                focus.responseIssue ||
-                focus.acknowledgmentIssue ||
-                focus.referenceIssues?.length ||
-                exception(focus) ? (
-                  <ReviewBadge row={focus} open={() => showNote(focus)} />
-                ) : (
-                  human(focus.claim)
-                )}
-              </p>
+            <section className={'panel op-detail' + (inExceptions ? ' exception-case' : '')}>
+              {inExceptions ? (
+                <>
+                  <div className="exception-nav">
+                    <button
+                      className="link"
+                      onClick={() =>
+                        location.state?.fromAlerts
+                          ? goTo(-1)
+                          : navigate(owner ? { tab, team: owner } : { tab })
+                      }
+                    >
+                      ‹ {location.state?.fromAlerts ? 'Back to alerts' : 'Back to exceptions'}
+                    </button>
+                    {preview(focus)}
+                  </div>
+                  <div className="exception-heading">
+                    <span className="badge tone0">
+                      {focus.escalated ? 'Escalated' : human(focus.claim)}
+                    </span>
+                    <h2>{primary ? label(primary) : 'Claim review'}</h2>
+                    <p>
+                      Claim {short(focus.id)} · {focus.member} · Received {stamp(focus.at)}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="tools">
+                    <h2>
+                      {focus.scenario} · {short(focus.id)}
+                    </h2>
+                    {location.state?.fromAlerts && (
+                      <button className="link" onClick={() => goTo(-1)}>
+                        Back to alerts
+                      </button>
+                    )}
+                    {preview(focus)}
+                    <Link className="link" to={review(focus)}>
+                      Open claim
+                    </Link>
+                    <button className="link" onClick={() => navigate({ tab })}>
+                      Close details
+                    </button>
+                  </div>
+                  <p>
+                    {focus.reference || focus.receipt} · {focus.member} ·{' '}
+                    {focus.owner ?? 'Unassigned'} ·{' '}
+                    {focus.bankIssue ||
+                    focus.responseIssue ||
+                    focus.acknowledgmentIssue ||
+                    focus.referenceIssues?.length ||
+                    exception(focus) ? (
+                      <ReviewBadge row={focus} open={() => showNote(focus)} />
+                    ) : (
+                      human(focus.claim)
+                    )}
+                  </p>
+                </>
+              )}
               {c && batch && (
                 <>
                   {reservationWarning && (
@@ -515,10 +563,22 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     </div>
                   )}
                   {tab === 'Exceptions' && (
-                    <div className="op-line">
-                      <strong>Next team · {workstream(focus)}</strong>
+                    <div className="next-step caution exception-step">
+                      <div>
+                        <strong>What happens next · {workstream(focus)}</strong>
+                        {findings.map((code) => (
+                          <p key={code}>
+                            <b>{label(code)}</b> {notes[code]?.[1]}
+                          </p>
+                        ))}
+                        <p>
+                          {c.escalated && c.updates.length
+                            ? c.updates.at(-1)?.note
+                            : primary && notes[primary]?.[2]}
+                        </p>
+                      </div>
                       <Link
-                        className="link"
+                        className="run-button"
                         to={
                           workstream(focus) === 'Finance'
                             ? path('Payments', focus.batch)
@@ -541,34 +601,52 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         ))}
                     </div>
                   )}
-                  <div className="op-line">
-                    Received {stamp(focus.at)}{' '}
-                    <b>
-                      {c.review?.total != null ? money(c.review.total) : 'Unpriced'} ·{' '}
-                      {focus.returned ? 'RETURNED' : c.payment} · {c.remit}
-                    </b>
-                  </div>
+                  {inExceptions ? (
+                    <div className="exception-facts">
+                      <span>
+                        Assigned to<b>{human(focus.owner ?? 'Unassigned')}</b>
+                      </span>
+                      <span>
+                        Payable
+                        <b>{c.review?.total != null ? money(c.review.total) : 'Pending pricing'}</b>
+                      </span>
+                      <span>
+                        Payment<b>{focus.returned ? 'Returned' : human(c.payment)}</b>
+                      </span>
+                      <span>
+                        Remittance<b>{human(c.remit)}</b>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="op-line">
+                      Received {stamp(focus.at)}{' '}
+                      <b>
+                        {c.review?.total != null ? money(c.review.total) : 'Unpriced'} ·{' '}
+                        {focus.returned ? 'RETURNED' : c.payment} · {c.remit}
+                      </b>
+                    </div>
+                  )}
                   <div className="op-grid">
-                    <section>
-                      <h3>History</h3>
+                    <EvidenceSection folded={inExceptions} title="History">
                       {c.events.map((e, i) => (
                         <div className="op-line" key={i}>
                           {stamp(e.at)}{' '}
                           <span>
-                            {e.action.replaceAll('_', ' ')} · {e.actor}{' '}
-                            {e.amount !== null && money(e.amount)}
+                            {human(e.action)} · {e.actor} {e.amount !== null && money(e.amount)}
                           </span>
                         </div>
                       ))}
                       {c.updates.map((u) => (
                         <div key={u.revision}>
-                          <p>{stamp(u.at)} · {u.owner} · {u.note}</p>
+                          <p>
+                            {stamp(u.at)} · {u.owner} · {u.note}
+                          </p>
                           <InvestigationHistory entry={u} />
                         </div>
                       ))}
-                    </section>
-                    <section>
-                      <h3>Archive and outbound files</h3>
+                    </EvidenceSection>
+                    <EvidenceSection folded={inExceptions} title="Archive and outbound files">
+                      <p>{focus.reference || focus.receipt}</p>
                       <p>Receipt · {c.receipt}</p>
                       <p>
                         Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
@@ -641,47 +719,48 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           ))}
                         </details>
                       )}
-                    </section>
+                    </EvidenceSection>
                   </div>
                   {['HELD', 'REJECTED'].includes(c.claim) && (
-                    <div className="tools">
-                      <h2>Reprocess in a fresh local run</h2>
-                      <select
-                        aria-label="Replay reference"
-                        value={revision}
-                        onChange={(e) => change(e.target.value)}
-                      >
-                        <option value="">Baseline references</option>
-                        {versions.data?.map((v) => (
-                          <option key={v.version}>{v.version}</option>
-                        ))}
-                      </select>
-                      <button
-                        className="run-button"
-                        disabled={!can('start')}
-                        onClick={() => {
-                          turn(0);
-                          setQuery('');
-                          filter('');
-                          send({
-                            action: 'start',
-                            id: crypto.randomUUID(),
-                            replayOf: c.id,
-                            trigger: settings.trigger,
-                            empty: settings.empty,
-                            ...(revision ? { referenceVersion: revision } : {}),
-                          });
-                        }}
-                      >
-                        {['bad-isa', 'reused-control'].includes(c.scenario)
-                          ? 'Correct envelope and replay'
-                          : 'Replay with references'}
-                      </button>
-                      <small>
-                        Runs all 14 scenarios with the selected schedule and roster. The original
-                        remains unchanged.
-                      </small>
-                    </div>
+                    <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run">
+                      <div className="tools">
+                        <select
+                          aria-label="Replay reference"
+                          value={revision}
+                          onChange={(e) => change(e.target.value)}
+                        >
+                          <option value="">Baseline references</option>
+                          {versions.data?.map((v) => (
+                            <option key={v.version}>{v.version}</option>
+                          ))}
+                        </select>
+                        <button
+                          className="run-button"
+                          disabled={!can('start')}
+                          onClick={() => {
+                            turn(0);
+                            setQuery('');
+                            filter('');
+                            send({
+                              action: 'start',
+                              id: crypto.randomUUID(),
+                              replayOf: c.id,
+                              trigger: settings.trigger,
+                              empty: settings.empty,
+                              ...(revision ? { referenceVersion: revision } : {}),
+                            });
+                          }}
+                        >
+                          {['bad-isa', 'reused-control'].includes(c.scenario)
+                            ? 'Correct envelope and replay'
+                            : 'Replay with references'}
+                        </button>
+                        <small>
+                          Runs all 14 scenarios with the selected schedule and roster. The original
+                          remains unchanged.
+                        </small>
+                      </div>
+                    </EvidenceSection>
                   )}
                 </>
               )}
@@ -701,137 +780,157 @@ export function Operations({ simulation }: { simulation: boolean }) {
               <Link to={path(tab)}>All runs</Link>
             </div>
           )}
-          {tab === 'Exceptions' &&
-            runs
-              .filter((r) => r.problem)
-              .map((r) => (
-                <div key={r.id} className="op-line panel">
-                  {short(r.id)} · {r.problem}
-                  <button
-                    disabled={!can('retry')}
-                    className="link"
-                    onClick={() => send({ action: 'retry', id: r.id })}
+          {(!inExceptions || !focus) && (
+            <>
+              {tab === 'Exceptions' &&
+                runs
+                  .filter((r) => r.problem)
+                  .map((r) => (
+                    <div key={r.id} className="op-line panel">
+                      {short(r.id)} · {r.problem}
+                      <button
+                        disabled={!can('retry')}
+                        className="link"
+                        onClick={() => send({ action: 'retry', id: r.id })}
+                      >
+                        Retry run
+                      </button>
+                    </div>
+                  ))}
+              <section className="panel">
+                <div className="tools">
+                  <h2>
+                    {tab} <em>{list.length}</em>
+                  </h2>
+                  <input
+                    type="search"
+                    aria-label="Search across runs"
+                    placeholder="Claim, member, receipt, bank or file"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      turn(0);
+                    }}
+                  />
+                  <select
+                    aria-label="Filter state"
+                    value={status}
+                    onChange={(e) => {
+                      filter(e.target.value);
+                      turn(0);
+                    }}
                   >
-                    Retry run
+                    <option value="">All states</option>
+                    {Array.from(
+                      new Set(
+                        rows.flatMap((r) => [
+                          r.claim,
+                          r.payment,
+                          r.remit,
+                          ...reasons(r),
+                          ...r.docs.map((d) => d.kind),
+                        ]),
+                      ),
+                    )
+                      .filter(Boolean)
+                      .sort()
+                      .map((k) => (
+                        <option key={k} value={k}>
+                          {label(k)}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Claim / Run</th>
+                        <th>Received</th>
+                        <th>{tab === 'Files' ? 'Inbound / archive' : 'Claim'}</th>
+                        <th>
+                          {tab === 'Files' ? 'Outbound' : inExceptions ? 'Next team' : 'Payment'}
+                        </th>
+                        <th>Review</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.slice(page * 12, page * 12 + 12).map((r) => (
+                        <tr key={r.id}>
+                          <td data-field="Claim / Run">
+                            {tab === 'Claims' ? (
+                              <Link className="link" to={review(r)}>
+                                {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
+                              </Link>
+                            ) : (
+                              <button
+                                className="link"
+                                onClick={() => {
+                                  change('');
+                                  navigate(
+                                    inExceptions && owner
+                                      ? { tab, team: owner, claim: r.id }
+                                      : { tab, claim: r.id },
+                                  );
+                                }}
+                              >
+                                {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
+                              </button>
+                            )}
+                            <small>
+                              {!inExceptions && short(r.batch) + ' · '}
+                              {r.member}
+                            </small>
+                          </td>
+                          <td data-field="Received">{stamp(r.at)}</td>
+                          <td data-field={tab === 'Files' ? 'Inbound / archive' : 'Claim'}>
+                            {tab === 'Files' ? preview(r) : human(r.claim)}
+                          </td>
+                          <td
+                            data-field={
+                              tab === 'Files' ? 'Outbound' : inExceptions ? 'Next team' : 'Payment'
+                            }
+                          >
+                            {tab === 'Files' ? (
+                              <button
+                                className="link"
+                                onClick={() => navigate({ tab, claim: r.id })}
+                              >
+                                {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
+                              </button>
+                            ) : inExceptions ? (
+                              workstream(r)
+                            ) : r.returned ? (
+                              'Returned'
+                            ) : (
+                              human(r.payment)
+                            )}
+                          </td>
+                          <td data-field="Review">
+                            <ReviewBadge row={r} open={() => showNote(r)} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {!list.length && <p className="empty">No matching claims.</p>}
+                <div className="op-line">
+                  <button className="link" disabled={!page} onClick={() => turn(page - 1)}>
+                    Previous
+                  </button>
+                  Page {page + 1}
+                  <button
+                    className="link"
+                    disabled={(page + 1) * 12 >= list.length}
+                    onClick={() => turn(page + 1)}
+                  >
+                    Next
                   </button>
                 </div>
-              ))}
-          <section className="panel">
-            <div className="tools">
-              <h2>
-                {tab} <em>{list.length}</em>
-              </h2>
-              <input
-                type="search"
-                aria-label="Search across runs"
-                placeholder="Claim, member, receipt, bank or file"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  turn(0);
-                }}
-              />
-              <select
-                aria-label="Filter state"
-                value={status}
-                onChange={(e) => {
-                  filter(e.target.value);
-                  turn(0);
-                }}
-              >
-                <option value="">All states</option>
-                {Array.from(
-                  new Set(
-                    rows.flatMap((r) => [
-                      r.claim,
-                      r.payment,
-                      r.remit,
-                      ...reasons(r),
-                      ...r.docs.map((d) => d.kind),
-                    ]),
-                  ),
-                )
-                  .filter(Boolean)
-                  .sort()
-                  .map((k) => (
-                    <option key={k} value={k}>
-                      {label(k)}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Claim / Run</th>
-                    <th>Received</th>
-                    <th>{tab === 'Files' ? 'Inbound / archive' : 'Claim'}</th>
-                    <th>{tab === 'Files' ? 'Outbound' : 'Payment'}</th>
-                    <th>Review</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.slice(page * 12, page * 12 + 12).map((r) => (
-                    <tr key={r.id}>
-                      <td data-field="Claim / Run">
-                        {tab === 'Claims' ? (
-                          <Link className="link" to={review(r)}>
-                            {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
-                          </Link>
-                        ) : (
-                          <button
-                            className="link"
-                            onClick={() => {
-                              change('');
-                              navigate({ tab, claim: r.id });
-                            }}
-                          >
-                            {r.scenario.replaceAll('-', ' ')} · {short(r.id)}
-                          </button>
-                        )}
-                        <small>
-                          {short(r.batch)} · {r.member}
-                        </small>
-                      </td>
-                      <td data-field="Received">{stamp(r.at)}</td>
-                      <td data-field={tab === 'Files' ? 'Inbound / archive' : 'Claim'}>
-                        {tab === 'Files' ? preview(r) : human(r.claim)}
-                      </td>
-                      <td data-field={tab === 'Files' ? 'Outbound' : 'Payment'}>
-                        {tab === 'Files' ? (
-                          <button className="link" onClick={() => navigate({ tab, claim: r.id })}>
-                            {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
-                          </button>
-                        ) : r.returned ? (
-                          'Returned'
-                        ) : (
-                          human(r.payment)
-                        )}
-                      </td>
-                      <td data-field="Review">
-                        <ReviewBadge row={r} open={() => showNote(r)} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!list.length && <p className="empty">No matching claims.</p>}
-            <div className="op-line">
-              <button className="link" disabled={!page} onClick={() => turn(page - 1)}>
-                Previous
-              </button>
-              Page {page + 1}
-              <button
-                className="link"
-                disabled={(page + 1) * 12 >= list.length}
-                onClick={() => turn(page + 1)}
-              >
-                Next
-              </button>
-            </div>
-          </section>
+              </section>
+            </>
+          )}
           {tab === 'Files' && (
             <Link to="/demo/intake">View all receipts including transport-only files</Link>
           )}

@@ -274,3 +274,48 @@
   min-height: 44px;
   font-size: 16px;
 }
+
+.manual-review {
+  margin-top: 16px;
+}
+.manual-review > button,
+.ops .exception-step .run-button {
+  background: var(--rez-action-blue);
+  min-height: 44px;
+  text-align: center;
+}
+.manual-review > button:hover,
+.ops .exception-step .run-button:hover {
+  background: var(--rez-primary);
+}
+.manual-review > div {
+  padding: 16px;
+  margin-top: 14px;
+  border: 1px solid #d5e2f3;
+  background: white;
+  border-radius: 10px;
+}
+.manual-review .run-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+}
+.runs .manual-review label {
+  display: grid;
+  min-width: 0;
+}
+.manual-review :is(input,select) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 8px;
+  border: 1px solid #bfd1ec;
+  border-radius: 8px;
+  background: white;
+}
+@media(max-width: 600px) {
+  .manual-review button {width: 100%;}
+  .manual-review > div {padding: 12px;}
+}

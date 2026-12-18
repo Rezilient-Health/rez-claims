@@ -650,7 +650,6 @@ h3 {
 .employee-session .run-actions { margin-top:14px; }
 
 .command-alert[role='alert'] {
-  border-left: 4px solid #b23c24;
   background: #fff6ef;
   color: #802e1d;
   padding: 16px;

@@ -77,6 +77,13 @@ try {
           assert.equal(await launch.count(), 0);
           assert.equal(await nextCard.getByText('AI recommendation').count(), 0);
           assert.deepEqual(await size(), initial);
+          const demoUrl = page.url();
+          await planStep('Review manually');
+          await nextCard.getByRole('button', { name: 'Escalate review' }).waitFor();
+          assert.equal(page.url(), demoUrl);
+          assert.equal(new URL(page.url()).pathname, '/demo/flow');
+          await planStep('Close manual review');
+          assert.deepEqual(demo.list(), saved);
           await tap(toggle, 'Enable AI assistance');
           assert.deepEqual(await size(), initial);
           assert.equal(
@@ -285,8 +292,14 @@ try {
       assert.ok(
         await page.getByRole('button', { name: 'Confirm separate encounter' }).isDisabled(),
       );
+      const manualUrl = page.url();
+      await tap(page.getByRole('switch', { name: 'Show AI investigation guidance' }), 'Disable AI');
+      await command('Review manually');
       await tap(page.locator('.encounter-check label'), 'Verify separate visit');
       await command('Confirm separate encounter');
+      await page.locator('.manual-review > button[aria-expanded="false"]').waitFor();
+      await command('Review manually');
+      assert.equal(page.url(), manualUrl);
       await page.getByRole('button', { name: 'Approve claim' }).waitFor();
       assert.equal(demo.list().find((c) => c.id === 'WM-10482').stage, 'review');
       assert.deepEqual(errors, []);
