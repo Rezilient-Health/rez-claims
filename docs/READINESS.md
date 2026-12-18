@@ -31,6 +31,10 @@ This review includes updated local evidence for signed synthetic sessions, audit
 
 ## Pilot handoff
 
+In Operations → Tests, expand **Pilot decisions** under Scenario evidence. The six reviews cover decisions 1–11 and launch gate H2.3. The JSON download includes the same list in `pilotReviews` even when the scenario list is filtered. Each entry names the reviewers or identifies an unassigned owner and lists the evidence to collect. Decision 11 appears in two reviews because payment grouping and employee authentication have different owners.
+
+The checklist is a read-only snapshot of the decision register. Update `apps/web/src/PilotReviews.tsx` alongside changes to that register. A scenario passing, payment reconciling or recovery drill succeeding leaves the reviews pending.
+
 Use the [decision register](DECISIONS.md) for ownership and the [14-case inventory](LOCAL_EVIDENCE.md#partner-scenario-inventory) for evidence by scenario. Collect references to approved test evidence in the controlled system. Keep claim files, private workbooks and credentials out of Git.
 
 | Review | Evidence still required to proceed |

@@ -291,6 +291,22 @@ try {
   assert.equal(pilotSnapshot.scenarios.length, 14);
   assert.ok(pilotSnapshot.scenarios.every((s) => s.baseline === 'Passed' && s.issues.length === 0));
   assert.equal(pilotSnapshot.approvals, 0);
+  const reviews = pilotSnapshot.pilotReviews;
+  assert.equal(reviews.length, 6);
+  assert.deepEqual(
+    [...new Set(reviews.flatMap((review) => review.references))].sort(),
+    ['1', '10', '11', '2', '3', '4', '5', '6', '7', '8', '9', 'H2.3'],
+  );
+  const decisions = evidence.getByText('Pilot decisions · 6 reviews pending');
+  await decisions.click();
+  for (const review of reviews) {
+    assert.equal(review.status, 'Pending');
+    const row = evidence.getByRole('listitem').filter({ hasText: review.area });
+    await row.getByText(review.reviewers, { exact: true }).waitFor();
+    await row.getByText(review.evidence, { exact: true }).waitFor();
+  }
+  await checkPhonePanel(p, evidence);
+  await decisions.click();
   const manual = p.getByRole('region', { name: 'Manual 835 review' });
   assert.equal(await manual.getByText('Pending', { exact: true }).count(), 2);
   await manual.locator('summary').click();
@@ -841,6 +857,7 @@ try {
   assert.equal(paid.remittance, 'SENT');
   assert.equal(paid.next, 'Await 835 response');
   // The specialist retained the original price, but this is no longer a clean baseline.
+  assert.deepEqual(paidReport.pilotReviews, reviews);
   assert.equal(paidReport.manualRemittance.cases[0].status, 'Check evidence');
   await manual.getByText(/Escalation history/).waitFor();
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);

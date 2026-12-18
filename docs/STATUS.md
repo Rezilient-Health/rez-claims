@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G3.32 verify deployed reconciliation and approval holds against saved history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.42 surface outstanding pilot decisions in Operations and the evidence export · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G3.31 verify payment register and audit exports against cross-run bank evidence |
-| Current item | G3.32 verify deployed reconciliation and approval holds against saved history |
+| Previous item | G3.32 verify deployed reconciliation and approval holds against saved history |
+| Current item | H2.42 surface outstanding pilot decisions in Operations and the evidence export |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 5ae3200 |
-| Scope / paths | Run isolated Operations and Demo drills, refresh local web and API only, read-only synthetic workspace navigation and register checks. No migrations or editing history. |
-| Next concrete step | Reconcile outstanding pilot inputs with the decision register and identify remaining independent implementation work |
+| Branch / base | feat/patient-link-alerts / 01da9d8 |
+| Scope / paths | PilotEvidence, pilot review checklist, Operations browser and readiness docs. Synthetic evidence only. H2.41 requires human input and remains open. |
+| Next concrete step | Collect controlled evidence references for decisions 1–11 and H2.3 from the responsible reviewers. Keep unassigned roles open. |
 | Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G3.32 evidence below. |
+| Verification | See dated H2.42 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1435,3 +1435,7 @@ The payment register and local bank totals now pause for a bank evidence conflic
 ### December 18, 2026 — G3.32 verify deployed reconciliation and approval holds against saved history — awaiting_review
 
 Operations desktop and mobile plus 24 independent Demo scenarios passed. Refreshed only the local web and API services. Read-only smoke verified HTTP 409 and no attachment for all 45 disputed full-register requests across 82 runs, visible rows with paused bank totals and exports on representative claims, and all three missing actor alert paths. Checked 320, 660 and 1440 pixels. Demo replay verified 214 saved actions and 12 generated steps. All 1,128 synthetic claims preserved. No manual edits to historical records, external contact or financial release. H2.41 remains open for human acceptance and partner inputs.
+
+### December 18, 2026 — H2.42 surface outstanding pilot decisions in Operations and the evidence export — awaiting_review
+
+Operations Tests and the scenario JSON now share six pending pilot reviews covering decisions 1–11 and H2.3. Updated docs/READINESS.md and scripts/operations-browser.mjs. TypeScript build, web build, both pilot triggers, isolated PostgreSQL desktop and mobile Operations including specialist notes and unresolved follow-up, and all 24 Demo scenarios passed. Refreshed only the local web container. Read-only checks passed at 320, 660 and 1440 pixels with 1,128 claims in 82 runs, 214 saved Demo actions and 12 generated steps. All 45 incomplete historical registers remain held. H2.41 awaits external decisions. No acceptance granted or partner contact.

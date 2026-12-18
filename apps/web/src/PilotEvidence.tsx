@@ -1,3 +1,4 @@
+import { PilotReviews, pilotReviews } from './PilotReviews.js';
 import { PartnerChecks } from './PartnerChecks.js';
 import { useRecoveryStatus } from './RecoveryStatusPanel.js';
 import { useState } from 'react';
@@ -33,6 +34,7 @@ export function PilotEvidence({
       run: batch.id,
       remitTrigger: batch.trigger,
       manualRemittance: manual,
+      pilotReviews,
       reviewReadiness: readinessSummary(batch),
       approvals: approved.length,
       reconciled: reconciled.length,
@@ -113,6 +115,7 @@ export function PilotEvidence({
           Pass counts cover synthetic intake, expected prices or holds, and acknowledgments. Payment
           progress is tracked separately. Partner validation remains open.
         </p>
+        <PilotReviews />
         <div className="tools">
           <select
             aria-label="Scenario evidence filter"
