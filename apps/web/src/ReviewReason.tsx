@@ -1,3 +1,4 @@
+import { reservationHold } from './claimTasks.js';
 import { remittanceGuidance } from './remittanceProblem.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useContext, useEffect, useRef } from 'react';
@@ -52,6 +53,21 @@ export const notes: Record<string, Note> = {
     'Review rejected payout',
     'The bank rejected the payment instruction. The amount remains reserved.',
     'Finance should compare the original instruction and rejection. No payout or 835 was issued.',
+  ],
+  MISSING_BATCH_APPROVAL: [
+    'Batch approval missing',
+    'The original list of claims approved for this reservation is unavailable.',
+    'Finance should compare the saved batch approval with each claim and the reserved total. Keep payment paused.',
+  ],
+  MISSING_PAYMENT_ACTOR: [
+    'Posting identity missing',
+    'The approval or reservation is missing the identity of the person who recorded it.',
+    'Finance should check the original posting and audit trail. Keep payment paused until the identity is verified.',
+  ],
+  RESERVATION_MISMATCH: [
+    'Reservation mismatch',
+    'The reserved funds could not be verified against the approval and payment history.',
+    'Finance should compare the original approval, amount and trace before releasing any funds.',
   ],
   APPROVAL_AUDIT_CONFLICT: [
     'Check approval audit',
@@ -292,6 +308,10 @@ export function reasons(row: CaseRow) {
   const primary = exception(row);
   return [
     ...new Set([
+      ...(row.missingBatchApproval ? ['MISSING_BATCH_APPROVAL'] : []),
+      ...(row.missingPaymentActor ? ['MISSING_PAYMENT_ACTOR'] : []),
+      ...(row.reservationIssue && !row.missingBatchApproval && !row.missingPaymentActor
+        ? ['RESERVATION_MISMATCH'] : []),
       ...(row.approvalAuditIssue
         ? ['APPROVAL_AUDIT_CONFLICT']
         : row.bankIssue
@@ -309,6 +329,8 @@ export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
   const { origin } = useContext(QueueNavigation);
   if (
     row.escalated &&
+    !reservationHold(row) &&
+    !row.approvalAuditIssue &&
     !row.bankIssue &&
     !row.responseIssue &&
     !row.acknowledgmentIssue &&
@@ -388,6 +410,15 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
           </section>
         );
       })}
+      {(reservationHold(row) || row.approvalAuditIssue) && (
+        <Link
+          className="claim-button"
+          state={{ fromReviewQueue: !!origin }}
+          to={'/operations?tab=Payments&run=' + row.batch + '&claim=' + row.id}
+        >
+          Review payment evidence
+        </Link>
+      )}{' '}
       <Link className="link" state={origin} to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
         Open claim history →
       </Link>

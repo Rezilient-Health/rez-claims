@@ -25,6 +25,8 @@ In **Demo → Review queue**, select **Escalated** and use **Payment hold**. The
 | Bank settlement | Finance compares the corrected confirmation with the original trace and approved amount. | Settlement and reconciliation. Funds remain reserved. |
 | Bank return | Finance reviews the full return and closes the case unpaid. | No replacement payment is authorized. The original 835 stays acknowledged. |
 
+In the main **Review queue**, select **On hold** and choose **Finance** under **Filter by Team**. Use **All reasons** to select **Batch approval missing**, **Posting identity missing** or **Reservation mismatch**. Open the reason and choose **Review payment evidence**. Compare the recorded approval, reservation, trace and posting identities. **Back to review queue** preserves the current filters. A claim can be approved for pricing while payment remains paused. An independent 835 issue may also require Operations review.
+
 Use **Any receipt age** on either review queue to narrow the list and status counts by the date received. Days follow the calendar shown in your browser. For example, **7+ days old** includes claims received seven calendar days ago. **Age unavailable** includes future timestamps. Receipt age stays independent of time in escalation or with a team.
 
 **Total escalation time** starts when the hold opens. **Current team wait** restarts when responsibility changes. Recording an 835 rejection review can move the next action from Operations to Demo Bank and back to Operations after settlement. Neither handoff clears the rejection. Use **View open corrections** for earlier runs.

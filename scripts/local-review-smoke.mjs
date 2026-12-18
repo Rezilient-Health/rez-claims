@@ -147,6 +147,32 @@ try {
   }
   console.log('Reservation conflicts', disputed.length, 'missing acceptance',
     disputed.filter((row) => row.missingAcceptance).length);
+  // Match each filtered queue across pages by full claim ID. A shared
+  // reservation trace can affect several independent claims.
+  for (const [reason, flag] of [
+    ['MISSING_BATCH_APPROVAL', 'missingBatchApproval'],
+    ['MISSING_PAYMENT_ACTOR', 'missingPaymentActor'],
+  ]) {
+    const expected = data.rows.filter((r) => r[flag]).map((r) => r.id);
+    if (!finance || !expected.length) continue;
+    const target = new URLSearchParams({ team: 'finance', status: 'On hold', reason });
+    await page.goto(origin + '/?' + target);
+    const list = page.locator('.live-list');
+    await list.getByRole('heading', { name: 'On hold ' + expected.length, exact: true }).waitFor();
+    const seen = [];
+    for (let start = 0; start < expected.length; start += 10) {
+      if (start) await list.getByRole('button', { name: 'Next page' }).click();
+      await list.locator('footer').filter({ hasText: (start + 1) + '–' }).waitFor();
+      const ids = await list.locator('tbody tr td:first-child a').evaluateAll(
+        (links) => links.map((link) => new URL(link.href).searchParams.get('claim')),
+      );
+      assert.equal(await list.locator('tbody tr').filter({ hasText: 'Payment paused' }).count(), ids.length);
+      seen.push(...ids);
+    }
+    assert.deepEqual(seen.sort(), expected.sort());
+    await fit();
+    console.log('Verified Finance holds against payment evidence', flag, seen.length);
+  }
   // Compare the Finance alert pages to the exact approved claims in the report.
   const affected = data.rows.filter((row) => row.missingPaymentActor && row.claim === 'APPROVED');
   if (finance && affected.length) {

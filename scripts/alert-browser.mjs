@@ -208,6 +208,29 @@ await browserSandbox((lab) =>
         "UPDATE local_events SET actor_id=$2 WHERE claim_id=$1 AND action='RESERVE'",
         [rows[1].id, actor],
       );
+      const checkFinanceQueue = async (reason) => {
+        const target = new URLSearchParams({ team: 'finance', status: 'On hold', search: rows[1].id });
+        await page.goto(root + '/?' + target);
+        const list = page.locator('.live-list');
+        await list.getByRole('heading', { name: 'On hold 1', exact: true }).waitFor();
+        const entry = list.locator('tbody tr');
+        await entry.getByText(/Payment paused/).waitFor();
+        assert.equal(await entry.getByText(/Review payout/).count(), 0);
+        assert.equal(await list.locator('option:checked').filter({ hasText: 'Finance · 1' }).count(), 1);
+        await checkPhonePanel(page, list, 6);
+        await entry.getByRole('button', { name: reason }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Review reason' });
+        await dialog.getByRole('link', { name: 'Review payment evidence' }).tap();
+        await page.getByRole('region', { name: 'Finance evidence review' }).waitFor();
+        const params = new URL(page.url()).searchParams;
+        assert.equal(params.get('claim'), rows[1].id);
+        assert.equal(params.get('run'), ids[1]);
+        await page.getByRole('button', { name: 'Back to review queue' }).tap();
+        await entry.getByRole('button', { name: reason }).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('team'), 'finance');
+        await page.getByRole('button', { name: /^Approved/ }).tap();
+        await list.getByText('No matching claims.').waitFor();
+      };
       const checkPayment = async (issue, total) => {
         await page.goto(root + '/operations?tab=Reports');
         const panel = page.getByRole('region', { name: 'Payment evidence', exact: true });
@@ -231,6 +254,7 @@ await browserSandbox((lab) =>
       assert.equal(noActor.missingPaymentActor, true);
       assert.equal(noActor.missingBatchApproval, undefined);
       assert.equal(noActor.reservationIssue, true);
+      await checkFinanceQueue(/Posting identity missing/);
       const actorReview = await checkPayment('Approval or reservation actor ID missing', 1);
       await actorReview.locator('.op-line').filter({ hasText: 'Reservation' })
         .getByText('Actor ID missing').waitFor();
@@ -370,6 +394,7 @@ await browserSandbox((lab) =>
       await page.getByRole('link', { name: 'Review reservation details' }).tap();
       await page.getByText('Approval list unavailable', { exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('run'), ids[1]);
+      await checkFinanceQueue(/Batch approval missing/);
       const batchReview = await checkPayment('Batch approval list missing', 2);
       await batchReview.getByText('Batch approval list missing.').waitFor();
       await batchReview.getByText(/Reservation trace .*Batch unverified/).waitFor();

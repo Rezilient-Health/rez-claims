@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.40 filter both review queues by receipt age · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.52 guide unresolved investigations into specialist follow-up |
-| Current item | E2.40 filter both review queues by receipt age |
+| Previous item | E2.40 filter both review queues by receipt age |
+| Current item | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / ec7ff16 |
-| Scope / paths | Review queue and Demo filters, browser tests and reviewer guidance. Browser-local calendar days. Synthetic only. H2.41 pilot decisions still open. |
-| Next concrete step | Check reservation evidence holds against Finance counts and payment detail links |
-| Next item in phase | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
-| Next queued package | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
+| Branch / base | feat/patient-link-alerts / a82d787 |
+| Scope / paths | Queue, Operations, reviewer guidance, isolated browser and local read-only tests. Do not modify financial records. |
+| Next concrete step | Reconcile commits and acceptance gaps with RP-1718 and the Confluence timeline |
+| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.40 evidence below. |
+| Verification | See dated E2.41 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1511,3 +1511,7 @@ Updated the Local Claims investigation drawer and specialist form. An authorized
 ### December 18, 2026 — E2.40 filter both review queues by receipt age — awaiting_review
 
 Added shared calendar-day receipt filtering in both queues, separate from team and escalation clocks. Web build passed with existing bundle warning. scripts/queue-navigation-browser.mjs passed at 390 and 1440 pixels including the spring clock change, future timestamps, filter recovery and independent Demo calendar dates. Local refresh follows E2.41.
+
+### December 18, 2026 — E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds — awaiting_review
+
+Queue, claim responsibilities and Operations now direct reservation conflicts to Finance and preserve independent evidence checks. Browser checks passed for queue navigation, alerts, concurrent 835 conflicts, bank recovery, all 14 local cases, reports, replays and 24 Demo scenarios. Web build passed with existing bundle warning. Refreshed web only. Local read-only checks matched 42 missing batch approvals and three missing posting identities by full ID across Finance pages at 320, 660 and 1440 pixels. Saved workspace retained 82 runs, 1,128 claims and 214 Demo actions. No changes to ledger or access.

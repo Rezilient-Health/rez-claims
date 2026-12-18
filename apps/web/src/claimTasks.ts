@@ -44,6 +44,10 @@ export function needsPricingRecovery(c: Pick<CaseRow, 'claim' | 'reasons' | 'esc
   return c.claim === 'HELD' && !c.escalated && c.reasons.includes('JOB_EXHAUSTED');
 }
 
+export function reservationHold(row: CaseRow) {
+  return !!(row.reservationIssue || row.missingBatchApproval || row.missingPaymentActor);
+}
+
 // One claim can have independent bank and clearinghouse tasks. Routing is for
 // navigation only. Command permissions and evidence checks remain authoritative.
 export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): Task[] {
@@ -56,11 +60,18 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
       }))
     : c.docs;
   const returned = local ? c.events.some((e) => e.action === 'PAYMENT_RETURNED') : c.returned;
-  if (c.acknowledgmentIssue) return [task('Intake', 'admin', 'Verify acknowledgment')];
-  if (c.referenceIssues?.length) return [task('Review', 'admin', 'Verify claim evidence')];
+  const checks: Task[] = [];
+  if (c.acknowledgmentIssue) checks.push(task('Intake', 'admin', 'Verify acknowledgment'));
+  if (c.referenceIssues?.length) checks.push(task('Review', 'admin', 'Verify claim evidence'));
+  const reservation = blocked || (!local && reservationHold(c));
   const financeCheck = c.responseIssue && remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance';
-  if (c.approvalAuditIssue || blocked || c.bankIssue || financeCheck) {
-    const checks = [task('Payment', 'finance', c.approvalAuditIssue ? 'Verify approval audit' : 'Verify payment history')];
+  if (c.approvalAuditIssue || reservation || c.bankIssue || financeCheck) {
+    const title = c.approvalAuditIssue
+      ? 'Verify approval audit'
+      : reservation ? 'Verify reservation evidence' : 'Verify payment history';
+    checks.push(task('Payment', 'finance', title));
+  }
+  if (checks.length) {
     if (c.responseIssue && !financeCheck)
       checks.push(task('Remittance', 'admin', c.missingAcceptance ? 'Verify 999 acceptance' : 'Verify 835 history'));
     return checks;

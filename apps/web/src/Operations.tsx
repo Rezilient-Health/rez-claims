@@ -3,7 +3,7 @@ import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
 import { paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
-import { claimTasks, needsPricingRecovery, taskLabel } from './claimTasks.js';
+import { claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
@@ -347,6 +347,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
   const issues = rows.filter(
     (row) =>
+      reservationHold(row) || row.approvalAuditIssue ||
       row.bankIssue ||
       row.responseIssue ||
       row.acknowledgmentIssue ||
@@ -363,7 +364,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       (i) => i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
     )
       ? 'Operations'
-      : r.bankIssue ||
+      : reservationHold(r) || r.approvalAuditIssue || r.bankIssue ||
           (r.responseIssue && remittanceTeam(r.responseProblem, r.missingAcceptance) === 'Finance')
         ? 'Finance'
         : r.responseIssue || r.acknowledgmentIssue
@@ -707,7 +708,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   <p>
                     {focus.reference || focus.receipt} · {focus.member} ·{' '}
                     {focus.owner ?? 'Unassigned'} ·{' '}
-                    {focus.bankIssue ||
+                    {reservationHold(focus) || focus.approvalAuditIssue || focus.bankIssue ||
                     focus.responseIssue ||
                     focus.acknowledgmentIssue ||
                     focus.referenceIssues?.length ||
@@ -1150,6 +1151,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {paymentFocus && (
         <section className="panel claim-payment" aria-label="Claim payment">
+          {location.state?.fromReviewQueue && (
+            <button className="claim-button" onClick={() => goTo(-1)}>
+              Back to review queue
+            </button>
+          )}
           {location.state?.paymentAlert && (
             <button className="claim-button" onClick={() => goTo(-1)}>
               {location.state.paymentAlert === 'alerts' ? 'Back to alerts' : 'Back to run'}
