@@ -31,8 +31,15 @@ try {
     if (request.method() === 'POST') {
       const command = request.postDataJSON();
       if (command.id === 'WM-10479') {
-        assert.equal(command.action, 'Reopen');
-        assert.equal(command.revision, 0);
+        assert.equal(
+          command.action,
+          [
+            'Request updated provider roster',
+            'Reject provider match',
+            'Request updated provider roster',
+            'Confirm provider match',
+          ][command.revision - 4],
+        );
       } else {
         assert.equal(command.id, 'WM-10481');
         assert.equal(command.revision, intercepted++);
@@ -109,27 +116,34 @@ try {
   await p.getByRole('heading', { name: /^Escalated ·/ }).waitFor();
   const assist = p.getByRole('switch', { name: 'Show AI investigation guidance' });
   const intakeCard = p.locator('.flow-detail .next-step');
-  const reopen = intakeCard.getByRole('button', { name: 'Reopen for review' });
-  await reopen.waitFor();
+  const requestRoster = button('Request updated provider roster');
+  await requestRoster.waitFor();
   await intakeCard.getByText('AI recommendation').waitFor();
-  assert.equal(await intakeCard.locator('button').count(), 1);
-  assert.equal(await button('Investigate with AI').count(), 0);
+  await intakeCard.getByText('DEMO-RALEIGH-CAMPUS').waitFor();
+  for (const name of [
+    'Reopen for review',
+    'Investigate with AI',
+    'Archive file',
+    'Approve claim',
+    'Resolve hold',
+    'Confirm provider match',
+  ])
+    assert.equal(await button(name).count(), 0);
   await checkPhonePanel(p, intakeCard);
-  assert.equal(await assist.getAttribute('aria-checked'), 'true');
   await assist.click();
   await p.reload();
-  await assist.waitFor();
-  assert.equal(await assist.getAttribute('aria-checked'), 'false');
-  assert.equal(await p.locator('.investigation-note').count(), 0);
   await intakeCard.getByText('What happens next').waitFor();
-  await reopen.waitFor();
-  assert.equal(await intakeCard.locator('button').count(), 1);
+  await requestRoster.click();
+  await intakeCard.getByText('Updated provider roster', { exact: true }).waitFor();
+  await checkPhonePanel(p, intakeCard);
+  await button('Reject provider match').click();
+  await intakeCard.getByText(/proposed match was rejected/).waitFor();
   await assist.click();
-  await intakeCard.getByText('AI recommendation').waitFor();
-  assert.equal(await plan.count(), 0);
+  await requestRoster.click();
+  await button('Confirm provider match').click();
+  await button('Price claim').waitFor();
+  assert.equal(await button('Approve claim').count(), 0);
   assert.equal(intercepted, 0);
-  await reopen.click();
-  await button('Archive file').waitFor();
   await p.goto(root + '/demo');
   await p.getByRole('link', { name: 'WM-10481', exact: true }).click();
   await checkEvidenceLayout(p);

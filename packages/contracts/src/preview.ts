@@ -42,6 +42,15 @@ export const ReviewAction = z.enum([
   'Check eligibility',
   'Price claim',
   'Resolve hold',
+  'Request updated provider roster',
+  'Confirm provider match',
+  'Reject provider match',
+  'Request coverage history',
+  'Confirm active coverage',
+  'Reject coverage match',
+  'Request fee schedule entry',
+  'Confirm schedule entry',
+  'Reject schedule entry',
   'Escalate review',
   'Simulate missing 837',
   'Restore earlier 837',
@@ -138,4 +147,71 @@ export function demoCompanionVisit(claim: Claim, claims: Claim[]) {
     other.serviceDate !== claim.serviceDate
     ? other
     : undefined;
+}
+
+// These commands only apply to the synthetic walkthrough. A returned record must
+// be compared with the 837 before a reviewer can confirm the specific correction.
+const resolutions = {
+  'Provider unmatched': {
+    team: 'Benefits',
+    request: 'Request updated provider roster',
+    confirm: 'Confirm provider match',
+    reject: 'Reject provider match',
+  },
+  'Eligibility gap': {
+    team: 'Benefits',
+    request: 'Request coverage history',
+    confirm: 'Confirm active coverage',
+    reject: 'Reject coverage match',
+  },
+  'Rate missing': {
+    team: 'Pricing',
+    request: 'Request fee schedule entry',
+    confirm: 'Confirm schedule entry',
+    reject: 'Reject schedule entry',
+  },
+} as const;
+
+export function demoResolution(c: Claim) {
+  if (c.stage !== 'held' || c.resolved || !Object.hasOwn(resolutions, c.reason)) return null;
+  const issue = resolutions[c.reason as keyof typeof resolutions];
+  const last = c.history.at(-1)?.action;
+  if (
+    last !== 'Check eligibility' &&
+    last !== 'Price claim' &&
+    last !== issue.request &&
+    last !== issue.reject
+  )
+    return null;
+  return { ...issue, received: last === issue.request, rejected: last === issue.reject };
+}
+
+export function demoBillingProvider(c: Claim) {
+  return 'DEMO-' + c.facility.toUpperCase().replaceAll(' ', '-');
+}
+
+// Older walkthroughs allowed a reviewer to reopen an exception at receipt.
+// Offer only the outstanding simulated checks, stopping before any decision.
+export function demoRemainingChecks(c: Claim): Action[] {
+  if (c.resolved || c.reason === 'Manual review') return [];
+  const lastReset = c.history.reduce(
+    (start, e, i) =>
+      e.action === 'Restart demo' || e.action === 'Resubmit correction' ? i + 1 : start,
+    0,
+  );
+  if (
+    !c.history.slice(lastReset).some((e) => e.action === 'Reopen' || e.action === 'Escalate') &&
+    c.status !== 'Escalated'
+  )
+    return [];
+  const checks: [DemoStage, Action][] = [
+    ['receipt', 'Archive file'],
+    ['gateway', 'Accept interchange'],
+    ['intake', 'Accept claim'],
+    ['eligibility', 'Check eligibility'],
+  ];
+  if (c.reason === 'Rate missing' || c.reason === 'Potential duplicate')
+    checks.push(['pricing', 'Price claim']);
+  const start = checks.findIndex(([stage]) => stage === c.stage);
+  return start < 0 ? [] : checks.slice(start).map(([, action]) => action);
 }

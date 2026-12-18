@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.19 distinguish escalation age from current team wait · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.23 resolve Demo exceptions at the failed check · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.22 show one direct recommendation for reopening intake |
-| Current item | E2.19 distinguish escalation age from current team wait |
+| Previous item | E2.19 distinguish escalation age from current team wait |
+| Current item | E2.23 resolve Demo exceptions at the failed check |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / e6f4782 |
-| Scope / paths | Queue, case details, operations projection, synthetic database and browser tests. |
-| Next concrete step | Review timing and address issue-specific Demo resolution |
-| Next item in phase | E2.23 resolve Demo exceptions at the failed check |
-| Next queued package | E2.23 resolve Demo exceptions at the failed check |
+| Branch / base | feat/patient-link-alerts / 04eaf68 |
+| Scope / paths | Demo fixtures, transition checks, issue-specific evidence, 837 presentation and responsive tests. Preserve prior synthetic histories. |
+| Next concrete step | Review simulated issue resolution and expose per-claim audit trails |
+| Next item in phase | E2.24 review the audit trail from each claim |
+| Next queued package | E2.24 review the audit trail from each claim |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.19 evidence below. |
+| Verification | See dated E2.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1043,3 +1043,7 @@ Escalated Demo receipts show a single Reopen for review action with AI on or off
 ### December 17, 2026 — E2.19 distinguish escalation age from current team wait — awaiting_review
 
 The Operations projection derives open request and team assignment times from review revisions. Queue filters, claim detail and Demo show both waits. Missing times remain unknown. npm run check passed 164 tests. Isolated browser checks passed for filters and return navigation. npm run test:exchange verified transfers, notes and closure in disposable PostgreSQL databases over synthetic loopback HTTP and SFTP. Review pending.
+
+### December 17, 2026 — E2.23 resolve Demo exceptions at the failed check — awaiting_review
+
+Untouched Demo escalations use generated intake and referral events. Saved histories resume from the recorded checkpoint. Benefits and Pricing cases require a request and explicit decision, with rejection retaining the hold. Duplicate review compares sample encounter times. npm run check passed 166 tests. Isolated Operations and three mobile Demo checks passed including provider rejection, subsequent verification and separate pricing. All corrections use sample data, no partner requests. Human review pending.

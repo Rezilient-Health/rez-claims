@@ -1,3 +1,4 @@
+import { demoResolution } from '@rez-claims/contracts';
 import { EvidenceCard } from './EvidenceCard.js';
 import type { Claim, LocalRuns } from '@rez-claims/contracts';
 import { reviewReadiness } from '@rez-claims/domain/review-readiness';
@@ -92,7 +93,11 @@ export function DemoReviewChecks({ claim }: { claim: Claim }) {
         <li>999 and 277CA · {accepted ? 'Accepted' : 'Check intake'}</li>
         <li>
           Sample pricing ·{' '}
-          {history.some((e) => e.action === 'Price claim') ? 'Recorded' : 'Pending'}
+          {history.some((e) => e.action === 'Price claim') &&
+          !demoResolution(claim) &&
+          claim.stage !== 'pricing'
+            ? 'Recorded'
+            : 'Pending'}
         </li>
         <li>
           {exception

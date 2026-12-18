@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { demoCompanionVisit, type Action } from '@rez-claims/contracts';
+import { demoRemainingChecks, demoCompanionVisit, type Action } from '@rez-claims/contracts';
 import { createPreview } from '@rez-claims/api';
 
 function fixture(t: TestContext, index: number) {
@@ -81,14 +81,37 @@ test('legacy history still replays, but cannot bypass a duplicate hold', (t) => 
 });
 
 test('eligibility and missing rate exceptions require resolution before pricing can finish', (t) => {
-  for (const index of [2, 3, 5]) {
+  for (const [index, request, confirm, reject] of [
+    [2, 'Request coverage history', 'Confirm active coverage', 'Reject coverage match'],
+    [3, 'Request updated provider roster', 'Confirm provider match', 'Reject provider match'],
+    [5, 'Request fee schedule entry', 'Confirm schedule entry', 'Reject schedule entry'],
+  ] as const) {
     const { get, attempt, run, replay } = fixture(t, index);
-    run(...toEligibility, 'Check eligibility');
+    if (index !== 3) run(...toEligibility, 'Check eligibility');
     if (index === 5) run('Price claim');
     assert.equal(get().stage, 'held');
     assert.equal(attempt('Approve claim'), false);
-    run('Resolve hold');
+    assert.deepEqual(get().flowActions, [request]);
+    for (const invalid of [
+      'Resolve hold',
+      confirm,
+      'Approve claim',
+      'Price claim',
+      'Reopen',
+      'Prepare payment run',
+    ] as const)
+      assert.equal(attempt(invalid), false);
+    run(request);
+    replay();
+    assert.equal(attempt('Approve claim'), false);
+    assert.equal(attempt('Resolve hold'), false);
+    run(reject);
+    assert.equal(get().resolved, false);
+    assert.equal(attempt(confirm), false);
+    run(request, confirm);
     assert.equal(get().stage, 'pricing');
+    assert.equal(attempt('Approve claim'), false);
+    assert.equal(get().history.filter((e) => e.action === 'Archive file').length, 1);
     run('Price claim', 'Escalate review', 'Resolve hold');
     assert.equal(get().stage, 'review');
     run('Approve claim');
@@ -356,4 +379,38 @@ test('Demo records assistance only for a confirmed referral and replays the same
   assert.equal(get().history.at(-1)?.assisted, undefined);
   assert.equal(assisted('Escalate review'), false);
   replay();
+});
+
+test('existing reopened provider walkthrough resumes after its recorded archive', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'legacy-provider-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const id = 'WM-10479';
+  const events = ['Reopen', 'Escalate', 'Reopen', 'Archive file'].map((action, revision) => ({
+    id,
+    revision,
+    action,
+    at: new Date().toISOString(),
+  }));
+  writeFileSync(join(dir, 'review-history.json'), JSON.stringify(events));
+  const demo = createPreview(dir);
+  const read = () => demo.list().find((c) => c.id === id)!;
+  assert.deepEqual(read().history, events);
+  const pending = demoRemainingChecks(read());
+  assert.deepEqual(pending, ['Accept interchange', 'Accept claim', 'Check eligibility']);
+  for (const action of pending)
+    assert.ok(demo.update({ id, action, revision: read().history.length }));
+  assert.deepEqual(read().flowActions, ['Request updated provider roster']);
+  assert.deepEqual(createPreview(dir).list(), demo.list());
+});
+test('preloaded duplicate referrals have already passed intake and stop at review', (t) => {
+  for (const index of [10, 17]) {
+    const { get, attempt, run, replay } = fixture(t, index);
+    assert.equal(get().stage, 'held');
+    assert.equal(get().history.at(-1)?.action, 'Escalate review');
+    assert.equal(attempt('Reopen'), false);
+    assert.equal(attempt('Approve claim'), false);
+    run('Resolve hold');
+    assert.equal(get().stage, 'review');
+    replay();
+  }
 });

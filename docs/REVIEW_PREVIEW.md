@@ -1,8 +1,12 @@
 # WakeMed claim walkthrough
 
-[Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. For an escalated sample at receipt, choose **Reopen for review** to begin intake. During processing, use **Resolve hold** for a review hold or submit a corrected 837 for a rejected submission. Demo has separate history from Operations.
+[Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. Demo keeps its own history separate from Operations.
 
-For an escalated receipt such as WM-10479, **Reopen for review** is the single next action with assistance on or off. It starts intake and leaves later checks and approvals in place. **Investigate with AI** is for unresolved evidence or competing options.
+## Resolve the displayed exception
+
+[WM-10479](http://127.0.0.1:4311/demo/flow?claim=WM-10479) opens at provider verification in a fresh walkthrough. Compare the submitted facility, billing provider and service date with the missing roster entry. Choose **Request updated provider roster**. Review the simulated response. Rejecting the match keeps the hold. Confirming the match resumes pricing with the original intake acknowledgments. Approval remains a separate decision.
+
+If an older walkthrough was reopened before provider verification, **Continue to provider review** runs only the remaining simulated intake checks. Existing archive and response history stays intact. Use **Request coverage history** for an eligibility gap or **Request fee schedule entry** for a missing rate. A duplicate requires a comparison of both visits. No partner request is sent.
 
 At the review or hold stage with **AI assistance** off, choose **Review manually** under **What happens next**. The available actions open inside the current Demo claim. Escalation, resolution and approval are separate decisions. Closing the panel without choosing an action leaves the walkthrough unchanged.
 
@@ -87,7 +91,7 @@ These views are read-only summaries from synthetic records. They contain no orig
 ## Follow a claim
 
 1. Open [WM-10481](http://127.0.0.1:4311/demo/flow?claim=WM-10481) for a standard claim. Archive the submission, accept the file to return a 999 and accept the claim to return a 277CA. Rejecting the interchange or an exact duplicate stops processing until a corrected submission arrives.
-2. Verify the member and provider, then price the services. [WM-10480](http://127.0.0.1:4311/demo/flow?claim=WM-10480) pauses at coverage verification. **Resolve hold** applies the displayed sample finding and returns the claim to pricing. An escalation during manual review returns to review after resolution. Both paths require explicit claim approval.
+2. Verify the member and provider, then price the services. [WM-10480](http://127.0.0.1:4311/demo/flow?claim=WM-10480) pauses at coverage verification. **Request coverage history** displays the sample enrollment. Verify the member and dates before choosing **Confirm active coverage** to resume pricing. An escalation during manual review returns to review after resolution. Both paths require explicit claim approval.
 3. Approve the claim and prepare a payment run. [Payments](http://127.0.0.1:4311/demo/pipeline?view=payments) shows the employer, payment trace and current state. Each run has its own fictional $5,000 account. **Simulate shortfall** leaves the account $50 short and blocks release. Replenish it and repeat the check.
 4. Confirm funding and switch to the simulated approver role. **Approve & reserve funds** reduces the available balance. **Pay WakeMed via Demo Bank** initiates the transfer. The amount remains reserved until simulated settlement.
 5. Send the 835 and inspect it in [Outbound](http://127.0.0.1:4311/demo/pipeline?view=outbound). Check the claim reference, billed lines, adjustments, payment total and shared trace. Match the incoming 999 to acknowledge delivery. The bank still owes the transfer.

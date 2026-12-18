@@ -7,7 +7,14 @@ import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { NavLink, useLocation, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
-import { PreviewQueue, ReviewStatus, type Claim, type Command } from '@rez-claims/contracts';
+import {
+  demoRemainingChecks,
+  demoResolution,
+  PreviewQueue,
+  ReviewStatus,
+  type Claim,
+  type Command,
+} from '@rez-claims/contracts';
 import { Pipeline } from './Pipeline.js';
 import { stageLabel } from './demoModel.js';
 import { ClaimFlow } from './ClaimFlow.js';
@@ -28,6 +35,31 @@ const date = (s: string) =>
   });
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+function nextReview(c: Claim) {
+  const issue = demoResolution(c);
+  if (issue) return issue.team + ' · ' + (issue.received ? 'Review response' : issue.request);
+  switch (c.stage) {
+    case 'returned':
+      return 'Finance · Check returned funds';
+    case 'returnReviewed':
+      return 'Finance · Follow-up required';
+    case 'replyMismatch':
+      return 'Operations · Match 835 delivery';
+    case 'bankMismatch':
+    case 'bankCorrection':
+      return 'Finance · Verify settlement';
+    case 'receipt':
+      return 'Review escalation';
+    case 'held':
+      if (c.reason === 'Check patient link') return 'Operations · Verify original 837';
+      if (c.reason === 'Check duplicate evidence') return 'Operations · Restore earlier 837';
+      if (c.reason === 'Potential duplicate') return 'Compare visits';
+      return 'Resolve hold';
+    default:
+      return 'Review correction';
+  }
+}
+
 function Badge({ claim }: { claim: Claim }) {
   return (
     <span className={'badge tone' + statuses.indexOf(claim.status)}>
@@ -80,7 +112,19 @@ export function Demo() {
   const claims = query.data ?? [];
   const claim = claims.find((c) => c.id === selected);
   const mutation = useMutation({
-    mutationFn: (command: Command) => load(command),
+    mutationFn: async (command: Command) => {
+      const selected = claims.find((c) => c.id === command.id);
+      const pending = selected && demoRemainingChecks(selected);
+      if (!pending?.length || command.action !== pending[0]) return load(command);
+      let result = claims;
+      for (const action of pending) {
+        const current = result.find((c) => c.id === command.id);
+        if (!current || !current.flowActions.includes(action))
+          throw Error('Check the current claim before continuing.');
+        result = await load({ id: command.id, revision: current.history.length, action });
+      }
+      return result;
+    },
     onSuccess: (data, cmd) => {
       client.setQueryData(['demo', 'claims'], data);
       if (!flow) notify(cmd.id + ' · ' + data.find((c) => c.id === cmd.id)!.status);
@@ -269,27 +313,7 @@ export function Demo() {
                           : c.stage === 'rejected'
                             ? 'Duplicate'
                             : c.reason}
-                        {c.status === 'Escalated' && (
-                          <small>
-                            {c.stage === 'returned'
-                              ? 'Finance · Check returned funds'
-                              : c.stage === 'returnReviewed'
-                                ? 'Finance · Follow-up required'
-                                : c.stage === 'replyMismatch'
-                                  ? 'Operations · Match 835 delivery'
-                                  : c.stage === 'bankMismatch' || c.stage === 'bankCorrection'
-                                    ? 'Finance · Verify settlement'
-                                    : c.stage === 'receipt'
-                                      ? 'Review escalation'
-                                      : c.stage === 'held'
-                                        ? c.reason === 'Check patient link'
-                                          ? 'Operations · Verify original 837'
-                                          : c.reason === 'Check duplicate evidence'
-                                            ? 'Operations · Restore earlier 837'
-                                            : 'Resolve hold'
-                                        : 'Review correction'}
-                          </small>
-                        )}
+                        {c.status === 'Escalated' && <small>{nextReview(c)}</small>}
                       </td>
                       <td data-field="Billed">{total(c)}</td>
                       <td>
@@ -429,17 +453,18 @@ export function Demo() {
             </p>
             {mutation.isError && <p role="alert">{mutation.error.message}</p>}
             <div className="actions">
-              {claim.actions.map((action) => (
-                <button
-                  disabled={mutation.isPending}
-                  key={action}
-                  onClick={() =>
-                    mutation.mutate({ id: claim.id, revision: claim.history.length, action })
-                  }
-                >
-                  {action}
-                </button>
-              ))}
+              {!demoRemainingChecks(claim).length &&
+                claim.actions.map((action) => (
+                  <button
+                    disabled={mutation.isPending}
+                    key={action}
+                    onClick={() =>
+                      mutation.mutate({ id: claim.id, revision: claim.history.length, action })
+                    }
+                  >
+                    {action}
+                  </button>
+                ))}
             </div>
           </article>
         )}

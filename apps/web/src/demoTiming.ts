@@ -1,4 +1,4 @@
-import type { Claim } from '@rez-claims/contracts';
+import { demoResolution, type Claim } from '@rez-claims/contracts';
 
 // Only actions within the current uninterrupted hold can establish these times.
 export function demoTiming(c: Claim) {
@@ -10,6 +10,13 @@ export function demoTiming(c: Claim) {
     case 'receipt':
       return last.action === 'Escalate' ? sameTeam('Reviewer', last.at) : missing;
     case 'held': {
+      const issue = demoResolution(c);
+      if (issue) {
+        const start = [...c.history]
+          .reverse()
+          .find((e) => e.action === 'Check eligibility' || e.action === 'Price claim');
+        return sameTeam(issue.team, start?.at);
+      }
       if (last.action === 'Compare 837 and registry')
         return sameTeam('Operations', c.history.at(-2)?.at);
       if (last.action === 'Simulate patient mismatch') return sameTeam('Operations', last.at);

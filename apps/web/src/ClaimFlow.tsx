@@ -1,3 +1,4 @@
+import { DemoResolution } from './DemoResolution.js';
 import { EscalationWait } from './EscalationWait.js';
 import { demoTiming } from './demoTiming.js';
 import { ManualReview } from './ManualReview.js';
@@ -11,6 +12,8 @@ import { useState } from 'react';
 import { Investigation, useAssistance } from './Investigation.js';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  demoRemainingChecks,
+  demoResolution,
   demoCompanionVisit,
   demoDelivery,
   disputedDelivery,
@@ -99,6 +102,12 @@ function describe(c: Claim): [string, string, string] {
         : 'The individual details match the original record. Discard the proposed link and return this claim to the reviewer. Approval is still required.',
     ];
   }
+  if (c.stage === 'held' && c.reason === 'Potential duplicate')
+    return [
+      'Claims specialist',
+      c.evidence,
+      'Compare the visit records below. Confirm only if the two submissions represent separate visits. Otherwise keep the hold.',
+    ];
   const resolution =
     c.history.at(-1)?.action === 'Confirm original patient link'
       ? 'Operations verified the original patient link.'
@@ -308,18 +317,28 @@ export function ClaimFlow({
     claims[0]!;
   const otherVisit = demoCompanionVisit(c, claims);
   const [showSteps, toggleSteps] = useState(false);
-  const escalatedReceipt = c.status === 'Escalated' && c.stage === 'receipt';
+  const issue = demoResolution(c);
+  const pending = demoRemainingChecks(c);
+  const escalatedReceipt =
+    pending.length > 0 || (c.status === 'Escalated' && c.stage === 'receipt');
   const canInvestigate = c.stage === 'held' || c.stage === 'review';
-  const [owner, summary, next] = escalatedReceipt
-    ? [
-        'Claims reviewer',
-        c.evidence,
-        'Reopen the claim to start the intake checks. Reopening does not approve payment or clear later validation holds.',
-      ]
-    : describe(c);
+  const [owner, summary, next] = issue
+    ? [issue.team, c.evidence, '']
+    : escalatedReceipt
+      ? [
+          'Claims reviewer',
+          c.evidence,
+          pending.length
+            ? 'Continue this Demo at the existing checkpoint. Run only the remaining simulated checks before reviewing the exception. No claim or payment is approved.'
+            : 'Reopen this claim for intake checks.',
+        ]
+      : describe(c);
   const action = c.history.at(-1)?.action;
-  const index =
-    c.stage === 'held'
+  const index = issue
+    ? issue.team === 'Pricing'
+      ? 4
+      : 3
+    : c.stage === 'held'
       ? action === 'Check eligibility'
         ? 3
         : action === 'Price claim'
@@ -481,7 +500,9 @@ export function ClaimFlow({
           </div>
           {(escalatedReceipt || canInvestigate) && assistance.control}
           <div className={'next-step ' + (held ? 'caution' : '')}>
-            {escalatedReceipt ? (
+            {issue ? (
+              <DemoResolution claim={c} assisted={assistance.enabled} submit={submit} busy={busy} />
+            ) : escalatedReceipt ? (
               <div
                 className={assistance.enabled ? 'ai-next intake-next' : 'intake-next'}
                 aria-live="polite"
@@ -494,9 +515,19 @@ export function ClaimFlow({
                   type="button"
                   className={assistance.enabled ? 'ai-launch' : 'run-button'}
                   disabled={busy}
-                  onClick={() => submit('Reopen')}
+                  onClick={() => submit(pending[0] ?? 'Reopen')}
                 >
-                  Reopen for review
+                  {pending.length
+                    ? 'Continue to ' +
+                      (c.reason === 'Provider unmatched'
+                        ? 'provider'
+                        : c.reason === 'Eligibility gap'
+                          ? 'coverage'
+                          : c.reason === 'Rate missing'
+                            ? 'pricing'
+                            : 'duplicate') +
+                      ' review'
+                    : 'Reopen for review'}
                 </button>
               </div>
             ) : assistance.enabled && canInvestigate ? (
@@ -522,7 +553,8 @@ export function ClaimFlow({
                 <p>{next}</p>
               </>
             )}
-            {assistance.enabled &&
+            {!issue &&
+              assistance.enabled &&
               (c.stage === 'held' ||
                 (c.stage === 'review' && c.flowActions.includes('Resolve hold'))) && <p>{next}</p>}
             {otherVisit && c.flowActions.includes('Confirm original patient link') && (
@@ -543,7 +575,8 @@ export function ClaimFlow({
             )}
             {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
             {error && <p role="alert">{error}</p>}
-            {!escalatedReceipt &&
+            {!issue &&
+              !escalatedReceipt &&
               (canInvestigate && !assistance.enabled ? (
                 <ManualReview key={c.id + ':' + c.run + ':' + c.history.length}>
                   <strong>

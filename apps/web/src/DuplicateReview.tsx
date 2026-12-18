@@ -101,8 +101,16 @@ export function DemoDuplicate({ claim }: { claim: Claim }) {
   };
   return (
     <Comparison
-      current={current}
-      original={{ ...current, reference: exact ? claim.id : 'Example prior reference' }}
+      current={
+        exact
+          ? current
+          : { ...current, lines: [...current.lines, 'Demo visit B · Checked in at 3 PM'] }
+      }
+      original={{
+        ...current,
+        reference: exact ? claim.id : 'Example prior reference',
+        lines: exact ? current.lines : [...current.lines, 'Demo visit A · Checked in at 9 AM'],
+      }}
       exact={exact}
       demo
       resolved={claim.resolved}

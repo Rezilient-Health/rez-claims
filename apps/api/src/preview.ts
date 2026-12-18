@@ -2,6 +2,7 @@ import { assertBalanced } from '@rez-claims/domain';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  demoResolution,
   demoCompanionVisit,
   demoDelivery,
   disputedDelivery,
@@ -161,6 +162,11 @@ function patientHold(c: Claim) {
 
 function flow(claim: Claim, claims: Claim[]): Transitions {
   if (claim.stage === 'receipt') return transitions.receipt;
+  const issue = demoResolution(claim);
+  if (issue) {
+    if (!issue.received) return { [issue.request]: 'held' };
+    return { [issue.confirm]: 'pricing', [issue.reject]: 'held' };
+  }
   if (patientHold(claim)) {
     if (!demoCompanionVisit(claim, claims)) return {};
     return claim.history.at(-1)?.action === 'Simulate patient mismatch'
@@ -213,6 +219,7 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
       action === 'Mark reviewed' ? 'Reviewed' : action === 'Escalate' ? 'Escalated' : 'In review';
     return;
   }
+  const verified = action === demoResolution(claim)?.confirm;
   claim.stage = destination;
   if (destination === 'receipt') {
     claim.run++;
@@ -220,7 +227,7 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
     claim.status = 'Pending';
   } else if (action === 'Archive file') {
     claim.status = 'Pending';
-  } else if (action === 'Resolve hold' || action === 'Confirm original patient link') {
+  } else if (verified || action === 'Resolve hold' || action === 'Confirm original patient link') {
     claim.resolved = true;
     claim.status = destination === 'pricing' ? 'Pending' : 'In review';
   } else if (destination === 'review') {
@@ -261,7 +268,14 @@ export function createPreview(directory: string) {
           ? demoDelivery(claim)
           : undefined;
     if (event.replyDelivery !== expectedReply) return false;
-    const destination = flow(claim, claims)[event.action];
+    // Existing local histories predate the evidence exchange. Replay only.
+    const legacyResolution = !persist && event.action === 'Resolve hold' && demoResolution(claim);
+    const legacyRestart = !persist && event.action === 'Restart demo' && demoResolution(claim);
+    const destination = legacyResolution
+      ? 'pricing'
+      : legacyRestart
+        ? 'receipt'
+        : flow(claim, claims)[event.action];
     if (!destination && !available(claim).includes(event.action)) return false;
     if (event.action === 'Approve claim' || event.action === 'Send remittance') {
       const paid = claim.pricedLines.reduce((sum, l) => sum + l.allowed, 0);
@@ -289,8 +303,8 @@ export function createPreview(directory: string) {
       renameSync(file + '.tmp', file);
     }
     events.push(event);
-    claim.history.push(event);
     advance(claim, event.action, destination);
+    claim.history.push(event);
     return true;
   }
   let saved: string;
@@ -302,6 +316,23 @@ export function createPreview(directory: string) {
   }
   for (const event of ReviewEvent.array().parse(JSON.parse(saved))) {
     if (!apply(event, false)) throw new Error('INVALID_PREVIEW_HISTORY');
+  }
+  // Start untouched escalated fixtures at their actual failed check. Existing
+  // histories (including legacy receipt actions) always take precedence.
+  for (const c of claims) {
+    if (c.history.length || c.status !== 'Escalated') continue;
+    const steps: Command['action'][] = [
+      'Archive file',
+      'Accept interchange',
+      'Accept claim',
+      'Check eligibility',
+    ];
+    if (c.reason === 'Potential duplicate') steps.push('Price claim', 'Escalate review');
+    for (const action of steps) {
+      const revision = c.history.length;
+      const at = new Date(Date.parse(c.received + 'T12:00:00Z') + revision * 60000).toISOString();
+      if (!apply({ id: c.id, revision, action, at }, false)) throw Error('INVALID_DEMO_FIXTURE');
+    }
   }
   return {
     list: () =>
