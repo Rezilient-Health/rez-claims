@@ -10,6 +10,8 @@ export async function reviewInBrowser(folder, packet) {
     await page.goto(pathToFileURL(join(folder, 'review.html')).href);
     assert.ok(await page.locator('img').evaluate((img) => img.naturalWidth > 0));
     const rows = packet.flatMap((run) => run.rows);
+    await page.getByText(/Partner acceptance pending/).tap();
+    await page.getByText(/Verify dedicated S3 paths/).waitFor();
     const cards = page.locator('article');
     assert.equal(await cards.count(), 4);
     for (const width of [320, 390, 430, 820, 1440]) {

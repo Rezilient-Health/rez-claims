@@ -1,3 +1,4 @@
+import { PartnerChecks } from './PartnerChecks.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { RejectionFacts } from './RejectionFacts.js';
 import { paymentRoute, outstanding835s } from './demoModel.js';
@@ -213,6 +214,7 @@ function Detail({
                 {balanced ? 'Balanced' : 'Balance mismatch'} · {money(amount.billed)} billed ={' '}
                 {money(amount.allowed)} payable + {money(amount.adjustment)} adjustments
               </p>
+              <PartnerChecks />
             </>
           )}
           {payment &&

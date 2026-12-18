@@ -1,3 +1,4 @@
+import { manualRemittance } from '@rez-claims/domain/review-readiness';
 import { renderReview } from './remittance-review.mjs';
 import { verifyPacket } from './verify-remittance.mjs';
 import { paymentRegister, registerCSV } from '@rez-claims/contracts';
@@ -311,6 +312,9 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         (await batch()).claims.flatMap((c) => c.documents).filter((d) => d.kind === '835').length,
         2,
       );
+      const report = manualRemittance(await batch());
+      assert.equal(report.partnerAcceptance, 'Pending');
+      for (const item of report.cases) assert.equal(item.status, 'Verified locally', item.next);
       packet.push({ trigger, id, rows });
     } finally {
       await worker.close();

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import {
+  manualRemittance,
   pilotEvidence,
   reviewReadiness,
   readinessSummary,
@@ -19,6 +20,8 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         const snapshot = async () => (await store.list(undefined, batch))[0];
         const initial = await snapshot();
         assert.equal(initial.trigger, trigger);
+        const manual = (run) => manualRemittance(run).cases[0];
+        assert.equal(manual(initial).status, 'Pending');
         const rows = pilotEvidence(initial);
         assert.equal(rows.length, 14);
         assert.deepEqual(
@@ -174,6 +177,26 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         }
         assert.equal(await act('reconcile'), 'Reconciled');
         const done = await snapshot();
+        assert.equal(manual(done).status, 'Verified locally', manual(done).next);
+        for (const override of [
+          { s3Demo: true },
+          { referenceVersion: randomUUID() },
+          { trigger: 'UNKNOWN' },
+          { replayOf: randomUUID() },
+          { ready: false },
+        ]) {
+          assert.equal(manual({ ...done, ...override }).status, 'Pending');
+        }
+        for (const mutate of [
+          (c) => (c.submission.type = '837I'),
+          (c) => (c.documents.find((d) => d.kind === '835').sentAt = '2000-01-01T00:00:00Z'),
+          (c) => (c.documents.find((d) => d.kind === '835').summary.claim = 'other'),
+          (c) => c.review.lines[0].adjustment++,
+        ]) {
+          const copy = structuredClone(done);
+          mutate(professional(copy));
+          assert.equal(manual(copy).status, 'Check evidence');
+        }
         for (const mutate of [
           (c) => c.documents.find((d) => d.kind === '835').summary.amount++,
           (c) => (c.documents.find((d) => d.kind === '835').response = '999_REJECTED'),
@@ -185,6 +208,7 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
           mutate(professional(copy));
           assert.equal(check(copy).status, 'Passed');
           assert.ok(check(copy).issues.length);
+          assert.equal(manual(copy).status, 'Check evidence');
           assert.notEqual(check(copy).next, 'Reconciled');
         }
         const post = {
@@ -195,6 +219,7 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
         };
         await store.operate(post);
         await store.operate(post);
+        assert.equal(manual(await snapshot()).status, 'Check evidence');
         const returned = check(await snapshot());
         assert.deepEqual(returned.issues, ['Review bank return']);
         assert.equal(returned.c.events.filter((e) => e.action === 'PAYMENT_RETURNED').length, 1);
@@ -232,6 +257,7 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
           'admin',
         );
         const rejected = await getSecond();
+        assert.equal(manualRemittance(await snapshot()).cases[1].status, 'Check evidence');
         assert.equal(rejected.status, 'Passed');
         assert.deepEqual(rejected.issues, ['Review rejected 835']);
         const delivery = rejected.c.documents.find((d) => d.kind === '835');

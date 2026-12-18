@@ -15,6 +15,16 @@ Run `npm run db:up`, `npm run build` and `npm run test:remittance` from the repo
 
 Run `npm run test:remittance -- --browser` with Playwright Chromium installed to exercise the offline review page at five widths from 320 through 1440 pixels. The drill reads no private workbooks or partner directories. It runs locally and in the validation workflow. No bank or S3 connection is needed.
 
+## Follow the manual cases in Operations
+
+Open **Operations → Tests** and select a built-in local run. **Manual 835 review** shows the professional and facility cases separately. Select **Review 837P** or **Review 837I** to inspect the claim. The intake score can reach 14 of 14 before either case has a payment.
+
+- **Pending** shows the next outstanding step, such as approval or a matching 835 response.
+- **Check evidence** identifies a discrepancy or a returned payment. Follow the claim history and compare the original files before continuing.
+- **Verified locally** requires the fixed service and amounts above, a recorded approval, a matching settlement, a sent 835 with a matching accepted 999 and a reconciled register entry. The local check compares recorded publication time with the configured release event. The packet drill separately checks generation at the trigger.
+
+The pilot JSON includes these results without copying patient details into the checklist. Expand **Partner acceptance pending** in Tests, the Demo 835 view or the offline page to review outstanding inputs. No local result grants release authority.
+
 ## Recheck a saved packet offline
 
 Save the verification command printed by `npm run test:remittance` separately from the generated files. It includes the SHA-256 digest of the manifest. Run it from the repository root with Node 24. No database, network connection or installed packages are required for this check.

@@ -1,3 +1,4 @@
+import { partnerChecks } from '@rez-claims/domain/review-readiness';
 import { readFile } from 'node:fs/promises';
 const money = (n) => '$' + (n / 100).toFixed(2);
 const escape = (value) =>
@@ -94,5 +95,6 @@ ${packet
 <div class="cases">${rows.map((row) => comparison(trigger, row, artifacts)).join('')}</div>`,
   )
   .join('')}
-<p style="margin-top:22px">These JSON fixtures use synthetic rates. Contract approval, production release timing and partner acceptance remain open.</p></main></body></html>`;
+<p style="margin-top:22px">These JSON fixtures use synthetic rates. Contract approval, production release timing and partner acceptance remain open.</p>
+<details><summary>Partner acceptance pending · View requirements</summary><ul>${partnerChecks.map((item) => '<li>' + escape(item) + '</li>').join('')}</ul></details></main></body></html>`;
 }

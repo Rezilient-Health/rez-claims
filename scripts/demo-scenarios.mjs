@@ -326,8 +326,14 @@ try {
         for (const check of await checks.locator('.check-row').all()) {
           await check.click();
           await detail.waitFor();
-          const actionBox = await page.locator('.workflow-actions').boundingBox();
-          assert.ok((await detail.boundingBox()).y > actionBox.y + actionBox.height);
+          // Compare the two cards in the same frame while the sidebar scrolls.
+          assert.ok(
+            await detail.evaluate(
+              (el) =>
+                el.getBoundingClientRect().top >
+                el.parentElement.querySelector('.workflow-actions').getBoundingClientRect().bottom,
+            ),
+          );
           assert.equal(
             await detail.locator(':scope > b').innerText(),
             await check.locator('span').innerText(),
@@ -392,6 +398,9 @@ try {
           await results.getByRole('button', { name: 'Review 835' }).click();
           const drawer = page.getByRole('dialog', { name: '835' });
           await drawer.getByText('Demo · Run 2').waitFor();
+          await drawer.getByText(/Partner acceptance pending/).click();
+          await drawer.getByText(/Verify dedicated S3 paths/).waitFor();
+          assert.ok(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth));
           await drawer.getByRole('button', { name: 'Audit trail' }).click();
           const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
           assert.equal(await audit.getByLabel('Audit run').inputValue(), '2');

@@ -1,3 +1,5 @@
+import { paymentRegister } from '@rez-claims/contracts';
+import { pilotEvidence } from './pilotEvidence.js';
 import { syntheticPreparer } from './reservationEvidence.js';
 import {
   exchangeScenarios,
@@ -215,3 +217,88 @@ export function readinessSummary(batch: LocalRuns[number]) {
   };
 }
 export { pilotEvidence, pilotFollowUp } from './pilotEvidence.js';
+
+export const partnerChecks = [
+  'FinThrive · Confirm test 837P and 837I samples, identifiers, companion guides and control rules.',
+  'WakeMed · Approve pricing and independently confirm billed, adjusted and payable amounts for both cases.',
+  'Finance · Confirm the 835 release point and review both payment traces and balances.',
+  'Operations · Verify dedicated S3 paths, outbound delivery and FinThrive pickup for each file.',
+  'WakeMed · Record test acceptance for both cases and resolve any partner feedback.',
+] as const;
+
+// Fixed expectations for the generated baseline only. Never used to price a claim.
+const examples = [
+  {
+    scenario: 'professional',
+    type: '837P',
+    code: 'VISIT',
+    billed: 30000,
+    adjusted: 17500,
+    paid: 12500,
+  },
+  { scenario: 'facility', type: '837I', code: 'SITE', billed: 60000, adjusted: 20000, paid: 40000 },
+] as const;
+
+export function manualRemittance(batch: LocalRuns[number]) {
+  const readiness = reviewReadiness(batch);
+  const baseline =
+    readiness.complete &&
+    !batch.s3Demo &&
+    !batch.referenceVersion &&
+    !batch.replayOf &&
+    ['INITIATION', 'SETTLEMENT'].includes(batch.trigger);
+  const pilot = baseline ? pilotEvidence(batch) : [];
+  const register = baseline ? paymentRegister(batch).rows : [];
+  const cases = examples.map((expected) => {
+    const result = (status: 'Pending' | 'Check evidence' | 'Verified locally', next: string) => ({
+      ...expected,
+      status,
+      next,
+    });
+    const row = pilot.find((r) => r.scenario === expected.scenario);
+    const c = row?.c;
+    if (!row || !c) return result('Pending', 'Select a complete built-in local run');
+    const review = readiness.rows.find((r) => r.claim.id === c.id);
+    const input = c.submission;
+    const line = c.review?.lines[0];
+    if (row.issues.length) return result('Check evidence', row.next);
+    if (row.status === 'Pending') return result('Pending', row.next);
+    if (!review?.candidate || review.observed === 'Decision mismatch' || c.approvalAuditIssue)
+      return result('Check evidence', review?.issues.join(' · ') || 'Verify the review decision');
+    if (
+      input?.type !== expected.type ||
+      !input.claimReference ||
+      input.billedCents !== expected.billed ||
+      input.lines.length !== 1 ||
+      line?.code !== expected.code ||
+      line.units !== '1' ||
+      line.billed !== expected.billed ||
+      line.adjustment !== expected.adjusted ||
+      line.paid !== expected.paid ||
+      c.review?.total !== expected.paid
+    )
+      return result('Check evidence', 'Compare the 837 and priced service with the sample amounts');
+    const entry = register.find((r) => r.trace === c.id);
+    if (entry?.verification === 'Needs verification')
+      return result('Check evidence', 'Verify the payment register');
+    if (row.next !== 'Reconciled') return result('Pending', row.next);
+    const doc = c.documents.find((d) => d.kind === '835');
+    const released = c.events.find(
+      (e) => e.action === (batch.trigger === 'INITIATION' ? 'INITIATE' : 'SETTLE'),
+    );
+    if (
+      entry?.verification !== 'Verified' ||
+      review.observed !== 'Approved as priced' ||
+      !released ||
+      !doc?.sentAt ||
+      !doc.respondedAt ||
+      !(
+        Date.parse(released.at) <= Date.parse(doc.sentAt) &&
+        Date.parse(doc.sentAt) <= Date.parse(doc.respondedAt)
+      )
+    )
+      return result('Check evidence', 'Verify release timing and acknowledgment');
+    return result('Verified locally', 'Compare the sample files and record independent review');
+  });
+  return { cases, partnerAcceptance: 'Pending' as const, partnerChecks };
+}

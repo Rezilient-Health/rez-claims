@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.33 show role counts below the main review queue status cards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.32 restore main review queue availability and verify refresh recovery |
-| Current item | H2.33 show role counts below the main review queue status cards |
+| Previous item | H2.33 show role counts below the main review queue status cards |
+| Current item | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 8154da9 |
-| Scope / paths | Main review queue, journey styles, browser tests and handoff docs. Use existing task ownership for role counts. |
-| Next concrete step | Review the role filters and resume F3.7 manual remittance evidence |
-| Next item in phase | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
-| Next queued package | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
+| Branch / base | feat/patient-link-alerts / f9db8d6 |
+| Scope / paths | Generated fixtures only. Domain checks, Operations, Demo, offline review and tests. External acceptance remains open. |
+| Next concrete step | Recheck the escalated baseline in the combined browser suite with H2.34 |
+| Next item in phase | F3.8 verify source controls, line counts and cross-document links for each manual test case |
+| Next queued package | F3.8 verify source controls, line counts and cross-document links for each manual test case |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.33 evidence below. |
+| Verification | See dated F3.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1259,3 +1259,7 @@ The older Compose API omitted claim revisions. Reads varied from 173 ms to 12.7 
 ### December 18, 2026 — H2.33 show role counts below the main review queue status cards — awaiting_review
 
 Replaced the separate team and stage panel with role counts below the four status cards. Each role counts each matching claim once, including independent Finance and Operations tasks. Preserved team and stage links and command permissions. Updated Queue.tsx, journey.css, operations-browser.mjs and workspace documentation. The web build and isolated Operations browser suite passed on desktop and mobile across 14 scenarios. Rebuilt only the local web service. Chromium verified all six role counts against filtered lists, combined Pricing and Escalated filters, automatic refresh and claim navigation across 1,128 synthetic claims in 82 runs. Checked widths from 320 to 1440 pixels. Human review pending.
+
+### December 18, 2026 — F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases — awaiting_review
+
+Added manual 835 checks, pilot export, Operations and Demo views and an offline checklist. Build, pilot checks, both remittance settings at five widths, 24 Demo scenarios and handoff passed. Updated the sidebar test to measure both cards in one frame. Operations browser encountered the deliberate Pricing escalation and correctly flagged the case for review. Updated that test expectation for the combined rerun. External acceptance and human review remain open.

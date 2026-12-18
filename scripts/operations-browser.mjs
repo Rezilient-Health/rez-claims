@@ -291,6 +291,16 @@ try {
   assert.equal(pilotSnapshot.scenarios.length, 14);
   assert.ok(pilotSnapshot.scenarios.every((s) => s.baseline === 'Passed' && s.issues.length === 0));
   assert.equal(pilotSnapshot.approvals, 0);
+  const manual = p.getByRole('region', { name: 'Manual 835 review' });
+  assert.equal(await manual.getByText('Pending', { exact: true }).count(), 2);
+  await manual.locator('summary').click();
+  await manual.getByText(/Verify dedicated S3 paths/).waitFor();
+  await manual.locator('summary').click();
+  assert.deepEqual(
+    pilotSnapshot.manualRemittance.cases.map((c) => c.status),
+    ['Pending', 'Pending'],
+  );
+  assert.equal(pilotSnapshot.manualRemittance.partnerAcceptance, 'Pending');
   assert.equal(pilotSnapshot.reviewReadiness.candidates, 5);
   assert.equal(pilotSnapshot.reviewReadiness.pending, 5);
   assert.equal(pilotSnapshot.reviewReadiness.automaticFinalization, false);
@@ -834,6 +844,9 @@ try {
   assert.equal(paid.payment, 'SETTLED');
   assert.equal(paid.remittance, 'SENT');
   assert.equal(paid.next, 'Await 835 response');
+  // The specialist retained the original price, but this is no longer a clean baseline.
+  assert.equal(paidReport.manualRemittance.cases[0].status, 'Check evidence');
+  await manual.getByText(/Escalation history/).waitFor();
   await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
   await p.locator('summary').filter({ hasText: 'Files and history' }).first().click();
   await p.locator('summary').filter({ hasText: 'Review 835' }).first().click();

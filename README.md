@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.33 show role counts below the main review queue status cards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.32 restore main review queue availability and verify refresh recovery | H2.33 show role counts below the main review queue status cards · awaiting_review | Review the role filters and resume F3.7 manual remittance evidence | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
+| H2.33 show role counts below the main review queue status cards | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases · awaiting_review | Recheck the escalated baseline in the combined browser suite with H2.34 | F3.8 verify source controls, line counts and cross-document links for each manual test case |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

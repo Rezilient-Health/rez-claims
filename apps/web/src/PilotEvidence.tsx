@@ -1,8 +1,13 @@
+import { PartnerChecks } from './PartnerChecks.js';
 import { useRecoveryStatus } from './RecoveryStatusPanel.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
-import { pilotEvidence, readinessSummary } from '@rez-claims/domain/review-readiness';
+import {
+  manualRemittance,
+  pilotEvidence,
+  readinessSummary,
+} from '@rez-claims/domain/review-readiness';
 import { human, label } from './ReviewReason.js';
 import { money } from './demoModel.js';
 
@@ -13,6 +18,7 @@ export function PilotEvidence({
   batch: LocalRuns[number];
   canDownload: boolean;
 }) {
+  const manual = manualRemittance(batch);
   const rows = pilotEvidence(batch);
   const [filter, select] = useState('all');
   const flagged = rows.filter((r) => r.issues.length);
@@ -26,6 +32,7 @@ export function PilotEvidence({
       exportedAt: new Date().toISOString(),
       run: batch.id,
       remitTrigger: batch.trigger,
+      manualRemittance: manual,
       reviewReadiness: readinessSummary(batch),
       approvals: approved.length,
       reconciled: reconciled.length,
@@ -60,88 +67,120 @@ export function PilotEvidence({
           ? approved.filter((r) => r.next !== 'Reconciled')
           : rows;
   return (
-    <section aria-label="Scenario evidence" className="pilot-evidence">
-      <div className="op-line">
-        <strong>{rows.filter((x) => x.status === 'Passed').length} of 14 passed</strong>
-        <span>
-          {rows.filter((x) => x.status === 'Failed').length} failed ·{' '}
-          {rows.filter((x) => x.status === 'Pending').length} pending
-        </span>
-        <span>
-          {reconciled.length} of {approved.length} approvals reconciled
-        </span>
-      </div>
-      <p>
-        Pass counts cover synthetic intake, expected prices or holds, and acknowledgments. Payment
-        progress is tracked separately. Partner validation remains open.
-      </p>
-      <div className="tools">
-        <select
-          aria-label="Scenario evidence filter"
-          value={filter}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="all">All scenarios</option>
-          <option value="issues">Evidence issues ({flagged.length})</option>
-          <option value="approved">Approved claims ({approved.length})</option>
-          <option value="open">Open payments ({approved.length - reconciled.length})</option>
-        </select>
-        {canDownload && drill.data !== null && (
-          <button type="button" className="link" disabled={drill.isFetching} onClick={download}>
-            Download all scenarios (JSON)
-          </button>
-        )}
-      </div>
-      {!visible.length && <p>No scenarios match this filter.</p>}
-      {visible.map(({ c, status, target, scenario, next, issues }) => {
-        const title = human(scenario.toUpperCase().replaceAll('-', '_'));
-        const acknowledgments = c?.documents
-          .filter((d) => d.kind !== '835' && d.sent && !d.failed)
-          .map((d) => d.kind)
-          .sort()
-          .join(' + ');
-        return (
-          <article key={scenario}>
-            <div>
-              {c ? (
-                <Link to={'/operations?tab=Claims&run=' + batch.id + '&claim=' + c.id}>
-                  {title}
-                </Link>
-              ) : (
-                <strong>{title}</strong>
-              )}
-              <span>Expected {typeof target === 'number' ? money(target) : label(target)}</span>
-              <span className={'outcome ' + status}>Baseline · {status}</span>
-            </div>
-            <div>
-              <span>
-                Intake ·{' '}
-                {c?.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
-                  ? 'Check patient link'
-                  : c?.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH')
-                    ? 'Check duplicate evidence'
-                    : c?.acknowledgmentIssue
-                      ? 'Check documents'
-                      : acknowledgments || 'Awaiting response'}
-              </span>
-              <span>
-                Claim · {c ? human(c.claim) : 'Awaiting receipt'}{' '}
-                {c?.review?.total != null
-                  ? money(c.review.total)
-                  : c?.reasons.map(label).join(', ')}
-              </span>
-              {c?.escalated && <span>Escalated · {human(c.owner ?? 'REVIEWER')}</span>}
-            </div>
-            <div>
-              <span>
-                Payment · {c && c.claim === 'APPROVED' ? human(c.payment) : 'No approval'}
-              </span>
-              <span>835 · {human(c?.remit ?? 'NONE')}</span>
-              <strong className={issues.length ? 'outcome Failed' : ''}>{next}</strong>
-            </div>
-          </article>
-        );
-      })}
-    </section>
+    <>
+      <section className="manual-remit" aria-label="Manual 835 review">
+        <h3>Manual 835 review</h3>
+        <div>
+          {manual.cases.map((item) => {
+            const claim = rows.find((row) => row.scenario === item.scenario)?.c;
+            return (
+              <section key={item.type}>
+                <strong>
+                  {item.type === '837P' ? 'Professional' : 'Facility'} · {item.type}
+                </strong>
+                <span>
+                  Expected · {money(item.billed)} billed, {money(item.adjusted)} adjusted,{' '}
+                  {money(item.paid)} paid
+                </span>
+                <b>{item.status}</b>
+                <span>{item.next}</span>
+                {claim && (
+                  <Link
+                    className="claim-button"
+                    to={'/runs?batch=' + batch.id + '&claim=' + claim.id}
+                  >
+                    Review {item.type}
+                  </Link>
+                )}
+              </section>
+            );
+          })}
+        </div>
+        <PartnerChecks />
+      </section>
+      <section aria-label="Scenario evidence" className="pilot-evidence">
+        <div className="op-line">
+          <strong>{rows.filter((x) => x.status === 'Passed').length} of 14 passed</strong>
+          <span>
+            {rows.filter((x) => x.status === 'Failed').length} failed ·{' '}
+            {rows.filter((x) => x.status === 'Pending').length} pending
+          </span>
+          <span>
+            {reconciled.length} of {approved.length} approvals reconciled
+          </span>
+        </div>
+        <p>
+          Pass counts cover synthetic intake, expected prices or holds, and acknowledgments. Payment
+          progress is tracked separately. Partner validation remains open.
+        </p>
+        <div className="tools">
+          <select
+            aria-label="Scenario evidence filter"
+            value={filter}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="all">All scenarios</option>
+            <option value="issues">Evidence issues ({flagged.length})</option>
+            <option value="approved">Approved claims ({approved.length})</option>
+            <option value="open">Open payments ({approved.length - reconciled.length})</option>
+          </select>
+          {canDownload && drill.data !== null && (
+            <button type="button" className="link" disabled={drill.isFetching} onClick={download}>
+              Download all scenarios (JSON)
+            </button>
+          )}
+        </div>
+        {!visible.length && <p>No scenarios match this filter.</p>}
+        {visible.map(({ c, status, target, scenario, next, issues }) => {
+          const title = human(scenario.toUpperCase().replaceAll('-', '_'));
+          const acknowledgments = c?.documents
+            .filter((d) => d.kind !== '835' && d.sent && !d.failed)
+            .map((d) => d.kind)
+            .sort()
+            .join(' + ');
+          return (
+            <article key={scenario}>
+              <div>
+                {c ? (
+                  <Link to={'/operations?tab=Claims&run=' + batch.id + '&claim=' + c.id}>
+                    {title}
+                  </Link>
+                ) : (
+                  <strong>{title}</strong>
+                )}
+                <span>Expected {typeof target === 'number' ? money(target) : label(target)}</span>
+                <span className={'outcome ' + status}>Baseline · {status}</span>
+              </div>
+              <div>
+                <span>
+                  Intake ·{' '}
+                  {c?.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+                    ? 'Check patient link'
+                    : c?.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH')
+                      ? 'Check duplicate evidence'
+                      : c?.acknowledgmentIssue
+                        ? 'Check documents'
+                        : acknowledgments || 'Awaiting response'}
+                </span>
+                <span>
+                  Claim · {c ? human(c.claim) : 'Awaiting receipt'}{' '}
+                  {c?.review?.total != null
+                    ? money(c.review.total)
+                    : c?.reasons.map(label).join(', ')}
+                </span>
+                {c?.escalated && <span>Escalated · {human(c.owner ?? 'REVIEWER')}</span>}
+              </div>
+              <div>
+                <span>
+                  Payment · {c && c.claim === 'APPROVED' ? human(c.payment) : 'No approval'}
+                </span>
+                <span>835 · {human(c?.remit ?? 'NONE')}</span>
+                <strong className={issues.length ? 'outcome Failed' : ''}>{next}</strong>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+    </>
   );
 }
