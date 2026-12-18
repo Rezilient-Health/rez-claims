@@ -2,9 +2,9 @@ import { claimTasks, teamNames, phases, taskLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
-import { Overview, type CaseRow } from '@rez-claims/contracts';
+import { Overview, type CaseRow, type Operator } from '@rez-claims/contracts';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { ReviewBadge, ReviewNote, human, label, reasons } from './ReviewReason.js';
 import { Icon } from './Icon.js';
 import { money } from './demoModel.js';
@@ -25,12 +25,12 @@ const group = (r: CaseRow): number =>
 const url = (r: CaseRow) => '/runs?batch=' + r.batch + '&claim=' + r.id;
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
-export function Queue({ activity }: { activity: boolean }) {
+export function Queue({ activity, role }: { activity: boolean; role: Operator | null | undefined }) {
   const now = useReviewTime();
   const [params, set] = useSearchParams();
   const go = useNavigate();
   const { origin } = useContext(QueueNavigation);
-  const [note, show] = useState<CaseRow>();
+  const [noteId, show] = useState<string>();
   const {
     data: result,
     dataUpdatedAt,
@@ -39,7 +39,9 @@ export function Queue({ activity }: { activity: boolean }) {
     isFetching,
   } = useQuery({
     // Keep this read-only snapshot separate from Operations command data.
-    queryKey: ['operations', 'review-queue'],
+    queryKey: ['operations', 'review-queue', role],
+    // Preserve filters in history, but reload claim data after leaving the queue.
+    gcTime: 0,
     queryFn: async ({ signal }) => {
       const res = await fetch('/api/operations', {
         signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]),
@@ -51,6 +53,8 @@ export function Queue({ activity }: { activity: boolean }) {
       if (!res.ok)
         return { message: 'Could not verify queue access. Check your employee session.' };
       const parsed = Overview.safeParse(await res.json().catch(() => null));
+      if (parsed.success && parsed.data.role !== role)
+        return { message: 'Your role changed. Refresh to verify queue access.' };
       return parsed.success
         ? { records: parsed.data }
         : { message: 'Could not verify the queue records. Refresh to check again.' };
@@ -58,14 +62,18 @@ export function Queue({ activity }: { activity: boolean }) {
     retry: false,
     refetchInterval: (q) => (q.state.status === 'error' ? 5000 : 10000),
   });
-  const data = result?.records;
-  const recent = data && now - dataUpdatedAt < 60000;
+  const data = now - dataUpdatedAt < 60000 ? result?.records : undefined;
+  const selected = !activity && noteId ? data?.rows.find((row) => row.id === noteId) : undefined;
+  const note = selected && reasons(selected).length ? selected : undefined;
+  useEffect(() => {
+    if (noteId && !note) show(undefined);
+  }, [noteId, note]);
   const retry = (
     <button className="claim-button" disabled={isFetching} onClick={() => refetch()}>
       {isFetching ? 'Refreshing…' : 'Retry'}
     </button>
   );
-  if (result?.message || (isError && !recent))
+  if (result?.message || (isError && !data))
     return (
       <section className="panel tools" role="alert">
         <span>
@@ -340,7 +348,7 @@ export function Queue({ activity }: { activity: boolean }) {
                     ))}
                   </td>
                   <td>
-                    <ReviewBadge row={r} open={() => show(r)} />
+                    <ReviewBadge row={r} open={() => show(r.id)} />
                   </td>
                 </tr>
               ))}

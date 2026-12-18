@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.36 verify local queue and alert availability after the application refresh · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.37 verify queue refresh recovery during interrupted browser navigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes | H2.36 verify local queue and alert availability after the application refresh · awaiting_review | Check queue cancellation and recovery on navigation while a refresh is still running | H2.37 verify queue refresh recovery during interrupted browser navigation |
+| H2.36 verify local queue and alert availability after the application refresh | H2.37 verify queue refresh recovery during interrupted browser navigation · awaiting_review | Run isolated Operations and Demo rehearsals against the updated queue and refresh the local web UI | H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

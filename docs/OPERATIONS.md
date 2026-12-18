@@ -28,7 +28,7 @@ The local API groups identical polls arriving within 20 milliseconds before a re
 
 The home page reads the Operations overview at `/api/operations`. A successful `/healthz` response alone does not verify the queue. Check `queueClaims`, `queueRuns` and `queueMs` in the local health report. A failure at `review_queue_api_version` means the API is missing claim revisions. Verify migrations and Demo history before updating local services. Preserve the existing database and volumes.
 
-A temporary connection or server failure shows the last recent queue with its refresh time. The queue retries automatically. Access errors and invalid responses hide the records. Claim actions still require fresh claim data and server-side checks. Demo has its own walkthrough records.
+A temporary connection or server failure shows the last recent queue with its refresh time. The queue retries automatically. Access errors, a changed role and invalid responses hide the records and dismiss the review reason. On return from a claim, the queue reads a new snapshot using the saved filters. An open review reason follows the current evidence for its claim. Run `node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs` to rehearse cancellation, changed evidence and denied access in isolated browser fixtures. Claim actions still require fresh claim data and server-side checks. Demo has its own walkthrough records.
 
 ## Verify Demo history before a handoff
 

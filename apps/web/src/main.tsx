@@ -1,5 +1,5 @@
 import { QueueNavigation, queueNavigation } from './queueNavigation.js';
-import { allowed } from '@rez-claims/contracts';
+import { allowed, type Operator } from '@rez-claims/contracts';
 import { EmployeeSession, useEmployeeSession } from './EmployeeSession.js';
 import { Queue } from './Queue.js';
 import { Operations } from './Operations.js';
@@ -65,7 +65,7 @@ function DemoLayout() {
   );
 }
 
-function ReviewHome() {
+function ReviewHome({ role }: { role: Operator | null | undefined }) {
   const activity = useMatch('/activity');
   return (
     <main>
@@ -80,7 +80,7 @@ function ReviewHome() {
           </NavLink>
         )}
       </div>
-      <Queue activity={!!activity} />
+      <Queue activity={!!activity} role={role} />
     </main>
   );
 }
@@ -150,7 +150,7 @@ function Workspace() {
       ) : (
         <ScopedWorkspace key={workspace}>
           <Routes>
-            <Route path="/" element={<ReviewHome />} />
+            <Route path="/" element={<ReviewHome role={session.data?.role} />} />
             <Route
               path="/operations"
               element={<Operations simulation={session.data?.mode === 'simulation'} />}
@@ -158,7 +158,7 @@ function Workspace() {
             <Route path="/runs" element={
               <LocalRunPage signedAdmin={session.data?.role === 'admin' && !!session.data.workspaceKey} />
             } />
-            <Route path="/activity" element={<ReviewHome />} />
+            <Route path="/activity" element={<ReviewHome role={session.data?.role} />} />
             <Route path="/demo" element={<DemoLayout />}>
               <Route index element={<DemoStart />} />
               <Route path="pipeline" element={<Demo />} />
