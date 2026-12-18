@@ -2,7 +2,7 @@
 // submit a claim. Compare the displayed totals to the exact overview rendered.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { FrameworkStatusSchema, Overview, allowed, dailyReport } from '@rez-claims/contracts';
+import { Alerts, FrameworkStatusSchema, Overview, allowed, dailyReport } from '@rez-claims/contracts';
 
 const origin = 'http://127.0.0.1:4311';
 const status = await fetch(origin + '/api/status', { redirect: 'error' });
@@ -92,6 +92,49 @@ try {
     await fit();
     await page.goBack();
     await evidence.waitFor();
+  }
+  // Compare the Finance alert pages to the exact approved claims in the report.
+  const affected = data.rows.filter((row) => row.missingPaymentActor && row.claim === 'APPROVED');
+  if (finance && affected.length) {
+    const seen = new Set();
+    let total;
+    for (let index = 0; total === undefined || index * 10 < total; index++) {
+      const source = origin + '/operations?alerts=' + index + '&alertTeam=Finance';
+      const pending = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return url.pathname === '/api/local-alerts' && url.searchParams.get('team') === 'Finance' &&
+          url.searchParams.get('page') === String(index) && res.ok();
+      });
+      await page.goto(source);
+      const result = Alerts.parse(await (await pending).json());
+      total ??= result.total;
+      assert.equal(result.total, total, 'Finance alert count changed during verification');
+      const panel = page.locator('.operational-alerts');
+      await panel.getByText('Page ' + (index + 1), { exact: true }).waitFor();
+      for (const [position, alert] of result.rows.entries()) {
+        if (!alert.missingActors) continue;
+        const claim = affected.find((row) => row.id === alert.claim && row.batch === alert.batch);
+        assert.ok(claim && !seen.has(claim.id), 'Unexpected or repeated posting alert');
+        seen.add(claim.id);
+        const item = panel.locator('button.work-item').nth(position);
+        await item.getByText(/actor IDs? missing/).waitFor();
+        await item.click();
+        await page.waitForURL(origin + '/operations?tab=Payments&run=' + claim.batch + '&claim=' + claim.id);
+        const detail = page.getByRole('region', { name: 'Finance evidence review' });
+        await detail.waitFor();
+        const missing = detail.locator('.op-line').filter({ hasText: 'Actor ID missing' });
+        assert.equal(await missing.count(), alert.missingActors.length);
+        for (const action of alert.missingActors)
+          await missing.getByText(action === 'APPROVE' ? 'Approval' : 'Reservation', { exact: true }).waitFor();
+        await fit();
+        await page.getByRole('button', { name: 'Back to alerts' }).click();
+        await page.waitForURL(source);
+        await item.getByText(/actor IDs? missing/).waitFor();
+        assert.equal(await panel.getByLabel('Suggested team').inputValue(), 'Finance');
+      }
+    }
+    assert.equal(seen.size, affected.length);
+    console.log('Verified posting alerts against payment evidence', seen.size);
   }
   await page.goto(origin + '/demo/queue');
   await page.getByRole('heading', { name: /All claims/ }).waitFor();

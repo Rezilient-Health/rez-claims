@@ -26,7 +26,7 @@ The alert carries only the names of the affected actions. The payment view reads
 
 Keep the original history intact. Recover only from verified matching records. If they are unavailable, leave the hold in place.
 
-Run `node scripts/local-review-smoke.mjs` after refreshing the local web app. Chromium allows only same-origin GET requests. For each missing approval or actor category present in the Finance report, the check compares every payment link with the current overview and opens one affected claim. It checks the evidence and page width at 320, 660 and 1440 pixels. A count of zero skips navigation for that category. Use the [isolated alert drill](LOCAL_EVIDENCE.md) to exercise both cases on demand.
+Run `node scripts/local-review-smoke.mjs` after refreshing the local web app. Chromium allows only same-origin GET requests. For each missing approval or actor category present in the Finance report, the check compares every payment link with the current overview and opens one affected claim. It checks the evidence and page width at 320, 660 and 1440 pixels. For missing actor IDs it also checks every Finance alert against the report, opens the flagged postings and verifies return to the same team and page. A count of zero skips navigation for that category. Use the [isolated alert drill](LOCAL_EVIDENCE.md) to exercise both cases on demand.
 
 ## Check the main review queue
 

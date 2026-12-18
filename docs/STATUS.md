@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G2.6 check the Finance alert handoff for missing posting identities · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.7 verify deployed alert navigation and report consistency against preserved synthetic history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G2.5 verify reservation evidence navigation against existing synthetic history |
-| Current item | G2.6 check the Finance alert handoff for missing posting identities |
+| Previous item | G2.6 check the Finance alert handoff for missing posting identities |
+| Current item | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 3bcb601 |
-| Scope / paths | Finance alert API, Operations and run tools navigation, isolated browser drills. Preserve audit history and payment holds. H2.41 awaits human inputs. |
-| Next concrete step | Refresh only the synthetic API and web services and compare the Finance alert scope with the saved payment evidence |
-| Next item in phase | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
-| Next queued package | G2.7 verify deployed alert navigation and report consistency against preserved synthetic history |
+| Branch / base | feat/patient-link-alerts / 695f9f7 |
+| Scope / paths | Local web and API refresh, read-only scripts/local-review-smoke.mjs, isolated signed bank review. H2.41 and historical recovery await authoritative inputs. |
+| Next concrete step | Check whether reused bank references can bypass the daily report hold through source or date filters |
+| Next item in phase | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers |
+| Next queued package | G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G2.6 evidence below. |
+| Verification | See dated G2.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1415,3 +1415,7 @@ Refreshed only the synthetic web container. Read-only smoke passed on the previe
 ### December 18, 2026 — G2.6 check the Finance alert handoff for missing posting identities — awaiting_review
 
 The approval audit alert now identifies missing approval and reservation posting IDs without disclosing actor values or duplicating the alert. Both alert panels open the affected payment. Returning to the Operations alert list preserves team and page. Updated the runbook. TypeScript and web builds, 200 workspace tests, isolated PostgreSQL alerts and Operations at mobile and desktop widths, and all 24 Demo scenarios passed. Tested approval only, reservation only, both and stale alert after fixture recovery. No historical changes, live service calls or release decisions. Deployment verification follows in G2.7.
+
+### December 18, 2026 — G2.7 verify deployed alert navigation and report consistency against preserved synthetic history — awaiting_review
+
+Refreshed only local web and API services without migrations. Read-only verification matched all three missing actor alerts with their exact claim, run and posting, including return navigation. Checked 320, 660 and 1440 pixels, 1,128 claims, 82 runs, 42 missing batch approvals and all 214 saved Demo actions. Signed test employee browser drill passed rejected and pending instructions, lookup-only recovery, blocked early settlement, bank confirmation and returns against isolated PostgreSQL. No historical data changes. H2.41 and live acceptance remain open.
