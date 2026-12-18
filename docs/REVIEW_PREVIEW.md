@@ -6,6 +6,8 @@ For an escalated receipt such as WM-10479, **Reopen for review** is the single n
 
 At the review or hold stage with **AI assistance** off, choose **Review manually** under **What happens next**. The available actions open inside the current Demo claim. Escalation, resolution and approval are separate decisions. Closing the panel without choosing an action leaves the walkthrough unchanged.
 
+The Escalated queue can sort and filter by total time or current team wait. Only recorded Demo events supply times. Missing history appears as **Time unavailable**.
+
 After opening a claim, the walkthrough’s **Review queue** link and the Demo **Review queue** tab restore the last search, status, employer, review reason and page in this tab. The filters survive a refresh and switching to another visit. Updated claims appear only if they still match. Choose **Reset** to clear filters.
 
 Below the current action, **Claim evidence** groups **Review checks**, **Patient and coverage** and **Services and rates**. Open one card at a time. The selected card moves above the others and uses the full width. The Demo shows sample pricing only once the walkthrough reaches that stage.

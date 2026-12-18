@@ -273,3 +273,9 @@
   border-radius: 8px;
   padding: 12px;
 }
+.escalation-wait {
+  display: flex;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  color: #52677a;
+}

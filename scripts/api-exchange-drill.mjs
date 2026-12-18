@@ -164,7 +164,8 @@ for (const transport of ['HTTPS', 'SFTP'])
       const original = (await store.overview()).rows.find(
         (row) => row.id === run.claims.find((c) => c.scenario === 'professional').id,
       );
-      assert.ok(original.escalatedAt);
+      assert.equal(original.escalatedAt, (await claim()).updates.at(-1).at);
+      assert.equal(original.teamSince, original.escalatedAt);
       await move(
         'review_update',
         { operation: 'ASSIGN', owner: 'BENEFITS', note: 'Check benefits first.' },
@@ -173,6 +174,11 @@ for (const transport of ['HTTPS', 'SFTP'])
       const transferred = (await store.overview()).rows.find((row) => row.id === original.id);
       assert.equal(transferred.escalatedAt, original.escalatedAt);
       assert.equal(transferred.owner, 'BENEFITS');
+      assert.equal(transferred.teamSince, (await claim()).updates.at(-1).at);
+      await move('review_update', {operation:'NOTE', owner:'BENEFITS', note:'Review in progress.'}, 'benefits');
+      const noted = (await store.overview()).rows.find(row => row.id === original.id);
+      assert.equal(noted.teamSince, transferred.teamSince);
+      assert.equal(noted.escalatedAt, original.escalatedAt);
       await assert.rejects(move('approve'), /command_conflict/);
       await move(
         'review_update',
@@ -189,9 +195,13 @@ for (const transport of ['HTTPS', 'SFTP'])
           ['RETURN', 'BENEFITS', 'REVIEWER'],
           ['ESCALATE', 'REVIEWER', 'PRICING'],
           ['ASSIGN', 'PRICING', 'BENEFITS'],
+          ['NOTE', 'BENEFITS', 'BENEFITS'],
           ['RETURN', 'BENEFITS', 'REVIEWER'],
         ],
       );
+      const closed = (await store.overview()).rows.find(row => row.id === original.id);
+      assert.equal(closed.teamSince, null);
+      assert.equal(closed.escalatedAt, null);
       const checkPending = async (role, command, route) => {
         const before = await claim();
         const access = {

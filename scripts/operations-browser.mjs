@@ -1259,7 +1259,10 @@ try {
   await p.reload();
   await p.getByLabel('Specialist note').waitFor();
   assert.equal(
-    await p.locator('.escalation-reason').first().evaluate((el) => getComputedStyle(el).borderLeftWidth),
+    await p
+      .locator('.escalation-reason')
+      .first()
+      .evaluate((el) => getComputedStyle(el).borderLeftWidth),
     '0px',
   );
   const afterPlan = (await snapshotRun())[0].claims.find((c) => c.id === heldClaim.id);
@@ -1302,7 +1305,31 @@ try {
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Save specialist note').count(), 0);
   await p.unroute('**/api/operator');
-  await p.goto(root + '/?status=Escalated&owner=PRICING&search=' + heldClaim.id);
+  const timedQueue = root + '/?status=Escalated&owner=PRICING&search=' + heldClaim.id;
+  const overview = await (await p.request.get(root + '/api/operations')).json();
+  const timed = overview.rows.find((r) => r.id === heldClaim.id);
+  assert.equal(timed.teamSince, afterPlan.updates.at(-2).at);
+  const ago = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
+  timed.at = ago(100);
+  timed.escalatedAt = ago(30);
+  timed.teamSince = ago(2);
+  await p.route('**/api/operations', (route) => route.fulfill({ json: overview }));
+  await p.goto(timedQueue);
+  await p.getByText(/Escalated · 30 hr/).waitFor();
+  await p.getByText(/Pricing wait · 2 hr/).waitFor();
+  await p.getByLabel('Escalation age').selectOption('24');
+  await p.getByRole('link', { name: /Review escalation/ }).waitFor();
+  await p.getByLabel('Measure wait from').selectOption('team');
+  await p.getByText('No matching claims.').waitFor();
+  await p.getByLabel('Current team wait', { exact: true }).selectOption('1');
+  await p.getByRole('link', { name: /Review escalation/ }).waitFor();
+  timed.teamSince = null;
+  await p.reload();
+  await p.getByText('No matching claims.').waitFor();
+  await p.getByLabel('Current team wait', { exact: true }).selectOption('unknown');
+  await p.getByText('Pricing wait · Time unavailable').waitFor();
+  await p.getByLabel('Current team wait', { exact: true }).selectOption('');
+  await p.unroute('**/api/operations');
   await p.getByRole('link', { name: /Review escalation/ }).click();
   await p.reload();
   await p.getByLabel('Specialist note').fill('Rate missing. Keep on hold for review.');
@@ -1311,6 +1338,7 @@ try {
   await p.locator('main.runs').getByRole('link', { name: 'Review queue' }).click();
   await p.getByText('No matching claims.').waitFor();
   assert.equal(await p.getByLabel('Assigned role').inputValue(), 'PRICING');
+  assert.equal(await p.getByLabel('Measure wait from').inputValue(), 'team');
   assert.equal(await p.getByLabel('Search claims').inputValue(), heldClaim.id);
   const resolved = (await snapshotRun())[0].claims.find((c) => c.id === heldClaim.id);
   assert.equal(resolved.claim, 'HELD');

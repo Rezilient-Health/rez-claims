@@ -1,5 +1,5 @@
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
-import type { RegistryQuery } from '@rez-claims/contracts';
+import { escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
@@ -1118,9 +1118,8 @@ export function createLocalClaims(
               select: { batch_id: true, role: true },
             }),
             await tx.local_review_actions.findMany({
-              where: { action: 'ESCALATE' },
-              orderBy: { revision: 'asc' },
-              select: { claim_id: true, at: true },
+              where: { action: { in: ['ESCALATE', 'ASSIGN', 'RETURN'] } },
+              select: { claim_id: true, revision: true, action: true, owner: true, at: true },
             }),
             await tx.local_events.findMany({
               where: {
@@ -1180,7 +1179,7 @@ export function createLocalClaims(
       }
       const label = coverageProjection(enrollment);
       const revokedByBatch = groupRows(revoked, (r) => r.batch_id);
-      const latestEscalation = new Map(escalations.map((e) => [e.claim_id, e.at]));
+      const routingByClaim = groupRows(escalations, (e) => e.claim_id);
       const eventsByClaim = groupRows(postings, (e) => e.claim_id);
       const docsByClaim = groupRows(documents, (d) => d.claim_id);
       return Overview.parse({
@@ -1238,7 +1237,7 @@ export function createLocalClaims(
               owner: c.owner,
               escalated: c.escalated,
               approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
-              escalatedAt: c.escalated ? (latestEscalation.get(c.id)?.toISOString() ?? null) : null,
+              ...escalationTiming(c.escalated, c.owner, routingByClaim.get(c.id) ?? []),
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,

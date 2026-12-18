@@ -1,3 +1,4 @@
+import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
 import { Overview, type CaseRow } from '@rez-claims/contracts';
@@ -24,6 +25,7 @@ const url = (r: CaseRow) => '/runs?batch=' + r.batch + '&claim=' + r.id;
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 export function Queue({ activity }: { activity: boolean }) {
+  const now = useReviewTime();
   const [params, set] = useSearchParams();
   const go = useNavigate();
   const { origin } = useContext(QueueNavigation);
@@ -79,16 +81,19 @@ export function Queue({ activity }: { activity: boolean }) {
   const escalations = status === 'Escalated';
   const owner = escalations ? (params.get('owner') ?? '') : '';
   const wait = escalations ? (params.get('wait') ?? '') : '';
-  const age = (r: CaseRow) =>
-    Math.max(0, Math.floor((Date.now() - Date.parse(r.escalatedAt ?? r.at)) / 60000));
+  const clock = escalations && params.get('clock') === 'team' ? 'team' : '';
+  const order = waitOrder(clock, wait, now);
   const change = (values: Record<string, string>) =>
-    set({ search, status, reason, owner, wait, employer, page: '0', ...values }, { replace: true });
+    set(
+      { search, status, reason, owner, wait, clock, employer, page: '0', ...values },
+      { replace: true },
+    );
   const rows = scoped
     .filter(
       (r) =>
         (!status || names[group(r)] === status) &&
         (!owner || r.owner === owner) &&
-        (!wait || age(r) >= Number(wait) * 60) &&
+        order.matches(r) &&
         (!reason || reasons(r).includes(reason)) &&
         [
           r.id,
@@ -106,9 +111,7 @@ export function Queue({ activity }: { activity: boolean }) {
           .includes(search.trim().toLowerCase()),
     )
     .sort((a, b) =>
-      escalations
-        ? (a.escalatedAt ?? a.at).localeCompare(b.escalatedAt ?? b.at)
-        : b.at.localeCompare(a.at),
+      escalations ? order.compare(a, b) || a.id.localeCompare(b.id) : b.at.localeCompare(a.at),
     );
   const page = Math.min(
     Math.max(0, Number.parseInt(params.get('page') ?? '0') || 0),
@@ -165,18 +168,7 @@ export function Queue({ activity }: { activity: boolean }) {
               <option value="PRICING">Pricing</option>
               <option value="BENEFITS">Benefits</option>
             </select>
-            <select
-              aria-label="Escalation age"
-              value={wait}
-              onChange={(e) => change({ wait: e.target.value })}
-            >
-              <option value="">Any wait</option>
-              {[1, 24, 48, 72].map((n) => (
-                <option key={n} value={n}>
-                  {n}+ hours
-                </option>
-              ))}
-            </select>
+            <WaitFilters clock={clock} wait={wait} change={change} />
           </div>
         )}
         <div className="tools">
@@ -256,12 +248,7 @@ export function Queue({ activity }: { activity: boolean }) {
                     </Link>
                     <small>{r.member}</small>
                     {r.coverageLabel && <small>{r.coverageLabel}</small>}
-                    {r.escalated && (
-                      <small>
-                        {human(r.owner ?? 'Unassigned')} ·{' '}
-                        {age(r) < 60 ? age(r) + ' min' : Math.floor(age(r) / 60) + ' hr'} waiting
-                      </small>
-                    )}
+                    {r.escalated && <EscalationWait timing={r} now={now} />}
                   </td>
                   <td data-field="Received">{stamp(r.at)}</td>
                   <td data-field="Submission">

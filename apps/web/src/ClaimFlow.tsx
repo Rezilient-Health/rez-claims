@@ -1,3 +1,5 @@
+import { EscalationWait } from './EscalationWait.js';
+import { demoTiming } from './demoTiming.js';
 import { ManualReview } from './ManualReview.js';
 import { DemoServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
@@ -282,6 +284,7 @@ const buttonText: Partial<Record<Action, string>> = {
   'Resubmit correction': 'Submit corrected 837',
 };
 export function ClaimFlow({
+  now,
   claims,
   id,
   choose,
@@ -289,6 +292,7 @@ export function ClaimFlow({
   busy,
   error,
 }: {
+  now: number;
   claims: Claim[];
   id: string | null;
   choose: (id: string) => void;
@@ -468,6 +472,11 @@ export function ClaimFlow({
                 : stageLabel(c.stage)}
             </h2>
             <strong>{owner}</strong>
+            {c.status === 'Escalated' && (
+              <div className="escalation-wait">
+                <EscalationWait timing={demoTiming(c)} now={now} />
+              </div>
+            )}
             <p>{summary}</p>
           </div>
           {(escalatedReceipt || canInvestigate) && assistance.control}

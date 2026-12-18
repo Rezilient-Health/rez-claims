@@ -1,3 +1,5 @@
+import { escalationTiming } from '@rez-claims/contracts';
+import { EscalationWait, useReviewTime } from './EscalationWait.js';
 import { ProposalSummary } from './LineProposal.js';
 import type { LocalCommand, LocalRuns } from '@rez-claims/contracts';
 import { human } from './ReviewReason.js';
@@ -15,9 +17,12 @@ export function Escalation({
   canResolve: boolean;
   submit: (command: Update) => void;
 }) {
+  const now = useReviewTime();
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
-  const request = last('ESCALATE');
   const result = last('RETURN');
+  const latest = last('ESCALATE');
+  const request =
+    claim.escalated && result && latest && latest.revision < result.revision ? undefined : latest;
   const other = claim.owner === 'PRICING' ? 'BENEFITS' : 'PRICING';
   if (!claim.escalated) {
     if (!result || !request || result.revision < request.revision) return null;
@@ -38,11 +43,22 @@ export function Escalation({
     );
   }
   const comments = claim.updates.filter(
-    (u) => ['ASSIGN', 'NOTE'].includes(u.action) && u.revision > (request?.revision ?? 0),
+    (u) =>
+      ['ASSIGN', 'NOTE'].includes(u.action) &&
+      u.revision > (request?.revision ?? result?.revision ?? 0),
   );
   return (
     <section className="escalation-case" aria-label="Escalation request">
       <h3>Why this was escalated</h3>
+      <div className="escalation-wait">
+        <EscalationWait
+          now={now}
+          timing={{
+            owner: claim.owner,
+            ...escalationTiming(claim.escalated, claim.owner, claim.updates),
+          }}
+        />
+      </div>
       <p className="escalation-reason">
         {request?.note ??
           'No request note was recorded. Confirm the reason with the reviewer before returning this claim.'}

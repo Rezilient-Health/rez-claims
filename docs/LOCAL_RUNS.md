@@ -102,7 +102,7 @@ A successful worker heartbeat is recorded at most every 15 seconds. Check the wo
 
 ## Escalation handoff
 
-Select **Escalated** in the main queue. Filter by role or hours waiting. The oldest open requests appear first. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.
+Select **Escalated** in the main queue. Choose **Total escalation time** for the full open request or **Current team wait** for the latest assignment. The chosen clock controls ordering and the hours filter. Missing times sort last and can be isolated with **Time unavailable**. Receipt dates never substitute for referrals. Notes leave both times unchanged. Returning to review closes both clocks. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.
 
 ## Reference data
 

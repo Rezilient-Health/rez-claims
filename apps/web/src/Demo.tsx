@@ -1,3 +1,5 @@
+import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
+import { demoTiming } from './demoTiming.js';
 import { demoFilters, emptyDemoFilters } from './queueNavigation.js';
 import { DemoIdentity } from './DemoIdentity.js';
 import { InvestigationPreview } from './Investigation.js';
@@ -67,7 +69,9 @@ export function Demo() {
   useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity]);
   const { state } = useLocation();
   const filters = demoFilters(state);
-  const { status, search, reason, employer, page } = filters;
+  const { status, search, reason, employer, page, clock, wait } = filters;
+  const now = useReviewTime();
+  const order = waitOrder(clock, wait, now);
   const change = (patch: Partial<typeof filters>) =>
     setParams(params, { replace: true, state: { demoFilters: { ...filters, page: 0, ...patch } } });
   const [selected, select] = useState('');
@@ -92,6 +96,7 @@ export function Demo() {
   const rows = claims.filter(
     (c) =>
       (!status || c.status === status) &&
+      (status !== 'Escalated' || order.matches(demoTiming(c))) &&
       (!reason || c.reason === reason) &&
       (!employer || c.employer === employer) &&
       [c.id, c.patient.name, c.patient.id, c.member, c.facility, c.employer]
@@ -99,6 +104,7 @@ export function Demo() {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
+  if (status === 'Escalated') rows.sort((a, b) => order.compare(demoTiming(a), demoTiming(b)));
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1));
   const events = claims
     .flatMap((c) => c.history.map((event) => ({ ...event, claim: c })))
@@ -117,6 +123,7 @@ export function Demo() {
       ) : flow && claims.length ? (
         <ClaimFlow
           claims={claims}
+          now={now}
           id={params.get('claim')}
           choose={(id) => {
             mutation.reset();
@@ -150,7 +157,7 @@ export function Demo() {
                 aria-pressed={s === status}
                 className={'card tone' + i}
                 onClick={() => {
-                  change({ status: status === s ? '' : s });
+                  change({ status: status === s ? '' : s, clock: '', wait: '' });
                 }}
               >
                 <span className="tile">
@@ -164,6 +171,12 @@ export function Demo() {
             ))}
           </div>
           <section className="panel claim-list demo-list">
+            {status === 'Escalated' && (
+              <div className="tools">
+                <strong>Longest waiting first</strong>
+                <WaitFilters clock={clock} wait={wait} change={change} />
+              </div>
+            )}
             <div className="tools">
               <h2>
                 {status || 'All claims'} <em>{rows.length}</em>
@@ -241,6 +254,9 @@ export function Demo() {
                           {c.id}
                         </NavLink>
                         <small>{c.patient.name}</small>
+                        {c.status === 'Escalated' && (
+                          <EscalationWait timing={demoTiming(c)} now={now} />
+                        )}
                       </td>
                       <td data-field="Received">{date(c.received)}</td>
                       <td data-field="Facility">

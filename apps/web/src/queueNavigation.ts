@@ -18,7 +18,16 @@ export function queueNavigation(
   const filters = (search: string) => {
     const params = new URLSearchParams(search);
     const kept = new URLSearchParams();
-    for (const name of ['search', 'status', 'reason', 'owner', 'wait', 'employer', 'page']) {
+    for (const name of [
+      'search',
+      'status',
+      'reason',
+      'owner',
+      'wait',
+      'clock',
+      'employer',
+      'page',
+    ]) {
       const value = params.get(name);
       if (value) kept.set(name, value);
     }
@@ -43,9 +52,19 @@ const DemoFilters = z.object({
   status: z.string(),
   reason: z.string(),
   employer: z.string(),
+  clock: z.string().default(''),
+  wait: z.string().default(''),
   page: z.int().nonnegative(),
 });
-export const emptyDemoFilters = { search: '', status: '', reason: '', employer: '', page: 0 };
+export const emptyDemoFilters = {
+  search: '',
+  status: '',
+  reason: '',
+  employer: '',
+  clock: '',
+  wait: '',
+  page: 0,
+};
 
 export function demoFilters(state: unknown) {
   const parsed = DemoFilters.safeParse((state as { demoFilters?: unknown } | null)?.demoFilters);
