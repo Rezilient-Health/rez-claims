@@ -34,6 +34,10 @@ function comparison(trigger, row, artifacts) {
     </div>
     <p class="balance">${money(source.billedCents)} billed − ${money(result.adjustment)} adjusted = <b>${money(doc.amount)} paid</b></p>
     <details><summary>Payment and delivery evidence</summary><dl>
+      ${field('837 controls · ISA / GS / ST', [row.controls.interchange, row.controls.group, row.controls.transaction].join(' / '))}
+      ${field('837 counts · groups / transactions / ST–SE segments', [row.controls.groups, row.controls.transactions, row.controls.segments].join(' / '))}
+      ${field('837 claims / service lines', row.controls.claims + ' / ' + row.controls.lines)}
+      ${field('835 service lines', doc.lines.length)}
       ${field('Claim on 835', doc.claim)}
       ${field('Receipt', row.receipt)}
       ${field('835 document', doc.documentId)}

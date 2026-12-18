@@ -25,6 +25,12 @@ Open **Operations → Tests** and select a built-in local run. **Manual 835 revi
 
 The pilot JSON includes these results without copying patient details into the checklist. Expand **Partner acceptance pending** in Tests, the Demo 835 view or the offline page to review outstanding inputs. No local result grants release authority.
 
+## Compare the 837 controls
+
+Expand **Payment and delivery evidence**. For these fixed samples only, the professional interchange is `000000001` and the facility interchange is `000000002`. The two independent runs reuse these sample controls. Each has one group (`9`), one transaction (`01`), four segments from ST through SE inclusive, one claim and one service line. Check ISA13 against IEA02, GS06 against GE02 and ST02 against SE02. Compare the service line on each side and match the claim reference and trace to the manifest.
+
+Version 2 adds these controls to the manifest. The drill compares intake records to the parsed envelope. The offline verifier independently checks the original envelope, companion line location, counts, service details and matching 835. Earlier unversioned packets still undergo source and output checks. The synthetic 835 is JSON and has no X12 envelope to certify.
+
 ## Recheck a saved packet offline
 
 Save the verification command printed by `npm run test:remittance` separately from the generated files. It includes the SHA-256 digest of the manifest. Run it from the repository root with Node 24. No database, network connection or installed packages are required for this check.

@@ -20,6 +20,8 @@ export async function reviewInBrowser(folder, packet) {
         const card = cards.nth(i);
         await card.locator('summary').tap();
         const text = await card.innerText();
+        assert.ok(text.includes((row.type === '837P' ? '000000001' : '000000002') + ' / 9 / 01'));
+        assert.ok(text.includes('1 / 1 / 4') && text.includes('835 service lines'));
         assert.ok(
           text.includes(row.claim) && text.includes(row.trace) && text.includes(row.bankReference),
         );

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.34 move team counts into the main queue filter menu · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.8 verify source controls, line counts and cross-document links for each manual test case · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
-| Current item | H2.34 move team counts into the main queue filter menu |
+| Previous item | H2.34 move team counts into the main queue filter menu |
+| Current item | F3.8 verify source controls, line counts and cross-document links for each manual test case |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 7fd6044 |
-| Scope / paths | Queue, journey styles, Operations browser and handoff docs. Preserve assignments and deep links. |
-| Next concrete step | Review the team dropdown and continue the manual 837 to 835 control checks |
-| Next item in phase | F3.8 verify source controls, line counts and cross-document links for each manual test case |
-| Next queued package | F3.8 verify source controls, line counts and cross-document links for each manual test case |
+| Branch / base | feat/patient-link-alerts / 02e0cdd |
+| Scope / paths | Generated remittance drill, verifier, offline page, browser tests and documentation. No partner traffic or active pricing changes. |
+| Next concrete step | Review the generated controls and add original intake response files to the packet |
+| Next item in phase | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
+| Next queued package | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.34 evidence below. |
+| Verification | See dated F3.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1267,3 +1267,7 @@ Added manual 835 checks, pilot export, Operations and Demo views and an offline 
 ### December 18, 2026 — H2.34 move team counts into the main queue filter menu — awaiting_review
 
 Replaced the role row with Filter by Team beside employer groups in Queue.tsx, removed unused styles and updated browser tests and Operations docs. The web build and isolated Operations browser passed, including F3.7 escalation history and all 14 local scenarios. A temporary preview reload timed out once during the build. The retry and running Docker web checks passed at 320–1440 px with 1,128 saved synthetic claims, all six counts, combined filtering, refresh, clearing team only and claim navigation. A transient worker health warning cleared without intervention. All four running services were healthy at final check. Human acceptance pending.
+
+### December 18, 2026 — F3.8 verify source controls, line counts and cross-document links for each manual test case — awaiting_review
+
+F3 / Gate F synthetic tooling. The packet drill cross-checks stored controls against parsed 837s. The independent Node verifier checks headers, trailers, counts, claim and service links against the fixed expectations. Offline review displays controls. npm run test:remittance -- --browser passed both cases at both release settings, mutation tests and five widths. CLI verified both the previous unversioned packet and v2. No app permission, pricing or delivery changes. Actual X12 output and test acceptance require partner inputs and human review.

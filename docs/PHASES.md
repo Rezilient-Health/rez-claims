@@ -1,6 +1,6 @@
 # Phase plan
 
-**H2.34 move team counts into the main queue filter menu · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.8 verify source controls, line counts and cross-document links for each manual test case · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F3.8** — Validate 837 envelope controls, line references and 835 links in offline packets and show control pairs in the generated review.
 - [x] **H2.34** — Replace the role buttons with Filter by Team next to employer groups and verify combined filters.
 - [x] **H2.33** — Show role counts under the four status cards and preserve linked queues on desktop and mobile.
 - [x] **H2.32** — Diagnose intermittent Operations reads, verify the current reader against saved synthetic runs and exercise refresh recovery on the main queue.

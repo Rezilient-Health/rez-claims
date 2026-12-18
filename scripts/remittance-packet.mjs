@@ -1,3 +1,4 @@
+import { inspectFixture837, inspectEnvelope } from '@rez-claims/x12';
 import { manualRemittance } from '@rez-claims/domain/review-readiness';
 import { renderReview } from './remittance-review.mjs';
 import { verifyPacket } from './verify-remittance.mjs';
@@ -48,12 +49,37 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         assert.equal(claim.lines.length, 1);
         assert.equal(claim.lines[0].code, code);
         const source = fixture(id, scenario);
-        const sourceClaim = JSON.parse(source)
-          .envelope.split('~')
-          .find((segment) => segment.startsWith('CLM*'))
-          .split('*');
-        assert.equal(sourceClaim[1], claim.claimReference);
-        assert.equal(sourceClaim[2], String(billed));
+        const envelope = Buffer.from(JSON.parse(source).envelope);
+        const parsed = inspectFixture837(envelope);
+        const { segments, groups, transactions } = inspectEnvelope(envelope, {
+          usage: 'T',
+          versions: ['FIXTURE'],
+        });
+        const { interchange, group, transaction } = claim.source;
+        assert.deepEqual(
+          { interchange, group, transaction },
+          {
+            interchange: parsed.source.interchange,
+            group: parsed.source.group,
+            transaction: parsed.source.transaction,
+          },
+        );
+        assert.equal(parsed.claimReference, claim.claimReference);
+        assert.equal(parsed.billedCents, billed);
+        assert.deepEqual(
+          parsed.lines.map((l) => l.lineNo),
+          claim.lines.map((l) => l.lineNo),
+        );
+        const controls = {
+          interchange,
+          group,
+          transaction,
+          groups,
+          transactions,
+          segments: Number(segments.find((s) => s[0] === 'SE')[1]),
+          claims: segments.filter((s) => s[0] === 'CLM').length,
+          lines: parsed.lines.length,
+        };
         const hash = digest(source);
         assert.equal(hash, claim.source.sha256);
         assert.deepEqual(await readFile(join(root, 'rehearsal', 'archive', hash + '.bin')), source);
@@ -288,6 +314,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         artifacts.set(prefix + '-835.json', bytes);
         rows.push({
           ...expected,
+          controls,
           claim: body.claim,
           trace: body.trace,
           receipt: done.receipt,
@@ -367,6 +394,7 @@ artifacts.set(
   'manifest.json',
   JSON.stringify(
     {
+      version: 2,
       synthetic: true,
       unit: 'cents',
       reviewSha256: digest(artifacts.get('review.html')),
@@ -415,6 +443,42 @@ const challenge = async (mutate, expected) => {
     /Manifest digest mismatch/,
   );
 };
+for (const [from, to, reason] of [
+  ['IEA*1*000000001', 'IEA*1*000000002', /interchange control/],
+  ['IEA*1', 'IEA*2', /interchange control/],
+  ['*T*:', '*P*:', /interchange control/],
+  ['GE*1*9', 'GE*1*8', /group control/],
+  ['GE*1*9', 'GE*2*9', /group control/],
+  ['SE*4*01', 'SE*4*02', /transaction control/],
+  ['SE*4', 'SE*5', /transaction control/],
+  ['ST*837', 'ST*835', /transaction control/],
+  ['LX*1', 'LX*1~LX*2', /segment count/],
+  ['LX*1', 'LX*2', /line segment/],
+  ['CLM*SYN-', 'CLM*OTHER-', /submitted service/],
+])
+  await challenge(
+    (_, replace) =>
+      replace('input', 'sourceSha256', (d) => (d.envelope = d.envelope.replace(from, to))),
+    reason,
+  );
+await challenge((row) => row.controls.lines++, /manifest control/);
+await challenge((row) => delete row.controls, /manifest control/);
+await challenge(
+  (_, replace) => replace('input', 'sourceSha256', (d) => d.companion.lines[0].sourceSegment++),
+  /submitted service/,
+);
+await challenge(
+  (_, replace) => replace('835', 'outputSha256', (d) => d.lines.push(d.lines[0])),
+  /remittance identity/,
+);
+await challenge(
+  (_, replace) => replace('835', 'outputSha256', (d) => d.lines[0].rate++),
+  /remittance service/,
+);
+await challenge(
+  (_, replace) => replace('835', 'outputSha256', (d) => (d.claim = 'other')),
+  /remittance identity/,
+);
 await challenge((row) => (row.bankReference = row.trace), /reused bankReference/);
 await challenge(
   (_, replace) => replace('input', 'sourceSha256', (d) => (d.companion.lines[0].units = '2')),
