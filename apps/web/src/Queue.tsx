@@ -189,17 +189,6 @@ export function Queue({ activity }: { activity: boolean }) {
           </button>
         ))}
       </div>
-      <div className="queue-roles" role="group" aria-label="Claims by role">
-        {Object.entries({ '': 'All roles', ...teamNames }).map(([key, name]) => (
-          <button
-            key={key}
-            aria-pressed={team === key}
-            onClick={() => change({ team: team === key ? '' : key })}
-          >
-            {name} <b>{candidates.filter((r) => matchesRole(r, key)).length}</b>
-          </button>
-        ))}
-      </div>
       {['benefits', 'pricing'].includes(data.role) && (
         <button
           className="link"
@@ -261,6 +250,19 @@ export function Queue({ activity }: { activity: boolean }) {
               ))}
             </select>
           )}
+          <select
+            aria-label="Filter by Team"
+            value={team}
+            onChange={(e) => change({ team: e.target.value })}
+          >
+            <option value="">Filter by Team</option>
+            {team && !Object.hasOwn(teamNames, team) && <option value={team}>Unknown team</option>}
+            {Object.entries(teamNames).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name} · {candidates.filter((r) => matchesRole(r, key)).length}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Review reason"
             value={reason}

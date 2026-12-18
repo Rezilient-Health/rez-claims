@@ -138,58 +138,6 @@
 .run-layout .run-detail small {
   margin-top: 6px;
 }
-.review-home .cards {
-  margin-bottom: 14px;
-}
-.queue-roles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-.queue-roles button {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: white;
-  border: 1px solid #d7e3ee;
-  color: #314b67;
-  font-size: 13px;
-  font-weight: 600;
-}
-.queue-roles b {
-  font-variant-numeric: tabular-nums;
-  color: #215dc3;
-}
-.queue-roles button:hover {
-  border-color: #215dc3;
-}
-.queue-roles button[aria-pressed='true'] {
-  color: white;
-  background: #001d40;
-  border-color: #001d40;
-}
-.queue-roles button[aria-pressed='true'] b {
-  color: inherit;
-}
-@media (max-width: 650px) {
-  .queue-roles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .queue-roles button {
-    justify-content: space-between;
-    text-align: left;
-  }
-  .queue-roles button:first-child {
-    grid-column: 1/-1;
-  }
-}
 .review-home tbody tr {
   cursor: pointer;
 }

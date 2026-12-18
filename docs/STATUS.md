@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.34 move team counts into the main queue filter menu · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.33 show role counts below the main review queue status cards |
-| Current item | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
+| Previous item | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases |
+| Current item | H2.34 move team counts into the main queue filter menu |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / f9db8d6 |
-| Scope / paths | Generated fixtures only. Domain checks, Operations, Demo, offline review and tests. External acceptance remains open. |
-| Next concrete step | Recheck the escalated baseline in the combined browser suite with H2.34 |
+| Branch / base | feat/patient-link-alerts / 7fd6044 |
+| Scope / paths | Queue, journey styles, Operations browser and handoff docs. Preserve assignments and deep links. |
+| Next concrete step | Review the team dropdown and continue the manual 837 to 835 control checks |
 | Next item in phase | F3.8 verify source controls, line counts and cross-document links for each manual test case |
 | Next queued package | F3.8 verify source controls, line counts and cross-document links for each manual test case |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.7 evidence below. |
+| Verification | See dated H2.34 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1263,3 +1263,7 @@ Replaced the separate team and stage panel with role counts below the four statu
 ### December 18, 2026 — F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases — awaiting_review
 
 Added manual 835 checks, pilot export, Operations and Demo views and an offline checklist. Build, pilot checks, both remittance settings at five widths, 24 Demo scenarios and handoff passed. Updated the sidebar test to measure both cards in one frame. Operations browser encountered the deliberate Pricing escalation and correctly flagged the case for review. Updated that test expectation for the combined rerun. External acceptance and human review remain open.
+
+### December 18, 2026 — H2.34 move team counts into the main queue filter menu — awaiting_review
+
+Replaced the role row with Filter by Team beside employer groups in Queue.tsx, removed unused styles and updated browser tests and Operations docs. The web build and isolated Operations browser passed, including F3.7 escalation history and all 14 local scenarios. A temporary preview reload timed out once during the build. The retry and running Docker web checks passed at 320–1440 px with 1,128 saved synthetic claims, all six counts, combined filtering, refresh, clearing team only and claim navigation. A transient worker health warning cleared without intervention. All four running services were healthy at final check. Human acceptance pending.

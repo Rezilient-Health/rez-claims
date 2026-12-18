@@ -520,18 +520,14 @@ try {
     assert.equal(await queue.locator('.task-filter').count(), 0);
     assert.equal(await queue.getByText('Work by role').count(), 0);
     assert.equal(await queue.locator('.review-home > .cards > button').count(), 4);
-    const roles = queue.getByRole('group', { name: 'Claims by role' });
-    assert.equal(await roles.getByRole('button').count(), 7);
-    const opsRole = roles.getByRole('button', { name: /^Operations / });
-    await opsRole.tap();
-    assert.equal(await opsRole.getAttribute('aria-pressed'), 'true');
-    await queue
-      .getByRole('heading', {
-        name: 'Operations ' + (await opsRole.locator('b').innerText()),
-        exact: true,
-      })
-      .waitFor();
-    await roles.getByRole('button', { name: /^All roles / }).tap();
+    assert.equal(await queue.locator('.queue-roles').count(), 0);
+    const teams = queue.getByRole('combobox', { name: 'Filter by Team' });
+    assert.equal(await teams.locator('option').count(), 7);
+    assert.equal(await teams.inputValue(), '');
+    await teams.selectOption('admin');
+    const count = (await teams.locator('option:checked').innerText()).split(' · ')[1];
+    await queue.getByRole('heading', { name: 'Operations ' + count, exact: true }).waitFor();
+    await teams.selectOption('');
     await queue.goto(root + '/?team=admin&stage=Intake');
     await queue.getByRole('heading', { name: /Operations · Intake/ }).waitFor();
     const liveSearch = queue.getByLabel('Search claims');
@@ -559,7 +555,7 @@ try {
     await queue.getByLabel('Employer coverage').waitFor();
     assert.equal(await queue.getByLabel('Employer coverage').inputValue(), 'Missing identity');
     assert.equal(await queue.getByLabel('Search claims').inputValue(), invalid.receipt);
-    assert.equal(new URL(queue.url()).searchParams.get('team'), 'admin');
+    assert.equal(await teams.inputValue(), 'admin');
     assert.equal(new URL(queue.url()).searchParams.get('stage'), 'Intake');
     await queue.getByRole('button', { name: 'Clear filters' }).tap();
     await queue.getByRole('button', { name: 'Next page' }).tap();
@@ -783,7 +779,7 @@ try {
     await p.goto(root + '/?search=' + claimId + '&team=finance&stage=Remittance');
     await p.getByText('No matching claims.').waitFor();
     assert.equal(await p.locator('tbody tr').count(), 0);
-    await p.getByRole('button', { name: /^Operations 1$/ }).click();
+    await p.getByLabel('Filter by Team').selectOption('admin');
     await p.locator('tbody tr').getByText('Operations · Match 835 response').waitFor();
   }
   await p.goto(root + '/operations?tab=Payments&run=' + run);

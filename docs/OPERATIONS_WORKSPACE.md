@@ -330,7 +330,7 @@ Use **Check bank history** in the main review queue or **Run tools → Open work
 
 ## Role handoffs
 
-The main review queue opens with four status cards. Select a role below the cards to filter by responsibility. Counts reflect other active filters. Each claim counts once per responsible role and once in **All roles**, which also includes completed claims. Team and stage links still narrow the claim list. Choose **Clear filters** to return to all claims. Open a claim to see the current work and return through **Review queue** to restore your filters. **Operations → Claims** shows the same responsibilities. Changing a filter never changes permissions, assignments or claim status.
+The main review queue opens with four status cards. Choose **Filter by Team** beside **All employer groups** to filter by responsibility. Counts reflect other active filters. Each claim counts once per responsible role and once in the unfiltered queue, which also includes completed claims. Team and stage links still narrow the claim list. Choose **Clear filters** to return to all claims. Open a claim to see the current work and return through **Review queue** to restore your filters. **Operations → Claims** shows the same responsibilities. Changing a filter never changes permissions, assignments or claim status.
 
 | Work | Responsible team |
 | --- | --- |

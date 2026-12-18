@@ -1,6 +1,6 @@
 # rez-claims
 
-**F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.34 move team counts into the main queue filter menu · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| H2.33 show role counts below the main review queue status cards | F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases · awaiting_review | Recheck the escalated baseline in the combined browser suite with H2.34 | F3.8 verify source controls, line counts and cross-document links for each manual test case |
+| F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases | H2.34 move team counts into the main queue filter menu · awaiting_review | Review the team dropdown and continue the manual 837 to 835 control checks | F3.8 verify source controls, line counts and cross-document links for each manual test case |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -20,7 +20,7 @@ Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Paymen
 
 On a phone, use the section picker under **Operations**. Queue and payment rows show labeled fields. In **Demo**, open **View steps** to see the full claim sequence.
 
-Start with the four status cards on the [Review queue](http://127.0.0.1:4311/). Select a role below the cards to see its queue. Each claim shows its current tasks and responsible teams. See [role handoffs](docs/OPERATIONS_WORKSPACE.md#role-handoffs) for simultaneous bank and remittance work. In Demo, the AI switch stays visible when restarting. Guidance follows the new run.
+Start with the four status cards on the [Review queue](http://127.0.0.1:4311/). Use **Filter by Team** beside the employer filter to see each team’s queue. Each claim shows its current tasks and responsible teams. See [role handoffs](docs/OPERATIONS_WORKSPACE.md#role-handoffs) for simultaneous bank and remittance work. In Demo, the AI switch stays visible when restarting. Guidance follows the new run.
 
 The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. Expand **Claims identity** for the stable synthetic person ID. See [private schedule review](docs/OPERATIONS_WORKSPACE.md#proposed-schedule-review) for proposed workbook review. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
 
