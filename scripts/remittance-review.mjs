@@ -32,6 +32,12 @@ function comparison(trigger, row, artifacts) {
         ${field('Paid', money(doc.amount))}
       </dl><a href="${key}-835.json">Open 835</a></section>
     </div>
+    <h4 class="intake">837 intake responses</h4>
+    <p>File syntax and claim intake accepted. Payment approval is a separate step.</p>
+    <div class="pair">
+      <a href="${key}-999.json">Open intake 999</a>
+      <a href="${key}-277CA.json">Open 277CA</a>
+    </div>
     <p class="balance">${money(source.billedCents)} billed − ${money(result.adjustment)} adjusted = <b>${money(doc.amount)} paid</b></p>
     <details><summary>Payment and delivery evidence</summary><dl>
       ${field('837 controls · ISA / GS / ST', [row.controls.interchange, row.controls.group, row.controls.transaction].join(' / '))}
@@ -40,10 +46,11 @@ function comparison(trigger, row, artifacts) {
       ${field('835 service lines', doc.lines.length)}
       ${field('Claim on 835', doc.claim)}
       ${field('Receipt', row.receipt)}
+      ${['999', '277CA'].map((kind) => field('Intake ' + kind + ' document', row.intake[kind].documentId) + field('Intake ' + kind + ' SHA-256', row.intake[kind].sha256)).join('')}
       ${field('835 document', doc.documentId)}
       ${field('Payment trace', doc.trace)}
       ${field('Settlement reference', row.bankReference)}
-      ${field('Response', row.response === '999_ACCEPTED' ? '999 accepted' : row.response)}
+      ${field('Clearinghouse response to the 835', row.response === '999_ACCEPTED' ? '999 accepted' : row.response)}
       ${field('Payment', row.payment === 'RECONCILED' ? 'Reconciled' : row.payment)}
       ${field('837 SHA-256', row.sourceSha256)}
       ${field('835 SHA-256', row.outputSha256)}
@@ -82,6 +89,7 @@ a,summary{min-height:44px;color:#174ed0;font-weight:650;cursor:pointer}
 a{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;background:white;border:1px solid #afc9ff;border-radius:8px;text-decoration:none}
 a:hover,summary:hover{text-decoration:underline}
 section a{margin-top:auto}
+.intake{margin-top:16px}
 summary{padding:10px 0}
 .balance{padding:14px 0;margin:0;border-bottom:1px solid #deebf6;color:#052144}
 nav{margin-top:18px;gap:8px}

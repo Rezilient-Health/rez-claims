@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.8 verify source controls, line counts and cross-document links for each manual test case · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.34 move team counts into the main queue filter menu |
-| Current item | F3.8 verify source controls, line counts and cross-document links for each manual test case |
+| Previous item | F3.8 verify source controls, line counts and cross-document links for each manual test case |
+| Current item | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 02e0cdd |
-| Scope / paths | Generated remittance drill, verifier, offline page, browser tests and documentation. No partner traffic or active pricing changes. |
-| Next concrete step | Review the generated controls and add original intake response files to the packet |
-| Next item in phase | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
-| Next queued package | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
+| Branch / base | feat/patient-link-alerts / b754c7f |
+| Scope / paths | Synthetic drill and offline verifier, HTML and browser tests. Preserve previous packet formats and independent Demo. |
+| Next concrete step | Check original intake responses and add a verified timeline to the manual packet |
+| Next item in phase | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
+| Next queued package | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.8 evidence below. |
+| Verification | See dated F3.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1271,3 +1271,7 @@ Replaced the role row with Filter by Team beside employer groups in Queue.tsx, r
 ### December 18, 2026 — F3.8 verify source controls, line counts and cross-document links for each manual test case — awaiting_review
 
 F3 / Gate F synthetic tooling. The packet drill cross-checks stored controls against parsed 837s. The independent Node verifier checks headers, trailers, counts, claim and service links against the fixed expectations. Offline review displays controls. npm run test:remittance -- --browser passed both cases at both release settings, mutation tests and five widths. CLI verified both the previous unversioned packet and v2. No app permission, pricing or delivery changes. Actual X12 output and test acceptance require partner inputs and human review.
+
+### December 18, 2026 — F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt — awaiting_review
+
+F3 / Gate F synthetic drill. Copied the actual local worker 999 and 277CA bytes, verified receipt, digest, content and document uniqueness and separated intake from the later simulated response on the review page. npm run test:remittance -- --browser passed four cases at five widths, including altered acknowledgment tests. Node verified v2 and v3. No app, permission or external transport changes. Human review and partner approval pending.

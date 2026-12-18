@@ -25,6 +25,12 @@ Open **Operations → Tests** and select a built-in local run. **Manual 835 revi
 
 The pilot JSON includes these results without copying patient details into the checklist. Expand **Partner acceptance pending** in Tests, the Demo 835 view or the offline page to review outstanding inputs. No local result grants release authority.
 
+## Trace both intake responses
+
+In version 3 and later, **Open intake 999** shows file syntax acceptance and **Open 277CA** shows claim intake acceptance. The drill copies the exact published bytes from the disposable worker directory. Compare each file’s receipt to the receipt on the case and each file digest to the manifest. The verifier requires both kinds, separate document IDs, accepted results and empty error lists for these clean examples.
+
+The **Clearinghouse response to the 835** is a later simulated event. It does not refer to the intake 999. The drill records that response locally and does not obtain a partner file.
+
 ## Compare the 837 controls
 
 Expand **Payment and delivery evidence**. For these fixed samples only, the professional interchange is `000000001` and the facility interchange is `000000002`. The two independent runs reuse these sample controls. Each has one group (`9`), one transaction (`01`), four segments from ST through SE inclusive, one claim and one service line. Check ISA13 against IEA02, GS06 against GE02 and ST02 against SE02. Compare the service line on each side and match the claim reference and trace to the manifest.

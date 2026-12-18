@@ -312,7 +312,22 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         const prefix = trigger.toLowerCase() + '-' + type;
         artifacts.set(prefix + '-input.json', source);
         artifacts.set(prefix + '-835.json', bytes);
+        const intake = {};
+        const acknowledgments = done.documents.filter((d) => d.kind !== '835');
+        assert.equal(acknowledgments.length, 2);
+        for (const kind of ['999', '277CA']) {
+          const response = acknowledgments.find((d) => d.kind === kind);
+          assert.ok(response?.sent && !response.failed && response.sentAt);
+          const original = await readFile(
+            join(root, 'rehearsal', 'outbound', response.id + '.json'),
+          );
+          assert.equal(digest(original), response.sha256);
+          assert.deepEqual(JSON.parse(original), response.acknowledgment);
+          intake[kind] = { documentId: response.id, sha256: response.sha256 };
+          artifacts.set(prefix + '-' + kind + '.json', original);
+        }
         rows.push({
+          intake,
           ...expected,
           controls,
           claim: body.claim,
@@ -394,7 +409,7 @@ artifacts.set(
   'manifest.json',
   JSON.stringify(
     {
-      version: 2,
+      version: 3,
       synthetic: true,
       unit: 'cents',
       reviewSha256: digest(artifacts.get('review.html')),
@@ -430,7 +445,8 @@ const challenge = async (mutate, expected) => {
     edit(data);
     const bytes = JSON.stringify(data);
     changed.set(file, bytes);
-    row[field] = digest(bytes);
+    if (field === 'intake') row.intake[suffix].sha256 = digest(bytes);
+    else row[field] = digest(bytes);
   };
   mutate(row, replace);
   changed.set('manifest.json', JSON.stringify(manifest));
@@ -443,6 +459,23 @@ const challenge = async (mutate, expected) => {
     /Manifest digest mismatch/,
   );
 };
+for (const kind of ['999', '277CA']) {
+  for (const edit of [
+    (d) => (d.receipt = randomUUID()),
+    (d) => (d.kind = kind === '999' ? '277CA' : '999'),
+    (d) => (d.accepted = false),
+    (d) => (d.synthetic = false),
+    (d) => d.errors.push('test'),
+  ])
+    await challenge((_, replace) => replace(kind, 'intake', edit), /intake content mismatch/);
+  await challenge((row) => (row.intake[kind].sha256 = '0'.repeat(64)), /intake digest mismatch/);
+  await challenge(
+    (row) => (row.intake[kind].documentId = row.documentId),
+    /reused intake document/,
+  );
+  await challenge((row) => delete row.intake[kind], /intake pair/);
+}
+await challenge((row) => delete row.intake, /intake pair/);
 for (const [from, to, reason] of [
   ['IEA*1*000000001', 'IEA*1*000000002', /interchange control/],
   ['IEA*1', 'IEA*2', /interchange control/],

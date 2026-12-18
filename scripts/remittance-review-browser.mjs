@@ -26,10 +26,21 @@ export async function reviewInBrowser(folder, packet) {
           text.includes(row.claim) && text.includes(row.trace) && text.includes(row.bankReference),
         );
         assert.ok(text.includes('$' + (row.paid / 100).toFixed(2) + ' paid'));
+        assert.ok(text.includes('Clearinghouse response to the 835'));
+        for (const kind of ['999', '277CA']) {
+          assert.ok(
+            text.includes(row.intake[kind].documentId) && text.includes(row.intake[kind].sha256),
+          );
+        }
         const prefix = packet[Math.floor(i / 2)].trigger.toLowerCase() + '-' + row.type;
         assert.deepEqual(
           await card.locator('a').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
-          [prefix + '-input.json', prefix + '-835.json'],
+          [
+            prefix + '-input.json',
+            prefix + '-835.json',
+            prefix + '-999.json',
+            prefix + '-277CA.json',
+          ],
         );
         assert.ok(
           await page.evaluate(

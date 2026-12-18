@@ -71,8 +71,8 @@ export async function verifyPacket(read, expectedHash) {
     manifest.synthetic === true && manifest.unit === 'cents' && manifest.runs?.length === 2,
     'Expected two synthetic runs in cents',
   );
-  check(manifest.version === undefined || manifest.version === 2, 'Unsupported packet version');
-  if (manifest.version === 2 || manifest.reviewSha256 !== undefined)
+  check([undefined, 2, 3].includes(manifest.version), 'Unsupported packet version');
+  if (manifest.version >= 2 || manifest.reviewSha256 !== undefined)
     check(
       digest(await read('review.html')) === manifest.reviewSha256,
       'Review page digest mismatch',
@@ -105,13 +105,38 @@ export async function verifyPacket(read, expectedHash) {
         prefix + ' manifest result mismatch',
       );
       for (const key of ['receipt', 'trace', 'documentId', 'bankReference']) unique(row[key], key);
+      if (manifest.version >= 3 || row.intake !== undefined) {
+        check(
+          row.intake &&
+            Object.keys(row.intake).length === 2 &&
+            row.intake['999'] &&
+            row.intake['277CA'],
+          prefix + ' expected intake pair',
+        );
+        for (const kind of ['999', '277CA']) {
+          const artifact = row.intake[kind];
+          unique(artifact.documentId, 'intake document');
+          const bytes = await read(prefix + '-' + kind + '.json');
+          check(digest(bytes) === artifact.sha256, prefix + ' ' + kind + ' intake digest mismatch');
+          check(
+            isDeepStrictEqual(JSON.parse(bytes), {
+              synthetic: true,
+              kind,
+              receipt: row.receipt,
+              accepted: true,
+              errors: [],
+            }),
+            prefix + ' ' + kind + ' intake content mismatch',
+          );
+        }
+      }
       const source = await read(prefix + '-input.json');
       const output = await read(prefix + '-835.json');
       check(digest(source) === row.sourceSha256, prefix + ' input digest mismatch');
       check(digest(output) === row.outputSha256, prefix + ' output digest mismatch');
       const { envelope, companion } = JSON.parse(source);
       const { clm, controls } = verifyControls(envelope, index, prefix);
-      if (manifest.version === 2 || row.controls !== undefined)
+      if (manifest.version >= 2 || row.controls !== undefined)
         check(isDeepStrictEqual(row.controls, controls), prefix + ' manifest control mismatch');
       const line = companion.lines[0];
       check(
