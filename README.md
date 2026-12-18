@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.31 verify payment register and audit exports against cross-run bank evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**G3.32 verify deployed reconciliation and approval holds against saved history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.30 check cross-run bank reference safeguards in other financial views | G3.31 verify payment register and audit exports against cross-run bank evidence · awaiting_review | Verify the refreshed API and web services against saved holds and replay Demo without writes | G3.32 verify deployed reconciliation and approval holds against saved history |
+| G3.31 verify payment register and audit exports against cross-run bank evidence | G3.32 verify deployed reconciliation and approval holds against saved history · awaiting_review | Reconcile outstanding pilot inputs with the decision register and identify remaining independent implementation work | H2.41 review unresolved pilot inputs with the named acceptance owners |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

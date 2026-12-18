@@ -1,6 +1,6 @@
 # Phase plan
 
-**G3.31 verify payment register and audit exports against cross-run bank evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G3.32 verify deployed reconciliation and approval holds against saved history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G3.32** — Check held register downloads on the refreshed local services and verify Operations and Demo history.
 - [x] **G3.31** — Withhold disputed bank totals and full-register downloads while retaining evidence rows, and verify claim audit checks.
 - [x] **G3.30** — Check registered employer totals, comparisons and scoped downloads for shared references outside the selected runs.
 - [x] **G3.29** — Verify that a shared bank reference blocks every affected daily report even across source and date filters.

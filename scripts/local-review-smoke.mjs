@@ -93,6 +93,34 @@ try {
     await page.goBack();
     await evidence.waitFor();
   }
+  // Ask the CSV endpoint directly. A hidden button alone cannot prove a server-side hold.
+  const ready = new Set(data.runs.filter((run) => run.ready).map((run) => run.id));
+  const held = new Set(data.rows.filter((row) => ready.has(row.batch) &&
+    (row.missingBatchApproval || row.approvalAuditIssue || row.bankIssue)).map((row) => row.batch));
+  if (finance && held.size) {
+    for (const batch of held) {
+      const result = await fetch(origin + '/api/payment-register.csv?batch=' + batch, {
+        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000),
+      });
+      assert.equal(result.status, 409, 'A disputed register must not be downloadable');
+      assert.equal(result.headers.has('content-disposition'), false);
+      assert.deepEqual(await result.json(), { error: 'unverified_totals' });
+    }
+    console.log('Verified blocked full-register downloads', held.size);
+    for (const { sample } of checks) {
+      if (!held.has(sample.batch)) continue;
+      await page.goto(origin + '/runs?batch=' + sample.batch + '&claim=' + sample.id);
+      await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      const register = page.locator('.payment-register');
+      await register.locator('summary').click();
+      await register.getByText(/Totals and export paused/).waitFor();
+      await page.getByText(/Bank totals paused/).waitFor();
+      await register.getByLabel('Find payment').fill(sample.id);
+      await register.locator('tbody tr').filter({ hasText: sample.id }).waitFor();
+      assert.equal(await register.getByRole('button', { name: /Export full register/ }).count(), 0);
+      await fit();
+    }
+  }
   // Compare the Finance alert pages to the exact approved claims in the report.
   const affected = data.rows.filter((row) => row.missingPaymentActor && row.claim === 'APPROVED');
   if (finance && affected.length) {
