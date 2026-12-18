@@ -1,3 +1,4 @@
+import { receiptAge, ReceiptAge } from './ReceiptAge.js';
 import { claimTasks, teamNames, phases, taskLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
@@ -126,7 +127,8 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
   const team = params.get('team') ?? '';
   const stage = params.get('stage') ?? '';
   const tasks = new Map(all.map((r) => [r.id, claimTasks(r)]));
-  const cohort = employer ? all.filter((r) => r.coverageLabel === employer) : all;
+  const { age, matches } = receiptAge(params.get('age'), now);
+  const cohort = all.filter((r) => matches(r.at) && (!employer || r.coverageLabel === employer));
   const matchesRole = (r: CaseRow, role: string) =>
     (!role && !stage) ||
     tasks.get(r.id)!.some((t) => (!role || t.team === role) && (!stage || t.stage === stage));
@@ -144,7 +146,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
   const order = waitOrder(clock, wait, now);
   const change = (values: Record<string, string>) =>
     set(
-      { search, status, reason, owner, wait, clock, employer, team, stage, page: '0', ...values },
+      { search, status, reason, age, owner, wait, clock, employer, team, stage, page: '0', ...values },
       { replace: true },
     );
   const candidates = cohort.filter(
@@ -287,7 +289,8 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
                 </option>
               ))}
           </select>
-          {(status || reason || search || employer || team || stage) && (
+          <ReceiptAge age={age} change={change} />
+          {(status || reason || search || employer || team || stage || age) && (
             <button className="link" onClick={() => set({})}>
               Clear filters
             </button>

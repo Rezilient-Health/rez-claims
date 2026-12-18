@@ -1,3 +1,4 @@
+import { receiptAge, ReceiptAge } from './ReceiptAge.js';
 import { holdAreas, paymentHold } from './paymentHold.js';
 import { eventRole, responsibility } from './demoRoles.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
@@ -189,7 +190,9 @@ export function Demo() {
     if (!mutation.isPending) mutation.reset();
     select(id);
   };
-  const rows = claims.filter(
+  const { age, matches } = receiptAge(filters.age, now);
+  const cohort = claims.filter((c) => matches(c.received));
+  const rows = cohort.filter(
     (c) =>
       (!status || c.status === status) &&
       (status !== 'Escalated' || order.matches(demoTiming(c))) &&
@@ -263,7 +266,7 @@ export function Demo() {
                 </span>
                 <span>
                   {s}
-                  <b>{claims.filter((c) => c.status === s).length}</b>
+                  <b>{cohort.filter((c) => c.status === s).length}</b>
                 </span>
               </button>
             ))}
@@ -294,7 +297,7 @@ export function Demo() {
                   <option value="">All escalations</option>
                   {holdAreas.map((area) => (
                     <option key={area} value={area}>
-                      {area} · {claims.filter((c) => paymentHold(c)?.area === area).length}
+                      {area} · {cohort.filter((c) => paymentHold(c)?.area === area).length}
                     </option>
                   ))}
                 </select>
@@ -341,7 +344,8 @@ export function Demo() {
                   <option key={s}>{s}</option>
                 ))}
               </select>
-              {(status || reason || employer || search) && (
+              <ReceiptAge age={age} change={change} />
+              {(status || reason || employer || search || age) && (
                 <button className="link" onClick={reset}>
                   Reset
                 </button>

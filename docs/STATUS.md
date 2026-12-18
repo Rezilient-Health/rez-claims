@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**H2.52 guide unresolved investigations into specialist follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.40 filter both review queues by receipt age · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | H2.51 route replay evidence conflicts to Operations |
-| Current item | H2.52 guide unresolved investigations into specialist follow-up |
+| Previous item | H2.52 guide unresolved investigations into specialist follow-up |
+| Current item | E2.40 filter both review queues by receipt age |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / c6cf667 |
-| Scope / paths | Local Claims investigation, specialist form and Operations browser tests. Synthetic only. Keep all writes human-confirmed. |
-| Next concrete step | Review the unresolved pricing and provider examples with the assigned specialists. Collect the outstanding pilot inputs for H2.41 |
-| Next item in phase | H2.41 review unresolved pilot inputs with the named acceptance owners |
-| Next queued package | H2.41 review unresolved pilot inputs with the named acceptance owners |
+| Branch / base | feat/patient-link-alerts / ec7ff16 |
+| Scope / paths | Review queue and Demo filters, browser tests and reviewer guidance. Browser-local calendar days. Synthetic only. H2.41 pilot decisions still open. |
+| Next concrete step | Check reservation evidence holds against Finance counts and payment detail links |
+| Next item in phase | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
+| Next queued package | E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated H2.52 evidence below. |
+| Verification | See dated E2.40 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1507,3 +1507,7 @@ Added one Operations alert per completed replay conflict with scoped audit navig
 ### December 18, 2026 — H2.52 guide unresolved investigations into specialist follow-up — awaiting_review
 
 Updated the Local Claims investigation drawer and specialist form. An authorized specialist can resume manual text, open review after decline or start a separate follow-up after a saved finding. Opening the form never submits a command. Updated automation and preview guides. Web build passed with existing chunk size warning. Disposable PostgreSQL and Playwright passed via scripts/isolated-operations.mjs, including mobile focus and draft preservation, approval and decline, permission checks, all 14 local scenarios, reports and replay recovery. All 24 Demo scenarios passed. Refreshed local API and web only. npm run demo:verify confirmed 214 saved actions and 12 generated steps. scripts/local-review-smoke.mjs passed at 320, 660 and 1440 pixels on 82 runs and 1,128 claims. Both previous replays remain unverified without conflict alerts. The 45 historical payment evidence holds remain intact. Human review and external inputs remain outstanding. No live inference, partner calls or money movement.
+
+### December 18, 2026 — E2.40 filter both review queues by receipt age — awaiting_review
+
+Added shared calendar-day receipt filtering in both queues, separate from team and escalation clocks. Web build passed with existing bundle warning. scripts/queue-navigation-browser.mjs passed at 390 and 1440 pixels including the spring clock change, future timestamps, filter recovery and independent Demo calendar dates. Local refresh follows E2.41.

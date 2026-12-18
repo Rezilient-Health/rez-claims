@@ -20,6 +20,7 @@ export function queueNavigation(
     const kept = new URLSearchParams();
     for (const name of [
       'search',
+      'age',
       'status',
       'reason',
       'owner',
@@ -51,6 +52,7 @@ export function queueNavigation(
 
 const DemoFilters = z.object({
   search: z.string(),
+  age: z.string().default(''),
   status: z.string(),
   reason: z.string(),
   employer: z.string(),
@@ -61,6 +63,7 @@ const DemoFilters = z.object({
 });
 export const emptyDemoFilters = {
   search: '',
+  age: '',
   status: '',
   reason: '',
   employer: '',
