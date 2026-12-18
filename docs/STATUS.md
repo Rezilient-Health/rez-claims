@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.51 verify stale response alerts and the signed administrator handoff on mobile · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.50 distinguish an archived reply from a missing reply in remittance aging alerts |
-| Current item | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
+| Previous item | F2.51 verify stale response alerts and the signed administrator handoff on mobile |
+| Current item | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 71bba72 |
-| Scope / paths | Restored HTTP/SFTP synthetic claims and Playwright administrator workflow, with failure and recovery checks. No contact with live services. |
-| Next concrete step | Measure paired refreshes and reduce avoidable overlapping reads without reusing stale authorization or evidence |
-| Next item in phase | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
-| Next queued package | H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes |
+| Branch / base | feat/patient-link-alerts / 3689e22 |
+| Scope / paths | Bounded local synthetic read probes, API and browser regression checks. Do not share completed snapshots across readers. |
+| Next concrete step | Refresh the synthetic application containers and repeat the queue and alert timing probe |
+| Next item in phase | H2.36 verify local queue and alert availability after the application refresh |
+| Next queued package | H2.36 verify local queue and alert availability after the application refresh |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.51 evidence below. |
+| Verification | See dated H2.35 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1379,3 +1379,7 @@ Separate missing and archived response states in the Operations alerts and local
 ### December 18, 2026 — F2.51 verify stale response alerts and the signed administrator handoff on mobile — awaiting_review
 
 Extended the disposable reply restore drill with aged evidence, signed administrator navigation from Operations and a Finance worklist check. npm run test:exchange -- --restore --browser passed all six cases. HTTP desktop and SFTP touch sessions opened the intended claim, rejected the stale submission with HTTP 409, recovered the verified audit, then recorded one rejection. The overdue alert cleared and the rejection alert appeared. No real exchange or payment. Human review pending.
+
+### December 18, 2026 — H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes — awaiting_review
+
+Three paired local reads peaked at 12.45 s versus 635 ms for one pair. Added a 20 ms grouping window before the Operations overview and alert reads start, scoped by role, workspace, session and normalized filters. Every request still authenticates. No completed or in-flight snapshot is reused. API build and 199 npm tests passed including concurrent reads, denial, filter separation, retry after failure and a fresh read while a previous snapshot is open. No claim actions changed. Local deployment measurement pending.

@@ -1,3 +1,4 @@
+import { refreshReads } from './refreshReads.js';
 import { readRecoveryStatus } from './recoveryStatus.js';
 import { paymentRehearsal } from './paymentRehearsal.js';
 import { createHash } from 'node:crypto';
@@ -137,6 +138,8 @@ export function createApiServer(
   rehearsal = paymentRehearsal(),
   recoveryFolder?: string,
 ) {
+  const overviews = refreshReads<Overview>();
+  const alerts = refreshReads<Alerts>();
   let testing = false;
   const lab = access === 'sandbox' ? localSessions() : null;
   const api = createServer(async (request, response) => {
@@ -177,6 +180,14 @@ export function createApiServer(
         employee = resolved.data;
         role = employee.role;
       } else role = access;
+      // Authenticate every request before grouping reads. Keep role, managed
+      // workspace and synthetic session boundaries separate without retaining tokens.
+      const scope = () => JSON.stringify([
+        role, employee?.employeeId, employee?.workspaceKey,
+        lab && request.headers.cookie
+          ? createHash('sha256').update(request.headers.cookie).digest('hex')
+          : null,
+      ]);
       const attribution = employee
         ? { employeeId: employee.employeeId, role: employee.role }
         : undefined;
@@ -478,8 +489,13 @@ export function createApiServer(
         }
       }
       if (local?.overview && local.operate && request.url === '/api/operations') {
-        if (request.method === 'GET')
-          return send(200, Overview.parse({ ...(await local.overview(withCoverage)), role }));
+        if (request.method === 'GET') {
+          const result = await overviews(scope(), async () =>
+            Overview.parse({ ...(await local.overview!(withCoverage)), role }),
+          );
+          if (employee && employee.expiresAt <= Date.now()) return send(401, { error: 'unauthorized' });
+          return send(200, result);
+        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
@@ -538,7 +554,11 @@ export function createApiServer(
         const input = AlertSettings.safeParse(Object.fromEntries(params));
         if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_thresholds' });
-        return send(200, Alerts.parse(await local.alerts(input.data)));
+        const result = await alerts(scope() + JSON.stringify(input.data), async () =>
+          Alerts.parse(await local.alerts!(input.data)),
+        );
+        if (employee && employee.expiresAt <= Date.now()) return send(401, { error: 'unauthorized' });
+        return send(200, result);
       }
       if (local?.references && local.importReference && request.url === '/api/local-references') {
         if (request.method === 'GET') return send(200, await local.references());
