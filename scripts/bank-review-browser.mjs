@@ -348,6 +348,23 @@ await browserSandbox((lab) =>
         ),
       });
       await button('Record settlement').waitFor({ timeout: 8000 });
+      const rename = async (from, to) =>
+        assert.equal(
+          (
+            await lab.db.query(
+              "UPDATE audit_events SET action=$3 WHERE entity='local_claim' AND entity_id=$1 AND action=$2",
+              [first.id, from, to],
+            )
+          ).rowCount,
+          1,
+        );
+      await rename('APPROVE', 'MISSING');
+      await page
+        .getByText('Verify the approval and independent Finance reservation before posting.')
+        .waitFor({ timeout: 12000 });
+      assert.equal(await button('Record settlement').count(), 0);
+      await rename('MISSING', 'APPROVE');
+      await button('Record settlement').waitFor({ timeout: 22000 });
       assert.equal(commands.length, beforeSearch);
       await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
       await openActions();
@@ -405,16 +422,6 @@ await browserSandbox((lab) =>
       await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
       await history.getByText(/Net paid \$0.00/).waitFor();
       await history.getByText(/835 document/).waitFor();
-      const rename = async (from, to) =>
-        assert.equal(
-          (
-            await lab.db.query(
-              "UPDATE audit_events SET action=$3 WHERE entity='local_claim' AND entity_id=$1 AND action=$2",
-              [first.id, from, to],
-            )
-          ).rowCount,
-          1,
-        );
       await rename('RESERVE', 'MISSING');
       await history.getByText('Check approval and reservation records').waitFor({ timeout: 12000 });
       assert.equal(await history.getByText(/Net paid/).count(), 0);
@@ -584,6 +591,54 @@ await browserSandbox((lab) =>
       await audience.getByText('Download employer sample CSV').waitFor({ timeout: 8000 });
       assert.ok(!(await audience.innerText()).includes(missingRef));
       assert.equal(exports.length, 2);
+      const auditPath = 'payment-audit.csv?batch=' + ids[0] + '&claim=' + first.id;
+      for (const [jwt, path, status] of [
+        [finance.jwt, auditPath, 403],
+        [activeJwt, auditPath + '&claim=' + second.id, 400],
+        [activeJwt, auditPath.replace(first.id, second.id), 404],
+      ]) {
+        const response = await api.request(jwt, undefined, path);
+        assert.equal(response.status, status);
+        assert.equal(response.headers.has('content-disposition'), false);
+      }
+      await page.goto(root + '/runs?batch=' + ids[0] + '&claim=' + first.id);
+      await button('Audit trail').tap();
+      const auditSection = page.getByRole('region', { name: 'Payment audit export' });
+      await auditSection.waitFor({ timeout: 8000 });
+      await trail.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((a) => a.finished));
+      });
+      await checkPhonePanel(page, auditSection);
+      const paymentDownload = button('Export payment audit');
+      await page.route(
+        '**/api/payment-audit.csv*',
+        async (route) => {
+          await rename('RESERVE', 'MISSING');
+          await route.fallback();
+        },
+        { times: 1 },
+      );
+      await paymentDownload.tap({ timeout: 8000 });
+      await auditSection.getByText(/Export requires/).waitFor({ timeout: 8000 });
+      assert.equal((await api.request(activeJwt, undefined, auditPath)).status, 409);
+      assert.equal(exports.length, 2);
+      await rename('MISSING', 'RESERVE');
+      await paymentDownload.waitFor({ timeout: 8000 });
+      const [auditFile] = await Promise.all([
+        page.waitForEvent('download', { timeout: 8000 }),
+        paymentDownload.tap(),
+      ]);
+      const auditText = await readFile(await auditFile.path(), 'utf8');
+      for (const action of ['APPROVE', 'RESERVE', 'SETTLE', 'REMITTANCE_SENT', 'PAYMENT_RETURNED'])
+        assert.equal(auditText.split('"' + action + '"').length, 2);
+      assert.ok(auditText.includes(returned.returnReference));
+      assert.ok(auditText.includes(accepted.bankReference));
+      assert.ok(
+        !auditText.includes(first.personId) &&
+          !auditText.includes(second.id) &&
+          !auditText.includes(finance.employeeId),
+      );
+
       for (const [query, status] of [
         ['', 409],
         ['?source=local', 409],

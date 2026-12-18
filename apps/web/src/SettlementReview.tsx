@@ -27,20 +27,57 @@ export function SettlementReview({
   const [reference, search] = useState('');
   const [csv, set] = useState('');
   const report = paymentRegister(batch);
+  const overview = new Map(
+    rows.filter((row) => row.batch === batch.id).map((row) => [row.id, row]),
+  );
   const payments = report.rows.map((row) => {
     const claim = batch.claims.find((c) => c.id === row.trace);
     const instruction = claim?.bankDispatch;
+    const summary = overview.get(row.trace);
+    const approvalHold =
+      claim?.approvalAuditIssue ||
+      summary?.approvalAuditIssue ||
+      summary?.reservationIssue ||
+      traceBlocked(batch, row.trace);
+    const stale =
+      !claim ||
+      !summary ||
+      summary.claim !== claim.claim ||
+      summary.payment !== claim.payment ||
+      summary.amount !== row.approvedCents ||
+      summary.remit !== claim.remit ||
+      summary.returned !== (row.payment === 'RETURNED') ||
+      summary.dispatchOutcome !== instruction?.state;
+    const hold = approvalHold
+      ? 'Check approval audit'
+      : stale
+        ? 'Refresh payment records'
+        : claim.bankIssue || summary.bankIssue
+          ? 'Check bank history'
+          : claim.acknowledgmentIssue ||
+              summary.acknowledgmentIssue ||
+              claim.referenceIssues?.length ||
+              summary.referenceIssues?.length
+            ? 'Check claim evidence'
+            : null;
     return {
       ...row,
-      bankIssue: claim?.bankIssue,
+      hold,
+      bankIssue: !!hold,
       expectedReference: instruction?.state === 'ACCEPTED' ? instruction.reference : undefined,
     };
   });
   const due = payments.filter((r) => r.payment === 'INITIATED');
-  const ready = report.rows.filter(
-    (r) => r.payment === 'SETTLED' && r.remittance === 'ACKNOWLEDGED' && !r.issues,
+  const held = new Map(payments.filter((r) => r.hold).map((r) => [r.trace, r.hold]));
+  const ready = payments.filter(
+    (r) =>
+      r.payment === 'SETTLED' &&
+      r.remittance === 'ACKNOWLEDGED' &&
+      !r.issues &&
+      !r.hold &&
+      !overview.get(r.trace)?.responseIssue,
   );
-  const exceptions = report.rows.filter((r) => r.issues);
+  const exceptions = payments.filter((r) => r.issues || r.hold);
   const example = () =>
     [
       settlementHeader,
@@ -59,7 +96,11 @@ export function SettlementReview({
     <section className="panel">
       <div className="tools">
         <h2>Settlement review</h2>
-        <strong>{money(report.unmatched)} settled and unreconciled</strong>
+        <strong>
+          {held.size
+            ? 'Payment totals paused'
+            : money(report.unmatched) + ' settled and unreconciled'}
+        </strong>
       </div>
       <p>
         {due.length} awaiting bank confirmation · {ready.length} ready to reconcile ·{' '}
@@ -119,15 +160,19 @@ export function SettlementReview({
                   <small> · Bank {r.bankReference.slice(0, 8)}</small>
                 </span>
                 <b>
-                  {r.status === 'Check bank history' && c?.approvalAuditIssue
-                    ? 'Check approval audit'
+                  {r.status === 'Check bank history' && held.has(r.trace)
+                    ? held.get(r.trace)
                     : r.status}
                 </b>
                 {r.status === 'Check bank history' && (
                   <span>
-                    {c?.approvalAuditIssue
-                      ? 'Verify the approval and independent Finance reservation before posting.'
-                      : 'Finance must verify the bank events and audit trail before posting.'}
+                    {held.get(r.trace) === 'Refresh payment records'
+                      ? 'The run and Operations overview disagree. Refresh before posting.'
+                      : held.get(r.trace) === 'Check claim evidence'
+                        ? 'Review the claim evidence before posting.'
+                        : held.get(r.trace) === 'Check approval audit'
+                          ? 'Verify the approval and independent Finance reservation before posting.'
+                          : 'Finance must verify the bank events and audit trail before posting.'}
                   </span>
                 )}
                 {r.status === 'Conflicting settlement' && (
@@ -248,7 +293,7 @@ export function SettlementReview({
           className="op-line"
           to={'/runs?batch=' + batch.id + '&claim=' + r.trace}
         >
-          {r.scenario} · {r.issues}
+          {r.scenario} · {r.hold || r.issues}
           <strong>Review evidence ›</strong>
         </Link>
       ))}

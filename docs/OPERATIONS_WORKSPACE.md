@@ -304,6 +304,14 @@ An approval audit conflict or an unverified reservation group pauses the full re
 
 Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.
 
+### Claim payment history
+
+Open the claim’s **Audit trail**. Admin, observer and sandbox sessions can select **Export payment audit** after settlement and 835 publication. The CSV follows the recorded payment events for one claim, including any return. The final payment and 835 status columns reflect the current snapshot on every row. A pending 835 response can appear here. Check for an acknowledgment and reconciliation before treating the payment as reconciled.
+
+The file includes simulated roles, event timestamps, amounts in cents, bank references and the 835 identifier and digest. It excludes patient details, employee identifiers and reviewer notes. The API checks access, run membership and evidence again before download. Disputed evidence pauses the export. Signed employee records remain in **Operations → Audit** for authorized roles.
+
+**Settlement review** compares the run and Operations overview. If they disagree, refresh and inspect the affected claim before posting. An approval audit conflict pauses settlement for that claim. A matching bank statement alone cannot clear it.
+
 ### Duplicate bank references
 
 In **Operations → Payments**, import a synthetic statement for the selected run. A repeated reference within the file blocks every affected row. **Reference in use** means a prior posting already uses that identifier. Choose **Inspect prior posting** or enter the full reference under **Find a bank reference across runs**. Compare the recorded event, claim, 835 and any return against the statement. The lookup leaves the selected run unchanged. **Already posted** means that settlement matches the recorded trace, reference and amount.

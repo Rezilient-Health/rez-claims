@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.31 verify consistent payment evidence in claim audit exports and Finance statement review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
-| Current item | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
+| Previous item | F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups |
+| Current item | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 74e6063 |
-| Scope / paths | Local register, bank lookup, signed mobile tests and documentation. Preserve historical postings, recovery digests and independent Demo. |
-| Next concrete step | Review the register export hold and original ledger with Finance |
-| Next item in phase | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
-| Next queued package | F2.31 verify consistent payment evidence in claim audit exports and Finance statement review |
+| Branch / base | feat/patient-link-alerts / d859afe |
+| Scope / paths | Role-limited synthetic payment history CSV, Finance settlement preview, independent Demo and signed browser checks. No live data or payment submission. |
+| Next concrete step | Review the claim payment CSV and statement holds with Finance and Operations |
+| Next item in phase | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
+| Next queued package | F2.32 verify individual payment and return actions on Operations when the run and overview disagree |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.30 evidence below. |
+| Verification | See dated F2.31 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1215,3 +1215,7 @@ Approval audit conflicts now have a Finance alert and a dedicated worklist filte
 ### December 18, 2026 — F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups — awaiting_review
 
 The full payment register checks its entire run again through a no-store CSV endpoint. Approval audit conflicts and invalid shared reservations pause totals and downloads. Ledger rows stay available for investigation. Bank lookup withdraws disputed approval amounts. Signed mobile and registered report browser drills passed using disposable PostgreSQL, including a hidden claim, changed CSV, canceled download, restored claim, invalid query and revoked session. npm run check passed 187 tests. All 24 independent Demo scenarios and two-reviewer recovery passed. The standalone browser script was updated to use the button but was not run against the persistent development environment. Synthetic testing only.
+
+### December 18, 2026 — F2.31 verify consistent payment evidence in claim audit exports and Finance statement review — awaiting_review
+
+Local audit roles can export one verified synthetic claim payment history after settlement and 835 publication. The API checks access, run membership and evidence before supplying a CSV. The statement preview pauses conflicting approvals. Signed mobile testing verified the blocked action, denied Finance export, wrong claim scope, changed evidence, restored download and return references. The independent Demo retains its JSON workflow. Evidence cards in df95b1a use the blue icon for touch dragging and the header for keyboard movement. Build and 187 tests passed. Isolated Operations checks, 24 Demo scenarios and touch checks at 320, 390 and 430 px passed. Synthetic data only. External identity and partner gates remain open.

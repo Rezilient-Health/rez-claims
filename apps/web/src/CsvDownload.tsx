@@ -5,6 +5,7 @@ type Props = {
   filename: string;
   expected?: string;
   label: string;
+  className?: string;
   notify: (message: string) => void;
   refresh: () => void;
 };
@@ -14,7 +15,7 @@ export function CsvDownload(props: Props) {
   return <DownloadButton key={props.path} {...props} />;
 }
 
-function DownloadButton({ path, filename, label, notify, refresh, expected }: Props) {
+function DownloadButton({ path, filename, label, notify, refresh, expected, className }: Props) {
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => pending.current?.abort(), []);
@@ -70,7 +71,7 @@ function DownloadButton({ path, filename, label, notify, refresh, expected }: Pr
     }
   }
   return (
-    <button className="link" disabled={busy} onClick={download}>
+    <button className={className ?? 'link'} disabled={busy} onClick={download}>
       {busy ? 'Checking totals…' : label}
     </button>
   );

@@ -8,6 +8,9 @@ import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
   ScheduleBatch,
+  PaymentAuditQuery,
+  localPaymentAuditCsv,
+  mayExportPaymentAudit,
   ScheduleLines,
   ScheduleCoverage,
   type ServicePeriod,
@@ -245,6 +248,24 @@ export function createApiServer(
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
       };
+      if (local && request.method === 'GET' && path === '/api/payment-audit.csv') {
+        if (!mayExportPaymentAudit(role)) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const parsed = PaymentAuditQuery.safeParse(Object.fromEntries(params));
+        if (params.size !== 2 || !parsed.success) return send(400, { error: 'invalid_scope' });
+        const { batch, claim } = parsed.data;
+        try {
+          const runs = LocalRuns.parse(await local.list(undefined, batch));
+          const run = runs[0];
+          if (runs.length !== 1 || run?.id !== batch || !run.claims.some((c) => c.id === claim))
+            return send(404, { error: 'claim_unavailable' });
+          const contents = localPaymentAuditCsv(run, claim);
+          if (!contents) return send(409, { error: 'unverified_payment' });
+          return csv('synthetic-payment-audit-' + claim, contents);
+        } catch {
+          return send(409, { error: 'unverified_payment' });
+        }
+      }
       // The register uses the same signed session and run scope as local-runs.
       if (local && request.method === 'GET' && path === '/api/payment-register.csv') {
         const params = new URLSearchParams(request.url?.slice(path.length));

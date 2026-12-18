@@ -1,3 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { CsvDownload } from './CsvDownload.js';
+import { localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
 import { PaymentAuditExport } from './PaymentAuditExport.js';
 import { paymentHold } from './paymentHold.js';
 import { eventRole } from './demoRoles.js';
@@ -282,6 +285,9 @@ function Timeline(props: Source) {
           run={props.demo.run === 1 ? 1 : Number(selected)}
         />
       )}
+      {!demo && mayExportPaymentAudit(props.role) && props.local.claim === 'APPROVED' && (
+        <LocalPaymentExport key={props.local.id} batch={props.batch} id={props.local.id} />
+      )}
       {!shown.length && <p>No actions match this view.</p>}
       <ol>
         {shown.map((e, i) => (
@@ -301,6 +307,40 @@ function Timeline(props: Source) {
         ))}
       </ol>
     </>
+  );
+}
+
+function LocalPaymentExport({ batch, id }: { batch: Batch; id: string }) {
+  const client = useQueryClient();
+  const [message, notify] = useState('');
+  const csv = localPaymentAuditCsv(batch, id);
+  return (
+    <section aria-label="Payment audit export">
+      {csv ? (
+        <>
+          <p>
+            Payment events for this claim, including recorded roles and the 835 status. Amounts are
+            in cents.
+          </p>
+          <CsvDownload
+            key={csv}
+            path={'/api/payment-audit.csv?batch=' + batch.id + '&claim=' + id}
+            expected={csv}
+            filename={'synthetic-payment-audit-' + id + '.csv'}
+            className="claim-button"
+            label="Export payment audit"
+            notify={notify}
+            refresh={() => {
+              void client.invalidateQueries({ queryKey: ['local-runs'] });
+              void client.invalidateQueries({ queryKey: ['operations'] });
+            }}
+          />
+          {message && <p role="alert">{message}</p>}
+        </>
+      ) : (
+        <p>Export requires a verified settlement and a published 835.</p>
+      )}
+    </section>
   );
 }
 
