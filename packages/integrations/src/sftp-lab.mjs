@@ -211,17 +211,27 @@ export async function sftpLab(paths, sources, responses, onPublish) {
         const read = exchange(outside.s, paths, null, paths.remit, published);
         const rows = await read.listInbound();
         assert.ok(rows.some((row) => row.key === key));
-        const remit = JSON.parse(await read.readInbound(key));
+        const bytes = await read.readInbound(key);
+        const remit = JSON.parse(bytes);
         assert.equal(remit.documentId, documentId);
         await drop(
           paths.response,
           key,
-          Buffer.from(JSON.stringify({ documentId, response: '999_ACCEPTED' })),
+          Buffer.from(
+            JSON.stringify({
+              synthetic: true,
+              documentId,
+              trace: remit.trace,
+              sha256: hash(bytes),
+              response: '999_ACCEPTED',
+            }),
+          ),
         );
         await assert.rejects(call('open', paths.response + key, 'r'));
         return remit;
       },
-      exchange: (archive, inbound = paths.inbound) => exchange(s, paths, archive, inbound, published),
+      exchange: (archive, inbound = paths.inbound) =>
+        exchange(s, paths, archive, inbound, published),
       close() {
         outside.client.end();
         client.end();
@@ -264,10 +274,17 @@ function exchange(s, paths, archive, inbound, published) {
       const items = rows.map(({ filename: key, attrs }) => {
         const revision = published.get(inbound + key);
         if (
-          !name.test(key) || next.has(key) || !revision || !attrs.isFile() ||
-          !Number.isSafeInteger(attrs.size) || attrs.size < 0 || attrs.size > limit ||
-          !Number.isSafeInteger(attrs.mtime) || attrs.mtime < 0
-        ) throw Error('SFTP_INVALID_ITEM');
+          !name.test(key) ||
+          next.has(key) ||
+          !revision ||
+          !attrs.isFile() ||
+          !Number.isSafeInteger(attrs.size) ||
+          attrs.size < 0 ||
+          attrs.size > limit ||
+          !Number.isSafeInteger(attrs.mtime) ||
+          attrs.mtime < 0
+        )
+          throw Error('SFTP_INVALID_ITEM');
         next.set(key, { size: attrs.size, revision });
         return { key, size: attrs.size, modifiedAt: new Date(attrs.mtime * 1000), revision };
       });

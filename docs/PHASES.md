@@ -1,6 +1,6 @@
 # Phase plan
 
-**B3.13 verify concurrent recovery across mixed 837 batches and patient identities · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F2.38** — Bind synthetic replies to the archived original receipt, published 835 digest, document ID and claim trace.
 - [x] **B3.13** — Publish mixed samples atomically and verify simultaneous retries keep patient IDs and claim links stable after rollback.
 - [x] **B3.12** — Exercise two workers on shared synthetic inputs and prove safe retry after transaction and publication failure.
 - [x] **B3.11** — Use the locked pg driver's native pipeline for overlapping Prisma reads and verify rollback and recovery.

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { template, scenarios, assess, paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims, fixture } from '@rez-claims/db';
+import { verifyLabResponse } from '@rez-claims/worker';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { sftpLab, mockBank } from '@rez-claims/integrations';
@@ -34,10 +35,18 @@ for (const transport of ['HTTPS', 'SFTP'])
     const publish = (path, bytes) => {
       sent.set(path, bytes);
       if (transport === 'HTTPS' && path.startsWith(paths.remit)) {
-        const { documentId } = JSON.parse(bytes);
+        const { documentId, trace } = JSON.parse(bytes);
         responses.set(
           documentId + '.json',
-          Buffer.from(JSON.stringify({ documentId, response: '999_ACCEPTED' })),
+          Buffer.from(
+            JSON.stringify({
+              synthetic: true,
+              documentId,
+              trace,
+              sha256: digest(bytes),
+              response: '999_ACCEPTED',
+            }),
+          ),
         );
       }
     };
@@ -65,7 +74,8 @@ for (const transport of ['HTTPS', 'SFTP'])
       if (req.method === 'GET' && path.startsWith(inbound)) {
         const bytes = items.get(path.slice(inbound.length));
         if (!bytes || req.headers['if-match'] !== '"' + digest(bytes) + '"') return end(412);
-        if (corruptResponse && inbound === responsePath) return end(200, Buffer.alloc(bytes.length));
+        if (corruptResponse && inbound === responsePath)
+          return end(200, Buffer.alloc(bytes.length));
         return end(200, bytes);
       }
       if (!path.startsWith(paths.outbound) && !path.startsWith(paths.remit)) return end(404);
@@ -177,8 +187,12 @@ for (const transport of ['HTTPS', 'SFTP'])
       assert.equal(transferred.escalatedAt, original.escalatedAt);
       assert.equal(transferred.owner, 'BENEFITS');
       assert.equal(transferred.teamSince, (await claim()).updates.at(-1).at);
-      await move('review_update', {operation:'NOTE', owner:'BENEFITS', note:'Review in progress.'}, 'benefits');
-      const noted = (await store.overview()).rows.find(row => row.id === original.id);
+      await move(
+        'review_update',
+        { operation: 'NOTE', owner: 'BENEFITS', note: 'Review in progress.' },
+        'benefits',
+      );
+      const noted = (await store.overview()).rows.find((row) => row.id === original.id);
       assert.equal(noted.teamSince, transferred.teamSince);
       assert.equal(noted.escalatedAt, original.escalatedAt);
       await assert.rejects(move('approve'), /command_conflict/);
@@ -201,7 +215,7 @@ for (const transport of ['HTTPS', 'SFTP'])
           ['RETURN', 'BENEFITS', 'REVIEWER'],
         ],
       );
-      const closed = (await store.overview()).rows.find(row => row.id === original.id);
+      const closed = (await store.overview()).rows.find((row) => row.id === original.id);
       assert.equal(closed.teamSince, null);
       assert.equal(closed.escalatedAt, null);
       const checkPending = async (role, command, route) => {
@@ -319,8 +333,15 @@ for (const transport of ['HTTPS', 'SFTP'])
         await restart.poll(now);
         assert.equal((await restart.poll(now)).replayed, 1);
         assert.equal(responses.size, 1);
-        const hash = digest(responses.get(documentId + '.json'));
-        const ack = JSON.parse(await archive.readVerifiedArchive(hash));
+        const verify = (claim, key = responseKey) =>
+          verifyLabResponse(claim, key, listed.revision, receipts, archive);
+        await assert.rejects(verify(c, randomUUID() + '.json'), /UNMATCHED_RESPONSE/);
+        await assert.rejects(verify({ ...c, id: randomUUID() }), /UNMATCHED_RESPONSE/);
+        const stale = structuredClone(c);
+        stale.documents.find((doc) => doc.id === documentId).sha256 = '0'.repeat(64);
+        await assert.rejects(verify(stale), /UNMATCHED_RESPONSE/);
+        assert.deepEqual(await claim(), c);
+        const ack = await verify(c);
         assert.deepEqual(ack, { documentId, response: '999_ACCEPTED' });
         await move('acknowledge', ack);
       } finally {
