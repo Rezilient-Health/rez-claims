@@ -12,7 +12,7 @@ On desktop, the sidebar holds the active recommendation or manual workflow besid
 
 ## Show investigation guidance
 
-Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. In **Details**, choose **Investigate with AI** to preview the guide. Open the claim to work on it. On a supported review or hold, turning the switch on immediately replaces **What happens next** with **AI recommendation**, including the proposed step and action button. Turning it off restores the manual instructions. Choose **Escalate with AI** to review a possible referral or **Investigate with AI** to check an existing escalation or blocked case. Closing the panel discards unsaved suggestions. Manual controls remain available. A saved preference never authorizes a claim action.
+Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. In **Details**, choose **Investigate with AI** to preview the guide. Open the claim to work on it. On a supported review or hold, turning the switch on immediately replaces **What happens next** with **AI recommendation**, including the proposed step and action button. Turning it off restores the manual instructions. Choose **Escalate with AI** to review a possible referral or **Investigate with AI** to check an existing escalation or blocked case. Closing the panel saves nothing. An accepted specialist draft stays in the claim sidebar for confirmation. Manual controls remain available. A saved preference never authorizes a claim action.
 
 Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. No runtime inference, claim submission to a model, rate lookup, automated approval or payment is enabled.
 
@@ -47,6 +47,17 @@ The investigation panel combines a prepared claims guide with checks of the curr
 | Resolve | Use the separate resolution step and return to review or pricing | The specialist records their own findings and returns the claim for independent review |
 
 A plan decision lasts only on the current screen. Reconsider it before confirming. Changing the record or turning assistance off discards the draft. Only confirmed actions appear in history. For a missing or disputed source, verify the underlying evidence manually. No suggestion can authorize a price, decide a claim, transmit a file or move money.
+
+### Work an unresolved escalation
+
+In **Local Claims**, open an escalation as the assigned specialist. Select **Investigate with AI** and compare **Show evidence** with the proposed specialist note. The finding should identify what is missing and who needs to verify it. For example, a provider mismatch needs a dated roster from Benefits. A missing rate needs a schedule entry from Pricing. No request leaves the application.
+
+1. **Approve suggestion** fills **Specialist note** with the proposed wording. Close the investigation to inspect the same draft in the claim sidebar. No write occurs at this point.
+2. Choose **Save specialist note** in either place to record the finding and evidence references. The claim remains escalated. Reopening the claim shows the saved note. Choose **Write follow-up** for an independent update, transfer or return.
+3. **Decline suggestion**, **Reconsider** or **Discard draft and write my own** removes the proposed note. Existing manual text is preserved. An assisted note cannot be used to submit a resolution.
+4. If evidence is incomplete or ownership is ambiguous, review the flagged checks. **Review exception** opens the selected held claim in Operations. **Review specialist options** returns to the specialist form. Verify the missing information before a transfer or resolution.
+
+In **Demo**, use the scripted request, comparison and confirmation actions for the sample issue. Inconclusive evidence stays with the assigned team. No Demo action writes an Operations note.
 
 ### What the server verifies
 

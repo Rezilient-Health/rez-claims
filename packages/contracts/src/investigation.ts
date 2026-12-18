@@ -32,6 +32,39 @@ const checks = new Map<string, readonly ['PRICING' | 'BENEFITS', string]>([
   ],
 ]);
 
+// A specialist records the unresolved finding, not a second referral or a
+// statement that a human verified a correction. Never interpolate claim text.
+const findings = new Map([
+  [
+    'NOT_ELIGIBLE_ON_DOS',
+    'Coverage is unconfirmed for the service date. Benefits needs dated enrollment evidence. Keep the claim on hold.',
+  ],
+  [
+    'PROVIDER_NOT_ON_LIST',
+    'The provider has no effective roster match. Benefits needs an updated provider roster for the service date. Keep the claim on hold.',
+  ],
+  [
+    'CODE_NOT_ON_SCHEDULE',
+    'No applicable rate was found. Pricing needs the effective fee schedule entry for the service and modifiers. Keep the claim on hold.',
+  ],
+  [
+    'BILLED_LESS_THAN_ALLOWED',
+    'The billed amount is below the allowance. Pricing must verify the applicable payment rule before review can continue.',
+  ],
+  [
+    'ZERO_PAY_REVIEW',
+    'The calculated payable is zero. Pricing must verify the service and rate before a disposition is recorded.',
+  ],
+  [
+    'AMBIGUOUS_CODE_MATCH',
+    'More than one rate may apply. Pricing must confirm the effective entry for the service and modifiers.',
+  ],
+  [
+    'BALANCE_ERROR',
+    'The amounts do not balance. Pricing must reconcile the service lines and adjustments before review can continue.',
+  ],
+]);
+
 export function investigationDraft(
   reasons: readonly string[],
   escalated: boolean,
@@ -41,7 +74,8 @@ export function investigationDraft(
   const item = primary.length === 1 ? checks.get(primary[0]!) : undefined;
   const operation = escalated ? 'NOTE' : 'ESCALATE';
   if (item && (!escalated || owner === item[0])) {
-    return { operation, owner: item[0], note: investigationPrefix + item[1] } as const;
+    const text = escalated ? findings.get(primary[0]!) : item[1];
+    if (text) return { operation, owner: item[0], note: investigationPrefix + text } as const;
   }
   if (!reasons.length && escalated && (owner === 'PRICING' || owner === 'BENEFITS')) {
     return {
@@ -50,8 +84,8 @@ export function investigationDraft(
       note:
         investigationPrefix +
         (owner === 'PRICING'
-          ? 'Verify the service lines and amounts against the effective schedule.'
-          : 'Verify the service dates against coverage and provider records.'),
+          ? 'Pricing review remains open. Compare the submitted lines and amounts with the effective schedule before returning a finding.'
+          : 'Benefits review remains open. Confirm coverage and provider records for the service dates before returning a finding.'),
     } as const;
   }
 }

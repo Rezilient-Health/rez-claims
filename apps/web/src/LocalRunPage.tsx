@@ -12,14 +12,13 @@ import { useCheckPanel, localChecks } from './ReviewChecks.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { PatientHistoryLink } from './Patients.js';
-import { RemittanceReply } from './RemittanceReply.js';
-import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
+import { LocalGuidance } from './LocalGuidance.js';
+import { IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
 import { traceBlocked } from './ReservationGroups.js';
 import { LineProposalForm, ProposalSummary } from './LineProposal.js';
 import { immediateCommand, postCommand } from './commandAccess.js';
-import { Investigation, useAssistance } from './Investigation.js';
-import { Escalation } from './Escalation.js';
+import { useAssistance } from './Investigation.js';
 import { useContext, useRef, useEffect } from 'react';
 import { JourneySteps, JourneyHeader, journey } from './ClaimJourney.js';
 import { notes, suggestedRoles, label as reasonLabel } from './ReviewReason.js';
@@ -34,7 +33,6 @@ import {
   reviewTeams,
   Operator,
   allowed,
-  ownsEscalation,
   WorkPage,
   exchangeReport,
   workKinds,
@@ -887,54 +885,42 @@ export function LocalRunPage() {
                     aria-label="Claim actions"
                     className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}
                   >
-                    {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (
-                      <Investigation
-                        key={[
-                          c.id,
-                          c.version,
-                          role,
-                          c.referenceIssues?.join(),
-                          c.acknowledgmentIssue,
-                          c.bankIssue,
-                          c.responseIssue,
-                          c.reasons.join(),
-                          c.owner,
-                          c.escalated,
-                          c.duplicateOf,
-                          c.personId,
-                          c.claim,
-                          c.submission?.source.sha256,
-                          JSON.stringify(c.submission?.lines),
-                          JSON.stringify(c.updates),
-                          c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
-                          JSON.stringify(c.review),
-                        ].join('-')}
-                        context={{
-                          kind: 'local',
-                          claim: c,
-                          earlier: rows.find((r) => r.id === c.duplicateOf),
-                          role,
-                          disabled: mutation.isPending || query.isError || session.isError,
-                          submit: (command) => mutation.mutate(command),
-                        }}
-                        reasons={c.reasons.length ? c.reasons : ['MANUAL_REVIEW']}
-                      />
-                    ) : (
-                      <>
-                        <strong>
-                          {journey(c, batch).finished ? 'Complete' : 'What happens next'}
-                        </strong>
-                        <p>{journey(c, batch).next}</p>
-                      </>
-                    )}
-                    <AcknowledgmentWarnings claim={c} />
-                    <RemittanceReply claim={c} />
-                    <Escalation
-                      canResolve={ownsEscalation(role, c.owner)}
+                    <LocalGuidance
+                      key={[
+                        c.id,
+                        c.version,
+                        role,
+                        c.referenceIssues?.join(),
+                        c.acknowledgmentIssue,
+                        c.bankIssue,
+                        c.approvalAuditIssue,
+                        c.payment,
+                        c.responseIssue,
+                        c.reasons.join(),
+                        c.owner,
+                        c.escalated,
+                        c.duplicateOf,
+                        c.personId,
+                        c.claim,
+                        c.submission?.source.sha256,
+                        JSON.stringify(c.submission?.lines),
+                        JSON.stringify(c.updates),
+                        c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
+                        JSON.stringify(c.review),
+                      ].join('-')}
+                      enabled={assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim)}
                       claim={c}
-                      disabled={mutation.isPending || query.isError}
+                      earlier={rows.find((r) => r.id === c.duplicateOf)}
+                      role={role}
+                      disabled={mutation.isPending || query.isError || session.isError}
                       submit={(command) => mutation.mutate(command)}
-                    />
+                      batch={batch.id}
+                    >
+                      <strong>
+                        {journey(c, batch).finished ? 'Complete' : 'What happens next'}
+                      </strong>
+                      <p>{journey(c, batch).next}</p>
+                    </LocalGuidance>
                     {c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
                         Available funds · <b>{money((batch.funded ? 500000 : 0) - used)}</b>

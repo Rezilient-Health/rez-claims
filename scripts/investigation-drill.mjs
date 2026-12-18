@@ -57,6 +57,10 @@ await browserSandbox((lab) =>
       const pending = await find('unlisted');
       const note = plan(pending);
       assert.equal(note.operation, 'NOTE');
+      assert.notEqual(note.note, cmd.note);
+      assert.match(note.note, /No applicable rate was found/);
+      assert.match(note.note, /Keep the claim on hold/);
+      await assert.rejects(api.run('pricing', { ...note, note: cmd.note }), /command_conflict/);
       await api.denied('benefits', note);
       await api.denied('reviewer', note);
       await assert.rejects(
@@ -106,7 +110,9 @@ await browserSandbox((lab) =>
       const benefits = plan(other);
       assert.equal(benefits.owner, 'BENEFITS');
       await api.run('reviewer', benefits);
-      await api.run('benefits', plan(await find('unknown-provider')));
+      const followUp = plan(await find('unknown-provider'));
+      assert.match(followUp.note, /updated provider roster/);
+      await api.run('benefits', followUp);
       assert.equal((await find('unknown-provider')).payment, 'NONE');
       assert.equal(
         investigationDraft(['NOT_ELIGIBLE_ON_DOS', 'CODE_NOT_ON_SCHEDULE'], false, null),

@@ -9,7 +9,8 @@ import {
   type LocalCommand,
   type Operator,
 } from '@rez-claims/contracts';
-import { human } from './ReviewReason.js';
+import { Link } from 'react-router-dom';
+import { human, notes, suggestedRoles } from './ReviewReason.js';
 
 type Local = LocalRuns[number]['claims'][number];
 
@@ -27,6 +28,10 @@ export type InvestigationContext =
     }
   | {
       kind: 'local';
+      batch: string;
+      editing: boolean;
+      saved: boolean;
+      acceptNote: (command?: Update) => void;
       claim: Local;
       earlier: Local | undefined;
       role: Operator;
@@ -44,13 +49,15 @@ function planState(context: InvestigationContext) {
     (!!local.referenceIssues?.length ||
       !!local.acknowledgmentIssue ||
       !!local.bankIssue ||
+      !!local.approvalAuditIssue ||
+      local.payment !== 'NONE' ||
       !!local.responseIssue ||
       !local.submission ||
       !local.review ||
       !pricingMatches(local) ||
       !local.personId ||
       local.scenario === 'possible-duplicate' ||
-      local.documents.some((d) => !d.sent || d.kind === '835') ||
+      local.documents.some((d) => !d.sent || d.failed || d.kind === '835') ||
       !local.review.evidence?.length ||
       local.review.evidence.length !== local.submission.lines.length ||
       local.submission.lines.some((l, i) => l.serviceDate !== local.review?.evidence?.[i]?.date) ||
@@ -62,21 +69,40 @@ function planState(context: InvestigationContext) {
       ? ownsEscalation(context.role, context.claim.owner)
       : allowed(context.role, 'approve'));
   const note = draft?.note;
-  const canSend = !!draft && !blocked;
+  const canSend =
+    !!draft && !blocked && !(context.kind === 'local' && (context.editing || context.saved));
   const demoEscalation = !demo?.resolved && demo?.flowActions.includes('Escalate review');
-  const proposal = demo
-    ? demoEscalation
-      ? 'Ask a specialist to review this claim.'
-      : context.kind === 'demo' && context.review
-        ? context.review.proposal
-        : 'Check the claim evidence with the assigned team.'
-    : blocked
-      ? 'Pause for manual evidence verification.'
-      : !canSend
-        ? 'Review the evidence manually. No single specialist action is available.'
-        : local?.escalated
-          ? 'Add an investigation note for ' + human(owner!) + '. Keep the escalation open.'
-          : 'Escalate to ' + human(owner!) + '.';
+  function nextStep() {
+    if (context.kind === 'demo') {
+      if (demoEscalation) return 'Ask a specialist to review this claim.';
+      return context.review?.proposal ?? 'Check the claim evidence with the assigned team.';
+    }
+    if (blocked)
+      return 'Unable to resolve from the available evidence. Verify the flagged checks manually.';
+    if (context.editing) return 'Continue your specialist note. Your draft has been preserved.';
+    if (context.saved)
+      return 'Specialist note saved. Keep the escalation open until the team verifies the finding.';
+    if (!canSend) {
+      const teams = suggestedRoles(context.claim.reasons);
+      if (
+        context.claim.escalated &&
+        teams.length === 1 &&
+        context.claim.owner !== teams[0]!.toUpperCase()
+      )
+        return (
+          'Unresolved · ' +
+          teams[0] +
+          ' needs to review this finding. Check the request and transfer it with your note.'
+        );
+      return 'Review the evidence manually. No single specialist action is available.';
+    }
+    return context.claim.escalated
+      ? 'Unresolved · ' +
+          human(owner!) +
+          ' follow-up required. Record the finding and keep this escalation open.'
+      : 'Escalate to ' + human(owner!) + '.';
+  }
+  const proposal = nextStep();
   return {
     local,
     demo,
@@ -129,26 +155,53 @@ export function InvestigationPlan({
       : null;
   const review = context.kind === 'demo' && !demoEscalation ? context.review : undefined;
   const actionable = !!confirm || !!review;
+  const command: Update | undefined =
+    context.kind === 'local' && authorized && canSend && draft && local?.submission && local.review
+      ? {
+          id: local.id,
+          version: local.version,
+          action: 'review_update',
+          ...draft,
+          investigation: {
+            source: local.submission.source.sha256,
+            roster: local.review.roster,
+            schedule: local.review.schedule,
+          },
+        }
+      : undefined;
+  function decide(value: typeof step) {
+    if (context.kind === 'local' && local?.escalated) {
+      context.acceptNote(
+        value === 'approved' && command?.operation === 'NOTE' ? command : undefined,
+      );
+    }
+    set(value);
+  }
   function apply() {
     if (step !== 'approved' || !confirm || !authorized || context.disabled) return;
     if (context.kind === 'demo') {
       context.escalate();
       return;
     }
+    if (!command) return;
     close();
-    if (draft && canSend && local?.submission && local.review)
-      context.submit({
-        id: context.claim.id,
-        version: context.claim.version,
-        action: 'review_update',
-        ...draft,
-        investigation: {
-          source: local.submission.source.sha256,
-          roster: local.review.roster,
-          schedule: local.review.schedule,
-        },
-      });
+    context.submit(command);
   }
+  const fallback = context.kind === 'local' && (
+    <div className="plan-actions">
+      {local?.claim === 'HELD' && (
+        <Link
+          className="claim-button"
+          to={'/operations?tab=Exceptions&run=' + context.batch + '&claim=' + local.id}
+        >
+          Review exception
+        </Link>
+      )}
+      <button type="button" onClick={close}>
+        {local?.escalated && authorized ? 'Review specialist options' : 'Continue manual review'}
+      </button>
+    </div>
+  );
   return (
     <div className="investigation-plan">
       <p>
@@ -158,7 +211,17 @@ export function InvestigationPlan({
         No live AI request.
       </p>
       <strong>Suggested action</strong>
-      <p>{proposal}</p>
+      <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
+      {local &&
+        (blocked || !canSend) &&
+        local.reasons
+          .filter((r) => r !== 'PRICING_REQUIRED' && notes[r])
+          .map((r) => (
+            <p key={r}>
+              <strong>{notes[r]![0]} · </strong>
+              {notes[r]![2]}
+            </p>
+          ))}
       <InvestigationEvidence
         source={context.claim}
         earlier={context.kind === 'local' ? context.earlier : undefined}
@@ -182,26 +245,63 @@ export function InvestigationPlan({
       />
       {review?.comparison}
       {context.kind === 'demo' && context.notice}
-      {local && canSend && <p>Draft note · {note}</p>}
+      {local && canSend && authorized && step !== 'declined' && (
+        <section className="specialist-finding">
+          <strong>{local.escalated ? 'Proposed specialist note' : 'Draft note'}</strong>
+          <p>{note}</p>
+          {local.escalated && (
+            <p>Saving records a follow-up for {human(owner!)}. No outside request is sent.</p>
+          )}
+        </section>
+      )}
       {blocked ? (
-        <p role="status">
-          Assisted updates paused. Check the original claim, service dates and review flags with the
-          assigned team.
-        </p>
+        <>
+          <p role="status">
+            Assisted updates paused. Check the original claim, service dates and review flags with
+            the assigned team.
+          </p>
+          {fallback}
+        </>
       ) : !authorized ? (
         <p>Read only. The responsible reviewer or specialist must decide.</p>
       ) : !actionable ? (
-        <p role="status">Evidence only. No review action is available for this suggestion.</p>
+        context.kind === 'local' ? (
+          <>
+            {context.saved || context.editing ? null : (
+              <p role="status">
+                Confirm the responsible team before recording a finding. Use manual review to route
+                the claim.
+              </p>
+            )}
+            {fallback}
+          </>
+        ) : (
+          <>
+            <p role="status">
+              The sample evidence cannot resolve this issue. Keep the claim with the assigned team
+              for review.
+            </p>
+            {context.manualEscalation || context.leaveOnHold}
+          </>
+        )
       ) : (
         <>
           {step === 'review' && (
             <>
               <p>This decision applies only to the suggested step. The claim remains unchanged.</p>
               <div className="plan-actions">
-                <button type="button" disabled={context.disabled} onClick={() => set('approved')}>
+                <button
+                  type="button"
+                  disabled={context.disabled}
+                  onClick={() => decide('approved')}
+                >
                   Approve suggestion
                 </button>
-                <button type="button" disabled={context.disabled} onClick={() => set('declined')}>
+                <button
+                  type="button"
+                  disabled={context.disabled}
+                  onClick={() => decide('declined')}
+                >
                   Decline suggestion
                 </button>
               </div>
@@ -210,7 +310,7 @@ export function InvestigationPlan({
           {step === 'approved' && (
             <>
               <p role="status">
-                Plan accepted.{' '}
+                {command?.operation === 'NOTE' ? 'Specialist note filled in. ' : 'Plan accepted. '}
                 {confirm
                   ? 'Confirm below to record the action.'
                   : 'Confirm your decision below to update this Demo claim.'}{' '}
@@ -223,7 +323,7 @@ export function InvestigationPlan({
                     {confirm}
                   </button>
                 )}
-                <button type="button" disabled={context.disabled} onClick={() => set('review')}>
+                <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
                   Reconsider
                 </button>
               </div>
@@ -253,7 +353,7 @@ export function InvestigationPlan({
                     Continue manual review
                   </button>
                 )}
-                <button type="button" disabled={context.disabled} onClick={() => set('review')}>
+                <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
                   Review suggestion again
                 </button>
               </div>

@@ -1501,18 +1501,55 @@ try {
     .locator('.escalation-reason')
     .filter({ hasText: /Investigation plan accepted/ })
     .waitFor();
+  const specialistField = p.getByLabel('Specialist note', { exact: true });
+  const beforeFinding = await snapshotRun();
+  await specialistField.fill('Checking service dates.');
+  await button('Investigate with AI').click();
+  await plan.getByText(/draft has been preserved/).waitFor();
+  assert.equal(await plan.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
+  await closePlan();
+  assert.equal(await specialistField.inputValue(), 'Checking service dates.');
+  await specialistField.fill('');
+  await button('Investigate with AI').click();
+  await plan.getByText(/Unresolved · Pricing/).waitFor();
+  const finding = await plan.locator('.specialist-finding p').first().innerText();
+  assert.match(finding, /No applicable rate was found/);
+  await button('Decline suggestion').click();
+  await closePlan();
+  assert.equal(await specialistField.inputValue(), '');
   await button('Investigate with AI').click();
   await button('Approve suggestion').click();
-  await button('Save specialist note').click();
+  await plan.getByText(/Specialist note filled in/).waitFor();
+  await closePlan();
+  assert.equal(await specialistField.inputValue(), finding);
+  assert.equal(await specialistField.isEditable(), false);
+  assert.equal(await button('Resolve and return to review').count(), 0);
+  await button('Discard draft and write my own').click();
+  assert.equal(await specialistField.inputValue(), '');
+  await specialistField.fill('');
+  await button('Investigate with AI').click();
+  await button('Approve suggestion').click();
+  await button('Reconsider').click();
+  await closePlan();
+  assert.equal(await specialistField.inputValue(), '');
+  assert.deepEqual(await snapshotRun(), beforeFinding);
+  await button('Investigate with AI').click();
+  await button('Approve suggestion').click();
+  await plan.getByRole('button', { name: 'Save specialist note' }).click();
   await p.getByRole('dialog', { name: 'Claim actions' }).waitFor({ state: 'detached' });
   await p.setViewportSize({ width: 1280, height: 800 });
-  await p
-    .locator('.escalation-case')
-    .getByText(/Investigation plan accepted/)
-    .nth(1)
-    .waitFor();
+  await p.locator('.escalation-case').getByText('Follow-up recorded').waitFor();
   await p.reload();
-  await p.getByLabel('Specialist note').waitFor();
+  await specialistField.waitFor();
+  assert.equal(await specialistField.inputValue(), finding);
+  await button('Investigate with AI').click();
+  await plan.getByText(/Specialist note saved/).waitFor();
+  assert.equal(await plan.getByRole('button', { name: 'Save specialist note' }).count(), 0);
+  assert.equal(
+    await plan.getByRole('link', { name: 'Review exception' }).getAttribute('href'),
+    '/operations?tab=Exceptions&run=' + run + '&claim=' + heldClaim.id,
+  );
+  await closePlan();
   assert.equal(
     await p
       .locator('.escalation-reason')
@@ -1603,6 +1640,7 @@ try {
   await p.unroute('**/api/operations');
   await p.getByRole('link', { name: /Review escalation/ }).click();
   await p.reload();
+  await button('Write follow-up').click();
   await p.getByLabel('Specialist note').fill('Rate missing. Keep on hold for review.');
   await button('Resolve and return to review').click();
   await p.getByText(/The escalation is closed/).waitFor();

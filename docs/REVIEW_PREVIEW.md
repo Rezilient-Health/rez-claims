@@ -96,6 +96,10 @@ Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and paymen
 
 ## Demonstrate a guided investigation
 
+For an unresolved hold, show the evidence gap and the team that needs to act. Demo uses sample requests and responses. A missing or mismatched roster requires new evidence before confirmation. For a hold without a supported decision, keep it assigned and return to the Demo queue. These actions stay inside Demo.
+
+For the specialist note workflow, open an assigned Pricing or Benefits escalation in Local Claims. Choose **Investigate with AI**, inspect the proposed finding and choose **Approve suggestion** to fill **Specialist note**. **Save specialist note** records the finding and keeps ownership with the current specialist. **Write follow-up** opens the separate human controls. See [the investigation guide](CLAIMS_AUTOMATION.md#work-an-unresolved-escalation).
+
 On WM-10472 at the potential duplicate hold, select **Investigate with AI → Show evidence**. Compare the 9 AM and 3 PM visits. **Approve suggestion** reveals the reviewer controls inside the investigation. Check the separate-visit attestation and select **Confirm separate encounter**. The hold clears and the claim returns to review. Open **Investigate with AI** again, verify the amount and select **Approve suggestion → Approve claim**. The audit trail records each confirmed action separately. Payment still requires Finance. Reconsidering or closing an unconfirmed plan saves nothing.
 
 **Decline suggestion** leaves the claim unchanged. On WM-10472, a specialist can keep the duplicate on hold and return to the Demo queue. After the separate visit is confirmed, a reviewer who declines approval can choose **Escalate review** in the panel. The specialist must resolve that review before the claim can be approved. On WM-10473, declining a suggested escalation exposes **Approve claim** for an independent reviewer decision. Neither decline creates a denial or an audit event. The next confirmed action is recorded once.

@@ -1,6 +1,6 @@
 # rez-claims
 
-**B3.7 verify saved receipt behavior after worker restarts and archive integrity failures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.35 connect investigation findings to specialist notes and unresolved follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker | B3.7 verify saved receipt behavior after worker restarts and archive integrity failures · awaiting_review | Review restart verification and address specialist note handoff in E2.35 | E2.35 connect investigation findings to specialist notes and unresolved follow-up |
+| B3.7 verify saved receipt behavior after worker restarts and archive integrity failures | E2.35 connect investigation findings to specialist notes and unresolved follow-up · awaiting_review | Review the specialist handoff on the two saved Pricing escalations and continue the B3 intake checks | B3.8 verify stable-file polling across interrupted listings and files changed during read |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -11,11 +11,17 @@ export function Escalation({
   disabled,
   canResolve,
   submit,
+  draft,
+  saved,
+  edit,
 }: {
   claim: Claim;
   disabled: boolean;
   canResolve: boolean;
   submit: (command: Update) => void;
+  draft: Update | undefined;
+  saved: string | undefined;
+  edit: (active: boolean) => void;
 }) {
   const now = useReviewTime();
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
@@ -69,16 +75,18 @@ export function Escalation({
           Sent to {human(request.owner)} · {new Date(request.at).toLocaleString()}
         </small>
       )}
-      {comments.map((u) => (
-        <p key={u.revision}>
-          <b>
-            {u.action === 'ASSIGN' ? 'Transferred to ' : ''}
-            {human(u.owner)}
-            {u.action === 'ASSIGN' && u.acting_role ? ' from ' + human(u.acting_role) : ''} ·{' '}
-          </b>
-          {u.note}
-        </p>
-      ))}
+      {comments
+        .filter((u) => !saved || u !== claim.updates.at(-1))
+        .map((u) => (
+          <p key={u.revision}>
+            <b>
+              {u.action === 'ASSIGN' ? 'Transferred to ' : ''}
+              {human(u.owner)}
+              {u.action === 'ASSIGN' && u.acting_role ? ' from ' + human(u.acting_role) : ''} ·{' '}
+            </b>
+            {u.note}
+          </p>
+        ))}
       {!canResolve ? (
         <p>
           Waiting for {human(claim.owner ?? 'REVIEWER')}. Only the assigned role can add findings
@@ -86,76 +94,115 @@ export function Escalation({
         </p>
       ) : (
         <>
-          <h3>Resolve the escalation</h3>
-          <p>
-            {claim.owner === 'PRICING'
-              ? 'Check the service lines, rates and adjustments against the schedule.'
-              : 'Check the service date, coverage and provider roster.'}{' '}
-            Use the evidence below.{' '}
-            {claim.claim === 'HELD'
-              ? 'Returning this claim keeps the original hold in place.'
-              : 'The reviewer must still approve the claim separately.'}
-          </p>
-          <form
-            key={claim.id + '/' + claim.version}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
-              if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN') return;
-              const note = String(new FormData(event.currentTarget).get('note')).trim();
-              if (note.length < 3) return;
-              submit({
-                action: 'review_update',
-                operation,
-                owner:
-                  operation === 'RETURN'
-                    ? 'REVIEWER'
-                    : operation === 'ASSIGN'
-                      ? other
-                      : claim.owner!,
-                note,
-                id: claim.id,
-                version: claim.version,
-              });
-            }}
-          >
-            <label htmlFor="specialist-response">Specialist note</label>
-            <textarea
-              id="specialist-response"
-              name="note"
-              required
-              minLength={3}
-              maxLength={240}
-              placeholder="What did you verify and what should the reviewer do?"
-              onChange={(e) => {
-                const value = e.currentTarget.value.trim();
-                e.currentTarget.setCustomValidity(
-                  /^[a-zA-Z .,!?'-]{3,240}$/.test(value)
-                    ? ''
-                    : 'Use at least three characters, letters and basic punctuation only.',
-                );
-              }}
-            />
-            <small>
-              Synthetic notes only. Use letters and punctuation without patient details.
-            </small>
-            <div className="run-actions">
-              <button type="submit" className="run-button" value="RETURN" disabled={disabled}>
-                Resolve and return to review
-              </button>
-              <button
-                type="submit"
-                className="link"
-                value="NOTE"
-                disabled={disabled || !claim.owner}
+          {draft || saved ? (
+            <>
+              <h3>{saved ? 'Follow-up recorded' : 'Review the draft'}</h3>
+              <label htmlFor="specialist-response">Specialist note</label>
+              <textarea id="specialist-response" value={saved ?? draft?.note} rows={6} readOnly />
+              <p>
+                {saved ? 'Saved to claim history. ' : 'Not saved yet. '}Keep this escalation open
+                until {human(claim.owner!)} verifies the finding. Only a specialist can transfer or
+                return it.
+              </p>
+              <div className="run-actions">
+                {draft && !saved && (
+                  <button
+                    type="button"
+                    className="run-button"
+                    disabled={disabled}
+                    onClick={() => submit(draft)}
+                  >
+                    Save specialist note
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="claim-button"
+                  disabled={disabled}
+                  onClick={() => edit(!!saved)}
+                >
+                  {saved ? 'Write follow-up' : 'Discard draft and write my own'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>Specialist review</h3>
+              <p>
+                {claim.owner === 'PRICING'
+                  ? 'Check the service lines, rates and adjustments against the schedule.'
+                  : 'Check the service date, coverage and provider roster.'}{' '}
+                Use the evidence below.{' '}
+                {claim.claim === 'HELD'
+                  ? 'Returning this claim keeps the original hold in place.'
+                  : 'The reviewer must still approve the claim separately.'}
+              </p>
+              <form
+                key={claim.id + '/' + claim.version}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                    'value',
+                  );
+                  if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN')
+                    return;
+                  const note = String(new FormData(event.currentTarget).get('note')).trim();
+                  if (note.length < 3) return;
+                  submit({
+                    action: 'review_update',
+                    operation,
+                    owner:
+                      operation === 'RETURN'
+                        ? 'REVIEWER'
+                        : operation === 'ASSIGN'
+                          ? other
+                          : claim.owner!,
+                    note,
+                    id: claim.id,
+                    version: claim.version,
+                  });
+                }}
               >
-                Add note and keep escalated
-              </button>
-              <button type="submit" className="link" value="ASSIGN" disabled={disabled}>
-                Transfer to {human(other)}
-              </button>
-            </div>
-          </form>
+                <label htmlFor="specialist-response">Specialist note</label>
+                <textarea
+                  id="specialist-response"
+                  name="note"
+                  required
+                  minLength={3}
+                  maxLength={240}
+                  placeholder="What did you verify and what should the reviewer do?"
+                  onChange={(e) => {
+                    edit(!!e.currentTarget.value);
+                    const value = e.currentTarget.value.trim();
+                    e.currentTarget.setCustomValidity(
+                      /^[a-zA-Z .,!?'-]{3,240}$/.test(value)
+                        ? ''
+                        : 'Use at least three characters, letters and basic punctuation only.',
+                    );
+                  }}
+                />
+                <small>
+                  Synthetic notes only. Use letters and punctuation without patient details.
+                </small>
+                <div className="run-actions">
+                  <button type="submit" className="run-button" value="RETURN" disabled={disabled}>
+                    Resolve and return to review
+                  </button>
+                  <button
+                    type="submit"
+                    className="link"
+                    value="NOTE"
+                    disabled={disabled || !claim.owner}
+                  >
+                    Add note and keep escalated
+                  </button>
+                  <button type="submit" className="link" value="ASSIGN" disabled={disabled}>
+                    Transfer to {human(other)}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
         </>
       )}
     </section>
