@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   bankReferences,
@@ -83,10 +85,47 @@ await browserSandbox((lab) =>
     // This fixture only changes the competing return, leaving the selected claim untouched.
     const claim = async (i) =>
       (await store.list(undefined, ids[i]))[0].claims.find((r) => r.id === rows[i].id);
+    const changeReturn = async (from, to) => {
+      const update = await lab.db.query(
+        "UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action='PAYMENT_RETURNED' AND evidence_ref=$2",
+        [a.id, from, to],
+      );
+      assert.equal(update.rowCount, 1);
+    };
+    const pending = (await store.unsent()).find((d) => d.kind === '835' && d.claim_id === b.id);
+    assert.ok(pending);
+    const output = join(lab.root, 'rehearsal', 'outbound', pending.id + '.json');
+    const publication = async () =>
+      (
+        await lab.db.query(
+          "SELECT action FROM audit_events WHERE entity='local_document' AND entity_id=$1 ORDER BY action",
+          [pending.id],
+        )
+      ).rows.map((e) => e.action);
+    await changeReturn(ret.reference, b.bankReference);
+    try {
+      await assert.rejects(store.verifyOutbound(pending), /BANK_EVIDENCE_MISMATCH/);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await worker.tick();
+        const blocked = await claim(1);
+        assert.equal(blocked.remit, 'READY');
+        assert.ok(blocked.documents.some((d) => d.id === pending.id && d.failed && !d.sent));
+        await assert.rejects(readFile(output), { code: 'ENOENT' });
+        assert.deepEqual(await publication(), ['PUBLICATION_FAILED']);
+      }
+      assert.ok((await claim(2)).documents.some((d) => d.kind === '835' && d.sent));
+    } finally {
+      await changeReturn(b.bankReference, ret.reference);
+    }
     await worker.tick();
+    await worker.tick();
+    assert.deepEqual(await publication(), ['LOCAL_PUBLICATION', 'PUBLICATION_FAILED']);
+    assert.deepEqual(await readFile(output), Buffer.from(JSON.stringify(pending.payload)));
     const sent = await claim(1);
     const remit = sent.documents.find((d) => d.kind === '835');
     assert.ok(remit?.sent);
+    assert.equal(remit.id, pending.id);
+    assert.equal(sent.events.filter((e) => e.action === 'REMITTANCE_SENT').length, 1);
     await store.command({
       action: 'acknowledge',
       id: b.id,
@@ -98,13 +137,6 @@ await browserSandbox((lab) =>
     const reconcile = { action: 'reconcile', id: b.id, version: before.version };
     const work = async (kind) =>
       new Set((await store.worklist({ kind })).items.map((r) => r.claim));
-    const changeReturn = async (from, to) => {
-      const update = await lab.db.query(
-        "UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action='PAYMENT_RETURNED' AND evidence_ref=$2",
-        [a.id, from, to],
-      );
-      assert.equal(update.rowCount, 1);
-    };
     assert.ok((await work('RECONCILE')).has(b.id));
     await changeReturn(ret.reference, b.bankReference);
     try {
@@ -127,10 +159,11 @@ await browserSandbox((lab) =>
     assert.deepEqual(after.documents, before.documents);
     assert.equal(after.events.filter((e) => e.action === 'RECONCILE').length, 1);
     assert.equal(after.events.filter((e) => e.action === 'SETTLE').length, 1);
+    const third = await claim(2);
     const returns = [b, c].map((cmd) => ({
       action: 'return_payment',
       id: cmd.id,
-      version: cmd.id === b.id ? after.version : cmd.version + 1,
+      version: cmd.id === b.id ? after.version : third.version,
       reference: randomUUID(),
     }));
     await conflict(store.operate({ ...returns[0], reference: ret.reference }));
@@ -161,5 +194,5 @@ await browserSandbox((lab) =>
   }),
 );
 console.log(
-  'Three runs passed statement, mismatch, return, replay and competing bank reference checks.',
+  'Three runs passed settlement, return, reference conflict, 835 recovery and reconciliation checks.',
 );
