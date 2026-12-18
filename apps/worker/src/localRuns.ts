@@ -13,36 +13,46 @@ import {
 } from '@rez-claims/db';
 import { InboundReceiptPoller, type ClaimFileExchangePort } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
-import { inspectEnvelope } from '@rez-claims/x12';
+import { inspectFixture837 } from '@rez-claims/x12';
 
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const worker = randomUUID();
 export { fixture };
 export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
-  const { envelope, companion } = JSON.parse(bytes.toString());
-  let segments: string[][];
+  let payload;
   try {
-    segments = inspectEnvelope(Buffer.from(envelope), {
-      usage: 'T',
-      versions: ['FIXTURE'],
-    }).segments;
+    payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
-    return null;
+    throw Error('INVALID_FIXTURE_PAYLOAD');
   }
-  return parseCanonicalClaim({
-    ...companion,
-    claimReference: segments[3]![1],
-    billedCents: Number(segments[3]![2]),
-    source: {
-      receiptId,
-      sha256: digest(raw),
-      interchange: segments[0]![13],
-      group: segments[1]![6],
-      transaction: segments[2]![2],
-      version: 'FIXTURE',
-      claimSegment: 4,
-    },
+  if (typeof payload?.envelope !== 'string') throw Error('INVALID_FIXTURE_PAYLOAD');
+  const envelope = Buffer.from(payload.envelope);
+  // Local JSON archives include the companion. Exchange archives hold only the envelope.
+  if (!raw.equals(bytes) && !raw.equals(envelope)) throw Error('FIXTURE_ARCHIVE_MISMATCH');
+  let parsed;
+  try {
+    parsed = inspectFixture837(envelope);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'INVALID_ISA') return null;
+    throw error;
+  }
+  const claim = parseCanonicalClaim({
+    ...payload.companion,
+    claimReference: parsed.claimReference,
+    billedCents: parsed.billedCents,
+    source: { ...parsed.source, receiptId, sha256: digest(raw) },
   });
+  if (
+    claim.lines.length !== parsed.lines.length ||
+    claim.lines.some(
+      (line, index) =>
+        line.lineNo !== parsed.lines[index]!.lineNo ||
+        line.sourceSegment !== parsed.lines[index]!.sourceSegment,
+    ) ||
+    claim.lines.reduce((sum, line) => sum + line.billedCents, 0) !== claim.billedCents
+  )
+    throw Error('FIXTURE_LINE_MISMATCH');
+  return claim;
 }
 export async function priceBatch(
   claims: ReturnType<typeof createLocalClaims>,

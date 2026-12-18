@@ -89,3 +89,44 @@ export function compareDelivery(
   if (previous.sha256 === incoming.sha256) return 'REPEATED_BYTES';
   return previous.control === incoming.control ? 'REUSED_CONTROL' : 'DISTINCT';
 }
+
+// Only for the generated FIXTURE dialect. Its CLM amount is already in cents.
+// Refuse partial reads until the caller supports multiple claim results.
+export function inspectFixture837(bytes: Uint8Array) {
+  const { segments, groups, transactions } = inspectEnvelope(bytes, {
+    usage: 'T',
+    versions: ['FIXTURE'],
+  });
+  const [isa, gs, st, clm] = segments;
+  const service = segments.slice(4, -3);
+  if (
+    groups !== 1 ||
+    transactions !== 1 ||
+    st?.[1] !== '837' ||
+    st[3] !== 'FIXTURE' ||
+    clm?.[0] !== 'CLM' ||
+    clm.length !== 3 ||
+    !clm[1]?.trim() ||
+    !/^(0|[1-9]\d*)$/.test(clm[2]!) ||
+    !Number.isSafeInteger(Number(clm[2])) ||
+    !service.length
+  )
+    throw Error('UNSUPPORTED_FIXTURE_837');
+  const lines = service.map((row, index) => {
+    if (row.length !== 2 || row[0] !== 'LX' || row[1] !== String(index + 1))
+      throw Error('INVALID_FIXTURE_LINE');
+    return { lineNo: index + 1, sourceSegment: index + 5 };
+  });
+  return {
+    source: {
+      interchange: isa![13]!,
+      group: gs![6]!,
+      transaction: st[2]!,
+      version: st[3],
+      claimSegment: 4,
+    },
+    claimReference: clm[1],
+    billedCents: Number(clm[2]),
+    lines,
+  };
+}

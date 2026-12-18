@@ -1,6 +1,6 @@
 # Phase plan
 
-**G3.24 verify dispatch authority and settlement evidence together · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.4 verify every synthetic 837 claim and service line against its archive · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -239,7 +239,9 @@ Prerequisites: B1; canonical contracts. Source: §§6–8.
 - [ ] **B2.2** — Map professional and institutional parties, lines, codes, units, dates and bill types.
 - [ ] **B2.3** — Golden-test both formats against synthetic samples and reject unsupported input.
 
-Acceptance evidence: Professional and institutional contract tests passed. Partner loop mappings and golden comparisons pending guides and samples.
+- [x] **B2.4** — Bind the fixture mapping to the archived bytes, transaction type, service line positions and cents, and reject unsupported batches before posting.
+
+Acceptance evidence: Professional and institutional contract tests and synthetic archive checks passed. Partner loop mappings and golden comparisons pending guides and samples.
 
 ### B3 — S3 intake, archive, receipts, stable-file detection
 

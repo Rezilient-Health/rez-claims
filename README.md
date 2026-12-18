@@ -1,6 +1,6 @@
 # rez-claims
 
-**G3.24 verify dispatch authority and settlement evidence together · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.4 verify every synthetic 837 claim and service line against its archive · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| G3.23 rehearse signed bank status recovery and manual settlement on mobile | G3.24 verify dispatch authority and settlement evidence together · awaiting_review | Review the synthetic payment evidence. An authorized Stripe test account and human confirmation are required for G1.13. | G1.13 verify an authorized Stripe sandbox transfer when provisioned |
+| G3.24 verify dispatch authority and settlement evidence together | B2.4 verify every synthetic 837 claim and service line against its archive · awaiting_review | Compare independently approved sample claims once X1 guides and examples are available. G1.13 still requires a Stripe test account. | B2.2 map licensed 837P and 837I inputs after X1 |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

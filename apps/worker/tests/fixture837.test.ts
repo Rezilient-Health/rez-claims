@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { decodeSynthetic837 as decode } from '@rez-claims/worker';
+import { fixture } from '@rez-claims/db';
+
+const id = randomUUID();
+const data = fixture(id, 'multi-line');
+const payload = JSON.parse(data.toString());
+const encode = (envelope: string, companion = payload.companion) =>
+  Buffer.from(JSON.stringify({ envelope, companion }));
+
+test('local and exchange receipts bind the complete 837 to the archived bytes', () => {
+  for (const raw of [data, Buffer.from(payload.envelope)]) {
+    const claim = decode(data, id, raw)!;
+    assert.equal(claim.type, '837P');
+    assert.equal(claim.source.sha256, createHash('sha256').update(raw).digest('hex'));
+    assert.equal(claim.billedCents, 35000);
+    assert.deepEqual(
+      claim.lines.map((l) => [l.lineNo, l.sourceSegment, l.billedCents]),
+      [
+        [1, 5, 30000],
+        [2, 6, 5000],
+      ],
+    );
+  }
+  const facility = decode(fixture(id, 'facility'), id)!;
+  assert.deepEqual(
+    [facility.type, facility.billType, facility.lines[0]!.revenueCode, facility.billedCents],
+    ['837I', '13X', 'SYN', 60000],
+  );
+  assert.equal(decode(fixture(id, 'bad-isa'), id), null);
+  assert.throws(() => decode(data, id, Buffer.from('different')), /FIXTURE_ARCHIVE_MISMATCH/);
+});
+
+test('reject wrong transaction, ignored trailing claims, invalid cents and substituted lines', () => {
+  const envelope: string = payload.envelope;
+  for (const [before, after] of [
+    ['ST*837', 'ST*835'],
+    ['GE*1', 'ST*837*02*FIXTURE~SE*2*02~GE*2'],
+    ['LX*2', 'CLM*EXTRA*1'],
+    ['LX*2', 'LX*1'],
+    ['LX*1', 'LX*1*extra'],
+    ['35000', '35001'],
+    ['35000', '35e3'],
+    ['35000', '35000.00'],
+    ['35000', '9007199254740992'],
+  ] as const)
+    assert.throws(() => decode(encode(envelope.replace(before, after)), id), /FIXTURE/);
+  const [a, b] = payload.companion.lines;
+  for (const lines of [[a], [b, a], [a, { ...b, sourceSegment: 7 }], [a, { ...b, lineNo: 3 }]])
+    assert.throws(
+      () => decode(encode(envelope, { ...payload.companion, lines }), id),
+      /FIXTURE_LINE_MISMATCH/,
+    );
+  assert.throws(
+    () => decode(Buffer.from('private fixture data'), id),
+    /^Error: INVALID_FIXTURE_PAYLOAD$/,
+  );
+});

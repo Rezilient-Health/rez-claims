@@ -162,7 +162,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     await receipts.record(receipt);
     // Companion data comes only from the generated scenario. Controls and charges come from verified bytes.
     await store.receive(id, scenario, receipt.sha256, (receiptId) =>
-      decode(json({ ...test, envelope: staged.toString() }), receiptId, staged),
+      decode(json(test), receiptId, staged),
     );
   }
   async function tick() {

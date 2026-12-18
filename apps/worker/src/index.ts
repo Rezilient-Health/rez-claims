@@ -27,3 +27,4 @@ export async function runIntake(
     }
   }
 }
+export { decode as decodeSynthetic837 } from './localRuns.js';
