@@ -13,6 +13,12 @@ On a wide screen, the right sidebar shows the current step, acting role and avai
 3. Confirm the comparison and select **Record 835 rejection review**. Demo Bank can confirm the original settlement before or after that review.
 4. Inspect **Pipeline → Outbound** for the original 835 and **Payments** for the bank record. Both survive **Restart demo**. Reconciliation stays blocked pending correction instructions from FinThrive. No replacement file or second payment is issued.
 
+### Find a rejection after restarting
+
+In **Demo → Review queue**, choose **View open corrections**. The count covers all runs, even when a newer walkthrough has moved past the old exception. [Open 835 corrections](http://127.0.0.1:4311/demo/pipeline?view=outbound&corrections=open) filters both **Outbound** and **Payments**. Each delivery has one entry in each view. An unmatched reply, rejected inbound 837 or returned payment alone does not qualify.
+
+Search for a delivery, trace or bank reference to narrow the list. **Operations review needed** means a reviewer must compare the original response and payment. **Awaiting correction** means that comparison has been recorded and the rejection remains open. Check settlement separately. **Review 835** opens the original evidence. **Audit trail** starts on the selected run and can show all runs. **Open current run** goes to the latest walkthrough and leaves earlier history intact.
+
 ## Scenario outcomes
 
 Demo uses fictional evidence and bank responses. Operations evaluates generated files against local references. A specialist returning a case to the reviewer records a finding. Only successful checks can clear an underlying hold.

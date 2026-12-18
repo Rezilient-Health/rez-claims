@@ -12,7 +12,9 @@ import { ProposalSummary } from './LineProposal.js';
 import './claimAudit.css';
 
 type Batch = LocalRuns[number];
-type Source = { demo: Claim } | { local: Batch['claims'][number]; batch: Batch; role?: Operator };
+type Source =
+  | { demo: Claim; initialRun?: number }
+  | { local: Batch['claims'][number]; batch: Batch; role?: Operator };
 type Entry = {
   at: string;
   title: string;
@@ -172,7 +174,9 @@ function Stamp({ at }: { at: string }) {
 }
 
 function Timeline(props: Source) {
-  const [selected, choose] = useState('');
+  const [selected, choose] = useState(
+    'demo' in props && props.initialRun ? String(props.initialRun) : '',
+  );
   const [search, type] = useState('');
   const [oldest, sort] = useState(false);
   const demo = 'demo' in props;

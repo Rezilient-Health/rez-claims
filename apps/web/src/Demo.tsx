@@ -17,7 +17,7 @@ import {
   type Command,
 } from '@rez-claims/contracts';
 import { Pipeline } from './Pipeline.js';
-import { stageLabel } from './demoModel.js';
+import { stageLabel, outstanding835s } from './demoModel.js';
 import { ClaimFlow } from './ClaimFlow.js';
 import { Icon } from './Icon.js';
 
@@ -140,6 +140,7 @@ export function Demo() {
     networkMode: 'always',
   });
   const claims = query.data ?? [];
+  const correctionCount = outstanding835s(claims).size;
   const claim = claims.find((c) => c.id === selected);
   const mutation = useMutation({
     // Never queue a reviewer decision for automatic submission on reconnect.
@@ -280,6 +281,20 @@ export function Demo() {
               </button>
             ))}
           </div>
+          {correctionCount > 0 && (
+            <div className="panel correction-summary">
+              <div>
+                <strong>835 corrections · {correctionCount}</strong>
+                <p>
+                  FinThrive rejections across all Demo runs, including reviewed replies still
+                  awaiting correction.
+                </p>
+              </div>
+              <NavLink className="claim-button" to="/demo/pipeline?view=outbound&corrections=open">
+                View open corrections
+              </NavLink>
+            </div>
+          )}
           <section className="panel claim-list demo-list">
             {status === 'Escalated' && (
               <div className="tools">

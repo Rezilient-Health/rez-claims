@@ -1,5 +1,6 @@
+import { ClaimAudit } from './ClaimAudit.js';
 import { RejectionFacts } from './RejectionFacts.js';
-import { paymentRoute } from './demoModel.js';
+import { paymentRoute, outstanding835s } from './demoModel.js';
 import { demoBillingProvider } from '@rez-claims/contracts';
 import { DemoIdentity } from './DemoIdentity.js';
 import { useState } from 'react';
@@ -53,11 +54,11 @@ const flow = (claim: Claim) => '/demo/flow?claim=' + encodeURIComponent(claim.id
 function Detail({
   row,
   close,
-  currentRun,
+  currentClaim,
   claims,
 }: {
   claims: Claim[];
-  currentRun: number;
+  currentClaim: Claim;
   row: Row;
   close: () => void;
 }) {
@@ -73,6 +74,7 @@ function Detail({
     amount.billed === amount.allowed + amount.adjustment;
   const run = doc?.run ?? claim.run;
   const route = paymentRoute(claim, run);
+  const paymentAdvice = payment && documents(claim).find((d) => d.run === run && d.kind === '835');
   return (
     <article className="pipe-detail">
       <div className="row">
@@ -104,6 +106,9 @@ function Detail({
           </p>
         )}
       </aside>
+      {(payment || remittance) && (
+        <ClaimAudit key={currentClaim.id + '-' + run} demo={currentClaim} initialRun={run} />
+      )}
       <DemoIdentity claim={claim} claims={claims} />
       <dl>
         <div>
@@ -210,13 +215,14 @@ function Detail({
               </p>
             </>
           )}
-          {payment && (
-            <p>
-              {documents(claim).some((d) => d.run === run && d.kind === '835')
-                ? '835 remittance sent for this run.'
-                : '835 remittance pending.'}
-            </p>
-          )}
+          {payment &&
+            (paymentAdvice && paymentAdvice.rejection ? (
+              <RejectionFacts doc={paymentAdvice} claim={claim} />
+            ) : (
+              <p>
+                {paymentAdvice ? '835 remittance sent for this run.' : '835 remittance pending.'}
+              </p>
+            ))}
         </>
       ) : (
         <p>
@@ -229,7 +235,7 @@ function Detail({
         Read-only summary of synthetic data. No original X12 file is stored in this demo.
       </p>
       <Link className="pipe-action" to={flow(claim)}>
-        {run !== claim.run || claim.run !== currentRun
+        {run !== claim.run || claim.run !== currentClaim.run
           ? 'Open current run'
           : input && claim.stage === 'receipt'
             ? 'Process claim'
@@ -244,7 +250,15 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get('view');
   const view: View = requested === 'payments' || requested === 'outbound' ? requested : 'received';
-  const [filter, setFilter] = useState(params.get('claim') ?? '');
+  const [filter, search] = useState(params.get('claim') ?? '');
+  function setFilter(value: string) {
+    search(value);
+    if (params.has('claim')) {
+      const next = new URLSearchParams(params);
+      next.delete('claim');
+      setParams(next, { replace: true });
+    }
+  }
   const selected = params.get('review');
   function setSelected(key: string) {
     const next = new URLSearchParams(params);
@@ -283,10 +297,23 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
       .flatMap((claim) => documents(claim).map((doc) => ({ claim, doc })))
       .sort((a, b) => b.doc.at.localeCompare(a.doc.at)),
   };
-  const rows = lists[view].filter(({ claim, doc, payment }) =>
-    [
+  const holds = outstanding835s(claims);
+  const onlyOpen = view !== 'received' && params.get('corrections') === 'open';
+  const holdFor = ({ claim, doc, payment }: Row) =>
+    payment || doc?.kind === '835'
+      ? holds.get(reviewKey(claim, '835', doc?.run ?? claim.run))
+      : undefined;
+  const scoped = onlyOpen ? lists[view].filter(holdFor) : lists[view];
+  const rows = scoped.filter((row) => {
+    const { claim, doc, payment } = row;
+    const hold = holdFor(row);
+    return [
       claim.id,
-      claim.reason,
+      hold?.rejection?.kind,
+      hold?.rejection?.delivery,
+      hold?.status,
+      hold?.settledAt && settlementReference(claim, hold.run),
+      hold ? '835 rejected' : claim.reason,
       claim.facility,
       claim.employer,
       (payment || doc?.kind === '835') && paymentRoute(claim, doc?.run)?.payee,
@@ -304,13 +331,13 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
         settlementReference(claim, doc?.run),
       doc && docNames[doc.kind],
       (payment || doc?.kind === '835') && trace(claim, doc?.run ?? claim.run),
-      stageLabel(claim.stage),
+      hold ? undefined : stageLabel(claim.stage),
     ]
       .filter(Boolean)
       .join(' ')
       .toLowerCase()
-      .includes(filter.toLowerCase().trim()),
-  );
+      .includes(filter.toLowerCase().trim());
+  });
   const remittances = new Map(
     lists.outbound.filter((row) => row.doc?.kind === '835').map((row) => [keyOf(row), row]),
   );
@@ -318,8 +345,14 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
     lists[view].find((row) => keyOf(row) === selected) ??
     (view === 'payments' && selected ? remittances.get(selected) : undefined);
   const change = (key: View) => {
-    setFilter('');
-    setParams({ view: key });
+    if (onlyOpen && key !== 'received') {
+      const delivery = [...holds.values()].find((doc) => doc.rejection?.delivery === filter)
+        ?.rejection?.delivery;
+      setParams({ view: key, corrections: 'open', ...(delivery ? { claim: delivery } : {}) });
+    } else {
+      search('');
+      setParams({ view: key });
+    }
   };
   const received = view === 'received';
   const outbound = view === 'outbound';
@@ -361,6 +394,28 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
             />
           </label>
         </div>
+        {!received && (holds.size > 0 || onlyOpen) && (
+          <div className="correction-filter">
+            <button
+              className="claim-button"
+              aria-pressed={onlyOpen}
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.delete('review');
+                if (onlyOpen) next.delete('corrections');
+                else next.set('corrections', 'open');
+                setParams(next);
+              }}
+            >
+              Open 835 corrections · {holds.size}
+            </button>
+            {onlyOpen && (
+              <span role="status">
+                {rows.length} shown · All Demo runs · Reconciliation on hold
+              </span>
+            )}
+          </div>
+        )}
         {rows.length ? (
           <>
             <div className="pipe-grid pipe-head" aria-hidden="true">
@@ -373,6 +428,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
             <ul>
               {rows.map((row) => {
                 const { claim, doc, payment } = row;
+                const hold = holdFor(row);
                 const remitKey = reviewKey(claim, '835');
                 const status = doc?.status ?? payment ?? stageLabel(claim.stage);
                 return (
@@ -399,7 +455,24 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
                     </span>
                     <span>
                       <span className="pipe-tag">{status}</span>
-                      {payment && payment !== stageLabel(claim.stage) && (
+                      {hold && (
+                        <>
+                          <small>
+                            Run {hold.run} ·{' '}
+                            {hold.rejection?.reviewedAt
+                              ? 'Awaiting correction'
+                              : 'Operations review needed'}
+                          </small>
+                          <small>
+                            {outbound
+                              ? hold.settledAt
+                                ? 'Bank settled'
+                                : 'Settlement pending'
+                              : hold.status}
+                          </small>
+                        </>
+                      )}
+                      {!hold && payment && payment !== stageLabel(claim.stage) && (
                         <small>{stageLabel(claim.stage)}</small>
                       )}
                     </span>
@@ -445,7 +518,9 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
           </>
         ) : (
           <div className="empty">
-            {filter ? (
+            {onlyOpen && !holds.size ? (
+              <p>No open 835 corrections.</p>
+            ) : filter ? (
               <>
                 <p>No results for this search.</p>
                 <button className="link" onClick={() => setFilter('')}>
@@ -490,7 +565,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
         {active && (
           <Detail
             claims={claims}
-            currentRun={claims.find((c) => c.id === active.claim.id)!.run}
+            currentClaim={claims.find((c) => c.id === active.claim.id)!}
             row={active}
             close={() => setSelected('')}
           />

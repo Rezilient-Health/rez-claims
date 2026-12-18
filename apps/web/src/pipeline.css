@@ -247,3 +247,32 @@
     overflow-wrap: anywhere;
   }
 }
+
+.correction-summary,
+.correction-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+}
+.correction-summary {
+  margin-bottom: 16px;
+  justify-content: space-between;
+}
+.correction-summary p,
+.correction-filter span {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #506680;
+}
+.correction-summary .claim-button,
+.correction-filter .claim-button,
+.pipe-detail .audit-trigger {
+  min-height: 44px;
+  max-width: 100%;
+}
+.correction-filter .claim-button[aria-pressed='true'] {
+  background: var(--rez-primary);
+  color: white;
+}

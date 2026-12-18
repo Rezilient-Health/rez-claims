@@ -147,3 +147,14 @@ export function reviewUrl(claim: Claim, kind = '837') {
 export function paymentRoute(claim: Claim, run = claim.run) {
   return claim.history.find((e) => e.payout?.run === run)?.payout ?? demoPayout(claim, run);
 }
+
+// Review records the investigation. Only an approved correction process can clear a rejection.
+export function outstanding835s(claims: Claim[]) {
+  const holds = new Map<string, ReturnType<typeof documents>[number]>();
+  for (const claim of claims) {
+    for (const doc of documents(claim)) {
+      if (doc.kind === '835' && doc.rejection) holds.set(reviewKey(claim, '835', doc.run), doc);
+    }
+  }
+  return holds;
+}

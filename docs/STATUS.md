@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**G1.20 walk through a rejected 835 in the independent Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.21 filter the Demo pipeline to outstanding 835 corrections across runs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.12 surface reviewed rejections in recovery and handoff evidence |
-| Current item | G1.20 walk through a rejected 835 in the independent Demo |
+| Previous item | G1.20 walk through a rejected 835 in the independent Demo |
+| Current item | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 9ce5061 |
-| Scope / paths | Demo and Local Claims action layout, synthetic 835 rejection review, replay, pipeline, bank and browser checks. |
-| Next concrete step | Review the sidebar and rejected 835 walkthrough in the local preview |
-| Next item in phase | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
-| Next queued package | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
+| Branch / base | feat/patient-link-alerts / 31aea09 |
+| Scope / paths | Demo queue, Pipeline, ClaimAudit, synthetic history and layout tests. Reviewed rejections remain open pending approved correction rules. |
+| Next concrete step | Review multi-run corrections from the Demo queue |
+| Next item in phase | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
+| Next queued package | G1.22 distinguish funding holds and remittance holds in Demo handoffs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.20 evidence below. |
+| Verification | See dated G1.21 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1111,3 +1111,7 @@ Added a shared check for the rejected delivery, matching response and later Oper
 ### December 18, 2026 — G1.20 walk through a rejected 835 in the independent Demo — awaiting_review
 
 Moved AI and manual actions into a right sidebar on desktop. Narrow Demo screens use Claim actions. Local forms remain inline on narrow screens. Demo Bank follows the switch. TA1 and 999 rejection reviews are tied to delivery and keep reconciliation on hold independently of settlement. Prior runs retain their evidence. npm run check passed 173 tests. Isolated browser checks passed all 24 Demo and 14 local scenarios, Operations, reviewer conflicts and phone workflows at 320, 390 and 430 px. Verified read-only replay of 182 saved actions before reloading the preview API. Simulated only. Correction and resend rules require FinThrive confirmation.
+
+### December 18, 2026 — G1.21 filter the Demo pipeline to outstanding 835 corrections across runs — awaiting_review
+
+The queue and Pipeline show unresolved rejections by delivery. Payment and remittance evidence open the audit on the original run. npm run check passed 173 tests. All 24 desktop scenarios, conflict recovery and touch checks at 320, 390 and 430 px passed. The cross-run test covered two rejections for one claim, separate review and settlement states, reload and unchanged history. Correction rules remain external.

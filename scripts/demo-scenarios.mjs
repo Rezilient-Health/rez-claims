@@ -145,6 +145,59 @@ try {
         page.once('dialog', (d) => d.accept());
         await click('Restart demo');
         await button('Archive file').waitFor();
+        for (const name of [
+          ...presentationActions.slice(0, 5),
+          ...presentationActions.slice(7, 15),
+        ])
+          await click(name);
+        await click('Simulate TA1 rejection');
+        await card.getByText(/FinThrive · TA1 rejected/).waitFor();
+        const historyBefore = structuredClone(demo.list());
+        await page.goto(new URL('/demo/queue', root).href);
+        await page.getByRole('link', { name: 'View open corrections' }).click();
+        const results = page.locator('.pipeline li');
+        await results.getByText('Run 3 · Operations review needed').waitFor();
+        await results.getByText('Run 2 · Awaiting correction').waitFor();
+        assert.equal(await results.count(), 2);
+        const search = page.getByRole('searchbox');
+        await search.fill('835-WM-10481-2');
+        await page
+          .getByRole('group', { name: 'Pipeline views' })
+          .getByRole('button', { name: /Payments/ })
+          .click();
+        await results.getByText('999 rejected · Reviewed').waitFor();
+        assert.equal(await results.count(), 1);
+        await page.reload();
+        await results.getByText('Run 2 · Awaiting correction').waitFor();
+        assert.equal(await results.count(), 1);
+        for (const width of [320, 390, 820, 1280]) {
+          await page.setViewportSize({ width, height: 790 });
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await results.getByRole('button', { name: 'Review 835' }).click();
+          const drawer = page.getByRole('dialog', { name: '835' });
+          await drawer.getByText('Demo · Run 2').waitFor();
+          await drawer.getByRole('button', { name: 'Audit trail' }).click();
+          const audit = page.getByRole('dialog', { name: 'Claim audit trail' });
+          assert.equal(await audit.getByLabel('Audit run').inputValue(), '2');
+          await audit.getByText('Record 835 rejection review', { exact: true }).waitFor();
+          assert.equal(await audit.getByText('Simulate TA1 rejection', { exact: true }).count(), 0);
+          await audit.getByRole('button', { name: 'Close audit trail' }).click();
+          await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+          await drawer.waitFor({ state: 'detached' });
+        }
+        await results.getByRole('button', { name: /DEMO-WM-10481-2/ }).click();
+        const paid = page.getByRole('dialog', { name: 'Payment details' });
+        await paid.getByText(/Operations reviewed this reply/).waitFor();
+        await paid.getByText('835-WM-10481-2', { exact: false }).first().waitFor();
+        await paid.getByRole('button', { name: 'Close', exact: true }).click();
+        await search.fill('TA1');
+        await results.getByText('Run 3 · Operations review needed').waitFor();
+        assert.equal(await results.count(), 1);
+        await search.fill('');
+        assert.equal(await results.count(), 2);
+        await button('Open 835 corrections · 2').click();
+        assert.ok((await results.count()) > 2);
+        assert.deepEqual(demo.list(), historyBefore);
         await page.goto(new URL('/demo/pipeline?view=outbound&review=WM-10481-2-835', root).href);
         await page
           .getByRole('dialog')
@@ -159,7 +212,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(createPreview(dir).list(), demo.list());
   console.log(
-    'All 24 Demo claims completed via browser controls, including funding recovery and independent approvals.',
+    'All 24 Demo claims passed, including funding recovery, independent approvals and multi-run 835 corrections.',
   );
 } finally {
   await browser?.close();
