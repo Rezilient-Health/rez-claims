@@ -59,3 +59,53 @@ export async function checkReplyAudit({ root, url, store, id, claim, receiptId, 
     await receipts.close();
   }
 }
+
+export async function checkPendingReply({ operators, id, claim, command }) {
+  const web = await preview({
+    configFile: false,
+    root: 'apps/web',
+    preview: {
+      host: '127.0.0.1', port: 0,
+      proxy: { '/api': new URL(operators.endpoint).origin },
+    },
+  });
+  let browser;
+  try {
+    browser = await chromium.launch();
+    const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    for (const role of ['finance', 'admin']) {
+      const { jwt } = await operators.issue(role);
+      const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+      page.setDefaultTimeout(7000);
+      await page.route(origin + '/api/**', (route) => route.continue({
+        headers: { ...route.request().headers(), authorization: 'Bearer ' + jwt },
+      }));
+      await page.goto(origin + '/runs?batch=' + id + '&claim=' + claim.id);
+      const panel = page.getByRole('region', { name: 'Archived 835 reply' }).first();
+      await panel.getByText('Compare reply and sent 835').click();
+      for (const value of [command.receiptId, command.documentId, claim.id])
+        await panel.getByText(value, { exact: false }).waitFor();
+      const record = page.getByRole('button', { name: 'Record 999 rejected' });
+      assert.equal(await page.getByText(/Simulate matching 999|Reject with (999|TA1)/).count(), 0);
+      if (role === 'finance') {
+        assert.equal(await record.count(), 0);
+      } else {
+        await record.waitFor();
+        await checkPhonePanel(page, panel);
+        page.once('dialog', (dialog) => dialog.accept());
+        const posted = page.waitForResponse((res) =>
+          res.url().endsWith('/api/local-runs') && res.request().method() === 'POST');
+        await record.click();
+        const result = await posted;
+        assert.deepEqual(result.request().postDataJSON(), command);
+        assert.equal(result.status(), 200);
+        await record.waitFor({ state: 'detached' });
+      }
+      await page.close();
+    }
+    console.log('Verified pending reply evidence, Finance handoff and administrator action.');
+  } finally {
+    await browser?.close();
+    await web.close();
+  }
+}

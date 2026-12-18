@@ -101,9 +101,11 @@ const needsResponseCheck: Prisma.local_claimsWhereInput = {
 
 // Limit the amount of claim and remittance evidence held at once. Only
 // identifiers of affected claims are returned to the queue queries.
+export type PendingReply = { receiptId: string; documentId: string; response: string };
 export async function responseIssues(
   tx: Prisma.TransactionClient,
   scope?: { batches: string[] } | { claim: string },
+  pending?: Map<string, PendingReply>,
 ) {
   if (scope && 'claim' in scope) return checkResponses(tx, scope);
   const batches =
@@ -118,7 +120,7 @@ export async function responseIssues(
     ).map((b) => b.id);
   const result = new Set<string>();
   for (let start = 0; start < batches.length; start += 10) {
-    const issues = await checkResponses(tx, { batches: batches.slice(start, start + 10) });
+    const issues = await checkResponses(tx, { batches: batches.slice(start, start + 10) }, pending);
     for (const id of issues) result.add(id);
   }
   return result;
@@ -127,6 +129,7 @@ export async function responseIssues(
 async function checkResponses(
   tx: Prisma.TransactionClient,
   scope: { batches: string[] } | { claim: string },
+  pending?: Map<string, PendingReply>,
 ) {
   const issues = new Set<string>();
   const claims = await tx.local_claims.findMany({
@@ -249,15 +252,20 @@ async function checkResponses(
         )
           return false;
       } else if (requests.length) return false;
-      if (!response)
+      if (!response) {
+        const match = s3 ? undefined : pendingLabReply(receiptFor, { ...d, sha256: d.sha256 });
+        if (match === null) return false;
+        if (match) pending?.set(c.id, {
+          receiptId: match.receipt.receipt_id, documentId: d.id, response: match.response,
+        });
         return (
-          (s3 || pendingLabReply(receiptFor, { ...d, sha256: d.sha256 }) !== null) &&
           !d.response_kind && !d.response_result &&
           c.remit_state === 'SENT' &&
           !responses.length &&
           !d.responded_at &&
           c.payment_state !== 'RECONCILED'
         );
+      }
       const event = responses[0];
       const receipt = s3 ? undefined : receiptFor(d.id, c.id, d.sha256, response);
       if (

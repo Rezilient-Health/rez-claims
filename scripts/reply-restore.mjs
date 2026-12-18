@@ -48,7 +48,7 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
       const proposal = pending ? {
         receiptId,
         command: {
-          action: 'acknowledge', id: claim.id, version: claim.version,
+          action: 'acknowledge', receiptId, id: claim.id, version: claim.version,
           documentId: claim.documents.find((doc) => doc.kind === '835').id, response,
         },
       } : null;
@@ -101,7 +101,10 @@ export async function restoreReply({ name, root, id, claim, response, receiptId,
             const { command } = await worker.pendingReply(claim.id);
             await operators.denied('finance', command);
             assert.deepEqual(await snapshot(), claim);
-            await operators.run('admin', command);
+            if (process.argv.includes('--browser') && response === '999_REJECTED') {
+              const { checkPendingReply } = await import('./reply-audit-browser.mjs');
+              await checkPendingReply({ operators, id, claim, command });
+            } else await operators.run('admin', command);
             const recorded = await snapshot();
             assert.equal(recorded.payment, 'INITIATED');
             assert.equal(recorded.remit, response === '999_ACCEPTED' ? 'ACKNOWLEDGED' : 'REJECTED');

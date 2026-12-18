@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.44 expose pending response evidence and next actions in the Operations remittance review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange |
-| Current item | F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer |
+| Previous item | F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer |
+| Current item | F2.44 expose pending response evidence and next actions in the Operations remittance review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 4de336c |
-| Scope / paths | Worker and receipt store lookup for pending lab replies, isolated restore and role tests. No automatic acknowledgment or bank instruction. |
-| Next concrete step | Review the recovery results and show pending evidence to Operations |
-| Next item in phase | F2.44 expose pending response evidence and next actions in the Operations remittance review |
-| Next queued package | F2.44 expose pending response evidence and next actions in the Operations remittance review |
+| Branch / base | feat/patient-link-alerts / 97785da |
+| Scope / paths | Local runs contract, response evidence, Operations workflow and isolated browser tests. Synthetic receipts only. |
+| Next concrete step | Check changes to receipt evidence between opening a claim and recording its reply |
+| Next item in phase | F2.45 verify role handoff and stale evidence during pending reply review |
+| Next queued package | F2.45 verify role handoff and stale evidence during pending reply review |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.43 evidence below. |
+| Verification | See dated F2.44 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1347,3 +1347,7 @@ Database and lab worker now cross-check the receipt audit, administrator attribu
 ### December 18, 2026 — F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer — awaiting_review
 
 Worker build and npm run test:exchange -- --restore --browser passed for HTTP and SFTP, with 999 acceptance, 999 rejection and TA1 rejection. ReceiptStore and localRuns verified the archived reply offline. Missing audits and changed bytes blocked startup. Finance was denied, administrator replay recorded one event and payment remained initiated. Only disposable synthetic databases were used. Human review pending.
+
+### December 18, 2026 — F2.44 expose pending response evidence and next actions in the Operations remittance review — awaiting_review
+
+Updated LocalRuns, response evidence, administrator controls and mobile review. Worker and web builds, npm test (196 passed), npm run test:exchange -- --restore --browser passed. In Chromium on HTTP and SFTP, Finance inspected evidence and a signed administrator recorded the matching 999 rejection. A mismatched receipt was refused. All six restores passed. Only synthetic lab connections exercised. Human review pending.

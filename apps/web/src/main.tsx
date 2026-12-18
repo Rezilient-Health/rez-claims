@@ -155,7 +155,9 @@ function Workspace() {
               path="/operations"
               element={<Operations simulation={session.data?.mode === 'simulation'} />}
             />
-            <Route path="/runs" element={<LocalRunPage />} />
+            <Route path="/runs" element={
+              <LocalRunPage signedAdmin={session.data?.role === 'admin' && !!session.data.workspaceKey} />
+            } />
             <Route path="/activity" element={<ReviewHome />} />
             <Route path="/demo" element={<DemoLayout />}>
               <Route index element={<DemoStart />} />

@@ -4,6 +4,27 @@ type Claim = LocalRuns[number]['claims'][number];
 export function RemittanceReply({ claim }: { claim: Claim }) {
   const file = claim.documents.find((d) => d.kind === '835');
   if (!file && !claim.responseIssue) return null;
+  const pending = claim.pendingReply;
+  if (!claim.responseIssue && pending && file?.id === pending.documentId) {
+    const accepted = pending.response === '999_ACCEPTED';
+    const outcome = accepted ? '999 accepted' :
+      pending.response === '999_REJECTED' ? '999 rejected' : 'TA1 rejected';
+    return (
+      <section className={'remit-reply' + (accepted ? '' : ' attention')} aria-label="Archived 835 reply">
+        <strong>Archived reply · {outcome}</strong>
+        <p>An administrator must confirm the reply against the sent 835.{' '}
+          {accepted ? 'Finance verifies settlement separately.' :
+            'Operations will review the rejection. Reconciliation stays on hold.'}</p>
+        <details>
+          <summary>Compare reply and sent 835</summary>
+          <small>Reply receipt · {pending.receiptId}</small>
+          <small>835 document · {file.id}</small>
+          <small>Claim trace · {claim.id}</small>
+          <small>Matched 835 SHA-256 · {file.sha256}</small>
+        </details>
+      </section>
+    );
+  }
   const state = claim.responseIssue
     ? 'Verification required'
     : file?.responseFailed

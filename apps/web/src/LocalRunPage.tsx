@@ -124,7 +124,7 @@ const readable = (text: string) =>
         .replaceAll('-', ' ')
         .replace(/^./, (s) => s.toUpperCase());
 const key = ['local-runs'];
-export function LocalRunPage() {
+export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const { back } = useContext(QueueNavigation);
   const assistance = useAssistance();
   const session = useQuery({
@@ -1094,16 +1094,18 @@ export function LocalRunPage() {
                         !c.referenceIssues?.length &&
                         !c.responseIssue &&
                         allowed(role, 'acknowledge') &&
+                        (!c.pendingReply || (signedAdmin && role === 'admin')) &&
                         c.remit === 'SENT' &&
                         c.documents
                           .filter((d) => d.kind === '835' && d.sent && !d.requested)
                           .map((doc) => (
                             <div key={doc.id} className="run-actions">
-                              {(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
+                              {(c.pendingReply ? [c.pendingReply.response] :
+                                ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
                                 (response) => (
                                   <button
                                     key={response}
-                                    className={response === '999_ACCEPTED' ? 'run-button' : 'link'}
+                                    className="run-button"
                                     disabled={
                                       traceBlocked(batch, c.id) ||
                                       mutation.isPending ||
@@ -1122,11 +1124,14 @@ export function LocalRunPage() {
                                         id: c.id,
                                         version: c.version,
                                         documentId: doc.id,
+                                        ...(c.pendingReply && { receiptId: c.pendingReply.receiptId }),
                                         response,
                                       });
                                     }}
                                   >
-                                    {response === '999_ACCEPTED'
+                                    {c.pendingReply
+                                      ? 'Record ' + response.replace('_', ' ').toLowerCase().replace('ta1', 'TA1')
+                                      : response === '999_ACCEPTED'
                                       ? 'Simulate matching 999'
                                       : 'Reject with ' + response.split('_')[0]}
                                   </button>

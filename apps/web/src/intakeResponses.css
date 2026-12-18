@@ -79,5 +79,6 @@
   margin: 4px 0;
 }
 .remit-reply small {
+  overflow-wrap: anywhere;
   display: block;
 }

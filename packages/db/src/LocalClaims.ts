@@ -11,7 +11,7 @@ import {
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankFindings, bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
-import { expectedReply, labReplyReceipts, responseIssues } from './responseEvidence.js';
+import { type PendingReply, expectedReply, labReplyReceipts, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
   savedReference,
@@ -567,6 +567,7 @@ export function createLocalClaims(
         if (receipt && employee?.role !== 'admin') throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
         responseReceipt = receipt?.receipt_id;
       }
+      if (command.receiptId !== responseReceipt) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       await verifyGroup(tx, batch_id, id);
       if (d.response_kind) {
@@ -2078,7 +2079,8 @@ export function createLocalClaims(
           );
           const patients = await patientLinkIssues(tx, batch_id.in);
           const { issues: bankProblems, approvalAudit } = await bankFindings(tx, { batches: batch_id.in });
-          const replyIssues = await responseIssues(tx, { batches: batch_id.in });
+          const pending = new Map<string, PendingReply>();
+          const replyIssues = await responseIssues(tx, { batches: batch_id.in }, pending);
           const ackIssues = await acknowledgmentIssues(
             tx,
             runs.map((r) => r.id),
@@ -2102,6 +2104,7 @@ export function createLocalClaims(
                 bankIssue: bankProblems.has(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
                 responseIssue: replyIssues.has(c.id),
+                pendingReply: pending.get(c.id),
                 acknowledgmentIssue: ackIssues.has(c.id),
                 acknowledgmentProblems: ackIssues.get(c.id),
                 updates: updates.filter((u) => u.claim_id === c.id),
@@ -2188,7 +2191,8 @@ export function createLocalClaims(
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
-            ...(c.responseIssue ? { responseIssue: true } : {}),
+            ...(c.responseIssue ? { responseIssue: true } :
+              c.pendingReply ? { pendingReply: c.pendingReply } : {}),
             ...(c.acknowledgmentIssue
               ? { acknowledgmentIssue: true, acknowledgmentProblems: c.acknowledgmentProblems }
               : {}),

@@ -159,7 +159,7 @@ export function createReceiptStore(url: string) {
           yield {
             sha256: receipt.sha256, size: receipt.size, receiptId: receipt.receipt_id,
             command: {
-              action: 'acknowledge', id: doc.claim_id, version: doc.claim.version,
+              action: 'acknowledge', receiptId: receipt.receipt_id, id: doc.claim_id, version: doc.claim.version,
               documentId: doc.id, response,
             },
           };

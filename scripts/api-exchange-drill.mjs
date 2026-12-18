@@ -346,30 +346,31 @@ async function exercise(transport, response) {
         const stale = structuredClone(c);
         stale.documents.find((doc) => doc.id === documentId).sha256 = '0'.repeat(64);
         await assert.rejects(verify(stale), /UNMATCHED_RESPONSE/);
-        assert.deepEqual(await claim(), c);
-        const ack = await verify(c);
-        assert.deepEqual(ack, { documentId, response });
+        const delivery = await receipts.delivery(digest(responseKey), listed.revision);
+        const ack = { ...await verify(c), receiptId: delivery.receipt_id };
+        const pending = { ...c, pendingReply: ack };
+        assert.deepEqual(await claim(), pending);
+        assert.deepEqual(ack, { documentId, response, receiptId: delivery.receipt_id });
+        await assert.rejects(move('acknowledge', { ...ack, receiptId: randomUUID() }), /command_conflict/);
         const conflict = response === '999_ACCEPTED' ? '999_REJECTED' : '999_ACCEPTED';
         await assert.rejects(
           move('acknowledge', { documentId, response: conflict }),
           /command_conflict/,
         );
-        assert.deepEqual(await claim(), c);
+        assert.deepEqual(await claim(), pending);
         await assert.rejects(
           store.command({ action: 'acknowledge', id: c.id, version: c.version, ...ack }),
           /EMPLOYEE_EVIDENCE_REQUIRED/,
         );
         if (process.argv.includes('--restore')) {
           const { restoreReply } = await import('./reply-restore.mjs');
-          const delivery = await receipts.delivery(digest(responseKey), listed.revision);
           await restoreReply({
-            name, root, id, claim: c, response, receiptId: delivery.receipt_id,
+            name, root, id, claim: pending, response, receiptId: delivery.receipt_id,
             hash: listed.revision, pending: true,
           });
         }
         await move('acknowledge', ack);
         const recorded = await claim();
-        const delivery = await receipts.delivery(digest(responseKey), listed.revision);
         const event = recorded.events.find((entry) => entry.action === response);
         assert.equal(event.evidence_ref, delivery.receipt_id);
         assert.equal(event.actor, 'synthetic exchange');
