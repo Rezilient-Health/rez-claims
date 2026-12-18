@@ -90,18 +90,12 @@ try {
                 button(name).evaluate((el) => [el.offsetWidth, el.offsetHeight]),
               ),
             );
-          assert.deepEqual(await sizes(), [
-            [256, 44],
-            [256, 44],
-            [256, 44],
-          ]);
+          const initial = await sizes();
+          assert.ok(initial[0][0] > 180);
+          for (const size of initial) assert.deepEqual(size, [initial[0][0], 44]);
           const check = page.getByLabel(/I reviewed both/);
           await check.check();
-          assert.deepEqual(await sizes(), [
-            [256, 44],
-            [256, 44],
-            [256, 44],
-          ]);
+          assert.deepEqual(await sizes(), initial);
           await check.uncheck();
           if (index % 2 === 0) await toggle.click();
           await click('Escalate review');
@@ -114,6 +108,12 @@ try {
       await click('Approve claim');
       for (const name of presentationActions.slice(8)) await click(name);
       await page.getByRole('heading', { name: 'Reconciled', exact: true }).waitFor();
+      await page.locator('.ai-controls + .bank').waitFor();
+      const main = await page.locator('section.flow-detail').boundingBox();
+      const panel = await page.locator('aside.workflow-panel').boundingBox();
+      assert.ok(
+        panel.x >= main.x + main.width && panel.x + panel.width <= page.viewportSize().width,
+      );
       const row = demo.list().find((r) => r.id === c.id);
       assert.equal(row.stage, 'complete');
       const payout = row.history.find((e) => e.action === 'Prepare payment run').payout;
@@ -126,6 +126,31 @@ try {
       assert.equal(row.run, 1);
       assert.equal(row.history.filter((e) => e.action === 'Record initiation').length, 1);
       assert.equal(row.history.filter((e) => e.action === 'Send remittance').length, 1);
+      if (c.id === 'WM-10481') {
+        page.once('dialog', (d) => d.accept());
+        await click('Restart demo');
+        for (const name of [
+          ...presentationActions.slice(0, 5),
+          ...presentationActions.slice(7, 15),
+        ])
+          await click(name);
+        await click('Simulate 999 rejection');
+        const review = button('Record 835 rejection review');
+        await review.waitFor();
+        assert.ok(await review.isDisabled());
+        await page.getByLabel(/I compared the reply/).check();
+        await click('Record 835 rejection review');
+        await click('Simulate bank settlement');
+        await card.getByText(/Demo Bank · Settled/).waitFor();
+        page.once('dialog', (d) => d.accept());
+        await click('Restart demo');
+        await button('Archive file').waitFor();
+        await page.goto(new URL('/demo/pipeline?view=outbound&review=WM-10481-2-835', root).href);
+        await page
+          .getByRole('dialog')
+          .getByText(/Operations reviewed this reply/)
+          .waitFor();
+      }
     } catch (error) {
       console.error(c.id, c.reason, await card.innerText().catch(() => ''));
       throw error;

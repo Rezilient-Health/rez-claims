@@ -607,3 +607,36 @@ test('all 24 Demo claims reach reconciliation through their own checks and separ
   }
   assert.equal(counts.size, 5);
 });
+
+for (const kind of ['TA1', '999'] as const) {
+  test('Rejected ' + kind + ' separates settlement from review and preserves evidence', (t) => {
+    const { get, attempt, run, replay } = fixture(t, 1);
+    run(
+      ...toEligibility,
+      'Check eligibility',
+      'Price claim',
+      'Approve claim',
+      'Prepare payment run',
+      'Confirm funding',
+      'Approve payment',
+      'Record initiation',
+      'Send remittance',
+    );
+    const delivery = '835-' + get().id + '-1';
+    const reject = `Simulate ${kind} rejection` as const;
+    assert.equal(attempt(reject, delivery + '0'), false);
+    assert.ok(attempt(reject, delivery));
+    assert.equal(attempt('Match 999'), false);
+    if (kind === '999') run('Confirm settlement');
+    assert.equal(attempt('Restart demo'), false);
+    assert.equal(attempt('Record 835 rejection review', delivery + '0'), false);
+    assert.ok(attempt('Record 835 rejection review', delivery));
+    assert.equal(attempt('Record 835 rejection review', delivery), false);
+    if (kind === 'TA1') run('Confirm settlement');
+    assert.equal(get().stage, 'awaitingCorrection');
+    assert.deepEqual(get().flowActions, ['Restart demo']);
+    replay();
+    run('Restart demo');
+    replay();
+  });
+}

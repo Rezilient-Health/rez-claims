@@ -50,6 +50,13 @@ function nextReview(c: Claim) {
       return 'Finance · Check returned funds';
     case 'returnReviewed':
       return 'Finance · Resolve bank return';
+    case 'rejected835':
+    case 'settledRejected835':
+      return 'Operations · Review 835 rejection';
+    case 'reviewed835':
+      return 'Demo Bank · Confirm settlement';
+    case 'awaitingCorrection':
+      return 'Operations · Await correction instructions';
     case 'replyMismatch':
       return 'Operations · Match 835 delivery';
     case 'bankMismatch':

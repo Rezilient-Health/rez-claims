@@ -809,18 +809,26 @@ export function LocalRunPage() {
               </section>
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
-                <JourneyHeader claim={c} batch={batch} />
-                <ClaimAudit
-                  local={c}
-                  batch={batch}
-                  role={session.isError ? undefined : session.data}
-                />
-                {session.isError && <p role="alert">Role unavailable. Claim actions are paused.</p>}
-                {session.data && !session.isError && (
-                  <TaskPanel claim={c} batch={batch} role={role} />
-                )}
-                {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
-                <div className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}>
+                <div className="claim-summary">
+                  <JourneyHeader claim={c} batch={batch} />
+                  <ClaimAudit
+                    local={c}
+                    batch={batch}
+                    role={session.isError ? undefined : session.data}
+                  />
+                  {session.isError && (
+                    <p role="alert">Role unavailable. Claim actions are paused.</p>
+                  )}
+                  {session.data && !session.isError && (
+                    <TaskPanel claim={c} batch={batch} role={role} />
+                  )}
+                  {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
+                </div>
+                <div
+                  role="region"
+                  aria-label="Claim actions"
+                  className={'next-step ' + (journey(c, batch).paused ? 'caution' : '')}
+                >
                   {assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim) ? (
                     <Investigation
                       key={[
@@ -1127,329 +1135,334 @@ export function LocalRunPage() {
                     </ManualReview>
                   )}
                 </div>
-                <section className="claim-evidence" aria-label="Claim evidence">
-                  <h3>Claim evidence</h3>
-                  <LocalDuplicate claim={c} rows={rows} />
-                  <div className="evidence-grid">
-                    <LocalReviewChecks batch={batch} id={c.id} />
-                    <EvidenceCard
-                      kind="identity"
-                      title="Patient and coverage"
-                      finding={
-                        !c.personId
-                          ? 'Claims identity unavailable'
-                          : c.coverageLabel
-                            ? c.coverageLabel === 'No coverage'
-                              ? 'No matching enrollment'
-                              : 'Employer · ' + c.coverageLabel
-                            : 'Claims patient linked'
-                      }
-                    >
-                      {c.personId ? (
-                        <>
-                          {c.coverageLabel && (
-                            <p>Simulated employer coverage · {c.coverageLabel}</p>
-                          )}
-                          <p>Claims patient ID · {c.personId}</p>
-                          <p>Claim ID · {c.id}</p>
-                          <p>Organization unassigned · MPI not linked</p>
-                          <p>
-                            {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
-                            submission(s) for this person in this run.
-                          </p>
-                          {allowed(role, 'register_employer') && (
-                            <PatientHistoryLink claimId={c.id} />
-                          )}
-                        </>
-                      ) : (
-                        <p>
-                          {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
-                            ? 'Patient details are hidden until the original link is verified.'
-                            : 'No verified synthetic person identifier was available at intake.'}
-                        </p>
-                      )}
-                    </EvidenceCard>
-                    {c.review && (
+                <div className="claim-record">
+                  <section className="claim-evidence" aria-label="Claim evidence">
+                    <h3>Claim evidence</h3>
+                    <LocalDuplicate claim={c} rows={rows} />
+                    <div className="evidence-grid">
+                      <LocalReviewChecks batch={batch} id={c.id} />
                       <EvidenceCard
-                        kind="rates"
-                        title="Eligibility and rates"
+                        kind="identity"
+                        title="Patient and coverage"
                         finding={
-                          c.referenceIssues?.length
-                            ? 'Verification paused'
-                            : !c.review.eligible
-                              ? 'Coverage or provider check failed'
-                              : c.review.total === null
-                                ? 'Pricing incomplete'
-                                : money(c.review.total) + ' calculated · Synthetic rates'
+                          !c.personId
+                            ? 'Claims identity unavailable'
+                            : c.coverageLabel
+                              ? c.coverageLabel === 'No coverage'
+                                ? 'No matching enrollment'
+                                : 'Employer · ' + c.coverageLabel
+                              : 'Claims patient linked'
                         }
                       >
-                        {c.referenceIssues?.length ? (
+                        {c.personId ? (
+                          <>
+                            {c.coverageLabel && (
+                              <p>Simulated employer coverage · {c.coverageLabel}</p>
+                            )}
+                            <p>Claims patient ID · {c.personId}</p>
+                            <p>Claim ID · {c.id}</p>
+                            <p>Organization unassigned · MPI not linked</p>
+                            <p>
+                              {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
+                              submission(s) for this person in this run.
+                            </p>
+                            {allowed(role, 'register_employer') && (
+                              <PatientHistoryLink claimId={c.id} />
+                            )}
+                          </>
+                        ) : (
                           <p>
-                            Recorded results only. Resolve the verification issue before using them.
+                            {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+                              ? 'Patient details are hidden until the original link is verified.'
+                              : 'No verified synthetic person identifier was available at intake.'}
                           </p>
-                        ) : null}
-                        <ServiceEvidence claim={c} />
-                        {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
+                        )}
                       </EvidenceCard>
-                    )}
-                  </div>
-                </section>
-                {c.review && (
-                  <>
-                    <h3>Service breakdown</h3>
-                    <p>
-                      {c.referenceIssues?.length
-                        ? 'Verification paused · Showing recorded evidence'
-                        : c.review.eligible
-                          ? 'Member and provider verified'
-                          : 'Coverage or provider check failed'}{' '}
-                      · Synthetic rates
-                    </p>
-                    <div className="run-lines">
-                      <b>Service</b>
-                      <b>Billed</b>
-                      <b>Adjusted</b>
-                      <b>Payable</b>
-                      {c.review.lines.map((l, i) => (
-                        <div className="run-line" key={i}>
-                          <span>
-                            {l.code} × {l.units}
-                          </span>
-                          <span>{money(l.billed)}</span>
-                          <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
-                          <span>{l.paid === null ? '—' : money(l.paid)}</span>
-                        </div>
-                      ))}
-                    </div>
-                    {!!c.review.total &&
-                      c.review.eligible &&
-                      !c.referenceIssues?.length &&
-                      c.personId &&
-                      ['REVIEW', 'APPROVED'].includes(c.claim) && (
-                        <ClaimCostShare
-                          key={c.id + c.version}
-                          total={c.review.total}
-                          lines={c.review.lines.map((l) => ({
-                            date: l.serviceDate,
-                            billed: l.billed,
-                            allowed: l.paid,
-                          }))}
-                        />
-                      )}
-                    {!batch.s3Demo &&
-                      c.claim === 'REVIEW' &&
-                      (c.scenario !== 'possible-duplicate' || !!c.duplicateOf) &&
-                      !c.escalated &&
-                      !c.reasons.length &&
-                      !c.acknowledgmentIssue &&
-                      !c.referenceIssues?.length &&
-                      allowed(role, 'propose_line') && (
-                        <LineProposalForm
-                          key={c.id + c.version}
-                          claim={c}
-                          disabled={
-                            mutation.isPending || query.isError || c.documents.some((d) => !d.sent)
+                      {c.review && (
+                        <EvidenceCard
+                          kind="rates"
+                          title="Eligibility and rates"
+                          finding={
+                            c.referenceIssues?.length
+                              ? 'Verification paused'
+                              : !c.review.eligible
+                                ? 'Coverage or provider check failed'
+                                : c.review.total === null
+                                  ? 'Pricing incomplete'
+                                  : money(c.review.total) + ' calculated · Synthetic rates'
                           }
-                          send={(command) => mutation.mutate(command)}
-                        />
+                        >
+                          {c.referenceIssues?.length ? (
+                            <p>
+                              Recorded results only. Resolve the verification issue before using
+                              them.
+                            </p>
+                          ) : null}
+                          <ServiceEvidence claim={c} />
+                          {c.payment !== 'NONE' && <p>Bank trace · {c.id}</p>}
+                        </EvidenceCard>
                       )}
-                  </>
-                )}
-                {((assistance.enabled && teamForm) || c.updates.length > 0) && (
-                  <details key={c.escalated ? 'history' : 'review-team'}>
-                    <summary>
-                      Review team · {readable(c.owner ?? 'UNASSIGNED')}
-                      {c.escalated ? ' · Escalated' : ''}
-                    </summary>
-                    {c.updates.map((u) => (
-                      <div key={u.revision}>
-                        <b>
-                          {u.action === 'RETURN' ? 'Resolved and returned' : readable(u.action)} ·{' '}
-                          {u.action === 'NOTE' ? 'Team ' : 'To '}
-                          {readable(u.owner)}
-                        </b>{' '}
-                        {u.note}
-                        <InvestigationHistory entry={u} />
-                        {u.proposal && <ProposalSummary proposal={u.proposal} />}
-                        <small>
-                          {new Date(u.at).toLocaleString()} ·{' '}
-                          {u.acting_role
-                            ? 'Recorded by ' + readable(u.acting_role)
-                            : 'Acting role unavailable'}
-                        </small>
-                      </div>
-                    ))}
-                    {assistance.enabled && teamForm}
-                  </details>
-                )}
-
-                <details>
-                  <summary>Files and history · {c.documents.length} outbound</summary>
-                  {c.submission ? (
-                    <details>
-                      <summary>
-                        Review {c.submission.type} · {money(c.submission.billedCents)}
-                      </summary>
+                    </div>
+                  </section>
+                  {c.review && (
+                    <>
+                      <h3>Service breakdown</h3>
                       <p>
-                        {c.submission.claimReference} · Interchange{' '}
-                        {c.submission.source.interchange} · Group {c.submission.source.group} ·
-                        Transaction {c.submission.source.transaction}
+                        {c.referenceIssues?.length
+                          ? 'Verification paused · Showing recorded evidence'
+                          : c.review.eligible
+                            ? 'Member and provider verified'
+                            : 'Coverage or provider check failed'}{' '}
+                        · Synthetic rates
                       </p>
-                      {c.submission.lines.map((l) => (
-                        <p key={l.lineNo}>
-                          {l.serviceDate} ·{' '}
-                          {[l.revenueCode, l.code, ...l.modifiers].filter(Boolean).join(' / ')} ×{' '}
-                          {l.units} · {money(l.billedCents)}
-                        </p>
-                      ))}
-                      <small>SHA-256 · {c.submission.source.sha256}</small>
-                    </details>
-                  ) : (
-                    <p>Unable to decode the 837 envelope.</p>
+                      <div className="run-lines">
+                        <b>Service</b>
+                        <b>Billed</b>
+                        <b>Adjusted</b>
+                        <b>Payable</b>
+                        {c.review.lines.map((l, i) => (
+                          <div className="run-line" key={i}>
+                            <span>
+                              {l.code} × {l.units}
+                            </span>
+                            <span>{money(l.billed)}</span>
+                            <span>{l.adjustment === null ? '—' : money(l.adjustment)}</span>
+                            <span>{l.paid === null ? '—' : money(l.paid)}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {!!c.review.total &&
+                        c.review.eligible &&
+                        !c.referenceIssues?.length &&
+                        c.personId &&
+                        ['REVIEW', 'APPROVED'].includes(c.claim) && (
+                          <ClaimCostShare
+                            key={c.id + c.version}
+                            total={c.review.total}
+                            lines={c.review.lines.map((l) => ({
+                              date: l.serviceDate,
+                              billed: l.billed,
+                              allowed: l.paid,
+                            }))}
+                          />
+                        )}
+                      {!batch.s3Demo &&
+                        c.claim === 'REVIEW' &&
+                        (c.scenario !== 'possible-duplicate' || !!c.duplicateOf) &&
+                        !c.escalated &&
+                        !c.reasons.length &&
+                        !c.acknowledgmentIssue &&
+                        !c.referenceIssues?.length &&
+                        allowed(role, 'propose_line') && (
+                          <LineProposalForm
+                            key={c.id + c.version}
+                            claim={c}
+                            disabled={
+                              mutation.isPending ||
+                              query.isError ||
+                              c.documents.some((d) => !d.sent)
+                            }
+                            send={(command) => mutation.mutate(command)}
+                          />
+                        )}
+                    </>
                   )}
-                  <IntakeResponses
-                    claim={c}
-                    s3={batch.s3Demo}
-                    disabled={
-                      !allowed(role, 'retry_exchange') || mutation.isPending || query.isError
-                    }
-                    retry={(d) =>
-                      mutation.mutate({
-                        action: 'retry_exchange',
-                        id: c.id,
-                        version: c.version,
-                        documentId: d.id,
-                        failedAt: d.failedAt!,
-                      })
-                    }
-                  />
-                  {c.documents
-                    .filter((d) => d.kind === '835')
-                    .map((d) => (
-                      <div key={d.id} className="row line">
-                        <div>
-                          <strong>835 · Remittance</strong>
-                          {d.summary && (
-                            <details>
-                              <summary>Review 835 · {money(d.summary.amount)}</summary>
-                              <section
-                                className="remit-identity"
-                                aria-label="Claim and remittance match"
-                              >
-                                <h4>837 and 835 matched</h4>
-                                <p>Submitted reference · {d.summary.claim}</p>
-                                <p>Claim ID and 835 trace · {d.summary.trace}</p>
-                                <p>835 document ID · {d.id}</p>
-                                <h4>Internal patient link</h4>
-                                {c.coverageLabel && (
-                                  <p>Simulated employer coverage · {c.coverageLabel}</p>
-                                )}
-                                <p>Claims patient ID · {c.personId}</p>
-                                <p>
-                                  The synthetic 835 carries the claim reference and trace. The
-                                  patient link stays in the registry.
-                                </p>
-                                {c.personId && allowed(role, 'register_employer') && (
-                                  <div>
-                                    <PatientHistoryLink claimId={c.id} />
-                                  </div>
-                                )}
-                                <Link
-                                  className="claim-button"
-                                  to={'/demo/intake?receipt=' + c.receipt}
-                                >
-                                  Open original 837
-                                </Link>
-                              </section>
-                              {d.summary.lines.map((l, i) => (
-                                <p key={i}>
-                                  {l.code} · Billed {money(l.billed)} · Adjusted{' '}
-                                  {money(l.adjustment!)} · Paid {money(l.paid!)}
-                                </p>
-                              ))}
-                              <small>
-                                {d.sentAt
-                                  ? 'Published ' + new Date(d.sentAt).toLocaleString()
-                                  : 'Pending publication'}
-                              </small>
-                            </details>
-                          )}
-                          {batch.s3Demo && d.failedAt && (
-                            <button
-                              className="link"
-                              disabled={mutation.isPending || query.isError}
-                              onClick={() =>
-                                mutation.mutate({
-                                  action: 'retry_exchange',
-                                  id: c.id,
-                                  version: c.version,
-                                  documentId: d.id,
-                                  failedAt: d.failedAt!,
-                                })
-                              }
-                            >
-                              {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
-                            </button>
-                          )}
+                  {((assistance.enabled && teamForm) || c.updates.length > 0) && (
+                    <details key={c.escalated ? 'history' : 'review-team'}>
+                      <summary>
+                        Review team · {readable(c.owner ?? 'UNASSIGNED')}
+                        {c.escalated ? ' · Escalated' : ''}
+                      </summary>
+                      {c.updates.map((u) => (
+                        <div key={u.revision}>
+                          <b>
+                            {u.action === 'RETURN' ? 'Resolved and returned' : readable(u.action)} ·{' '}
+                            {u.action === 'NOTE' ? 'Team ' : 'To '}
+                            {readable(u.owner)}
+                          </b>{' '}
+                          {u.note}
+                          <InvestigationHistory entry={u} />
+                          {u.proposal && <ProposalSummary proposal={u.proposal} />}
+                          <small>
+                            {new Date(u.at).toLocaleString()} ·{' '}
+                            {u.acting_role
+                              ? 'Recorded by ' + readable(u.acting_role)
+                              : 'Acting role unavailable'}
+                          </small>
                         </div>
-                        <span>
-                          {d.sent
-                            ? batch.s3Demo
-                              ? 'Pickup verified'
-                              : 'Published'
-                            : d.failed
+                      ))}
+                      {assistance.enabled && teamForm}
+                    </details>
+                  )}
+
+                  <details>
+                    <summary>Files and history · {c.documents.length} outbound</summary>
+                    {c.submission ? (
+                      <details>
+                        <summary>
+                          Review {c.submission.type} · {money(c.submission.billedCents)}
+                        </summary>
+                        <p>
+                          {c.submission.claimReference} · Interchange{' '}
+                          {c.submission.source.interchange} · Group {c.submission.source.group} ·
+                          Transaction {c.submission.source.transaction}
+                        </p>
+                        {c.submission.lines.map((l) => (
+                          <p key={l.lineNo}>
+                            {l.serviceDate} ·{' '}
+                            {[l.revenueCode, l.code, ...l.modifiers].filter(Boolean).join(' / ')} ×{' '}
+                            {l.units} · {money(l.billedCents)}
+                          </p>
+                        ))}
+                        <small>SHA-256 · {c.submission.source.sha256}</small>
+                      </details>
+                    ) : (
+                      <p>Unable to decode the 837 envelope.</p>
+                    )}
+                    <IntakeResponses
+                      claim={c}
+                      s3={batch.s3Demo}
+                      disabled={
+                        !allowed(role, 'retry_exchange') || mutation.isPending || query.isError
+                      }
+                      retry={(d) =>
+                        mutation.mutate({
+                          action: 'retry_exchange',
+                          id: c.id,
+                          version: c.version,
+                          documentId: d.id,
+                          failedAt: d.failedAt!,
+                        })
+                      }
+                    />
+                    {c.documents
+                      .filter((d) => d.kind === '835')
+                      .map((d) => (
+                        <div key={d.id} className="row line">
+                          <div>
+                            <strong>835 · Remittance</strong>
+                            {d.summary && (
+                              <details>
+                                <summary>Review 835 · {money(d.summary.amount)}</summary>
+                                <section
+                                  className="remit-identity"
+                                  aria-label="Claim and remittance match"
+                                >
+                                  <h4>837 and 835 matched</h4>
+                                  <p>Submitted reference · {d.summary.claim}</p>
+                                  <p>Claim ID and 835 trace · {d.summary.trace}</p>
+                                  <p>835 document ID · {d.id}</p>
+                                  <h4>Internal patient link</h4>
+                                  {c.coverageLabel && (
+                                    <p>Simulated employer coverage · {c.coverageLabel}</p>
+                                  )}
+                                  <p>Claims patient ID · {c.personId}</p>
+                                  <p>
+                                    The synthetic 835 carries the claim reference and trace. The
+                                    patient link stays in the registry.
+                                  </p>
+                                  {c.personId && allowed(role, 'register_employer') && (
+                                    <div>
+                                      <PatientHistoryLink claimId={c.id} />
+                                    </div>
+                                  )}
+                                  <Link
+                                    className="claim-button"
+                                    to={'/demo/intake?receipt=' + c.receipt}
+                                  >
+                                    Open original 837
+                                  </Link>
+                                </section>
+                                {d.summary.lines.map((l, i) => (
+                                  <p key={i}>
+                                    {l.code} · Billed {money(l.billed)} · Adjusted{' '}
+                                    {money(l.adjustment!)} · Paid {money(l.paid!)}
+                                  </p>
+                                ))}
+                                <small>
+                                  {d.sentAt
+                                    ? 'Published ' + new Date(d.sentAt).toLocaleString()
+                                    : 'Pending publication'}
+                                </small>
+                              </details>
+                            )}
+                            {batch.s3Demo && d.failedAt && (
+                              <button
+                                className="link"
+                                disabled={mutation.isPending || query.isError}
+                                onClick={() =>
+                                  mutation.mutate({
+                                    action: 'retry_exchange',
+                                    id: c.id,
+                                    version: c.version,
+                                    documentId: d.id,
+                                    failedAt: d.failedAt!,
+                                  })
+                                }
+                              >
+                                {d.responseFailed ? 'Retry response verification' : 'Retry pickup'}
+                              </button>
+                            )}
+                          </div>
+                          <span>
+                            {d.sent
                               ? batch.s3Demo
-                                ? 'Pickup failed · check worker'
-                                : 'Publication failed · retry pending'
-                              : 'Awaiting worker'}
+                                ? 'Pickup verified'
+                                : 'Published'
+                              : d.failed
+                                ? batch.s3Demo
+                                  ? 'Pickup failed · check worker'
+                                  : 'Publication failed · retry pending'
+                                : 'Awaiting worker'}
+                          </span>
+                        </div>
+                      ))}
+                    <h3>History</h3>
+                    {c.events.map((e) => (
+                      <div className="row line" key={e.action}>
+                        <span>
+                          {readable(e.action)} {e.amount !== null && money(e.amount)}
+                          <small>
+                            {e.actor}
+                            {e.actor_id && ' · ' + e.actor_id}
+                          </small>
+                          {e.resolution && (
+                            <small>
+                              {readable(e.resolution)} · Receipt {e.evidence_ref}
+                            </small>
+                          )}
+                          {['PAYMENT_RETURNED', 'RETURN_REVIEWED'].includes(e.action) && (
+                            <small>Return reference · {e.evidence_ref ?? 'Missing'}</small>
+                          )}
+                          {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
                         </span>
+                        <span>{new Date(e.at).toLocaleTimeString()}</span>
                       </div>
                     ))}
-                  <h3>History</h3>
-                  {c.events.map((e) => (
-                    <div className="row line" key={e.action}>
-                      <span>
-                        {readable(e.action)} {e.amount !== null && money(e.amount)}
-                        <small>
-                          {e.actor}
-                          {e.actor_id && ' · ' + e.actor_id}
-                        </small>
-                        {e.resolution && (
-                          <small>
-                            {readable(e.resolution)} · Receipt {e.evidence_ref}
-                          </small>
-                        )}
-                        {['PAYMENT_RETURNED', 'RETURN_REVIEWED'].includes(e.action) && (
-                          <small>Return reference · {e.evidence_ref ?? 'Missing'}</small>
-                        )}
-                        {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}
-                      </span>
-                      <span>{new Date(e.at).toLocaleTimeString()}</span>
-                    </div>
-                  ))}
-                  <small>Receipt · {c.receipt}</small>
-                  <small>
-                    Pricing fixture SYN-E · Received{' '}
-                    {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} · Manual
-                    decision required
-                  </small>
-                </details>
-                <div className="run-states">
-                  {[
-                    ['Claim', c.claim],
-                    [
-                      'Payment',
-                      c.events.some((e) => e.action === 'PAYMENT_RETURNED')
-                        ? 'RETURNED'
-                        : c.payment,
-                    ],
-                    ['Remittance', c.remit],
-                  ].map(([label, state]) => (
-                    <div key={label}>
-                      {label}
-                      <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
-                    </div>
-                  ))}
+                    <small>Receipt · {c.receipt}</small>
+                    <small>
+                      Pricing fixture SYN-E · Received{' '}
+                      {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} · Manual
+                      decision required
+                    </small>
+                  </details>
+                  <div className="run-states">
+                    {[
+                      ['Claim', c.claim],
+                      [
+                        'Payment',
+                        c.events.some((e) => e.action === 'PAYMENT_RETURNED')
+                          ? 'RETURNED'
+                          : c.payment,
+                      ],
+                      ['Remittance', c.remit],
+                    ].map(([label, state]) => (
+                      <div key={label}>
+                        {label}
+                        <b>{state === 'NONE' ? 'Not started' : readable(state!)}</b>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </section>
             )}

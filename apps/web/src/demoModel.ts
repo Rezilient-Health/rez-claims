@@ -1,4 +1,4 @@
-import { demoPayout } from '@rez-claims/contracts';
+import { demoPayout, rejectionKind } from '@rez-claims/contracts';
 import type { Claim, DemoStage } from '@rez-claims/contracts';
 
 export const money = (cents: number) =>
@@ -39,6 +39,10 @@ const labels: Record<DemoStage, string> = {
   remittance: '835 ready',
   acknowledgment: 'Awaiting 999',
   replyMismatch: '999 mismatch',
+  rejected835: '835 rejected',
+  reviewed835: 'Rejection reviewed',
+  settledRejected835: 'Settled · 835 rejected',
+  awaitingCorrection: 'Awaiting 835 correction',
   settlement: 'Awaiting settlement',
   bankMismatch: 'Bank discrepancy',
   bankCorrection: 'Correction received',
@@ -57,6 +61,10 @@ const paymentLabels: Partial<Record<DemoStage, string>> = {
   remittance: 'Initiated',
   acknowledgment: 'Initiated',
   replyMismatch: 'Operations hold',
+  rejected835: 'Initiated',
+  reviewed835: 'Initiated',
+  settledRejected835: 'Settled',
+  awaitingCorrection: 'Settled',
   settlement: 'Initiated',
   bankMismatch: 'Finance hold',
   bankCorrection: 'Finance hold',
@@ -72,6 +80,7 @@ type Document = {
   status: string;
   run: number;
   at: string;
+  rejection?: { kind: 'TA1' | '999'; delivery: string; at: string; reviewedAt?: string };
   disputed?: string;
   verified?: string;
   settledAt?: string;
@@ -103,6 +112,15 @@ export function documents(c: Claim) {
     if (action === 'Simulate bank return') remit.returnedAt = at;
     if (action === 'Record return review') remit.reviewedAt = at;
     if (action === 'Resolve bank return') remit.resolvedAt = at;
+    const kind = rejectionKind(action);
+    if (kind && replyDelivery) {
+      remit.status = kind + ' rejected';
+      remit.rejection = { kind, delivery: replyDelivery, at };
+    }
+    if (action === 'Record 835 rejection review' && remit.rejection) {
+      remit.rejection.reviewedAt = at;
+      remit.status = remit.rejection.kind + ' rejected · Reviewed';
+    }
     if (action === 'Simulate unmatched 999' && replyDelivery) {
       remit.status = 'Unmatched 999';
       remit.disputed = replyDelivery;

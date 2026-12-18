@@ -57,6 +57,7 @@ try {
   await button(first, request).click();
   await button(first, accept).waitFor();
   await second.goto(url);
+  await button(second, 'Claim actions').click();
   await button(second, accept).waitFor();
   await button(first, reject).click();
   await button(first, request).waitFor();

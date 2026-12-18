@@ -47,6 +47,9 @@ const roles: Record<Action, string> = {
   'Record initiation': approver,
   'Send remittance': automation,
   'Match 999': automation,
+  'Simulate TA1 rejection': 'FinThrive',
+  'Simulate 999 rejection': 'FinThrive',
+  'Record 835 rejection review': operations,
   'Simulate unmatched 999': 'Demo scenario',
   'Verify replacement 999': operations,
   'Confirm settlement': bank,
@@ -76,6 +79,8 @@ export function eventRole(event: Event) {
 }
 
 export function responsibility(c: Claim) {
+  if (c.stage === 'awaitingCorrection')
+    return { role: 'Operations', closed: false, automated: false };
   const closed = ['complete', 'duplicateClosed', 'returnResolved'].includes(c.stage);
   const last = c.history.at(-1);
   const next =

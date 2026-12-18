@@ -9,6 +9,8 @@ import {
   matchesDemoReference,
   demoCompanionVisit,
   demoDelivery,
+  rejectionKind,
+  rejectionStages,
   disputedDelivery,
   PreviewQueue,
   ReviewEvent,
@@ -143,7 +145,20 @@ const transitions: Record<Claim['stage'], Transitions> = {
   approval: { 'Approve payment': 'initiation' },
   initiation: { 'Record initiation': 'remittance' },
   remittance: { 'Send remittance': 'acknowledgment' },
-  acknowledgment: { 'Match 999': 'settlement', 'Simulate unmatched 999': 'replyMismatch' },
+  acknowledgment: {
+    'Match 999': 'settlement',
+    'Simulate unmatched 999': 'replyMismatch',
+    'Simulate TA1 rejection': 'rejected835',
+    'Simulate 999 rejection': 'rejected835',
+  },
+  // Bank settlement and review of a negative response are independent.
+  rejected835: {
+    'Record 835 rejection review': 'reviewed835',
+    'Confirm settlement': 'settledRejected835',
+  },
+  reviewed835: { 'Confirm settlement': 'awaitingCorrection' },
+  settledRejected835: { 'Record 835 rejection review': 'awaitingCorrection' },
+  awaitingCorrection: {},
   replyMismatch: { 'Verify replacement 999': 'settlement' },
   settlement: { 'Confirm settlement': 'reconciliation', 'Simulate bank mismatch': 'bankMismatch' },
   bankMismatch: { 'Request corrected confirmation': 'bankCorrection' },
@@ -210,6 +225,9 @@ function flow(claim: Claim, claims: Claim[]): Transitions {
       'remittance',
       'acknowledgment',
       'replyMismatch',
+      'rejected835',
+      'reviewed835',
+      'settledRejected835',
       'settlement',
       'bankMismatch',
       'bankCorrection',
@@ -248,6 +266,7 @@ function advance(claim: Claim, action: Command['action'], destination: Claim['st
     destination === 'shortfall' ||
     destination === 'returned' ||
     destination === 'returnReviewed' ||
+    rejectionStages.includes(destination) ||
     destination === 'replyMismatch' ||
     destination === 'bankMismatch' ||
     destination === 'bankCorrection' ||
@@ -278,7 +297,9 @@ export function createPreview(directory: string) {
     const expectedReply =
       event.action === 'Simulate unmatched 999'
         ? disputedDelivery(claim)
-        : event.action === 'Verify replacement 999'
+        : rejectionKind(event.action) ||
+            event.action === 'Record 835 rejection review' ||
+            event.action === 'Verify replacement 999'
           ? demoDelivery(claim)
           : undefined;
     if (event.replyDelivery !== expectedReply) return false;
@@ -459,6 +480,14 @@ export function createPreview(directory: string) {
                 resolved: false,
                 evidence:
                   'Demo Bank returned the full settled amount. Finance must review the original payment and 835 before deciding what happens next.',
+              }
+            : {}),
+          ...(rejectionStages.includes(c.stage)
+            ? {
+                reason: '835 rejected',
+                resolved: false,
+                evidence:
+                  'FinThrive rejected the original 835. Reconciliation is blocked. The bank transfer is tracked separately.',
               }
             : {}),
           ...(c.stage === 'replyMismatch'

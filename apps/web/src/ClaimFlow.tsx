@@ -1,3 +1,5 @@
+import { RejectionFacts } from './RejectionFacts.js';
+import { WorkflowPanel } from './WorkflowPanel.js';
 import { demoRole, responsibility } from './demoRoles.js';
 import { paymentRoute } from './demoModel.js';
 import { ClaimAudit } from './ClaimAudit.js';
@@ -15,6 +17,8 @@ import { useState, type ReactNode } from 'react';
 import { Investigation, useAssistance } from './Investigation.js';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  rejectionKind,
+  rejectionStages,
   demoRemainingChecks,
   demoResolution,
   demoCompanionVisit,
@@ -73,6 +77,10 @@ const stepIndex: Record<DemoStage, number> = {
   initiation: 9,
   remittance: 10,
   acknowledgment: 11,
+  rejected835: 11,
+  reviewed835: 11,
+  settledRejected835: 11,
+  awaitingCorrection: 11,
   replyMismatch: 11,
   settlement: 12,
   bankMismatch: 12,
@@ -246,8 +254,27 @@ function describe(c: Claim): [string, string, string] {
     case 'acknowledgment':
       return [
         'EDI gateway',
-        'FinThrive picked up the 835 from S3. A simulated 999 has arrived for this delivery.',
+        'FinThrive picked up the 835 from S3. Choose the simulated gateway response for this delivery.',
         'Match the control reference to the 835. Bank settlement is still outstanding.',
+      ];
+    case 'rejected835':
+    case 'settledRejected835':
+      return [
+        'Operations',
+        c.evidence,
+        'Match the rejection to the original delivery and payment trace. Record the review without repeating the transfer.',
+      ];
+    case 'reviewed835':
+      return [
+        'Demo Bank',
+        c.evidence,
+        'Operations recorded the review. Confirm the original bank settlement independently.',
+      ];
+    case 'awaitingCorrection':
+      return [
+        'Operations',
+        c.evidence,
+        'Review recorded. Obtain correction instructions from FinThrive before any new delivery. The settled payment must not be repeated.',
       ];
     case 'replyMismatch':
       return [
@@ -354,6 +381,7 @@ export function ClaimFlow({
     claims.find((row) => row.reason === 'Manual review') ??
     claims[0]!;
   const otherVisit = demoCompanionVisit(c, claims);
+  const [drawer, setDrawer] = useState(false);
   const [showSteps, toggleSteps] = useState(false);
   const issue = demoResolution(c);
   const pending = demoRemainingChecks(c);
@@ -386,6 +414,7 @@ export function ClaimFlow({
       : stepIndex[c.stage];
   const held =
     escalatedReceipt ||
+    rejectionStages.includes(c.stage) ||
     [
       'held',
       'returned',
@@ -404,13 +433,16 @@ export function ClaimFlow({
       action,
       ...(action === 'Simulate unmatched 999'
         ? { replyDelivery: disputedDelivery(c) }
-        : replyDelivery
-          ? { replyDelivery }
-          : {}),
+        : rejectionKind(action)
+          ? { replyDelivery: demoDelivery(c) }
+          : replyDelivery
+            ? { replyDelivery }
+            : {}),
     });
   const total = totals(c);
   const priced = index >= 5;
   const docs = documents(c).filter((d) => d.run === c.run);
+  const rejected = docs.find((d) => d.rejection);
   const remit = index >= 10;
   const payment = paymentStatus(c);
   const stage =
@@ -428,7 +460,13 @@ export function ClaimFlow({
       {c.flowActions
         .filter((a) => a !== 'Restart demo')
         .map((a) =>
-          a === 'Verify replacement 999' ? (
+          a === 'Record 835 rejection review' ? (
+            <ConfirmRejection
+              key={c.id + '-' + c.history.length}
+              disabled={busy}
+              submit={() => submit(a, demoDelivery(c))}
+            />
+          ) : a === 'Verify replacement 999' ? (
             <ReplyComparison
               key={c.id + '-' + c.run}
               claim={c}
@@ -443,7 +481,8 @@ export function ClaimFlow({
             />
           ) : (
             <button key={a} disabled={busy} onClick={() => submit(a)}>
-              {buttonText[a] ?? a}
+              {(a === 'Confirm settlement' && c.stage === 'rejected835' ? 'Bank · ' : '') +
+                (buttonText[a] ?? a)}
             </button>
           ),
         )}
@@ -452,7 +491,9 @@ export function ClaimFlow({
           Back to review queue
         </Link>
       )}
-      {['complete', 'returned', 'returnReviewed', 'returnResolved'].includes(c.stage) && (
+      {['complete', 'returned', 'returnReviewed', 'returnResolved', 'awaitingCorrection'].includes(
+        c.stage,
+      ) && (
         <Link className="claim-button" to={'/demo/pipeline?view=payments&claim=' + c.id}>
           View payments
         </Link>
@@ -466,6 +507,14 @@ export function ClaimFlow({
           <Icon name="back" />
           Review queue
         </Link>
+        <button
+          type="button"
+          className="claim-button primary launch-workflow"
+          aria-haspopup="dialog"
+          onClick={() => setDrawer(true)}
+        >
+          Claim actions <Icon name="next" />
+        </button>
         <select
           aria-label="Choose demo claim"
           value={c.id}
@@ -495,7 +544,7 @@ export function ClaimFlow({
           </button>
         )}
       </div>
-      <div className="flow-layout">
+      <div className="flow-layout demo-flow-layout">
         <section className="panel flow-steps">
           <h2>Claim flow</h2>
           <button
@@ -523,7 +572,7 @@ export function ClaimFlow({
                 className={
                   c.stage === 'duplicateClosed' && i === index
                     ? 'closed'
-                    : index > i
+                    : index > i || (i === 12 && rejected?.settledAt)
                       ? 'done'
                       : index === i
                         ? 'current'
@@ -531,7 +580,11 @@ export function ClaimFlow({
                 }
               >
                 <span>
-                  {c.stage === 'duplicateClosed' && i === index ? '×' : index > i ? '✓' : i + 1}
+                  {c.stage === 'duplicateClosed' && i === index
+                    ? '×'
+                    : index > i || (i === 12 && rejected?.settledAt)
+                      ? '✓'
+                      : i + 1}
                 </span>
                 <div>
                   {c.stage === 'duplicateClosed' && i === index ? 'Duplicate closed' : label}
@@ -574,107 +627,7 @@ export function ClaimFlow({
             )}
             <p>{summary}</p>
           </div>
-          {notice(c.id)}
           {assistance.control}
-          <div className={'next-step ' + (held ? 'caution' : '')}>
-            {issue ? (
-              <DemoResolution claim={c} assisted={assistance.enabled} submit={submit} busy={busy} />
-            ) : escalatedReceipt ? (
-              <div
-                className={assistance.enabled ? 'ai-next intake-next' : 'intake-next'}
-                aria-live="polite"
-              >
-                <div>
-                  <strong>{assistance.enabled ? 'AI recommendation' : 'What happens next'}</strong>
-                  <p>{next}</p>
-                </div>
-                <button
-                  type="button"
-                  className={assistance.enabled ? 'ai-launch' : 'run-button'}
-                  disabled={busy}
-                  onClick={() => submit(pending[0] ?? 'Reopen')}
-                >
-                  {pending.length
-                    ? 'Continue to ' +
-                      (c.reason === 'Provider unmatched'
-                        ? 'provider'
-                        : c.reason === 'Eligibility gap'
-                          ? 'coverage'
-                          : c.reason === 'Rate missing'
-                            ? 'pricing'
-                            : 'duplicate') +
-                      ' review'
-                    : 'Reopen for review'}
-                </button>
-              </div>
-            ) : assistance.enabled && canInvestigate ? (
-              <Investigation
-                key={c.id + '-' + c.history.length}
-                context={{
-                  kind: 'demo',
-                  claim: c,
-                  disabled: busy,
-                  escalate: () =>
-                    run({
-                      id: c.id,
-                      revision: c.history.length,
-                      action: 'Escalate review',
-                      assisted: true,
-                    }),
-                }}
-                reasons={[c.resolved ? 'Manual review' : c.reason]}
-              />
-            ) : assistance.enabled ? (
-              <div className="ai-next" aria-live="polite">
-                <div>
-                  <strong>AI recommendation</strong>
-                  <p>{next}</p>
-                  <span className="guide-source">
-                    Demo guidance · {c.id} · Run {c.run} · {stageLabel(c.stage)}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <>
-                <strong>What happens next</strong>
-                <p>{next}</p>
-              </>
-            )}
-            {!issue &&
-              assistance.enabled &&
-              (c.stage === 'held' ||
-                (c.stage === 'review' && c.flowActions.includes('Resolve hold'))) && <p>{next}</p>}
-            {otherVisit && c.flowActions.includes('Confirm original patient link') && (
-              <div className="link-comparison">
-                <strong>Original 837 · {c.serviceDate}</strong>
-                <p>
-                  {c.patient.name} · {c.member} · {c.submittedPayerId}
-                </p>
-                <strong>Demo registry · {otherVisit.patient.id}</strong>
-                <p>
-                  {otherVisit.patient.name} · {otherVisit.member} · {otherVisit.submittedPayerId}
-                </p>
-                <p>
-                  Other visit · {otherVisit.id} · {otherVisit.serviceDate}
-                </p>
-                <small>Simulated match · MPI disconnected · Payer unverified</small>
-              </div>
-            )}
-            {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
-
-            {!issue &&
-              !escalatedReceipt &&
-              (canInvestigate && !assistance.enabled ? (
-                <ManualReview key={c.id + ':' + c.run + ':' + c.history.length}>
-                  <strong>
-                    {c.reason} · {owner}
-                  </strong>
-                  {actions}
-                </ManualReview>
-              ) : (
-                actions
-              ))}
-          </div>
           {(payment || c.stage === 'approved') && <DemoBank claim={c} />}
           <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>
             <h3>Claim evidence</h3>
@@ -790,8 +743,136 @@ export function ClaimFlow({
           )}
           <small>Simulated workflow only · No external transmissions or transfers</small>
         </section>
+        <WorkflowPanel
+          key={c.id}
+          open={drawer}
+          setOpen={setDrawer}
+          revision={c.history.length}
+          notice={notice(c.id)}
+          title={stageLabel(c.stage)}
+          role={role ?? 'Awaiting assignment'}
+          context={c.id + ' · Run ' + c.run}
+        >
+          <div className={'next-step ' + (held ? 'caution' : '')}>
+            {issue ? (
+              <DemoResolution claim={c} assisted={assistance.enabled} submit={submit} busy={busy} />
+            ) : escalatedReceipt ? (
+              <div
+                className={assistance.enabled ? 'ai-next intake-next' : 'intake-next'}
+                aria-live="polite"
+              >
+                <div>
+                  <strong>{assistance.enabled ? 'AI recommendation' : 'What happens next'}</strong>
+                  <p>{next}</p>
+                </div>
+                <button
+                  type="button"
+                  className={assistance.enabled ? 'ai-launch' : 'run-button'}
+                  disabled={busy}
+                  onClick={() => submit(pending[0] ?? 'Reopen')}
+                >
+                  {pending.length
+                    ? 'Continue to ' +
+                      (c.reason === 'Provider unmatched'
+                        ? 'provider'
+                        : c.reason === 'Eligibility gap'
+                          ? 'coverage'
+                          : c.reason === 'Rate missing'
+                            ? 'pricing'
+                            : 'duplicate') +
+                      ' review'
+                    : 'Reopen for review'}
+                </button>
+              </div>
+            ) : assistance.enabled && canInvestigate ? (
+              <Investigation
+                key={c.id + '-' + c.history.length}
+                context={{
+                  kind: 'demo',
+                  claim: c,
+                  disabled: busy,
+                  escalate: () =>
+                    run({
+                      id: c.id,
+                      revision: c.history.length,
+                      action: 'Escalate review',
+                      assisted: true,
+                    }),
+                }}
+                reasons={[c.resolved ? 'Manual review' : c.reason]}
+              />
+            ) : assistance.enabled ? (
+              <div className="ai-next" aria-live="polite">
+                <div>
+                  <strong>AI recommendation</strong>
+                  <p>{next}</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <strong>What happens next</strong>
+                <p>{next}</p>
+              </>
+            )}
+            {!issue &&
+              assistance.enabled &&
+              (c.stage === 'held' ||
+                (c.stage === 'review' && c.flowActions.includes('Resolve hold'))) && <p>{next}</p>}
+            {otherVisit && c.flowActions.includes('Confirm original patient link') && (
+              <div className="link-comparison">
+                <strong>Original 837 · {c.serviceDate}</strong>
+                <p>
+                  {c.patient.name} · {c.member} · {c.submittedPayerId}
+                </p>
+                <strong>Demo registry · {otherVisit.patient.id}</strong>
+                <p>
+                  {otherVisit.patient.name} · {otherVisit.member} · {otherVisit.submittedPayerId}
+                </p>
+                <p>
+                  Other visit · {otherVisit.id} · {otherVisit.serviceDate}
+                </p>
+                <small>Simulated match · MPI disconnected · Payer unverified</small>
+              </div>
+            )}
+            {c.history.at(-1)?.assisted && <small>AI-assisted referral · Confirmed in Demo</small>}
+
+            {rejected?.rejection && <RejectionFacts doc={rejected} claim={c} />}
+            {!issue &&
+              !escalatedReceipt &&
+              (canInvestigate && !assistance.enabled ? (
+                <ManualReview key={c.id + ':' + c.run + ':' + c.history.length}>
+                  <strong>
+                    {c.reason} · {owner}
+                  </strong>
+                  {actions}
+                </ManualReview>
+              ) : (
+                actions
+              ))}
+          </div>
+        </WorkflowPanel>
       </div>
     </>
+  );
+}
+
+function ConfirmRejection({ disabled, submit }: { disabled: boolean; submit: () => void }) {
+  const [checked, set] = useState(false);
+  return (
+    <div className="encounter-check">
+      <label>
+        <input
+          type="checkbox"
+          disabled={disabled}
+          checked={checked}
+          onChange={(e) => set(e.target.checked)}
+        />
+        I compared the reply, 835 delivery and payment trace.
+      </label>
+      <button className="run-button" disabled={!checked || disabled} onClick={submit}>
+        Record 835 rejection review
+      </button>
+    </div>
   );
 }
 

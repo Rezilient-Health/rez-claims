@@ -15,6 +15,10 @@ export const DemoStage = z.enum([
   'remittance',
   'acknowledgment',
   'replyMismatch',
+  'rejected835',
+  'reviewed835',
+  'settledRejected835',
+  'awaitingCorrection',
   'settlement',
   'bankMismatch',
   'bankCorrection',
@@ -70,6 +74,9 @@ export const ReviewAction = z.enum([
   'Send remittance',
   'Match 999',
   'Simulate unmatched 999',
+  'Simulate TA1 rejection',
+  'Simulate 999 rejection',
+  'Record 835 rejection review',
   'Verify replacement 999',
   'Confirm settlement',
   'Simulate bank mismatch',
@@ -181,6 +188,19 @@ export type Claim = z.infer<typeof PreviewClaim>;
 export function demoDelivery(c: Pick<Claim, 'id' | 'run'>, run = c.run) {
   return '835-' + c.id + '-' + run;
 }
+export function rejectionKind(action: Action) {
+  return action === 'Simulate TA1 rejection'
+    ? 'TA1'
+    : action === 'Simulate 999 rejection'
+      ? '999'
+      : null;
+}
+export const rejectionStages: readonly DemoStage[] = [
+  'rejected835',
+  'reviewed835',
+  'settledRejected835',
+  'awaitingCorrection',
+];
 export function disputedDelivery(c: Pick<Claim, 'id' | 'run'>) {
   return demoDelivery(c, c.run === 1 ? 2 : c.run - 1);
 }

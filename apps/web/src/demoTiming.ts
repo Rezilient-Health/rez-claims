@@ -34,6 +34,18 @@ export function demoTiming(c: Claim) {
     }
     case 'shortfall':
       return sameTeam('WakeMed funding team', last.at);
+    case 'rejected835':
+    case 'settledRejected835':
+    case 'reviewed835':
+    case 'awaitingCorrection': {
+      const start = c.history
+        .slice()
+        .reverse()
+        .find(
+          (e) => e.action === 'Simulate TA1 rejection' || e.action === 'Simulate 999 rejection',
+        );
+      return sameTeam('Operations', start?.at);
+    }
     case 'replyMismatch':
     case 'rejected':
     case 'quarantine':

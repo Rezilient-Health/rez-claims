@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.12 surface reviewed rejections in recovery and handoff evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.20 walk through a rejected 835 in the independent Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.11 guide Operations through rejected 835 responses |
-| Current item | F2.12 surface reviewed rejections in recovery and handoff evidence |
+| Previous item | F2.12 surface reviewed rejections in recovery and handoff evidence |
+| Current item | G1.20 walk through a rejected 835 in the independent Demo |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 9eea303 |
-| Scope / paths | Synthetic rejection review evidence in the payment register, pilot status and restore tests. |
-| Next concrete step | Review the synthetic rejection handoff and confirm clearinghouse correction rules |
-| Next item in phase | G1.20 walk through a rejected 835 in the independent Demo |
-| Next queued package | G1.20 walk through a rejected 835 in the independent Demo |
+| Branch / base | feat/patient-link-alerts / 9ce5061 |
+| Scope / paths | Demo and Local Claims action layout, synthetic 835 rejection review, replay, pipeline, bank and browser checks. |
+| Next concrete step | Review the sidebar and rejected 835 walkthrough in the local preview |
+| Next item in phase | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
+| Next queued package | G1.21 filter the Demo pipeline to outstanding 835 corrections across runs |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.12 evidence below. |
+| Verification | See dated G1.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1107,3 +1107,7 @@ Implemented an Operations investigation for TA1 and 999 rejections. The service 
 ### December 17, 2026 — F2.12 surface reviewed rejections in recovery and handoff evidence — awaiting_review
 
 Added a shared check for the rejected delivery, matching response and later Operations review. Claim guidance, payment register and pilot follow-up show outstanding correction instructions. The payment remains unreconciled. Verified npm run check (171 tests), isolated Operations browser suite including the 320 px review and reload, both synthetic pilot modes, and PostgreSQL backup and restore in scripts/recovery.mjs. Restored history rejected duplicate review and cross-run replies. CSV, files and settlement totals matched. Local preview reload preserved 175 Demo actions. No real funds, partner traffic or approved correction rules.
+
+### December 18, 2026 — G1.20 walk through a rejected 835 in the independent Demo — awaiting_review
+
+Moved AI and manual actions into a right sidebar on desktop. Narrow Demo screens use Claim actions. Local forms remain inline on narrow screens. Demo Bank follows the switch. TA1 and 999 rejection reviews are tied to delivery and keep reconciliation on hold independently of settlement. Prior runs retain their evidence. npm run check passed 173 tests. Isolated browser checks passed all 24 Demo and 14 local scenarios, Operations, reviewer conflicts and phone workflows at 320, 390 and 430 px. Verified read-only replay of 182 saved actions before reloading the preview API. Simulated only. Correction and resend rules require FinThrive confirmation.

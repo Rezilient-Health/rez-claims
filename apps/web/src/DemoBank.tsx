@@ -24,12 +24,19 @@ export function DemoBank({ claim: c }: { claim: Claim }) {
   const remit = documents(c).find((d) => d.kind === '835' && d.run === c.run);
   const returned = ['returned', 'returnReviewed', 'returnResolved'].includes(c.stage);
   const receipt = returned && remit;
-  const settled = ['reconciliation', 'complete'].includes(c.stage);
+  const settled = [
+    'reconciliation',
+    'complete',
+    'settledRejected835',
+    'awaitingCorrection',
+  ].includes(c.stage);
   const reserved = [
     'initiation',
     'remittance',
     'acknowledgment',
     'replyMismatch',
+    'rejected835',
+    'reviewed835',
     'settlement',
     'bankMismatch',
     'bankCorrection',

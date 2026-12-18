@@ -1,3 +1,4 @@
+import { RejectionFacts } from './RejectionFacts.js';
 import { paymentRoute } from './demoModel.js';
 import { demoBillingProvider } from '@rez-claims/contracts';
 import { DemoIdentity } from './DemoIdentity.js';
@@ -180,13 +181,17 @@ function Detail({
           {remittance && (
             <>
               <p>Claim reference (CLP01) · {claim.id}</p>
-              <p>
-                Delivery · {demoDelivery(claim, run)}
-                <br />
-                {doc.status === 'Acknowledged'
-                  ? 'Inbound 999 matched this delivery.'
-                  : 'Awaiting a matching 999.'}
-              </p>
+              {doc.rejection ? (
+                <RejectionFacts doc={doc} claim={claim} />
+              ) : (
+                <p>
+                  Delivery · {demoDelivery(claim, run)}
+                  <br />
+                  {doc.status === 'Acknowledged'
+                    ? 'Inbound 999 matched this delivery.'
+                    : 'Awaiting a matching 999.'}
+                </p>
+              )}
               {doc.returnedAt && (
                 <p>Payment returned · Net paid $0.00. This 835 shows the original amount.</p>
               )}
@@ -201,7 +206,7 @@ function Detail({
               )}
               <p className="pipe-balance">
                 {balanced ? 'Balanced' : 'Balance mismatch'} · {money(amount.billed)} billed ={' '}
-                {money(amount.allowed)} paid + {money(amount.adjustment)} adjustments
+                {money(amount.allowed)} payable + {money(amount.adjustment)} adjustments
               </p>
             </>
           )}
@@ -253,11 +258,21 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
       const payment = paymentStatus(claim);
       const runs: Row[] = [];
       for (const doc of documents(claim)) {
-        if (doc.run >= claim.run || (!doc.reconciledAt && !doc.returnedAt)) continue;
+        if (
+          doc.run >= claim.run ||
+          (!doc.reconciledAt && !doc.returnedAt && !(doc.rejection?.reviewedAt && doc.settledAt))
+        )
+          continue;
         const past: Claim = {
           ...claim,
           run: doc.run,
-          stage: doc.resolvedAt ? 'returnResolved' : doc.returnedAt ? 'returnReviewed' : 'complete',
+          stage: doc.rejection
+            ? 'awaitingCorrection'
+            : doc.resolvedAt
+              ? 'returnResolved'
+              : doc.returnedAt
+                ? 'returnReviewed'
+                : 'complete',
         };
         runs.push({ claim: past, payment: paymentStatus(past)! });
       }

@@ -2,6 +2,17 @@
 
 [Start the local workspace](LOCAL_DEVELOPMENT.md) and open [Demo](http://127.0.0.1:4311/demo). **Review queue** opens first. Select a claim row for its next action or **Details** for the sample record. Filter by **Escalated** to see the reason and open the claim for guidance. Demo keeps its own history separate from Operations.
 
+## Claim actions
+
+On a wide screen, the right sidebar shows the current step, acting role and available actions. **AI assistance** switches between the recommendation and the manual workflow. Demo Bank appears under the switch once the claim reaches payment preparation. On smaller screens, select **Claim actions** above the claim to open the drawer. Close it to inspect the bank, change the switch or review claim evidence.
+
+## Investigate a rejected 835
+
+1. After **Send simulated 835**, choose **Simulate TA1 rejection** or **Simulate 999 rejection**.
+2. As Operations, compare the FinThrive reply with the original delivery, provider amount and bank trace. A TA1 points to interchange controls. A 999 points to group and transaction controls. These examples do not supply partner-specific error codes.
+3. Confirm the comparison and select **Record 835 rejection review**. Demo Bank can confirm the original settlement before or after that review.
+4. Inspect **Pipeline → Outbound** for the original 835 and **Payments** for the bank record. Both survive **Restart demo**. Reconciliation stays blocked pending correction instructions from FinThrive. No replacement file or second payment is issued.
+
 ## Scenario outcomes
 
 Demo uses fictional evidence and bank responses. Operations evaluates generated files against local references. A specialist returning a case to the reviewer records a finding. Only successful checks can clear an underlying hold.
@@ -17,7 +28,8 @@ Demo uses fictional evidence and bank responses. Operations evaluates generated 
 | Below-rate or zero-pay result | Pricing reviews the billed amount, allowed amount and applicable rules. | No automatic adjustment or release. Approved rules are still needed. |
 | Patient mismatch | Operations compares the original 837 with the patient and payer evidence. | Demo retains the verified original link. Approval remains separate. |
 | Shortfall | The employer funding team replenishes the simulated balance. | A fresh funding check and explicit approval are required. |
-| Unmatched 999 or rejected reply | Compare delivery references. Match a verified replacement reply in Demo. | A rejected local reply remains blocked pending an approved correction process. |
+| Unmatched 999 | Compare delivery references. Match a verified replacement reply in Demo. | Continue to settlement after a verified match. |
+| Rejected 835 | Operations records its review of the linked TA1 or 999. | Settlement remains independent. Reconciliation awaits an approved correction process. |
 | Bank discrepancy | Finance checks the trace and amount against the approved payout. | Confirm corrected settlement on the original payment before reconciliation. |
 | Bank return | Finance reviews and matches the full return. | Demo closes the escalation unpaid. Local Finance retains the exception for follow-up. No automatic reissue. |
 
@@ -51,7 +63,7 @@ The Escalated queue can sort and filter by total time or current team wait. Only
 
 After opening a claim, the walkthrough’s **Review queue** link and the Demo **Review queue** tab restore the last search, status, employer, review reason and page in this tab. The filters survive a refresh and switching to another visit. Updated claims appear only if they still match. Choose **Reset** to clear filters.
 
-Below the current action, **Claim evidence** groups **Review checks**, **Patient and coverage** and **Services and rates**. Open one card at a time. The selected card moves above the others and uses the full width. The Demo shows sample pricing only once the walkthrough reaches that stage.
+In the main column, **Claim evidence** groups **Review checks**, **Patient and coverage** and **Services and rates**. Open one card at a time. The selected card moves above the others and uses the full width. The Demo shows sample pricing only once the walkthrough reaches that stage.
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 

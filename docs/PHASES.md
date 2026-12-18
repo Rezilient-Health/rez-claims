@@ -1,6 +1,6 @@
 # Phase plan
 
-**F2.12 surface reviewed rejections in recovery and handoff evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G1.20 walk through a rejected 835 in the independent Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G1.20** — Place AI and manual actions beside the claim. Show TA1 and 999 rejection evidence, independent settlement and Operations review, with replay and phone tests.
 - [x] **F2.12** — Verify the payment register and pilot evidence distinguish reviewed rejections before and after restore.
 - [x] **G1.19** — Unify AI, manual, confirmation and follow-up button dimensions and verify phone and desktop layouts.
 - [x] **E2.32** — Filter by team and flow stage, surface parallel payment and remittance tasks and show role handoffs on claims. Preserve Demo guidance across restarts.

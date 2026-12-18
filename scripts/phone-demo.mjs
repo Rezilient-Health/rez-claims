@@ -50,6 +50,25 @@ try {
         assert.deepEqual(issues, [], width + 'px ' + label + ' ' + issues.join(', '));
         await target.tap();
       };
+
+      const actions = page.getByRole('dialog', { name: 'Claim actions' });
+      async function openActions() {
+        await tap(
+          page.getByRole('button', { name: 'Claim actions', exact: true }),
+          'Open claim actions',
+        );
+        await actions.waitFor();
+        await actions.evaluate(async (el) => {
+          await Promise.all(el.getAnimations().map((a) => a.finished));
+        });
+      }
+      async function closeActions() {
+        await tap(
+          actions.getByRole('button', { name: 'Close claim actions' }),
+          'Close claim actions',
+        );
+        await actions.waitFor({ state: 'detached' });
+      }
       await page.goto(root + '/queue');
       await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Open claim');
       await tap(page.getByRole('button', { name: /View steps/ }), 'View stages');
@@ -57,6 +76,7 @@ try {
       await page.locator('#flow-stages li.current').getByText('Automation').waitFor();
       await page.locator('#flow-stages').getByText('Finance · Approver').first().waitFor();
       await tap(page.getByRole('button', { name: /Hide steps/ }), 'Hide stages');
+      await openActions();
       for (const action of presentationActions) {
         if (action === 'Escalate review') {
           const launch = page.getByRole('button', { name: 'Escalate with AI' });
@@ -72,7 +92,9 @@ try {
           const saved = structuredClone(demo.list());
           const planStep = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           const toggle = page.getByRole('switch', { name: 'Show AI investigation guidance' });
+          await closeActions();
           await tap(toggle, 'Disable AI assistance');
+          await openActions();
           const nextCard = page.locator('.flow-detail .next-step');
           await nextCard.getByText('What happens next').waitFor();
           await checkEvidenceOrder(page);
@@ -86,7 +108,9 @@ try {
           assert.equal(new URL(page.url()).pathname, '/demo/flow');
           await planStep('Close manual review');
           assert.deepEqual(demo.list(), saved);
+          await closeActions();
           await tap(toggle, 'Enable AI assistance');
+          await openActions();
           assert.deepEqual(await size(), initial);
           assert.equal(
             await page.locator('.investigation-heading').textContent(),
@@ -117,11 +141,14 @@ try {
           await page.getByText('AI-assisted referral · Confirmed in Demo').waitFor();
           await nextCard.getByText(/Sample finding ·/).waitFor();
           await nextCard.getByRole('button', { name: 'Investigate with AI' }).waitFor();
-          await page.getByRole('heading', { name: /Escalated · Manual review/ }).waitFor();
+          await page
+            .getByRole('heading', { includeHidden: true, name: /Escalated · Manual review/ })
+            .waitFor();
           assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
           continue;
         }
         if (action === 'Approve claim') {
+          await closeActions();
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           const checks = page.locator('.review-checks');
           await tap(checks.locator('summary'), 'Open review checks');
@@ -140,12 +167,14 @@ try {
           await page.getByLabel('Deductible progress').selectOption('missing');
           await page.getByText(/Opening balance unavailable/).waitFor();
           await tap(summary, 'Close cost sharing');
+          await openActions();
           await command('Simulate patient mismatch');
-          await page.getByText('Escalated · Check patient link').waitFor();
+          await page.locator('h2').getByText('Escalated · Check patient link').waitFor();
           assert.equal(await page.locator('.claim-cost').count(), 0);
           await page.goto(root + '/queue');
           await page.getByText('Operations · Verify original 837').waitFor();
           await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Reopen mismatch');
+          await openActions();
           await command('Compare 837 and registry');
           await page
             .locator('.link-comparison')
@@ -157,7 +186,7 @@ try {
         }
         if (action === 'Match 999 response') {
           await tap(page.getByRole('button', { name: 'Simulate unmatched 999' }), 'Flag reply');
-          await page.getByRole('heading', { name: '999 mismatch' }).waitFor();
+          await page.getByRole('heading', { includeHidden: true, name: '999 mismatch' }).waitFor();
           await page.goto(root + '/pipeline?view=outbound');
           const search = page.getByRole('searchbox', { name: /Search outbound/ });
           await search.fill('835-WM-10481-3');
@@ -171,6 +200,7 @@ try {
           await page.goto(root + '/queue');
           await page.getByText('Operations · Match 835 delivery').waitFor();
           await tap(page.getByRole('link', { name: 'WM-10481', exact: true }), 'Open reply hold');
+          await openActions();
           const choice = page.getByLabel('Inbound 999 reference');
           const confirm = page.getByRole('button', { name: 'Verify replacement 999' });
           await choice.selectOption('835-WM-10481-2');
@@ -184,6 +214,7 @@ try {
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
           await command('Simulate bank mismatch');
           const comparison = page.getByRole('region', { name: 'Settlement comparison' });
+          await closeActions();
           await comparison.getByText('$1,050.00').waitFor();
           await page.goto(root + '/pipeline?view=payments');
           await page
@@ -197,7 +228,9 @@ try {
             page.getByRole('link', { name: 'WM-10481', exact: true }),
             'Reopen bank mismatch',
           );
+          await openActions();
           await command('Request corrected confirmation');
+          await closeActions();
           await comparison.getByText('Corrected notice').waitFor();
           assert.equal(await comparison.getByText('$1,060.00').count(), 2);
           assert.equal(await comparison.getByText('DEMO-WM-10481-1').count(), 2);
@@ -206,6 +239,7 @@ try {
             .filter({ hasText: 'Reserved' })
             .getByText('$1,060.00')
             .waitFor();
+          await openActions();
           await command('Confirm corrected settlement');
           continue;
         }
@@ -214,8 +248,9 @@ try {
       const paymentAction = page.getByRole('link', { name: 'View payments' });
       await paymentAction.waitFor();
       await page.locator('.demo-transfer').getByText('Example Community Hospital').waitFor();
+      assert.ok(await paymentAction.evaluate((el) => el.offsetHeight >= 44));
+      await closeActions();
       for (const action of [
-        paymentAction,
         page.getByRole('button', { name: 'Audit trail', exact: true }),
         page.getByRole('link', { name: 'Review 837', exact: true }),
       ])
@@ -228,6 +263,7 @@ try {
         );
       await tap(page.locator('.review-checks summary'), 'Verify reviewer approval');
       await page.getByText('Reviewer approval · Recorded').waitFor();
+      await openActions();
       await tap(page.getByRole('link', { name: 'View payments' }), 'View payments');
       assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
       const row = page.locator('.pipeline li').filter({ hasText: 'WM-10481' });
@@ -251,10 +287,12 @@ try {
         .waitFor();
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 837');
       await page.goto(root + '/flow?claim=WM-10481');
+      await openActions();
       await tap(
         page.getByRole('button', { name: 'Simulate bank return' }),
         'Return the full payment',
       );
+      await closeActions();
       const returned = page.getByRole('region', { name: 'Bank return history' });
       await returned.getByText('Previously reconciled').waitFor();
       await returned.getByText('$1,060.00').waitFor();
@@ -267,33 +305,50 @@ try {
         page.getByRole('link', { name: 'WM-10481', exact: true }),
         'Inspect returned payment',
       );
+      await openActions();
       await tap(
         page.getByRole('button', { name: 'Record return review' }),
         'Record Finance review',
       );
+      await closeActions();
       await returned.getByText('Review recorded').waitFor();
       await page.reload();
+      await openActions();
       await tap(page.getByRole('button', { name: 'Resolve bank return' }), 'Resolve bank return');
+      await closeActions();
       await page.getByText('Resolved · Unpaid').waitFor();
       await returned.getByText('Return resolved').waitFor();
+      await openActions();
       await page.getByRole('link', { name: 'Back to review queue' }).waitFor();
+      await closeActions();
       page.once('dialog', (d) => d.accept());
       await tap(page.getByRole('button', { name: 'Restart demo' }), 'Start a fresh walkthrough');
+      await openActions();
       await page.getByRole('button', { name: 'Archive file' }).waitFor();
-      const restartedSwitch = page.getByRole('switch', { name: 'Show AI investigation guidance' });
+      const restartedSwitch = page.getByRole('switch', {
+        includeHidden: true,
+        name: 'Show AI investigation guidance',
+      });
       const guidance = page.locator('.next-step');
       await guidance.getByText('AI recommendation').waitFor();
       await guidance.getByText(/Archive the original 837I/).waitFor();
-      await guidance.getByText(/Run 2/).waitFor();
+      await actions.getByText(/Run 2/).waitFor();
       assert.equal(await restartedSwitch.getAttribute('aria-checked'), 'true');
       assert.equal(await guidance.getByRole('button', { name: 'Escalate with AI' }).count(), 0);
+      await closeActions();
       await tap(restartedSwitch, 'Disable after restart');
+      await openActions();
       await guidance.getByText('What happens next').waitFor();
+      await closeActions();
       await page.reload();
+      await openActions();
       await guidance.getByText('What happens next').waitFor();
+      await closeActions();
       assert.equal(await restartedSwitch.getAttribute('aria-checked'), 'false');
       await tap(restartedSwitch, 'Restore after restart');
+      await openActions();
       await guidance.getByText('AI recommendation').waitFor();
+      await closeActions();
       await tap(
         page.getByRole('button', { name: 'Audit trail', exact: true }),
         'Open claim history',
@@ -333,16 +388,20 @@ try {
       await dialog.getByText(/Payment returned · Net paid/).waitFor();
       await dialog.getByText(/Inbound 999 matched/).waitFor();
       await page.goto(root + '/flow?claim=WM-10478');
+      await openActions();
       for (const name of [
         ...presentationActions.slice(0, 2),
         'Reject exact duplicate',
         'Close confirmed duplicate',
       ])
         await tap(page.getByRole('button', { name, exact: true }), name);
+      await closeActions();
       await page.getByText('Closed · Duplicate').waitFor();
       assert.equal(await page.getByRole('button', { name: 'Approve claim' }).count(), 0);
+      await openActions();
       await tap(page.getByRole('link', { name: 'Back to review queue' }), 'Return after duplicate');
       await page.goto(root + '/flow?claim=WM-10482');
+      await openActions();
       const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
       for (const step of presentationActions.slice(0, 2)) await command(step);
       await command('Reject exact duplicate');
@@ -350,12 +409,17 @@ try {
       assert.equal(await page.locator('.encounter-check').count(), 0);
       await command('Submit corrected 837');
       for (const step of presentationActions.slice(0, 6)) await command(step);
-      await page.getByRole('heading', { name: 'Escalated · Potential duplicate' }).waitFor();
+      await page
+        .getByRole('heading', { includeHidden: true, name: 'Escalated · Potential duplicate' })
+        .waitFor();
       await command('Simulate missing 837');
-      await page.getByRole('heading', { name: 'Escalated · Check duplicate evidence' }).waitFor();
+      await page
+        .getByRole('heading', { includeHidden: true, name: 'Escalated · Check duplicate evidence' })
+        .waitFor();
       await page.goto(root + '/queue');
       await page.getByText('Operations · Restore earlier 837').waitFor();
       await tap(page.getByRole('link', { name: 'WM-10482', exact: true }), 'Open missing evidence');
+      await openActions();
       assert.equal(await page.locator('.encounter-check').count(), 0);
       await command('Restore earlier 837');
       await page.getByText(/Different references/).waitFor();
@@ -368,7 +432,9 @@ try {
       assert.ok(actionSizes.length >= 2);
       assert.ok(actionSizes.every(([w, h]) => w === actionSizes[0][0] && h >= 44));
       const manualUrl = page.url();
+      await closeActions();
       await tap(page.getByRole('switch', { name: 'Show AI investigation guidance' }), 'Disable AI');
+      await openActions();
       await command('Review manually');
       await tap(page.locator('.encounter-check label'), 'Verify separate visit');
       await command('Confirm separate encounter');

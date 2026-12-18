@@ -7,6 +7,12 @@ export async function checkPhonePanel(page, panel, cellCount = 0) {
   try {
     for (const width of phoneWidths) {
       await page.setViewportSize({ width, height: 760 });
+      if ((await page.locator('.demo-flow-layout').count()) && !(await panel.isVisible())) {
+        await page.getByRole('button', { name: 'Claim actions', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Claim actions' }).evaluate(async (el) => {
+          await Promise.all(el.getAnimations().map((a) => a.finished));
+        });
+      }
       const result = await panel.evaluate((el, expected) => {
         const problems = [];
         if (document.documentElement.scrollWidth > innerWidth) problems.push('Page overflows');
@@ -99,11 +105,17 @@ export async function checkResizing(page, panel) {
 }
 
 export async function checkEvidenceOrder(page) {
-  const action = page.locator('.flow-detail > .ai-controls + .next-step');
-  const evidence = page.locator('.flow-detail > .claim-evidence');
+  const action = page.locator('.flow-detail .ai-controls');
+  const evidence = page.locator('.flow-detail .claim-evidence');
   const a = await action.boundingBox();
   const e = await evidence.boundingBox();
   assert.ok(a && e && a.y + a.height <= e.y + 1, 'Action precedes claim evidence');
+  const sidebar = page.locator('.workflow-panel:visible, .run-layout .next-step');
+  await sidebar.waitFor();
+  if (page.viewportSize().width >= 1100) {
+    const panel = await sidebar.boundingBox();
+    assert.ok(panel.x >= e.x + e.width, 'Actions sit to the right of evidence');
+  }
   for (const card of await evidence.locator('.evidence-card > summary').all()) {
     const box = await card.boundingBox();
     assert.ok(
