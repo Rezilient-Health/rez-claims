@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CsvDownload } from './CsvDownload.js';
 import {
-  registerOnHold,
+  registerHoldReason,
   paymentRegister,
   registerCSV,
   type LocalRuns,
@@ -25,10 +25,10 @@ export function Register({
   const [query, search] = useState('');
   const [expanded, expand] = useState(false);
   const [message, notify] = useState('');
-  const held = registerOnHold(batch);
+  const holdReason = registerHoldReason(batch);
   const term = query.trim().toLowerCase();
   const report = paymentRegister(batch);
-  const csv = active && expanded && !held ? registerCSV(report) : '';
+  const csv = active && expanded && !holdReason ? registerCSV(report) : '';
   const rows = report.rows.filter(
     (r) =>
       [r.trace, r.reference, r.returnReference, r.scenario].some((v) =>
@@ -45,11 +45,11 @@ export function Register({
     <details className="panel lab payment-register" onToggle={(e) => expand(e.currentTarget.open)}>
       <summary>
         Payment register · {report.rows.length} approved ·{' '}
-        {held ? 'Verification required' : money(report.outstanding) + ' outstanding'}
+        {holdReason ? 'Verification required' : money(report.outstanding) + ' outstanding'}
       </summary>
-      {held ? (
+      {holdReason ? (
         <p role="alert">
-          Totals and export paused. Finance must verify approval and reservation records for this
+          Totals and export paused. Finance must verify {holdReason} for this
           run. Rows show recorded ledger amounts. Clear the search and choose Needs verification to
           find affected claims.
         </p>
@@ -124,7 +124,7 @@ export function Register({
           />
         )}
       </div>
-      {message && !held && <p role="alert">{message}</p>}
+      {message && !holdReason && <p role="alert">{message}</p>}
       <p role="status">
         {rows.length} of {report.rows.length} payments shown
       </p>

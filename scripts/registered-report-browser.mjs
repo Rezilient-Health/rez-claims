@@ -716,6 +716,15 @@ await browserSandbox((lab) =>
       const emptyExport = await scopedUrl(emptyPeriod, '');
       assert.equal((await fetch(siteExportUrl)).status, 200);
       assert.equal((await fetch(emptyExport)).status, 404);
+      const registerUrl = (run) => api + '/api/payment-register.csv?batch=' + run;
+      const auditUrl = (run, claim) => api + '/api/payment-audit.csv?batch=' + run + '&claim=' + claim;
+      const exportsToCheck = [
+        [registerUrl(batch), 'unverified_totals'],
+        [registerUrl(outside), 'unverified_totals'],
+        [auditUrl(batch, id), 'unverified_payment'],
+        [auditUrl(outside, external.id), 'unverified_payment'],
+      ];
+      for (const [url] of exportsToCheck) assert.equal((await fetch(url)).status, 200, url);
       await changeBank(returnedRef);
       try {
         await checkSharedHold();
@@ -731,11 +740,37 @@ await browserSandbox((lab) =>
           assert.deepEqual(await response.json(), { error: 'unverified_totals' });
         }
         assert.equal((await fetch(base.replace(batch, baseline))).status, 200);
+        assert.equal((await fetch(registerUrl(baseline))).status, 200);
+        for (const [url, error] of exportsToCheck) {
+          const response = await fetch(url);
+          assert.equal(response.status, 409, url);
+          assert.equal(response.headers.get('content-disposition'), null);
+          assert.deepEqual(await response.json(), { error });
+        }
+        const registerPage = await context.newPage();
+        try {
+          await registerPage.route('**/api/**', localApi);
+          await registerPage.goto(root + '/runs?batch=' + batch + '&claim=' + id);
+          await registerPage.getByRole('button', { name: 'Run tools', exact: true }).click();
+          const blocked = registerPage.locator('.payment-register');
+          await blocked.locator('summary').click();
+          await blocked.getByText(/Totals and export paused.*bank history/).waitFor({ timeout: 8000 });
+          await registerPage.getByText(/Bank totals paused.*bank history/).waitFor();
+          await blocked.getByLabel('Payment view').selectOption('Needs verification');
+          await blocked.locator('tbody tr').filter({ hasText: id }).getByText('Needs verification').waitFor();
+          await checkPhonePanel(registerPage, blocked, 7);
+          await blocked.getByLabel('Find payment').fill(randomUUID());
+          await blocked.getByText('No payments in this view.').waitFor();
+          assert.equal(await blocked.getByRole('button', { name: /Export full register/ }).count(), 0);
+        } finally {
+          await registerPage.close();
+        }
       } finally {
         await changeBank(settlement.bank_reference);
       }
       await refreshOverview();
       await comparison.getByText('Change in net −$125.00').waitFor();
+      for (const [url] of exportsToCheck) assert.equal((await fetch(url)).status, 200, url);
       assert.equal((await fetch(siteExportUrl)).status, 200);
       console.log('Cross-run settlement and return collision withheld both owners, scoped reports and comparisons.');
       for (const kind of ['999', '277CA', '835', 'reserve']) {

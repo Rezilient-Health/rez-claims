@@ -322,7 +322,7 @@ The local simulator treats a settlement, an amount discrepancy and a return as d
 
 **Check bank history** flags a conflict between recorded payment stages, amounts, actors or references. Use the original bank statement to verify the initiation, any corrected confirmation, settlement and any return. A matching 835 reply alone cannot clear this warning.
 
-Recorded ledger values remain visible for investigation. Affected settlements cannot be confirmed or reconciled and new returns are paused. A run with inconsistent bank records cannot produce a registered employer report or its CSV. An 835 still awaiting publication stays pending while the bank evidence is inconsistent. After Finance verifies the original records, refresh and review any pending actions. Do not create another payout to resolve a history warning.
+Recorded ledger values remain visible for investigation. Affected settlements cannot be confirmed or reconciled and new returns are paused. A run with inconsistent bank records cannot produce a registered employer report, its CSV or the full payment register CSV. Bank totals are paused, and the affected claim’s payment audit export requires verification. An 835 still awaiting publication stays pending while the bank evidence is inconsistent. After Finance verifies the original records, refresh and review any pending actions. Do not create another payout to resolve a history warning.
 
 The isolated recovery drill checks missing confirmation and return references, a return reference reused from a settlement, an incorrect return actor, an incorrect reconciliation actor and an inconsistent discrepancy amount. Only disposable restored fixtures are changed by the drill.
 

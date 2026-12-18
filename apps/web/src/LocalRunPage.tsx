@@ -1,4 +1,4 @@
-import { payoutReview, registerOnHold } from '@rez-claims/contracts';
+import { payoutReview, registerHoldReason } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -366,6 +366,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       Array.from(new Set([...groups, ...(filters.employer ? [filters.employer] : [])])),
     ]);
   const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
+  const holdReason = batch && registerHoldReason(batch);
   const payments = rows.filter((r) => r.events.some((e) => e.action === 'RESERVE'));
   const paid = payments
     .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
@@ -738,9 +739,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 );
               }}
             />
-            {registerOnHold(batch) ? (
+            {holdReason ? (
               <div className="run-bank" role="alert">
-                Bank totals paused · Verify approval and reservation records.
+                Bank totals paused · Verify {holdReason}.
               </div>
             ) : (
               <div className="run-bank">
