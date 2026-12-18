@@ -1478,7 +1478,7 @@ export function createLocalClaims(
             await audit(randomUUID(), 'SETTINGS_UPDATED');
             return;
           }
-          if (input.action === 'return_payment') {
+          if (input.action === 'return_payment' || input.action === 'review_return') {
             const { batch_id } = await tx.local_claims.findUniqueOrThrow({
               where: { id: input.id },
             });
@@ -1499,6 +1499,48 @@ export function createLocalClaims(
             });
             const previous = c.events.find((e) => e.action === 'PAYMENT_RETURNED');
             await verifyBank(tx, c.id);
+            if (input.action === 'review_return') {
+              if (employee && employee.role !== 'finance') throw Error('FORBIDDEN');
+              const settlement = c.events.find((e) => e.action === 'SETTLE');
+              if (
+                !previous ||
+                !settlement ||
+                input.returnReference !== previous.evidence_ref ||
+                input.settlementReference !== settlement.bank_reference ||
+                input.amount !== previous.amount ||
+                input.amount !== settlement.amount ||
+                input.amount !== LocalReview.parse(c.review).total ||
+                !reservationEvidence(
+                  c.payment_state,
+                  input.amount,
+                  c.events.map((e) => ({ ...e, consumedAt: e.consumed_at })),
+                ).valid
+              )
+                throw Error('BANK_EVIDENCE_MISMATCH');
+              await verifyGroup(tx, batch_id, c.id);
+              if (
+                input.version !== c.version ||
+                c.events.some((e) => e.action === 'RETURN_REVIEWED')
+              )
+                throw Error('RETURN_REVIEW_CONFLICT');
+              await tx.local_claims.update({
+                where: { id: c.id, version: c.version },
+                data: { version: { increment: 1 } },
+              });
+              // Evidence only. Never issue another bank instruction or change the 835.
+              await event(
+                tx,
+                c.id,
+                c.version + 1,
+                'RETURN_REVIEWED',
+                'simulated finance',
+                input.amount,
+                undefined,
+                { actor_id: approver, evidence_ref: input.returnReference },
+                employee,
+              );
+              return;
+            }
             const prior = await bankPosting(tx, input.reference);
             if (prior) {
               if (prior.action === 'PAYMENT_RETURNED' && prior.claim_id === c.id) return;

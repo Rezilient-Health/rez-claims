@@ -67,6 +67,92 @@ const stamp = (at: string) =>
 const short = (id: string) => id.slice(0, 8);
 const path = (tab: string, run = '', claim = '') =>
   '/operations?' + new URLSearchParams({ tab, run, claim });
+function ReturnReview({
+  claim,
+  send,
+  disabled,
+  authorized,
+  blocked,
+}: {
+  claim: LocalRuns[number]['claims'][number];
+  send: (action: Action) => void;
+  disabled: boolean;
+  authorized: boolean;
+  blocked: boolean;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
+  const settled = claim.events.find((e) => e.action === 'SETTLE');
+  const returned = claim.events.find((e) => e.action === 'PAYMENT_RETURNED');
+  const reviewed = claim.events.find((e) => e.action === 'RETURN_REVIEWED');
+  const settlementReference = settled?.bank_reference;
+  const returnReference = returned?.evidence_ref;
+  const amount = returned?.amount;
+  if (
+    blocked ||
+    !settlementReference ||
+    !returnReference ||
+    !amount ||
+    amount !== settled.amount ||
+    amount !== claim.review?.total
+  )
+    return (
+      <p role="alert">
+        Return review paused. Verify the settlement, return and reservation history with Finance.
+      </p>
+    );
+  return (
+    <section className="return-review" aria-label="Bank return review">
+      <strong>{reviewed ? 'Return reviewed' : 'Compare the bank return'}</strong>
+      <div className="return-pair">
+        <div>
+          Settlement · {money(amount)}
+          <small>{settlementReference}</small>
+        </div>
+        <div>
+          Returned · {money(amount)}
+          <small>{returnReference}</small>
+        </div>
+      </div>
+      <p>
+        Net paid $0.00 · Outstanding {money(amount)}. Finance follow-up remains open. This review
+        leaves the original 835 unchanged.
+      </p>
+      {reviewed ? (
+        <small>Recorded by Finance · {new Date(reviewed.at).toLocaleString()}</small>
+      ) : !authorized ? (
+        <small>Only an authorized Finance reviewer can confirm this return.</small>
+      ) : (
+        <>
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmed}
+              disabled={disabled}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            I verified the settlement and full return against the bank records.
+          </label>
+          <button
+            className="run-button"
+            disabled={disabled || !confirmed}
+            onClick={() =>
+              send({
+                action: 'review_return',
+                id: claim.id,
+                version: claim.version,
+                settlementReference,
+                returnReference,
+                amount,
+              })
+            }
+          >
+            Record return review
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
 function EvidenceSection({
   title,
   folded,
@@ -145,9 +231,14 @@ export function Operations({ simulation }: { simulation: boolean }) {
     ...immediateCommand,
     mutationFn: async (input: Action) => {
       if (stale) throw Error('Refresh the run before continuing.');
-      const route = ['schedule', 'configure', 'access', 'group', 'return_payment'].includes(
-        input.action,
-      )
+      const route = [
+        'schedule',
+        'configure',
+        'access',
+        'group',
+        'return_payment',
+        'review_return',
+      ].includes(input.action)
         ? 'operations'
         : 'local-runs';
       const res = await postCommand(route, input);
@@ -1049,6 +1140,20 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           · {trace && 'Batch ' + short(trace) + ' · '}
                           {returned ? 'RETURNED' : x.payment} · {x.remit}
                         </span>
+                        {returned && !batch.s3Demo && (
+                          <ReturnReview
+                            key={x.id + '-' + x.version}
+                            claim={x}
+                            send={send}
+                            authorized={
+                              allowed(role, 'review_return') &&
+                              !!info &&
+                              !info.revoked.includes('payment_approver')
+                            }
+                            disabled={!can('review_return')}
+                            blocked={traceBlocked(batch, x.id) || !!x.bankIssue}
+                          />
+                        )}
                         {!returned &&
                           !batch.s3Demo &&
                           ['SETTLED', 'RECONCILED'].includes(x.payment) &&
@@ -1099,7 +1204,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             </form>
                           ) : (
                             <button
-                              className="link"
+                              className="claim-button"
                               disabled={
                                 traceBlocked(batch, x.id) ||
                                 !!x.bankIssue ||

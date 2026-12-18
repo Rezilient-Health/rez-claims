@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.29 verify scenario paths and make claim actions visible · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.30 record Finance review of local bank returns · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.28 resolve reviewed bank returns in Demo |
-| Current item | E2.29 verify scenario paths and make claim actions visible |
+| Previous item | E2.29 verify scenario paths and make claim actions visible |
+| Current item | E2.30 record Finance review of local bank returns |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 7e80279 |
-| Scope / paths | Demo and local claim flows, API transitions, scenario coverage and browser tests. |
-| Next concrete step | Review the scenario outcomes in REVIEW_PREVIEW.md with pilot reviewers, especially unresolved pricing and returned funds |
+| Branch / base | feat/patient-link-alerts / 4ffe862 |
+| Scope / paths | Operations command, local claim journal, Finance controls, audit and isolated PostgreSQL/browser drills. |
+| Next concrete step | Verify the return handoff with pilot Finance reviewers and confirm reissue and 835 correction rules |
 | Next item in phase | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
 | Next queued package | E2.3 verify reviewer handoff and safe refresh with approved pilot users |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.29 evidence below. |
+| Verification | See dated E2.30 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1071,3 +1071,7 @@ Demo contract, API, claim flow, audit, queue, pipeline, bank history and walkthr
 ### December 17, 2026 — E2.29 verify scenario paths and make claim actions visible — awaiting_review
 
 Updated the Demo contract and API, claim screens, exception actions, review checks, walkthrough and CI. npm run check passed 170 tests. scripts/demo-scenarios.mjs drove all 24 fixtures through browser reconciliation. scripts/local-scenarios.mjs exercised 14 cases for each 835 trigger with six reconciled, five held after specialist review and three rejected in each run. Isolated Operations browser exercised all 14 action cards and exception routes. Phone Demo passed at 320, 390 and 430 px. Demo handoff, local-runs.postgres and operations drills passed, including corrected envelope replays and payment failures. Read-only replay verified 143 saved actions across 24 claims before local reload. No live access changes. Pilot acceptance, partner correction terms and Finance reissue policy remain open.
+
+### December 17, 2026 — E2.30 record Finance review of local bank returns — awaiting_review
+
+Updated Operations, local claim history, register and Finance permission checks. The new review matches the settlement and return under a run lock and writes the local event and actor audit together. Finance follow-up stays open. No replacement payment or correction is authorized. npm run check passed 170 tests and the expanded API suite passed 40 tests including the new role test. scripts/return-review.mjs verified role revocation, concurrency, amount and reference checks, missing journal and audit evidence. Isolated Operations browser tests passed after scoping the status assertion to the visible claim. Demo scenarios, handoff and phone checks at 320, 390 and 430 px passed. Before local reload, verified 147 existing actions on 24 claims. After reload, verified stage-specific AI actions on WM-10472 and WM-10481 and the Finance button on WM-10479 read-only.

@@ -32,6 +32,8 @@ export async function checkCommandAccess(response: Response) {
       throw new BankStatusError(
         'The bank result could not be verified. Check the original payment reference with Finance. Do not issue a new payout.',
       );
+    case 'return_review':
+      throw Error('The return changed or was already reviewed. Check the refreshed claim history.');
     case 'bank_history':
       throw new VerificationError(
         'Ask Finance to compare the settlement and return history with the original bank statement before continuing.',

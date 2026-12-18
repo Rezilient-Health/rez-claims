@@ -92,7 +92,9 @@ export function journey(c: Claim, b: Batch) {
     if (returned)
       return [
         'Payment returned',
-        'Review the settlement and return with finance before considering another payment.',
+        c.events.some((e) => e.action === 'RETURN_REVIEWED') && !c.bankIssue
+          ? 'Finance matched the full return. The claim is unpaid. No replacement payment has been authorized.'
+          : 'Review the settlement and return with Finance before considering another payment.',
       ];
     if (failed)
       return [

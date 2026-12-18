@@ -88,7 +88,9 @@ export function paymentRegister(batch: LocalRuns[number]) {
       const verification = needsVerification
         ? 'Needs verification'
         : returned
-          ? 'Returned'
+          ? event('RETURN_REVIEWED')
+            ? 'Return reviewed · Unpaid'
+            : 'Returned'
           : matched
             ? 'Verified'
             : !settlement

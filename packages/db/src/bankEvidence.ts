@@ -21,6 +21,7 @@ export async function bankIssues(
     LEFT JOIN local_events s ON s.claim_id=c.id AND s.action='SETTLE'
     LEFT JOIN local_events f ON f.claim_id=c.id AND f.action='RECONCILE'
     LEFT JOIN local_events b ON b.claim_id=c.id AND b.action='PAYMENT_RETURNED'
+    LEFT JOIN local_events v ON v.claim_id=c.id AND v.action='RETURN_REVIEWED'
     LEFT JOIN local_bank_dispatch d ON d.claim_id=c.id
     LEFT JOIN LATERAL (
       SELECT count(*) AS authorizations,
@@ -51,6 +52,17 @@ export async function bankIssues(
       AND (b.id IS NULL OR (b.actor='simulated finance' AND b.actor_id=${syntheticApprover}::uuid
         AND b.evidence_ref IS NOT NULL AND b.amount=s.amount AND b.revision>COALESCE(f.revision,s.revision)
         AND NOT EXISTS (SELECT FROM local_events x WHERE x.bank_reference=b.evidence_ref)))
+      AND (v.id IS NOT NULL OR NOT EXISTS (SELECT FROM audit_events t
+        WHERE t.entity='local_claim' AND t.entity_id=c.id AND t.action='RETURN_REVIEWED'))
+      AND (v.id IS NULL OR (b.id IS NOT NULL AND v.actor='simulated finance'
+        AND v.actor_id=${syntheticApprover}::uuid AND v.amount=b.amount
+        AND v.revision>b.revision AND v.revision<=c.version
+        AND v.evidence_ref=b.evidence_ref AND v.bank_reference IS NULL
+        AND (SELECT count(*)=1 AND bool_and(t.actor=v.actor AND
+          ((t.employee_id IS NULL AND t.employee_role IS NULL) OR
+           (t.employee_id IS NOT NULL AND t.employee_role IS NOT DISTINCT FROM 'finance')))
+          FROM audit_events t WHERE t.entity='local_claim' AND t.entity_id=c.id
+            AND t.action='RETURN_REVIEWED')))
       AND NOT EXISTS (SELECT FROM local_events x WHERE x.action='PAYMENT_RETURNED'
         AND x.evidence_ref IN (m.bank_reference,s.bank_reference))
     ) IS NOT TRUE`;

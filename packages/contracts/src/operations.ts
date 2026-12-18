@@ -39,6 +39,7 @@ export function allowed(role: Operator, action: string) {
           'replenish',
           'group',
           'return_payment',
+          'review_return',
         ].includes(action)
       ? 'finance'
       : [
@@ -114,6 +115,14 @@ export const OpsCommand = z.discriminatedUnion('action', [
       .array(z.strictObject({ id: z.uuid(), version: z.int().nonnegative() }))
       .min(1)
       .max(14),
+  }),
+  z.strictObject({
+    action: z.literal('review_return'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    settlementReference: z.uuid(),
+    returnReference: z.uuid(),
+    amount: z.int().positive(),
   }),
   z.strictObject({
     action: z.literal('return_payment'),

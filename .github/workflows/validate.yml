@@ -42,6 +42,7 @@ jobs:
       - run: node scripts/operations-drill.mjs
       - run: node scripts/duplicate-review-drill.mjs
       - run: node scripts/local-scenarios.mjs
+      - run: node scripts/return-review.mjs
       - run: node scripts/employer-history.mjs
       - run: node scripts/line-proposal-drill.mjs
       - run: node scripts/schedule-drill.mjs

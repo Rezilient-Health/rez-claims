@@ -1072,7 +1072,13 @@ export function LocalRunPage() {
                   )}
                   {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (
                     <>
-                      <strong>Bank returned this payment. Finance review required.</strong>
+                      <strong>
+                        {c.bankIssue
+                          ? 'Check bank history before reviewing this return.'
+                          : c.events.some((e) => e.action === 'RETURN_REVIEWED')
+                            ? 'Return reviewed · Unpaid. Finance follow-up remains open.'
+                            : 'Bank returned this payment. Finance review required.'}
+                      </strong>
                       <Link
                         className="claim-button"
                         to={'/operations?tab=Payments&run=' + batch.id}
@@ -1410,7 +1416,7 @@ export function LocalRunPage() {
                             {readable(e.resolution)} · Receipt {e.evidence_ref}
                           </small>
                         )}
-                        {e.action === 'PAYMENT_RETURNED' && (
+                        {['PAYMENT_RETURNED', 'RETURN_REVIEWED'].includes(e.action) && (
                           <small>Return reference · {e.evidence_ref ?? 'Missing'}</small>
                         )}
                         {e.bank_reference && <small>Confirmation · {e.bank_reference}</small>}

@@ -404,3 +404,72 @@ test('patient search bounds input and rejects a widened claim response', async (
   assert.equal((await post(browse)).status, 200);
   assert.equal(calls, 2);
 });
+
+test('only Finance and the sandbox can record a full bank return review', async (t) => {
+  const command = {
+    action: 'review_return',
+    id: crypto.randomUUID(),
+    settlementReference: crypto.randomUUID(),
+    returnReference: crypto.randomUUID(),
+    amount: 12500,
+    version: 7,
+  };
+  for (const role of [
+    'finance',
+    'sandbox',
+    'admin',
+    'reviewer',
+    'pricing',
+    'benefits',
+    'observer',
+  ] as const) {
+    const saved: unknown[] = [];
+    const unexpected = async () => {
+      throw Error('unexpected command');
+    };
+    const server = createApiServer(
+      undefined,
+      undefined,
+      {
+        worklist: async () => ({ total: 0, items: [] }),
+        list: async () => [],
+        command: unexpected,
+        overview: unexpected,
+        operate: async (input) => {
+          if (saved.length) throw Error('RETURN_REVIEW_CONFLICT');
+          saved.push(input);
+        },
+      },
+      role,
+    );
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+    });
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const post = (body: unknown) =>
+      fetch('http://127.0.0.1:' + address.port + '/api/operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(body),
+      });
+    const authorized = role === 'finance' || role === 'sandbox';
+    assert.equal((await post(command)).status, authorized ? 200 : 403, role);
+    if (authorized) {
+      const retry = await post(command);
+      assert.equal(retry.status, 409);
+      assert.equal((await retry.json()).reason, 'return_review');
+      for (const changes of [
+        { amount: 0 },
+        { amount: 1.5 },
+        { role: 'finance' },
+        { returnReference: undefined },
+        { settlementReference: undefined },
+      ])
+        assert.equal((await post({ ...command, ...changes })).status, 400);
+    }
+    assert.deepEqual(saved, authorized ? [command] : []);
+  }
+});

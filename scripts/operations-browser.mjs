@@ -1492,6 +1492,46 @@ try {
   assert.equal(resolved.claim, 'HELD');
   assert.equal(resolved.escalated, false);
   assert.equal(resolved.payment, 'NONE');
+  await p.goto(root + '/operations?tab=Payments&run=' + run);
+  const paidRow = p
+    .locator('.op-line')
+    .filter({ has: p.locator('a[href*="' + claimId + '"]') })
+    .filter({ hasText: 'Record bank return' });
+  p.once('dialog', (d) => d.accept());
+  await paidRow.getByRole('button', { name: 'Record bank return', exact: true }).click();
+  const reviewReturn = p.getByRole('region', { name: 'Bank return review' });
+  const record = reviewReturn.getByRole('button', { name: 'Record return review' });
+  await record.waitFor();
+  assert.ok(await record.isDisabled());
+  await checkPhonePanel(p, reviewReturn);
+  const returnedClaim = async () => (await snapshotRun())[0].claims.find((c) => c.id === claimId);
+  const returnedBefore = await returnedClaim();
+  await reviewReturn
+    .getByText(returnedBefore.events.find((e) => e.action === 'SETTLE').bank_reference)
+    .waitFor();
+  await reviewReturn
+    .getByText(returnedBefore.events.find((e) => e.action === 'PAYMENT_RETURNED').evidence_ref)
+    .waitFor();
+  await reviewReturn.getByRole('checkbox').check();
+  await record.click();
+  await reviewReturn.getByText('Return reviewed', { exact: true }).waitFor();
+  await p.reload();
+  await reviewReturn.getByText(/Recorded by Finance/).waitFor();
+  assert.equal(await record.count(), 0);
+  const reviewedClaim = await returnedClaim();
+  assert.equal(reviewedClaim.events.filter((e) => e.action === 'RETURN_REVIEWED').length, 1);
+  assert.deepEqual(reviewedClaim.documents, returnedBefore.documents);
+  await p.goto(root + '/runs?batch=' + run + '&claim=' + claimId);
+  await p.locator('.run-detail .next-step').getByText(/Return reviewed · Unpaid/).waitFor();
+  await button('Audit trail').click();
+  await p
+    .getByRole('dialog', { name: 'Claim audit trail' })
+    .getByText('Return reviewed', { exact: true })
+    .waitFor();
+  console.log(
+    'Return review preserved the original 835, reference pair and unpaid status after reload.',
+  );
+
   await p.goto('about:blank');
   assert.deepEqual(errors, []);
   assert.equal(intercepted, 18);
