@@ -1,7 +1,7 @@
 import { payoutReview } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
-import { ClaimAudit } from './ClaimAudit.js';
+import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
 import { EvidenceCard } from './EvidenceCard.js';
@@ -1027,7 +1027,8 @@ export function LocalRunPage() {
                         )}
                       </aside>
                     )}
-                    {c.bankIssue && (
+                    {c.approvalAuditIssue && <ApprovalAuditHold role={role} />}
+                    {c.bankIssue && (!c.approvalAuditIssue || unmatchedBank) && (
                       <aside role="alert">
                         {unmatchedBank ? (
                           <>
@@ -1194,7 +1195,9 @@ export function LocalRunPage() {
                       <>
                         <strong>
                           {c.bankIssue
-                            ? 'Check bank history before reviewing this return.'
+                            ? c.approvalAuditIssue
+                              ? 'Check the approval audit before reviewing this return.'
+                              : 'Check bank history before reviewing this return.'
                             : c.events.some((e) => e.action === 'RETURN_REVIEWED')
                               ? 'Return reviewed · Unpaid. Finance follow-up remains open.'
                               : 'Bank returned this payment. Finance review required.'}

@@ -118,9 +118,17 @@ export function SettlementReview({
                     : ''}
                   <small> · Bank {r.bankReference.slice(0, 8)}</small>
                 </span>
-                <b>{r.status}</b>
+                <b>
+                  {r.status === 'Check bank history' && c?.approvalAuditIssue
+                    ? 'Check approval audit'
+                    : r.status}
+                </b>
                 {r.status === 'Check bank history' && (
-                  <span>Finance must verify the bank events and audit trail before posting.</span>
+                  <span>
+                    {c?.approvalAuditIssue
+                      ? 'Verify the approval and independent Finance reservation before posting.'
+                      : 'Finance must verify the bank events and audit trail before posting.'}
+                  </span>
                 )}
                 {r.status === 'Conflicting settlement' && (
                   <span>

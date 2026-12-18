@@ -45,7 +45,7 @@ export async function postedEvent(tx: Prisma.TransactionClient, reference: strin
 }
 
 // Check both sides of a cross-run collision even when viewing one batch.
-export async function bankIssues(
+export async function bankFindings(
   tx: Prisma.TransactionClient,
   scope?: { batches: string[] } | { claim: string },
 ) {
@@ -54,8 +54,8 @@ export async function bankIssues(
     : 'claim' in scope
       ? Prisma.sql`AND c.id=${scope.claim}::uuid`
       : Prisma.sql`AND c.batch_id=ANY(${scope.batches}::uuid[])`;
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT c.id FROM local_claims c
+  const rows = await tx.$queryRaw<{ id: string; audit_issue: boolean }[]>`
+    SELECT c.id, approval.valid IS NOT TRUE AS audit_issue FROM local_claims c
     LEFT JOIN local_events a ON a.claim_id=c.id AND a.action='APPROVE'
     LEFT JOIN local_events r ON r.claim_id=c.id AND r.action='RESERVE'
     LEFT JOIN local_events i ON i.claim_id=c.id AND i.action='INITIATE'
@@ -66,6 +66,12 @@ export async function bankIssues(
     LEFT JOIN local_events v ON v.claim_id=c.id AND v.action='RETURN_REVIEWED'
     LEFT JOIN local_events pr ON pr.claim_id=c.id AND pr.action='PAYOUT_REVIEWED'
     LEFT JOIN local_bank_dispatch d ON d.claim_id=c.id
+    CROSS JOIN LATERAL (
+      SELECT (${reservationAudit}) AND (d.claim_id IS NULL OR EXISTS (
+        SELECT FROM audit_events reviewer WHERE reviewer.entity='local_claim'
+          AND reviewer.entity_id=c.id AND reviewer.action='APPROVE'
+          AND reviewer.employee_id<>d.employee_id)) AS valid
+    ) approval
     LEFT JOIN LATERAL (
       SELECT count(*) FILTER (WHERE action='BANK_DISPATCH_AUTHORIZED') AS authorizations,
         count(*) FILTER (WHERE action='BANK_DISPATCH_REJECTED') AS rejections,
@@ -90,7 +96,7 @@ export async function bankIssues(
         ('INITIATE','BANK_MISMATCH','SETTLE','RECONCILE','PAYMENT_RETURNED','RETURN_REVIEWED','PAYOUT_REVIEWED')
     ) evidence ON TRUE
     WHERE TRUE ${filter} AND (
-      (${reservationAudit}) AND
+      approval.valid AND
       NOT EXISTS (SELECT FROM local_events x WHERE x.action='BANK_AUTHORIZATION_MISSING'
         AND (x.claim_id=c.id OR x.evidence_ref IN (d.bank_reference,m.bank_reference,s.bank_reference,b.evidence_ref)))
       AND NOT EXISTS (SELECT FROM audit_events x WHERE x.entity='local_claim'
@@ -103,9 +109,6 @@ export async function bankIssues(
       AND dispatch.rejections=CASE WHEN d.outcome='REJECTED' THEN 1 ELSE 0 END
       AND ((d.claim_id IS NULL AND dispatch.authorizations=0) OR
         (d.claim_id IS NOT NULL AND dispatch.authorizations=1 AND dispatch.authorized
-          AND EXISTS (SELECT FROM audit_events reviewer
-            WHERE reviewer.entity='local_claim' AND reviewer.entity_id=c.id
-              AND reviewer.action='APPROVE' AND reviewer.employee_id<>d.employee_id)
           AND d.amount=r.amount AND r.revision<=d.version
           AND to_jsonb(d.amount)=c.review->'total' AND c.claim_state='APPROVED'
           AND CASE WHEN d.outcome='ACCEPTED' THEN
@@ -138,7 +141,13 @@ export async function bankIssues(
       AND NOT EXISTS (SELECT FROM local_events x WHERE x.action='PAYMENT_RETURNED'
         AND x.evidence_ref IN (m.bank_reference,s.bank_reference))
     ) IS NOT TRUE`;
-  return new Set(rows.map((r) => r.id));
+  return {
+    issues: new Set(rows.map((r) => r.id)),
+    approvalAudit: new Set(rows.filter((r) => r.audit_issue).map((r) => r.id)),
+  };
+}
+export async function bankIssues(...args: Parameters<typeof bankFindings>) {
+  return (await bankFindings(...args)).issues;
 }
 export async function verifyBank(tx: Prisma.TransactionClient, claim: string) {
   if ((await bankIssues(tx, { claim })).size) throw Error('BANK_EVIDENCE_MISMATCH');

@@ -52,6 +52,11 @@ export const notes: Record<string, Note> = {
     'The bank rejected the payment instruction. The amount remains reserved.',
     'Finance should compare the original instruction and rejection. No payout or 835 was issued.',
   ],
+  APPROVAL_AUDIT_CONFLICT: [
+    'Check approval audit',
+    'The approval or reservation could not be verified against the audit trail.',
+    'Finance should compare the reviewer approval, reservation and any payout authorization. Ask Operations to verify the signed records before continuing.',
+  ],
   BANK_HISTORY_CONFLICT: [
     'Check bank history',
     'The payment sequence, amount or bank reference conflicts with the recorded history.',
@@ -256,6 +261,7 @@ export const notes: Record<string, Note> = {
 const red = new Set([
   'BANK_PAYOUT_REVIEWED',
   'BANK_PAYOUT_REJECTED',
+  'APPROVAL_AUDIT_CONFLICT',
   'BANK_HISTORY_CONFLICT',
   'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',
@@ -285,7 +291,11 @@ export function reasons(row: CaseRow) {
   const primary = exception(row);
   return [
     ...new Set([
-      ...(row.bankIssue ? ['BANK_HISTORY_CONFLICT'] : []),
+      ...(row.approvalAuditIssue
+        ? ['APPROVAL_AUDIT_CONFLICT']
+        : row.bankIssue
+          ? ['BANK_HISTORY_CONFLICT']
+          : []),
       ...(row.responseIssue ? ['REMITTANCE_MISMATCH'] : []),
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),

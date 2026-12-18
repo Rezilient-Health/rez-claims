@@ -11,7 +11,8 @@ export const DailyQuery = z
 
 export function paymentEvidenceIssues(row: CaseRow) {
   const issues: string[] = [];
-  if (row.reservationIssue) issues.push('Approval and reservation');
+  if (row.approvalAuditIssue) issues.push('Approval audit');
+  else if (row.reservationIssue) issues.push('Approval and reservation');
   if (row.claim === 'APPROVED') {
     if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
     if (row.responseIssue) issues.push('835 history');

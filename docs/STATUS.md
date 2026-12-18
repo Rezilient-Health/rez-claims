@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.27 verify 835 publication and recovery against employee approval evidence after a reservation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout |
-| Current item | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
+| Previous item | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
+| Current item | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / e82cfcc |
-| Scope / paths | Disposable signed bank and 835 restoration tests in scripts/dispatch-restore.mjs. No live file transfer. |
-| Next concrete step | Review the 835 recovery drill for both release settings |
-| Next item in phase | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
-| Next queued package | F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens |
+| Branch / base | feat/patient-link-alerts / 5f80466 |
+| Scope / paths | Payment evidence query, claim and overview contracts, Operations, Finance and signed mobile tests using temporary data. |
+| Next concrete step | Review role-specific approval audit guidance with Finance and Operations |
+| Next item in phase | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
+| Next queued package | F2.29 distinguish approval audit conflicts in worklist filters and operational alerts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.27 evidence below. |
+| Verification | See dated F2.28 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1203,3 +1203,7 @@ The shared database check ties approval and reservation events to audit actors, 
 ### December 18, 2026 — F2.27 verify 835 publication and recovery against employee approval evidence after a reservation — awaiting_review
 
 scripts/dispatch-restore.mjs passed on disposable PostgreSQL for initiation and settlement. After a clean preflight, replacing the Finance employee with the reviewer blocked the sent flag. Two fresh worker runs left the same 835 on hold with one failure audit and no outbound file. Restoring the original fixture audit released the original document ID and digest once. Each scenario finished with one simulated bank submission and one reconciliation. This tests local delivery. It cannot recall a file already transmitted to a partner.
+
+### December 18, 2026 — F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens — awaiting_review
+
+The queue, claim, payment register, settlement preview and report distinguish unverifiable approval records from statement conflicts. The API exposes a flag without employee identifiers. npm run build and the signed bank-review-browser drill passed using disposable PostgreSQL and synthetic users. Checked Finance hold guidance at 320, 390 and 430 pixels, observer access to claim-filtered signed history, no Finance link to signed records, no payout command and recovery after restoring the fixture. No live services changed.

@@ -9,7 +9,7 @@ import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
-import { ClaimAudit } from './ClaimAudit.js';
+import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
@@ -684,6 +684,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {c && batch && (
                 <>
+                  {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
+                    <ApprovalAuditHold role={role} />
+                  )}
                   {reservationWarning && (
                     <div className="op-line" role="alert">
                       <strong>Payment paused · Finance review</strong>
@@ -1129,6 +1132,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 </span>
               </div>
               <p>Payment trace · {payment.trace}</p>
+              {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
+                <ApprovalAuditHold role={role} />
+              )}
               {payment.verification === 'Needs verification' && (
                 <p role="alert">{payment.issues}</p>
               )}
@@ -1266,7 +1272,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
                               ·{' '}
                             </strong>
                           )}
-                          {x.bankIssue && <strong>Check bank history · </strong>}
+                          {x.bankIssue && (
+                            <strong>
+                              {x.approvalAuditIssue ? 'Check approval audit' : 'Check bank history'}{' '}
+                              ·{' '}
+                            </strong>
+                          )}
                           {x.responseIssue && <strong>Check 835 response · </strong>}
                           {x.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') && (
                             <strong>Check duplicate evidence · </strong>

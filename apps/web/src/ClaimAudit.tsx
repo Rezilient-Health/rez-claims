@@ -122,7 +122,9 @@ function localEntries(c: Batch['claims'][number]): Entry[] {
       detail: (
         <span>
           {c.bankIssue
-            ? 'Verify bank history'
+            ? c.approvalAuditIssue
+              ? 'Verify approval and reservation'
+              : 'Verify bank history'
             : dispatch.state === 'PENDING'
               ? 'Confirmation pending'
               : 'Authorization recorded'}
@@ -224,6 +226,7 @@ function Timeline(props: Source) {
         <p>{props.demo.id} · Demo actions are simulated. Individual identities are unavailable.</p>
       ) : (
         <>
+          {props.local.approvalAuditIssue && <ApprovalAuditHold role={props.role} />}
           <p>
             Claim {props.local.id} · Receipt {props.local.receipt}
           </p>
@@ -298,6 +301,26 @@ function Timeline(props: Source) {
         ))}
       </ol>
     </>
+  );
+}
+
+export function ApprovalAuditHold({ role }: { role?: Operator | undefined }) {
+  const signed = role && ['admin', 'observer', 'sandbox'].includes(role);
+  return (
+    <aside role="alert" aria-label="Approval audit conflict">
+      <strong>Check approval audit</strong>
+      <p>
+        The approval or reservation does not match the audit trail. Keep payment and 835 release
+        paused. Do not repeat a payout.
+      </p>
+      <p>
+        {signed
+          ? 'Check the signed records for a reviewer approval and an independent Finance reservation. For a batch, match the Finance employee to the group reservation.'
+          : role === 'finance'
+            ? 'Compare the approval, reservation and any payout authorization in the claim history. Ask Operations to verify the signed records, including any batch reservation.'
+            : 'Ask Finance to compare the approval and reservation. Operations can verify the signed records.'}
+      </p>
+    </aside>
   );
 }
 

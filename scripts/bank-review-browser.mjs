@@ -105,6 +105,43 @@ await browserSandbox((lab) =>
           await Promise.all(el.getAnimations().map((a) => a.finished));
         });
       };
+      await alterRejection('RESERVE', 'MISSING');
+      const disputed = await snapshot(1);
+      assert.ok(disputed.claims.find((c) => c.id === second.id).approvalAuditIssue);
+      assert.match(paymentRegister(disputed).rows[0].issues, /Check approval audit/);
+      const hold = page.getByRole('alert', { name: 'Approval audit conflict' });
+      await page.goto(root + '/?search=' + second.id + '&team=finance&stage=Payment');
+      await page
+        .locator('tbody tr')
+        .getByText('Finance · Verify approval audit')
+        .waitFor({ timeout: 8000 });
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[1] + '&claim=' + second.id);
+      await hold
+        .getByText(/Ask Operations to verify the signed records/)
+        .waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, hold);
+      await button('Audit trail').tap();
+      const trail = page.getByRole('dialog', { name: 'Claim audit trail' });
+      await trail.getByText(/Compare the approval, reservation/).waitFor({ timeout: 8000 });
+      assert.equal(
+        await trail.getByRole('link', { name: 'View signed and service audit records' }).count(),
+        0,
+      );
+      await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      await openActions();
+      await hold.waitFor({ timeout: 8000 });
+      await checkPhonePanel(page, hold);
+      assert.equal(await button('Initiate simulated payout').count(), 0);
+      assert.equal(commands.length, 0);
+      activeJwt = (await api.issue('observer')).jwt;
+      await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      await button('Audit trail').tap();
+      await trail.getByText(/Check the signed records/).waitFor({ timeout: 8000 });
+      await trail.getByRole('link', { name: 'View signed and service audit records' }).tap();
+      await page.getByLabel('Search audit history').waitFor({ timeout: 8000 });
+      assert.equal(await page.getByLabel('Search audit history').inputValue(), second.id);
+      activeJwt = finance.jwt;
+      await alterRejection('MISSING', 'RESERVE');
       for (const [claim, title] of [
         [first, 'Check bank confirmation'],
         [second, 'Review rejected payout'],

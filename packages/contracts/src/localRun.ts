@@ -281,6 +281,7 @@ export const LocalRuns = z.array(
             }),
           ])
           .optional(),
+        approvalAuditIssue: z.boolean().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
         duplicateOf: z.uuid().optional(),

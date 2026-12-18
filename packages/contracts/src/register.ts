@@ -76,7 +76,8 @@ export function paymentRegister(batch: LocalRuns[number]) {
       if (c.bankDispatch?.state === 'PENDING') issues.push('Bank confirmation pending');
       if (c.bankDispatch?.state === 'REJECTED')
         issues.push(payoutReview(c) ? 'Payout reviewed · Funds on hold' : 'Bank payout rejected');
-      if (c.bankIssue) issues.push('Check bank history');
+      if (c.bankIssue)
+        issues.push(c.approvalAuditIssue ? 'Check approval audit' : 'Check bank history');
       if (c.responseIssue) issues.push('Check 835 response');
       if (c.acknowledgmentIssue) issues.push('Check intake response');
       if (c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')) issues.push('Check patient link');

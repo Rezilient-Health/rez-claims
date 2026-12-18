@@ -54,6 +54,7 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
   const returned = local ? c.events.some((e) => e.action === 'PAYMENT_RETURNED') : c.returned;
   if (c.acknowledgmentIssue) return [task('Intake', 'admin', 'Verify acknowledgment')];
   if (c.referenceIssues?.length) return [task('Review', 'admin', 'Verify claim evidence')];
+  if (c.approvalAuditIssue) return [task('Payment', 'finance', 'Verify approval audit')];
   if (blocked || c.bankIssue) return [task('Payment', 'finance', 'Verify payment history')];
   if (returned) return [task('Reconciliation', 'finance', 'Follow up on return')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Failed'))

@@ -192,6 +192,7 @@ export const Overview = z.object({
       remit: z.string(),
       referenceIssues: z.array(ReferenceIssue).optional(),
       reservationIssue: z.boolean().optional(),
+      approvalAuditIssue: z.boolean().optional(),
       bankIssue: z.boolean().optional(),
       responseIssue: z.boolean().optional(),
       acknowledgmentIssue: z.boolean().optional(),
@@ -345,6 +346,7 @@ export type AuditPage = z.infer<typeof AuditPage>;
 // A reviewed rejection remains reserved until an approved disposition exists.
 type BankPosition = Pick<
   CaseRow,
+  | 'approvalAuditIssue'
   | 'reservationIssue'
   | 'bankIssue'
   | 'unmatchedReference'
@@ -355,6 +357,7 @@ type BankPosition = Pick<
 >;
 export function bankHold(row: BankPosition) {
   if (row.unmatchedReference) return 'Missing local authorization';
+  if (row.approvalAuditIssue) return 'Approval audit conflict';
   if (row.bankIssue) return 'Bank history conflict';
   if (row.dispatchOutcome === 'PENDING') return 'Awaiting bank confirmation';
   if (row.dispatchOutcome === 'REJECTED')

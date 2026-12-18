@@ -10,7 +10,7 @@ import {
   type SyntheticClaimBank,
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
-import { bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
+import { bankFindings, bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
 import { expectedReply, responseIssues } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
@@ -1083,7 +1083,7 @@ export function createLocalClaims(
         issues,
         ackIssues,
         replyIssues,
-        bankProblems,
+        { issues: bankProblems, approvalAudit },
         blockedMembers,
       ] = await db.$transaction(
         async (tx) => {
@@ -1201,7 +1201,7 @@ export function createLocalClaims(
             issues,
             acks,
             await responseIssues(tx),
-            await bankIssues(tx),
+            await bankFindings(tx),
             new Set(
               (await tx.$queryRaw<{ claim_id: string }[]>`SELECT claim_id FROM (${blockedReservations}) affected`)
                 .map((r) => r.claim_id),
@@ -1299,6 +1299,7 @@ export function createLocalClaims(
                 patients.has(c.id),
                 duplicates.issues.has(c.id),
               ),
+              ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
               ...(replyIssues.has(c.id) ? { responseIssue: true } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
@@ -2062,7 +2063,7 @@ export function createLocalClaims(
             runs.map((r) => r.reference_version),
           );
           const patients = await patientLinkIssues(tx, batch_id.in);
-          const bankProblems = await bankIssues(tx, { batches: batch_id.in });
+          const { issues: bankProblems, approvalAudit } = await bankFindings(tx, { batches: batch_id.in });
           const replyIssues = await responseIssues(tx, { batches: batch_id.in });
           const ackIssues = await acknowledgmentIssues(
             tx,
@@ -2085,6 +2086,7 @@ export function createLocalClaims(
                 patientIssue: patients.has(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
+                approvalAuditIssue: approvalAudit.has(c.id),
                 responseIssue: replyIssues.has(c.id),
                 acknowledgmentIssue: ackIssues.has(c.id),
                 acknowledgmentProblems: ackIssues.get(c.id),
@@ -2170,6 +2172,7 @@ export function createLocalClaims(
             payment: c.payment_state,
             remit: c.remit_state,
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
+            ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
             ...(c.responseIssue ? { responseIssue: true } : {}),
             ...(c.acknowledgmentIssue

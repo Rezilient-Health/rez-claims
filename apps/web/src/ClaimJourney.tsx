@@ -87,6 +87,10 @@ export function journey(c: Claim, b: Batch) {
     }
     if (missingComparison)
       return ['Check duplicate evidence', notes.DUPLICATE_EVIDENCE_MISMATCH![2]];
+    if (c.approvalAuditIssue) {
+      const [title, , next] = notes.APPROVAL_AUDIT_CONFLICT!;
+      return [title, next];
+    }
     if (c.bankIssue) return [notes.BANK_HISTORY_CONFLICT![0], notes.BANK_HISTORY_CONFLICT![2]];
     if (bankHold) return [notes[bankHold]![0], notes[bankHold]![2]];
     if (c.responseIssue)
