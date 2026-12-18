@@ -1,3 +1,4 @@
+import { DemoReviewChecks } from './ReviewChecks.js';
 import { DemoDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { DemoIdentity } from './DemoIdentity.js';
@@ -378,6 +379,7 @@ export function ClaimFlow({
             <Investigation reasons={[c.resolved ? 'Manual review' : c.reason]} />
           )}
           <DemoDuplicate claim={c} />
+          {priced && <DemoReviewChecks claim={c} />}
           <div className={'next-step ' + (held ? 'caution' : '')}>
             <strong>What happens next</strong>
             {otherVisit && c.flowActions.includes('Confirm original patient link') && (

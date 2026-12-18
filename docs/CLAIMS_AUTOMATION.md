@@ -75,6 +75,12 @@ These are proposed responsibilities for production. The role descriptions indica
 
 **Suggested pilot.** Run approved test cases with human review unchanged. Record which claims would have qualified for automatic completion. Compare proposed versus independently expected line amounts and reviewer decisions. Track unmatched rules, holds by reason, overrides, payment discrepancies and returns. Report clean claims divided by accepted claims separately from payment releases. No automation percentage can be inferred from the synthetic scenarios.
 
+## Review the simulated results
+
+Open **Operations → Tests → Review readiness**. Five of eleven accepted submissions in a fresh fourteen-case run pass the recorded rules. The smaller four-case exchange has two candidates. These counts describe selected examples only. Changes to the underlying evidence can remove a candidate. A prior escalation remains a manual exception even after approval.
+
+Compare the recorded approval separately. The pilot export distinguishes pending review, approvals that match the priced amount and mismatches. A matching recorded amount cannot establish a contract rate or substitute for an independent check. See [Operations workspace](OPERATIONS_WORKSPACE.md#review-readiness) for the filters and limits.
+
 ## Evidence and dependencies
 
 - [Pricing implementation](../packages/domain/src/localPricing.ts) supports synthetic professional and outpatient whole-unit per-unit and percentage-of-charge calculations. [Review gate](../packages/domain/src/reviewGate.ts) checks eligibility and balancing. [Local worker persistence](../packages/db/src/LocalClaims.ts) selects the batch schedule and records review or hold.

@@ -11,6 +11,8 @@ export function ReviewReadiness({ batch }: { batch: LocalRuns[number] }) {
       view === 'All submissions' ||
       (view === 'Rule candidates' && r.candidate) ||
       (view === 'Manual exceptions' && r.accepted && !r.candidate) ||
+      (view === 'Evidence conflicts' && r.evidenceConflict) ||
+      (view === 'Candidates awaiting review' && r.candidate && r.observed === 'Awaiting review') ||
       (view === 'Excluded' && !r.accepted) ||
       (view === 'Decision mismatch' && r.observed === view),
   );
@@ -22,6 +24,8 @@ export function ReviewReadiness({ batch }: { batch: LocalRuns[number] }) {
           {[
             'All submissions',
             'Rule candidates',
+            'Candidates awaiting review',
+            'Evidence conflicts',
             'Manual exceptions',
             'Excluded',
             'Decision mismatch',
@@ -33,10 +37,11 @@ export function ReviewReadiness({ batch }: { batch: LocalRuns[number] }) {
       <p>
         Read-only comparison of recorded synthetic evidence with reviewer outcomes. Checks identity,
         intake acknowledgment, eligibility, provider, service lines, rate math, balances and prior
-        holds. No independent model check or automatic approval.
+        holds. Reference and acknowledgment conflicts require investigation. Recorded approvals are
+        checked separately. No independent model check or automatic approval.
       </p>
       {!report.complete ? (
-        <p>Run incomplete. Results are unavailable.</p>
+        <p>Run incomplete or inconsistent. Results are unavailable.</p>
       ) : (
         <>
           <div className="op-line">
@@ -47,6 +52,8 @@ export function ReviewReadiness({ batch }: { batch: LocalRuns[number] }) {
           </div>
           <div className="op-line">
             <span>Approved as priced among candidates · {report.matched}</span>
+            <span>Candidates awaiting review · {report.pending}</span>
+            <span>Evidence conflicts · {report.evidenceConflicts}</span>
             <span>Decision mismatches · {report.conflicts}</span>
             <strong>Automatic finalization off</strong>
           </div>

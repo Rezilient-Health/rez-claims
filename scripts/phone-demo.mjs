@@ -58,6 +58,11 @@ try {
       for (const action of presentationActions) {
         if (action === 'Approve claim') {
           const command = (name) => tap(page.getByRole('button', { name, exact: true }), name);
+          const checks = page.locator('.review-checks');
+          await tap(checks.locator('summary'), 'Open review checks');
+          await checks.getByText('Reviewer approval · Pending').waitFor();
+          await checks.getByText('Exception history requires manual review').waitFor();
+          await tap(checks.locator('summary'), 'Close review checks');
           const summary = page.locator('.claim-cost summary');
           await tap(summary, 'Compare cost sharing');
           await page.getByText('Member $532.00', { exact: true }).waitFor();
@@ -81,6 +86,9 @@ try {
         }
         await tap(page.getByRole('button', { name: action, exact: true }), action);
       }
+      await page.getByRole('link', { name: 'View payments' }).waitFor();
+      await tap(page.locator('.review-checks summary'), 'Verify reviewer approval');
+      await page.getByText('Reviewer approval · Recorded').waitFor();
       await tap(page.getByRole('link', { name: 'View payments' }), 'View payments');
       assert.equal(demo.list().find((c) => c.id === 'WM-10481').stage, 'complete');
       const row = page.locator('.pipeline li').filter({ hasText: 'WM-10481' });

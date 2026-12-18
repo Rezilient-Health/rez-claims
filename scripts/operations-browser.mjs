@@ -183,6 +183,10 @@ try {
   assert.equal(pilotSnapshot.scenarios.length, 14);
   assert.ok(pilotSnapshot.scenarios.every((s) => s.baseline === 'Passed' && s.issues.length === 0));
   assert.equal(pilotSnapshot.approvals, 0);
+  assert.equal(pilotSnapshot.reviewReadiness.candidates, 5);
+  assert.equal(pilotSnapshot.reviewReadiness.pending, 5);
+  assert.equal(pilotSnapshot.reviewReadiness.automaticFinalization, false);
+  assert.equal(pilotSnapshot.reviewReadiness.outcomes.length, 14);
   assert.ok(
     ['empty', 'failed', 'verified'].includes(pilotSnapshot.independentRecoveryDrill.result.state),
   );
@@ -193,6 +197,12 @@ try {
   await evidence.getByLabel('Scenario evidence filter').selectOption('all');
   const rules = p.getByRole('region', { name: 'Review readiness' });
   await rules.getByText('5 of 11 accepted claims pass rule checks').waitFor();
+  await rules.getByLabel('Readiness filter').selectOption('Candidates awaiting review');
+  assert.equal(await rules.getByRole('link').count(), 5);
+  await checkPhonePanel(p, rules);
+  await checkResizing(p, rules);
+  await rules.getByLabel('Readiness filter').selectOption('Evidence conflicts');
+  await rules.getByText('No records match this filter.').waitFor();
   await rules.getByLabel('Readiness filter').selectOption('Rule candidates');
   assert.equal(await rules.getByRole('link').count(), 5);
   await rules.getByLabel('Readiness filter').selectOption('Manual exceptions');
@@ -202,6 +212,32 @@ try {
   const snapshotRun = async () =>
     (await p.request.get(api + '/api/local-runs?batch=' + run)).json();
   const original = await snapshotRun();
+  const changedEvidence = await newPage();
+  try {
+    const json = structuredClone(original);
+    const claim = json[0].claims.find((c) => c.scenario === 'professional');
+    claim.referenceIssues = ['SCHEDULE_MISMATCH'];
+    await changedEvidence.route('**/api/local-runs?batch=' + run, (route) =>
+      route.fulfill({ json }),
+    );
+    await changedEvidence.goto(p.url());
+    const report = changedEvidence.getByRole('region', { name: 'Review readiness' });
+    await report.getByText('4 of 11 accepted claims pass rule checks').waitFor();
+    await report.getByLabel('Readiness filter').selectOption('Evidence conflicts');
+    await report.getByText('Check fee schedule', { exact: true }).waitFor();
+    assert.equal(await report.getByRole('link').count(), 1);
+    await checkPhonePanel(changedEvidence, report);
+    await report.getByRole('link').click();
+    const detail = changedEvidence.locator('.review-checks');
+    await detail.locator('summary').click();
+    await detail.getByText('Check fee schedule', { exact: true }).waitFor();
+    assert.equal(
+      await changedEvidence.getByRole('button', { name: 'Approve as priced' }).count(),
+      0,
+    );
+  } finally {
+    await changedEvidence.close();
+  }
   const duplicatePage = await newPage();
   try {
     const prior = original[0].claims.find((c) => c.scenario === 'professional');
@@ -356,6 +392,12 @@ try {
     await brokenLink.close();
   }
   await p.setViewportSize({ width: 390, height: 850 });
+  const checks = p.locator('.review-checks');
+  await checks.locator('summary').click();
+  await checks.getByText('Rule checks passed').waitFor();
+  await checkPhonePanel(p, checks);
+  await checkResizing(p, checks);
+  await checks.locator('summary').click();
   await costComparison(false);
   assert.deepEqual(await snapshotRun(), original);
   await p.getByText('Propose a line change', { exact: true }).click();

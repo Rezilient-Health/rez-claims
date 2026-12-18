@@ -2,7 +2,7 @@ import { useRecoveryStatus } from './RecoveryStatusPanel.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
-import { pilotEvidence } from '@rez-claims/domain/review-readiness';
+import { pilotEvidence, readinessSummary } from '@rez-claims/domain/review-readiness';
 import { human, label } from './ReviewReason.js';
 import { money } from './demoModel.js';
 
@@ -26,6 +26,7 @@ export function PilotEvidence({
       exportedAt: new Date().toISOString(),
       run: batch.id,
       remitTrigger: batch.trigger,
+      reviewReadiness: readinessSummary(batch),
       approvals: approved.length,
       reconciled: reconciled.length,
       scenarios: rows.map(({ scenario, status, c, next, issues }) => ({
@@ -40,7 +41,7 @@ export function PilotEvidence({
       })),
       independentRecoveryDrill: {
         scope:
-          'Separate synthetic backup. Version 1 covers archives only. Version 2 includes simulated settlement and 835 publication.',
+          'Separate synthetic backup. Version 1 covers archives only. Versions 2 and 3 include simulated settlement and 835 publication. Version 3 also checks family identities.',
         result: drill.isError || !drill.data ? { state: 'unavailable' } : drill.data,
       },
     };

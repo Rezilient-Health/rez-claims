@@ -161,6 +161,12 @@ In **Operations → Tests**, choose a completed local run. The comparison separa
 
 In the standard 14-case set, three are excluded at intake and five of the eleven accepted examples pass. These are deliberately selected fixtures. Do not use this fraction to forecast production automation. A reviewer approval is counted separately when its recorded amount matches the priced total. A missing or inconsistent approval is flagged for inspection. The check uses recorded rates and does not independently verify the contract or perform an AI cross-check. D5 production requirements remain open.
 
+Use **Evidence conflicts** to inspect source verification warnings for a patient link, duplicate comparison, intake response, fee schedule, roster or reference version. **Candidates awaiting review** shows the subset that passes the recorded rules and has no decision yet. **Manual exceptions** includes prior holds and escalations even when a reviewer later approves the price. Open a claim and expand **Review checks** for its reasons and recorded outcome.
+
+The comparison requires a complete synthetic set with distinct submissions and receipts. It checks every service line against its eligibility evidence, including multiple lines on one date. A recorded approval must be unique, follow review or duplicate resolution, carry the simulated preparer's identifier and match the positive priced total. **Decision mismatch** flags inconsistent decisions independently of the rule checks. Passing the rules does not validate an inconsistent approval.
+
+**Download all scenarios (JSON)** includes the run's readiness counts and a limited list of scenario outcomes and reasons. The readiness section omits claim and patient identifiers, submitted services and notes. An incomplete or inconsistent set exports only an incomplete status in that section.
+
 ## Propose a line change
 
 Open an unapproved, priced **Local claims** submission in review. Under the service lines choose **Propose a line change**, select the service and enter the proposed payable amount and a short synthetic reason. The preview shows how the line adjustment and claim total would change. The billed amount stays fixed. The preview requires integer cents and a balanced claim before and after the change.

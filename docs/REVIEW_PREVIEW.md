@@ -4,6 +4,12 @@
 
 Open [Pipeline](http://127.0.0.1:4311/demo/pipeline) to inspect files and payments. Each of the 24 samples has an independent walkthrough. Select **Review 837** on a received claim to inspect the submitted services and billed amount. **Process claim** opens the walkthrough. Each step identifies the responsible role and the next action.
 
+## Show the review checks
+
+Open [WM-10481](http://127.0.0.1:4311/demo/flow?claim=WM-10481) after pricing. Expand **Review checks** to show the current run's 999 and 277CA, pricing progress, exception history and reviewer approval. Escalate, resolve and return to review. The escalation stays visible while approval remains pending. After approval, reopen the checklist to show the recorded outcome. Restarting the walkthrough begins a new checklist while retaining earlier events in history.
+
+The Demo shows recorded walkthrough actions. **Operations → Tests → Review readiness** evaluates generated claim evidence independently. Both views keep automatic finalization off.
+
 ## Compare a possible duplicate
 
 Open [WM-10482](http://127.0.0.1:4311/demo/flow?claim=WM-10482) in Demo. If the walkthrough is complete, choose **Restart demo** to start a new run and retain prior history. Archive the claim and accept the interchange. Choose **Reject exact duplicate** to see a matching reference and a 277CA rejection. Submit the correction to start another run.

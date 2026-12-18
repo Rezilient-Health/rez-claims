@@ -1,3 +1,4 @@
+import { LocalReviewChecks } from './ReviewChecks.js';
 import { LocalDuplicate, ConfirmEncounter } from './DuplicateReview.js';
 import { ClaimCostShare } from './ClaimCostShare.js';
 import { PatientHistoryLink } from './Patients.js';
@@ -710,6 +711,7 @@ export function LocalRunPage() {
               <section key={c.id} className="panel run-detail flow-detail">
                 <JourneyHeader claim={c} batch={batch} />
                 <LocalDuplicate claim={c} rows={rows} />
+                <LocalReviewChecks batch={batch} id={c.id} />
                 <details>
                   <summary>
                     {c.personId

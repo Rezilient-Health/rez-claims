@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { readinessSummary } from '@rez-claims/domain/review-readiness';
 import { createLocalClaims } from '@rez-claims/db';
 
 import { exchangeWorker } from './exchange-worker.mjs';
@@ -84,6 +85,7 @@ for (const extended of [false, true])
       await worker.tick();
       assert.equal((await current()).claims.length, 2);
       assert.equal((await current()).ready, false);
+      assert.deepEqual(readinessSummary(await current()), { complete: false });
       const secondSender = service();
       try {
         await secondSender.send();
@@ -98,6 +100,11 @@ for (const extended of [false, true])
       const baseline = extended ? 82 : 24;
       assert.equal(batch.expectedClaims, extended ? 14 : 4);
       assert.equal(batch.claims.length, batch.expectedClaims);
+      const rules = readinessSummary(batch);
+      assert.equal(rules.complete, true);
+      assert.equal(rules.candidates, extended ? 5 : 2);
+      assert.equal(rules.pending, rules.candidates);
+      assert.equal(rules.evidenceConflicts, 0);
       if (extended) {
         assert.equal(batch.claims.filter((c) => c.claim === 'REJECTED').length, 3);
         assert.equal(batch.claims.filter((c) => c.claim === 'REVIEW').length, 5);
@@ -239,6 +246,7 @@ for (const extended of [false, true])
       await move('reconcile');
       assert.equal((await claim()).payment, 'RECONCILED');
       const clean = await current();
+      assert.equal(readinessSummary(clean).matched, 1);
       const report = exchangeReport(clean);
       assert.deepEqual(report.issues, []);
       assert.equal(report.reconciledCents, 12500);

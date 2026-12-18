@@ -1,3 +1,4 @@
+import { readinessSummary } from '@rez-claims/domain/review-readiness';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { chromium } from 'playwright';
@@ -19,6 +20,10 @@ await browserSandbox((lab) =>
       '2'.repeat(64),
       rows[0].review.roster,
     ]);
+    const readiness = async () => readinessSummary((await store.list(undefined, ids[0]))[0]);
+    const unverified = await readiness();
+    assert.equal(unverified.candidates, 0);
+    assert.equal(unverified.evidenceConflicts, 11);
     const original = await store.alerts({});
     assert.equal(original.total, 44);
     assert.equal(
@@ -100,6 +105,9 @@ await browserSandbox((lab) =>
         roster.source_hash,
         rows[0].review.roster,
       ]);
+      const restored = await readiness();
+      assert.equal(restored.evidenceConflicts, 0);
+      assert.equal(restored.candidates, 5);
       for (const row of rows)
         await store.command({ action: 'approve', id: row.id, version: row.version }, 'reviewer');
       await store.operate({

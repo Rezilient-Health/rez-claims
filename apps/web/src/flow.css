@@ -263,3 +263,18 @@
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
+.flow-detail .review-checks {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.flow-detail .review-checks summary {
+  color: var(--rez-action-blue);
+  padding: 13px 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.flow-detail .review-checks ul {
+  padding-inline-start: 20px;
+  line-height: 1.6;
+}

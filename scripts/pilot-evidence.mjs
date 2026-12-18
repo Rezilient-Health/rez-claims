@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { pilotEvidence } from '@rez-claims/domain/review-readiness';
+import {
+  pilotEvidence,
+  reviewReadiness,
+  readinessSummary,
+} from '@rez-claims/domain/review-readiness';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 
@@ -37,6 +41,50 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
           mutate(professional(run));
           assert.equal(check(run).status, 'Failed');
         }
+        const rules = readinessSummary(initial);
+        assert.equal(rules.candidates, 5);
+        assert.equal(rules.pending, 5);
+        assert.equal(rules.automaticFinalization, false);
+        assert.doesNotMatch(
+          JSON.stringify(rules),
+          /SYN-|receipt|memberId|sha256|claimReference|actor_id|employee_id|[a-f0-9]{8}-[a-f0-9]{4}-/i,
+        );
+        for (const key of ['id', 'receipt', 'scenario']) {
+          const invalid = structuredClone(initial);
+          invalid.claims[0][key] = invalid.claims[1][key];
+          assert.deepEqual(readinessSummary(invalid), { complete: false });
+          assert.equal(reviewReadiness(invalid).candidates, 0);
+        }
+        for (const issue of [
+          'PATIENT_LINK_MISMATCH',
+          'ROSTER_MISMATCH',
+          'REFERENCE_MISMATCH',
+          'SCHEDULE_MISMATCH',
+          'DUPLICATE_EVIDENCE_MISMATCH',
+        ]) {
+          const changed = structuredClone(initial);
+          professional(changed).referenceIssues = [issue];
+          const result = readinessSummary(changed);
+          assert.equal(result.candidates, 4);
+          assert.equal(result.evidenceConflicts, 1);
+        }
+        for (const change of [
+          (c) => (c.acknowledgmentIssue = true),
+          (c) => c.documents.push(c.documents[0]),
+          (c) => (c.documents[0].acknowledgment.kind = 'TA1'),
+          (c) => c.documents[0].acknowledgment.errors.push('INVALID'),
+          (c) => (c.documents[0].sha256 = 'invalid'),
+          (c) => c.events.reverse(),
+          (c) => c.events.push(c.events[1]),
+          (c) => c.review.evidence.push({ ...c.review.evidence[0], covered: false }),
+        ]) {
+          const changed = structuredClone(initial);
+          change(professional(changed));
+          assert.equal(reviewReadiness(changed).candidates, 4);
+        }
+        const conflict = structuredClone(initial);
+        conflict.claims.find((c) => c.scenario === 'multi-line').review.evidence[1].covered = false;
+        assert.equal(reviewReadiness(conflict).candidates, 4);
         const duplicate = initial.claims.find((c) => c.scenario === 'possible-duplicate');
         await store.command(
           { action: 'resolve', id: duplicate.id, version: duplicate.version },
@@ -59,6 +107,25 @@ for (const trigger of ['SETTLEMENT', 'INITIATION'])
           return result.next;
         };
         assert.equal(await act('approve'), 'Reserve funds');
+        const approved = await snapshot();
+        assert.equal(readinessSummary(approved).matched, 1);
+        for (const alter of [
+          (events, a) => events.push(a),
+          (events, a) => (a.actor_id = randomUUID()),
+          (events, a) => a.amount++,
+          (events, a) => events.splice(1, 0, ...events.splice(events.indexOf(a), 1)),
+        ]) {
+          const changed = structuredClone(approved);
+          const events = professional(changed).events;
+          alter(
+            events,
+            events.find((e) => e.action === 'APPROVE'),
+          );
+          const comparison = readinessSummary(changed);
+          assert.equal(comparison.decisionMismatches, 1);
+          assert.equal(comparison.matched, 0);
+          assert.equal(comparison.candidates, 5);
+        }
         assert.equal(await act('reserve'), 'Initiate payment');
         const early = trigger === 'INITIATION';
         const settle = () => act('settle', { confirmedCents: 12500, bankReference: randomUUID() });

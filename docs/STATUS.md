@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.17 flag inconsistent duplicate decisions across review and financial workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**D5.7 verify rule candidates against current evidence and recorded approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.16 compare original and duplicate submissions before resolution |
-| Current item | E2.17 flag inconsistent duplicate decisions across review and financial workflows |
+| Previous item | E2.17 flag inconsistent duplicate decisions across review and financial workflows |
+| Current item | D5.7 verify rule candidates against current evidence and recorded approval |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 0d3866d |
-| Scope / paths | Handoff §§8, 11 and 12. Synthetic duplicate checks for queue, alerts, reporting and register, plus Demo and Operations validation. |
-| Next concrete step | Review the missing 837 walkthrough and agree on authorized evidence recovery with Operations |
-| Next item in phase | E2.3 verify review workflows with approved employee access |
-| Next queued package | E2.3 verify review workflows with approved employee access |
+| Branch / base | feat/patient-link-alerts / ee3cbc0 |
+| Scope / paths | Handoff §§9–11. Read-only rule readiness and approval comparison, claim guidance and Demo, database and browser checks. No automatic decisions. |
+| Next concrete step | Compare the pilot results with independently approved expectations and agree on the production decision controls |
+| Next item in phase | D5.2 confirm production finalization gates and human acceptance criteria |
+| Next queued package | D5.2 confirm production finalization gates and human acceptance criteria |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.17 evidence below. |
+| Verification | See dated D5.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -965,3 +965,9 @@ Codex added submission comparison for generated exact and possible duplicates in
 Codex extended the duplicate checks from E2.16 across local runs, Operations, worklists, the payment register and registered employer reports. See LOCAL_RUNS, OPERATIONS and REVIEW_PREVIEW. The same snapshot checks the original submission, patient and acknowledgment evidence and the recorded decision. The Operations alert is a routing suggestion. No new access, correction mechanism or payment authority was granted. Demo can simulate and restore an unavailable earlier 837 without changing the registry or files. Live procedures and physical device review remain open.
 
 `npm run check` passed 154 tests. Four isolated local and fake exchange PostgreSQL tests passed. `node scripts/duplicate-review-drill.mjs` verified worklist and alert isolation, register and employer report handling, recovery, reconciliation and rollback of a two-claim reservation. The drill was added to CI. `node scripts/alert-browser.mjs` verified alert navigation and blocked JSON and CSV responses. `node scripts/isolated-operations.mjs` and `node scripts/phone-demo.mjs` passed through the full original presentation and the optional missing 837 flow at 320, 390 and 430 CSS pixels. The refreshed local preview showed 1,128 submissions with no duplicate evidence alerts. The existing pg client concurrency deprecation remains.
+
+### December 17, 2026 — D5.7 verify rule candidates against current evidence and recorded approval — awaiting_review
+
+Codex added current evidence checks, separate approval verification, incomplete run suppression and a limited readiness summary in the synthetic pilot export. See CLAIMS_AUTOMATION, OPERATIONS_WORKSPACE and REVIEW_PREVIEW. Local Claims shows the reasons behind the rule result. Demo shows its own current run history. No access grants, claim actions, model calls or payment behavior changed. Review remains mandatory. An independently approved contract, high-confidence cross-check and human pilot acceptance are still outstanding.
+
+`npm run check` passed 154 tests. `node scripts/pilot-evidence.mjs` passed for both 835 timings, including malformed, incomplete and repeated evidence. Four disposable PostgreSQL tests passed in local-runs.postgres.mjs and exchange.postgres.mjs with fake S3. The four-case set had two candidates. `node scripts/alert-browser.mjs` verified an altered roster suppressed all five fresh candidates until restoration. `node scripts/isolated-operations.mjs` verified drill-down, export, desktop and phone layouts and the original walkthrough. `node scripts/phone-demo.mjs` passed before and after approval at 320, 390 and 430 CSS pixels. The local preview also passed a 659-pixel check. The latest saved run had four candidates because a professional claim had escalation history. Existing data was unchanged. Physical device review remains pending. The existing pg client concurrency deprecation persists.

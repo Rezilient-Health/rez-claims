@@ -1,48 +1,85 @@
-import type { LocalRuns } from '@rez-claims/contracts';
+import { syntheticPreparer } from './reservationEvidence.js';
+import {
+  exchangeScenarios,
+  scenarios,
+  type ReferenceIssue,
+  type LocalRuns,
+} from '@rez-claims/contracts';
 import { assertBalanced } from './balance.js';
 
 type Claim = LocalRuns[number]['claims'][number];
+const evidenceLabels: Record<ReferenceIssue, string> = {
+  PATIENT_LINK_MISMATCH: 'Check patient link',
+  DUPLICATE_EVIDENCE_MISMATCH: 'Check duplicate evidence',
+  ROSTER_MISMATCH: 'Check eligibility roster',
+  REFERENCE_MISMATCH: 'Check reference version',
+  SCHEDULE_MISMATCH: 'Check fee schedule',
+};
+
 function check(c: Claim) {
   const gaps = new Set<string>();
   const has = (action: string) => c.events.some((e) => e.action === action);
-  const approval = c.events.find((e) => e.action === 'APPROVE');
+  const approvals = c.events.filter((e) => e.action === 'APPROVE');
+  const [approval] = approvals;
+  for (const issue of c.referenceIssues ?? []) gaps.add(evidenceLabels[issue]);
+  if (c.acknowledgmentIssue || c.acknowledgmentProblems?.length) gaps.add('Check intake responses');
+  const evidenceConflict = gaps.size > 0;
   const accepted = has('ACCEPTED_AND_QUEUED') && c.claim !== 'REJECTED';
   if (!accepted) gaps.add('Intake rejected or incomplete');
   if (accepted) {
+    if (
+      c.events[0]?.action !== 'ACCEPTED_AND_QUEUED' ||
+      c.events[0].actor !== 'worker' ||
+      c.events.filter((e) => e.action === 'ACCEPTED_AND_QUEUED').length !== 1 ||
+      has('INTAKE_REJECTED')
+    )
+      gaps.add('Check intake history');
     if (!c.personId) gaps.add('Missing claims identity');
-    if (!['REVIEW', 'APPROVED'].includes(c.claim) || !has('REVIEW_REQUIRED'))
+    const reviews = c.events.filter((e) => e.action === 'REVIEW_REQUIRED');
+    if (
+      !['REVIEW', 'APPROVED'].includes(c.claim) ||
+      reviews.length !== 1 ||
+      reviews[0]?.actor !== 'worker'
+    )
       gaps.add('Review hold or incomplete pricing');
     if (c.reasons.length || has('REVIEW_HELD') || has('RESOLVE')) gaps.add('Exception history');
     if (c.escalated || c.updates.some((u) => u.action === 'ESCALATE'))
       gaps.add('Escalation history');
+    const intake = c.documents.filter((d) => d.kind !== '835');
     if (
+      intake.length !== 2 ||
+      new Set(intake.map((d) => d.id)).size !== 2 ||
       !['999', '277CA'].every((kind) =>
-        c.documents.some(
+        intake.some(
           (d) =>
             d.kind === kind &&
             d.sent &&
             !d.failed &&
+            !!d.sentAt &&
+            !!d.sha256 &&
+            /^[a-f0-9]{64}$/.test(d.sha256) &&
             d.acknowledgment?.accepted &&
-            d.acknowledgment.receipt === c.receipt,
+            d.acknowledgment.kind === kind &&
+            d.acknowledgment.receipt === c.receipt &&
+            d.acknowledgment.errors.length === 0,
         ),
       )
     )
-      gaps.add('Missing intake acknowledgment');
+      gaps.add('Missing or inconsistent intake acknowledgment');
     const { submission: s, review: r } = c;
     if (!s || !r || !r.total) gaps.add('No positive priced total');
     else {
       if (
         !r.eligible ||
-        !s.lines.every((line) =>
-          r.evidence?.some(
-            (e) =>
-              e.date === line.serviceDate &&
-              e.covered &&
-              e.engaged &&
-              e.raleigh &&
-              e.employerActive &&
-              e.providerListed,
-          ),
+        r.evidence?.length !== s.lines.length ||
+        !r.evidence.every(
+          (e, index) =>
+            e.date === s.lines[index]?.serviceDate &&
+            e.covered &&
+            e.engaged &&
+            e.raleigh &&
+            e.employerActive &&
+            e.providerListed,
         )
       )
         gaps.add('Eligibility or provider evidence');
@@ -60,8 +97,8 @@ function check(c: Claim) {
             line.serviceDate !== source.serviceDate ||
             line.code !== (source.code ?? '') ||
             line.units !== source.units ||
-            !/^\d{1,16}$/.test(line.units) ||
-            Number(line.units) <= 0 ||
+            !/^[1-9]\d{0,15}$/.test(line.units) ||
+            !Number.isSafeInteger(Number(line.units)) ||
             JSON.stringify(line.modifiers) !== JSON.stringify(source.modifiers)
           )
             return false;
@@ -96,9 +133,20 @@ function check(c: Claim) {
       }
     }
   }
+  const reviewIndex = c.events.findIndex(
+    (e) => e.action === 'REVIEW_REQUIRED' || e.action === 'RESOLVE',
+  );
   const observed =
     c.claim === 'APPROVED' || approval
-      ? c.claim === 'APPROVED' && approval?.amount != null && approval.amount === c.review?.total
+      ? accepted &&
+        c.claim === 'APPROVED' &&
+        approvals.length === 1 &&
+        approval?.actor_id === syntheticPreparer &&
+        approval.amount != null &&
+        approval.amount > 0 &&
+        approval.amount === c.review?.total &&
+        reviewIndex > 0 &&
+        c.events.indexOf(approval) > reviewIndex
         ? 'Approved as priced'
         : 'Decision mismatch'
       : !accepted
@@ -106,12 +154,31 @@ function check(c: Claim) {
         : c.claim === 'REVIEW'
           ? 'Awaiting review'
           : 'Manual review needed';
-  return { claim: c, accepted, issues: [...gaps], candidate: accepted && !gaps.size, observed };
+  return {
+    claim: c,
+    accepted,
+    evidenceConflict,
+    issues: [...gaps],
+    candidate: accepted && !gaps.size,
+    observed,
+  };
 }
 
 // The decision is read only after deriving rule readiness. No live AI or action endpoint.
 export function reviewReadiness(batch: LocalRuns[number]) {
-  const rows = batch.claims.map(check);
+  const expected =
+    batch.s3Demo && batch.expectedClaims === exchangeScenarios.length
+      ? exchangeScenarios
+      : scenarios;
+  const complete =
+    batch.ready &&
+    !batch.problem &&
+    batch.expectedClaims === expected.length &&
+    batch.claims.length === expected.length &&
+    expected.every((name) => batch.claims.some((c) => c.scenario === name)) &&
+    new Set(batch.claims.map((c) => c.id)).size === expected.length &&
+    new Set(batch.claims.map((c) => c.receipt)).size === expected.length;
+  const rows = complete ? batch.claims.map(check) : [];
   const candidates = rows.filter((r) => r.candidate);
   const accepted = rows.filter((r) => r.accepted).length;
   return {
@@ -120,7 +187,31 @@ export function reviewReadiness(batch: LocalRuns[number]) {
     candidates: candidates.length,
     matched: candidates.filter((r) => r.observed === 'Approved as priced').length,
     conflicts: rows.filter((r) => r.observed === 'Decision mismatch').length,
-    complete: batch.ready && !batch.problem && batch.claims.length === batch.expectedClaims,
+    evidenceConflicts: rows.filter((r) => r.evidenceConflict).length,
+    pending: candidates.filter((r) => r.observed === 'Awaiting review').length,
+    complete,
+  };
+}
+// A bounded projection for the synthetic pilot export. Never include the claim,
+// raw identifiers, submitted services or reviewer notes.
+export function readinessSummary(batch: LocalRuns[number]) {
+  const report = reviewReadiness(batch);
+  if (!report.complete) return { complete: false as const };
+  return {
+    complete: true as const,
+    automaticFinalization: false as const,
+    accepted: report.accepted,
+    candidates: report.candidates,
+    matched: report.matched,
+    pending: report.pending,
+    decisionMismatches: report.conflicts,
+    evidenceConflicts: report.evidenceConflicts,
+    outcomes: report.rows.map(({ claim, candidate, observed, issues }) => ({
+      scenario: claim.scenario,
+      candidate,
+      observed,
+      issues,
+    })),
   };
 }
 export { pilotEvidence, pilotFollowUp } from './pilotEvidence.js';
