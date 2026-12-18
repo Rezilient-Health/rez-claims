@@ -28,18 +28,9 @@ export async function previewMixedReceipt(
   directory: unknown,
   assignments: readonly Assignment[],
 ) {
-  const receipt = await receipts.archiveMetadata(receiptId);
-  if (
-    !receipt ||
-    receipt.receipt_id !== receiptId ||
-    receipt.archive_ref !== receipt.sha256 + '.bin'
-  )
-    throw Error('INVALID_RECEIPT');
-  if (receipt.duplicate_of)
-    return { status: 'duplicate' as const, original: receipt.duplicate_of, claims: [] };
-  const bytes = await archive.readVerifiedArchive(receipt.sha256);
-  if (!bytes || BigInt(bytes.length) !== receipt.size) throw Error('ARCHIVE_READ_FAILED');
-  const claims = decodeSyntheticBatch(bytes, { receiptId, sha256: receipt.sha256 });
+  const decoded = await readMixed(receipts, archive, receiptId);
+  if (decoded.status === 'duplicate') return decoded;
+  const { claims } = decoded;
   const resolve = syntheticRouter(directory);
   const rows = claims.map((claim) => {
     const candidates = assignments.filter(
@@ -64,4 +55,35 @@ export async function previewMixedReceipt(
       : { claim, ...result };
   });
   return { status: 'preview' as const, claims: rows };
+}
+
+async function readMixed(
+  receipts: Pick<ReturnType<typeof createReceiptStore>, 'archiveMetadata'>,
+  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
+  receiptId: string,
+) {
+  const receipt = await receipts.archiveMetadata(receiptId);
+  if (
+    !receipt ||
+    receipt.receipt_id !== receiptId ||
+    receipt.archive_ref !== receipt.sha256 + '.bin'
+  )
+    throw Error('INVALID_RECEIPT');
+  if (receipt.duplicate_of)
+    return { status: 'duplicate' as const, original: receipt.duplicate_of, claims: [] };
+  const bytes = await archive.readVerifiedArchive(receipt.sha256);
+  if (!bytes || BigInt(bytes.length) !== receipt.size) throw Error('ARCHIVE_READ_FAILED');
+  const claims = decodeSyntheticBatch(bytes, { receiptId, sha256: receipt.sha256 });
+
+  return { status: 'verified' as const, claims, sha256: receipt.sha256, size: bytes.length };
+}
+
+export async function indexMixedReceipt(
+  receipts: Pick<ReturnType<typeof createReceiptStore>, 'archiveMetadata' | 'indexMixed'>,
+  archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
+  receiptId: string,
+) {
+  const decoded = await readMixed(receipts, archive, receiptId);
+  if (decoded.status === 'duplicate') return decoded;
+  return receipts.indexMixed(receiptId, decoded.sha256, decoded.size, decoded.claims);
 }

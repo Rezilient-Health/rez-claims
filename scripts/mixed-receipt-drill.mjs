@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { createReceiptStore, fixture } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { previewMixedReceipt } from '@rez-claims/worker';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { indexMixedReceipt, previewMixedReceipt } from '@rez-claims/worker';
 import { browserSandbox } from './lab-db.mjs';
 
 const id = randomUUID();
@@ -126,6 +128,68 @@ await browserSandbox(async ({ url, root, db }) => {
     await assert.rejects(
       previewMixedReceipt(receipts, altered, original.id, { enrollments, routes }, inputs),
       /ARCHIVE_MISMATCH/,
+    );
+    const index = () => indexMixedReceipt(receipts, archive, original.id);
+    const count = async () =>
+      (await db.query('SELECT count(*)::int n FROM local_mixed_claims')).rows[0].n;
+    await assert.rejects(indexMixedReceipt(receipts, altered, original.id), /ARCHIVE_MISMATCH/);
+    assert.deepEqual(await indexMixedReceipt(receipts, archive, duplicate.id), {
+      status: 'duplicate',
+      original: original.id,
+      claims: [],
+    });
+    // Inject an audit write failure in this disposable database, after the claims insert.
+    await db.query(`CREATE FUNCTION fail_index() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'INDEX_INTERRUPTED'; END; $$;
+      CREATE TRIGGER interrupt_index BEFORE INSERT ON audit_events
+      FOR EACH ROW WHEN (NEW.action='MIXED_CLAIMS_INDEXED') EXECUTE FUNCTION fail_index()`);
+    await assert.rejects(index(), /INDEX_INTERRUPTED/);
+    assert.equal(await count(), 0);
+    await db.query('DROP TRIGGER interrupt_index ON audit_events');
+    const attempts = await Promise.all([index(), index()]);
+    assert.deepEqual(attempts.map((r) => r.status).sort(), ['indexed', 'replayed']);
+    const expected = attempts[0].claims;
+    assert.deepEqual(expected, attempts[1].claims);
+    assert.deepEqual(
+      expected.map((c) => c.segment),
+      [4, 6, 11],
+    );
+    assert.equal(new Set(expected.map((c) => c.id)).size, 3);
+    const child = fork(new URL('./mixed-index-restart.mjs', import.meta.url), [], {
+      timeout: 30000,
+    });
+    const ended = once(child, 'exit');
+    child.send({ url, root, receiptId: original.id, expected });
+    assert.deepEqual(await ended, [0, null]);
+    assert.equal(await count(), 3);
+    const stored = (await db.query('SELECT canonical FROM local_mixed_claims ORDER BY segment'))
+      .rows;
+    assert.deepEqual(
+      stored.map((r) => r.canonical),
+      baseline.claims.map((r) => r.claim),
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int n FROM audit_events WHERE action='MIXED_CLAIMS_INDEXED'",
+        )
+      ).rows[0].n,
+      1,
+    );
+    const meta = await receipts.archiveMetadata(original.id);
+    const changed = structuredClone(stored.map((r) => r.canonical));
+    changed[1].lines[0].units = '9';
+    await assert.rejects(
+      receipts.indexMixed(original.id, meta.sha256, bytes.length, changed),
+      /MIXED_INDEX_MISMATCH/,
+    );
+    await assert.rejects(
+      db.query('UPDATE local_mixed_claims SET segment=100 WHERE segment=4'),
+      /immutable/,
+    );
+    assert.deepEqual(await index(), { status: 'replayed', claims: expected });
+    console.log(
+      'Atomic rollback, concurrent index, restart and changed evidence rejection passed.',
     );
     for (const table of ['claim_jobs', 'local_claims', 'local_documents', 'local_bank_dispatch'])
       assert.equal((await db.query('SELECT count(*)::int n FROM ' + table)).rows[0].n, 0);

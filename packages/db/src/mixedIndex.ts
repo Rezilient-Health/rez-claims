@@ -1,0 +1,78 @@
+import { isDeepStrictEqual } from 'node:util';
+import { parseCanonicalClaim, type CanonicalClaim } from '@rez-claims/contracts';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { jobKey } from './JobStore.js';
+
+export function mixedIndex(db: PrismaClient) {
+  return async (
+    receiptId: string,
+    sha256: string,
+    size: number,
+    claims: readonly CanonicalClaim[],
+  ) => {
+    if (claims.length < 2) throw Error('MIXED_BATCH_REQUIRED');
+    const rows = claims
+      .map((input) => {
+        const canonical = parseCanonicalClaim(input);
+        const { source } = canonical;
+        if (
+          source.receiptId !== receiptId ||
+          source.sha256 !== sha256 ||
+          source.version !== 'FIXTURE' ||
+          canonical.payerId !== 'SYN-P' ||
+          !/^SYN-M[0-9]+$/.test(canonical.memberId) ||
+          canonical.lines.reduce((total, line) => total + line.billedCents, 0) !==
+            canonical.billedCents
+        )
+          throw Error('INVALID_MIXED_EVIDENCE');
+        return {
+          receipt_id: receiptId,
+          segment: source.claimSegment,
+          job_key: jobKey(receiptId, source.transaction, canonical.claimReference),
+          canonical,
+        };
+      })
+      .sort((a, b) => a.segment - b.segment);
+    return db.$transaction(
+      async (tx) => {
+        // Lock only after archive I/O. Concurrent importers must see the winner's complete index.
+        const [receipt] = await tx.$queryRaw<{ receipt_id: string }[]>`
+ SELECT receipt_id FROM inbound_files WHERE receipt_id=${receiptId}::uuid AND duplicate_of IS NULL
+ AND sha256=${sha256} AND archive_ref=${sha256 + '.bin'} AND size=${BigInt(size)}
+ FOR UPDATE`;
+        if (!receipt) throw Error('INVALID_MIXED_RECEIPT');
+        const read = () =>
+          tx.local_mixed_claims.findMany({
+            where: { receipt_id: receiptId },
+            orderBy: { segment: 'asc' },
+            select: { id: true, receipt_id: true, segment: true, canonical: true, job_key: true },
+          });
+        const prior = await read();
+        const audit = {
+          entity: 'inbound_file',
+          entity_id: receiptId,
+          action: 'MIXED_CLAIMS_INDEXED',
+          actor: 'system',
+        };
+        const events = await tx.audit_events.count({ where: audit });
+        if (!prior.length && !events) {
+          await tx.local_mixed_claims.createMany({ data: rows });
+          await tx.audit_events.create({ data: audit });
+        } else if (events !== 1 || !prior.length) throw Error('MIXED_INDEX_MISMATCH');
+        const records = prior.length ? prior : await read();
+        if (
+          !isDeepStrictEqual(
+            records.map(({ id, ...row }) => row),
+            rows,
+          )
+        )
+          throw Error('MIXED_INDEX_MISMATCH');
+        return {
+          status: prior.length ? ('replayed' as const) : ('indexed' as const),
+          claims: records.map((row) => ({ id: row.id, segment: row.segment })),
+        };
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+  };
+}

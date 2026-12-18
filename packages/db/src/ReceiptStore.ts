@@ -1,3 +1,4 @@
+import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
 import { fixture } from './fixture.js';
@@ -125,6 +126,7 @@ export function createReceiptStore(url: string) {
       }
     },
 
+    indexMixed: mixedIndex(db),
     async archiveMetadata(id: string) {
       return db.inbound_files.findUnique({
         where: { receipt_id: id },

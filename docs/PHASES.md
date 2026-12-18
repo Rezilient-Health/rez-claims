@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.7 present a read-only multi-claim receipt and routing evidence in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.8 persist a synthetic multi-claim receipt index with idempotent replay · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.8** — Persist verified claims atomically by receipt, verify exact replay and suppress duplicate receipts without posting jobs.
 - [x] **B2.7** — Expose the generated mixed file, hold reasons and resolution comparison in a mobile-friendly Files rehearsal.
 - [x] **B2.6** — Verify per-claim routing, role ownership and duplicate suppression from a single archived synthetic file.
 - [x] **B2.5** — Verify every group, transaction, claim, line and companion in one archived fixture before returning the batch.

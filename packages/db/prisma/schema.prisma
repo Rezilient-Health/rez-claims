@@ -10,6 +10,7 @@ datasource db {
 }
 
 model inbound_files {
+  mixed_claims local_mixed_claims[]
   local_claim local_claims?
   receipt_id  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   source_hash String   @db.Char(64)
@@ -307,4 +308,15 @@ model local_bank_dispatch {
   authorized_at DateTime @default(now()) @db.Timestamptz(3)
   bank_reference String? @unique @db.Uuid
   outcome String?
+}
+
+model local_mixed_claims {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  receipt_id String @db.Uuid
+  receipt inbound_files @relation(fields:[receipt_id],references:[receipt_id],onDelete:NoAction,onUpdate:NoAction)
+  segment Int
+  job_key String @unique @db.Char(64)
+  canonical Json
+  indexed_at DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([receipt_id, segment])
 }
