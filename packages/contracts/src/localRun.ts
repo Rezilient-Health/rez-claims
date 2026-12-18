@@ -176,6 +176,7 @@ const ReservationGroup = z.strictObject({
   observed: z.array(z.uuid()),
 });
 export const ReferenceIssue = z.enum([
+  'PATIENT_LINK_MISMATCH',
   'REFERENCE_MISMATCH',
   'SCHEDULE_MISMATCH',
   'ROSTER_MISMATCH',

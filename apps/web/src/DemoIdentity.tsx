@@ -36,6 +36,12 @@ export function DemoIdentity({
         </div>
       </dl>
       <small>Demo registry · MPI not linked · Payer unverified</small>
+      <details>
+        <summary>How to check a patient link</summary>
+        Compare the original 837 with the individual patient record and payer on the service date.
+        If they disagree, pause approval and payment and ask Operations to verify the source. A
+        shared subscriber ID can cover several people.
+      </details>
       {visits.length > 0 && (
         <details key={claim.id}>
           <summary>Other claims for this patient · {visits.length}</summary>

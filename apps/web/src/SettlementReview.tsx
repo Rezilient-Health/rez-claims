@@ -129,7 +129,12 @@ export function SettlementReview({
                   <span>Settlement paused · Check intake acknowledgments</span>
                 )}
                 {!!c?.referenceIssues?.length && (
-                  <span>Settlement paused · Verify reference data</span>
+                  <span>
+                    Settlement paused ·{' '}
+                    {c.referenceIssues.includes('PATIENT_LINK_MISMATCH')
+                      ? 'Check patient link'
+                      : 'Verify reference data'}
+                  </span>
                 )}
                 {c &&
                   !c.bankIssue &&

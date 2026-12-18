@@ -174,6 +174,7 @@ export function createReceiptStore(url: string) {
         select: {
           id: true,
           person_id: true,
+          person: { select: { namespace: true, person_token: true } },
           batch_id: true,
           batch: { select: { s3_demo: true, replay_of: true } },
           scenario: true,
@@ -249,7 +250,8 @@ export function createReceiptStore(url: string) {
           ).scenario
         : undefined;
       const json = fixture(row.batch_id, scenario, correction).toString();
-      const text: string = row.batch.s3_demo ? JSON.parse(json).envelope : json;
+      const { companion: expected, envelope } = JSON.parse(json);
+      const text: string = row.batch.s3_demo ? envelope : json;
       if (
         BigInt(Buffer.byteLength(text)) !== receipt.size ||
         createHash('sha256').update(text).digest('hex') !== receipt.sha256
@@ -260,7 +262,15 @@ export function createReceiptStore(url: string) {
         throw Error('CLAIM_MISMATCH');
       return ReceivedFile.parse({
         claimId: row.id,
-        claimsPatientId: row.person_id,
+        claimsPatientId:
+          claim &&
+          receipt.archive_ref === receipt.sha256 + '.bin' &&
+          row.person?.namespace === 'synthetic-v1' &&
+          row.person.person_token === claim.memberId &&
+          claim.memberId === expected.memberId &&
+          claim.payerId === expected.payerId
+            ? row.person_id
+            : null,
         scenario,
         format: row.batch.s3_demo ? '837' : 'JSON',
         text,

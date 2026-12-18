@@ -115,9 +115,11 @@ export function PilotEvidence({
             <div>
               <span>
                 Intake ·{' '}
-                {c?.acknowledgmentIssue
-                  ? 'Check documents'
-                  : acknowledgments || 'Awaiting response'}
+                {c?.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+                  ? 'Check patient link'
+                  : c?.acknowledgmentIssue
+                    ? 'Check documents'
+                    : acknowledgments || 'Awaiting response'}
               </span>
               <span>
                 Claim · {c ? human(c.claim) : 'Awaiting receipt'}{' '}

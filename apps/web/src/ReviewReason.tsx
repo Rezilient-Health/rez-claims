@@ -51,6 +51,11 @@ export const notes: Record<string, Note> = {
     'An intake response is missing or conflicts with the receipt, claim outcome or delivery history.',
     'Ask Operations to compare the 837 receipt with the TA1 or the 999 and 277CA pair. Confirm delivery before retrying.',
   ],
+  PATIENT_LINK_MISMATCH: [
+    'Check patient link',
+    'The patient, payer or receipt reference does not match the original submission.',
+    'Ask Operations to compare the archived 837 with the patient registry. Keep approval and payment paused. Never use a shared subscriber ID to relink a patient.',
+  ],
   ROSTER_MISMATCH: [
     'Eligibility needs verification',
     'The original eligibility roster or its link to this claim could not be verified.',
@@ -231,6 +236,7 @@ const red = new Set([
   'BANK_HISTORY_CONFLICT',
   'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',
+  'PATIENT_LINK_MISMATCH',
   'ROSTER_MISMATCH',
   'SCHEDULE_MISMATCH',
   'REFERENCE_MISMATCH',

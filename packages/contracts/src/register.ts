@@ -21,7 +21,9 @@ export function paymentRegister(batch: LocalRuns[number]) {
       if (c.bankIssue) issues.push('Check bank history');
       if (c.responseIssue) issues.push('Check 835 response');
       if (c.acknowledgmentIssue) issues.push('Check intake response');
-      if (c.referenceIssues?.length) issues.push('Check pricing references');
+      if (c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')) issues.push('Check patient link');
+      if (c.referenceIssues?.some((issue) => issue !== 'PATIENT_LINK_MISMATCH'))
+        issues.push('Check pricing references');
       if (
         disputed.has(c.id) ||
         (reserve?.evidence_ref &&

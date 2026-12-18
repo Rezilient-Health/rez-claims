@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createLocalClaims, fixture } from '@rez-claims/db';
+import { createLocalClaims, createReceiptStore, fixture } from '@rez-claims/db';
 import { assertBalanced } from '@rez-claims/domain';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
-import { sandbox } from './lab-db.mjs';
+import { browserSandbox as sandbox } from './lab-db.mjs';
 
 // Independent expectations for the built-in samples, never a contract rate source.
 const examples = [
@@ -25,6 +25,7 @@ const packet = [];
 const artifacts = new Map();
 for (const trigger of ['INITIATION', 'SETTLEMENT']) {
   await sandbox(async ({ url, root, db }) => {
+    const receipts = createReceiptStore(url);
     const store = createLocalClaims(url);
     const worker = await localRuns(url, root);
     try {
@@ -61,7 +62,68 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         };
         const remits = async () => (await get()).documents.filter((d) => d.kind === '835');
         const settle = () => move('settle', { bankReference: randomUUID(), confirmedCents: paid });
+        const other = (await batch()).claims.find(
+          (c) => c.personId && c.personId !== initial.personId,
+        );
+        const setPatient = (person) =>
+          db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2', [person, initial.id]);
+        const mismatches = () => store.worklist({ kind: 'PATIENT_LINK_MISMATCH' });
+        const alerts = async (team) =>
+          (await store.alerts({ team, batch: id })).rows.filter(
+            (a) => a.kind === 'Patient link mismatch',
+          );
+        assert.equal((await mismatches()).total, 0);
+        assert.equal((await receipts.detail(initial.receipt)).claimsPatientId, initial.personId);
+        for (const person of [null, other.personId]) {
+          await setPatient(person);
+          const affected = await get();
+          assert.equal(affected.personId, null);
+          assert.ok(affected.referenceIssues.includes('PATIENT_LINK_MISMATCH'));
+          assert.equal((await receipts.detail(initial.receipt)).claimsPatientId, null);
+          const row = (await store.overview(true)).rows.find((r) => r.id === initial.id);
+          assert.ok(row.referenceIssues.includes('PATIENT_LINK_MISMATCH'));
+          assert.ok(!row.coverageLabel);
+          const work = await mismatches();
+          assert.equal(work.total, 1);
+          assert.equal(work.items[0].claim, initial.id);
+          const warnings = await alerts('Operations');
+          assert.deepEqual(
+            warnings.map((a) => a.claim),
+            [initial.id],
+          );
+          assert.doesNotMatch(
+            JSON.stringify(warnings),
+            /memberId|personId|payerId|sha256|canonical/,
+          );
+          assert.deepEqual(await alerts('Finance'), []);
+          await assert.rejects(move('approve'), /INVALID_REMITTANCE_IDENTITY/);
+          assert.equal((await get()).version, initial.version);
+        }
+        await setPatient(initial.personId);
+        assert.equal((await mismatches()).total, 0);
+        assert.deepEqual(await alerts('Operations'), []);
+        const registry = () =>
+          store.registryPage({ mode: 'claim', claim: initial.id, historyPage: 0 });
+        const setPayer = (payer) =>
+          db.query(
+            "UPDATE local_claims SET canonical=jsonb_set(canonical,'{payerId}',to_jsonb($1::text)) WHERE id=$2",
+            [payer, initial.id],
+          );
+        await setPayer('SYN-X');
+        assert.equal((await mismatches()).total, 1);
+        await assert.rejects(registry(), /PATIENT_LINK_MISMATCH/);
+        await assert.rejects(store.patients(initial.id), /PATIENT_LINK_MISMATCH/);
+        await assert.rejects(move('approve'), /INVALID_REMITTANCE_IDENTITY/);
+        await setPayer(JSON.parse(source).companion.payerId);
+        assert.equal((await registry()).profile.id, initial.personId);
         await move('approve');
+        await setPatient(other.personId);
+        assert.ok(!(await mismatches()).items[0].flags.includes('RESERVE'));
+        await assert.rejects(store.registeredReport(id), /PATIENT_LINK_MISMATCH/);
+        await assert.rejects(store.registeredComparison(id, id), /PATIENT_LINK_MISMATCH/);
+        await assert.rejects(move('reserve'), /INVALID_REMITTANCE_IDENTITY/);
+        await setPatient(initial.personId);
+        assert.ok(await store.registeredReport(id));
         await move('reserve');
         assert.equal((await remits()).length, 0);
         await move('initiate');
@@ -74,11 +136,6 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         const file = join(root, 'rehearsal', 'outbound', intent.id + '.json');
         const [pending] = (await store.unsent()).filter((d) => d.id === intent.id);
         assert.ok(pending);
-        const other = (await batch()).claims.find(
-          (c) => c.personId && c.personId !== initial.personId,
-        );
-        const setPatient = (person) =>
-          db.query('UPDATE local_claims SET person_id=$1 WHERE id=$2', [person, initial.id]);
         await setPatient(other.personId);
         await assert.rejects(store.verifyOutbound(pending), /INVALID_REMITTANCE_IDENTITY/);
         assert.equal((await remits())[0].summary, null);
@@ -255,6 +312,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
       packet.push({ trigger, id, rows });
     } finally {
       await worker.close();
+      await receipts.close();
       await store.close();
     }
   });

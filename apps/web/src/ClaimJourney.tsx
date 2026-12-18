@@ -13,7 +13,9 @@ export function journey(c: Claim, b: Batch) {
   const blocked = traceBlocked(b, c.id);
   const issues = c.referenceIssues ?? [];
   const eligibilityIssue =
-    issues.includes('ROSTER_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
+    issues.includes('PATIENT_LINK_MISMATCH') ||
+    issues.includes('ROSTER_MISMATCH') ||
+    issues.includes('REFERENCE_MISMATCH');
   const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const finished =
     !c.responseIssue &&
@@ -57,6 +59,10 @@ export function journey(c: Claim, b: Batch) {
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {
+    if (issues.includes('PATIENT_LINK_MISMATCH')) {
+      const [title, , step] = notes.PATIENT_LINK_MISMATCH!;
+      return [title, step];
+    }
     if (c.acknowledgmentIssue) {
       const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;
       return [title, [step, ...issues.map((reason) => notes[reason]?.[2])].join(' ')];

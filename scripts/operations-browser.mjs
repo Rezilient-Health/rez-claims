@@ -56,7 +56,7 @@ try {
   assert.equal(await p.locator('.demo-list tbody tr').count(), 2);
   await button('Details for WM-10481').click();
   const visits = p.getByRole('dialog').locator('.demo-identity');
-  await visits.locator('summary').click();
+  await visits.locator('summary').filter({ hasText: 'Other claims' }).click();
   await checkPhonePanel(p, visits);
   await visits.getByRole('link', { name: /WM-10469/ }).click();
   await p.waitForURL(/demo\/flow.*WM-10469/);
@@ -96,7 +96,11 @@ try {
       const drawer = node.closest('[role="dialog"]');
       if (drawer) await Promise.all(drawer.getAnimations().map((animation) => animation.finished));
     });
-    const related = identity.locator('summary');
+    const guidance = identity.getByText('How to check a patient link');
+    await guidance.click();
+    await identity.getByText(/A shared subscriber ID can cover/).waitFor();
+    await guidance.click();
+    const related = identity.locator('summary').filter({ hasText: 'Other claims' });
     await related.click();
     await identity.getByRole('link', { name: /WM-10469/ }).waitFor();
     await checkPhonePanel(p, identity);
@@ -250,6 +254,33 @@ try {
   await button('View 837').waitFor();
   await p.getByRole('link', { name: 'Open claim', exact: true }).click();
   const claimId = new URL(p.url()).searchParams.get('claim');
+  const brokenLink = await newPage();
+  try {
+    const json = structuredClone(original);
+    const affected = json[0].claims.find((c) => c.id === claimId);
+    affected.referenceIssues = ['PATIENT_LINK_MISMATCH'];
+    affected.personId = null;
+    delete affected.coverageLabel;
+    await brokenLink.route('**/api/local-runs?batch=' + run, (route) => route.fulfill({ json }));
+    await brokenLink.goto(p.url());
+    await brokenLink.getByText('Check patient link', { exact: true }).first().waitFor();
+    await brokenLink.getByText('Claims identity unavailable').click();
+    await brokenLink.getByText(/Patient details are hidden/).waitFor();
+    for (const width of phoneWidths) {
+      await brokenLink.setViewportSize({ width, height: 820 });
+      assert.ok(
+        await brokenLink.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      );
+      assert.equal(
+        await brokenLink
+          .getByText(/Approve as priced|Propose a line change|View patient history across runs/)
+          .count(),
+        0,
+      );
+    }
+  } finally {
+    await brokenLink.close();
+  }
   await p.setViewportSize({ width: 390, height: 850 });
   await p.getByText('Propose a line change', { exact: true }).click();
   const amount = p.getByLabel('Proposed payable ($)');
@@ -380,7 +411,9 @@ try {
   await match.getByText('Claims patient ID · ' + linkedClaim.personId).waitFor();
   await match.getByText('Claim ID and 835 trace · ' + claimId).waitFor();
   assert.equal(
-    await match.getByRole('link', { name: 'View patient history across runs' }).getAttribute('href'),
+    await match
+      .getByRole('link', { name: 'View patient history across runs' })
+      .getAttribute('href'),
     '/operations?tab=Patients&fromClaim=' + claimId,
   );
   await checkPhonePanel(p, match);

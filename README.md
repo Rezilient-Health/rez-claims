@@ -1,6 +1,6 @@
 # rez-claims
 
-**H2.29 recover family identities and paged claim histories alongside the pending remittance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**H2.30 flag broken synthetic patient links before claim approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| C2.25 guard patient history pagination against concurrent claims | H2.29 recover family identities and paged claim histories alongside the pending remittance · awaiting_review | Review the version 3 result under Operations → Tests. Exercise failure visibility for missing or inconsistent registry evidence in the isolated lab. | H2.2 complete the employee pilot once access and retention controls are approved |
+| H2.29 recover family identities and paged claim histories alongside the pending remittance | H2.30 flag broken synthetic patient links before claim approval · awaiting_review | Rehearse a patient link mismatch and recovery in the independent Demo | H2.2 complete the employee pilot once access and retention controls are approved |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

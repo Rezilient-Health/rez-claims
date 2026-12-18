@@ -1,3 +1,4 @@
+import { expectedPatientJoin, matchesPatient } from './patientLinkIssues.js';
 import { createHash } from 'node:crypto';
 import {
   ClaimsPatients,
@@ -99,15 +100,15 @@ async function resolvePatient(tx: Prisma.TransactionClient, claimId?: string) {
 
 function encounters(personId?: string) {
   return Prisma.sql` WITH encounters AS (
- SELECT c.id,c.person_id AS person,c.receipt_id AS receipt,c.canonical,c.batch_id AS batch,c.claim_state AS state,NULL::int AS segment
- FROM local_claims c WHERE c.person_id IS NOT NULL
+ SELECT c.id,c.person_id AS person,c.receipt_id AS receipt,c.canonical,c.batch_id AS batch,c.claim_state AS state,NULL::int AS segment, (${matchesPatient}) AS expected
+ FROM local_claims c ${expectedPatientJoin} WHERE c.person_id IS NOT NULL
  UNION ALL
- SELECT c.id,l.person_id,c.receipt_id,c.canonical,NULL::uuid,'INDEXED',c.segment
+ SELECT c.id,l.person_id,c.receipt_id,c.canonical,NULL::uuid,'INDEXED',c.segment,TRUE
  FROM local_mixed_claims c LEFT JOIN local_mixed_people l ON c.id=l.claim_id
  )
  SELECT e.id,e.person,e.receipt,f.received_at AS received,e.canonical->>'payerId' AS payer,
  e.canonical #>> '{lines,0,serviceDate}' AS service,e.canonical->>'type' AS type,e.batch,e.state,e.segment,
- (f.duplicate_of IS NULL AND p.namespace='synthetic-v1' AND p.person_token=e.canonical->>'memberId'
+ (e.expected AND f.archive_ref=f.sha256||'.bin' AND f.duplicate_of IS NULL AND p.namespace='synthetic-v1' AND p.person_token=e.canonical->>'memberId'
  AND e.canonical #>> '{source,receiptId}'=f.receipt_id::text AND e.canonical #>> '{source,sha256}'=f.sha256) AS linked,
  (f.sha256=${createHash('sha256').update(familyExample().bytes).digest('hex')}) AS family
  FROM encounters e JOIN inbound_files f ON f.receipt_id=e.receipt

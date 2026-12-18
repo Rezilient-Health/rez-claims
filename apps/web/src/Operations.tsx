@@ -163,7 +163,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const outstanding = rows.filter((r) => r.claim === 'APPROVED' && !paid(r));
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
   const issues = rows.filter(
-    (row) => row.bankIssue || row.responseIssue || row.acknowledgmentIssue || exception(row),
+    (row) =>
+      row.bankIssue ||
+      row.responseIssue ||
+      row.acknowledgmentIssue ||
+      row.referenceIssues?.length ||
+      exception(row),
   );
   const age = (r: CaseRow) => Math.max(0, Math.floor((Date.now() - Date.parse(r.at)) / 3600000));
   const days = Array.from({ length: 7 }, (_, i) =>
@@ -171,19 +176,21 @@ export function Operations({ simulation }: { simulation: boolean }) {
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
-    r.bankIssue
-      ? 'Finance'
-      : r.responseIssue || r.acknowledgmentIssue
-        ? 'Admin'
-        : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
-          ? 'Finance'
-          : r.escalated
-            ? human(r.owner ?? 'Reviewer')
-            : r.remit === 'REJECTED' ||
-                r.docs.some((d) => d.state === 'Failed') ||
-                r.claim === 'REJECTED'
-              ? 'Admin'
-              : 'Reviewer';
+    r.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+      ? 'Operations'
+      : r.bankIssue
+        ? 'Finance'
+        : r.responseIssue || r.acknowledgmentIssue
+          ? 'Admin'
+          : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+            ? 'Finance'
+            : r.escalated
+              ? human(r.owner ?? 'Reviewer')
+              : r.remit === 'REJECTED' ||
+                  r.docs.some((d) => d.state === 'Failed') ||
+                  r.claim === 'REJECTED'
+                ? 'Admin'
+                : 'Reviewer';
   const owner = params.get('team');
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
@@ -339,11 +346,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
       {file && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}
-      {tab === 'Patients' && (canBrowse ? (
-        <Patients key={params.get('fromClaim')} fromClaim={params.get('fromClaim')} />
-      ) : (
-        <p role="alert">Patient history requires registry access.</p>
-      ))}
+      {tab === 'Patients' &&
+        (canBrowse ? (
+          <Patients key={params.get('fromClaim')} fromClaim={params.get('fromClaim')} />
+        ) : (
+          <p role="alert">Patient history requires registry access.</p>
+        ))}
       {tab === 'Overview' && (
         <>
           <div className="cards">
@@ -482,6 +490,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 {focus.bankIssue ||
                 focus.responseIssue ||
                 focus.acknowledgmentIssue ||
+                focus.referenceIssues?.length ||
                 exception(focus) ? (
                   <ReviewBadge row={focus} open={() => showNote(focus)} />
                 ) : (
@@ -888,8 +897,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 )}
                 {invalidReference && (
                   <p role="alert">
-                    Reservation paused. Verify the schedule and eligibility records for the affected
-                    claims.
+                    Reservation paused. Verify the affected claims' patient links, schedule and
+                    eligibility records.
                   </p>
                 )}
                 {invalidResult && (
@@ -917,6 +926,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           )}
                           {x.bankIssue && <strong>Check bank history · </strong>}
                           {x.responseIssue && <strong>Check 835 response · </strong>}
+                          {x.referenceIssues?.includes('PATIENT_LINK_MISMATCH') && (
+                            <strong>Check patient link · </strong>
+                          )}
                           {x.acknowledgmentIssue && <strong>Check acknowledgments · </strong>}
                           {traceBlocked(batch, x.id)
                             ? 'Check batch evidence'

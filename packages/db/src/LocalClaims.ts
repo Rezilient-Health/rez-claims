@@ -1,4 +1,5 @@
 import type { RegistryQuery } from '@rez-claims/contracts';
+import { patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
 import {
@@ -97,8 +98,10 @@ async function queueChecks(tx: Tx, batch?: string) {
   const bank = await bankIssues(tx, batch ? { batches: [batch] } : undefined);
   const replies = await responseIssues(tx, batch ? { batches: [batch] } : undefined);
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
+  const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  CROSS JOIN LATERAL (SELECT
+ c.id=ANY(${[...patients]}::uuid[]) AS bad_patient,
  c.id=ANY(${[...bank]}::uuid[]) AS bad_bank,
  c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
  c.id=ANY(${[...replies]}::uuid[]) AS bad_reply,
@@ -234,6 +237,10 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
     },
     orderBy: { id: 'asc' },
   });
+  // An incorrect patient could attribute a payment to the wrong employer.
+  // Reject the snapshot before grouping or filtering by service period.
+  const brokenLinks = await patientLinkIssues(tx, [batch]);
+  if (rows.some((row) => brokenLinks.has(row.id))) throw Error('PATIENT_LINK_MISMATCH');
   const directory = (await verifiedEmployerHistory(tx)).map((e) => e.change);
   const journal = async (ids?: string[]) => {
     const sums = await tx.local_events.groupBy({
@@ -993,6 +1000,7 @@ export function createLocalClaims(
         postings,
         documents,
         enrollment,
+        patients,
         issues,
         ackIssues,
         replyIssues,
@@ -1090,6 +1098,7 @@ export function createLocalClaims(
           );
           return [
             ...result,
+            await patientLinkIssues(tx),
             issues,
             await acknowledgmentIssues(tx),
             await responseIssues(tx),
@@ -1162,7 +1171,9 @@ export function createLocalClaims(
               billed: claim?.billedCents ?? null,
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
-              ...(withCoverage ? { coverageLabel: label(b, c.person_id, claim?.lines) } : {}),
+              ...(withCoverage && !patients.has(c.id)
+                ? { coverageLabel: label(b, c.person_id, claim?.lines) }
+                : {}),
               member: claim?.memberId ?? '',
               owner: c.owner,
               escalated: c.escalated,
@@ -1171,7 +1182,7 @@ export function createLocalClaims(
               claim: c.claim_state,
               payment: c.payment_state,
               remit: c.remit_state,
-              ...issues(b.reference_version, c.review),
+              ...issues(b.reference_version, c.review, patients.has(c.id)),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
               ...(replyIssues.has(c.id) ? { responseIssue: true } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
@@ -1321,7 +1332,9 @@ export function createLocalClaims(
       return db.$transaction((tx) => registryPage(tx, query), { isolationLevel: 'RepeatableRead' });
     },
     async patients(claimId?: string) {
-      return db.$transaction((tx) => claimsPatients(tx, claimId), { isolationLevel: 'RepeatableRead' });
+      return db.$transaction((tx) => claimsPatients(tx, claimId), {
+        isolationLevel: 'RepeatableRead',
+      });
     },
     async employers() {
       return db.$transaction(
@@ -1643,7 +1656,7 @@ export function createLocalClaims(
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.bad_bank,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.bad_patient,issue.bad_bank,issue.bad_reply,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  (SELECT max(at) FROM local_events WHERE claim_id=c.id AND action IN ('SETTLE','INITIATE')) AS payment_at,
@@ -1675,6 +1688,7 @@ export function createLocalClaims(
  ('Pickup failed',failed),('Response failed',response_failed_at),
  ('Remittance mismatch',CASE WHEN bad_reply THEN COALESCE(sent_at,received) END),
  ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
+ ('Patient link mismatch',CASE WHEN bad_patient THEN received END),
  ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
  ('Schedule mismatch',CASE WHEN bad_schedule THEN received END),
  ('Roster mismatch',CASE WHEN bad_roster THEN received END),
@@ -1684,7 +1698,7 @@ export function createLocalClaims(
  ('Bank return',returned_at),
  ('Bank mismatch',CASE WHEN NOT bad_bank AND payment_state='INITIATED' THEN mismatch END),
  ('Response rejected',CASE WHEN remit_state='REJECTED' THEN responded_at END),
- ('Reconciliation overdue',CASE WHEN NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
+ ('Reconciliation overdue',CASE WHEN NOT bad_patient AND NOT bad_bank AND NOT bad_reply AND NOT bad_ack AND problem IS NULL AND NOT bad_schedule AND NOT bad_roster AND NOT trace_issue AND returned_at IS NULL AND payment_state='SETTLED' AND remit_state='ACKNOWLEDGED' AND greatest(payment_at,responded_at)<response_due THEN greatest(payment_at,responded_at) END)
  ) v(kind,since) WHERE v.since IS NOT NULL
  ), issues AS (
  SELECT * FROM all_issues WHERE (${settings.batch ?? null}::uuid IS NULL OR batch=${settings.batch ?? null}::uuid) ${byTeam}
@@ -1713,6 +1727,7 @@ export function createLocalClaims(
  SELECT c.batch_id,c.id,c.scenario,COALESCE(first_event.at,b.created_at),
  array_remove(ARRAY[
  CASE WHEN issue.bad_bank THEN 'BANK_HISTORY_CONFLICT' END,
+ CASE WHEN issue.bad_patient THEN 'PATIENT_LINK_MISMATCH' END,
  CASE WHEN issue.bad_reply THEN 'REMITTANCE_MISMATCH' END,
  CASE WHEN issue.bad_ack THEN 'ACKNOWLEDGMENT_MISMATCH' END,
  issue.problem,
@@ -1729,9 +1744,9 @@ export function createLocalClaims(
  CASE WHEN c.payment_state='AWAITING_FUNDS' THEN 'AWAITING_FUNDS' END,
  CASE WHEN NOT issue.bad_reply AND c.remit_state='SENT' THEN 'RESPONSE_PENDING' END,
  CASE WHEN EXISTS (SELECT FROM local_events re WHERE re.claim_id=c.id AND re.action='PAYMENT_RETURNED') THEN 'BANK_RETURN'
- WHEN NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
+ WHEN NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.payment_state='SETTLED' AND c.remit_state='ACKNOWLEDGED' THEN 'RECONCILE' END,
  CASE WHEN c.claim_state IN ('HELD','REVIEW') THEN c.claim_state END,
- CASE WHEN NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
+ CASE WHEN NOT issue.bad_patient AND NOT issue.bad_bank AND NOT issue.bad_reply AND NOT issue.bad_ack AND issue.problem IS NULL AND NOT issue.bad_schedule AND NOT issue.bad_roster AND blocked.claim_id IS NULL AND c.claim_state='APPROVED' THEN CASE c.payment_state WHEN 'NONE' THEN 'RESERVE' WHEN 'RESERVED' THEN 'INITIATE' WHEN 'INITIATED' THEN 'CONFIRM_SETTLEMENT' END END
  ],NULL)
  FROM local_claims c JOIN local_batches b ON b.id=c.batch_id AND b.ready
  LEFT JOIN local_events first_event ON first_event.claim_id=c.id AND first_event.revision=0
@@ -1809,6 +1824,7 @@ export function createLocalClaims(
             tx,
             runs.map((r) => r.reference_version),
           );
+          const patients = await patientLinkIssues(tx, batch_id.in);
           const bankProblems = await bankIssues(tx, { batches: batch_id.in });
           const replyIssues = await responseIssues(tx, { batches: batch_id.in });
           const ackIssues = await acknowledgmentIssues(
@@ -1821,7 +1837,8 @@ export function createLocalClaims(
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
-                ...issues(run.reference_version, c.review),
+                ...issues(run.reference_version, c.review, patients.has(c.id)),
+                patientIssue: patients.has(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
                 responseIssue: replyIssues.has(c.id),
@@ -1891,8 +1908,8 @@ export function createLocalClaims(
             owner: c.owner,
             escalated: c.escalated,
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
-            personId: c.person_id,
-            ...(label
+            personId: c.patientIssue ? null : c.person_id,
+            ...(label && !c.patientIssue
               ? {
                   coverageLabel: label(
                     b,
@@ -1924,7 +1941,9 @@ export function createLocalClaims(
               ...d,
               acknowledgment: c.acknowledgmentIssue || d.kind === '835' ? null : d.payload,
               summary:
-                !c.responseIssue && !c.acknowledgmentIssue && d.kind === '835' ? d.payload : null,
+                !c.patientIssue && !c.responseIssue && !c.acknowledgmentIssue && d.kind === '835'
+                  ? d.payload
+                  : null,
               sent: !!d.sent_at,
               sentAt: d.sent_at?.toISOString() ?? null,
               respondedAt: d.responded_at?.toISOString() ?? null,
