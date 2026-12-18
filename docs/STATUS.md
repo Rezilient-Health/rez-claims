@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.7 present a read-only multi-claim receipt and routing evidence in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.5 decode multiple synthetic claims from one archived 837 in shadow mode |
-| Current item | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
+| Previous item | B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes |
+| Current item | B2.7 present a read-only multi-claim receipt and routing evidence in Operations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/archived-mixed-routing / e491dfe |
-| Scope / paths | Synthetic archive and database receipt, mixed routing drill and CI. No production submissions. |
-| Next concrete step | Show the verified mixed receipt example in the Operations Files view. |
-| Next item in phase | B2.7 present a read-only multi-claim receipt and routing evidence in Operations |
-| Next queued package | B2.7 present a read-only multi-claim receipt and routing evidence in Operations |
+| Branch / base | feat/mixed-receipt-review / a3139a9 |
+| Scope / paths | Operations Files, synthetic drill evidence and browser verification. No live submissions. |
+| Next concrete step | Verify durable claim indexing for one mixed receipt without posting jobs or changing the single-claim path. |
+| Next item in phase | B2.8 persist a synthetic multi-claim receipt index with idempotent replay |
+| Next queued package | B2.8 persist a synthetic multi-claim receipt index with idempotent replay |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.6 evidence below. |
+| Verification | See dated B2.7 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -867,3 +867,7 @@ RP-1724 · §§6–8 and I8. Codex added a pure FIXTURE batch parser and a read-
 ### December 17, 2026 — B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes — awaiting_review
 
 RP-1724 · §§6–8. Codex added previewMixedReceipt and archive metadata lookup. Isolated PostgreSQL drill verified stable pickup, duplicate suppression, archived digest, three independent routes, two employers, shared family eligibility, Benefits and Pricing holds and no claim, job, document or dispatch writes. Same owner function as the existing routing panel. npm run check passed 145 tests. Desktop and mobile Operations including the independent Demo passed. CI step added, hosted run unverified. No new permission, live source or identity ownership decision.
+
+### December 17, 2026 — B2.7 present a read-only multi-claim receipt and routing evidence in Operations — awaiting_review
+
+RP-1724 · §§6–8. Codex added the Operations Files rehearsal and a generated, sanitized projection checked against the PostgreSQL mixed-receipt drill. Both missing evidence cases can be resolved independently and restored. Browser checks passed for three phone widths, unchanged recorded run, desktop Operations and the full Demo. A separate 320px touch check passed in the local preview, four services healthy. No external files, identity ownership or production approval changes. Vite still reports a large bundle. Physical devices and hosted CI unverified. Single-claim posting remains guarded. X1 and G1.13 still require external inputs.

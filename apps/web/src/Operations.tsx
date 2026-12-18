@@ -1,3 +1,4 @@
+import { MixedReceipt } from './MixedReceipt.js';
 import { AlertPanel } from './AlertPanel.js';
 import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
@@ -411,6 +412,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           </section>
         </>
       )}
+      {tab === 'Files' && simulation && !focus && <MixedReceipt />}
       {['Claims', 'Files', 'Exceptions'].includes(tab) && (
         <>
           {tab === 'Exceptions' && (

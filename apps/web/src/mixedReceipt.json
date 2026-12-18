@@ -1,0 +1,89 @@
+[
+  {
+    "reference": "A",
+    "type": "837P",
+    "transaction": "01",
+    "segment": 4,
+    "billed": 30000,
+    "services": [
+      {
+        "line": 1,
+        "segment": 5,
+        "date": "2026-04-10",
+        "billed": 30000,
+        "code": "VISIT"
+      }
+    ],
+    "group": "SYN-A",
+    "system": "SYN-X0",
+    "location": "SYN-L0",
+    "contract": "SYN-C0",
+    "schedule": "SYN-V0",
+    "funding": "SYN-FA",
+    "plan": "SYN-BASIC",
+    "hold": {
+      "owner": "Benefits",
+      "reason": "IDENTITY_INCOMPLETE",
+      "rosterMatches": 2
+    }
+  },
+  {
+    "reference": "B",
+    "type": "837P",
+    "transaction": "01",
+    "segment": 6,
+    "billed": 35000,
+    "services": [
+      {
+        "line": 1,
+        "segment": 7,
+        "date": "2026-04-10",
+        "billed": 30000,
+        "code": "VISIT"
+      },
+      {
+        "line": 2,
+        "segment": 8,
+        "date": "2026-04-10",
+        "billed": 5000,
+        "code": "LAB"
+      }
+    ],
+    "group": "SYN-B",
+    "system": "SYN-X1",
+    "location": "SYN-L1",
+    "contract": "SYN-C1",
+    "schedule": "SYN-V1",
+    "funding": "SYN-FB",
+    "plan": "SYN-BASIC",
+    "hold": null
+  },
+  {
+    "reference": "C",
+    "type": "837I",
+    "transaction": "02",
+    "segment": 11,
+    "billed": 60000,
+    "services": [
+      {
+        "line": 1,
+        "segment": 12,
+        "date": "2026-04-10",
+        "billed": 60000,
+        "code": "SITE"
+      }
+    ],
+    "group": "SYN-A",
+    "system": "SYN-X2",
+    "location": "SYN-L2",
+    "contract": "SYN-C2",
+    "schedule": "SYN-V2",
+    "funding": "SYN-FA",
+    "plan": "SYN-BASIC",
+    "hold": {
+      "owner": "Pricing",
+      "reason": "ROUTE_MISSING",
+      "rosterMatches": 2
+    }
+  }
+]

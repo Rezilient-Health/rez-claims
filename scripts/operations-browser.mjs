@@ -333,6 +333,34 @@ try {
   await p.getByRole('button', { name: /^Reviewer ·/ }).click();
   assert.equal(new URL(p.url()).searchParams.get('team'), 'Reviewer');
   await tab('Files');
+  const mixed = p.getByRole('region', { name: 'Mixed 837 rehearsal' });
+  const beforeMixed = await snapshotRun();
+  await mixed.getByText('Explore a mixed 837 file', { exact: false }).click();
+  const counts = mixed.getByRole('status');
+  await counts.getByText('1 routed · 2 held').waitFor();
+  for (const name of ['Claim A', 'Claim B', 'Claim C'])
+    await mixed.getByText(name, { exact: false }).first().click();
+  await mixed.getByText('Line 2 · LAB', { exact: false }).waitFor();
+  await checkPhonePanel(p, mixed);
+  const desktop = p.viewportSize();
+  for (const width of phoneWidths) {
+    await p.setViewportSize({ width, height: 760 });
+    await mixed.getByRole('button', { name: 'Simulate verified ID' }).click();
+    await counts.getByText('2 routed · 1 held').waitFor();
+    await counts.getByText(/\$600\.00 on hold/).waitFor();
+    await mixed.getByRole('button', { name: 'Simulate verified contract' }).click();
+    await counts.getByText('3 routed · 0 held').waitFor();
+    await mixed.getByText(/Benefits verified the individual ID/).waitFor();
+    await mixed.getByText(/Pricing verified the location/).waitFor();
+    assert.equal(await mixed.getByText(/Routed · SYN-V/).count(), 3);
+    await mixed.getByRole('button', { name: 'Restore hold' }).first().click();
+    await mixed.getByRole('button', { name: 'Restore hold' }).click();
+    await counts.getByText('1 routed · 2 held').waitFor();
+  }
+  await p.setViewportSize(desktop);
+  assert.deepEqual(await snapshotRun(), beforeMixed);
+  await mixed.getByText('Explore a mixed 837 file', { exact: false }).click();
+
   await p.getByLabel('Search across runs').fill(claimId);
   await p
     .getByRole('button', { name: /professional ·/ })

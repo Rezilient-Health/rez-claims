@@ -112,6 +112,18 @@ A separate AWS test used fresh generated keys for run `2c196edf-7c38-4328-94fa-2
 
 Open Demo → File intake. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.
 
+## Review a mixed 837 receipt
+
+In the local simulation, open [Operations → Files](http://127.0.0.1:4311/operations?tab=Files) and expand **Explore a mixed 837 file**. This is a replay of a generated archive drill, separate from the selected run. Claim B routes to its own employer and schedule. A and C share an employer but use different systems and locations.
+
+1. Expand A to see why a family eligibility ID cannot identify an individual. Choose **Simulate verified ID**. The amount on hold falls from $900 to $600.
+2. Expand C and choose **Simulate verified contract**. All three claims now have routes. The $1,250 total is billed charges. Nothing is priced or authorized for payment.
+3. Choose **Restore hold** on either claim to compare the two outcomes independently. Leaving Files resets the example.
+
+After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` against the disposable local lab server. It creates its own database and folder, verifies archive bytes, exercises both holds together and independently, checks duplicate suppression and compares the generated projection with `apps/web/src/mixedReceipt.json`. Use `--write-example` only when intentionally refreshing the synthetic projection. The browser receives no raw archive, receipt identifier or member identifier from this drill.
+
+The mixed decoder uses the internal FIXTURE format. The single-claim queue rejects mixed input. Production parsing, durable storage of several claims per receipt, individual job creation and partner acknowledgments remain separate work.
+
 ## December 17 operational rehearsal
 
 The seven local additions after E1.5 are tracked in [PHASES](PHASES.md). Use the [Operations guide](OPERATIONS_WORKSPACE.md) for the UI and [connector map](CONNECTOR_MAP.md) for external ownership.

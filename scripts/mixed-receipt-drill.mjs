@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createReceiptStore, fixture } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
@@ -129,6 +129,48 @@ await browserSandbox(async ({ url, root, db }) => {
     );
     for (const table of ['claim_jobs', 'local_claims', 'local_documents', 'local_bank_dispatch'])
       assert.equal((await db.query('SELECT count(*)::int n FROM ' + table)).rows[0].n, 0);
+    // The UI replays only sanitized generated evidence. Exercise both holds together
+    // and each independently so changing one row cannot mask another hold.
+    const combined = await review(missing, { enrollments, routes: routes.slice(0, 2) });
+    assert.deepEqual(combined.claims, [held.claims[0], baseline.claims[1], gap.claims[2]]);
+    const example = baseline.claims.map(({ claim, group, lines }, i) => {
+      const initial = combined.claims[i];
+      const { contract, schedule, funding, plan } = lines[0];
+      const { system, location } = inputs[i].encounter;
+      return {
+        reference: claim.claimReference,
+        type: claim.type,
+        transaction: claim.source.transaction,
+        segment: claim.source.claimSegment,
+        billed: claim.billedCents,
+        services: claim.lines.map((l) => ({
+          line: l.lineNo,
+          segment: l.sourceSegment,
+          date: l.serviceDate,
+          billed: l.billedCents,
+          code: l.code,
+        })),
+        group,
+        system,
+        location,
+        contract,
+        schedule,
+        funding,
+        plan,
+        hold:
+          initial.status === 'held'
+            ? {
+                owner: initial.owner,
+                reason: initial.reason,
+                rosterMatches: initial.evidence[0].rosterMatches,
+              }
+            : null,
+      };
+    });
+    const path = new URL('../apps/web/src/mixedReceipt.json', import.meta.url);
+    if (process.argv.includes('--write-example'))
+      await writeFile(path, JSON.stringify(example, null, 2) + '\n');
+    assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), example);
     console.log(
       'One original, one duplicate, three claims, two employers, three schedules. Benefits and Pricing holds isolated. No postings.',
     );
