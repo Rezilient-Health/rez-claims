@@ -49,5 +49,10 @@
     "jose": "6.3.1",
     "playwright": "1.60.0",
     "typescript": "~5.7.3"
+  },
+  "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    }
   }
 }

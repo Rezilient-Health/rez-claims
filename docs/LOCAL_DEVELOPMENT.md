@@ -46,6 +46,8 @@ npm run check
 npm run local:smoke
 ```
 
+The database workspace pins Prisma CLI, client and PostgreSQL adapter to 7.10.1. The root package overrides Effect only under `@prisma/config@7.10.1` because that version pins Effect 3.20.0. The tested override is 3.22.6. On the next Prisma upgrade, check `npm ls effect`, `npm audit`, generation, migrations and the isolated restore suite before retiring the override.
+
 `local:setup` creates `.env` only if absent and creates `.local/exchange/{inbound,archive,outbound}`. It adds a clearly labeled synthetic text file, **not an X12 claim**. Existing files are preserved. Both `.env` and `.local` are ignored by Git. Do not place real claims in this local environment.
 
 For host intake, run `npm run db:up`, then `DATABASE_URL=postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_local npm run migrate -w @rez-claims/db`. Set the same DATABASE_URL in the ignored root .env. Without it the API reports intake unavailable, the worker stays idle and Demo remains usable.

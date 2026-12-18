@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.41 surface verified 835 reply receipt details in the claim audit view · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**A1.4 verify the Prisma patch against dependency findings and local claims workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.40 retain synthetic acknowledgment receipt links for audit after restart |
-| Current item | F2.41 surface verified 835 reply receipt details in the claim audit view |
+| Previous item | F2.41 surface verified 835 reply receipt details in the claim audit view |
+| Current item | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 99ab27b |
-| Scope / paths | Claim audit drawer, isolated API and browser exchange checks. Keep the independent Demo history and avoid showing disputed receipt IDs. |
-| Next concrete step | Address five npm audit findings in the Prisma dependency tree before updating the local app |
-| Next item in phase | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
-| Next queued package | A1.4 verify the Prisma patch against dependency findings and local claims workflows |
+| Branch / base | feat/patient-link-alerts / c5cb7ad |
+| Scope / paths | Prisma patch verification in the DB workspace and lockfile. Synthetic tests and existing local app volumes only. No changes to schema, private files or live connections. |
+| Next concrete step | Review local patch and three historical synthetic audit gaps, then verify receipt evidence across restore |
+| Next item in phase | F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange |
+| Next queued package | F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.41 evidence below. |
+| Verification | See dated A1.4 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1335,3 +1335,7 @@ Database and worker bind the original loopback reply receipt to the acknowledgme
 ### December 18, 2026 — F2.41 surface verified 835 reply receipt details in the claim audit view — awaiting_review
 
 Claim audit now combines the 835 response and verified reply references and suppresses disputed links. Browser verification ran against an actual isolated loopback rejection, including 320, 390 and 430 pixel widths and a removed receipt reference. All six exchange runs, 196 workspace tests, desktop/mobile Operations, 24 Demo cases and Demo handoff passed. The image build reported five high-severity npm dependency findings. Application rollout pending patch verification. Human review open.
+
+### December 18, 2026 — A1.4 verify the Prisma patch against dependency findings and local claims workflows — awaiting_review
+
+Updated Prisma CLI, PostgreSQL adapter and client to 7.10.1 with a scoped Effect 3.22.6 override under @prisma/config. npm audit and clean container install and prune reported zero findings. Workspace build and 196 tests, database migrations and integration tests, concurrent-workers, mixed family drill, receipt restart, both simulated S3 suites, test:restore, isolated Operations browser, 24 Demo scenarios and handoff passed. One parallel exchange test timed out during image build. The six-case test:exchange -- --browser rerun passed unchanged in isolation. Rebuilt and applied only local web, API and worker services. Healthy containers retained 1,128 claims, 82 runs and 1,134 receipts. Read-only Chromium verified queue, specialist workflow and acknowledgment audit on desktop and phone. local:health returned review with one funding wait, no publication failures or blocked runs. Three historical reconciled synthetic claims lacked recorded actor IDs at approval and reservation. Kept their existing integrity warnings and did not alter history. Human review and the next restore drill remain open.
