@@ -326,7 +326,32 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
           intake[kind] = { documentId: response.id, sha256: response.sha256 };
           artifacts.set(prefix + '-' + kind + '.json', original);
         }
+        // Preserve the recorded revision order, including the actual release point.
+        const timeline = done.events
+          .filter((e) =>
+            [
+              'APPROVE',
+              'RESERVE',
+              'INITIATE',
+              'SETTLE',
+              'REMITTANCE_SENT',
+              '999_ACCEPTED',
+              'RECONCILE',
+            ].includes(e.action),
+          )
+          .map(({ action, actor, revision, at, amount, actor_id, bank_reference }) => ({
+            action,
+            actor,
+            revision,
+            at,
+            amount,
+            actorId: actor_id,
+            bankReference: bank_reference,
+          }));
         rows.push({
+          timeline,
+          sentAt: doc.sentAt,
+          respondedAt: done.documents.find((d) => d.id === doc.id).respondedAt,
           intake,
           ...expected,
           controls,
@@ -409,7 +434,7 @@ artifacts.set(
   'manifest.json',
   JSON.stringify(
     {
-      version: 3,
+      version: 4,
       synthetic: true,
       unit: 'cents',
       reviewSha256: digest(artifacts.get('review.html')),
@@ -424,16 +449,8 @@ for (const [file, bytes] of artifacts) {
   await writeFile(join(path, file), bytes, { flag: 'wx', mode: 0o600 });
   assert.equal(digest(await readFile(join(path, file))), digest(bytes));
 }
-console.log(
-  'Synthetic 837P and 837I remittance review passed for both triggers. Open ' +
-    path +
-    '/review.html',
-);
-
 const manifestDigest = digest(artifacts.get('manifest.json'));
 await verifyPacket((file) => readFile(join(path, file)), manifestDigest);
-console.log('Verify later with node scripts/verify-remittance.mjs ' + path + ' ' + manifestDigest);
-
 // Recompute the artifact digests to challenge the independent semantic checks.
 const challenge = async (mutate, expected) => {
   const changed = new Map(artifacts);
@@ -459,6 +476,21 @@ const challenge = async (mutate, expected) => {
     /Manifest digest mismatch/,
   );
 };
+for (const edit of [
+  (r) => r.timeline.pop(),
+  (r) => r.timeline.reverse(),
+  (r) => (r.timeline[1].actorId = r.timeline[0].actorId),
+  (r) => (r.timeline[1].revision = r.timeline[0].revision),
+  (r) => r.timeline[2].amount++,
+  (r) => (r.timeline[3].actor = 'unexpected'),
+  (r) => (r.timeline.find((e) => e.action === 'SETTLE').bankReference = randomUUID()),
+  (r) => (r.timeline[4].at = 'invalid'),
+  (r) => (r.timeline[5].at = r.timeline[0].at),
+  (r) => (r.sentAt = r.timeline[0].at),
+  (r) => (r.respondedAt = r.timeline[0].at),
+  (r) => delete r.timeline,
+])
+  await challenge(edit, /timeline/);
 for (const kind of ['999', '277CA']) {
   for (const edit of [
     (d) => (d.receipt = randomUUID()),
@@ -537,3 +569,11 @@ if (process.argv.includes('--browser')) {
   const { reviewInBrowser } = await import('./remittance-review-browser.mjs');
   await reviewInBrowser(path, packet);
 }
+
+console.log(
+  'Synthetic 837P and 837I remittance review passed for both triggers. Open ' +
+    path +
+    '/review.html',
+);
+
+console.log('Verify later with node scripts/verify-remittance.mjs ' + path + ' ' + manifestDigest);

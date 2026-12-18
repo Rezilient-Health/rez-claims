@@ -32,6 +32,11 @@ export async function reviewInBrowser(folder, packet) {
             text.includes(row.intake[kind].documentId) && text.includes(row.intake[kind].sha256),
           );
         }
+        const sequence = await card.locator('ol li strong').allTextContents();
+        assert.equal(sequence.length, 7);
+        assert.equal(sequence[3], i < 2 ? '835 published' : 'Payment settled');
+        assert.equal(sequence[4], i < 2 ? 'Payment settled' : '835 published');
+        assert.ok(text.includes('simulated approver') && text.includes(row.timeline[6].at));
         const prefix = packet[Math.floor(i / 2)].trigger.toLowerCase() + '-' + row.type;
         assert.deepEqual(
           await card.locator('a').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),

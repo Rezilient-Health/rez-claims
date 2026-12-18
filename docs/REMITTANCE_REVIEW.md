@@ -37,6 +37,12 @@ Expand **Payment and delivery evidence**. For these fixed samples only, the prof
 
 Version 2 adds these controls to the manifest. The drill compares intake records to the parsed envelope. The offline verifier independently checks the original envelope, companion line location, counts, service details and matching 835. Earlier unversioned packets still undergo source and output checks. The synthetic 835 is JSON and has no X12 envelope to certify.
 
+## Review the payment sequence
+
+Version 4 adds a seven-step timeline under **Payment and delivery evidence**. The drill records approval by the simulated reviewer, reservation by a separate approver and initiation by the local bank. In the initiation example, the worker publishes the 835 before settlement. In the settlement example, settlement comes first. Both examples end with a simulated accepted 999 and Finance reconciliation.
+
+The verifier checks the recorded revisions, UTC event order, actors, amounts and settlement reference. The worker writes the document and audit event separately. The verifier checks the publication and response times against the surrounding workflow steps. These example sequences do not establish a production release policy.
+
 ## Recheck a saved packet offline
 
 Save the verification command printed by `npm run test:remittance` separately from the generated files. It includes the SHA-256 digest of the manifest. Run it from the repository root with Node 24. No database, network connection or installed packages are required for this check.

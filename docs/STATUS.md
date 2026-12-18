@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.8 verify source controls, line counts and cross-document links for each manual test case |
-| Current item | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
+| Previous item | F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt |
+| Current item | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / b754c7f |
-| Scope / paths | Synthetic drill and offline verifier, HTML and browser tests. Preserve previous packet formats and independent Demo. |
-| Next concrete step | Check original intake responses and add a verified timeline to the manual packet |
-| Next item in phase | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
-| Next queued package | F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets |
+| Branch / base | feat/patient-link-alerts / 719d7c9 |
+| Scope / paths | Synthetic manual packet only. Use recorded claim, payment and document times, preserve release gates and existing packets. |
+| Next concrete step | Review the offline timeline and prepare a blank independent comparison worksheet |
+| Next item in phase | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
+| Next queued package | F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.9 evidence below. |
+| Verification | See dated F3.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1275,3 +1275,7 @@ F3 / Gate F synthetic tooling. The packet drill cross-checks stored controls aga
 ### December 18, 2026 — F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt — awaiting_review
 
 F3 / Gate F synthetic drill. Copied the actual local worker 999 and 277CA bytes, verified receipt, digest, content and document uniqueness and separated intake from the later simulated response on the review page. npm run test:remittance -- --browser passed four cases at five widths, including altered acknowledgment tests. Node verified v2 and v3. No app, permission or external transport changes. Human review and partner approval pending.
+
+### December 18, 2026 — F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets — awaiting_review
+
+F3 / Gate F local tooling. Captured seven recorded claim events, revisions, synthetic roles, approval identities, posting amounts, bank reference and delivery times. A first run demonstrated that the document update can precede its audit event. Verified both writes within surrounding workflow steps. npm run test:remittance -- --browser passed four cases, both triggers, altered evidence checks and five widths. Node verified v3 and v4. No application, role or release policy change. Human and partner review remain pending.

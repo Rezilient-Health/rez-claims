@@ -5,6 +5,15 @@ const escape = (value) =>
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const field = (label, value) => '<div><dt>' + label + '</dt><dd>' + escape(value) + '</dd></div>';
 
+const actions = {
+  APPROVE: 'Claim approved',
+  RESERVE: 'Funds reserved',
+  INITIATE: 'Payment initiated',
+  SETTLE: 'Payment settled',
+  REMITTANCE_SENT: '835 published',
+  '999_ACCEPTED': '835 acknowledged',
+  RECONCILE: 'Payment reconciled',
+};
 function comparison(trigger, row, artifacts) {
   const key = trigger.toLowerCase() + '-' + row.type;
   const input = JSON.parse(artifacts.get(key + '-input.json'));
@@ -54,7 +63,15 @@ function comparison(trigger, row, artifacts) {
       ${field('Payment', row.payment === 'RECONCILED' ? 'Reconciled' : row.payment)}
       ${field('837 SHA-256', row.sourceSha256)}
       ${field('835 SHA-256', row.outputSha256)}
-    </dl></details>
+    </dl>
+    <h4>Recorded payment sequence · UTC</h4>
+    <ol>${row.timeline
+      .map(
+        (e) => `<li><strong>${escape(actions[e.action])}</strong> · ${escape(e.actor)}
+    <br><small>Revision ${e.revision} · ${escape(e.at)}</small></li>`,
+      )
+      .join('')}</ol>
+    </details>
   </article>`;
 }
 
@@ -91,6 +108,7 @@ a:hover,summary:hover{text-decoration:underline}
 section a{margin-top:auto}
 .intake{margin-top:16px}
 summary{padding:10px 0}
+ol{padding-left:24px}li{margin-bottom:10px}
 .balance{padding:14px 0;margin:0;border-bottom:1px solid #deebf6;color:#052144}
 nav{margin-top:18px;gap:8px}
 @media print{article{break-inside:avoid}nav,a{display:none}}

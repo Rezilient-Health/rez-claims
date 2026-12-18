@@ -62,6 +62,59 @@ function verifyControls(envelope, index, prefix) {
   };
 }
 
+// The drill deliberately publishes before settlement in the initiation run.
+// This expectation describes those two examples only, not partner release policy.
+function verifyTimeline(row, trigger, prefix) {
+  const settle = ['SETTLE', 'local bank', row.paid, null, row.bankReference];
+  const sent = ['REMITTANCE_SENT', 'worker'];
+  const expected = [
+    ['APPROVE', 'simulated reviewer', row.paid, '00000000-0000-4000-8000-000000000001'],
+    ['RESERVE', 'simulated approver', row.paid, '00000000-0000-4000-8000-000000000002'],
+    ['INITIATE', 'local bank', row.paid],
+    ...(trigger === 'INITIATION' ? [sent, settle] : [settle, sent]),
+    ['999_ACCEPTED', 'synthetic gateway'],
+    ['RECONCILE', 'simulated finance'],
+  ];
+  const events = row.timeline;
+  const validTime = (t) =>
+    typeof t === 'string' && Number.isFinite(Date.parse(t)) && new Date(t).toISOString() === t;
+  check(
+    Array.isArray(events) && events.length === expected.length,
+    prefix + ' timeline incomplete',
+  );
+  for (const [
+    i,
+    [action, actor, amount = null, actorId = null, bankReference = null],
+  ] of expected.entries()) {
+    const event = events[i];
+    check(
+      event?.action === action &&
+        event.actor === actor &&
+        event.actorId === actorId &&
+        event.amount === amount &&
+        event.bankReference === bankReference &&
+        Number.isSafeInteger(event.revision) &&
+        event.revision > 0 &&
+        validTime(event.at) &&
+        (!i || (event.revision > events[i - 1].revision && event.at >= events[i - 1].at)),
+      prefix + ' timeline mismatch at ' + action,
+    );
+  }
+  // The document update and its audit event are distinct writes in one
+  // transaction. Bound both by the surrounding workflow steps.
+  const publication = trigger === 'INITIATION' ? 3 : 4;
+  check(
+    validTime(row.sentAt) &&
+      validTime(row.respondedAt) &&
+      row.sentAt >= events[publication - 1].at &&
+      row.sentAt <= events[publication + 1].at &&
+      row.respondedAt >= row.sentAt &&
+      row.respondedAt >= events[4].at &&
+      row.respondedAt <= events[6].at,
+    prefix + ' timeline delivery mismatch',
+  );
+}
+
 export async function verifyPacket(read, expectedHash) {
   const raw = await read('manifest.json');
   const hash = digest(raw);
@@ -71,7 +124,7 @@ export async function verifyPacket(read, expectedHash) {
     manifest.synthetic === true && manifest.unit === 'cents' && manifest.runs?.length === 2,
     'Expected two synthetic runs in cents',
   );
-  check([undefined, 2, 3].includes(manifest.version), 'Unsupported packet version');
+  check([undefined, 2, 3, 4].includes(manifest.version), 'Unsupported packet version');
   if (manifest.version >= 2 || manifest.reviewSha256 !== undefined)
     check(
       digest(await read('review.html')) === manifest.reviewSha256,
@@ -105,6 +158,7 @@ export async function verifyPacket(read, expectedHash) {
         prefix + ' manifest result mismatch',
       );
       for (const key of ['receipt', 'trace', 'documentId', 'bankReference']) unique(row[key], key);
+      if (manifest.version >= 4 || row.timeline !== undefined) verifyTimeline(row, trigger, prefix);
       if (manifest.version >= 3 || row.intake !== undefined) {
         check(
           row.intake &&
