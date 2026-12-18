@@ -1404,7 +1404,7 @@ export function createLocalClaims(
         },
         // The queue verifies all runs, including historical bank and receipt
         // evidence. Allow a cold read more time without changing write timeouts.
-        { isolationLevel: 'RepeatableRead', timeout: 30000 },
+        { isolationLevel: 'RepeatableRead', maxWait: 4000, timeout: 30000 },
       );
 
       function groupRows<T>(rows: T[], key: (row: T) => string) {
@@ -2241,7 +2241,9 @@ export function createLocalClaims(
             label: withCoverage ? coverageProjection(await enrollmentEvidence(tx)) : null,
           };
         },
-        { isolationLevel: 'RepeatableRead' },
+        // Leave headroom within the 30s download deadline for pool acquisition,
+        // validation and the independent access check. Write timeouts stay unchanged.
+        { isolationLevel: 'RepeatableRead', maxWait: 4000, timeout: 22000 },
       );
       const stopped = batches.filter((b) => b.problem).map((b) => b.id);
       const failures = stopped.length

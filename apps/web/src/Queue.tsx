@@ -50,6 +50,8 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
       // Only transport failures can retain a recent snapshot. A denial or an
       // incompatible response replaces it immediately, including on later retries.
       if (res.status >= 500 || res.status === 429) throw Error('Queue refresh failed');
+      if (res.status === 409)
+        return { message: 'Could not verify the queue records. Refresh to check again.' };
       if (!res.ok)
         return { message: 'Could not verify queue access. Check your employee session.' };
       const parsed = Overview.safeParse(await res.json().catch(() => null));

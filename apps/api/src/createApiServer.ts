@@ -1,4 +1,4 @@
-import { paymentRead } from './paymentRead.js';
+import { verifiedRead } from './verifiedRead.js';
 import { refreshReads } from './refreshReads.js';
 import { readRecoveryStatus } from './recoveryStatus.js';
 import { paymentRehearsal } from './paymentRehearsal.js';
@@ -141,6 +141,7 @@ export function createApiServer(
   recoveryFolder?: string,
 ) {
   const overviews = refreshReads<Overview>();
+  const registers = refreshReads<LocalRuns>();
   const alerts = refreshReads<Alerts>();
   const pages = refreshReads<Map<string, Alerts>>();
   const filters = new Map<string, Set<AlertSettings['team']>>();
@@ -251,6 +252,26 @@ export function createApiServer(
         response.setHeader('Cache-Control', 'no-store');
         return send(200, await runHoldChecks());
       }
+      const currentAccess = async () => {
+        if (response.destroyed) return false;
+        if (lab) {
+          const session = lab(request, response);
+          return !!session && 'role' in session && session.role === role;
+        }
+        if (typeof access !== 'function') return true;
+        const next = VerifiedEmployee.safeParse(
+          await access(request.headers.authorization).catch(() => null),
+        );
+        return (
+          !!employee &&
+          employee.expiresAt > Date.now() &&
+          next.success &&
+          next.data.expiresAt > Date.now() &&
+          next.data.role === role &&
+          next.data.employeeId === employee.employeeId &&
+          next.data.workspaceKey === employee.workspaceKey
+        );
+      };
       const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
       const path = request.url?.split('?', 1)[0];
@@ -295,34 +316,21 @@ export function createApiServer(
         if (params.size !== (audit ? 2 : 1) || !parsed.success)
           return send(400, { error: audit ? 'invalid_scope' : 'invalid_batch' });
         const { batch } = parsed.data;
-        const current = async () => {
-          if (response.destroyed) return false;
-          if (lab) {
-            const session = lab(request, response);
-            return !!session && 'role' in session && session.role === role;
-          }
-          if (typeof access !== 'function') return true;
-          const next = VerifiedEmployee.safeParse(
-            await access(request.headers.authorization).catch(() => null),
-          );
-          return (
-            !!employee &&
-            employee.expiresAt > Date.now() &&
-            next.success &&
-            next.data.expiresAt > Date.now() &&
-            next.data.role === role &&
-            next.data.employeeId === employee.employeeId &&
-            next.data.workspaceKey === employee.workspaceKey
-          );
-        };
         // Both projections use the payment history without enrollment enrichment.
-        const result = await paymentRead(() => local.list(undefined, batch, false), current);
+        // Share the evidence read only. Recheck access and render each export independently.
+        const result = await verifiedRead(
+          'payment_export',
+          () => registers(JSON.stringify([scope(), batch]), async () =>
+            LocalRuns.parse(await local.list(undefined, batch, false)),
+          ),
+          currentAccess,
+        );
         if (response.destroyed) return;
         if (result.state === 'expired') return send(401, { error: 'unauthorized' });
         if (result.state === 'unavailable') return send(503, { error: 'payment_read_unavailable' });
         const conflictCode = audit ? 'unverified_payment' : 'unverified_totals';
         if (result.state === 'invalid') return send(409, { error: conflictCode });
-        const { runs } = result;
+        const runs = result.data;
         const run = runs[0];
         if (!run || runs.length !== 1 || run.id !== batch)
           return send(404, { error: audit ? 'claim_unavailable' : 'batch_unavailable' });
@@ -538,11 +546,18 @@ export function createApiServer(
       }
       if (local?.overview && local.operate && request.url === '/api/operations') {
         if (request.method === 'GET') {
-          const result = await overviews(scope(), async () =>
-            Overview.parse({ ...(await local.overview!(withCoverage)), role }),
+          const result = await verifiedRead(
+            'review_queue',
+            () => overviews(scope(), async () =>
+              Overview.parse({ ...(await local.overview!(withCoverage)), role }),
+            ),
+            currentAccess,
           );
-          if (employee && employee.expiresAt <= Date.now()) return send(401, { error: 'unauthorized' });
-          return send(200, result);
+          if (response.destroyed) return;
+          if (result.state === 'expired') return send(401, { error: 'unauthorized' });
+          if (result.state === 'invalid') return send(409, { error: 'unverified_queue' });
+          if (result.state === 'unavailable') return send(503, { error: 'queue_read_unavailable' });
+          return send(200, result.data);
         }
         if (request.method === 'POST') {
           if (
