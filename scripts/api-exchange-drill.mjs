@@ -271,6 +271,23 @@ for (const transport of ['HTTPS', 'SFTP'])
       const api = ssh
         ? ssh.exchange(archive, responsePath)
         : new SyntheticApiExchange({ ...paths, inbound: responsePath }, lab.port, token, archive);
+      const responseKey = documentId + '.json';
+      const [listed] = await api.listInbound();
+      assert.equal(listed.key, responseKey);
+      const ackBytes = responses.get(responseKey);
+      assert.equal(listed.revision, digest(ackBytes));
+      await assert.rejects(api.readInbound(responseKey, '0'.repeat(64)), /SOURCE_CHANGED/);
+      if (ssh) {
+        responses.set(responseKey, Buffer.alloc(ackBytes.length));
+        await assert.rejects(api.readInbound(responseKey, listed.revision), /SFTP_SOURCE_CHANGED/);
+        responses.set(responseKey, ackBytes);
+        responses.set('unpublished.json', Buffer.from('{}'));
+        await assert.rejects(api.listInbound(), /SFTP_INVALID_ITEM/);
+        await assert.rejects(api.readInbound(responseKey), /SFTP_UNLISTED/);
+        responses.delete('unpublished.json');
+        await api.listInbound();
+        assert.deepEqual(await api.readInbound(responseKey, listed.revision), ackBytes);
+      }
       const receipts = createReceiptStore(url);
       try {
         const poller = new InboundReceiptPoller(api, receipts);

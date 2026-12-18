@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B3.8 verify stable-file polling across interrupted listings and files changed during read · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B3.9 verify SFTP listing and read consistency in the isolated exchange · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.35 connect investigation findings to specialist notes and unresolved follow-up |
-| Current item | B3.8 verify stable-file polling across interrupted listings and files changed during read |
+| Previous item | B3.8 verify stable-file polling across interrupted listings and files changed during read |
+| Current item | B3.9 verify SFTP listing and read consistency in the isolated exchange |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 15ec694 |
-| Scope / paths | Local file adapter, intake poller and synthetic harnesses. Preserve two equal sizes or age over sixty seconds, verify archive before recording, use no partner data. |
-| Next concrete step | Review local intake evidence and verify SFTP listing and read consistency |
-| Next item in phase | B3.9 verify SFTP listing and read consistency in the isolated exchange |
-| Next queued package | B3.9 verify SFTP listing and read consistency in the isolated exchange |
+| Branch / base | feat/patient-link-alerts / 4043e03 |
+| Scope / paths | Synthetic SFTP server and exchange drill. Only loopback credentials, generated files and disposable databases. Partner checksum support unknown. |
+| Next concrete step | Review SFTP checksum assumptions and test recovery of missing or corrupted responses |
+| Next item in phase | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
+| Next queued package | B3.10 verify exchange recovery when an acknowledgment is missing or corrupted |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B3.8 evidence below. |
+| Verification | See dated B3.9 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1299,3 +1299,7 @@ E2 / assisted review. Connected approved fixed-template drafts to Specialist not
 ### December 18, 2026 — B3.8 verify stable-file polling across interrupted listings and files changed during read — awaiting_review
 
 Domain poller, worker, registry backup and local, API and S3 adapters carry listed revisions through reads. Tests cover interrupted observations, the age boundary, descriptor replacement and stale ETags. npm run build, npm test (193), local:smoke, receipt-restart, mixed-receipt-drill --browser, isolated-operations (desktop and mobile), demo-scenarios (24) and demo-handoff passed on synthetic data. PostgreSQL client concurrent-query deprecation warning remains. No partner access or live worker rollout. Human review pending.
+
+### December 18, 2026 — B3.9 verify SFTP listing and read consistency in the isolated exchange — awaiting_review
+
+Synthetic SFTP lab and API exchange drill now check stale revisions, unpublished entries, partial listing failure and equal-length corruption. Integration build and 17 tests passed. npm run test:exchange passed both loopback transports, 14 cases each through return. The in-memory publication manifest is a lab assumption only. Partner integrity mechanism and human review remain open. PostgreSQL client deprecation warning observed.

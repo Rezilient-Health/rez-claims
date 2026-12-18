@@ -99,3 +99,7 @@ This stops the project's containers and preserves volumes. Add `--volumes` only 
 The local adapter uses flat opaque filenames, rejects traversal and symbolic links, never modifies inbound files, and publishes complete output files without overwriting existing keys. Same-key/same-content replay succeeds; different content fails. Archive hashes are computed from the persisted bytes after publication. S3 and partner-specific duplicate handling remain in B3.
 
 This adapter assumes a developer-owned directory, with no untrusted process changing directories concurrently. Local files are not immutable against the host owner and do not substitute for S3 Object Lock. Do not use this adapter for production or multi-host processing.
+
+## Synthetic SFTP integrity checks
+
+Run `npm run test:exchange` after building with local PostgreSQL running on port 54329. The rehearsal creates disposable databases and uses generated loopback credentials. The test server records SHA-256 at publication in a private in-memory manifest. Readers reject incomplete listings, unpublished files and changed bytes, including equal-length replacements. This manifest exists only in the lab. Confirm the partner's integrity and publication mechanism before connecting a real SFTP endpoint.

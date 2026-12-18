@@ -111,6 +111,9 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     write: ['outbound', 'remit'].includes(flow),
     rows: flow === 'response' ? responses : new Map(),
   }));
+  // Lab-only manifest captured at atomic publication. SFTP metadata alone
+  // cannot distinguish equal-length replacements in the same second.
+  const published = new Map();
   const host = temporaryKey();
   const user = temporaryKey();
   const partner = temporaryKey();
@@ -139,7 +142,10 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     client.on('ready', () =>
       client.on('session', (accept) =>
         accept().on('sftp', (start) =>
-          serve(start(), externalSession ? external : dirs, externalSession ? () => {} : onPublish),
+          serve(start(), externalSession ? external : dirs, (path, bytes) => {
+            published.set(path, hash(bytes));
+            if (!externalSession) onPublish(path, bytes);
+          }),
         ),
       ),
     );
@@ -202,7 +208,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     return {
       async pickup(documentId) {
         const key = documentId + '.json';
-        const read = exchange(outside.s, paths, null, paths.remit);
+        const read = exchange(outside.s, paths, null, paths.remit, published);
         const rows = await read.listInbound();
         assert.ok(rows.some((row) => row.key === key));
         const remit = JSON.parse(await read.readInbound(key));
@@ -215,7 +221,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
         await assert.rejects(call('open', paths.response + key, 'r'));
         return remit;
       },
-      exchange: (archive, inbound = paths.inbound) => exchange(s, paths, archive, inbound),
+      exchange: (archive, inbound = paths.inbound) => exchange(s, paths, archive, inbound, published),
       close() {
         outside.client.end();
         client.end();
@@ -230,7 +236,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
   }
 }
 
-function exchange(s, paths, archive, inbound) {
+function exchange(s, paths, archive, inbound, published) {
   const call = (method, ...args) => promisify(s[method].bind(s))(...args);
   const read = async (path) => {
     const handle = await call('open', path, 'r');
@@ -254,17 +260,27 @@ function exchange(s, paths, archive, inbound) {
     async listInbound() {
       listed.clear();
       const rows = await call('readdir', inbound);
-      return rows.map(({ filename: key, attrs }) => {
-        if (!name.test(key) || listed.has(key) || !attrs.isFile() || attrs.size > limit)
-          throw Error('SFTP_INVALID_ITEM');
-        listed.set(key, attrs.size);
-        return { key, size: attrs.size, modifiedAt: new Date(attrs.mtime * 1000) };
+      const next = new Map();
+      const items = rows.map(({ filename: key, attrs }) => {
+        const revision = published.get(inbound + key);
+        if (
+          !name.test(key) || next.has(key) || !revision || !attrs.isFile() ||
+          !Number.isSafeInteger(attrs.size) || attrs.size < 0 || attrs.size > limit ||
+          !Number.isSafeInteger(attrs.mtime) || attrs.mtime < 0
+        ) throw Error('SFTP_INVALID_ITEM');
+        next.set(key, { size: attrs.size, revision });
+        return { key, size: attrs.size, modifiedAt: new Date(attrs.mtime * 1000), revision };
       });
+      for (const [key, item] of next) listed.set(key, item);
+      return items;
     },
-    async readInbound(key) {
-      if (!listed.has(key)) throw Error('SFTP_UNLISTED');
+    async readInbound(key, revision) {
+      const item = listed.get(key);
+      if (!item) throw Error('SFTP_UNLISTED');
+      if (revision !== undefined && revision !== item.revision) throw Error('SFTP_SOURCE_CHANGED');
       const bytes = await read(inbound + key);
-      if (bytes.length !== listed.get(key)) throw Error('SFTP_SIZE_CHANGED');
+      if (bytes.length !== item.size) throw Error('SFTP_SIZE_CHANGED');
+      if (hash(bytes) !== item.revision) throw Error('SFTP_SOURCE_CHANGED');
       return bytes;
     },
     archive: (key, bytes) => archive.archive(key, bytes),
