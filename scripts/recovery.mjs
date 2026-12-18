@@ -1,3 +1,4 @@
+import { employerDigest, verifyEmployerDigest } from './employer-backup.mjs';
 import { pilotEvidence } from '@rez-claims/domain/review-readiness';
 import { paymentRegister, registerCSV, bankReferences } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
@@ -7,12 +8,38 @@ import { cp, readFile, readdir, rename, writeFile, unlink } from 'node:fs/promis
 import { join } from 'node:path';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
-import { sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
+import { sandbox as databaseSandbox } from './lab-db.mjs';
+
+const localPort = process.env.CLAIMS_RESTORE_LOCAL_PORT;
+const sandbox = (task, options = {}) =>
+  databaseSandbox(task, { ...options, port: localPort === undefined ? 54329 : Number(localPort) });
 
 const hash = (data) => createHash('sha256').update(data).digest('hex');
-function docker(command, name, flags, input) {
+function archiveDatabase(command, name, flags, input) {
   assert.match(name, /^claims_drill_[a-f0-9]{32}$/);
+  if (localPort !== undefined) {
+    return execFileSync(
+      command,
+      [
+        '-h',
+        '127.0.0.1',
+        '-p',
+        String(Number(localPort)),
+        '-U',
+        'claims_local',
+        '-d',
+        name,
+        ...flags,
+      ],
+      {
+        input,
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { ...process.env, PGPASSWORD: 'claims_local_only' },
+      },
+    );
+  }
   return execFileSync(
     'docker',
     ['compose', 'exec', '-T', 'postgres', command, '-U', 'claims_local', '-d', name, ...flags],
@@ -30,6 +57,9 @@ async function files(root) {
   return result;
 }
 await sandbox(async (source) => {
+  // Only the generated source database has a non-UTC server default.
+  assert.match(source.name, /^claims_drill_[a-f0-9]{32}$/);
+  await source.db.query('ALTER DATABASE ' + source.name + " SET timezone TO 'America/Denver'");
   const { id, command, before } = await stage(source, 1, async ({ store, rows, ids }) => {
     const row = rows[0];
     await store.command({ action: 'approve', id: row.id, version: row.version++ });
@@ -51,19 +81,54 @@ await sandbox(async (source) => {
     const [run] = await store.list(undefined, ids[0]);
     const facility = run.claims.find((c) => c.scenario === 'facility');
     await store.command({ action: 'approve', id: facility.id, version: facility.version });
+    for (const year of [2025, 2026]) {
+      const group = 'SYN-G' + year;
+      const period = { group, start: year + '-01-01', end: year + '-12-31', plan: 'SYN-PLAN' };
+      await store.operate({
+        action: 'register_employer',
+        revision: 0,
+        group,
+        issuer: 'SYN-I',
+        roster: 'SYN-R',
+      });
+      await store.operate({
+        ...period,
+        action: 'add_route',
+        revision: 1,
+        system: 'SYN-X',
+        location: 'SYN-NORTH',
+        contract: 'SYN-C',
+        schedule: 'SYN-S',
+        funding: 'SYN-F',
+      });
+      await store.operate({
+        ...period,
+        action: 'add_coverage',
+        revision: 2,
+        personId: row.personId,
+        eligibilityId: 'SYN-EL' + year,
+        individual: 'SYN-1',
+      });
+    }
     const [before] = await store.list(undefined, ids[0]);
     assert.equal(before.claims.find((c) => c.id === row.id).remit, 'READY');
     return { id: ids[0], command, before };
   });
+  const clock = await source.db.query(
+    'SELECT abs(extract(epoch from created_at-now())) < 300 AS current FROM local_batches WHERE id=$1',
+    [id],
+  );
+  assert.equal(clock.rows[0].current, true, 'Stored run time should agree with database time');
   // Source is quiescent. Capture the database and the corresponding filesystem together.
-  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
   const fingerprint = hash(dump);
+  const expectedDirectory = await employerDigest(source.db);
   const manifest = await files(source.root);
   assert.equal(Object.keys(manifest).filter((k) => k.includes('/archive/')).length, 14);
   await sandbox(
     async (target) => {
       assert.equal(hash(dump), fingerprint);
-      docker(
+      archiveDatabase(
         'pg_restore',
         target.name,
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
@@ -71,6 +136,42 @@ await sandbox(async (source) => {
       );
       await cp(source.root, target.root, { recursive: true });
       assert.deepEqual(await files(target.root), manifest);
+      await verifyEmployerDigest(target.db, expectedDirectory);
+      const enrollment = (
+        await target.db.query(
+          "SELECT id FROM local_employer_history WHERE group_code='SYN-G2026' AND revision=2",
+        )
+      ).rows[0].id;
+      for (const changes of [
+        [
+          ['DELETE FROM audit_events WHERE entity_id=$1', enrollment],
+          ['DELETE FROM local_employer_history WHERE id=$1', enrollment],
+        ],
+        [
+          [
+            "UPDATE local_employer_history SET change=change || jsonb_build_object('start','2026-01-02') WHERE id=$1",
+            enrollment,
+          ],
+        ],
+        [['UPDATE local_claims SET person_id=NULL WHERE id=$1', command.id]],
+        [["UPDATE audit_events SET at=at + interval '1 second' WHERE entity_id=$1", enrollment]],
+      ]) {
+        await target.db.query('BEGIN');
+        try {
+          for (const [sql, id] of changes)
+            assert.equal((await target.db.query(sql, [id])).rowCount, 1);
+          await assert.rejects(
+            verifyEmployerDigest(target.db, expectedDirectory),
+            /EMPLOYER_BACKUP_MISMATCH/,
+          );
+        } finally {
+          await target.db.query('ROLLBACK');
+        }
+        await verifyEmployerDigest(target.db, expectedDirectory);
+      }
+      console.log(
+        'Employer backup detected paired enrollment loss, shifted service period, detached person and altered audit time.',
+      );
       // Only the disposable target is perturbed. Keep its original copy intact.
       const checkBlocked = async () => {
         await assert.rejects(localRuns(target.url, target.root), {
@@ -135,7 +236,12 @@ await sandbox(async (source) => {
           ).rows[0].total,
           12500,
         );
-        assert.equal((await restored.registeredReport(id)).ledgerNet, 12500);
+        const report = await restored.registeredReport(id);
+        assert.equal(report.ledgerNet, 12500);
+        assert.equal(report.groups.find((g) => g.group === 'SYN-G2026').totals.net, 12500);
+        const [labeled] = await restored.list(undefined, id, true);
+        assert.equal(labeled.claims.find((c) => c.id === command.id).coverageLabel, 'SYN-G2026');
+        assert.equal((await restored.employers()).history.length, 6);
         const facility = before.claims.find((c) => c.scenario === 'facility');
         assert.equal(facility.events.find((e) => e.action === 'APPROVE').consumedAt, null);
         const reserve = { action: 'reserve', id: facility.id, version: facility.version };
@@ -382,10 +488,10 @@ await sandbox(async (source) => {
       return { batch, grouped, independent, trace, docs };
     },
   );
-  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
   await sandbox(
     async (target) => {
-      docker(
+      archiveDatabase(
         'pg_restore',
         target.name,
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
@@ -525,11 +631,11 @@ await sandbox(async (source) => {
       return { batch, postings, reversal, before: await read() };
     },
   );
-  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
   const manifest = await files(source.root);
   await sandbox(
     async (target) => {
-      docker(
+      archiveDatabase(
         'pg_restore',
         target.name,
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
@@ -767,11 +873,11 @@ await sandbox(async (source) => {
       ),
     );
   }
-  const dump = docker('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
+  const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
   const manifest = await files(source.root);
   await sandbox(
     async (target) => {
-      docker(
+      archiveDatabase(
         'pg_restore',
         target.name,
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],

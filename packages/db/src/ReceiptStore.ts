@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
 import { fixture } from './fixture.js';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { Prisma, PrismaClient } from './generated/prisma/client.js';
 
 type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveRef: string };
 
 export function createReceiptStore(url: string) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
     async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<void> {
       const digest = /^[a-f0-9]{64}$/;

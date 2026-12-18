@@ -141,3 +141,7 @@ Run `node scripts/employer-history.mjs` with the built workspace and local Postg
 ### Enrollment verification faults · December 17
 
 The disposable employer history drill changes an audit actor, removes a matching audit action, duplicates an audit entry, extends a term beyond its route and removes a final enrollment while leaving its audit record. Each fault must stop directory reads, setup changes, registered totals and CSV downloads. Claim review must remain available with the coverage warning. Restoring the original rows must recover the original labels, reports and seven audit links.
+
+### Restored membership and timestamps · December 17
+
+The first restore exercise registers a person with different employers in 2025 and 2026. It compares the source membership digest to the restored data and tests four changes inside transactions that roll back. Removing the last enrollment together with its audit record, changing the coverage start date, detaching the person from the claim and changing the audit timestamp each fail the comparison. The original six revisions, 2026 attribution and $125 net payment must survive. A non-UTC source database also checks that a restored missing 835 appears in the worklist on time.

@@ -19,7 +19,7 @@ import {
 } from './reservationGroups.js';
 import { verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
 import {
   type ServicePeriod,
@@ -243,7 +243,7 @@ export function createLocalClaims(url: string, exchangeId?: string, extended = f
   // Local multi-write operations share a bounded transaction window, including
   // claim intake, payment group updates and individual review decisions.
   const db = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url }),
+    adapter: claimsAdapter(url),
     transactionOptions: { timeout: 15000 },
   });
   const jobs = createJobStore(url, policy);

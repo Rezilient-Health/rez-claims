@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
@@ -41,7 +41,7 @@ export function createJobStore(url: string, policy: Policy) {
     maxDelayMs < backoffMs
   )
     throw new Error('INVALID_JOB_POLICY');
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const unlock = { locked_at: null, locked_by: null, lease: null };
   async function retry(tx: Tx, job: Job, reason: 'LEASE_EXPIRED' | 'TRANSIENT') {
     const dead = job.attempts === job.max_attempts;

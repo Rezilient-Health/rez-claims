@@ -137,3 +137,11 @@ When a local group revision, membership link or corresponding audit record fails
 Preserve the database and compare the original group history, revisions, dated route coverage and audit events with the retained backup. Restore the matching evidence together. Recheck the directory, coverage labels and report before using an export. Do not infer ineligibility or create replacement enrollments to clear the warning.
 
 The local check validates structure and audit linkage. The current audit record does not contain a signed copy of the payload. A coordinated rewrite that leaves valid relationships, or loss of both a final revision and all its audit evidence, requires an independent backup or manifest to detect.
+
+### Recovery across database time zones
+
+Application PostgreSQL sessions use UTC, including on a host with a regional default time zone. This affects new sessions only. If work is missing from an age-filtered queue after a restore, compare database time with original event timestamps and the retained evidence before retrying. Do not adjust stored timestamps by a fixed offset. Earlier records require separate verification.
+
+The default `npm run test:restore` uses the Compose PostgreSQL service. With local PostgreSQL 16 tools on the path, `CLAIMS_RESTORE_LOCAL_PORT` can point the drill at a disposable loopback cluster with the same synthetic test credentials. The drill creates randomly named databases, sets the first source database to the America/Denver time zone and verifies event visibility after restore. It never changes the cluster default.
+
+The drill retains a separate SHA-256 digest of the quiescent synthetic membership directory, claim-to-person links, dated revisions and audit metadata in memory. It compares this evidence before starting the restored worker. A real deployment would need an independently protected manifest and an approved recovery procedure. No production backup service or automatic validation of arbitrary restores is enabled.
