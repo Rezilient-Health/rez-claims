@@ -1,3 +1,4 @@
+import { reservationAudit } from './reservationAudit.js';
 import { Prisma } from './generated/prisma/client.js';
 import { syntheticApprover, syntheticPreparer } from '@rez-claims/domain';
 
@@ -34,8 +35,8 @@ function groupQuery(batch?: string) {
    ARRAY(SELECT claim_id::text FROM local_events e JOIN local_claims c ON c.id=e.claim_id WHERE c.batch_id=t.batch_id AND action='RESERVE' AND evidence_ref=t.trace ORDER BY 1) AS observed,
    COALESCE(
      g.trace IS NOT NULL AND
-     (SELECT count(*) FROM audit_events WHERE entity='local_operations' AND entity_id=t.trace
-       AND action='GROUP_RESERVED' AND actor='simulated approver')=1 AND
+     (SELECT count(*)=1 AND bool_and(actor='simulated approver') FROM audit_events WHERE entity='local_operations' AND entity_id=t.trace
+       AND action='GROUP_RESERVED') AND
      (SELECT count(*) FROM local_events WHERE action='RESERVE' AND evidence_ref=t.trace)=jsonb_array_length(g.items) AND
      (SELECT count(DISTINCT item->>'id') FROM jsonb_array_elements(g.items) item)=jsonb_array_length(g.items) AND
      (SELECT sum((item->>'amount')::int) FROM jsonb_array_elements(g.items) item)=g.total AND
@@ -44,7 +45,7 @@ function groupQuery(batch?: string) {
        LEFT JOIN local_claims c ON c.id=(item->>'id')::uuid AND c.batch_id=g.batch_id
        LEFT JOIN local_events a ON a.claim_id=c.id AND a.action='APPROVE'
        LEFT JOIN local_events r ON r.claim_id=c.id AND r.action='RESERVE'
-       WHERE (c.claim_state='APPROVED' AND c.payment_state IN ('RESERVED','INITIATED','SETTLED','RECONCILED')
+       WHERE ((${reservationAudit}) AND c.claim_state='APPROVED' AND c.payment_state IN ('RESERVED','INITIATED','SETTLED','RECONCILED')
          AND c.review->'total'=item->'amount' AND a.consumed_at IS NOT NULL
          AND a.actor_id=${syntheticPreparer}::uuid AND r.actor_id=${syntheticApprover}::uuid
          AND r.evidence_ref=t.trace AND r.revision=(item->>'version')::int+1

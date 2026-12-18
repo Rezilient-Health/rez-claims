@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports |
-| Current item | F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence |
+| Previous item | F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence |
+| Current item | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 846880c |
-| Scope / paths | Payment snapshots, Operations report evidence, synthetic database and browser drills. No live payments or partner records. |
-| Next concrete step | Review the payment evidence holds and restored exports with Finance |
-| Next item in phase | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout |
-| Next queued package | F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout |
+| Branch / base | feat/patient-link-alerts / fb6d17a |
+| Scope / paths | Local payment evidence, reservation groups, signed employee and simulated bank tests. No external connections. |
+| Next concrete step | Review independent Finance and group reservation checks |
+| Next item in phase | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
+| Next queued package | F2.27 verify 835 publication and recovery against employee approval evidence after a reservation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.25 evidence below. |
+| Verification | See dated F2.26 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1195,3 +1195,7 @@ The daily CSV now rechecks the internal Operations session and date/source selec
 ### December 18, 2026 — F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence — awaiting_review
 
 Daily and registered reports check reservation history, intake acknowledgments and 835 evidence. Affected comparisons and downloads pause until verification. npm run check passed 187 tests. Disposable PostgreSQL recovery and mobile registered-report browser tests passed, including changed 999, 277CA, 835 and shared reservation records. All 24 Demo claims and the two-reviewer handoff passed, including WM-10472 decline and escalation. Synthetic only. Employee attribution review remains queued.
+
+### December 18, 2026 — F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout — awaiting_review
+
+The shared database check ties approval and reservation events to audit actors, employee roles and group attribution. Signed bank authorization requires a separate reviewer. Existing sandbox histories require matching role-only audit entries. Missing approvals stopped reservations. Missing approval or reservation audit entries blocked simulated bank requests and reports. Signed employee mobile checks, dispatch recovery under both release settings, restore, handoff and registered report browser drills passed on disposable PostgreSQL. npm run check passed 187 tests. All 24 Demo claims and the two-reviewer handoff passed. Production identity and funding remain external.

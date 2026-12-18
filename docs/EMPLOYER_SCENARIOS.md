@@ -137,6 +137,8 @@ Enter a hypothetical dollar balance for each employer account. Two payees on the
 
 The local simulation assigns separate fixture identities to the reviewer preparing an approval and the finance operator reserving funds. Reservations check the saved approval actor. Payout, return, registered financial reports and 835 verification also check the saved reservation actor when a reservation exists. Missing or unexpected actor evidence requires review. Existing records are never rewritten to fill in identities.
 
+Each approval and reservation needs one matching claim audit entry. For signed actions, the reviewer and Finance employee must differ. Each reservation in a batch must match the employee who reserved the group. A separate Finance employee can initiate payment if they did not approve the claim. The bank dispatch audit must identify that employee. Missing or conflicting entries pause the affected payout and reports. Check the original audit trail and group membership before recovery.
+
 Sandbox role switching can simulate both steps in one browser. This verifies event consistency only. Production separation of duties still requires distinct authenticated employees and approved permissions.
 
 ### Group reservation trace

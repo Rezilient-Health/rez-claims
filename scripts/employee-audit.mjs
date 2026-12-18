@@ -51,6 +51,15 @@ await browserSandbox((lab) =>
       );
       assert.equal((await search(finance.employeeId)).length, 0);
       const reserve = { action: 'reserve', id: claim.id, version: claim.version + 1 };
+      const renameApproval = (from, to) =>
+        lab.db.query('UPDATE audit_events SET action=$3 WHERE entity_id=$1 AND action=$2', [
+          claim.id,
+          from,
+          to,
+        ]);
+      await renameApproval('APPROVE', 'MISSING');
+      await assert.rejects(store.command(reserve, 'finance'), /BANK_EVIDENCE_MISMATCH/);
+      await renameApproval('MISSING', 'APPROVE');
       await denied(reserve);
       await denied(group, 'operations');
       await assert.rejects(store.command(reserve, 'finance'), /EMPLOYEE_EVIDENCE_REQUIRED/);
@@ -60,6 +69,30 @@ await browserSandbox((lab) =>
       const reserved = await search(finance.employeeId);
       assert.deepEqual(reserved.map((r) => r.action).sort(), ['GROUP_RESERVED', 'RESERVE']);
       assert.ok(reserved.every((r) => r.employee_role === 'finance'));
+      const initiate = { action: 'initiate', id: claim.id, version: claim.version + 2 };
+      const groupId = reserved.find((e) => e.action === 'GROUP_RESERVED').entity_id;
+      const changeAudit = (entity, action, employee) =>
+        lab.db.query(
+          'UPDATE audit_events SET employee_id=$3,employee_role=$4 WHERE entity_id=$1 AND action=$2',
+          [
+            entity,
+            action,
+            employee,
+            employee ? (action === 'APPROVE' ? 'reviewer' : 'finance') : null,
+          ],
+        );
+      for (const [entity, action, wrong, original] of [
+        [claim.id, 'APPROVE', finance.employeeId, reviewer.employeeId],
+        [claim.id, 'RESERVE', null, finance.employeeId],
+        [groupId, 'GROUP_RESERVED', observer.employeeId, finance.employeeId],
+      ]) {
+        await changeAudit(entity, action, wrong);
+        assert.equal((await api.request(finance.jwt, initiate)).status, 409);
+        assert.ok((await store.overview()).rows.find((r) => r.id === claim.id).reservationIssue);
+        await assert.rejects(store.registeredReport(batch), /INVALID_GROUP_TRACE/);
+        await changeAudit(entity, action, original);
+        assert.equal((await store.list(undefined, batch))[0].reservationGroups[0].verified, true);
+      }
       const history = await search(claim.id);
       assert.ok(
         history.some(

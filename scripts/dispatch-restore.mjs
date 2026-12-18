@@ -33,6 +33,21 @@ async function loseConfirmation(source, bank, trigger) {
           '--no-acl',
         ]);
         const command = { action: 'initiate', id, version: version + 2 };
+        // A lost or substituted reservation audit must stop dispatch before the bank sees it.
+        for (const action of ['APPROVE', 'RESERVE']) {
+          const change = (from, to) =>
+            source.db.query('UPDATE audit_events SET action=$3 WHERE entity_id=$1 AND action=$2', [
+              id,
+              from,
+              to,
+            ]);
+          await change(action, 'MISSING');
+          await assert.rejects(api.run('finance', command), /command_conflict/);
+          assert.equal(bank.submissions(), 0);
+          await assert.rejects(store.registeredReport(ids[0]), /BANK_EVIDENCE_MISMATCH/);
+          assert.ok((await store.overview()).rows.find((r) => r.id === id).bankIssue);
+          await change('MISSING', action);
+        }
         await assert.rejects(api.run('finance', command), /command_conflict/);
         assert.equal(bank.submissions(), 1);
         const record = await bank.client.lookup({ clientReference: id, amountCents: 12500 });
@@ -79,6 +94,21 @@ async function resume(target, bank, { batch, pending, command, record }, trigger
     await assert.rejects(api.run('finance', lookup), /command_conflict/);
     assert.deepEqual(await current(), pending);
     assert.equal(bank.submissions(), 1);
+    const reviewer = (
+      await target.db.query(
+        "SELECT employee_id FROM audit_events WHERE entity_id=$1 AND action='APPROVE'",
+        [id],
+      )
+    ).rows[0].employee_id;
+    await target.db.query(
+      "UPDATE audit_events SET employee_id=d.employee_id FROM local_bank_dispatch d WHERE d.claim_id=$1 AND entity_id=d.claim_id AND action='APPROVE'",
+      [id],
+    );
+    await assert.rejects(store.registeredReport(batch), /BANK_EVIDENCE_MISMATCH/);
+    await target.db.query(
+      "UPDATE audit_events SET employee_id=$2 WHERE entity_id=$1 AND action='APPROVE'",
+      [id, reviewer],
+    );
     visible = true;
     const results = await Promise.allSettled([
       api.run('finance', lookup),

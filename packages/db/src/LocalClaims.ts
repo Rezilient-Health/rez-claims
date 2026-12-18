@@ -765,6 +765,7 @@ export function createLocalClaims(
       ['NONE', 'AWAITING_FUNDS'].includes(payment)
     ) {
       await requireIndependentFinance(tx, id, 'reserve', employee);
+      await verifyBank(tx, id);
       const group = {
         employerId: batch_id,
         accountId: batch_id,
