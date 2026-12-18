@@ -152,13 +152,17 @@ The drill retains a separate SHA-256 digest of the quiescent synthetic membershi
 
 ### Verify a synthetic recovery handoff
 
-Start local PostgreSQL and build the workspace. Run `npm run recovery:prepare` from the repository root. It generates a fresh 14-submission drill and a two-year enrollment transfer in a disposable database. It never copies the running preview. The command retains a PostgreSQL dump and exchange files under `.local/recovery/<id>/` and a separate manifest under `.local/recovery-manifests/`. Both locations are ignored by Git.
+Start local PostgreSQL and build the workspace. Run `npm run recovery:prepare` from the repository root. It generates a fresh 14-submission drill, a two-year enrollment transfer and three additional synthetic family files in a disposable database. It never copies the running preview. The command retains a PostgreSQL dump and exchange files under `.local/recovery/<id>/` and a separate manifest under `.local/recovery-manifests/`. Both locations are ignored by Git.
 
 Keep the printed `npm run recovery:verify -- <fingerprint>` command separately from those files. Run it from the same checkout in a fresh shell using the same PostgreSQL major version. The verifier checks the manifest against the retained SHA-256 fingerprint, validates the dump and every archived file, then restores a temporary copy. It verifies enrollment links and the original worker archive checks before closing the copy. Repeating verification leaves the saved backup intact.
 
 Only verify locally generated synthetic handoffs whose original fingerprint you retained. A fingerprint supplied alongside an unknown dump cannot establish its origin. This is a local consistency exercise with no signing authority, retention service or production restore permissions. For a failed check preserve both directories, check the local PostgreSQL service and compare with the original retained command. Never generate a replacement fingerprint to bypass a mismatch.
 
 Version 2 handoffs also stage one simulated $125 settlement with the 835 waiting for publication. Verification checks the original register, pending document ID and payload digest before starting work in the temporary copy. It runs the worker, closes it, starts a new worker and checks again. Both passes must show one settlement, one 835 file and one publication audit entry. No claim, ledger or payment in the running preview is changed. Version 1 handoffs retain their original archive and membership checks only.
+
+Version 3 adds 12 indexed claims in three mixed files plus a duplicate delivery of the first file. The subscriber has one claim. The dependent has eleven claims across two history pages. Both share subscriber coverage. The backup records a digest of their original and duplicate receipt views and their separate histories. The verifier compares those views before resuming the pending 835 and after each worker pass. It checks all 12 identity links and confirms that the indexed encounters have no adjudication jobs. No family details appear in the status summary.
+
+If the check fails, keep the original handoff intact. Verify the retained fingerprint and matching application version, including the generated fixture definitions. Review the family index and archive in an isolated copy. Never repair a restore by creating replacement patients or assigning a subscriber's identity to a dependent.
 
 ### Recovery status in Operations
 

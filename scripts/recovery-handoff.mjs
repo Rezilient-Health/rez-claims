@@ -1,3 +1,4 @@
+import { stageFamily, familyDigest } from './registry-backup.mjs';
 import { RecoveryStatus } from '@rez-claims/contracts';
 import { rename } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -90,6 +91,7 @@ async function resumeRemittance(target, store, manifest) {
     );
     assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
     await verifyEmployerDigest(target.db, manifest.members);
+    if (manifest.version === 3) assert.equal(await familyDigest(target, store), manifest.family);
   }
 }
 
@@ -121,15 +123,23 @@ async function prepare() {
         );
         return { batch: ids[0], settlement: await settlementEvidence(store, ids[0]) };
       });
+      await stageFamily(source);
+      const registry = createLocalClaims(source.url);
+      let family;
+      try {
+        family = await familyDigest(source, registry);
+      } finally {
+        await registry.close();
+      }
       const members = await employerDigest(source.db);
       const files = await inventory(source.root);
-      assert.equal(files.filter(([path]) => path.includes('/archive/')).length, 14);
+      assert.equal(files.filter(([path]) => path.includes('/archive/')).length, 17);
       const dump = archiveDatabase('pg_dump', source.name, ['-Fc', '--no-owner', '--no-acl']);
       await writeFile(join(folder, 'claims.dump'), dump, exclusive);
       const exchange = join(folder, 'exchange');
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
-      return { version: 2, id, batch, members, files, dump: digest(dump), settlement };
+      return { version: 3, family, id, batch, members, files, dump: digest(dump), settlement };
     });
     const bytes = JSON.stringify(manifest) + '\n';
     const fingerprint = digest(bytes);
@@ -152,7 +162,10 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok(manifest.version === 1 || manifest.version === 2);
+  assert.ok([1, 2, 3].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'family'), manifest.version === 3);
+  assert.equal(Object.hasOwn(manifest, 'settlement'), manifest.version >= 2);
+  if (manifest.version === 3) assert.match(manifest.family, /^[a-f0-9]{64}$/);
   assert.match(manifest.id, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
   const folder = join(storage, manifest.id);
   await directory(folder);
@@ -188,7 +201,9 @@ async function verify(fingerprint) {
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',
         );
-        if (manifest.version === 2) {
+        if (manifest.version === 3)
+          assert.equal(await familyDigest(target, store), manifest.family);
+        if (manifest.version >= 2) {
           await resumeRemittance(target, store, manifest);
           return;
         }
@@ -202,7 +217,11 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
-  if (manifest.version === 2)
+  if (manifest.version === 3)
+    console.log(
+      'Separate family identities, duplicate receipt and 12 mixed claims verified across pages.',
+    );
+  if (manifest.version >= 2)
     console.log(
       'One simulated $125 settlement and one resumed 835 verified across worker restart.',
     );

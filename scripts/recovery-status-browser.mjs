@@ -42,8 +42,16 @@ try {
   const payment = panel.getByText('$125.00 simulated settlement');
   await payment.waitFor();
   await checkPhonePanel(page, panel);
+  const family = panel.getByText('Family history verified');
+  assert.equal(await family.count(), 0);
+  assert.equal(await set({ ...success, version: 3 }), 200);
+  await family.waitFor();
+  await panel.getByText('12 claims across 3 additional files').waitFor();
+  await payment.waitFor();
+  await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await family.count(), 0);
   assert.equal(await payment.count(), 0);
   assert.doesNotMatch(await panel.innerText(), /SYN-HIDDEN|Restore verified/);
   assert.equal(await set({ state: 'failed', checkedAt }), 200);

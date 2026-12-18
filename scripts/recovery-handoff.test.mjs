@@ -25,7 +25,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 2, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 3, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /12 mixed claims verified across pages/);
     assert.match(verified.stdout, /14 submissions · 6 employer revisions/);
     assert.match(verified.stdout, /one resumed 835 verified across worker restart/);
   };
@@ -39,13 +40,17 @@ try {
   verify();
   const manifest = join(root, '.local', 'recovery-manifests', key + '.json');
   const record = JSON.parse(await readFile(manifest, 'utf8'));
+  assert.match(record.family, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(record), /Avery|Riley|SYN-M|SYN-SUB/);
   const folder = join(root, '.local', 'recovery', record.id);
   const archive = join(folder, 'exchange');
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
   // A well-formed manifest can still describe the wrong register or pending file.
-  for (const field of ['register', 'content', 'document']) {
+  for (const field of ['register', 'content', 'document', 'family', 'version']) {
     const mismatch = structuredClone(record);
-    mismatch.settlement[field] = field === 'document' ? crypto.randomUUID() : '0'.repeat(64);
+    if (field === 'version') mismatch.version = 2;
+    else if (field === 'family') mismatch.family = '0'.repeat(64);
+    else mismatch.settlement[field] = field === 'document' ? crypto.randomUUID() : '0'.repeat(64);
     const bytes = JSON.stringify(mismatch);
     const hash = createHash('sha256').update(bytes).digest('hex');
     await writeFile(join(root, '.local', 'recovery-manifests', hash + '.json'), bytes, {
@@ -76,7 +81,7 @@ try {
   await rename(saved, sample);
   verify();
   console.log(
-    'Fresh process verified twice. Wrong payment register, remittance content or ID, invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
+    'Fresh process verified twice. Wrong family digest, payment register, remittance content or ID, invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
   );
 } finally {
   await rm(root, { recursive: true, force: true });

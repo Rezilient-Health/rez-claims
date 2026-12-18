@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**C2.25 guard patient history pagination against concurrent claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**H2.29 recover family identities and paged claim histories alongside the pending remittance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | C2.24 limit registry browsing and history pages to the requested results |
-| Current item | C2.25 guard patient history pagination against concurrent claims |
+| Previous item | C2.25 guard patient history pagination against concurrent claims |
+| Current item | H2.29 recover family identities and paged claim histories alongside the pending remittance |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/registry-page-continuity / 367977c |
-| Scope / paths | Synthetic registry query contract, database, API, UI, mixed receipt and browser regression tests. No identity or payment decisions. |
-| Next concrete step | Confirm partner identity authority for C2.9 when available. Continue independently with recovery testing for mixed family identities and scoped histories. |
-| Next item in phase | C2.9 confirm partner identifiers and ownership before live mapping |
-| Next queued package | C2.9 confirm partner identifiers and ownership before live mapping |
+| Branch / base | feat/registry-recovery / 856cc23 |
+| Scope / paths | Versioned synthetic handoff scripts, recovery status contract, Operations Tests panel, documentation and browser checks. Preserve old manifests. |
+| Next concrete step | Review the version 3 result under Operations → Tests. Exercise failure visibility for missing or inconsistent registry evidence in the isolated lab. |
+| Next item in phase | H2.2 complete the employee pilot once access and retention controls are approved |
+| Next queued package | H2.2 complete the employee pilot once access and retention controls are approved |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated C2.25 evidence below. |
+| Verification | See dated H2.29 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -931,3 +931,7 @@ RP-1743. Added a typed paged search to contracts, DB, API and Operations, with s
 ### December 17, 2026 — C2.25 guard patient history pagination against concurrent claims — awaiting_review
 
 RP-1743. Added ordered membership checks across pages in the registry contract, DB, API and UI. Documented refresh behavior in OPERATIONS_WORKSPACE and LOCAL_EVIDENCE. npm run check passed 149 tests. Isolated PostgreSQL and Chromium mixed receipt and Operations drills passed. A twelfth visit arrived after the first page, stale history and directory requests were rejected, an unrelated filtered query stayed valid, and a 320px refresh kept the linked claim selected. The independent Demo completed through reconciliation. Refreshed local preview returned ten claims on page two of 81. Membership validation requires aggregating matching IDs per request, with production volume testing still open. Existing pg deprecation warning remains. No identity authority, access or financial policy changes.
+
+### December 17, 2026 — H2.29 recover family identities and paged claim histories alongside the pending remittance — awaiting_review
+
+H2.29. Added synthetic family staging and verification in scripts/registry-backup.mjs and recovery handoff, status contract and Operations panel plus API, mobile and negative tests. See OPERATIONS and LOCAL_EVIDENCE. npm run check passed 149 tests. npm run test:handoff verified two fresh restores, rejected a changed family digest, inconsistent version and financial or file evidence. Retained v2 and new v3 handoffs both verified on disposable PostgreSQL. The v3 result verified 12 claims, two separate family identities, three additional files, a duplicate delivery, two history pages and zero mixed adjudication jobs before and after worker restarts alongside one simulated settlement and 835. Recovery panel and live local summary checked in Chromium at 320, 390 and 430px. The independent Demo workflow is unchanged. Synthetic only, no partner or live payment approval. Existing pg deprecation warning remains.
