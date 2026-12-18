@@ -1,6 +1,6 @@
 # rez-claims
 
-**F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F3.16 validate pilot evidence for group payments and multi-claim remittance exceptions | F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence · awaiting_review | Compare the manual 835 packet and worksheet with F3.1–F3.3, and separate missing partner evidence from available synthetic checks | F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet |
+| F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence | F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet · awaiting_review | Inventory posting keys, replay and balance evidence for G2.2 and G2.3. Keep external posting rules and human acceptance open. | G2.8 compare synthetic ledger postings with independent balances across replay and reversal |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

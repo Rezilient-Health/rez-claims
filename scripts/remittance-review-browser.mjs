@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +14,12 @@ export async function reviewInBrowser(folder, packet) {
     const [download] = await Promise.all([page.waitForEvent('download'), worksheet.click()]);
     assert.equal(download.suggestedFilename(), 'worksheet.csv');
     assert.equal(await download.failure(), null);
+    const [feedback] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: 'Download feedback sheet' }).tap(),
+    ]);
+    assert.equal(feedback.suggestedFilename(), 'feedback.csv');
+    assert.deepEqual(await readFile(await feedback.path()), await readFile(join(folder, 'feedback.csv')));
     const rows = packet.flatMap((run) => run.rows);
     await page.getByText(/Partner acceptance pending/).tap();
     await page.getByText(/Verify dedicated S3 paths/).waitFor();

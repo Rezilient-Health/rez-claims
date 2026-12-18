@@ -125,6 +125,9 @@ ${packet
 <div class="cases">${rows.map((row) => comparison(trigger, row, artifacts)).join('')}</div>`,
   )
   .join('')}
+<h2>Partner review</h2>
+<p>Use a copy of the feedback sheet to track each claim type and release setting. Keep notes in the review ticket. A reviewed item records feedback only.</p>
+<a href="feedback.csv" download>Download feedback sheet</a>
 <p style="margin-top:22px">These JSON fixtures use synthetic rates. Contract approval, production release timing and partner acceptance remain open.</p>
 <details><summary>Partner acceptance pending · View requirements</summary><ul>${partnerChecks.map((item) => '<li>' + escape(item) + '</li>').join('')}</ul></details></main></body></html>`;
 }

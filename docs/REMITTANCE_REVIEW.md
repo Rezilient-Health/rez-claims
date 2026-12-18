@@ -122,3 +122,23 @@ From **Operations → Tests → Scenario evidence**, use the team buttons on an 
 - **Finance · Reservation evidence** opens the affected claim’s approval and reservation history. Disputed payment or response history routes to **Payment evidence** or **835 evidence** for the responsible team.
 
 Opening evidence does not record a review, release funds or resend a file.
+
+## Record review feedback offline
+
+Use **Download feedback sheet** in the generated review page. Save a working copy of `feedback.csv` outside Git. Each claim type appears under each release setting. The five existing review checks repeat for those four examples. A single ticket can cover multiple rows. Keep the original packet unchanged and record detailed feedback in the appropriate ticket. Never include member details, bank data or actual rates in this sheet.
+
+| Task | Evidence in this packet | Still needed |
+| --- | --- | --- |
+| F3.1 | Two generated 837 examples, one professional and one facility, and a blank amounts worksheet | Approved samples and independently agreed amounts from WakeMed |
+| F3.2 | Four JSON 835 examples, corresponding 837 inputs, intake 999 and 277CA files, payment histories and manifest | Licensed guides, partner identifiers, approved pricing and an agreed release point for a partner test |
+| F3.3 | Local 837 envelope and control checks, service balances, settlement comparisons and a simulated response | Human review, actual 835 envelope and control validation, FinThrive delivery and pickup evidence, WakeMed and FinThrive feedback |
+
+Edit only `status` and `evidenceRef`. Leave **Pending** rows blank in the reference column. Use **Follow-up** for an unresolved finding or **Reviewed** for feedback already reviewed. For either status, enter the relevant ticket key in the reference column. These statuses only track the review of these examples.
+
+Run the following from the repository root, using the digest saved when generating the packet. The last argument is optional. Omit it until a reviewer has completed the independent amounts worksheet.
+
+```sh
+node scripts/remittance-feedback.mjs PACKET_FOLDER SAVED_DIGEST FEEDBACK_CSV AMOUNTS_CSV
+```
+
+The command verifies the original version 4 packet and reports pending and follow-up rows by reviewer and CSV row number. The optional comparison reports amount differences separately for each case. A malformed sheet, wrong packet, failed verification or amount mismatch returns a nonzero status. A successful run only means the supplied checks ran without errors. The tool cannot authenticate reviewers, verify ticket contents, confirm a real transfer or authorize a release.

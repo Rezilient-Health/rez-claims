@@ -1,6 +1,6 @@
 # Phase plan
 
-**F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **F3.18** — Inventory the verification evidence and provide a packet-specific review record for unresolved partner checks.
 - [x] **F3.17** — Link pending and rejected replies, returns and reservation disputes to scoped evidence and verify independent handoffs.
 - [x] **F3.16** — Show grouped reservation membership and verify each claim retains its own 835 response and Finance status.
 - [x] **F3.15** — Restore pending and confirmed replies after a return. Verify unpaid balances, matching receipts, idempotent decisions and no external effects.
@@ -622,7 +623,7 @@ Prerequisites: Approved synthetic samples, guides, structured test schedule and 
 - [ ] **F3.2** — Prepare reproducible manual test-835 tooling and add the missing facility case.
 - [ ] **F3.3** — Validate balance/control counts with human review and record FinThrive/WakeMed test feedback.
 
-Acceptance evidence: [Manual review guide](REMITTANCE_REVIEW.md) and `scripts/remittance-packet.mjs` cover generated professional and facility samples under both release settings. `scripts/pilot-evidence.mjs` checks the amounts and failures shown in Operations. Approved source samples, independently agreed amounts, licensed guides and recorded partner feedback remain open.
+Acceptance evidence: [Manual review guide](REMITTANCE_REVIEW.md) and `scripts/remittance-packet.mjs` cover generated professional and facility samples under both release settings. `scripts/pilot-evidence.mjs` checks the amounts and failures shown in Operations. The [feedback sheet](REMITTANCE_REVIEW.md#record-review-feedback-offline) tracks open reviews against a saved manifest. Approved source samples, independently agreed amounts, licensed guides and recorded partner feedback remain open.
 
 ## Phase G — Payment and reconciliation
 

@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { feedbackSheet, reviewFeedback } from './remittance-feedback.mjs';
 import { worksheet, compareRemittance } from './compare-remittance.mjs';
 import { inspectFixture837, inspectEnvelope } from '@rez-claims/x12';
 import { manualRemittance } from '@rez-claims/domain/review-readiness';
@@ -447,7 +449,14 @@ artifacts.set(
 );
 const manifestDigest = digest(artifacts.get('manifest.json'));
 artifacts.set('worksheet.csv', worksheet(manifestDigest));
+artifacts.set('feedback.csv', feedbackSheet({ runs: packet }, manifestDigest));
 summary.push(
+  '',
+  'Copy feedback.csv to track Pending, Follow-up or Reviewed for each sample and release setting. Use a ticket key for Follow-up and Reviewed. Leave references blank for Pending. Keep notes outside this packet.',
+  '',
+  'Run from the repository root with the separately saved digest and your local copies.',
+  '',
+  '`node scripts/remittance-feedback.mjs PACKET_FOLDER SAVED_DIGEST FEEDBACK_CSV [AMOUNTS_CSV]`',
   '',
   'Copy worksheet.csv and enter independently calculated integer cents for each claim type. Keep the original packet and separately saved manifest digest for verification.',
 );
@@ -464,6 +473,48 @@ await assert.rejects(compare(blank), /whole cents/);
 const filled = blank
   .replace('837P,,,,', '837P,30000,17500,12500,')
   .replace('837I,,,,', '837I,60000,20000,40000,');
+const feedback = await readFile(join(path, 'feedback.csv'), 'utf8');
+const inspectFeedback = (csv, amounts) => reviewFeedback(readSaved, manifestDigest, csv, amounts);
+const outstanding = await inspectFeedback(feedback);
+assert.equal(outstanding.pending.length, 20);
+assert.equal(outstanding.comparison, null);
+const reviewed = feedback.replaceAll(',Pending,,', ',Reviewed,TEST-1,');
+const complete = await inspectFeedback(reviewed, filled);
+assert.equal(complete.pending.length, 0);
+assert.equal(complete.partnerAcceptance, 'Pending');
+assert.equal(complete.comparison.length, 4);
+const partial = reviewed.replace('837I,SETTLEMENT,Operations,Delivery and pickup,Reviewed',
+  '837I,SETTLEMENT,Operations,Delivery and pickup,Follow-up');
+const followUp = await inspectFeedback(partial.replaceAll('\n', '\r\n'),
+  filled.replace('17500,12500', '17499,12501'));
+assert.deepEqual(followUp.pending, [{
+  type: '837I', trigger: 'SETTLEMENT', reviewer: 'Operations',
+  check: 'Delivery and pickup', status: 'Follow-up',
+  row: partial.split('\n').findIndex((line) => line.includes('Follow-up')) + 1,
+}]);
+assert.deepEqual(followUp.comparison.filter((r) => r.differences.length).map((r) => r.type),
+  ['837P', '837P']);
+for (const [from, to, reason] of [
+  ['Pending', 'Approved', /needs Pending/],
+  ['Pending,,', 'Reviewed,,', /ticket key/],
+  ['Pending,,', 'Follow-up,=123,', /ticket key/],
+  ['837P,INITIATION', '837I,INITIATION', /duplicated/],
+  ['FinThrive', 'Unknown', /does not match/],
+  [manifestDigest, '0'.repeat(64), /another packet/],
+]) await assert.rejects(inspectFeedback(feedback.replace(from, to)), reason);
+await assert.rejects(inspectFeedback(feedback.split('\n').slice(0, -2).join('\n')), /all case rows/);
+await assert.rejects(reviewFeedback(readSaved, '0'.repeat(64), feedback), /Manifest digest mismatch/);
+const inspectSaved = (hash) => spawnSync(process.execPath, [
+  'scripts/remittance-feedback.mjs', path, hash, join(path, 'feedback.csv'),
+], { encoding: 'utf8' });
+const saved = inspectSaved(manifestDigest);
+assert.equal(saved.status, 0, saved.stderr);
+assert.match(saved.stdout, /20 feedback rows pending/);
+assert.match(saved.stdout, /WakeMed · 8 open/);
+assert.match(saved.stdout, /Independent amounts worksheet not supplied/);
+assert.match(saved.stdout, /Partner acceptance pending/);
+assert.equal(inspectSaved('0'.repeat(64)).status, 1);
+console.log('Feedback verified for four synthetic cases. All 20 original checks remain pending.');
 const matches = await compare(filled.replaceAll('\n', '\r\n'));
 assert.equal(matches.length, 4);
 assert.ok(matches.every((item) => !item.differences.length));
