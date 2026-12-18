@@ -32,6 +32,10 @@ export async function checkCommandAccess(response: Response) {
       throw new BankStatusError(
         'The bank result could not be verified. Check the original payment reference with Finance. Do not issue a new payout.',
       );
+    case 'rejection_review':
+      throw Error(
+        'The claim changed or this rejection was already reviewed. Check the refreshed 835 response.',
+      );
     case 'return_review':
       throw Error('The return changed or was already reviewed. Check the refreshed claim history.');
     case 'bank_history':

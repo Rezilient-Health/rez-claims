@@ -160,7 +160,7 @@ async function event(
   actor = 'worker',
   amount?: number,
   bank_reference?: string,
-  identity?: { actor_id: string; evidence_ref?: string; resolution?: string },
+  identity?: { actor_id?: string; evidence_ref?: string; resolution?: string },
   employee?: EmployeeAudit,
 ) {
   await tx.local_events.create({
@@ -1124,7 +1124,16 @@ export function createLocalClaims(
             await tx.local_events.findMany({
               where: {
                 OR: [
-                  { action: { in: ['APPROVE', 'PAYMENT_RETURNED'] } },
+                  {
+                    action: {
+                      in: [
+                        'APPROVE',
+                        'PAYMENT_RETURNED',
+                        'TA1_REJECTION_REVIEWED',
+                        '999_REJECTION_REVIEWED',
+                      ],
+                    },
+                  },
                   { bank_reference: { not: null } },
                 ],
               },
@@ -1256,6 +1265,10 @@ export function createLocalClaims(
               bank: history.flatMap((e) => (e.bank_reference ? [e.bank_reference] : [])),
               returnReference:
                 history.find((e) => e.action === 'PAYMENT_RETURNED')?.evidence_ref ?? null,
+              ...(!replyIssues.has(c.id) &&
+              history.some((e) => e.action.endsWith('_REJECTION_REVIEWED'))
+                ? { rejectionReviewed: true }
+                : {}),
               returned: history.some((e) => e.action === 'PAYMENT_RETURNED'),
               docs: (docsByClaim.get(c.id) ?? []).map((d) => ({
                 id: d.id,
@@ -1478,6 +1491,52 @@ export function createLocalClaims(
                 data: { version: { increment: 1 }, settings: input.settings },
               });
             await audit(randomUUID(), 'SETTINGS_UPDATED');
+            return;
+          }
+          if (input.action === 'review_rejection') {
+            if (employee && employee.role !== 'admin') throw Error('FORBIDDEN');
+            const { batch_id } = await tx.local_claims.findUniqueOrThrow({
+              where: { id: input.id },
+            });
+            await lock(tx, batch_id);
+            const claim = await tx.local_claims.findUniqueOrThrow({
+              where: { id: input.id },
+              include: {
+                documents: { where: { kind: '835' } },
+                events: {
+                  where: { action: { in: ['TA1_REJECTION_REVIEWED', '999_REJECTION_REVIEWED'] } },
+                },
+              },
+            });
+            const doc = claim.documents[0];
+            if (claim.version !== input.version || claim.events.length)
+              throw Error('REJECTION_REVIEW_CONFLICT');
+            await verifyBank(tx, claim.id);
+            if (
+              claim.remit_state !== 'REJECTED' ||
+              !doc ||
+              doc.id !== input.documentId ||
+              doc.sha256 !== input.digest ||
+              doc.response_kind + '_' + doc.response_result !== input.response ||
+              (await responseIssues(tx, { claim: input.id })).size
+            )
+              throw Error('RESPONSE_EVIDENCE_MISMATCH');
+            await tx.local_claims.update({
+              where: { id: claim.id, version: claim.version },
+              data: { version: { increment: 1 } },
+            });
+            // Record the investigation only. Keep the original reply, delivery and bank ledger intact.
+            await event(
+              tx,
+              claim.id,
+              claim.version + 1,
+              doc.response_kind + '_REJECTION_REVIEWED',
+              'simulated operations',
+              undefined,
+              undefined,
+              { evidence_ref: doc.id },
+              employee,
+            );
             return;
           }
           if (input.action === 'return_payment' || input.action === 'review_return') {

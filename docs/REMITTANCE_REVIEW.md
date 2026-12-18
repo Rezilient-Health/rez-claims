@@ -14,3 +14,12 @@ Run `npm run db:up`, `npm run build` and `npm run test:remittance` from the repo
 4. Keep these results separate from partner acceptance. The documents are synthetic JSON with fixture envelopes. Never send them to a trading partner. Actual X12 output requires the implementation guides, approved samples, control rules, payer and submitter information, signed pricing, release timing and independent expected amounts. Human reviewers must confirm both cases.
 
 The drill reads no private workbooks or partner directories. It runs locally and in the validation workflow. No bank or S3 connection is needed.
+
+## Investigate a rejected 835
+
+In the [Operations queue](http://127.0.0.1:4311/?team=admin&stage=Remittance), open a rejected remittance and choose **Review 835 rejection**. The simulated admin and sandbox roles can record a review. Other roles can inspect the evidence.
+
+1. Compare the original delivery, the recorded TA1 or 999 and the payment status. Expand **Delivery and payment references** to see the document ID, file digest, trace and any settlement reference. The synthetic reply only indicates rejection. A detailed partner error or correction rule must come from the clearinghouse.
+2. For a TA1, request the interchange control details. For a 999, request the group and transaction details. Ask Finance to check any outstanding settlement separately.
+3. After verifying the evidence, select the confirmation and choose **Record rejection review**. The service verifies the version, delivery, response and bank history under the run lock. The claim audit records the review against that document. Mismatched evidence pauses the review.
+4. The rejection stays visible pending correction instructions. The review cannot change the response, resend the 835, reissue payment or reconcile the claim. A corrected delivery requires approved partner rules.

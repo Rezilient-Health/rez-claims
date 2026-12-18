@@ -71,13 +71,22 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
   if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
   if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];
   const tasks: Task[] = [];
+  const reviewed = local
+    ? c.events.some((e) => e.action.endsWith('_REJECTION_REVIEWED'))
+    : c.rejectionReviewed;
   const remit = docs.find((d) => d.kind === '835');
   if (c.responseIssue || c.remit === 'REJECTED' || remit?.state === 'Failed')
     tasks.push(
       task(
         'Remittance',
         'admin',
-        c.remit === 'REJECTED' ? 'Investigate rejected 835' : 'Verify 835 delivery',
+        c.responseIssue
+          ? 'Verify 835 history'
+          : c.remit === 'REJECTED'
+            ? reviewed
+              ? 'Await corrected 835 instructions'
+              : 'Investigate rejected 835'
+            : 'Verify 835 delivery',
       ),
     );
   else if (c.remit === 'SENT')

@@ -405,7 +405,7 @@ test('patient search bounds input and rejects a widened claim response', async (
   assert.equal(calls, 2);
 });
 
-test('only Finance and the sandbox can record a full bank return review', async (t) => {
+test('Finance and Operations reviews enforce separate roles and stale evidence checks', async (t) => {
   const command = {
     action: 'review_return',
     id: crypto.randomUUID(),
@@ -436,6 +436,12 @@ test('only Finance and the sandbox can record a full bank return review', async 
         command: unexpected,
         overview: unexpected,
         operate: async (input) => {
+          if (input.action === 'review_rejection' && saved.includes('rejection'))
+            throw Error('REJECTION_REVIEW_CONFLICT');
+          if (input.action === 'review_rejection') {
+            saved.push('rejection');
+            return;
+          }
           if (saved.length) throw Error('RETURN_REVIEW_CONFLICT');
           saved.push(input);
         },
@@ -470,6 +476,29 @@ test('only Finance and the sandbox can record a full bank return review', async 
       ])
         assert.equal((await post({ ...command, ...changes })).status, 400);
     }
-    assert.deepEqual(saved, authorized ? [command] : []);
+    assert.deepEqual([...saved], authorized ? [command] : []);
+    const rejection = {
+      action: 'review_rejection',
+      id: command.id,
+      version: 3,
+      digest: 'a'.repeat(64),
+      documentId: crypto.randomUUID(),
+      response: 'TA1_REJECTED',
+    };
+    const operations = role === 'admin' || role === 'sandbox';
+    assert.equal((await post(rejection)).status, operations ? 200 : 403);
+    assert.equal(saved.includes('rejection'), operations);
+    if (operations) {
+      const duplicate = await post(rejection);
+      assert.equal(duplicate.status, 409);
+      assert.equal((await duplicate.json()).reason, 'rejection_review');
+      for (const bad of [
+        { response: '999_ACCEPTED' },
+        { digest: '' },
+        { documentId: undefined },
+        { role: 'admin' },
+      ])
+        assert.equal((await post({ ...rejection, ...bad })).status, 400);
+    }
   }
 });

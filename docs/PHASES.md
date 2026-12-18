@@ -1,6 +1,6 @@
 # Phase plan
 
-**G1.19 standardize claim action buttons · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.11 guide Operations through rejected 835 responses · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -12,7 +12,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 - [x] **E2.32** — Filter by team and flow stage, surface parallel payment and remittance tasks and show role handoffs on claims. Preserve Demo guidance across restarts.
 - [x] **G1.18** — Show automation and role handoffs on each claim, in the queue and throughout activity and audit history.
 - [x] **G1.17** — Show WakeMed funding the account, Rezilient administering provider payment, and FinThrive exchanging the 837 and 835 through S3.
-- [ ] **F2.11** — Compare the original delivery and verified rejection with payment history, show the appropriate investigation and preserve the reconciliation block.
+- [x] **F2.11** — Compare the original delivery and verified rejection with payment history, show the appropriate investigation and preserve the reconciliation block.
 - [x] **E2.31** — Carry claim and run through payment review, display matching evidence and reject mismatched handoffs before showing controls.
 - [x] **E2.30** — Match the returned amount and references under the run lock, record the human review and keep the payment unpaid and open for follow-up.
 - [x] **E2.29** — Exercise every Demo fixture and local scenario, repair missing or misleading transitions and use explicit action buttons.

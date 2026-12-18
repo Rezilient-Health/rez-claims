@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Prisma } from './generated/prisma/client.js';
 import { identityEvidence, verifyRemittance } from './remittanceEvidence.js';
 
+const reviews = ['TA1_REJECTION_REVIEWED', '999_REJECTION_REVIEWED'];
 const replies = ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'];
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
@@ -40,7 +41,9 @@ const needsResponseCheck: Prisma.local_claimsWhereInput = {
     {
       events: {
         some: {
-          action: { in: ['REMITTANCE_SENT', ...replies, ...replies.map((r) => 'REQUEST_' + r)] },
+          action: {
+            in: ['REMITTANCE_SENT', ...reviews, ...replies, ...replies.map((r) => 'REQUEST_' + r)],
+          },
         },
       },
     },
@@ -87,6 +90,10 @@ async function checkResponses(
   if (!claims.length) return issues;
   const claim_id = { in: claims.map((c) => c.id) };
   const events = await tx.local_events.findMany({ where: { claim_id } });
+  const reviewAudits = await tx.audit_events.findMany({
+    where: { entity: 'local_claim', entity_id: claim_id, action: { in: reviews } },
+    select: { entity_id: true, action: true, actor: true, employee_id: true, employee_role: true },
+  });
   const documents = await tx.local_documents.findMany({ where: { claim_id, kind: '835' } });
   const rows = claims.map((c) => ({
     ...c,
@@ -119,6 +126,34 @@ async function checkResponses(
     const responses = c.events.filter((e) => replies.includes(e.action));
     const valid = () => {
       if (!d || c.documents.length !== 1) return false;
+      const decisions = c.events.filter((e) => reviews.includes(e.action));
+      const logged = reviewAudits.filter((a) => a.entity_id === c.id);
+      if (decisions.length || logged.length) {
+        const decision = decisions[0],
+          audit = logged[0],
+          reply = responses[0];
+        if (
+          decisions.length !== 1 ||
+          logged.length !== 1 ||
+          !decision ||
+          !audit ||
+          !reply ||
+          c.remit_state !== 'REJECTED' ||
+          decision.action !== d.response_kind + '_REJECTION_REVIEWED' ||
+          decision.evidence_ref !== d.id ||
+          decision.revision <= reply.revision ||
+          decision.revision > c.version ||
+          decision.actor !== 'simulated operations' ||
+          decision.amount !== null ||
+          decision.bank_reference !== null ||
+          audit.actor !== decision.actor ||
+          audit.action !== decision.action ||
+          (audit.employee_id === null
+            ? audit.employee_role !== null
+            : audit.employee_role !== 'admin')
+        )
+          return false;
+      }
       const audits = records.filter((a) => a.entity_id === d.id);
       try {
         verifyRemittance(d, c, !!d.sent_at);

@@ -1,3 +1,4 @@
+import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
@@ -252,6 +253,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
         'group',
         'return_payment',
         'review_return',
+        'review_rejection',
       ].includes(input.action)
         ? 'operations'
         : 'local-runs';
@@ -334,15 +336,15 @@ export function Operations({ simulation }: { simulation: boolean }) {
         ? 'Finance'
         : r.responseIssue || r.acknowledgmentIssue
           ? 'Admin'
-          : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
-            ? 'Finance'
-            : r.escalated
-              ? human(r.owner ?? 'Reviewer')
-              : r.remit === 'REJECTED' ||
-                  r.docs.some((d) => d.state === 'Failed') ||
-                  r.claim === 'REJECTED'
-                ? 'Admin'
-                : 'Reviewer';
+          : r.remit === 'REJECTED'
+            ? 'Admin'
+            : r.returned || ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
+              ? 'Finance'
+              : r.escalated
+                ? human(r.owner ?? 'Reviewer')
+                : r.docs.some((d) => d.state === 'Failed') || r.claim === 'REJECTED'
+                  ? 'Admin'
+                  : 'Reviewer';
   const inExceptions = tab === 'Exceptions';
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
@@ -690,7 +692,23 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       </Link>
                     </div>
                   )}
-                  {tab === 'Exceptions' && (
+                  {inExceptions && c.remit === 'REJECTED' && (
+                    <RejectionReview
+                      key={c.id + ':' + c.version}
+                      claim={c}
+                      blocked={
+                        !!reservationWarning ||
+                        stale ||
+                        focus.remit !== c.remit ||
+                        !!focus.responseIssue ||
+                        !!focus.bankIssue
+                      }
+                      authorized={allowed(role, 'review_rejection')}
+                      busy={mutation.isPending}
+                      submit={send}
+                    />
+                  )}
+                  {tab === 'Exceptions' && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
                       <div>
                         <strong>What happens next · {workstream(focus)}</strong>

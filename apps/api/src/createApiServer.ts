@@ -66,6 +66,8 @@ function conflict(error: unknown, code: string) {
       case 'BANK_MISMATCH':
       case 'BANK_OUTCOME_UNKNOWN':
         return { error: code, reason: 'bank_verification' };
+      case 'REJECTION_REVIEW_CONFLICT':
+        return { error: code, reason: 'rejection_review' };
       case 'RETURN_REVIEW_CONFLICT':
         return { error: code, reason: 'return_review' };
       case 'BANK_EVIDENCE_MISMATCH':

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G1.19 standardize claim action buttons · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.11 guide Operations through rejected 835 responses · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.32 organize the Operations queue and claim workflow by responsible role |
-| Current item | G1.19 standardize claim action buttons |
+| Previous item | G1.19 standardize claim action buttons |
+| Current item | F2.11 guide Operations through rejected 835 responses |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 509090b |
-| Scope / paths | Shared claim action sizing in Demo and Operations, responsive duplicate review and browser checks. |
-| Next concrete step | Review the action row and phone button layout |
-| Next item in phase | F2.11 guide Operations through rejected 835 responses |
-| Next queued package | F2.11 guide Operations through rejected 835 responses |
+| Branch / base | feat/patient-link-alerts / 49a9291 |
+| Scope / paths | Rejected 835 response review in Operations, role enforcement, audit and PostgreSQL and browser checks. |
+| Next concrete step | Review the Operations comparison and confirm the external correction process |
+| Next item in phase | F2.12 surface reviewed rejections in recovery and handoff evidence |
+| Next queued package | F2.12 surface reviewed rejections in recovery and handoff evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G1.19 evidence below. |
+| Verification | See dated F2.11 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1099,3 +1099,7 @@ Verification included npm run check (171 tests), isolated PostgreSQL and Operati
 ### December 17, 2026 — G1.19 standardize claim action buttons — awaiting_review
 
 Shared claim actions use 256 × 44 px on desktop, full width on narrow cards and extra height for wrapped text. Confirmation and escalation share a row when space permits. Web build, demo-scenarios, demo-handoff and phone-demo passed. Compared the three duplicate actions before and after confirmation and checked widths on 320, 390 and 430 px phones. Operations browser suite follows with F2.11.
+
+### December 17, 2026 — F2.11 guide Operations through rejected 835 responses — awaiting_review
+
+Implemented an Operations investigation for TA1 and 999 rejections. The service matches version, document, digest, reply and bank records under lock. A single audited review keeps reconciliation blocked and creates no delivery or payment. See docs/REMITTANCE_REVIEW.md. Verified web and workspace builds, 171 tests, both PostgreSQL triggers with concurrent attempts and tampered audit and evidence, all 14 isolated Operations cases including a 320 px rejection and reload, all 24 independent Demo scenarios, handoffs and all three phone widths. Real correction rules are pending.

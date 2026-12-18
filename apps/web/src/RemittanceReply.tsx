@@ -29,7 +29,9 @@ export function RemittanceReply({ claim }: { claim: Claim }) {
       : file?.failed
         ? 'Check the delivery journal before retrying this file.'
         : claim.remit === 'REJECTED'
-          ? 'Review the rejected response with Operations. Do not initiate another payout.'
+          ? claim.events.some((e) => e.action.endsWith('_REJECTION_REVIEWED'))
+            ? 'Operations reviewed this rejection. Await correction instructions.'
+            : 'Review the rejected response with Operations. Do not initiate another payout.'
           : claim.remit === 'ACKNOWLEDGED'
             ? 'The gateway accepted the 835. Bank settlement is tracked separately.'
             : file?.sent

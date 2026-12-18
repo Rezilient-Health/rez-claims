@@ -1070,7 +1070,7 @@ export function LocalRunPage() {
                       className="claim-button"
                       to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}
                     >
-                      Review exception
+                      {c.remit === 'REJECTED' ? 'Review 835 rejection' : 'Review exception'}
                     </Link>
                   )}
                   {c.events.some((e) => e.action === 'PAYMENT_RETURNED') ? (

@@ -1599,6 +1599,48 @@ try {
     'Return review preserved the original 835, reference pair and unpaid status after reload.',
   );
 
+  if (process.env.CLAIMS_DRILL_PORT) {
+    const rejected = async () =>
+      (await snapshotRun())[0].claims.find((c) => c.scenario === 'multi-unit');
+    for (const action of ['approve', 'reserve', 'initiate']) {
+      const item = await rejected();
+      const result = await p.request.post(api + '/api/local-runs', {
+        headers: { 'x-synthetic-run': '1' },
+        data: { action, id: item.id, version: item.version },
+      });
+      assert.equal(result.status(), 200, action);
+    }
+    const item = await rejected();
+    await p.goto(root + '/runs?batch=' + run + '&claim=' + item.id);
+    if (original[0].trigger === 'INITIATION') await button('Reject with 999').waitFor();
+    await button('Simulate settlement').click();
+    await p.locator('.claim-tasks').getByText('Verify settlement').waitFor({ state: 'hidden' });
+    await button('Reject with 999').waitFor();
+    p.once('dialog', (d) => d.accept());
+    await button('Reject with 999').click();
+    await p.getByRole('link', { name: 'Review 835 rejection' }).click();
+    const panel = p.getByRole('region', { name: '835 rejection investigation' });
+    await panel.getByText('999 · Rejected').waitFor();
+    await panel.getByText('Settled', { exact: true }).waitFor();
+    const recordReview = panel.getByRole('button', { name: 'Record rejection review' });
+    assert.ok(await recordReview.isDisabled());
+    await p.setViewportSize({ width: 320, height: 900 });
+    await panel.getByText('Delivery and payment references').click();
+    await panel.getByText('Claim and trace · ' + item.id).waitFor();
+    await check();
+    await panel.getByRole('checkbox').check();
+    await recordReview.click();
+    await panel.getByText(/Awaiting correction instructions/).waitFor();
+    await p.reload();
+    await panel.getByText(/Awaiting correction instructions/).waitFor();
+    assert.equal(await recordReview.count(), 0);
+    const after = await rejected();
+    assert.equal(after.remit, 'REJECTED');
+    assert.equal(after.payment, 'SETTLED');
+    for (const action of ['INITIATE', 'SETTLE', 'REMITTANCE_SENT', '999_REJECTION_REVIEWED'])
+      assert.equal(after.events.filter((e) => e.action === action).length, 1, action);
+    console.log('Rejected 835 review persisted without a second transfer or resend.');
+  }
   await p.goto('about:blank');
   assert.deepEqual(errors, []);
   assert.equal(intercepted, 18);

@@ -400,6 +400,69 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.ok(await flagged('RESPONSE_REJECTED', rejectedClaim.id));
     assert.equal((await getCase('multi-unit')).remit, 'REJECTED');
     await assert.rejects(move('reconcile', 'multi-unit'));
+    const declined = await getCase('multi-unit');
+    const investigation = {
+      ...reject,
+      action: 'review_rejection',
+      version: declined.version,
+      digest: declined.documents.find((d) => d.id === reject.documentId).sha256,
+    };
+    const admin = { role: 'admin', employeeId: randomUUID() };
+    await assert.rejects(store.operate(investigation, { ...admin, role: 'finance' }), /FORBIDDEN/);
+    for (const change of [
+      { digest: '0'.repeat(64) },
+      { documentId: randomUUID() },
+      { response: reject.response === 'TA1_REJECTED' ? '999_REJECTED' : 'TA1_REJECTED' },
+    ])
+      await assert.rejects(
+        store.operate({ ...investigation, ...change }, admin),
+        /RESPONSE_EVIDENCE_MISMATCH/,
+      );
+    const attempts = await Promise.allSettled([
+      store.operate(investigation, admin),
+      store.operate(investigation, admin),
+    ]);
+    assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
+    const investigated = await getCase('multi-unit');
+    assert.equal(investigated.version, declined.version + 1);
+    assert.equal(investigated.payment, 'SETTLED');
+    assert.equal(investigated.remit, 'REJECTED');
+    assert.ok(!investigated.responseIssue);
+    assert.deepEqual(investigated.documents, declined.documents);
+    assert.deepEqual(investigated.events.slice(0, -1), declined.events);
+    const investigationEvent = investigated.events.at(-1);
+    assert.equal(investigationEvent.action, reject.response.split('_')[0] + '_REJECTION_REVIEWED');
+    assert.equal(investigationEvent.evidence_ref, investigation.documentId);
+    await assert.rejects(
+      store.operate({ ...investigation, version: investigated.version }, admin),
+      /REJECTION_REVIEW_CONFLICT/,
+    );
+    await assert.rejects(move('reconcile', 'multi-unit'));
+    const auditKey = [declined.id, investigationEvent.action];
+    const audit = await db.query(
+      'SELECT employee_role,employee_id FROM audit_events WHERE entity_id=$1 AND action=$2',
+      auditKey,
+    );
+    assert.deepEqual(audit.rows, [{ employee_role: 'admin', employee_id: admin.employeeId }]);
+    await db.query('UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action=$2', [
+      ...auditKey,
+      randomUUID(),
+    ]);
+    assert.ok((await getCase('multi-unit')).responseIssue);
+    await db.query('UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action=$2', [
+      ...auditKey,
+      investigation.documentId,
+    ]);
+    await db.query(
+      "UPDATE audit_events SET employee_role='finance' WHERE entity_id=$1 AND action=$2",
+      auditKey,
+    );
+    assert.ok((await getCase('multi-unit')).responseIssue);
+    await db.query(
+      "UPDATE audit_events SET employee_role='admin' WHERE entity_id=$1 AND action=$2",
+      auditKey,
+    );
+    assert.ok(!(await getCase('multi-unit')).responseIssue);
     // Simulate losing a publication confirmation and finding different bytes at its destination.
     await db.query(
       "UPDATE local_documents SET sent_at=NULL,sha256=NULL WHERE kind='999' AND claim_id=$1",

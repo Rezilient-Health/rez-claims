@@ -46,6 +46,7 @@ export function allowed(role: Operator, action: string) {
             'start',
             'retry',
             'acknowledge',
+            'review_rejection',
             'retry_exchange',
             'reference',
             'register_employer',
@@ -115,6 +116,14 @@ export const OpsCommand = z.discriminatedUnion('action', [
       .array(z.strictObject({ id: z.uuid(), version: z.int().nonnegative() }))
       .min(1)
       .max(14),
+  }),
+  z.strictObject({
+    action: z.literal('review_rejection'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    documentId: z.uuid(),
+    digest: z.string().regex(/^[0-9a-f]{64}$/),
+    response: z.enum(['TA1_REJECTED', '999_REJECTED']),
   }),
   z.strictObject({
     action: z.literal('review_return'),
@@ -188,6 +197,7 @@ export const Overview = z.object({
       amount: z.int().nullable(),
       bank: z.array(z.string()),
       returnReference: z.uuid().nullish(),
+      rejectionReviewed: z.boolean().optional(),
       returned: z.boolean(),
       docs: z.array(
         z.object({
