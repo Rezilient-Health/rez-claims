@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F2.45 verify role handoff and stale evidence during pending reply review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**F2.46 distinguish replies awaiting administrator confirmation in the payment register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F2.44 expose pending response evidence and next actions in the Operations remittance review |
-| Current item | F2.45 verify role handoff and stale evidence during pending reply review |
+| Previous item | F2.45 verify role handoff and stale evidence during pending reply review |
+| Current item | F2.46 distinguish replies awaiting administrator confirmation in the payment register |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 41291ba |
-| Scope / paths | Disposable exchange restore script and browser handoff checks. No shared data changes. |
-| Next concrete step | Check the payment register for pending and disputed replies |
-| Next item in phase | F2.46 distinguish replies awaiting administrator confirmation in the payment register |
-| Next queued package | F2.46 distinguish replies awaiting administrator confirmation in the payment register |
+| Branch / base | feat/patient-link-alerts / 844fe40 |
+| Scope / paths | Payment register projection and exchange regression checks. Preserve settlement and audit holds. |
+| Next concrete step | Review the register handoff and compare with payment reporting |
+| Next item in phase | F2.47 check remittance handoff across shared payment and reporting views |
+| Next queued package | F2.47 check remittance handoff across shared payment and reporting views |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F2.45 evidence below. |
+| Verification | See dated F2.46 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1355,3 +1355,7 @@ Updated LocalRuns, response evidence, administrator controls and mobile review. 
 ### December 18, 2026 — F2.45 verify role handoff and stale evidence during pending reply review — awaiting_review
 
 npm run test:exchange -- --restore --browser passed all six combinations. Both transports exercised the signed administrator POST after losing the receipt audit in the isolated copy. HTTP 409 refreshed the screen to verification required, hid simulated choices and preserved the original payment and history. Restoring the audit allowed one confirmation. No live exchange. Human review pending.
+
+### December 18, 2026 — F2.46 distinguish replies awaiting administrator confirmation in the payment register — awaiting_review
+
+Payment register and filter now distinguish receipt review from settlement. Contracts and web builds, 196 npm tests and all six npm run test:exchange -- --restore --browser cases passed. Finance found the pending row in both Chromium handoffs. Acceptance left settlement pending and rejection required verification. Neither changed outstanding or paid cents. Synthetic builds only, no live exchange or deployment. Human review pending.

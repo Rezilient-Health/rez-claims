@@ -94,6 +94,7 @@ export function Register({
               'Outstanding',
               'Returned',
               'Unmatched',
+              '835 reply to confirm',
               'Needs verification',
               'Exceptions',
             ].map((label) => (

@@ -165,13 +165,15 @@ export function paymentRegister(batch: LocalRuns[number]) {
             : 'Returned'
           : matched
             ? 'Verified'
-            : !settlement
-              ? 'Awaiting settlement'
-              : c.remit === 'ACKNOWLEDGED'
-                ? 'Ready to reconcile'
-                : doc?.sent
-                  ? 'Awaiting reply'
-                  : 'Awaiting delivery';
+            : c.pendingReply && c.remit === 'SENT' && c.pendingReply.documentId === doc?.id
+              ? '835 reply to confirm'
+              : !settlement
+                ? 'Awaiting settlement'
+                : c.remit === 'ACKNOWLEDGED'
+                  ? 'Ready to reconcile'
+                  : doc?.sent
+                    ? 'Awaiting reply'
+                    : 'Awaiting delivery';
       return {
         scenario: c.scenario,
         trace: c.id,

@@ -1,6 +1,6 @@
 # rez-claims
 
-**F2.45 verify role handoff and stale evidence during pending reply review · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**F2.46 distinguish replies awaiting administrator confirmation in the payment register · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| F2.44 expose pending response evidence and next actions in the Operations remittance review | F2.45 verify role handoff and stale evidence during pending reply review · awaiting_review | Check the payment register for pending and disputed replies | F2.46 distinguish replies awaiting administrator confirmation in the payment register |
+| F2.45 verify role handoff and stale evidence during pending reply review | F2.46 distinguish replies awaiting administrator confirmation in the payment register · awaiting_review | Review the register handoff and compare with payment reporting | F2.47 check remittance handoff across shared payment and reporting views |
 
 [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

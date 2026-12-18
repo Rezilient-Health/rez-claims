@@ -89,6 +89,12 @@ export async function checkPendingReply({ operators, id, claim, command, withdra
       assert.equal(await page.getByText(/Simulate matching 999|Reject with (999|TA1)/).count(), 0);
       if (role === 'finance') {
         assert.equal(await record.count(), 0);
+        await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+        const register = page.locator('.payment-register');
+        await register.locator('summary').click();
+        await register.getByLabel('Payment view').selectOption({ label: '835 reply to confirm' });
+        await register.locator('tbody tr').filter({ hasText: claim.id }).waitFor();
+        assert.equal(await register.locator('tbody tr').count(), 1);
       } else {
         await record.waitFor();
         await checkPhonePanel(page, panel);

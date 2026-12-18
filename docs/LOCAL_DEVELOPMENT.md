@@ -133,3 +133,5 @@ Run `npm run test:exchange -- --restore --browser` with the local Compose Postgr
 If the lab worker rejects a restored reply, compare the claim event, administrator audit, receipt archive audit and original response bytes. Restore the matching evidence together. Keep reconciliation on hold if any part cannot be recovered. Recording a new response would obscure the missing history.
 
 In Local claims, expand **Compare reply and sent 835** to inspect the matched receipt, document, trace and digest. Finance can inspect the result. A signed administrator sees one recording action for the archived disposition. The command must carry the receipt ID shown during review. A conflicting or stale receipt blocks recording. The separate manual simulator still offers sample responses when there is no exchange receipt.
+
+Under **Run tools → Payment register**, choose **835 reply to confirm** to find sent remittances with a matched reply awaiting administrator confirmation. The ledger still shows the bank state. An accepted reply can leave the payment awaiting settlement. Rejections and evidence disputes appear under **Needs verification**.

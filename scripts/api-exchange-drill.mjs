@@ -350,6 +350,11 @@ async function exercise(transport, response) {
         const ack = { ...await verify(c), receiptId: delivery.receipt_id };
         const pending = { ...c, pendingReply: ack };
         assert.deepEqual(await claim(), pending);
+        const registerRow = async () => paymentRegister(await get()).rows.find((r) => r.trace === c.id);
+        const awaiting = await registerRow();
+        assert.equal(awaiting.verification, '835 reply to confirm');
+        assert.equal(awaiting.payment, 'INITIATED');
+        assert.equal(awaiting.paidCents, 0);
         assert.deepEqual(ack, { documentId, response, receiptId: delivery.receipt_id });
         await assert.rejects(move('acknowledge', { ...ack, receiptId: randomUUID() }), /command_conflict/);
         const conflict = response === '999_ACCEPTED' ? '999_REJECTED' : '999_ACCEPTED';
@@ -375,6 +380,11 @@ async function exercise(transport, response) {
         assert.equal(event.evidence_ref, delivery.receipt_id);
         assert.equal(event.actor, 'synthetic exchange');
         assert.ok(!recorded.responseIssue);
+        const confirmed = await registerRow();
+        assert.equal(confirmed.verification,
+          response === '999_ACCEPTED' ? 'Awaiting settlement' : 'Needs verification');
+        assert.equal(confirmed.outstandingCents, awaiting.outstandingCents);
+        assert.equal(confirmed.paidCents, 0);
         await move('acknowledge', ack);
         await assert.rejects(
           move('acknowledge', { documentId, response: conflict }),
