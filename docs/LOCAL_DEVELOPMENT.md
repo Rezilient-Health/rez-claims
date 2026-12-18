@@ -6,6 +6,8 @@ Open [Local claims](http://127.0.0.1:4311/runs) for the [integrated synthetic wa
 
 Use [local verification](LOCAL_EVIDENCE.md) for isolated database and recovery tests. Run `npm run local:health` after startup and consult [the runbook](OPERATIONS.md) for failures.
 
+After refreshing the local app, run `node scripts/local-review-smoke.mjs` against the synthetic workspace on port 4311. It checks the Operations team filter, compares the two 835 report counts against the overview response and opens the Demo queue at phone, tablet and desktop widths. It blocks browser writes and external requests. Use `node scripts/demo-scenarios.mjs` for the complete walkthrough in temporary storage.
+
 Start Docker Desktop and run `docker compose --profile app up -d --build --wait` from the repository root. This starts PostgreSQL, applies the local receipt migration, and starts the worker, API and web app. Docker keeps the services running after the terminal closes. All local files must be synthetic.
 
 - [Review queue](http://127.0.0.1:4311/) and [Activity](http://127.0.0.1:4311/activity) share the same synthetic history as their Demo counterparts.
