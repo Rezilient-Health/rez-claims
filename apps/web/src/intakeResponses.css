@@ -109,3 +109,14 @@
 }
 .remit-discrepancies dt { min-width: 5rem; }
 .remit-discrepancies .claim-button { margin-top: 8px; min-height: 44px; }
+.remit-reply .service-confirm {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  height: auto;
+  margin-block: 8px;
+  cursor: pointer;
+}
+.remit-reply .service-confirm input { width: 20px; height: 20px; flex: none; }
+.remit-reply .audit-trigger { margin-block: 8px; }

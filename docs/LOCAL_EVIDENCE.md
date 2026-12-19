@@ -362,3 +362,9 @@ Run `node scripts/remittance-lines-browser.mjs` after building with a disposable
 ### B2.39 · Disputed service diagnostics
 
 The isolated multi-line browser drill changed both service payments and adjustments while preserving the total. Both positions were identified without exposing the disputed amounts. A separate change on line two checked code, units, date, modifiers, charge and pricing. Untrusted labels did not appear in the API output. A malformed service returned only a format finding. Changes to the document ID, trace, claim reference or line count suppressed positional findings. The original Operations receipt opened on the matching claim. Restoring the synthetic document removed the discrepancy panel. The drill changes only its disposable records.
+
+### B2.40 · Operations service review
+
+The migration adds an append-only service review table linked to the claim, document and audit event. A disposable copy of the local synthetic database migrated successfully. The scan found 82 runs, 60 linked 835 summaries, three withheld summaries and no mismatches among the linked summaries.
+
+The isolated multi-line browser drill opens Exceptions from a disputed payment and records a correction need. It checks confirmation, role denials, revoked access, stale versions, altered evidence, duplicate submissions, concurrent admin commands, audit attribution and the immutable review record. A changed payload requires a fresh confirmation even if its service check names are unchanged. Restoring the original synthetic file leaves both historical records intact. The drill confirms the review itself leaves payment events, claim revision, original documents and the content hold unchanged.

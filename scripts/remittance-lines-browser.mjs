@@ -142,7 +142,65 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, worker, ids: [batch] }
       await panel.getByRole('link', { name: 'Review source 837' }).click();
       assert.equal(new URL(page.url()).pathname, '/operations/intake');
       await page.getByRole('dialog').getByText(id, { exact: true }).waitFor();
+      const command = {
+        action: 'review_services', id, version: held.version, confirmed: true, evidenceKey: held.serviceReviewKey,
+      };
+      for (const role of ['observer', 'pricing', 'benefits', 'finance', 'reviewer'])
+        await api.denied(role, command, 'operations');
+      await api.revokeDuringSubmission('admin', command, 'operations');
+      await assert.rejects(api.run('admin', { ...command, confirmed: false }, 'operations'), /invalid_request/);
+      await assert.rejects(api.run('admin', { ...command, version: held.version - 1 }, 'operations'), /operation_conflict/);
+      await replace(changed);
+      await assert.rejects(api.run('admin', command, 'operations'), /operation_conflict/);
+      await replace(invalid);
+      await page.goto(focus);
+      await page.getByRole('link', { name: 'Operations service review' }).click();
+      const task = page.getByRole('region', { name: 'Operations service review' });
+      const record = task.getByRole('button', { name: 'Record correction needed' });
+      await record.waitFor();
+      assert.ok(await record.isDisabled());
+      await checkPhonePanel(page, task);
+      await task.getByRole('checkbox').check();
+      await record.click();
+      await task.getByText('Operations · Correction pending').waitFor();
+      assert.equal(await record.count(), 0);
+      const reviewed = find(await read());
+      assert.equal(reviewed.serviceReviews.length, 1);
+      assert.equal(reviewed.serviceReviews[0].current, true);
+      assert.deepEqual(reviewed.serviceReviews[0].findings, held.serviceFindings);
+      assert.deepEqual(reviewed.events, held.events);
+      assert.deepEqual(reviewed.documents, held.documents);
+      assert.equal(reviewed.version, held.version);
+      assert.equal(reviewed.responseProblem, 'CONTENTS');
+      await task.getByRole('button', { name: 'Audit trail' }).click();
+      const trail = page.getByRole('dialog', { name: 'Claim audit trail' });
+      await trail.getByText('835 service correction needed').waitFor();
+      await trail.getByText('Reviewed services').click();
+      await trail.getByText('Line 2 · Adjustment · Payment').waitFor();
+      await page.keyboard.press('Escape');
+      await assert.rejects(api.run('admin', command, 'operations'), /operation_conflict/);
+      const other = structuredClone(invalid);
+      alter(other);
+      await replace(other);
+      const next = find(await read());
+      assert.equal(next.serviceReviews[0].current, false);
+      assert.notEqual(next.serviceReviewKey, held.serviceReviewKey);
+      const updated = { ...command, evidenceKey: next.serviceReviewKey };
+      const results = await Promise.allSettled([api.run('admin', updated, 'operations'),
+        api.run('admin', updated, 'operations')]);
+      assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+      const audit = await lab.db.query(
+        "SELECT employee_role,employee_id FROM audit_events WHERE entity_id=$1 AND action='SERVICE_CORRECTION_NEEDED'", [id]);
+      assert.equal(audit.rowCount, 2);
+      assert.equal(audit.rows.filter(r => r.employee_role === 'admin' && r.employee_id).length, 1);
+      await assert.rejects(lab.db.query('DELETE FROM local_service_reviews WHERE claim_id=$1', [id]), /immutable/);
+      const eventId = reviewed.serviceReviews[0].eventId;
+      const actor = name => lab.db.query('UPDATE audit_events SET actor=$1 WHERE id=$2', [name, eventId]);
+      await actor('unverified');
+      assert.equal(find(await read()).serviceReviewIssue, true);
+      await actor('simulated operations');
       await replace(payload);
+      assert.equal(find(await read()).serviceReviews.filter(r => r.current).length, 0);
       await page.goto(focus);
       await comparison.locator('summary').click();
       await comparison.getByText(/Bank settlement recorded/).waitFor();

@@ -3,7 +3,7 @@ import { pendingRemittanceReply, rejectionReview } from '@rez-claims/contracts';
 import { Link } from 'react-router-dom';
 import type { ServiceFinding, LocalRuns } from '@rez-claims/contracts';
 type Claim = LocalRuns[number]['claims'][number];
-const checkLabels: Record<ServiceFinding['checks'][number], string> = {
+export const checkLabels: Record<ServiceFinding['checks'][number], string> = {
   SERVICE: 'Service code', DATE: 'Service date', UNITS: 'Units', MODIFIERS: 'Modifiers',
   BILLED: 'Billed charge', ADJUSTMENT: 'Adjustment', PAYMENT: 'Payment',
   PRICING: 'Pricing basis', FORMAT: 'Line format',
@@ -97,6 +97,9 @@ export function RemittanceReply({ claim }: { claim: Claim }) {
         {claim.responseProblem === 'CONTENTS' && !!claim.serviceFindings?.length && (
           <section aria-label="Service discrepancies" className="remit-discrepancies">
             <strong>Services to check</strong>
+            {claim.serviceReviews?.some(r => r.current) && (
+              <p>Operations recorded the review. Correction pending · Reconciliation on hold.</p>
+            )}
             <dl className="remit-checks">
               {claim.serviceFindings.map(({ position, checks }) => (
                 <div key={position}>

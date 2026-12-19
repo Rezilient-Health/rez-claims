@@ -406,6 +406,13 @@ export const LocalRuns = z.array(
         responseIssue: z.boolean().optional(),
         responseProblem: ResponseProblem.optional(),
         serviceFindings: z.array(ServiceFinding).optional(),
+        serviceReviewIssue: z.literal(true).optional(),
+        serviceReviewKey: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+        serviceReviews: z.array(z.strictObject({
+          at: z.iso.datetime(), revision: z.int().nonnegative(),
+          documentId: z.uuid(), eventId: z.uuid(), current: z.boolean(),
+          findings: z.array(ServiceFinding).min(1),
+        })).optional(),
         missingAcceptance: z.literal(true).optional(),
         pendingReply: ArchivedReply.optional(),
         duplicateOf: z.uuid().optional(),

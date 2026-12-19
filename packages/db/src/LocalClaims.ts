@@ -40,6 +40,7 @@ import {
   type ServicePeriod,
   type ReplayFinding,
   IntakeStage,
+  ServiceFinding,
   ScheduleLines,
   EmployerDirectory,
   EmployerChange,
@@ -262,6 +263,52 @@ async function queueChecks(tx: Tx, batch?: string) {
 `;
 }
 const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60000 };
+const serviceAction = 'SERVICE_CORRECTION_NEEDED';
+function serviceEvidence(c: {
+  id: string; parsed: CanonicalClaim | null | undefined; review: unknown;
+  documents: { id: string; kind: string; payload: unknown; sha256: string | null }[];
+}) {
+  if (!c.parsed) return {};
+  const doc = c.documents.find(d => d.kind === '835');
+  const findings = serviceFindings(c.id, c.parsed, c.review, c.documents);
+  if (!doc || !findings.length) return { serviceFindings: findings };
+  // A correction can change the underlying payload without changing the claim revision.
+  const key = createHash('sha256').update(JSON.stringify([
+    c.id, c.parsed, c.review, doc.id, doc.sha256, doc.payload,
+  ])).digest('hex');
+  return { serviceFindings: findings, serviceReviewKey: key };
+}
+
+function serviceReviewView(c: Parameters<typeof serviceEvidence>[0] & {
+  responseProblem?: string; patientIssue: boolean; acknowledgmentIssue: boolean;
+  approvalAuditIssue: boolean; bankIssue: boolean; referenceIssues?: string[];
+  serviceReviews: Prisma.local_service_reviewsGetPayload<{ include: { event: true } }>[];
+}) {
+  const evidence = c.responseProblem === 'CONTENTS' && !c.patientIssue && !c.acknowledgmentIssue &&
+    !c.approvalAuditIssue && !c.referenceIssues?.length ? serviceEvidence(c) : {};
+  if (!c.serviceReviews.length) return evidence;
+  const reviews = [];
+  for (const r of c.serviceReviews) {
+    const findings = ServiceFinding.array().min(1).safeParse(r.findings).data;
+    if (!findings || !validServiceAudit(c.id, r.event) ||
+        !c.documents.some(d => d.kind === '835' && d.id === r.document_id) ||
+        (r.evidence_key === evidence.serviceReviewKey &&
+         JSON.stringify(findings) !== JSON.stringify(evidence.serviceFindings)))
+      return { ...evidence, serviceReviewIssue: true as const };
+    reviews.push({
+      at: r.event.at.toISOString(), revision: r.revision, documentId: r.document_id,
+      eventId: r.event_id, findings, current: r.evidence_key === evidence.serviceReviewKey,
+    });
+  }
+  return { ...evidence, serviceReviews: reviews };
+}
+
+function validServiceAudit(id: string, audit: Prisma.audit_eventsGetPayload<{}>) {
+  return audit.entity === 'local_claim' && audit.entity_id === id && audit.action === serviceAction &&
+    audit.actor === 'simulated operations' &&
+    (audit.employee_id ? audit.employee_role === 'admin' : audit.employee_role === null);
+}
+
 function attribution(employee?: EmployeeAudit) {
   return employee ? { employee_id: employee.employeeId, employee_role: employee.role } : {};
 }
@@ -1933,6 +1980,46 @@ export function createLocalClaims(
             await audit(randomUUID(), 'SETTINGS_UPDATED');
             return;
           }
+          if (input.action === 'review_services') {
+            if (employee && employee.role !== 'admin') throw Error('FORBIDDEN');
+            const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id: input.id } });
+            await lock(tx, batch_id);
+            await tx.$queryRaw`SELECT id FROM local_claims WHERE id=${input.id}::uuid FOR UPDATE`;
+            await tx.$queryRaw`SELECT id FROM local_documents WHERE claim_id=${input.id}::uuid FOR SHARE`;
+            const claim = await tx.local_claims.findUniqueOrThrow({
+              where: { id: input.id }, include: { batch: true, documents: { where: { kind: '835' } } },
+            });
+            const doc = claim.documents[0];
+            const evidence = serviceEvidence({ ...claim, parsed: CanonicalClaim.safeParse(claim.canonical).data });
+            if (!doc || claim.version !== input.version || !evidence.serviceFindings?.length ||
+                evidence.serviceReviewKey !== input.evidenceKey ||
+                (await responseIssues(tx, { claim: claim.id })).get(claim.id)?.responseProblem !== 'CONTENTS')
+              throw Error('STALE_SERVICE_REVIEW');
+            const patients = await patientLinkIssues(tx, [batch_id]);
+            const acks = await acknowledgmentIssues(tx, [batch_id]);
+            const duplicates = await duplicateChecks(tx, patients, acks, [batch_id]);
+            const check = await issueLookup(tx, [claim.batch.reference_version]);
+            const bank = await bankFindings(tx, { claim: claim.id });
+            if (acks.has(claim.id) || bank.approvalAudit.has(claim.id) || bank.issues.has(claim.id) ||
+                check(claim.batch.reference_version, claim.review, patients.has(claim.id),
+                  duplicates.issues.has(claim.id)).referenceIssues?.length) throw Error('STALE_SERVICE_REVIEW');
+            const prior = await tx.local_service_reviews.findMany({
+              where: { claim_id: claim.id }, include: { event: true },
+            });
+            if (prior.some(r => r.document_id !== doc.id || !validServiceAudit(claim.id, r.event) ||
+                !ServiceFinding.array().min(1).safeParse(r.findings).success ||
+                r.evidence_key === input.evidenceKey)) throw Error('STALE_SERVICE_REVIEW');
+            // Record an observation only. No claim, bank, document or worker transition.
+            const entry = await tx.audit_events.create({ data: {
+              ...attribution(employee), entity: 'local_claim', entity_id: claim.id,
+              actor: 'simulated operations', action: serviceAction,
+            } });
+            await tx.local_service_reviews.create({ data: {
+              event_id: entry.id, claim_id: claim.id, document_id: doc.id, revision: claim.version,
+              evidence_key: input.evidenceKey, findings: evidence.serviceFindings,
+            } });
+            return;
+          }
           if (input.action === 'review_rejection') {
             if (employee && employee.role !== 'admin') throw Error('FORBIDDEN');
             const { batch_id } = await tx.local_claims.findUniqueOrThrow({
@@ -2379,6 +2466,9 @@ export function createLocalClaims(
             where: { batch_id, actor_id: preparer, role: 'reviewer', revoked: false },
             select: { batch_id: true },
           })).map((r) => r.batch_id) : []);
+          const serviceReviews = await tx.local_service_reviews.findMany({
+            where, include: { event: true }, orderBy: { event: { at: 'asc' } },
+          });
           const events = await tx.local_events.findMany({ where, orderBy: { revision: 'asc' } });
           const documents = await tx.local_documents.findMany({ where, orderBy: { kind: 'asc' } });
           const issues = await issueLookup(
@@ -2413,6 +2503,7 @@ export function createLocalClaims(
                   duplicates.issues.has(c.id),
                 ),
                 duplicateOf: duplicates.links.get(c.id),
+                serviceReviews: serviceReviews.filter(r => r.claim_id === c.id),
                 patientIssue: patients.has(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
@@ -2516,10 +2607,7 @@ export function createLocalClaims(
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
-            ...(c.responseProblem === 'CONTENTS' && c.parsed && !c.patientIssue &&
-                !c.acknowledgmentIssue && !c.approvalAuditIssue && !c.referenceIssues?.length
-              ? { serviceFindings: serviceFindings(c.id, c.parsed, c.review, c.documents) }
-              : {}),
+            ...serviceReviewView(c),
             ...(c.responseIssue ? { responseIssue: true, responseProblem: c.responseProblem, missingAcceptance: c.missingAcceptance } :
               c.pendingReply ? { pendingReply: c.pendingReply } : {}),
             ...(c.acknowledgmentIssue

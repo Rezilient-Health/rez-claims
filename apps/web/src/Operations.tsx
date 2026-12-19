@@ -7,6 +7,7 @@ import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
 import { ledgerMatches, paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { ServiceReview } from './ServiceReview.js';
 import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
@@ -280,12 +281,15 @@ export function Operations({ simulation }: { simulation: boolean }) {
         'return_payment',
         'review_return',
         'review_rejection',
+        'review_services',
       ].includes(input.action)
         ? 'operations'
         : 'local-runs';
       const res = await postCommand(submitAction, route, input);
       if (res.status === 409 && input.action === 'review_update' && input.prior?.reassesses)
         throw Error('The comparison changed. Review the refreshed claim before saving again.');
+      if (res.status === 409 && input.action === 'review_services')
+        throw Error('The evidence changed or the review was already recorded. Check the refreshed claim history.');
       if (res.status === 409 && input.action === 'settle')
         throw Error(
           'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',
@@ -752,6 +756,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
               {c && batch && (
                 <>
                   {c.responseIssue && <RemittanceReply claim={c} />}
+                  {inExceptions && c.serviceReviewKey && (
+                    <ServiceReview key={c.id + c.version + c.serviceReviewKey}
+                      claim={c} batch={batch} role={role} submit={send}
+                      disabled={!can('review_services') || !!c.bankIssue || !!reservationWarning ||
+                        !paymentRecordsAgree(batch.id, c, focus)} />
+                  )}
                   {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
                     <ApprovalAuditHold role={role} />
                   )}
@@ -788,7 +798,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       Review bank return
                     </Link>
                   )}
-                  {tab === 'Exceptions' && c.remit !== 'REJECTED' && (
+                  {tab === 'Exceptions' && !c.serviceReviewKey && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
                       <div>
                         <strong>What happens next · {exceptionTeams(focus).join(' · ')}</strong>
@@ -1294,9 +1304,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 <Link className="claim-button" to={path('Payments', batch.id)}>
                   View payment batch
                 </Link>
-                {exception(focus) && (
+                {(c.serviceReviewKey || exception(focus)) && (
                   <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
-                    Review exception
+                    {c.serviceReviewKey ? 'Operations service review' : 'Review exception'}
                   </Link>
                 )}
               </div>

@@ -441,3 +441,9 @@ The generated local format uses consecutive 837 service numbers starting at one 
 In the **835 response** card, **Services to check** identifies disputed service positions and the fields that need review. Select **Review source 837** to open that claim's original Operations receipt. Compare the reported positions with approved pricing and the archived file. Operations owns the content review. Finance should keep reconciliation on hold and avoid repeating the payment.
 
 The card lists check names only. If the document cannot be tied to the claim, the service counts differ, or the source positions are ambiguous, use the document-level guidance. A missing list does not verify a match. Resolving the source discrepancy requires separate evidence. Viewing the receipt never clears the hold.
+
+### Record the need for a service correction
+
+From a disputed payment, choose **Operations service review** to open Exceptions. A reviewer can inspect the 837 and the affected service checks. An Operations administrator or the synthetic sandbox can confirm that the submitted services and approved pricing were compared, then select **Record correction needed**. The record is internal. No notice goes to FinThrive, no replacement 835 is issued, and the bank and claim state stay unchanged.
+
+**Audit trail → 835 service correction needed → Reviewed services** shows the affected positions and checks at the time of review, the document reference and the audit event. A change to the source, pricing or disputed payload requires a fresh review. Prior reviews remain visible as history when the original discrepancy no longer matches. A review that cannot be verified should be investigated by Operations. The current workflow stops at correction pending until verified evidence is available. No production correction policy is assumed.
