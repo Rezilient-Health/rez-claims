@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.25 process verified synthetic 837 drops through the control registry on intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.26 add a guided intake comparison for generated examples in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.26** — Compare generated 837 control and claim references using verified receipt links.
 - [x] **B2.25** — Register generated 837 files from verified local receipts and resume interrupted pickup without the original drop.
 - [x] **B2.24** — Recheck test control links, audit events and 837 routes from restored archives before worker startup.
 - [x] **B2.23** — Show the original receipt, conflict reason and comparison in File intake.

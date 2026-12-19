@@ -5,7 +5,7 @@ import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
 import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
 
-export async function reviewControls(root, intake, winner, rejected, repeat, first) {
+export async function reviewControls(root, intake, winner, rejected, repeat, first, guided = false) {
   const server = createApiServer(createPreview(root), intake);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -38,6 +38,31 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
       await checkResizing(page, page.locator('.intake'));
       await checkPhonePanel(page, page.locator('.intake'));
       await page.setViewportSize({ width: 320, height: 760 });
+      const guide = page.locator('.control-comparison');
+      if (guided) {
+        await guide.getByText('Compare test submissions · 4 of 4 received').tap();
+        await guide.getByText('SECOND → CHANGE').waitFor();
+        await guide.getByText('000800001', { exact: true }).waitFor();
+        await checkPhonePanel(page, guide);
+        await checkResizing(page, guide);
+        await guide.getByRole('button', { name: 'Inspect linked original' }).tap();
+        await dialog.locator('code').getByText(winner).waitFor();
+        await page.keyboard.press('Escape');
+        await button(/New control/).tap();
+        await guide.getByText('000800001 → 000800002').waitFor();
+        await guide.getByText('SECOND → FOURTH').waitFor();
+        await button(/Same content/).tap();
+        await guide.getByText(/archived bytes match/).waitFor();
+        await guide.getByRole('button', { name: 'Inspect receipt' }).tap();
+        await dialog.locator('code').getByText(repeat).waitFor();
+        await dialog.getByText(/Identical test file/).waitFor();
+        await page.keyboard.press('Escape');
+        await button(/First file/).tap();
+        await guide.getByText(/registered the control number/).waitFor();
+        await guide.locator('summary').tap();
+      } else {
+        assert.equal(await guide.count(), 0);
+      }
       await button(rejected).tap();
       await dialog.getByText('Content differs').waitFor();
       await dialog.getByText(winner).waitFor();
@@ -55,6 +80,7 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
       await page.keyboard.press('Escape');
       await page.setViewportSize({ width: 1280, height: 900 });
     }
+    if (guided) assert.deepEqual(requests, []);
     assert.ok(requests.every((url) => url === origin + '/api/intake/' + repeat));
     const data = await (await page.request.get(origin + '/api/intake')).json();
     assert.deepEqual(data.receipts.find((r) => r.id === rejected).testControl, { conflictWith: winner });

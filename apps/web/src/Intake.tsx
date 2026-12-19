@@ -1,3 +1,4 @@
+import { ControlComparison } from './ControlComparison.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { PatientHistoryLink } from './Patients.js';
 import { label as reasonLabel, human, notes } from './ReviewReason.js';
@@ -99,6 +100,7 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
               </button>
             ))}
           </div>
+          {!query.isError && <ControlComparison rows={rows} open={select} />}
           <section className="panel">
             <div className="tools">
               <h2>
@@ -240,10 +242,11 @@ export function FileDetail({
   }, []);
   const { read, confirm } = useWorkspaceEvidence();
   const control = 'testControl' in row ? row.testControl : undefined;
+  const example = 'controlExample' in row && row.controlExample;
   const [raw, setRaw] = useState(false);
   const query = useQuery({
     queryKey: ['received-file', row.id],
-    enabled: !control,
+    enabled: !control && !example,
     queryFn: async ({ signal }) => {
       const res = await read('/api/intake/' + row.id, { signal });
       if (!res.ok) throw Error('Unavailable');
@@ -254,7 +257,7 @@ export function FileDetail({
     retry: false,
     gcTime: 0,
   });
-  const verified = control || query.isError ? undefined : query.data;
+  const verified = control || example || query.isError ? undefined : query.data;
   const mixed = verified?.format === 'MIXED_837' ? verified : null;
   const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
@@ -285,7 +288,7 @@ export function FileDetail({
         </p>
       )}
       {'duplicateOf' in row && row.duplicateOf && (
-        <p>Duplicate of {row.duplicateOf} · Showing the original receipt.</p>
+        <p>Duplicate of {row.duplicateOf} · {example ? 'Identical test file. No second claim was created.' : 'Showing the original receipt.'}</p>
       )}
       {control && (
         <section aria-label="Interchange check">
@@ -306,8 +309,9 @@ export function FileDetail({
         </section>
       )}
       {original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
-      {!control && query.isPending && <p role="status">Checking receipt…</p>}
-      {!control && (query.isError || file === null) && (
+      {example && !control && 'duplicateOf' in row && !row.duplicateOf && <p>Archived. Waiting for the control check.</p>}
+      {!example && !control && query.isPending && <p role="status">Checking receipt…</p>}
+      {!example && !control && (query.isError || file === null) && (
         <p>
           {query.isError
             ? 'Could not verify this file. File text is hidden.'

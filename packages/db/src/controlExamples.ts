@@ -1,3 +1,4 @@
+import { controlCases, controlExamplesById } from '@rez-claims/contracts';
 import { createHash } from 'node:crypto';
 
 // Deterministic, synthetic route exercises. No caller inputs or patient fields.
@@ -14,15 +15,25 @@ function example(control: string, reference: string) {
 }
 
 export function controlExamples() {
-  return [
-    { key: 'rez-test-01-original.837', bytes: example('000800001', 'SECOND') },
-    { key: 'rez-test-02-repeat.837', bytes: example('000800001', 'SECOND') },
-    { key: 'rez-test-03-conflict.837', bytes: example('000800001', 'CHANGE') },
-    { key: 'rez-test-04-distinct.837', bytes: example('000800002', 'FOURTH') },
-  ];
+  const keys = {
+    initial: 'rez-test-01-original.837',
+    repeat: 'rez-test-02-repeat.837',
+    changed: 'rez-test-03-conflict.837',
+    distinct: 'rez-test-04-distinct.837',
+  };
+  return controlCases.map((id) => {
+    const { control, facility } = controlExamplesById[id];
+    return { id, key: keys[id], bytes: example(control, facility) };
+  });
 }
 
 const hash = (input: string | Buffer) => createHash('sha256').update(input).digest('hex');
 export const controlManifest = controlExamples().map(({ key, bytes }) => ({
   source_hash: hash(key), sha256: hash(bytes), size: BigInt(bytes.length),
 }));
+
+export function matchedExample(row: typeof controlManifest[number]) {
+  const index = controlManifest.findIndex((sample) =>
+    sample.source_hash === row.source_hash && sample.sha256 === row.sha256 && sample.size === row.size);
+  return index < 0 ? {} : { controlExample: controlCases[index]! };
+}

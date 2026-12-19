@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createReceiptStore } from '@rez-claims/db';
+import { controlExamples, createReceiptStore } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { controlExamples } from '../apps/worker/dist/controlExamples.js';
+
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { browserSandbox } from './lab-db.mjs';
 
@@ -32,7 +32,10 @@ await browserSandbox(async ({ url, db, root }) => {
     await pickup([{ key: samples[0].key, bytes: unexpected }]);
     await run();
     assert.equal((await receipts.list())[0].testControl, undefined);
+    assert.equal((await receipts.list())[0].controlExample, undefined);
     await pickup(samples);
+    assert.deepEqual((await receipts.list()).flatMap((row) => row.controlExample ?? []).sort(),
+      ['changed', 'distinct', 'initial', 'repeat']);
     assert.deepEqual(await readdir(join(root, 'inbound')), []);
     const archiveEvent = (await db.query(`
       SELECT a.id FROM audit_events a JOIN inbound_files f ON f.receipt_id=a.entity_id
@@ -63,7 +66,7 @@ await browserSandbox(async ({ url, db, root }) => {
       assert.equal((await db.query('SELECT 1 FROM ' + table)).rowCount, 0);
     if (process.argv.includes('--browser')) {
       const { reviewControls } = await import('./control-browser.mjs');
-      await reviewControls(root, receipts, duplicate.duplicateOf, conflict.id, duplicate.id, duplicate.duplicateOf);
+      await reviewControls(root, receipts, duplicate.duplicateOf, conflict.id, duplicate.id, duplicate.duplicateOf, true);
     }
     console.log('Archived pickup resumed after interruption. Two controls, one conflict, one duplicate and one transport-only receipt.');
   } finally {

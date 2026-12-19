@@ -790,3 +790,22 @@ body[data-check-access]::before {
 }
 
 .intake button, .received-file > button {min-height:44px}
+
+.intake .control-comparison {padding:18px;margin:16px 0}
+.control-comparison summary {cursor:pointer;font-weight:700;color:var(--rez-action-blue);line-height:1.5}
+.control-comparison p,.control-comparison small,.control-comparison dt,
+.control-options span,.control-outcome dd span {color:#48617e}
+.control-options,.control-outcome dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
+.control-options button {background:white;border:1px solid #cfdef1;border-radius:10px;padding:14px;text-align:left;color:var(--rez-primary);cursor:pointer}
+.control-options button[aria-pressed=true] {background:#eff5ff;border-color:var(--rez-action-blue)}
+.control-options span {display:block;font-size:13px;margin-top:5px}
+.control-outcome {padding-top:16px}
+.control-outcome dl {background:#f4f8fc;border-radius:10px;padding:14px;gap:16px}
+.control-outcome dt {font-size:13px}
+.control-outcome dd {margin:5px 0 0;font-weight:650;overflow-wrap:anywhere}
+.control-actions {display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:540px) {
+  .control-actions button {width:100%}
+  .control-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .control-options button {padding:10px;overflow-wrap:anywhere}
+}

@@ -3,6 +3,16 @@ import { z } from 'zod';
 import { CanonicalClaim } from './claim.js';
 import { scenarios } from './localRun.js';
 
+// The same fixed examples drive the worker generator and the comparison view.
+// Only the example ID crosses the API. No claims data is read from a payload.
+export const controlCases = ['initial', 'repeat', 'changed', 'distinct'] as const;
+export const controlExamplesById = {
+  initial: { control: '000800001', facility: 'SECOND' },
+  repeat: { control: '000800001', facility: 'SECOND' },
+  changed: { control: '000800001', facility: 'CHANGE' },
+  distinct: { control: '000800002', facility: 'FOURTH' },
+} as const;
+
 // List only receipt metadata. Never return source names, archive keys, hashes or claim payloads.
 export const IntakeResponse = z.object({
   receipts: z.array(
@@ -11,6 +21,7 @@ export const IntakeResponse = z.object({
       receivedAt: z.iso.datetime(),
       size: z.int().nonnegative(),
       duplicateOf: z.uuid().nullable(),
+      controlExample: z.enum(controlCases).optional(),
       testControl: z.object({ conflictWith: z.uuid().nullable() }).optional(),
     }),
   ),

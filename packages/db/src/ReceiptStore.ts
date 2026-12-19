@@ -1,3 +1,4 @@
+import { controlManifest, matchedExample } from './controlExamples.js';
 import { mixedIntake } from '@rez-claims/domain';
 import { labReplyReceipts, pendingLabReply, responseIssues } from './responseEvidence.js';
 import { mixedIndex } from './mixedIndex.js';
@@ -241,7 +242,8 @@ export function createReceiptStore(url: string) {
         if (rows.length < 100) return;
       }
     },
-    async pendingTestControls(examples: { source_hash: string; sha256: string; size: bigint }[]) {
+    async pendingTestControls() {
+      const examples = controlManifest;
       const rows = await db.inbound_files.findMany({
         where: { OR: examples, duplicate_of: null, test_control: null },
         select: { receipt_id: true, source_hash: true, received_at: true },
@@ -469,6 +471,7 @@ export function createReceiptStore(url: string) {
         orderBy: [{ received_at: 'desc' }, { receipt_id: 'desc' }],
         select: {
           receipt_id: true, received_at: true, size: true, duplicate_of: true,
+          source_hash: true, sha256: true,
           test_control: { select: { conflict_with: true } },
         },
       });
@@ -477,6 +480,7 @@ export function createReceiptStore(url: string) {
         receivedAt: row.received_at.toISOString(),
         size: Number(row.size),
         duplicateOf: row.duplicate_of,
+        ...matchedExample(row),
         ...(row.test_control && { testControl: { conflictWith: row.test_control.conflict_with } }),
       }));
     },
