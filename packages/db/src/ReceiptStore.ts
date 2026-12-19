@@ -309,7 +309,7 @@ export function createReceiptStore(url: string) {
         WITH events AS (
           SELECT entity_id, count(*) AS total,
             bool_and(actor = 'system' AND entity = 'inbound_file') AS valid,
-            min(action) AS action
+            min(action) AS action, min(at) AS checked_at
           FROM audit_events
           WHERE action IN ('TEST_837_CONTROL_REGISTERED', 'TEST_837_CONTROL_REUSED')
           GROUP BY entity_id
@@ -319,14 +319,15 @@ export function createReceiptStore(url: string) {
         LEFT JOIN inbound_files f ON f.receipt_id = c.receipt_id
         LEFT JOIN test_interchange_controls owner ON owner.receipt_id = c.conflict_with
         WHERE f.receipt_id IS NULL OR f.duplicate_of IS NOT NULL OR f.sha256 <> c.sha256
-          OR e.total IS DISTINCT FROM 1 OR NOT e.valid
+          OR e.total IS DISTINCT FROM 1 OR NOT e.valid OR e.checked_at < f.received_at
           OR e.action <> CASE WHEN c.conflict_with IS NULL THEN 'TEST_837_CONTROL_REGISTERED'
                               ELSE 'TEST_837_CONTROL_REUSED' END
           OR (c.conflict_with IS NOT NULL AND
               (owner.receipt_id IS NULL OR owner.conflict_with IS NOT NULL
                OR owner.sha256 = c.sha256 OR owner.scope_hash <> c.scope_hash))
           OR (SELECT count(*) FROM audit_events a WHERE a.entity_id = c.receipt_id
-              AND a.entity = 'inbound_file' AND a.actor = 'system' AND a.action = 'FILE_ARCHIVED') <> 1
+              AND a.entity = 'inbound_file' AND a.actor = 'system' AND a.action = 'FILE_ARCHIVED'
+              AND a.at BETWEEN f.received_at AND e.checked_at) <> 1
           OR EXISTS (SELECT 1 FROM inbound_files d
                      WHERE (d.duplicate_of = c.receipt_id OR
                             (d.sha256 = c.sha256 AND d.receipt_id <> c.receipt_id))
@@ -334,7 +335,7 @@ export function createReceiptStore(url: string) {
                             OR d.size <> f.size OR d.archive_ref <> f.archive_ref
                             OR (SELECT count(*) FROM audit_events a WHERE a.entity_id = d.receipt_id
                                 AND a.entity = 'inbound_file' AND a.actor = 'system'
-                                AND a.action = 'DUPLICATE_RECEIVED') <> 1))
+                                AND a.action = 'DUPLICATE_RECEIVED' AND a.at >= d.received_at) <> 1))
         LIMIT 1`;
       if (invalid.length) throw Error('INVALID_CONTROL_EVIDENCE');
       return db.test_interchange_controls.findMany({

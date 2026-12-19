@@ -83,6 +83,8 @@ await browserSandbox(async ({ url, db, root }) => {
         await page.goto(origin + '/operations/intake?receipt=' + conflict.id);
         const dialog = page.getByRole('dialog');
         await dialog.getByText('Response withheld').waitFor();
+        await dialog.getByText(/linked original has inconsistent evidence/).waitFor();
+        assert.equal(await dialog.locator('time').count(), 0);
         assert.equal(await dialog.getByText(/TA1|999|Content differs/).count(), 0);
         assert.equal(await dialog.getByRole('button', { name: 'Open original receipt' }).count(), 0);
       });
@@ -92,6 +94,19 @@ await browserSandbox(async ({ url, db, root }) => {
     assert.deepEqual(await outcomes(), { ...expected, changed: 'UNVERIFIED' });
     await db.query('UPDATE test_interchange_controls SET sha256=$1 WHERE receipt_id=$2', [hash(samples[2].bytes), conflict.id]);
     assert.equal(duplicate.testControl, undefined);
+    const registered = rows.find((r) => r.id === duplicate.duplicateOf);
+    assert.deepEqual(registered.receiptHistory.map((e) => e.step), ['ARCHIVED', 'REGISTERED']);
+    assert.deepEqual(duplicate.receiptHistory.map((e) => e.step), ['RESEND']);
+    assert.deepEqual(conflict.receiptHistory.map((e) => e.step), ['ARCHIVED', 'REUSED']);
+    const changeTime = (at) => db.query(
+      "UPDATE audit_events SET at=$1 WHERE entity_id=$2 AND action='TEST_837_CONTROL_REUSED'",
+      [at, conflict.id]);
+    await changeTime('2000-01-01T00:00:00Z');
+    const invalid = (await receipts.list()).find((r) => r.id === conflict.id);
+    assert.equal(invalid.previewIssue, 'ORDER');
+    assert.equal(invalid.receiptHistory, undefined);
+    await assert.rejects(run(), /LOCAL_ARCHIVE_PREFLIGHT_FAILED/);
+    await changeTime(conflict.receiptHistory[1].at);
     await run();
     assert.deepEqual(await receipts.list(), rows);
     assert.equal((await db.query("SELECT 1 FROM audit_events WHERE action LIKE 'TEST_837_CONTROL_%'")).rowCount, 3);

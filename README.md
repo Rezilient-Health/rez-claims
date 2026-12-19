@@ -1,6 +1,6 @@
 # rez-claims
 
-**B2.28 connect control outcomes to a read-only simulated response preview · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B2.27 allow sandbox operators to request the generated intake exercise from Operations | B2.28 connect control outcomes to a read-only simulated response preview · awaiting_review | Expose the verified receipt event times and explain any evidence mismatch without sharing raw payloads | B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo |
+| B2.28 connect control outcomes to a read-only simulated response preview | B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo · awaiting_review | Draft exchange requirements and add a versioned partner configuration editor under Operations Settings | B2.30 manage partner exchange profiles and companion guide drafts |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

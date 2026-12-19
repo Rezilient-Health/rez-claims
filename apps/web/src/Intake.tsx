@@ -1,4 +1,4 @@
-import { IntakePreview, needsVerification } from './IntakePreview.js';
+import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
 import { IntakeExercise } from './IntakeExercise.js';
 import { ControlComparison } from './ControlComparison.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
@@ -31,7 +31,9 @@ export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; ex
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [selected, select] = useState<Receipt>();
-  const rows = query.data ?? [];
+  const rows = (query.data ?? []).map((row) =>
+    query.isError && row.controlExample ? { ...row, preview: 'UNVERIFIED' as const } : row,
+  );
   useEffect(() => {
     if (!linked || !query.data) return;
     const match = query.data.find((r) => r.id === linked);
@@ -314,7 +316,12 @@ export function FileDetail({
           )}
         </section>
       )}
-      {'receivedAt' in row && <IntakePreview row={row} />}
+      {'receivedAt' in row && (
+        <>
+          <IntakePreview row={row} />
+          <ReceiptHistory row={row} />
+        </>
+      )}
       {!withheld && original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
       {!example && !control && query.isPending && <p role="status">Checking receipt…</p>}
       {!example && !control && (query.isError || file === null) && (

@@ -60,6 +60,8 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
         await guide.getByRole('button', { name: 'Inspect linked original' }).tap();
         await dialog.getByText('999 · File structure passed').waitFor();
         await dialog.getByText(/277CA waits/).waitFor();
+        await dialog.getByText('Control number registered', { exact: true }).waitFor();
+        assert.equal(await dialog.locator('time').count(), 2);
         await dialog.locator('code').getByText(winner).waitFor();
         await page.keyboard.press('Escape');
         await button(/New control/).tap();
@@ -72,6 +74,8 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
         await guide.getByRole('button', { name: 'Inspect receipt' }).tap();
         await dialog.locator('code').getByText(repeat).waitFor();
         await dialog.getByText(/Identical test file/).waitFor();
+        await dialog.getByText('Duplicate linked to original').waitFor();
+        assert.equal(await dialog.locator('time').count(), 1);
         await page.keyboard.press('Escape');
         await button(/First file/).tap();
         await guide.getByText(/registered the control number/).waitFor();
@@ -80,7 +84,13 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
         assert.equal(await guide.count(), 0);
       }
       await button(rejected).tap();
-      if (guided) await dialog.getByText('TA1 · Interchange rejected').waitFor();
+      if (guided) {
+        await dialog.getByText('TA1 · Interchange rejected').waitFor();
+        const audit = dialog.getByRole('region', { name: 'Receipt audit trail' });
+        await audit.getByText('Control number reuse detected').waitFor();
+        assert.equal(await audit.getByText('Automation').count(), 2);
+        assert.equal(await audit.locator('time[datetime]').count(), 2);
+      }
       else assert.equal(await dialog.locator('.intake-preview').count(), 0);
       await dialog.getByText('Content differs').waitFor();
       await dialog.getByText(winner).waitFor();

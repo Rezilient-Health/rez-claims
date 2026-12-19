@@ -23,6 +23,11 @@ export const IntakeResponse = z.object({
       duplicateOf: z.uuid().nullable(),
       controlExample: z.enum(controlCases).optional(),
       preview: z.enum(['STRUCTURE', 'REUSE', 'DUPLICATE', 'PENDING', 'UNVERIFIED']).optional(),
+      previewIssue: z.enum(['ARCHIVE', 'CONTROL', 'AUDIT', 'ORDER', 'LINK', 'ORIGINAL']).optional(),
+      receiptHistory: z.array(z.object({
+        step: z.enum(['ARCHIVED', 'RESEND', 'REGISTERED', 'REUSED']),
+        at: z.iso.datetime(),
+      })).min(1).max(2).optional(),
       testControl: z.object({ conflictWith: z.uuid().nullable() }).optional(),
     }),
   ),
