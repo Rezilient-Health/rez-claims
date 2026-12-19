@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
 import { indexClaimArchive, type ClaimRoute } from '@rez-claims/x12';
@@ -53,16 +53,6 @@ export async function register837(
   const original = await receipts.registerTestControl(receiptId, result.index.sha256, scopeHash);
   if (original) return { status: 'conflict' as const, reason: 'REUSED_CONTROL' as const, receiptId, original };
   return result;
-}
-
-function controlScope(profile: ClaimRoute, interchange: string) {
-  const scope = JSON.stringify([
-    profile.direction, profile.usage,
-    profile.sender.qualifier, profile.sender.interchangeId,
-    profile.receiver.qualifier, profile.receiver.interchangeId,
-    interchange,
-  ]);
-  return createHash('sha256').update(scope).digest('hex');
 }
 
 // These two generated routes are the entire local test allowlist. An archived

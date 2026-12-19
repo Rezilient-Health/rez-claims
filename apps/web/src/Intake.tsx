@@ -1,3 +1,4 @@
+import { IntakePreview, needsVerification } from './IntakePreview.js';
 import { IntakeExercise } from './IntakeExercise.js';
 import { ControlComparison } from './ControlComparison.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
@@ -178,11 +179,11 @@ export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; ex
                           </td>
                           <td>{row.size.toLocaleString('en-US')} bytes</td>
                           <td>
-                            <span className={'badge ' + (row.duplicateOf ? 'tone0' : row.testControl?.conflictWith ? 'tone2' : 'tone3')}>
+                            <span className={'badge ' + (needsVerification(row) ? 'tone2' : row.duplicateOf ? 'tone0' : row.testControl?.conflictWith ? 'tone2' : 'tone3')}>
                               <i />
-                              {row.duplicateOf ? 'Duplicate' : row.testControl?.conflictWith ? 'Control reused' : 'Archived'}
+                              {needsVerification(row) ? 'Check evidence' : row.duplicateOf ? 'Duplicate' : row.testControl?.conflictWith ? 'Control reused' : 'Archived'}
                             </span>
-                            {row.duplicateOf && (
+                            {!needsVerification(row) && row.duplicateOf && (
                               <button
                                 className="link original"
                                 onClick={(e) => {
@@ -247,6 +248,7 @@ export function FileDetail({
   const { read, confirm } = useWorkspaceEvidence();
   const control = 'testControl' in row ? row.testControl : undefined;
   const example = 'controlExample' in row && row.controlExample;
+  const withheld = 'receivedAt' in row && needsVerification(row);
   const [raw, setRaw] = useState(false);
   const query = useQuery({
     queryKey: ['received-file', row.id],
@@ -291,10 +293,10 @@ export function FileDetail({
           {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
         </p>
       )}
-      {'duplicateOf' in row && row.duplicateOf && (
+      {!withheld && 'duplicateOf' in row && row.duplicateOf && (
         <p>Duplicate of {row.duplicateOf} · {example ? 'Identical test file. No second claim was created.' : 'Showing the original receipt.'}</p>
       )}
-      {control && (
+      {!withheld && control && (
         <section aria-label="Interchange check">
           <h3>{control.conflictWith ? 'Control number reused' : 'Original interchange registered'}</h3>
           {control.conflictWith ? (
@@ -312,8 +314,8 @@ export function FileDetail({
           )}
         </section>
       )}
-      {original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
-      {example && !control && 'duplicateOf' in row && !row.duplicateOf && <p>Archived. Waiting for the control check.</p>}
+      {'receivedAt' in row && <IntakePreview row={row} />}
+      {!withheld && original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
       {!example && !control && query.isPending && <p role="status">Checking receipt…</p>}
       {!example && !control && (query.isError || file === null) && (
         <p>

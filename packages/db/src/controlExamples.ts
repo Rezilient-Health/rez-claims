@@ -37,3 +37,17 @@ export function matchedExample(row: typeof controlManifest[number]) {
     sample.source_hash === row.source_hash && sample.sha256 === row.sha256 && sample.size === row.size);
   return index < 0 ? {} : { controlExample: controlCases[index]! };
 }
+
+type Party = { qualifier: string; interchangeId: string };
+export function controlScope(
+  profile: { direction: string; usage: string; sender: Party; receiver: Party },
+  interchange: string,
+) {
+  const scope = JSON.stringify([
+    profile.direction, profile.usage,
+    profile.sender.qualifier, profile.sender.interchangeId,
+    profile.receiver.qualifier, profile.receiver.interchangeId,
+    interchange,
+  ]);
+  return createHash('sha256').update(scope).digest('hex');
+}

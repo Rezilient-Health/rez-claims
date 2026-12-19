@@ -52,17 +52,22 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
       const guide = page.locator('.control-comparison');
       if (guided) {
         await guide.getByText('Compare test submissions · 4 of 4 received').tap();
+        await guide.getByText('TA1 · Interchange rejected').waitFor();
         await guide.getByText('SECOND → CHANGE').waitFor();
         await guide.getByText('000800001', { exact: true }).waitFor();
         await checkPhonePanel(page, guide);
         await checkResizing(page, guide);
         await guide.getByRole('button', { name: 'Inspect linked original' }).tap();
+        await dialog.getByText('999 · File structure passed').waitFor();
+        await dialog.getByText(/277CA waits/).waitFor();
         await dialog.locator('code').getByText(winner).waitFor();
         await page.keyboard.press('Escape');
         await button(/New control/).tap();
         await guide.getByText('000800001 → 000800002').waitFor();
+        await guide.getByText('999 · File structure passed').waitFor();
         await guide.getByText('SECOND → FOURTH').waitFor();
         await button(/Same content/).tap();
+        await guide.getByText('No new response').waitFor();
         await guide.getByText(/archived bytes match/).waitFor();
         await guide.getByRole('button', { name: 'Inspect receipt' }).tap();
         await dialog.locator('code').getByText(repeat).waitFor();
@@ -75,6 +80,8 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
         assert.equal(await guide.count(), 0);
       }
       await button(rejected).tap();
+      if (guided) await dialog.getByText('TA1 · Interchange rejected').waitFor();
+      else assert.equal(await dialog.locator('.intake-preview').count(), 0);
       await dialog.getByText('Content differs').waitFor();
       await dialog.getByText(winner).waitFor();
       await checkResizing(page, dialog);

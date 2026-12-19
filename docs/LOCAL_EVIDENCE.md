@@ -312,3 +312,9 @@ Run `npm run test:control-pickup` for both routes and the responsive layout. The
 Apply the local exercise migration and rebuild the worker, API and web app together. The API records a single request in PostgreSQL and accepts no user-supplied file content, name, destination or path. The local worker generates the four fixed examples, preserving any existing file with different bytes. A blocked request requires an explicit retry. Restaging checks the displayed attempt number and leaves recorded receipts in place. Staging and registration are separate, so a successful staging event alone does not indicate a claim was processed.
 
 Run `npm run test:control-pickup` for the Operations button, blocked request, duplicate request, missing file, stale retry, audit count and browser comparison in disposable databases. The browser verifies reviewer denial and the API test covers fixed employee roles. Demo still displays recorded examples but cannot stage them. No shared database migration was run for this verification.
+
+### B2.28 · Simulated intake responses
+
+Run `npm run test:control-pickup` to check pending registration, the 999 structural preview, the TA1 rejection preview and duplicate suppression in both intake routes. The comparison and receipt dialog use the same result. The receipt query checks the generated example identity, archive metadata, control scope, linked original and expected system audit events in a single database snapshot. A mismatched duplicate link, changed control digest or incorrect audit actor withholds the affected result. Unrelated receipts retain their own outcomes.
+
+This read uses recorded evidence. The worker checks actual archive bytes during registration and startup. No X12 acknowledgment is encoded or published by this preview. Confirm versions, rejection rules and response requirements with the trading partner before enabling a live workflow.

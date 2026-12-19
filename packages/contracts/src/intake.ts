@@ -4,7 +4,7 @@ import { CanonicalClaim } from './claim.js';
 import { scenarios } from './localRun.js';
 
 // The same fixed examples drive the worker generator and the comparison view.
-// Only the example ID crosses the API. No claims data is read from a payload.
+// Example IDs and recorded decision evidence cross the API. No payload fields are exposed.
 export const controlCases = ['initial', 'repeat', 'changed', 'distinct'] as const;
 export const controlExamplesById = {
   initial: { control: '000800001', facility: 'SECOND' },
@@ -22,6 +22,7 @@ export const IntakeResponse = z.object({
       size: z.int().nonnegative(),
       duplicateOf: z.uuid().nullable(),
       controlExample: z.enum(controlCases).optional(),
+      preview: z.enum(['STRUCTURE', 'REUSE', 'DUPLICATE', 'PENDING', 'UNVERIFIED']).optional(),
       testControl: z.object({ conflictWith: z.uuid().nullable() }).optional(),
     }),
   ),

@@ -10,6 +10,8 @@ In the local sandbox, open **Operations → Files → View all receipts** and se
 - **Changed reference** shows a different facility claim under the same control number. Select **Inspect linked original** to check the first receipt.
 - **New control** shows a separate control registration. This check stops before claim mapping and payment.
 
+The **Simulated response** section shows what the recorded intake result would mean for this exercise. A 999 preview covers structural checks. A TA1 preview shows a rejected interchange when different content reuses the control. An identical resend creates no second response. A 277CA requires separate claim edits, which these examples do not perform. **Response withheld** means Intake needs to review the evidence. Nothing is sent to FinThrive.
+
 If a staged file disappears, select **Restage missing files**. If staging is blocked, have the local operator inspect the inbound folder before retrying. The worker preserves conflicting files. These actions are available only in the sandbox. Demo → File intake can inspect the results.
 
 ## Exception review

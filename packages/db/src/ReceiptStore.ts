@@ -1,5 +1,6 @@
+import { receiptList } from './controlPreview.js';
 import { intakeExercise } from './intakeExercise.js';
-import { controlManifest, matchedExample } from './controlExamples.js';
+import { controlManifest } from './controlExamples.js';
 import { mixedIntake } from '@rez-claims/domain';
 import { labReplyReceipts, pendingLabReply, responseIssues } from './responseEvidence.js';
 import { mixedIndex } from './mixedIndex.js';
@@ -469,22 +470,7 @@ export function createReceiptStore(url: string) {
     },
 
     async list() {
-      const rows = await db.inbound_files.findMany({
-        orderBy: [{ received_at: 'desc' }, { receipt_id: 'desc' }],
-        select: {
-          receipt_id: true, received_at: true, size: true, duplicate_of: true,
-          source_hash: true, sha256: true,
-          test_control: { select: { conflict_with: true } },
-        },
-      });
-      return rows.map((row) => ({
-        id: row.receipt_id,
-        receivedAt: row.received_at.toISOString(),
-        size: Number(row.size),
-        duplicateOf: row.duplicate_of,
-        ...matchedExample(row),
-        ...(row.test_control && { testControl: { conflictWith: row.test_control.conflict_with } }),
-      }));
+      return db.$transaction(receiptList, { isolationLevel: 'RepeatableRead' });
     },
 
     close: () => db.$disconnect(),

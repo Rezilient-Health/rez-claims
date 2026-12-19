@@ -33,7 +33,13 @@ await browserSandbox(async ({ url, db, root }) => {
     await run();
     assert.equal((await receipts.list())[0].testControl, undefined);
     assert.equal((await receipts.list())[0].controlExample, undefined);
+    assert.equal((await receipts.list())[0].preview, undefined);
     await pickup(samples);
+    const outcomes = async () => Object.fromEntries((await receipts.list())
+      .filter((row) => row.controlExample).map((row) => [row.controlExample, row.preview]));
+    assert.deepEqual(await outcomes(), {
+      initial: 'PENDING', repeat: 'DUPLICATE', changed: 'PENDING', distinct: 'PENDING',
+    });
     assert.deepEqual((await receipts.list()).flatMap((row) => row.controlExample ?? []).sort(),
       ['changed', 'distinct', 'initial', 'repeat']);
     assert.deepEqual(await readdir(join(root, 'inbound')), []);
@@ -43,6 +49,8 @@ await browserSandbox(async ({ url, db, root }) => {
     `, [hash(samples[0].bytes)])).rows[0];
     await db.query("UPDATE audit_events SET actor='unknown' WHERE id=$1", [archiveEvent.id]);
     await assert.rejects(run(), /INVALID_CONTROL_SOURCE/);
+    assert.equal((await outcomes()).initial, 'UNVERIFIED');
+    assert.equal((await outcomes()).repeat, 'UNVERIFIED');
     assert.equal((await db.query('SELECT 1 FROM test_interchange_controls')).rowCount, 0);
     await db.query("UPDATE audit_events SET actor='system' WHERE id=$1", [archiveEvent.id]);
     const path = join(root, 'archive', hash(samples[2].bytes) + '.bin');
@@ -57,6 +65,32 @@ await browserSandbox(async ({ url, db, root }) => {
     const conflict = rows.find((r) => r.testControl?.conflictWith);
     assert.equal(conflict.testControl.conflictWith, duplicate.duplicateOf);
     assert.equal(rows.filter((r) => r.testControl?.conflictWith === null).length, 2);
+    const expected = {
+      initial: 'STRUCTURE', repeat: 'DUPLICATE', changed: 'REUSE', distinct: 'STRUCTURE',
+    };
+    assert.deepEqual(await outcomes(), expected);
+    const distinct = rows.find((row) => row.controlExample === 'distinct');
+    await db.query('UPDATE inbound_files SET duplicate_of=$1 WHERE receipt_id=$2', [distinct.id, duplicate.id]);
+    assert.deepEqual(await outcomes(), { ...expected, repeat: 'UNVERIFIED' });
+    await db.query('UPDATE inbound_files SET duplicate_of=$1 WHERE receipt_id=$2', [duplicate.duplicateOf, duplicate.id]);
+    await db.query("UPDATE audit_events SET actor='unknown' WHERE id=$1", [archiveEvent.id]);
+    assert.deepEqual(await outcomes(), {
+      initial: 'UNVERIFIED', repeat: 'UNVERIFIED', changed: 'UNVERIFIED', distinct: 'STRUCTURE',
+    });
+    if (process.argv.includes('--browser')) {
+      const { withControlBrowser } = await import('./control-browser.mjs');
+      await withControlBrowser(root, receipts, async (page, origin) => {
+        await page.goto(origin + '/operations/intake?receipt=' + conflict.id);
+        const dialog = page.getByRole('dialog');
+        await dialog.getByText('Response withheld').waitFor();
+        assert.equal(await dialog.getByText(/TA1|999|Content differs/).count(), 0);
+        assert.equal(await dialog.getByRole('button', { name: 'Open original receipt' }).count(), 0);
+      });
+    }
+    await db.query("UPDATE audit_events SET actor='system' WHERE id=$1", [archiveEvent.id]);
+    await db.query("UPDATE test_interchange_controls SET sha256=repeat('0',64) WHERE receipt_id=$1", [conflict.id]);
+    assert.deepEqual(await outcomes(), { ...expected, changed: 'UNVERIFIED' });
+    await db.query('UPDATE test_interchange_controls SET sha256=$1 WHERE receipt_id=$2', [hash(samples[2].bytes), conflict.id]);
     assert.equal(duplicate.testControl, undefined);
     await run();
     assert.deepEqual(await receipts.list(), rows);
