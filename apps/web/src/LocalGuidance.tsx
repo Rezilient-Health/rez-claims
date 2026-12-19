@@ -21,6 +21,7 @@ export function LocalGuidance({
   claim,
   earlier,
   enabled,
+  manualZero,
   role,
   disabled,
   submit,
@@ -30,6 +31,7 @@ export function LocalGuidance({
   claim: Local;
   earlier: Local | undefined;
   enabled: boolean;
+  manualZero: boolean;
   role: Operator;
   disabled: boolean;
   submit: (command: Update) => void;
@@ -99,7 +101,7 @@ export function LocalGuidance({
       )}
       <AcknowledgmentWarnings claim={claim} />
       <RemittanceReply claim={claim} />
-      <Escalation
+      {(!manualZero || claim.escalated) && <Escalation
         noteRef={noteRef}
         claim={claim}
         disabled={disabled}
@@ -113,7 +115,7 @@ export function LocalGuidance({
           setEditing(active);
           setManual(active || !!saved);
         }}
-      />
+      />}
     </>
   );
 }

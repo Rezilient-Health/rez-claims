@@ -350,3 +350,59 @@
   color: #174bd1;
   border: 1px solid #afc6ff;
 }
+
+.zero-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.zero-decision summary {
+  cursor: pointer;
+  padding: 12px;
+  background: white;
+  color: #174bd1;
+  border: 1px solid #c9dcff;
+  border-radius: 8px;
+  min-height: 44px;
+}
+.zero-decision label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+  height: auto;
+}
+.zero-decision :is(select,textarea,button,.claim-button) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.zero-decision :is(select,textarea) {
+  font: inherit;
+  font-size: 14px;
+  border-radius: 8px;
+  border: 1px solid #c9dcff;
+  padding: 8px;
+  background: white;
+  color: inherit;
+}
+.zero-decision .zero-confirm {
+  grid-template-columns: 20px 1fr;
+  align-items: start;
+}
+.zero-decision .zero-confirm input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.run-layout .run-detail .zero-decision > details,
+.run-detail .zero-decision > details {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+.zero-decision .zero-confirm input {
+  accent-color: #174bd1;
+}

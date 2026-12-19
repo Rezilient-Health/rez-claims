@@ -108,3 +108,15 @@ All numeric professional rate pairs in the staged proposals have sub-cent precis
 ## Benefit scenarios · December 17, 2026
 
 D2.5 provides isolated fictional PL-01 and PL-02 examples to explore the internal meeting scenarios. The launch exclusion for active benefit adjudication and accumulators remains in force. No contract, plan design, patient liability, HSA treatment or external balance authority is inferred. D2.4 remains open.
+
+### E2.54b · Zero-payment disposition after Pricing returns a finding
+
+A returned Pricing finding establishes what the recorded schedule calculated. It leaves the claim held. On a single verified zero-payment hold, Claims Review can request plan evidence from Benefits, dispute a rate with Pricing or document a missing record while retaining ownership. Each choice requires a reason and an explicit checkbox. The review action note records the confirmation. The specialist return CSV separately covers the original return.
+
+Operations can test an alternate synthetic schedule and roster in a linked run. The correction picker previews the matching generated professional service using the existing pricing rules. A missing, ambiguous, expired or still-zero result cannot proceed from this picker. Replay preserves the original and runs the existing fixture set. A positive preview alone cannot authorize a payment.
+
+Open for policy approval before implementing final disposition
+
+- Which plan or contract evidence supports a valid zero, who approves it, and which adjustment and remittance response should be issued?
+- For a correction, how should the replacement supersede the original and prevent duplicate payment?
+- If exceptions outside the contract are permitted, define the authorized roles, independent approver, amount limits, supporting documentation and reporting. Until then, allow no direct override.

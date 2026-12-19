@@ -6,7 +6,7 @@ import {
 } from '@rez-claims/contracts';
 import { priceLines } from './localPricing.js';
 
-function schedule(r: Reference) {
+export function schedule(r: Reference) {
   return {
     id: r.version,
     effective_from: new Date(r.effectiveFrom),

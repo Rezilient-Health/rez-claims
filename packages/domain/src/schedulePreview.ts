@@ -1,3 +1,20 @@
+import { schedule } from './draftPricing.js';
+import { priceLines } from './localPricing.js';
+import type { LocalRuns } from '@rez-claims/contracts';
+
+type SyntheticClaim = LocalRuns[number]['claims'][number];
+
+// This fixture uses the SYN code system. Never infer a code system for partner files.
+export function previewZeroRate(claim: SyntheticClaim, reference: Reference) {
+  const input = claim.submission;
+  if (claim.scenario !== 'zero-pay' || input?.type !== '837P' || !input.lines.length ||
+      claim.review?.total !== 0 || claim.referenceIssues?.length || claim.submissionIssue) return;
+  return priceLines({
+    type: input.type, billType: null,
+    lines: input.lines.map(line => ({ ...line, codeSystem: 'SYN' })),
+  }, schedule(reference));
+}
+
 import type { Reference, ScheduleCoverage, ScheduleRow } from '@rez-claims/contracts';
 
 // Browser-only proposal experiments. No claim, payment, or production price output.

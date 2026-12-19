@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.54a simplify the verified Pricing follow-up actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.54b route zero-payment findings to manual resolution · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.54 separate investigation evidence, recommendation and decision |
-| Current item | E2.54a simplify the verified Pricing follow-up actions |
+| Previous item | E2.54a simplify the verified Pricing follow-up actions |
+| Current item | E2.54b route zero-payment findings to manual resolution |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-investigation-steps / a1d9db1 |
-| Scope / paths | RP-1743 · Pricing follow-up in the sidebar and investigation drawer |
-| Next concrete step | Verify the two follow-up options on a saved zero-payment finding |
+| Branch / base | feat/claims-investigation-steps / f0c4e7f |
+| Scope / paths | RP-1743 · Manual resolution for returned zero-payment holds |
+| Next concrete step | Validate the manual hold and confirm the final zero-payment policy with WakeMed |
 | Next item in phase | E2.55 verify team handoffs from the review queue across mobile layouts |
 | Next queued package | E2.55 verify team handoffs from the review queue across mobile layouts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.54a evidence below. |
+| Verification | See dated E2.54b evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 91 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 459 commits through `2e4e227`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 93 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 461 commits through `f0c4e7f`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1899,3 +1899,7 @@ RP-1743 · Actionable investigations start with evidence and explicit confirmati
 ### December 19, 2026 — E2.54a simplify the verified Pricing follow-up actions — awaiting_review
 
 RP-1743 · Removed the duplicate exception shortcut from the Pricing decision. Both surfaces show resolution first and manual follow-up second. Desktop and 320px screenshots confirmed matching widths, an outlined secondary action and wrapped checkbox text. Browser checks at 320, 390, 430 and 1440px verified the two actions, protected draft, explicit return, hold and audit CSV.
+
+### December 19, 2026 — E2.54b route zero-payment findings to manual resolution — awaiting_review
+
+RP-1743 · Verified the returned Pricing case on desktop and at 320px. The reviewer can document missing evidence or send an explicit question to Benefits or Pricing. The correction picker blocked a second zero and previewed a synthetic corrected entry at $95 without changing the held claim. Passed 285 tests, the specialist browser flow and isolated replay checks. Confirmed the local example opens manual review without an exception link. Final disposition and override rules remain open in DECISIONS.md.
