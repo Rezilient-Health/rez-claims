@@ -41,6 +41,13 @@ export type EmployerDirectory = z.infer<typeof EmployerDirectory>;
 
 // Generated local registry only. A coverage record never assigns identity ownership.
 export const RegistryClaimId = z.uuid().refine((id) => id === id.toLowerCase());
+const encounter = z.object({
+  id: RegistryClaimId,
+  receipt: z.uuid(),
+  receivedAt: z.iso.datetime(),
+  batch: z.uuid().nullable(),
+  state: z.string().min(1),
+});
 export const ClaimsPatients = z.array(
   z.object({
     id: z.uuid(),
@@ -52,16 +59,12 @@ export const ClaimsPatients = z.array(
     birthDate: z.iso.date().nullable(),
     coverage: z.array(employerChanges[2]),
     claims: z.array(
-      z.object({
-        id: RegistryClaimId,
-        receipt: z.uuid(),
+      encounter.extend({
+        sourceUnverified: z.literal(false).optional(),
         submittedPayerId: code,
-        receivedAt: z.iso.datetime(),
         serviceDate: z.iso.date(),
         type: z.enum(['837P', '837I']),
-        batch: z.uuid().nullable(),
-        state: z.string().min(1),
-      }),
+      }).or(encounter.extend({ sourceUnverified: z.literal(true) })),
     ),
   }),
 );

@@ -1,3 +1,4 @@
+import { changedSources } from './originalSubmission.js';
 import { expectedPatientJoin, matchesPatient } from './patientLinkIssues.js';
 import { createHash } from 'node:crypto';
 import {
@@ -9,6 +10,18 @@ import {
 import { Prisma } from './generated/prisma/client.js';
 import { verifiedEmployerHistory } from './employerEvidence.js';
 import { familyExample } from './mixedFixture.js';
+
+// A verified patient link preserves the encounter and its receipt. Suppress
+// source-derived fields independently if the submission cannot be reproduced.
+type Visit = ClaimsPatients[number]['claims'][number];
+async function checkSources(tx: Prisma.TransactionClient, rows: Pick<Visit, 'id' | 'batch'>[]) {
+  const held = await changedSources(tx, undefined, rows.filter(r => r.batch).map(r => r.id));
+  return (visit: Visit): Visit => {
+    if (!held.has(visit.id)) return visit;
+    const { id, receipt, receivedAt, batch, state } = visit;
+    return { id, receipt, receivedAt, batch, state, sourceUnverified: true };
+  };
+}
 
 // Select only the registry links and encounter index. Keep names out of generic
 // claim projections and use only the exact generated family fixture for this lab.
@@ -40,6 +53,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient, claimId?: str
  ORDER BY received DESC,e.segment,e.id`;
   if (claimId !== undefined && !rows.some((row) => row.id === claimId))
     throw Error('PATIENT_LINK_MISMATCH');
+  const checked = await checkSources(tx, rows);
   const profiles = new Map(
     people.map(({ id, person_token: token }) => [
       id,
@@ -67,7 +81,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient, claimId?: str
       profile.name = patient.name;
       profile.birthDate = patient.birthDate;
     }
-    profile.claims.push({
+    profile.claims.push(checked({
       id: row.id,
       receipt: row.receipt,
       submittedPayerId: row.payer,
@@ -76,7 +90,7 @@ export async function claimsPatients(tx: Prisma.TransactionClient, claimId?: str
       type: row.type as '837P' | '837I',
       batch: row.batch,
       state: row.state,
-    });
+    }));
   }
   return ClaimsPatients.parse([...profiles.values()]);
 }
@@ -214,7 +228,7 @@ export async function registryPage(tx: Prisma.TransactionClient, input: Registry
       name: current.name,
       birthDate: current.birth,
       coverage,
-      claims,
+      claims: claims.map(await checkSources(tx, claims)),
     },
     historyTotal,
   });

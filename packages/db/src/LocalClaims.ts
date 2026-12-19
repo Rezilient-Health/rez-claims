@@ -2,7 +2,8 @@ import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
-import { duplicateChecks, verifiedSubmission, verifyDuplicate } from './duplicateEvidence.js';
+import { changedSource, changedSources, replayChecks, requireOriginalSubmission, type ReplayCheck } from './originalSubmission.js';
+import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import { claimLedgerIssue, escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkFindings, patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
@@ -32,7 +33,7 @@ import {
   verifyGroup,
   reservationGroups,
 } from './reservationGroups.js';
-import { identityEvidence, serviceFindings, verifyClaimIdentity, verifyRemittance } from './remittanceEvidence.js';
+import { identityEvidence, serviceFindings, verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
@@ -97,57 +98,6 @@ import {
 } from '@rez-claims/domain';
 import { createJobStore, enqueueInTransaction, jobKey } from './JobStore.js';
 type Tx = Prisma.TransactionClient;
-
-type ReplayCheck = {
-  id: string;
-  state: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICT';
-  original_id: string | null;
-  scenario: string | null;
-};
-async function replayChecks(tx: Tx, batches?: string[]) {
-  const rows = await tx.$queryRaw<ReplayCheck[]>`SELECT id, state, original_id, scenario
-    FROM local_replay_checks
-    ${batches ? Prisma.sql`WHERE id = ANY(${batches}::uuid[])` : Prisma.empty}`;
-  return new Map(rows.map((row) => [row.id, row]));
-}
-type SourceRow = Parameters<typeof verifiedSubmission>[0] & { receipt: { size: bigint } };
-type SourceBatch = { s3_demo: boolean; replay_of: string | null };
-
-// A changed charge and offsetting adjustment can still balance. Use the same
-// independent source check for worklists, reporting and decisions.
-function sourceMatches(row: SourceRow, batch: SourceBatch, replay?: ReplayCheck) {
-  if ((batch.replay_of || replay) && (
-    replay?.state !== 'VERIFIED' || replay.original_id !== batch.replay_of || !replay.scenario
-  )) return false;
-  return !!verifiedSubmission(row, batch.s3_demo, {
-    correction: replay?.scenario ?? undefined, size: row.receipt.size,
-  });
-}
-
-async function requireOriginalSubmission(tx: Tx, row: Parameters<typeof verifyClaimIdentity>[0] &
-  SourceRow & { batch: SourceBatch }) {
-  verifyClaimIdentity(row);
-  const replay = (await replayChecks(tx, [row.batch_id])).get(row.batch_id);
-  if (!sourceMatches(row, row.batch, replay)) throw Error('SUBMISSION_MISMATCH');
-}
-
-function changedSource(row: SourceRow & {claim_state: string}, batch: SourceBatch, replay?: ReplayCheck) {
-  // A malformed envelope can be rejected before a canonical claim exists.
-  return !(row.canonical === null && row.claim_state === 'REJECTED' && row.scenario === 'bad-isa' && replay?.scenario !== 'bad-isa') &&
-    !sourceMatches(row, batch, replay);
-}
-
-async function changedSources(tx: Tx, batch?: string) {
-  const replay = await replayChecks(tx, batch ? [batch] : undefined);
-  const rows = await tx.local_claims.findMany({
-    where: { ...(batch && { batch_id: batch }), batch: { ready: true } },
-    select: {
-      id: true, scenario: true, canonical: true, batch_id: true, receipt_id: true, claim_state: true,
-      receipt: { select: { size: true } }, batch: { select: { s3_demo: true, replay_of: true } },
-    },
-  });
-  return new Set(rows.filter(c => changedSource(c, c.batch, replay.get(c.batch_id))).map(c => c.id));
-}
 
 function replayIssue(check?: ReplayCheck) {
   return check && check.state !== 'VERIFIED' ? check.state : undefined;
@@ -1802,7 +1752,7 @@ export function createLocalClaims(
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
               ...(invalid ? { submissionIssue: true } : {}),
-              ...(withCoverage && !invalid && !patients.has(c.id)
+              ...(withCoverage && !invalid && !patients.has(c.id) && !changed.has(c.id)
                 ? { coverageLabel: label(b, c.person_id, claim?.lines) }
                 : {}),
               member: patients.has(c.id) ? '' : claim?.memberId ?? '',
@@ -2704,7 +2654,7 @@ export function createLocalClaims(
             ...(c.parsed === undefined ? { submissionIssue: true } : {}),
             ...(c.patientIssue ? { patientLinkProblems: c.patientLinkProblems } : {}),
             personId: c.patientIssue || c.parsed === undefined ? null : c.person_id,
-            ...(label && c.parsed !== undefined && !c.patientIssue
+            ...(label && c.parsed !== undefined && !c.patientIssue && !c.referenceIssues?.includes('SUBMISSION_MISMATCH')
               ? {
                   coverageLabel: label(
                     b,

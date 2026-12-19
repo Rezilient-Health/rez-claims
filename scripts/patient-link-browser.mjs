@@ -59,6 +59,19 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.equal(file.claimsPatientId, c.personId ?? null, c.scenario);
     }
     await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, code: 'CHANGED' })) });
+    const history = async () => (await store.registryPage({
+      mode: 'claim', claim: id, historyPage: 0,
+    })).profile.claims[0];
+    const heldVisit = await history();
+    assert.equal(heldVisit.id, id);
+    assert.equal(heldVisit.receipt, receipt);
+    assert.equal(heldVisit.sourceUnverified, true);
+    for (const field of ['serviceDate', 'submittedPayerId', 'type']) assert.ok(!(field in heldVisit));
+    assert.deepEqual((await store.patients(id))[0].claims.find(r => r.id === id), heldVisit);
+    assert.equal((await get()).coverageLabel, undefined);
+    const overview = await store.overview(true);
+    assert.equal(overview.rows.find(c => c.id === id).coverageLabel, undefined);
+    assert.ok(overview.rows.find(c => c.id === other.id).coverageLabel);
     const changed = await receipts.detail(receipt);
     assert.equal(changed.recordedClaimDiffers, true);
     assert.equal(changed.claimsPatientId, null);
@@ -165,6 +178,12 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       await change(personId, { ...canonical, lines: canonical.lines.map(l => ({
         ...l, code: 'CHANGED', units: '4', modifiers: ['XX'],
       })) });
+      await page.goto(origin + '/operations?tab=Patients&fromClaim=' + id);
+      const visit = page.locator('article').filter({ hasText: 'Selected claim' }).last();
+      await visit.getByText('Verify original 837').waitFor();
+      assert.equal(await visit.getByText(/Submitted payer/).count(), 0);
+      assert.ok((await visit.getByRole('link', { name: 'Open receipt' }).getAttribute('href')).endsWith(receipt));
+      await checkPhonePanel(page, visit);
       await page.goto(origin + '/?search=' + id);
       await page.getByRole('button', { name: /Verify original 837/ }).click();
       await reason.getByText(/stored claim could not be verified/).waitFor();
@@ -240,6 +259,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     assert.equal((await get()).patientLinkProblems, undefined);
     assert.equal((await get()).version, version);
     assert.equal((await sourceWork()).total, 0);
+    assert.equal((await history()).serviceDate, canonical.lines[0].serviceDate);
+    assert.equal((await history()).submittedPayerId, canonical.payerId);
+    assert.ok((await get()).coverageLabel);
     await approve();
     const approved = await get();
     await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, units: '9' })) });

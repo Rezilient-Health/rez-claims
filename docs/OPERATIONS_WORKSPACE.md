@@ -8,6 +8,8 @@ From the Review queue, open **Verify original 837** for the reason, then open th
 
 An unverified source may indicate a missing replay link. Check the run history before concluding that a service changed. Operations owns this review. Financial actions and affected report totals stay paused until the original evidence verifies. Opening the viewer does not clear a hold.
 
+Patient history keeps the receipt and claim links for a verified person. While the 837 is unverified, the history hides the service date, claim type and submitted payer. The queue withholds the employer label. Use **Open receipt** to inspect the source.
+
 ## Compare incoming 837 files
 
 In the local sandbox, open **Operations → Files → View all receipts** and select **Run intake example**. The worker stages four generated files. After pickup, open **Compare test submissions**. If all four examples are already present, open the comparison directly. The exercise keeps one set of test receipts.
