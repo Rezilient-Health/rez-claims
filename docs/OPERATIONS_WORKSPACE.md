@@ -381,3 +381,9 @@ The main review queue opens with four status cards. Choose **Filter by Team** be
 | Reserve funds, review the payout, check settlement, reconcile and follow up on returns | Finance |
 
 A single claim can appear under both Payment and Remittance. For example, Finance can verify settlement while Operations matches the 835 response. A link with both a team and a stage matches claims where the same task satisfies both filters. Completed claims have no pending team. Observers can inspect work. Server permissions and run checks govern each action.
+
+## Partner exchange templates
+
+In Operations → Settings → EDI templates, choose **Review template** to start with FinThrive and WakeMed. Admin and local sandbox users can also start blank or copy a template. Check every copied rule with the new partner. Supply only synthetic identifiers and a route alias. Leave undecided values open. Keep credentials and patient data out of these fields.
+
+Save each partner, employer and environment combination independently. Review previous versions and restore one as a new draft to keep the original history. Download the guide for review alongside the [partner checklist](EDI_EXCHANGE_DRAFT.md). Production is a planning label. Saving a draft never connects to a partner, changes claim processing, sends files or authorizes a payment.

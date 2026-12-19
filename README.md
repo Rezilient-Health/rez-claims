@@ -1,16 +1,16 @@
 # rez-claims
 
-**B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.30 manage partner exchange profiles and companion guide drafts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
 **Local claims and Demo are available. Human gates remain open for all 24 work packages.**
 
-[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Connector and role map](docs/CONNECTOR_MAP.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
+[Operations](http://127.0.0.1:4311/operations) · [Operations walkthrough](docs/OPERATIONS_WORKSPACE.md) · [Partner exchange draft](docs/EDI_EXCHANGE_DRAFT.md) · [Connector and role map](docs/CONNECTOR_MAP.md) · [Connection and bank roadmap](docs/INTEGRATIONS.md) · [Local verification and 14 partner scenarios](docs/LOCAL_EVIDENCE.md) · [Operations runbook](docs/OPERATIONS.md) · [S3 readiness](docs/S3_READINESS.md)
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B2.28 connect control outcomes to a read-only simulated response preview | B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo · awaiting_review | Draft exchange requirements and add a versioned partner configuration editor under Operations Settings | B2.30 manage partner exchange profiles and companion guide drafts |
+| B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo | B2.30 manage partner exchange profiles and companion guide drafts · awaiting_review | Review the exchange draft with FinThrive and request a matching institutional 835 and dependent examples | B2.31 validate partner profile selections against generated 837 and 835 examples |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

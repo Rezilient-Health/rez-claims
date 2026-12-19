@@ -318,3 +318,7 @@ Run `npm run test:control-pickup` for the Operations button, blocked request, du
 Run `npm run test:control-pickup` to check pending registration, the 999 structural preview, the TA1 rejection preview and duplicate suppression in both intake routes. The comparison and receipt dialog use the same result. The receipt query checks the generated example identity, archive metadata, control scope, linked original and expected system audit events in a single database snapshot. A mismatched duplicate link, changed control digest or incorrect audit actor withholds the affected result. Unrelated receipts retain their own outcomes.
 
 This read uses recorded evidence. The worker checks actual archive bytes during registration and startup. No X12 acknowledgment is encoded or published by this preview. Confirm versions, rejection rules and response requirements with the trading partner before enabling a live workflow.
+
+## December 18, 2026 — B2.30 partner settings
+
+After building and migrating an isolated synthetic database, run `node scripts/edi-template-drill.mjs`. Chromium exercised mobile and desktop layouts, downloads, copied profiles, role restrictions, stale saves, restore and audit history. Invalid guide versions and unsupported input fields were rejected. Active settings stayed unchanged. The supplied examples were reviewed separately and were never loaded into the sandbox. See [sample coverage](EDI_EXCHANGE_DRAFT.md).

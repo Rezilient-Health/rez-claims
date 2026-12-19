@@ -1,0 +1,70 @@
+import { z } from 'zod';
+
+export const ediGuides = {
+  '837P': '005010X222A1',
+  '837I': '005010X223A2',
+  '835': '005010X221A1',
+  '999': '005010X231A1',
+  '277CA': '005010X214',
+} as const;
+
+const name = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9][A-Za-z0-9 .&'()-]*$/);
+const code = (max: number) => z.string().trim().max(max).regex(/^[A-Za-z0-9._-]*$/);
+const qualifier = z.string().regex(/^([A-Z0-9]{2})?$/);
+const response = z.enum(['Confirm', 'Required', 'On error', 'Not requested']);
+export const ediEnvironment = z.enum(['Test', 'Production']);
+export const EdiProfile = z.strictObject({
+  guides: z.strictObject({
+    '837P': z.literal(ediGuides['837P']), '837I': z.literal(ediGuides['837I']),
+    '835': z.literal(ediGuides['835']), '999': z.literal(ediGuides['999']),
+    '277CA': z.literal(ediGuides['277CA']),
+  }),
+  partner: name,
+  environment: ediEnvironment,
+  employer: name,
+  payerId: code(35),
+  partnerQualifier: qualifier, partnerIsa: code(15), partnerGs: code(15),
+  rezQualifier: qualifier, rezIsa: code(15), rezGs: code(15),
+  professional: z.boolean(), institutional: z.boolean(), remittance: z.boolean(),
+  transport: z.enum(['Confirm', 'S3', 'SFTP', 'HTTPS']),
+  routeAlias: code(40),
+  ta1: response, syntax: response, claim: response, remitReply: response,
+  deadline: z.string().regex(/^([1-9][0-9]{0,3})?$/),
+  release: z.enum(['Confirm', 'Initiation', 'Settlement']),
+  batching: z.enum(['Confirm', 'By payee', 'By payment', 'One claim']),
+  duplicate: z.enum(['Confirm', 'Link and suppress', 'Manual review']),
+  reused: z.enum(['Confirm', 'TA1 rejection', 'Manual review']),
+}).refine((x) => x.professional || x.institutional || x.remittance,
+  { message: 'Select at least one transaction.' })
+  .refine((x) => !x.partnerIsa || x.partnerIsa !== x.rezIsa ||
+    x.partnerQualifier !== x.rezQualifier, { message: 'Check the two interchange IDs.' });
+export type EdiProfile = z.infer<typeof EdiProfile>;
+export const EdiChange = z.strictObject({ profile: EdiProfile, base: z.int().min(0).max(1000000) });
+export type EdiChange = z.infer<typeof EdiChange>;
+export const EdiVersion = z.strictObject({
+  profile: EdiProfile, version: z.int().positive(), at: z.iso.datetime(),
+  author: z.enum(['admin', 'sandbox']),
+});
+export type EdiVersion = z.infer<typeof EdiVersion>;
+export const EdiLibrary = z.array(EdiVersion);
+
+export function blankEdiProfile(): EdiProfile {
+  return {
+    guides: { ...ediGuides },
+    partner: '', employer: '', environment: 'Test', payerId: '',
+    partnerQualifier: '', partnerIsa: '', partnerGs: '', rezQualifier: '', rezIsa: '', rezGs: '',
+    professional: true, institutional: true, remittance: true,
+    transport: 'Confirm', routeAlias: '', ta1: 'Confirm', syntax: 'Confirm', claim: 'Confirm',
+    remitReply: 'Confirm', deadline: '', release: 'Confirm', batching: 'Confirm',
+    duplicate: 'Confirm', reused: 'Confirm',
+  };
+}
+
+export function wakeMedDraft(): EdiProfile {
+  return { ...blankEdiProfile(), partner: 'FinThrive', employer: 'WakeMed', transport: 'S3' };
+}
+
+export function ediKey(p: EdiProfile) {
+  return [p.partner, p.employer, p.environment]
+    .map((v) => v.trim().replace(/ +/g, ' ').toLowerCase()).join('|');
+}

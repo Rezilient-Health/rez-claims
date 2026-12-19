@@ -1,3 +1,4 @@
+import { EdiTemplates } from './EdiTemplates.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { ReplayReference } from './ReplayReference.js';
 import './evidenceCard.css';
@@ -1721,6 +1722,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <BenefitLab />}
+      {tab === 'Settings' && allowed(role, 'configure') && <EdiTemplates disabled={!can('configure')} />}
       {tab === 'Settings' && (
         <Profile key={data.version} data={data} save={send} disabled={!can('configure')} />
       )}

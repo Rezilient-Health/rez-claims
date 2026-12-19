@@ -1,5 +1,7 @@
 # Local readiness review · December 18, 2026
 
+[Draft exchange requirements and sample coverage](EDI_EXCHANGE_DRAFT.md) describe which decisions need FinThrive, WakeMed, plan administrator and Finance confirmation.
+
 ## Non-Demo build
 
 **Local integration testing is underway. Partner acceptance and production release are pending.** The Review queue and Operations use a database, API and worker. They run independently of the presentation walkthrough under Demo.

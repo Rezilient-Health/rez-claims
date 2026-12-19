@@ -1,3 +1,4 @@
+import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
@@ -1367,6 +1368,7 @@ export function createLocalClaims(
     );
   }
   return {
+    ...ediDrafts(db),
     async scheduledTick() {
       if (exchangeId) return;
       return db.$transaction(async (tx) => {
