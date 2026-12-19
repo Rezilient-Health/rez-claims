@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.59 review pending bank confirmation and recovery evidence on held claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.60 verify source holds across the remaining browser regression suite · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.58 verify the source on simulated bank dispatch and return workflows |
-| Current item | B2.59 review pending bank confirmation and recovery evidence on held claims |
+| Previous item | B2.59 review pending bank confirmation and recovery evidence on held claims |
+| Current item | B2.60 verify source holds across the remaining browser regression suite |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/claims-held-bank-review / be38a9b |
-| Scope / paths | RP-1724 · Delivery alerts, synthetic bank evidence, pending recovery and browser drills |
-| Next concrete step | Review the new PR checks and exercise the downstream browser suites after the corrected delivery drill |
-| Next item in phase | B2.60 verify source holds across the remaining browser regression suite |
-| Next queued package | B2.60 verify source holds across the remaining browser regression suite |
+| Branch / base | fix/claims-held-bank-review / 90c21c1 |
+| Scope / paths | RP-1724 · Role-gated claim actions, staff audit, reviewer navigation and isolated browser tests |
+| Next concrete step | Add segment-level inspection to Demo remittances and enrich submitted service details |
+| Next item in phase | B2.61 expand the Demo 837 and 835 field explorer using recorded walkthrough values |
+| Next queued package | B2.61 expand the Demo 837 and 835 field explorer using recorded walkthrough values |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.59 evidence below. |
+| Verification | See dated B2.60 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1866,3 +1866,7 @@ RP-1724 · New simulated bank returns and Finance decisions verify the original 
 ### December 19, 2026 — B2.59 review pending bank confirmation and recovery evidence on held claims — awaiting_review
 
 RP-1724 · Both GitHub jobs on merged PR #21 stopped when the overdue 835 test changed payment event timestamps but expected publication despite a ledger conflict. The isolated drill now verifies the hold and retries after restoring timestamps from the unchanged ledger. Bank alerts and claim actions show the Operations source hold while preserving pending and rejected instructions. Successful local checks include the build, 283 unit and API tests, 24 Demo cases, mobile bank review, dispatch recovery, both alert clocks, pricing jobs, remittance conflicts and service lines. Synthetic only. No live exchange or funds.
+
+### December 19, 2026 — B2.60 verify source holds across the remaining browser regression suite — awaiting_review
+
+RP-1724 · Signed mobile workspace replacement, revocation, employee audit, stale claim actions, evidence checks and role-scoped assisted investigation passed in isolated runs. Extended the workspace evidence drill to open the 837 analyzer over raw receipt text. Both are hidden during revalidation, restored for the same session and absent on first reveal after replacement by a different session with the same role.
