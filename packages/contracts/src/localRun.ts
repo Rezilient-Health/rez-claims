@@ -15,6 +15,21 @@ export const ServiceFinding = z.strictObject({
 });
 export type ServiceFinding = z.infer<typeof ServiceFinding>;
 
+export const serviceWorkKinds = [
+  'SERVICE_REVIEW_REQUIRED', 'SERVICE_CORRECTION_PENDING', 'SERVICE_AUDIT_REQUIRED',
+] as const;
+export type ServiceWork = (typeof serviceWorkKinds)[number];
+
+export function serviceWork(c: {
+  serviceReviewKey?: string | undefined;
+  serviceReviewIssue?: boolean | undefined;
+  serviceReviews?: { current: boolean }[] | undefined;
+}): ServiceWork | undefined {
+  if (!c.serviceReviewKey) return;
+  if (c.serviceReviewIssue) return 'SERVICE_AUDIT_REQUIRED';
+  return c.serviceReviews?.some(r => r.current) ? 'SERVICE_CORRECTION_PENDING' : 'SERVICE_REVIEW_REQUIRED';
+}
+
 export function remittanceTeam(problem?: ResponseProblem, missingAcceptance = false) {
   return !missingAcceptance &&
     (problem === 'RESERVATION' || problem === 'PAYMENT' || problem === 'RECONCILIATION')
@@ -483,6 +498,7 @@ export const workKinds = [
   'BANK_PAYOUT_REJECTED',
   'BANK_PAYOUT_REVIEWED',
   'REMITTANCE_MISMATCH',
+  ...serviceWorkKinds,
   'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',

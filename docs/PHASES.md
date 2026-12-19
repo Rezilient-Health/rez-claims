@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.40 connect disputed 835 review to role-owned corrective follow-up and audit history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.41** — Distinguish unreviewed and correction-pending 835 services in Operations and all-runs worklist. Recheck concurrent local reads.
 - [x] **B2.40** — Let Operations record a service discrepancy review against current evidence and preserve the hold and audit history.
 - [x] **B2.39** — Report service positions and failed checks on withheld 835s and link to verified Operations receipts.
 - [x] **B2.38** — Show claim totals and line counts and test offsetting service discrepancies and suppressed evidence.

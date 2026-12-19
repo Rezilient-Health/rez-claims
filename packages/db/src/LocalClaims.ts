@@ -41,6 +41,8 @@ import {
   type ReplayFinding,
   IntakeStage,
   ServiceFinding,
+  serviceWork,
+  type ServiceWork,
   ScheduleLines,
   EmployerDirectory,
   EmployerChange,
@@ -237,12 +239,14 @@ async function queueChecks(tx: Tx, batch?: string) {
   // The verified lookup has at most one receipt per claim. Use the same
   // snapshot for its arrival time and for the alert and worklist decisions.
   const receipts = Object.fromEntries([...pending].map(([id, reply]) => [id, reply.receiptId]));
-  const findings = Object.fromEntries([...replies].map(([id, finding]) => [id, {
-    ...finding, team: remittanceTeam(finding.responseProblem, finding.missingAcceptance),
-  }]));
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
   const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
+  const services = await serviceQueue(tx, replies, patients, affected, duplicates.issues, approvalAudit);
+  const findings = Object.fromEntries([...replies].map(([id, finding]) => [id, {
+    ...finding, team: remittanceTeam(finding.responseProblem, finding.missingAcceptance),
+    serviceWork: services.get(id),
+  }]));
   const { disputes } = await comparisonQueue(tx, batch);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  LEFT JOIN inbound_files reply_file ON reply_file.receipt_id=(${JSON.stringify(receipts)}::jsonb ->> c.id::text)::uuid
@@ -281,7 +285,7 @@ function serviceEvidence(c: {
 
 function serviceReviewView(c: Parameters<typeof serviceEvidence>[0] & {
   responseProblem?: string; patientIssue: boolean; acknowledgmentIssue: boolean;
-  approvalAuditIssue: boolean; bankIssue: boolean; referenceIssues?: string[];
+  approvalAuditIssue: boolean; referenceIssues?: string[];
   serviceReviews: Prisma.local_service_reviewsGetPayload<{ include: { event: true } }>[];
 }) {
   const evidence = c.responseProblem === 'CONTENTS' && !c.patientIssue && !c.acknowledgmentIssue &&
@@ -301,6 +305,41 @@ function serviceReviewView(c: Parameters<typeof serviceEvidence>[0] & {
     });
   }
   return { ...evidence, serviceReviews: reviews };
+}
+
+// Read service evidence only for unresolved content failures, inside the queue snapshot.
+// Return a bounded workflow state, never service details or the evidence key.
+async function serviceQueue(
+  tx: Tx,
+  replies: ReadonlyMap<string, { responseProblem: string }>,
+  patients: ReadonlySet<string>,
+  acks: ReadonlyMap<string, unknown>,
+  duplicates: ReadonlySet<string>,
+  approvalAudit: ReadonlySet<string>,
+) {
+  const states = new Map<string, ServiceWork>();
+  const ids = [...replies].filter(([id, reason]) => reason.responseProblem === 'CONTENTS' &&
+    !patients.has(id) && !acks.has(id) && !duplicates.has(id) && !approvalAudit.has(id)).map(([id]) => id);
+  if (!ids.length) return states;
+  const affected = await tx.local_claims.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true, canonical: true, review: true, batch: { select: { reference_version: true } },
+      documents: { where: { kind: '835' }, select: { id: true, kind: true, payload: true, sha256: true } },
+      service_reviews: { include: { event: true } },
+    },
+  });
+  const check = await issueLookup(tx, affected.map(c => c.batch.reference_version));
+  for (const c of affected) {
+    if (check(c.batch.reference_version, c.review, false, false).referenceIssues?.length) continue;
+    const state = serviceWork(serviceReviewView({
+      ...c, parsed: CanonicalClaim.safeParse(c.canonical).data,
+      serviceReviews: c.service_reviews, responseProblem: 'CONTENTS',
+      patientIssue: false, acknowledgmentIssue: false, approvalAuditIssue: false,
+    }));
+    if (state) states.set(c.id, state);
+  }
+  return states;
 }
 
 function validServiceAudit(id: string, audit: Prisma.audit_eventsGetPayload<{}>) {
@@ -1481,6 +1520,7 @@ export function createLocalClaims(
         issues,
         ackIssues,
         replyIssues,
+        services,
         { issues: bankProblems, approvalAudit },
         blockedMembers,
         replayHistory,
@@ -1597,15 +1637,19 @@ export function createLocalClaims(
           const patients = await patientLinkIssues(tx);
           const acks = await acknowledgmentIssues(tx);
           const checks = await replayChecks(tx);
+          const duplicateResults = await duplicateChecks(tx, patients, acks);
+          const replies = await responseIssues(tx, undefined, pending);
+          const bank = await bankFindings(tx);
           return [
             ...result,
             patients,
-            await duplicateChecks(tx, patients, acks),
+            duplicateResults,
             await comparisonQueue(tx),
             issues,
             acks,
-            await responseIssues(tx, undefined, pending),
-            await bankFindings(tx),
+            replies,
+            await serviceQueue(tx, replies, patients, acks, duplicateResults.issues, bank.approvalAudit),
+            bank,
             new Map(
               (await tx.$queryRaw<{ claim_id: string; missing_approval: boolean }[]>
                 `SELECT claim_id, missing_approval FROM (${blockedReservations}) affected`)
@@ -1726,6 +1770,7 @@ export function createLocalClaims(
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
               ...(ledgerWait && !history.some((e) => e.action === 'PAYMENT_RETURNED') ? { ledgerWait: true } : {}),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
+              ...(services.has(c.id) ? { serviceWork: services.get(c.id) } : {}),
               ...(replyIssues.has(c.id) ? { responseIssue: true, ...replyIssues.get(c.id) } :
                 pending.has(c.id) ? { pendingReply: pending.get(c.id) } : {}),
               ...(ackIssues.has(c.id) ? { acknowledgmentIssue: true } : {}),
@@ -2356,6 +2401,7 @@ export function createLocalClaims(
  CASE WHEN issue.bad_duplicate THEN 'DUPLICATE_EVIDENCE_MISMATCH' END,
  CASE WHEN issue.bad_patient THEN 'PATIENT_LINK_MISMATCH' END,
  CASE WHEN issue.bad_reply THEN 'REMITTANCE_MISMATCH' END,
+ issue.reply_finding->>'serviceWork',
  CASE WHEN issue.bad_ack THEN 'ACKNOWLEDGMENT_MISMATCH' END,
  issue.problem,
  CASE WHEN issue.bad_schedule THEN 'SCHEDULE_MISMATCH' END,

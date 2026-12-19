@@ -368,3 +368,9 @@ The isolated multi-line browser drill changed both service payments and adjustme
 The migration adds an append-only service review table linked to the claim, document and audit event. A disposable copy of the local synthetic database migrated successfully. The scan found 82 runs, 60 linked 835 summaries, three withheld summaries and no mismatches among the linked summaries.
 
 The isolated multi-line browser drill opens Exceptions from a disputed payment and records a correction need. It checks confirmation, role denials, revoked access, stale versions, altered evidence, duplicate submissions, concurrent admin commands, audit attribution and the immutable review record. A changed payload requires a fresh confirmation even if its service check names are unchanged. Restoring the original synthetic file leaves both historical records intact. The drill confirms the review itself leaves payment events, claim revision, original documents and the content hold unchanged.
+
+### B2.41 · Role worklist and read recovery
+
+The disposable service browser drill checked direct navigation and return to the filtered Operations team queue, the all-runs worklist on phone widths, and the transitions from unreviewed to pending correction, back to review after changed evidence, to audit verification for an invalid event and out of the queue after source restoration. The aggregate mismatch filter retained the affected claim throughout.
+
+The local runs and worklist API tests simulate one lost connection, repeated disconnection, transaction failure, invalid snapshots and an access change. Only a quick connection loss is retried once. Simultaneous reads share a pending request only for the same authenticated workspace and cursor or filter. Reads arriving after the database operation starts require a fresh snapshot. Writes use their existing handlers.

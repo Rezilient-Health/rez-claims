@@ -9,7 +9,7 @@ import { ReservationReview } from './PaymentEvidence.js';
 import { ledgerMatches, paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { ServiceReview } from './ServiceReview.js';
 import { RejectionReview } from './RejectionReview.js';
-import { claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
+import { serviceLabels, claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
@@ -415,7 +415,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const changed = comparePrior && !!c?.reassessmentPending;
   const reassessed = mutation.isSuccess && mutation.variables.action === 'review_update' &&
     mutation.variables.id === c?.id && !!mutation.variables.prior?.reassesses;
-  const fromQueue = comparisonLink && location.state?.fromReviewQueue;
+  const fromQueue = inExceptions && location.state?.fromReviewQueue;
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
   const owner = params.get('team');
@@ -1163,7 +1163,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
                                 {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
                               </button>
                             ) : inExceptions ? (
-                              exceptionTeams(r).join(' · ')
+                              <>
+                                {exceptionTeams(r).join(' · ')}
+                                {r.serviceWork && <small>{serviceLabels[r.serviceWork]}</small>}
+                              </>
                             ) : r.returned ? (
                               'Returned'
                             ) : (

@@ -1,6 +1,6 @@
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { receiptAge, ReceiptAge } from './ReceiptAge.js';
-import { claimTasks, ledgerHold, reservationHold, teamNames, phases, taskLabel } from './claimTasks.js';
+import { serviceLabels, claimTasks, ledgerHold, reservationHold, teamNames, phases, taskLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
@@ -165,6 +165,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
         r.coverageLabel,
         r.receipt,
         r.scenario,
+        r.serviceWork && serviceLabels[r.serviceWork],
         ...r.reasons,
         ...reasons(r).map(label),
       ]
@@ -361,6 +362,13 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
                   </td>
                   <td>
                     <ReviewBadge row={r} open={() => show(r.id)} />
+                    {r.serviceWork && !isError && (
+                      <Link className="claim-button reassess-link"
+                        to={'/operations?tab=Exceptions&run=' + r.batch + '&claim=' + r.id}
+                        state={{ fromReviewQueue: true }}>
+                        Open service review
+                      </Link>
+                    )}
                     {r.reassessmentPending && !isError && ['reviewer', 'sandbox'].includes(data.role) && (
                       <Link className="claim-button reassess-link"
                         to={'/operations?tab=Exceptions&claim=' + r.id + '&evidence=comparison'}

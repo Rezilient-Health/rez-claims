@@ -142,6 +142,28 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, worker, ids: [batch] }
       await panel.getByRole('link', { name: 'Review source 837' }).click();
       assert.equal(new URL(page.url()).pathname, '/operations/intake');
       await page.getByRole('dialog').getByText(id, { exact: true }).waitFor();
+      async function assertWork(state) {
+        const row = (await store.overview()).rows.find(c => c.id === id);
+        assert.equal(row.serviceWork, state);
+        assert.equal(row.serviceReviewKey, undefined);
+        assert.equal(row.serviceFindings, undefined);
+        const all = await store.worklist({ kind: 'REMITTANCE_MISMATCH' });
+        assert.equal(all.total, state ? 1 : 0);
+        if (state) {
+          const filtered = await store.worklist({ kind: state });
+          assert.equal(filtered.total, 1);
+          assert.equal(filtered.items[0].claim, id);
+          assert.deepEqual(filtered.items[0].flags.filter(flag => flag.startsWith('SERVICE_')), [state]);
+        }
+      }
+      await assertWork('SERVICE_REVIEW_REQUIRED');
+      const queue = origin + '/?team=admin&search=' + id;
+      await page.goto(queue);
+      await page.getByText('Operations · Review 835 services', { exact: true }).waitFor();
+      await page.getByRole('link', { name: 'Open service review' }).click();
+      await page.getByRole('button', { name: 'Record correction needed' }).waitFor();
+      await page.getByRole('button', { name: 'Back to review queue' }).click();
+      await page.getByText('Operations · Review 835 services', { exact: true }).waitFor();
       const command = {
         action: 'review_services', id, version: held.version, confirmed: true, evidenceKey: held.serviceReviewKey,
       };
@@ -179,9 +201,24 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, worker, ids: [batch] }
       await trail.getByText('Line 2 · Adjustment · Payment').waitFor();
       await page.keyboard.press('Escape');
       await assert.rejects(api.run('admin', command, 'operations'), /operation_conflict/);
+      await assertWork('SERVICE_CORRECTION_PENDING');
+      await page.goto(queue);
+      await page.getByText('Operations · 835 correction pending', { exact: true }).waitFor();
+      await page.goto(origin + '/runs');
+      await page.getByRole('button', { name: 'Run tools', exact: true }).click();
+      await page.getByRole('button', { name: /Open worklist/ }).click();
+      await page.getByLabel('Needs attention').selectOption('SERVICE_REVIEW_REQUIRED');
+      await page.getByText('No items on this page.').waitFor();
+      await page.getByLabel('Needs attention').selectOption('SERVICE_CORRECTION_PENDING');
+      const card = page.locator('.work-item').filter({ hasText: '835 correction pending' });
+      await card.waitFor();
+      await checkPhonePanel(page, card);
+      await card.click();
+      await task.getByText('Operations · Correction pending').waitFor();
       const other = structuredClone(invalid);
       alter(other);
       await replace(other);
+      await assertWork('SERVICE_REVIEW_REQUIRED');
       const next = find(await read());
       assert.equal(next.serviceReviews[0].current, false);
       assert.notEqual(next.serviceReviewKey, held.serviceReviewKey);
@@ -197,9 +234,11 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, worker, ids: [batch] }
       const eventId = reviewed.serviceReviews[0].eventId;
       const actor = name => lab.db.query('UPDATE audit_events SET actor=$1 WHERE id=$2', [name, eventId]);
       await actor('unverified');
+      await assertWork('SERVICE_AUDIT_REQUIRED');
       assert.equal(find(await read()).serviceReviewIssue, true);
       await actor('simulated operations');
       await replace(payload);
+      await assertWork(undefined);
       assert.equal(find(await read()).serviceReviews.filter(r => r.current).length, 0);
       await page.goto(focus);
       await comparison.locator('summary').click();

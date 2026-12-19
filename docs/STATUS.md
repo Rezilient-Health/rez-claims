@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.40 connect disputed 835 review to role-owned corrective follow-up and audit history · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.39 explain mismatched service lines and route Finance to the source evidence |
-| Current item | B2.40 connect disputed 835 review to role-owned corrective follow-up and audit history |
+| Previous item | B2.40 connect disputed 835 review to role-owned corrective follow-up and audit history |
+| Current item | B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / 432782d |
-| Scope / paths | RP-1724 · Operations discrepancy review command, audit and isolated role tests |
-| Next concrete step | Distinguish correction pending from unreviewed service disputes in the role worklist. Check intermittent cold local reads under concurrent load |
-| Next item in phase | B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist |
-| Next queued package | B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist |
+| Branch / base | feat/remittance-field-evidence / cef43cb |
+| Scope / paths | RP-1724 · Service review worklist state, routing and local read regression |
+| Next concrete step | Restore a reviewed dispute in a disposable database and verify the current and historical audit records and worklist routing |
+| Next item in phase | B2.42 validate restored correction history and reconcile stale review evidence after recovery |
+| Next queued package | B2.42 validate restored correction history and reconcile stale review evidence after recovery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.40 evidence below. |
+| Verification | See dated B2.41 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 58 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 425 commits through `432782d`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 59 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 426 commits through `cef43cb`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1790,3 +1790,7 @@ RP-1724 · Local API and UI report service positions and check names for verifie
 ### December 18, 2026 — B2.40 connect disputed 835 review to role-owned corrective follow-up and audit history — awaiting_review
 
 RP-1724 · Admin or sandbox review records a correction need with immutable evidence linked to the attributed audit event. Payment, delivery, revision and the hold remain unchanged. Build, 276 tests, multi-line and bank browser drills and all 24 Demo scenarios passed. Restored 82 synthetic runs in isolation and verified 60 linked and three withheld summaries. Applied the tested additive migration locally. All 1,128 claims remained, with zero service reviews inserted into the normal database. Port 4311 links and mobile checks passed. One unfiltered /api/local-runs request returned 500 after refresh, then four Local Claims reads and Operations returned 200. Cause unconfirmed.
+
+### December 18, 2026 — B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist — awaiting_review
+
+RP-1724 · The Operations team queue and all-runs worklist distinguish new service reviews, correction pending and audit verification. Build, 277 automated tests, service review browser drill, both synthetic remittance triggers and 24 Demo scenarios passed. All 18 overlapping local reads across two runs before and after the update passed. Port 4311 links and mobile layout verified. The earlier HTTP 500 did not recur and its original cause is unknown. Quick database disconnects now retry once for authorized reads only.

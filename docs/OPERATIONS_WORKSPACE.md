@@ -447,3 +447,15 @@ The card lists check names only. If the document cannot be tied to the claim, th
 From a disputed payment, choose **Operations service review** to open Exceptions. A reviewer can inspect the 837 and the affected service checks. An Operations administrator or the synthetic sandbox can confirm that the submitted services and approved pricing were compared, then select **Record correction needed**. The record is internal. No notice goes to FinThrive, no replacement 835 is issued, and the bank and claim state stay unchanged.
 
 **Audit trail → 835 service correction needed → Reviewed services** shows the affected positions and checks at the time of review, the document reference and the audit event. A change to the source, pricing or disputed payload requires a fresh review. Prior reviews remain visible as history when the original discrepancy no longer matches. A review that cannot be verified should be investigated by Operations. The current workflow stops at correction pending until verified evidence is available. No production correction policy is assumed.
+
+### Find 835 service work
+
+In the main Review queue select **Operations** under **Filter by team**. Search for the task name and choose **Open service review**. Back returns to the filtered queue. In Local claims, open **Run tools → Open worklist → Needs attention** to filter across runs.
+
+| Task | Action |
+| --- | --- |
+| Review 835 services | Compare the affected services with the original submission and approval. A material change to previously reviewed evidence brings the claim back here. |
+| 835 correction pending | The current evidence was reviewed. Follow up on the correction while reconciliation remains on hold. |
+| Verify 835 review history | Check the audit trail with Operations before recording another review. |
+
+The general 835 mismatch filter still includes these claims. Specific service filters open the exception review. Other unresolved payment and intake checks stay visible. The worklist contains no disputed service values.

@@ -587,3 +587,49 @@ test('payment exports retry a lost read once, without coverage or stale authoriz
     }
   }
 });
+
+test('local claim and worklist reads retry only a lost connection and recheck access', async (t) => {
+  const session = {
+    employeeId: crypto.randomUUID(),
+    workspaceKey: crypto.randomUUID(),
+    role: 'observer' as const,
+    expiresAt: Date.now() + 120000,
+  };
+  let active = session;
+  let attempts = 0;
+  let problem = '';
+  const read = () => {
+    attempts++;
+    if (problem === 'invalid') return true;
+    if (problem === 'recover' && attempts === 2) return false;
+    if (problem === 'changed') active = { ...session, workspaceKey: crypto.randomUUID() };
+    throw Object.assign(new Error('internal database failure'), {
+      code: ['recover', 'changed'].includes(problem) ? 'P1017' : problem,
+    });
+  };
+  const server = createApiServer(undefined, undefined, {
+    command: async () => assert.fail('read only'),
+    list: async () => read() ? [{}] as never : [],
+    worklist: async () => ({ total: read() ? -1 : 0, items: [] }),
+  }, async () => active);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.close(); });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  for (const path of ['local-runs', 'local-runs?batch=' + session.employeeId,
+    'local-work?kind=SERVICE_REVIEW_REQUIRED']) {
+    for (const [failure, status, count] of [
+      ['recover', 200, 2], ['ECONNRESET', 503, 2], ['P2028', 503, 1],
+      ['invalid', 409, 1], ['changed', 401, 1],
+    ] as const) {
+      attempts = 0;
+      active = session;
+      problem = failure;
+      const response: Response = await fetch('http://127.0.0.1:' + address.port + '/api/' + path);
+      assert.equal(response.status, status, failure);
+      assert.equal(attempts, count);
+      assert.ok(!(await response.text()).includes('internal database failure'));
+    }
+  }
+});

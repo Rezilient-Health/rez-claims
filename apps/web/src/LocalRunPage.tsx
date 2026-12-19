@@ -1,5 +1,5 @@
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
-import { needsPricingRecovery } from './claimTasks.js';
+import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
@@ -31,7 +31,7 @@ import { Register } from './Register.js';
 import { References } from './References.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   reviewTeams,
   Operator,
@@ -39,6 +39,7 @@ import {
   WorkPage,
   exchangeReport,
   workKinds,
+  serviceWorkKinds,
   LocalRuns,
   scenarios,
   type IntakeStage,
@@ -113,6 +114,7 @@ function options(c: Row, funded: boolean, ledgerBlocked: boolean): [Step, string
   return steps;
 }
 const readable = (text: string) =>
+  Object.hasOwn(serviceLabels, text) ? serviceLabels[text as keyof typeof serviceLabels] :
   text === 'COMPARISON_UNVERIFIED' ||
   text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
@@ -149,6 +151,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const entry = useLocation();
+  const navigate = useNavigate();
   const [drawer, setDrawer] = useState(() => {
     const claim = new URLSearchParams(entry.search).get('claim');
     return claim && entry.state?.openReply === claim ? { claim } : null;
@@ -511,6 +514,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 <p>{notes.APPROVAL_AUDIT_CONFLICT![2]}</p>
               )}
               {work.kind === 'BANK_HISTORY_CONFLICT' && <p>{notes.BANK_HISTORY_CONFLICT![2]}</p>}
+              {work.kind === 'SERVICE_REVIEW_REQUIRED' && <p>Operations should compare the 837 and approved pricing before recording a correction.</p>}
+              {work.kind === 'SERVICE_CORRECTION_PENDING' && <p>Operations has reviewed these services. Keep reconciliation on hold until the correction is verified.</p>}
+              {work.kind === 'SERVICE_AUDIT_REQUIRED' && <p>Operations should verify the prior review against the claim audit trail.</p>}
               {work.kind === 'REMITTANCE_MISMATCH' && <p>{notes.REMITTANCE_MISMATCH![2]}</p>}
               {work.kind === 'COMPARISON_UNVERIFIED' && <p>{notes.COMPARISON_UNVERIFIED![2]}</p>}
               {work.kind === 'DUPLICATE_EVIDENCE_MISMATCH' && (
@@ -545,6 +551,11 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       disabled={mutation.isPending}
                       key={item.claim ?? item.batch}
                       onClick={() => {
+                        if (item.claim && serviceWorkKinds.some(kind => item.flags.includes(kind)) &&
+                            Object.hasOwn(serviceLabels, work.kind)) {
+                          navigate('/operations?tab=Exceptions&run=' + item.batch + '&claim=' + item.claim);
+                          return;
+                        }
                         browse([]);
                         setTarget(item.batch);
                         setRun(item.batch);
