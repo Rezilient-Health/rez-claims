@@ -1,6 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createLocalClaims } from '@rez-claims/db';
+import { browserSandbox } from './lab-db.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -12,7 +14,7 @@ const browser = await chromium.launch();
 const api = createApiServer();
 api.listen(0, '127.0.0.1');
 await once(api, 'listening');
-const root = 'http://127.0.0.1:4311';
+const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311);
 try {
   const page = await browser.newPage({
     isMobile: true,
@@ -100,101 +102,101 @@ try {
     }
     return Response.json({ object: 'list', data: visible ? transfers : [], has_more: false });
   });
-  const attempts = await mkdtemp(join(tmpdir(), 'claims-stripe-test-'));
-  let remote, host, cookie;
-  const headers = { 'x-synthetic-run': '1', 'x-synthetic-operator': 'finance' };
-  const start = async () => {
-    remote = createApiServer(
-      undefined,
-      undefined,
-      undefined,
-      'sandbox',
-      paymentRehearsal(stripe, Date.now, attempts),
-    );
-    remote.listen(0, '127.0.0.1');
-    await once(remote, 'listening');
-    host = 'http://127.0.0.1:' + remote.address().port;
-    assert.equal(
-      (
-        await fetch(host + path, {
-          method: 'POST',
-          headers: { ...headers, 'x-rehearsal-action': 'check' },
-        })
-      ).status,
-      409,
-    );
-    const login = await fetch(host + '/api/session', { method: 'POST', headers });
-    cookie = login.headers.get('set-cookie').split(';')[0];
-  };
-  const stop = async () => {
-    const closed = once(remote, 'close');
-    remote.close();
-    remote.closeAllConnections();
-    await closed;
-  };
-  try {
-    await start();
-    const replies = [];
-    await page.route('**' + path, async (route) => {
-      const request = route.request();
-      const response = await fetch(host + path, {
-        method: request.method(),
-        headers: {
-          cookie,
-          ...Object.fromEntries(
-            Object.entries(request.headers()).filter(([k]) => k.startsWith('x-')),
-          ),
-        },
+  await browserSandbox(async ({url}) => {
+    const attempts = await mkdtemp(join(tmpdir(), 'claims-stripe-test-'));
+    const store = createLocalClaims(url);
+    let remote, host;
+    const headers = { 'x-synthetic-run': '1', 'x-synthetic-operator': 'finance' };
+    const start = async () => {
+      remote = createApiServer(
+        undefined,
+        undefined,
+        store,
+        'sandbox',
+        paymentRehearsal(stripe, Date.now, attempts),
+      );
+      remote.listen(0, '127.0.0.1');
+      await once(remote, 'listening');
+      host = 'http://127.0.0.1:' + remote.address().port;
+      assert.equal(
+        (
+          await fetch(host + path, {
+            method: 'POST',
+            headers: { ...headers, 'x-rehearsal-action': 'check' },
+          })
+        ).status,
+        409,
+      );
+    };
+    const login = async () => {
+      const result = await page.request.post(host + '/api/session', { headers });
+      assert.ok(result.ok());
+    };
+    const stop = async () => {
+      const closed = once(remote, 'close');
+      remote.close();
+      remote.closeAllConnections();
+      await closed;
+    };
+    try {
+      await start();
+      const replies = [];
+      // Serve the session, workspace evidence and payment from the same API.
+      // The browser starts in sandbox and signs in only after the read-only check.
+      await page.route('**/api/**', async (route) => {
+        const url = new URL(route.request().url());
+        const response = await route.fetch({url: host + url.pathname + url.search});
+        if (url.pathname === path) replies.push(await response.text());
+        await route.fulfill({ response });
       });
-      const body = await response.text();
-      replies.push(body);
-      await route.fulfill({ status: response.status, contentType: 'application/json', body });
-    });
-    await page.reload();
-    await panel.getByText(/Switch to Finance/).waitFor();
-    assert.equal(await panel.locator('button').count(), 0);
-    await page.request.post(root + '/api/session', { headers });
-    await page.reload();
-    await panel.getByText('Stripe Connect sandbox').waitFor();
-    await button('Check recipient and funds').tap();
-    await panel.getByText(/Insufficient test funds/).waitFor();
-    assert.equal(transfers.length, 0);
-    available = 100;
-    await button('Check recipient and funds').tap();
-    await button('Confirm $1.00 test transfer').waitFor();
-    await checkPhonePanel(page, panel);
-    await button('Confirm $1.00 test transfer').tap();
-    const uncertain = panel.getByText(/Outcome uncertain/);
-    await uncertain.waitFor();
-    assert.equal(transfers.length, 1);
-    await stop();
-    await start();
-    await page.reload();
-    await uncertain.waitFor();
-    await panel.getByText('Test reference · ' + config.reference).waitFor();
-    await checkPhonePanel(page, panel);
-    assert.equal(await button('Confirm $1.00 test transfer').count(), 0);
-    const pending = page.waitForResponse(
-      (r) => r.url().endsWith(path) && r.request().method() === 'POST',
-    );
-    await button('Check transfer status').tap();
-    assert.equal((await (await pending).json()).state, 'unknown');
-    await uncertain.waitFor();
-    visible = true;
-    await button('Check transfer status').tap();
-    await panel.getByText('Receipt · tr_fixture').waitFor();
-    await checkPhonePanel(page, panel);
-    assert.equal(transfers.length, 1);
-    assert.equal(await button('New simulation').count(), 0);
-    for (const sensitive of [config.email, config.account, config.key])
-      assert.ok(!replies.join('').includes(sensitive));
-    console.log(
-      'Mock Stripe Connect finance restriction, shortfall, delayed receipt after API restart and redaction passed.',
-    );
-  } finally {
-    if (remote?.listening) await stop();
-    await rm(attempts, { recursive: true, force: true });
-  }
+      await page.reload();
+      await panel.getByText(/Switch to Finance/).waitFor();
+      assert.equal(await panel.locator('button').count(), 0);
+      await login();
+      await page.reload();
+      await panel.getByText('Stripe Connect sandbox').waitFor();
+      await button('Check recipient and funds').tap();
+      await panel.getByText(/Insufficient test funds/).waitFor();
+      assert.equal(transfers.length, 0);
+      available = 100;
+      await button('Check recipient and funds').tap();
+      await button('Confirm $1.00 test transfer').waitFor();
+      await checkPhonePanel(page, panel);
+      await button('Confirm $1.00 test transfer').tap();
+      const uncertain = panel.getByText(/Outcome uncertain/);
+      await uncertain.waitFor();
+      assert.equal(transfers.length, 1);
+      await stop();
+      await start();
+      await login();
+      await page.reload();
+      await uncertain.waitFor();
+      await panel.getByText('Test reference · ' + config.reference).waitFor();
+      await checkPhonePanel(page, panel);
+      assert.equal(await button('Confirm $1.00 test transfer').count(), 0);
+      const pending = page.waitForResponse(
+        (r) => r.url().endsWith(path) && r.request().method() === 'POST',
+      );
+      await button('Check transfer status').tap();
+      assert.equal((await (await pending).json()).state, 'unknown');
+      await uncertain.waitFor();
+      visible = true;
+      await button('Check transfer status').tap();
+      await panel.getByText('Receipt · tr_fixture').waitFor();
+      await checkPhonePanel(page, panel);
+      assert.equal(transfers.length, 1);
+      assert.equal(await button('New simulation').count(), 0);
+      for (const sensitive of [config.email, config.account, config.key])
+        assert.ok(!replies.join('').includes(sensitive));
+      console.log(
+        'Mock Stripe Connect finance restriction, shortfall, delayed receipt after API restart and redaction passed.',
+      );
+    } finally {
+      if (remote?.listening) await stop();
+      await store.close();
+      await rm(attempts, { recursive: true, force: true });
+    }
+  });
 } finally {
   await browser.close();
   api.close();
