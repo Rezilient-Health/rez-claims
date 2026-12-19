@@ -34,6 +34,23 @@ await browserSandbox(async ({ url, root, db }) => {
         await checkPhonePanel(page, panel);
       }
       await page.setViewportSize({ width: 320, height: 770 });
+      await click('Compare 835');
+      const pair = panel.getByRole('region', { name: 'Sample remittance' });
+      await pair.getByText('Sample balances').waitFor();
+      await pair.getByLabel('Claim type').selectOption('837I');
+      assert.equal(await pair.locator('.edi-service').count(), 2);
+      await pair.getByText('Patient share · $10.00').waitFor();
+      await pair.getByLabel('Test scenario').selectOption('adjustment');
+      await pair.getByText('Difference · $0.01').waitFor();
+      await pair.getByText('Inspect sample 835').click();
+      await pair.getByText(/CAS[*]CO[*]45[*]24.99/).waitFor();
+      await checkResizing(page, panel);
+      await checkPhonePanel(page, panel);
+      await pair.getByLabel('Test scenario').selectOption('payment');
+      await pair.getByText(/Check the reported payment/).waitFor();
+      await pair.getByLabel('Test scenario').selectOption('reference');
+      assert.equal(await pair.locator('.edi-service').count(), 0);
+      await pair.getByText(/Confirm the correct remittance/).waitFor();
       await click('Test routes');
       const comparison = panel.getByRole('region', { name: 'Route comparison' });
       const results = (status) => comparison.locator('summary [data-result="' + status + '"]').count();

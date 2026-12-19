@@ -14,15 +14,35 @@ type Profile = Record<keyof typeof exampleIds, string> & {
   environment: 'Test' | 'Production'; guides: Record<Format, string>;
 };
 
-function sample(format: Format) {
+export { compareGeneratedPair } from './pair.js';
+
+export function generatedPair(kind: '837P' | '837I', scenario: 'balanced' | 'adjustment' | 'reference' | 'payment' = 'balanced') {
+  const remit = sample('835', kind === '837I');
+  return {
+    claim: sample(kind),
+    remit: scenario === 'adjustment' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*45*24.99~')
+      : scenario === 'payment' ? remit.replace(/BPR\*I\*[^*]+/, 'BPR*I*0')
+      : scenario === 'reference' ? remit.replace('CLP*SYN-', 'CLP*OTHER-') : remit,
+  };
+}
+
+function sample(format: Format, hospital = false) {
   const outbound = format === '835';
-  const facility = format === '837I';
-  const control = outbound ? '000000103' : facility ? '000000102' : '000000101';
+  const facility = format === '837I' || hospital;
+  const control = outbound ? (hospital ? '000000104' : '000000103') : facility ? '000000102' : '000000101';
+  const ref = facility ? 'SYN-I' : 'SYN-P';
   const body = outbound
-    ? ['BPR*I*75*C*NON', 'TRN*1*SYN-TRACE', 'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN',
-       'N1*PE*SAMPLE PROVIDER', 'CLP*SYN-P*1*100*75*0', 'SVC*HC:99213*100*75', 'CAS*CO*45*25']
-    : ['NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN', facility ? 'CLM*SYN-I*150' : 'CLM*SYN-P*100',
-       'LX*1', facility ? 'SV2*0450**150*UN*1' : 'SV1*HC:99213*100*UN*1'];
+    ? ['BPR*I*' + (facility ? '120' : '75') + '*C*NON', 'TRN*1*TRACE-' + ref,
+       'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN', 'N1*PE*SAMPLE PROVIDER',
+       facility ? 'CLP*SYN-I*1*170*120*10' : 'CLP*SYN-P*1*100*75*0',
+       facility ? 'SVC*HC:99283*100*65*0450' : 'SVC*HC:99213*100*75',
+       'DTM*472*20261208', 'CAS*CO*45*25',
+       ...(facility ? ['CAS*PR*3*10'] : []), 'REF*6R*' + ref + '-A',
+       ...(facility ? ['SVC*HC:71046*70*55*0320', 'DTM*472*20261208', 'CAS*CO*45*15', 'REF*6R*SYN-I-B'] : [])]
+    : ['NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN', facility ? 'CLM*SYN-I*170' : 'CLM*SYN-P*100',
+       'LX*1', facility ? 'SV2*0450*HC:99283*100*UN*1' : 'SV1*HC:99213*100*UN*1',
+       'DTP*472*D8*20261208', 'REF*6R*' + ref + '-A',
+       ...(facility ? ['LX*2','SV2*0320*HC:71046*70*UN*1','DTP*472*D8*20261208','REF*6R*SYN-I-B'] : [])];
   return [
     ['ISA','00',' '.repeat(10),'00',' '.repeat(10),'ZZ',(outbound ? 'SYN-REZ' : 'SYN-PARTNER').padEnd(15),
       'ZZ',(outbound ? 'SYN-PARTNER' : 'SYN-REZ').padEnd(15),'261218','1200','^','00501',control,'0','T',':'].join('*'),

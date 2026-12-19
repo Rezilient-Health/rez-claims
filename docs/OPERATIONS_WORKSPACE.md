@@ -393,3 +393,9 @@ Save each partner, employer and environment combination independently. Review pr
 Open **Test routes** in a valid template. Expand any included transaction to compare ISA, GS, payer and guide values and inspect generated segments. The sample 835 reverses the application and interchange addresses. Test profiles offer **Example IDs** to preview matching addresses without filling or saving fields. **Template IDs** restores the comparison with your own values. Real partner IDs will normally differ from these fictional IDs. Never change an agreed partner setting to make a synthetic example match.
 
 Production profiles show the test usage mismatch. Excluded formats are skipped. This browser-only comparison shares the archive route checker but has no archive receipt, storage, partner traffic or approval authority. Sample bodies are abbreviated and unsuitable for submission. A match does not establish content compliance, enrollment, pricing or financial readiness.
+
+### Compare a sample 835
+
+Under **Compare 835**, choose a Test profile with at least one claim type and remittance enabled. Select a professional or institutional example. The two-line institutional case includes a patient share and two contract adjustments. Inspect the source segments alongside the reported amounts. Switch scenarios to see a one-cent service discrepancy, a payment header mismatch or a different claim reference. A reference conflict hides the linked line comparison until the correct pair is chosen.
+
+The examples are generated locally and independent of the supplied files, plan rules, bank and template identifiers. They never create claims, investigations, payments or audit events. The abbreviated examples do not represent a complete X12 implementation guide. A balanced pair still requires separate verification of pricing, eligibility and settlement.

@@ -27,3 +27,33 @@ test('every missing or conflicting identifier prevents a match without changing 
     for (const row of changed) assert.ok(!row.text.includes('OTHER'));
   }
 });
+
+import { generatedPair, compareGeneratedPair } from '@rez-claims/x12/examples';
+
+test('generated remittance checks distinguish reference, adjustment and total errors', () => {
+  for (const kind of ['837P', '837I'] as const) {
+    const result = compareGeneratedPair(generatedPair(kind));
+    assert.deepEqual(result.issues, []);
+    assert.equal(result.evidence?.paid, kind === '837P' ? 7500 : 12000);
+    const adjustment = compareGeneratedPair(generatedPair(kind, 'adjustment'));
+    assert.equal(adjustment.evidence?.rows[0]?.difference, 1);
+    assert.match(adjustment.issues.join(), /adjustments/);
+    assert.equal(compareGeneratedPair(generatedPair(kind, 'reference')).evidence, null);
+    assert.match(compareGeneratedPair(generatedPair(kind, 'payment')).issues.join(), /reported payment/);
+  }
+});
+
+test('line matching checks service identity, patient share and amounts without rounding malformed values', () => {
+  const pair = generatedPair('837I');
+  const change = (from: string, to: string) => compareGeneratedPair({ ...pair, remit: pair.remit.replace(from, to) });
+  assert.throws(() => change('SYN-I-B','SYN-I-A'), /repeated/);
+  assert.equal(change('SYN-I-B','SYN-I-X').evidence, null);
+  assert.match(change('HC:99283','HC:99999').issues.join(), /procedure/);
+  assert.match(change('DTM*472*20261208','DTM*472*20261209').issues.join(), /service date/);
+  assert.match(change('0450','0451').issues.join(), /revenue/);
+  assert.match(change('120*10~','120*11~').issues.join(), /responsibility/);
+  assert.match(change('71046*70','71046*71').issues.join(), /Billed/);
+  assert.throws(() => change('71046*70','71046*70.001'), /amount/);
+  assert.throws(() => change('CAS*CO','CAS*ZZ'), /adjustment/);
+  assert.throws(() => change('*T*:', '*P*:'), /USAGE/);
+});
