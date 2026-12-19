@@ -247,3 +247,40 @@
   font: inherit;
   resize: vertical;
 }
+
+.specialist-finding.pricing-return {
+  margin-bottom: 8px;
+}
+.specialist-finding.pricing-return label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  height: auto;
+  min-height: 44px;
+  line-height: 20px;
+  margin: 0;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.pricing-return label input[type="checkbox"] {
+  accent-color: #174bd1;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.investigation .pricing-return .run-button,
+.investigation .pricing-return + .plan-actions > * {
+  width: 100%;
+}
+.investigation .pricing-return .run-button:disabled {
+  opacity: 1;
+  background: #e8eef5;
+  color: #4b6278;
+}
+.investigation .pricing-return + .plan-actions button {
+  background: white;
+  color: #174bd1;
+  border: 1px solid #c9dcff;
+}

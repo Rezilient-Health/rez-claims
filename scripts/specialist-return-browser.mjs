@@ -20,6 +20,17 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await button('Approve suggestion').click();
     const finding = await panel.getByLabel('Specialist note draft').inputValue();
     await panel.getByRole('button', { name: 'Save specialist note' }).click();
+    const checkLayout = async (scope) => {
+      const region = scope.getByRole('region', { name: 'Pricing resolution' });
+      const checkbox = region.getByRole('checkbox', { name: /I verified the service/ });
+      await checkbox.waitFor();
+      const box = await checkbox.boundingBox();
+      const text = await region.locator('label span').boundingBox();
+      assert.ok(Math.abs(box.y - text.y) <= 2, 'Checkbox aligns with the first text line');
+      assert.ok(text.x >= box.x + box.width + 8, 'Label sits beside the checkbox');
+      assert.ok(text.x + text.width <= page.viewportSize().width, 'Label fits the viewport');
+    };
+    await checkLayout(page);
     await button('Write follow-up').click();
     const field = page.getByLabel('Specialist note', { exact: true });
     assert.equal(await field.inputValue(), '');
@@ -39,8 +50,16 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await panel.getByText(finding, { exact: true }).waitFor();
     const resolve = panel.getByRole('button', { name: 'Resolve and return to review' });
     assert.ok(await resolve.isDisabled());
-    await page.setViewportSize({ width: 320, height: 760 });
-    await panel.getByLabel(/I verified the service/).check();
+    for (const width of [1440, 430, 390, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      await checkLayout(panel);
+      const action = await resolve.boundingBox();
+      const next = await panel.getByRole('link', { name: 'Review exception' }).boundingBox();
+      assert.ok(Math.abs(next.width - action.width) <= 1, 'Action widths match');
+      assert.ok(next.y >= action.y + action.height + 8, 'Return and exception actions are separated');
+    }
+    await panel.getByText('I verified the service and rate against the schedule.').click();
+    assert.ok(await resolve.isEnabled());
     assert.deepEqual(await current(), saved);
     await resolve.click();
     await panel.waitFor({ state: 'hidden' });

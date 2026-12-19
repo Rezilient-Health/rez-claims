@@ -14,6 +14,8 @@ Richard authorized starting the app/framework on December 16, 2026. Begin with A
 
 After opening a PR, share a short QA checklist with the screen, action and expected result. Continue building and testing while Richard validates. Opening a PR or awaiting QA does not pause development. Pause when Richard asks. When a decision requires his input, explain the decision and what depends on it, then continue independent work where possible. Leave merging and human acceptance to Richard.
 
+For each UI change, inspect the rendered flow on desktop and phone before handoff. Review the sequence of actions, labels, spacing, wrapping and feedback after each decision. Include relevant screenshots or observations in the verification record and add regression checks for layout defects.
+
 ## Mandatory phase tracking — every work session
 
 `docs/STATUS.md` is the canonical conversation handoff. `docs/PHASES.md` owns work-package/checklist completion. README shows the summary. Keep all three consistent in the same change.

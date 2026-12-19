@@ -126,14 +126,13 @@ function PricingReturn({ disabled, onReturn }: {
   const [verified, setVerified] = useState(false);
   const note = 'Pricing checked the service and rate. The calculated payment is zero. Keep the claim on hold for policy review.';
   return (
-    <section className="specialist-finding" aria-label="Pricing resolution">
-      <strong>Return to claims review</strong>
-      <p>Return note</p>
+    <section className="specialist-finding pricing-return" aria-label="Pricing resolution">
+      <strong>Return note for claims review</strong>
       <p>{note}</p>
       <label>
         <input type="checkbox" checked={verified} disabled={disabled}
-          onChange={(event) => setVerified(event.currentTarget.checked)} />{' '}
-        I verified the service and rate against the schedule.
+          onChange={(event) => setVerified(event.currentTarget.checked)} />
+        <span>I verified the service and rate against the schedule.</span>
       </label>
       <div className="run-actions">
         <button type="button" className="run-button" disabled={disabled || !verified}
