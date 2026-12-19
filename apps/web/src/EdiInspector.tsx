@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
-import { generatedPair, tokenize } from '@rez-claims/x12/examples';
+import { generatedPair, tokenize, type ExamplePosition } from '@rez-claims/x12/examples';
 import { explain, segmentName, position } from './ediFields.js';
 
 const formats = ['837P','837I','835'] as const;
@@ -42,16 +42,30 @@ function readTest(bytes: Uint8Array) {
   return file;
 }
 
-export function EdiInspector({ profile, identify }: { profile: EdiProfile; identify: () => void }) {
+export function EdiInspector({ profile, identify, evidence }: {
+  profile: EdiProfile;
+  identify?: () => void;
+  evidence?: { source: ReturnType<typeof tokenize>; point: ExamplePosition };
+}) {
   const [format, select] = useState<Format>(profile.professional ? '837P' : profile.institutional ? '837I' : '835');
   const [file, setFile] = useState<ReturnType<typeof tokenize>>();
   const [error, warn] = useState('');
   const [query, search] = useState('');
-  const [index, jump] = useState(0);
-  const [field, inspect] = useState(6);
+  const [index, jump] = useState(evidence ? evidence.point.segment - 1 : 0);
+  const [field, inspect] = useState(evidence?.point.element ?? 6);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = list.current;
+    const current = panel?.querySelector('button[aria-pressed=true]');
+    if (!panel || !current) return;
+    const bounds = panel.getBoundingClientRect();
+    const rect = current.getBoundingClientRect();
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+      panel.scrollTop += rect.top - bounds.top - (bounds.height - rect.height) / 2;
+  }, [index, query]);
   const id = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
-  const { segments, element, component, repetition, terminator } = file ?? example(format);
+  const { segments, element, component, repetition, terminator } = evidence?.source ?? file ?? example(format);
   const outbound = segments.find(s => s[0] === 'ST')?.[1] === '835';
   const row = segments[index]!;
   const value = row[field] ?? '';
@@ -83,22 +97,24 @@ export function EdiInspector({ profile, identify }: { profile: EdiProfile; ident
   }
   const composite = value.includes(component) && detail.id !== 'ISA16';
   return <section className="x12-viewer" aria-label="X12 field explorer">
-    <div className="edi-tabs">
+    {!evidence && <div className="edi-tabs">
       {formats.map(f => <button key={f} className="claim-button" aria-pressed={!file && f === format}
         onClick={() => { id.current++; reset(); select(f); }}>{f}</button>)}
       <button className="claim-button" onClick={() => picker.current?.click()}>Open test file</button>
       <input hidden ref={picker} type="file" accept=".edi,.x12,.txt,.837,.835" onChange={e => void open(e.target)} />
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
-    </div>
-    <p>{file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile.partner || 'partner') : (profile.partner || 'Partner') + ' → Rezilient'} · {segments.length} segments</p>
-    <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>
+    </div>}
+    <p>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile.partner || 'partner') : (profile.partner || 'Partner') + ' → Rezilient'} · {segments.length} segments</p>
+    {evidence ? (query || index !== evidence.point.segment - 1 || field !== evidence.point.element) && <button className="claim-button" onClick={() => {
+      jump(evidence.point.segment - 1); inspect(evidence.point.element); search('');
+    }}>Return to {position(evidence.point.tag,evidence.point.element)}</button> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}
     {error && <p role="alert">{error}</p>}
     <div className="x12-layout">
       <div>
         <label>Find a segment or field
           <input type="search" placeholder="ISA06, payer, CLM…" autoComplete="off" value={query} onChange={e => search(e.target.value)} />
         </label>
-        <div className="x12-list" aria-label="Segments" role="group">
+        <div ref={list} className="x12-list" aria-label="Segments" role="group">
           {!matches.length && <p>No matching segments</p>}
           {matches.map(({i,at}) => {
             const r = segments[i]!;
@@ -127,7 +143,7 @@ export function EdiInspector({ profile, identify }: { profile: EdiProfile; ident
               ? (i === 0 ? 'Qualifier' : i === 1 ? 'Procedure' : i <= 5 ? 'Modifier' : 'Description') : 'Component'} · {v || 'Empty'}</p>)}
           {detail.key && <>
             <p>{detail.binding} · Template value · {detail.expected || 'Not configured'}</p>
-            <button className="claim-button" onClick={identify}>View identifiers</button>
+            {identify && <button className="claim-button" onClick={identify}>View identifiers</button>}
           </>}
         </div>
         <div className="x12-fields">

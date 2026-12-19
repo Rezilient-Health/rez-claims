@@ -1,13 +1,15 @@
+import type { EdiProfile } from '@rez-claims/contracts';
+import { EdiEvidence } from './EdiEvidence.js';
 import { useState } from 'react';
 import { compareGeneratedBatch, generatedBatch } from '@rez-claims/x12/examples';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const money = (value: number) => currency.format(value / 100);
 
-export function EdiBatch() {
+export function EdiBatch({ profile }: { profile: EdiProfile }) {
   const [scenario, change] = useState<Parameters<typeof generatedBatch>[0]>('balanced');
   const batch = generatedBatch(scenario);
-  const { rows, total, payment, trace, count, balanced } = compareGeneratedBatch(batch);
+  const { rows, payments, total, payment, trace, count, balanced } = compareGeneratedBatch(batch);
   const exceptions = rows.filter(row => row.issues.length);
   return <section className="edi-examples" aria-label="Batch comparison">
     <label>Batch scenario
@@ -30,8 +32,9 @@ export function EdiBatch() {
       <strong>Claim payments · {money(total)}</strong>
       <strong>Difference · {money(payment - total)}</strong>
     </div>
+    <EdiEvidence {...batch} profile={profile} fields={payments} title="Inspect payment totals" />
     <p>Claims are compared by payer and claim reference. A zero payment can balance when adjustments or patient responsibility account for the full charge.</p>
-    {rows.map(({ ref, payer, submitted, reported, issues, evidence }) => (
+    {rows.map(({ ref, payer, references, submitted, reported, issues, evidence }) => (
       <details key={JSON.stringify([scenario,payer,ref])} className="edi-result" open={!!issues.length}>
         <summary>
           <strong>{ref} · {payer}</strong>
@@ -40,6 +43,7 @@ export function EdiBatch() {
           </span>
         </summary>
         <p>837 submissions · {submitted} &nbsp; 835 entries · {reported}</p>
+        <EdiEvidence {...batch} profile={profile} fields={references} title={'Inspect references · ' + ref} />
         {issues.map(issue => <p key={issue}>{issue}</p>)}
         {evidence?.rows.map(({ id, line, r, difference }) =>
           <div key={id} className="edi-comparison">
@@ -50,6 +54,7 @@ export function EdiBatch() {
             <span>Patient share · {money(r.costShare)}</span>
             <span>Paid · {money(r.paid)}</span>
             <b data-result={difference ? 'Different' : 'Match'}>Difference · {money(difference)}</b>
+            <EdiEvidence {...batch} profile={profile} fields={[...r.fields.slice(2), ...line.fields, ...r.fields.slice(0, 2)]} title={'Inspect line · ' + id} />
           </div>)}
       </details>
     ))}

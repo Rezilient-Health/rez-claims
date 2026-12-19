@@ -340,3 +340,7 @@ The isolated EDI browser drill exercised ISA padding, empty NM1 elements, payer 
 The normal 4311 preview was still on the prior interface. Verified a local backup by restoring and migrating a disposable copy before refreshing the local app. Counts matched before and after for runs, claims, receipts and audit events. Verified one visible Settings section at a time at 320, 390, 430 and 1366 pixels. Removed inherited fixed mobile navigation height that interfered with button clicks. The isolated browser drill also clicks all three sections at 659 and 1280 pixels.
 
 npm run check passed 275 tests. The Settings drill and all 24 Demo scenarios passed. Mixed batches preserve unrelated evidence across duplicate, missing and cross-payer mismatches. Both a one-cent payment discrepancy and an unbalanced line block the sample result. The generated comparison does not post payments or resolve claims.
+
+## December 18, 2026 — B2.35 source positions
+
+276 workspace tests and 24 Demo scenarios passed. The disposable PostgreSQL browser drill verified exact source positions in repeated references, header differences and service adjustments, including switching from CAS03 to SV203, keyboard dismissal and phone layouts. The standard 4311 preview opened the one-cent adjustment at the expected 835 position. After visual inspection the segment list also scrolls to the selected row. A repeat browser drill verified selection and return to the original position. These are generated documents only.

@@ -14,7 +14,7 @@ type Profile = Record<keyof typeof exampleIds, string> & {
   environment: 'Test' | 'Production'; guides: Record<Format, string>;
 };
 
-export { compareGeneratedPair } from './pair.js';
+export { compareGeneratedPair, type ExamplePosition } from './pair.js';
 
 export function generatedPair(kind: '837P' | '837I', scenario: 'balanced' | 'adjustment' | 'reference' | 'payment' = 'balanced') {
   const remit = sample('835', kind === '837I');

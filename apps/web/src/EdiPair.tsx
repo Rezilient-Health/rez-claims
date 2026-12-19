@@ -1,3 +1,4 @@
+import { EdiEvidence } from './EdiEvidence.js';
 import { EdiBatch } from './EdiBatch.js';
 import { useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
@@ -14,7 +15,8 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
   if (!profile.remittance || !(profile.professional || profile.institutional))
     return <p>Include an inbound 837 and outbound 835 under Transactions to compare a sample pair.</p>;
   const pair = generatedPair(kind === 'batch' ? '837P' : kind, scenario);
-  const { issues, evidence } = compareGeneratedPair(pair);
+  const { issues, evidence, references, payments } = compareGeneratedPair(pair);
+  const sources = { profile, claims: [pair.claim], remit: pair.remit };
   return (
     <section className="edi-examples" aria-label="Sample remittance">
       <strong>Compare a generated 837 and 835</strong>
@@ -36,11 +38,15 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
           </select>
         </label>}
       </div>
-      {kind === 'batch' ? <EdiBatch /> : <>
+      {kind === 'batch' ? <EdiBatch profile={profile} /> : <>
       <div className="edi-summary" role="status">
         <strong>{issues.length ? 'Review needed' : 'Sample balances'}</strong>
         {issues.map(issue => <p key={issue}>{issue}</p>)}
         {evidence && <span>{evidence.claim} · {evidence.trace}</span>}
+      </div>
+      <div className="edi-actions">
+        <EdiEvidence {...sources} fields={references} title="Inspect references" />
+        <EdiEvidence {...sources} fields={payments} title="Inspect payment totals" />
       </div>
       {evidence && <>
         <div className="edi-fields">
@@ -56,6 +62,7 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
               <span>Contract adjustment · {money(r.adjusted)}</span>
               <span>Patient share · {money(r.costShare)}</span>
               <span>Paid · {money(r.paid)}</span>
+              <EdiEvidence {...sources} fields={[...r.fields.slice(2), ...line.fields, ...r.fields.slice(0, 2)]} title={'Inspect line · ' + id} />
               <b data-result={difference ? 'Different' : 'Match'}>Difference · {money(difference)}</b>
             </div>
           </div>

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.35 connect remittance exceptions to exact segment positions in the field explorer · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.33 inspect and translate 837 and 835 template fields in Settings |
-| Current item | B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references |
+| Previous item | B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references |
+| Current item | B2.35 connect remittance exceptions to exact segment positions in the field explorer |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/edi-field-explorer / ba972e0 |
-| Scope / paths | RP-1724 · Generated remittance batch reconciliation and mobile comparison |
-| Next concrete step | Link each synthetic batch discrepancy to its source positions and comparison fields |
-| Next item in phase | B2.35 connect remittance exceptions to exact segment positions in the field explorer |
-| Next queued package | B2.35 connect remittance exceptions to exact segment positions in the field explorer |
+| Branch / base | feat/edi-field-explorer / 8360756 |
+| Scope / paths | RP-1724 · Source positions, field inspection and 835 comparison tests |
+| Next concrete step | Cross-check 835 identifiers and delivery state between independently refreshed register and claim records |
+| Next item in phase | B2.36 validate generated 835 evidence against the local payment and remittance register |
+| Next queued package | B2.36 validate generated 835 evidence against the local payment and remittance register |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.34 evidence below. |
+| Verification | See dated B2.35 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 52 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 419 commits through `ba972e0`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 53 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 420 commits through `8360756`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1766,3 +1766,7 @@ RP-1724 · Added a searchable field explorer and internal Settings navigation. B
 ### December 18, 2026 — B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references — awaiting_review
 
 RP-1724 · Added multi-claim 835 comparison and corrected mobile navigation height. Verified the normal local preview on port 4311 after backup and migration rehearsal. All prior local counts retained. 275 tests, independent Demo scenarios and browser checks passed. Synthetic examples only. No production change.
+
+### December 18, 2026 — B2.35 connect remittance exceptions to exact segment positions in the field explorer — awaiting_review
+
+RP-1724 · Payment, reference and service comparisons link to parsed positions in generated source documents. Browser checks covered selection, multiple identical references, keyboard dismissal, scenario retention and phone sizing. Workspace tests and Demo passed. No new access or live processing.

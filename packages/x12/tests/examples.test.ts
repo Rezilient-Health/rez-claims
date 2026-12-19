@@ -95,3 +95,29 @@ test('a line discrepancy blocks a balanced header and a header mismatch preserve
   assert.equal(header.payment - header.total,-1);
   assert.ok(header.rows.every(row => row.evidence && !row.issues.length));
 });
+
+test('comparison positions identify each original field even for reordered files and equal references', () => {
+  for (const mode of ['balanced','adjustment','duplicate','missing','payment'] as const) {
+    const batch = generatedBatch(mode);
+    batch.claims.reverse();
+    const report = compareGeneratedBatch(batch);
+    const positions = [...report.payments, ...report.rows.flatMap(r => r.references),
+      ...report.rows.flatMap(r => r.evidence?.rows.flatMap(l => [...l.line.fields, ...l.r.fields]) ?? [])];
+    assert.equal(report.payments.length,4);
+    for (const p of positions) {
+      const file = p.format === '835' ? batch.remit : batch.claims[p.document]!;
+      const fields = file.split('~')[p.segment - 1]!.split('*');
+      assert.equal(fields[0], p.tag);
+      assert.equal(fields[p.element], p.value);
+      assert.ok(p.value);
+    }
+    if (mode === 'duplicate') {
+      const repeated = report.rows.find(r => r.ref === 'SYN-P')!.references.filter(p => p.format === '835');
+      assert.equal(new Set(repeated.map(p => p.segment)).size, 2);
+    }
+    if (mode === 'adjustment') {
+      const line = report.rows.find(r => r.ref === 'SYN-I')!.evidence!.rows[0]!;
+      assert.deepEqual(line.r.fields.filter(f => f.tag === 'CAS').map(f => f.value), ['24.99','10']);
+    }
+  }
+});
