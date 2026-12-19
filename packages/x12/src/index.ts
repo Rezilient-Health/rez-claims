@@ -92,17 +92,34 @@ export function compareDelivery(
 
 // Only for the generated FIXTURE dialect. Its CLM amount is already in cents.
 export function inspectFixtureBatch(bytes: Uint8Array) {
-  const { segments } = inspectEnvelope(bytes, { usage: 'T', versions: ['FIXTURE'] });
+  const { segments, component, repetition } = inspectEnvelope(bytes, {
+    usage: 'T',
+    versions: ['FIXTURE'],
+  });
+  // Generated examples have fixed partners and a frozen interchange clock.
+  // Delimiters come from tokenization and ISA15 was checked by inspectEnvelope.
+  const isa = segments[0]!;
+  const fixed = [
+    '00', ' '.repeat(10), '00', ' '.repeat(10),
+    'ZZ', 'SYN'.padEnd(15), 'ZZ', 'TEST'.padEnd(15), '261216', '1200',
+  ];
+  if (
+    fixed.some((field, i) => isa[i + 1] !== field) ||
+    isa[12] !== '00501' ||
+    !/^\d{9}$/.test(isa[13]!) ||
+    isa[14] !== '0'
+  )
+    throw Error('UNSUPPORTED_FIXTURE_837');
   // The generated dialect carries only one GS control and the version.
   // Reject additional evidence instead of silently dropping it when binding claims.
   for (const fields of segments) {
     if (fields[0] === 'GS') {
-      if (fields.length !== 9 || fields.slice(1, 6).some(Boolean) || fields[7])
+      if (fields.length !== 9 || fields.slice(1, 6).some(Boolean) || !/^\d+$/.test(fields[6]!) || fields[7])
         throw Error('UNSUPPORTED_FIXTURE_837');
     } else if (['SE', 'GE', 'IEA'].includes(fields[0]!) && fields.length !== 3)
       throw Error('UNSUPPORTED_FIXTURE_837');
   }
-  const interchange = segments[0]![13]!;
+  const interchange = isa[13]!;
   const claims = [];
   const jobs = new Set<string>();
   const groups = new Set<string>();
@@ -118,6 +135,7 @@ export function inspectFixtureBatch(bytes: Uint8Array) {
       const transaction = st[2]!;
       if (
         st[1] !== '837' ||
+        !/^\d+$/.test(transaction) ||
         st[3] !== 'FIXTURE' ||
         st.length !== 4 ||
         segments[cursor]![0] !== 'CLM'
@@ -132,6 +150,8 @@ export function inspectFixtureBatch(bytes: Uint8Array) {
         if (
           clm.length !== 3 ||
           !claimReference?.trim() ||
+          claimReference.includes(component) ||
+          claimReference.includes(repetition) ||
           !/^(0|[1-9]\d*)$/.test(clm[2]!) ||
           !Number.isSafeInteger(Number(clm[2]))
         )

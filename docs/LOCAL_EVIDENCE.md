@@ -128,7 +128,9 @@ The generated 837 decoder rejects duplicate JSON keys even when a key uses Unico
 
 Generated cents and line or segment positions must be written as unsigned integer digits. The decoder checks the original JSON tokens so fractional or exponent values cannot round to an accepted position or amount. Service units remain decimal strings.
 
-The mixed receipt drill archives five malformed examples in a disposable database. It previews each receipt and tries to index it twice, compares the retained bytes and metadata, then checks that the patient, mixed claim and job tables remain empty. A verified archive confirms what arrived. It does not establish that the contents can be processed. Partner-specific parsing and acknowledgment outcomes still require the approved examples and guides.
+The generated FIXTURE profile checks the fixed sender, receiver, clock, version and ISA flags. It requires numeric controls and rejects component or repetition separators within claim references. These restrictions apply only to the simulator.
+
+The mixed receipt drill archives nine malformed examples in a disposable database. It previews each receipt and tries to index it twice, compares the retained bytes and metadata, then checks that the patient, mixed claim and job tables remain empty. A verified archive confirms what arrived. It does not establish that the contents can be processed. Partner-specific parsing and acknowledgment outcomes still require the approved examples and guides.
 
 ### Persist the local example
 

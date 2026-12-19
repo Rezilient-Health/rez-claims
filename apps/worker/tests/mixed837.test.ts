@@ -136,3 +136,18 @@ test('reject unsupported group and trailer fields even after valid preceding cla
   Object.assign(extra.companions[0]!, { memberId: 'SYN-OTHER' });
   assert.throws(() => decode(extra), /INVALID_FIXTURE_COMPANION/);
 });
+
+test('paired nonnumeric controls and composite references invalidate later claims', () => {
+  for (const [start, end, invalidStart, invalidEnd] of [
+    ['GS******8', 'GE*1*8', 'GS******B', 'GE*1*B'],
+    ['ST*837*02', 'SE*4*02', 'ST*837*A2', 'SE*4*A2'],
+  ] as const) {
+    const data = sample();
+    data.envelope = data.envelope.replace(start, invalidStart).replace(end, invalidEnd);
+    assert.throws(() => decode(data), /UNSUPPORTED_FIXTURE_837/);
+  }
+  const data = sample();
+  data.envelope = data.envelope.replace('CLM*C*', 'CLM*C:A*');
+  data.companions[0]!.claimReference = 'C:A';
+  assert.throws(() => decode(data), /UNSUPPORTED_FIXTURE_837/);
+});

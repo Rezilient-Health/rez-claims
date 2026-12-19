@@ -98,3 +98,28 @@ test('reject lossy numeric tokens before trusting line amounts or positions', ()
   assert.equal(line.units, '1.025');
   assert.equal(line.code, companion.lines[0].code);
 });
+
+test('generated ISA metadata and numeric controls must match the fixture profile', () => {
+  const envelope: string = payload.envelope;
+  for (const [before, after] of [
+    ['ISA*00', 'ISA*01'],
+    ['          ', '         X'],
+    ['*ZZ*SYN', '*ZZ*BAD'],
+    ['*ZZ*TEST', '*ZZ*FAKE'],
+    ['261216', '261217'],
+    ['1200', '1260'],
+    ['00501', '00502'],
+    ['*0*T*', '*1*T*'],
+    ['000000003', 'ABC000003'],
+    ['CLM*SYN-', 'CLM*SYN:'],
+    ['CLM*SYN-', 'CLM*SYN^'],
+  ] as const) {
+    const changed = envelope.replaceAll(before, after);
+    assert.notEqual(changed, envelope);
+    assert.throws(() => decode(encode(changed), id), /UNSUPPORTED_FIXTURE_837/);
+  }
+  const alternate = envelope.replaceAll('*', '|').replaceAll('~', '!').replace('^', '%').replace(':', '>');
+  assert.equal(decode(encode(alternate), id)?.billedCents, 35000);
+  for (const separator of ['%', '>'])
+    assert.throws(() => decode(encode(alternate.replace('SYN-', 'SYN' + separator)), id), /UNSUPPORTED_FIXTURE_837/);
+});

@@ -590,6 +590,10 @@ await browserSandbox(async ({ url, root, db }) => {
       ],
       [text.replace('"billedCents":60000', '"billedCents":60000.000000000001'), /INVALID_FIXTURE_PAYLOAD/],
       [text.replace('"claimSegment":11', '"claimSegment":11.0000000000000001'), /INVALID_FIXTURE_PAYLOAD/],
+      [text.replace('ZZ*SYN ', 'ZZ*BAD '), /UNSUPPORTED_FIXTURE_837/],
+      [text.replaceAll('000000001', 'ABC000001'), /UNSUPPORTED_FIXTURE_837/],
+      [text.replace('ST*837*02', 'ST*837*A2').replace('SE*4*02', 'SE*4*A2'), /UNSUPPORTED_FIXTURE_837/],
+      [text.replace('CLM*C*', 'CLM*C:A*'), /UNSUPPORTED_FIXTURE_837/],
       [text.replace('IEA*1*000000001', 'IEA*1*000000001*EXTRA'), /UNSUPPORTED_FIXTURE_837/],
       [text.replace('"companion":{', '"companion":{"source":{},'), /INVALID_FIXTURE_COMPANION/],
     ];

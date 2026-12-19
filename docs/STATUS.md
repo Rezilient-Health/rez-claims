@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.42 searchable replay references and exception evidence cards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.17 validate original 837 fixture amounts and positions before numeric conversion |
-| Current item | E2.42 searchable replay references and exception evidence cards |
+| Previous item | E2.42 searchable replay references and exception evidence cards |
+| Current item | B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 04a3e29 |
-| Scope / paths | RP-1743 · Operations exception evidence and replay tests |
-| Next concrete step | Resume generated 837 metadata checks for B2.18 |
-| Next item in phase | B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing |
-| Next queued package | B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing |
+| Branch / base | feat/patient-link-alerts / 009c8ce |
+| Scope / paths | RP-1724 · generated 837 parser and receipt verification |
+| Next concrete step | Verify exchange companions against the generated source before indexing |
+| Next item in phase | B2.19 verify that a supplied synthetic exchange companion matches the generated source before indexing |
+| Next queued package | B2.19 verify that a supplied synthetic exchange companion matches the generated source before indexing |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.42 evidence below. |
+| Verification | See dated B2.18 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 27 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 391 commits through `04a3e29`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 28 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 392 commits through `009c8ce`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1668,3 +1668,7 @@ RP-1718 · The shared Jira format and posting skills now start work updates from
 ### December 18, 2026 — E2.42 searchable replay references and exception evidence cards — awaiting_review
 
 RP-1743 · Operations now groups history, files and eligible replay actions in responsive evidence cards. Replay searches reusable reference versions and checks known service dates in the picker. npm run build, 258 unit tests, 24 Demo claims and isolated Operations passed. Chromium checked 14 scenarios, single-card expansion, 320/390/430 px layouts, invalid searches, expired schedules and a linked zero-payment replay that preserved the original and remained held. Prior-claim matching, AI review of links and final zero-payment policy remain proposals in DECISIONS.md. B2.18 is queued.
+
+### December 18, 2026 — B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing — awaiting_review
+
+RP-1724 · Generated 837 intake validates fixed ISA fields, numeric controls and scalar claim references with delimiter-aware checks. All three X12 and 21 worker tests passed. The isolated mixed-receipt browser drill retained all nine malformed archives across preview and two indexing attempts each, with no people, claims or jobs. Valid multi-group and alternate delimiter cases passed. No new partner rules.
