@@ -287,4 +287,38 @@ The synthetic registry uses the first successful registration, regardless of arr
 
 Run `node scripts/claim-archive-drill.mjs --browser` after the build and test browser installation. Operations → Files → View all receipts opens `/operations/intake`. Demo → File intake retains its own route and employee access check. Filter by Control conflicts, inspect the reason and original receipt metadata, then use Open original receipt. An identical resend instead appears under Duplicates. The test covers both routes at mobile and desktop widths and verifies that the comparison needs no raw file request. The list exposes only the related receipt ID for a conflict. It does not include the scope hash, control number or archive contents.
 
-Apply the test registry migration before starting this version of the receipt service. Only explicit test registrations produce comparison records. No approval, correction request or partner response is sent by the viewer.
+Apply the test registry migration before starting this version of the receipt service. Only registered test receipts produce comparison records. No approval, correction request or partner response is sent by the viewer.
+
+### B2.24 · Restored control evidence
+
+Run `node scripts/claim-archive-drill.mjs --browser --restore` with the local PostgreSQL test container and Chromium. The drill backs up a generated database, restores it into a new database, copies the synthetic archive into a fresh directory and starts the worker. The restored receipt IDs, duplicate links, conflict evidence and audit IDs must agree with the source. The worker reopens registered bytes from the intake archive and checks both generated test routes before processing queued work.
+
+The isolated restore rejects a missing file, a changed file of the same size, an incorrect duplicate link, a different control owner with an otherwise valid foreign key, an altered audit actor, a missing expected action and an orphaned audit event. Restoring the evidence allows startup. No jobs, claims or outbound documents are created. The startup check cross-checks surviving records. Detecting coordinated loss of both a registration and its entire audit history requires an independent inventory.
+
+### B2.25 · Automatic pickup of generated 837 examples
+
+After building, run `npm run test:control-pickup` with the local PostgreSQL test container and Chromium. The rehearsal creates disposable storage, runs the receipt poller and removes its generated drops before worker processing. It verifies that altered intake audit evidence prevents registration, and that a missing archived file stops processing until the archive is repaired. Two workers resume from the recorded receipts. Repeated startup preserves the three registration decisions and the one duplicate link.
+
+The local worker checks four generated examples by source name digest, content digest and byte count. Two distinct controls register, an identical resend keeps the original receipt link and a changed submission with a reused control links to the first registered receipt. An unexpected file using the same name remains archived only. Inspect both routes in the browser drill. No partner intake, claim creation, outbound response or payment is enabled by this change.
+
+### B2.26 · Guided comparison
+
+Open **Compare test submissions** in Operations → Files → View all receipts or Demo → File intake after the generated examples have arrived. Each example is identified by the recorded source digest, content digest and size. Only the example label is added to the receipt response. The sample control number and references come from the same fixed definitions used to generate the files. The displayed outcome comes from the receipt and its actual registration or duplicate link.
+
+Run `npm run test:control-pickup` for both routes and the responsive layout. The browser checks that the changed facility reference, identical bytes and distinct control are distinguishable and that inspecting these examples makes no raw file requests. A different input under a reserved name is excluded. Run `node scripts/claim-archive-drill.mjs --browser --restore` to check that unrelated test receipts do not display the comparison.
+
+### B2.27 · Request an intake example
+
+Apply the local exercise migration and rebuild the worker, API and web app together. The API records a single request in PostgreSQL and accepts no user-supplied file content, name, destination or path. The local worker generates the four fixed examples, preserving any existing file with different bytes. A blocked request requires an explicit retry. Restaging checks the displayed attempt number and leaves recorded receipts in place. Staging and registration are separate, so a successful staging event alone does not indicate a claim was processed.
+
+Run `npm run test:control-pickup` for the Operations button, blocked request, duplicate request, missing file, stale retry, audit count and browser comparison in disposable databases. The browser verifies reviewer denial and the API test covers fixed employee roles. Demo still displays recorded examples but cannot stage them. No shared database migration was run for this verification.
+
+### B2.28 · Simulated intake responses
+
+Run `npm run test:control-pickup` to check pending registration, the 999 structural preview, the TA1 rejection preview and duplicate suppression in both intake routes. The comparison and receipt dialog use the same result. The receipt query checks the generated example identity, archive metadata, control scope, linked original and expected system audit events in a single database snapshot. A mismatched duplicate link, changed control digest or incorrect audit actor withholds the affected result. Unrelated receipts retain their own outcomes.
+
+This read uses recorded evidence. The worker checks actual archive bytes during registration and startup. No X12 acknowledgment is encoded or published by this preview. Confirm versions, rejection rules and response requirements with the trading partner before enabling a live workflow.
+
+## December 18, 2026 — B2.30 partner settings
+
+After building and migrating an isolated synthetic database, run `node scripts/edi-template-drill.mjs`. Chromium exercised mobile and desktop layouts, downloads, copied profiles, role restrictions, stale saves, restore and audit history. Invalid guide versions and unsupported input fields were rejected. Active settings stayed unchanged. The supplied examples were reviewed separately and were never loaded into the sandbox. See [sample coverage](EDI_EXCHANGE_DRAFT.md).

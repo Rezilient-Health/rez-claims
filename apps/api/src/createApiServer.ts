@@ -9,6 +9,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
+  EdiChange, EdiLibrary, EdiVersion,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv,
@@ -112,10 +113,14 @@ function conflict(error: unknown, code: string) {
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: {
+    exerciseStatus?(): Promise<{ state: string; attempt: number }>;
+    requestExercise?(restage?: number): Promise<void>;
     detail?(id: string): Promise<ReceivedFile | null>;
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
+    ediVersions?(): Promise<EdiVersion[]>;
+    saveEdi?(input: EdiChange, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<EdiVersion>;
     audit?(input: AuditFilter): Promise<AuditPage>;
     scheduleLines?(batch: string): Promise<ScheduleLines | null>;
     scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
@@ -661,6 +666,54 @@ export function createApiServer(
           }
           return send(200, { ok: true });
         }
+      }
+      if (request.url === '/api/edi-drafts') {
+        if (role !== 'sandbox' && role !== 'admin') return send(403, { error: 'permission_denied' });
+        if (!local?.ediVersions || !local.saveEdi) return send(503, { error: 'unavailable' });
+        if (request.method === 'GET') {
+          const result = await readForSession(local.ediVersions());
+          if (result) return send(200, EdiLibrary.parse(result.data));
+          return;
+        }
+        if (request.method !== 'POST') return send(405, { error: 'invalid_method' });
+        if (request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403, { error: 'synthetic_only' });
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 8192) return send(413, { error: 'too_large' });
+        }
+        let change: EdiChange;
+        try { change = EdiChange.parse(JSON.parse(body)); }
+        catch { return send(400, { error: 'invalid_draft' }); }
+        if (!(await maySubmit())) return;
+        try {
+          const saved = await local.saveEdi(change, role, attribution);
+          if (!(await currentAccess())) return send(401, { error: 'unauthorized' });
+          return send(200, EdiVersion.parse(saved));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'STALE_EDI_DRAFT')
+            return send(409, { error: 'stale_draft' });
+          return send(503, { error: 'save_unverified' });
+        }
+      }
+      if (request.url === '/api/intake-exercise') {
+        if (!lab || !intake?.requestExercise || !intake.exerciseStatus)
+          return send(404, { error: 'unavailable' });
+        if (role !== 'sandbox') return send(403, { error: 'permission_denied' });
+        if (request.method === 'POST') {
+          if (request.headers['x-synthetic-run'] !== '1' || request.headers['transfer-encoding'] ||
+              (request.headers['content-length'] ?? '0') !== '0')
+            return send(400, { error: 'invalid_request' });
+          const retry = request.headers['x-intake-retry'];
+          if (retry !== undefined && (typeof retry !== 'string' || !/^[1-9][0-9]{0,8}$/.test(retry)))
+            return send(400, { error: 'invalid_request' });
+          if (!(await maySubmit())) return;
+          await intake.requestExercise(retry === undefined ? undefined : Number(retry));
+        } else if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        const result = await readForSession(intake.exerciseStatus());
+        if (!result) return;
+        return send(200, { state: result.data.state, attempt: result.data.attempt });
       }
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());

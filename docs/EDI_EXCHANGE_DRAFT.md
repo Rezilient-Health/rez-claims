@@ -1,0 +1,40 @@
+# WakeMed and FinThrive exchange requirements
+
+**Working draft for partner review.** No production identifiers, approved payer designation or partner sign-off are recorded here.
+
+## Who sets the format?
+
+[CMS lists the adopted X12 Version 5010 transactions](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/hipaa/adopted-standards-operating-rules). The applicable X12 implementation guides define the transaction structure and usage rules. A companion guide adds partner-specific details within those constraints. [CMS explains the distinction in its companion guide overview](https://www.cms.gov/medicare/coding-billing/electronic-billing/medicare-fee-for-service-compainion-guides). Medicare-specific settings do not govern this project.
+
+The following division of responsibilities is proposed for review.
+
+| Party | Decision or deliverable |
+| --- | --- |
+| Rezilient integration team | Draft the inbound 837 requirements and outbound 835 mapping. Document validation, acknowledgments, monitoring and recovery. Maintain separate test and production configuration. |
+| FinThrive EDI team | Supply applicable companion guides, enrollment and testing steps, identifiers, routing requirements, supported content and evidence that the 835 can be picked up and posted correctly. |
+| WakeMed and the designated plan administrator | Confirm the legal payer and identifiers, eligible groups, plan rules, fee schedule, payment authority and escalation owners. The employer funding the account does not establish the payer ID to transmit. |
+| Finance and the bank | Confirm provider payee validation, funding, payment authorization, release timing and reconciliation of the payment trace to the remittance. |
+| Both integration teams | Agree on an interface specification and validate representative exchanges in both directions before production. |
+
+## Reference examples reviewed December 18, 2026
+
+All three supplied files carried the test usage indicator. Each contained one transaction. Paired interchange, group and transaction controls matched, and the transaction trailer counts and billed line totals balanced. These are limited checks, not full implementation-guide validation or evidence of partner acceptance.
+
+| Direction | Transaction | Guide observed | Reference coverage |
+| --- | --- | --- | --- |
+| FinThrive → Rezilient | 837P professional claim | 005010X222A1 | Three service lines |
+| FinThrive → Rezilient | 837I institutional claim | 005010X223A2 | Two service lines |
+| Rezilient → FinThrive | 835 remittance | 005010X221A1 | Matches the professional claim reference, total billed amount and three line charges |
+
+Both 837s identify the subscriber as the patient. Request a dependent example with separate patient and subscriber identities. In the professional pair, patient, payer and provider identifiers align, as do procedure codes and service dates. Each billed line balances against its payment and adjustments. Line payments sum to the claim payment, the payment header agrees, and patient responsibility matches the corresponding adjustments. A payment trace is present. These checks do not establish actual bank settlement or correct fee schedule application.
+
+The institutional example needs a corresponding expected 835. No source files, identifiers, patient details or amounts are included here. Keep the supplied examples outside Git. The local exercises use generated fixtures.
+
+## Partner review checklist
+
+- [ ] Confirm the production guides and versions for 837P, 837I and 835. Request representative de-identified test pairs, including a multi-claim batch, an institutional payment, a denial, zero payment and a corrected claim.
+- [ ] Confirm ISA and GS addresses, submitter, receiver and payer IDs, provider and payee identifiers, and separate test and production enrollment. Verify how the member, dependent and employer group are identified. Do not infer these values from sample envelopes.
+- [ ] Confirm FinThrive inbound 837 delivery and outbound 835 pickup through the designated S3 exchange, file naming, encryption, completion signals, deadlines, retention, retries and support contacts.
+- [ ] Agree which TA1, 999 and 277CA responses are expected, who issues each, where they go, their deadlines and how duplicates, reused controls and resubmissions are handled.
+- [ ] Confirm 835 aggregation, adjustment and remark codes, claim and service-line references, payment trace matching, rejection handling and whether release depends on initiation or settlement. See [CMS payment and remittance operating rules](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/operating-rules/eft-remittance-advice).
+- [ ] Retain test results for pickup, validation, posting, reconciliation and replay. Record who accepted each direction and which version of the requirements they approved.

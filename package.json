@@ -42,6 +42,7 @@
     "test:schedule-integrity": "node scripts/schedule-integrity.mjs",
     "test:roster-integrity": "node scripts/roster-integrity.mjs",
     "test:draft-pricing": "node scripts/draft-reconciliation.mjs",
+    "test:control-pickup": "node scripts/control-pickup.mjs --browser",
     "test:exchange": "node scripts/api-exchange-drill.mjs"
   },
   "devDependencies": {

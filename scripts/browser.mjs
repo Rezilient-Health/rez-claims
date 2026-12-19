@@ -58,6 +58,8 @@ try {
   await update('Assign', 'Synthetic case assigned', 'REVIEWER');
   await update('Add note', 'Pricing evidence present');
   await update('Escalate to selected specialist', 'Please verify rate', 'PRICING');
+  const guidance = p.getByRole('switch', { name: 'Show AI investigation guidance' });
+  if (await guidance.isChecked()) await guidance.click();
   await visible('Approval paused');
   assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);
   await p.goto(root);
@@ -129,10 +131,14 @@ try {
   await fit();
   await summary('Submissions');
   await p.locator('.run-list button').filter({ hasText: 'Possible duplicate' }).click();
+  await click('Claim actions');
   await visible('Confirm separate encounter');
+  await click('Close claim actions');
   await summary('Submissions');
   await p.locator('.run-list button').filter({ hasText: 'Exact duplicate' }).click();
+  await click('Claim actions');
   await visible('Stopped before the pricing queue');
+  await click('Close claim actions');
   assert.deepEqual(errors, []);
   assert.deepEqual(await demo(), snapshot);
   console.log('Synthetic draft, review, funding, alert, bank correction and CSV passed');

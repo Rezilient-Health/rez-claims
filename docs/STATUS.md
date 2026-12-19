@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.30 manage partner exchange profiles and companion guide drafts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.22 identify conflicting control numbers across distinct archived 837 receipts |
-| Current item | B2.23 surface archive control conflicts and duplicate links in File intake |
+| Previous item | B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo |
+| Current item | B2.30 manage partner exchange profiles and companion guide drafts |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/archived-interchange-controls / f472ec1 |
-| Scope / paths | RP-1724 · Receipt metadata, intake comparison and mobile verification |
-| Next concrete step | Verify control links and audit entries against restored archive bytes before any further processing |
-| Next item in phase | B2.24 verify registered archive evidence after database restore |
-| Next queued package | B2.24 verify registered archive evidence after database restore |
+| Branch / base | feat/archived-interchange-controls / 1d06aac |
+| Scope / paths | RP-1724 · Partner drafts, EDI settings, sample coverage and browser tests |
+| Next concrete step | Review the exchange draft with FinThrive and request a matching institutional 835 and dependent examples |
+| Next item in phase | B2.31 validate partner profile selections against generated 837 and 835 examples |
+| Next queued package | B2.31 validate partner profile selections against generated 837 and 835 examples |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.23 evidence below. |
+| Verification | See dated B2.30 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 40 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 404 commits through `f472ec1`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 47 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 414 commits through `1d06aac`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1720,3 +1720,33 @@ RP-1724 · §§6–8 and I1. Codex added the explicit register837 test worker op
 ### December 18, 2026 — B2.23 surface archive control conflicts and duplicate links in File intake — awaiting_review
 
 RP-1724 · §§6–8 and I1. Codex added a protected Operations receipt viewer, retained Demo intake and exposed test control conflicts with a linked receipt comparison on both routes. First mobile run caught small touch targets, corrected and verified at 320–1280 px. Build, 267 automated tests, 24 Demo scenarios, isolated control browser and mixed receipt browser drills passed. Test registry migration required before use. No shared database modified. Registration is explicit, partner rules and human review pending.
+
+### December 18, 2026 — B2.24 verify registered archive evidence after database restore — awaiting_review
+
+RP-1724 · §§6–8 and I1. PR #17 merged at eefef12. Codex added local startup checks for registered interchange routes, duplicate and conflict links and audit events. A fresh PostgreSQL restore passed and seven damaged copies were rejected before processing. Build, 267 tests, 24 Demo scenarios, replay restore and mixed receipt and intake browser drills passed. Only generated test routes. An independent inventory is needed for simultaneous record and audit loss. Human review pending.
+
+### December 18, 2026 — B2.25 process verified synthetic 837 drops through the control registry on intake — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex connected four generated test drops to automatic registration on local ticks. An altered intake audit actor prevented registration. Concurrent restarts recovered after a missing archived file was restored, with no original drops remaining. The alternate contents under a reserved name stayed transport-only. Build, 267 tests, all 24 Demo scenarios, browser pickup and restore checks and replay recovery passed. No shared writes, live controls or partner responses. Partner identifiers, samples and rollover rules remain open. Human review pending.
+
+### December 18, 2026 — B2.26 add a guided intake comparison for generated examples in Operations — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex added a guided comparison to Operations and Demo based on matching generated file provenance. Both routes displayed registered, duplicate and conflicting outcomes and opened linked receipts without raw file requests. Build, 267 tests, 24 Demo scenarios, responsive control pickup and browser restore drills passed. No live intake enabled. Human review pending.
+
+### December 18, 2026 — B2.27 allow sandbox operators to request the generated intake exercise from Operations — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex added a sandbox-only button for generated intake. The local worker stages fixed examples and preserves conflicting files. Duplicate requests, stale retries and missing-file recovery were tested. Build, 268 tests, 24 independent Demo scenarios, control pickup, seven damaged restores and mixed-file browser checks passed. Local migration required and tested only on disposable PostgreSQL. No shared migration, outbound response or partner access. Human review pending.
+
+### December 18, 2026 — B2.28 connect control outcomes to a read-only simulated response preview — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex implemented read-only structural 999, reuse TA1 and duplicate previews for the four generated files. Incorrect audit actors, control digests and duplicate links withheld the affected results. Build, 268 tests, all 24 independent Demo scenarios, control pickup, restore and mixed receipt browser checks passed. No 277CA decision, outbound file or partner exchange. Human and partner review pending.
+
+### December 18, 2026 — B2.29 show the receipt audit timeline and linked response evidence in Operations and Demo — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex added the receipt audit trail and withheld invalid timelines in Operations and Demo. Browser checks verified timestamps and automation labels, missing actor evidence and rejection of an out-of-order control event at worker startup. Build, 268 tests, 24 Demo scenarios, control pickup, restore and mixed-file checks passed. No live messages or partner sign-off. B2.30 now follows the user request to manage partner exchange templates. The mixed claim 277CA preview remains queued.
+
+### December 18, 2026 — B2.30 manage partner exchange profiles and companion guide drafts — awaiting_review
+
+RP-1724 · Added admin and sandbox EDI templates, audited version history, export and a partner checklist. npm run check passed 268 tests. Chromium exercised 24 Demo scenarios, template permissions, mobile layout, conflicts, restoration, control pickup and archive recovery on isolated data. Three test examples were checked separately for structure and the professional pair balanced. No approval, production exchange or automatic use of settings is implied.
+
+The narrow-screen browser test opens Claim actions before checking possible and exact duplicates. The synthetic browser sequence passed through escalation, funding, reconciliation, CSV and both duplicate states on disposable PostgreSQL.

@@ -1,3 +1,6 @@
+import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
+import { IntakeExercise } from './IntakeExercise.js';
+import { ControlComparison } from './ControlComparison.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { PatientHistoryLink } from './Patients.js';
 import { label as reasonLabel, human, notes } from './ReviewReason.js';
@@ -10,7 +13,7 @@ import { Icon } from './Icon.js';
 
 const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
 
-export function Intake({ canBrowse }: { canBrowse: boolean }) {
+export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; exercise?: boolean }) {
   const { read } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: ['intake', 'receipts'],
@@ -28,7 +31,9 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [selected, select] = useState<Receipt>();
-  const rows = query.data ?? [];
+  const rows = (query.data ?? []).map((row) =>
+    query.isError && row.controlExample ? { ...row, preview: 'UNVERIFIED' as const } : row,
+  );
   useEffect(() => {
     if (!linked || !query.data) return;
     const match = query.data.find((r) => r.id === linked);
@@ -99,6 +104,10 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
               </button>
             ))}
           </div>
+          {exercise && !query.isError &&
+            rows.filter((row) => row.controlExample && (row.duplicateOf || row.testControl)).length < 4 &&
+            <IntakeExercise refresh={() => void query.refetch()} />}
+          {!query.isError && <ControlComparison rows={rows} open={select} />}
           <section className="panel">
             <div className="tools">
               <h2>
@@ -172,11 +181,11 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
                           </td>
                           <td>{row.size.toLocaleString('en-US')} bytes</td>
                           <td>
-                            <span className={'badge ' + (row.duplicateOf ? 'tone0' : row.testControl?.conflictWith ? 'tone2' : 'tone3')}>
+                            <span className={'badge ' + (needsVerification(row) ? 'tone2' : row.duplicateOf ? 'tone0' : row.testControl?.conflictWith ? 'tone2' : 'tone3')}>
                               <i />
-                              {row.duplicateOf ? 'Duplicate' : row.testControl?.conflictWith ? 'Control reused' : 'Archived'}
+                              {needsVerification(row) ? 'Check evidence' : row.duplicateOf ? 'Duplicate' : row.testControl?.conflictWith ? 'Control reused' : 'Archived'}
                             </span>
-                            {row.duplicateOf && (
+                            {!needsVerification(row) && row.duplicateOf && (
                               <button
                                 className="link original"
                                 onClick={(e) => {
@@ -240,10 +249,12 @@ export function FileDetail({
   }, []);
   const { read, confirm } = useWorkspaceEvidence();
   const control = 'testControl' in row ? row.testControl : undefined;
+  const example = 'controlExample' in row && row.controlExample;
+  const withheld = 'receivedAt' in row && needsVerification(row);
   const [raw, setRaw] = useState(false);
   const query = useQuery({
     queryKey: ['received-file', row.id],
-    enabled: !control,
+    enabled: !control && !example,
     queryFn: async ({ signal }) => {
       const res = await read('/api/intake/' + row.id, { signal });
       if (!res.ok) throw Error('Unavailable');
@@ -254,7 +265,7 @@ export function FileDetail({
     retry: false,
     gcTime: 0,
   });
-  const verified = control || query.isError ? undefined : query.data;
+  const verified = control || example || query.isError ? undefined : query.data;
   const mixed = verified?.format === 'MIXED_837' ? verified : null;
   const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
@@ -284,10 +295,10 @@ export function FileDetail({
           {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
         </p>
       )}
-      {'duplicateOf' in row && row.duplicateOf && (
-        <p>Duplicate of {row.duplicateOf} · Showing the original receipt.</p>
+      {!withheld && 'duplicateOf' in row && row.duplicateOf && (
+        <p>Duplicate of {row.duplicateOf} · {example ? 'Identical test file. No second claim was created.' : 'Showing the original receipt.'}</p>
       )}
-      {control && (
+      {!withheld && control && (
         <section aria-label="Interchange check">
           <h3>{control.conflictWith ? 'Control number reused' : 'Original interchange registered'}</h3>
           {control.conflictWith ? (
@@ -305,9 +316,15 @@ export function FileDetail({
           )}
         </section>
       )}
-      {original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
-      {!control && query.isPending && <p role="status">Checking receipt…</p>}
-      {!control && (query.isError || file === null) && (
+      {'receivedAt' in row && (
+        <>
+          <IntakePreview row={row} />
+          <ReceiptHistory row={row} />
+        </>
+      )}
+      {!withheld && original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
+      {!example && !control && query.isPending && <p role="status">Checking receipt…</p>}
+      {!example && !control && (query.isError || file === null) && (
         <p>
           {query.isError
             ? 'Could not verify this file. File text is hidden.'

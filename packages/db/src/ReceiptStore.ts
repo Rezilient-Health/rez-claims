@@ -1,3 +1,6 @@
+import { receiptList } from './controlPreview.js';
+import { intakeExercise } from './intakeExercise.js';
+import { controlManifest } from './controlExamples.js';
 import { mixedIntake } from '@rez-claims/domain';
 import { labReplyReceipts, pendingLabReply, responseIssues } from './responseEvidence.js';
 import { mixedIndex } from './mixedIndex.js';
@@ -13,6 +16,7 @@ type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveR
 export function createReceiptStore(url: string) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
+    ...intakeExercise(db),
     async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<'recorded' | 'replayed'> {
       const digest = /^[a-f0-9]{64}$/;
       if (
@@ -241,6 +245,21 @@ export function createReceiptStore(url: string) {
         if (rows.length < 100) return;
       }
     },
+    async pendingTestControls() {
+      const examples = controlManifest;
+      const rows = await db.inbound_files.findMany({
+        where: { OR: examples, duplicate_of: null, test_control: null },
+        select: { receipt_id: true, source_hash: true, received_at: true },
+        orderBy: [{ received_at: 'asc' }, { receipt_id: 'asc' }],
+      });
+      // Earlier receipts take precedence. Break timestamp ties by manifest order.
+      const rank = new Map(examples.map((item, i) => [item.source_hash, i]));
+      return rows.sort((a, b) =>
+        a.received_at.getTime() - b.received_at.getTime() ||
+        rank.get(a.source_hash)! - rank.get(b.source_hash)!,
+      );
+    },
+
     // Only verified originals enter this test registry. A losing receipt keeps
     // its own audit event and a permanent link to the first verified receipt.
     async registerTestControl(receiptId: string, sha256: string, scopeHash: string) {
@@ -266,6 +285,10 @@ export function createReceiptStore(url: string) {
             throw Error('CONTROL_EVIDENCE_MISMATCH');
           return conflict;
         }
+        const archived = await tx.audit_events.count({
+          where: { entity: 'inbound_file', entity_id: receiptId, actor: 'system', action: 'FILE_ARCHIVED' },
+        });
+        if (archived !== 1) throw Error('INVALID_CONTROL_SOURCE');
         await controls.create({
           data: { receipt_id: receiptId, sha256, scope_hash: scopeHash, conflict_with: conflict },
         });
@@ -277,6 +300,47 @@ export function createReceiptStore(url: string) {
         });
         return conflict;
       }, { isolationLevel: 'ReadCommitted' });
+    },
+
+    // Check both directions. A restore can leave an event without a registration
+    // or a registration without the corresponding intake and control events.
+    async testControlEvidence() {
+      const invalid = await db.$queryRaw<{ invalid: number }[]>`
+        WITH events AS (
+          SELECT entity_id, count(*) AS total,
+            bool_and(actor = 'system' AND entity = 'inbound_file') AS valid,
+            min(action) AS action, min(at) AS checked_at
+          FROM audit_events
+          WHERE action IN ('TEST_837_CONTROL_REGISTERED', 'TEST_837_CONTROL_REUSED')
+          GROUP BY entity_id
+        )
+        SELECT 1 AS invalid FROM test_interchange_controls c
+        FULL JOIN events e ON e.entity_id = c.receipt_id
+        LEFT JOIN inbound_files f ON f.receipt_id = c.receipt_id
+        LEFT JOIN test_interchange_controls owner ON owner.receipt_id = c.conflict_with
+        WHERE f.receipt_id IS NULL OR f.duplicate_of IS NOT NULL OR f.sha256 <> c.sha256
+          OR e.total IS DISTINCT FROM 1 OR NOT e.valid OR e.checked_at < f.received_at
+          OR e.action <> CASE WHEN c.conflict_with IS NULL THEN 'TEST_837_CONTROL_REGISTERED'
+                              ELSE 'TEST_837_CONTROL_REUSED' END
+          OR (c.conflict_with IS NOT NULL AND
+              (owner.receipt_id IS NULL OR owner.conflict_with IS NOT NULL
+               OR owner.sha256 = c.sha256 OR owner.scope_hash <> c.scope_hash))
+          OR (SELECT count(*) FROM audit_events a WHERE a.entity_id = c.receipt_id
+              AND a.entity = 'inbound_file' AND a.actor = 'system' AND a.action = 'FILE_ARCHIVED'
+              AND a.at BETWEEN f.received_at AND e.checked_at) <> 1
+          OR EXISTS (SELECT 1 FROM inbound_files d
+                     WHERE (d.duplicate_of = c.receipt_id OR
+                            (d.sha256 = c.sha256 AND d.receipt_id <> c.receipt_id))
+                       AND (d.duplicate_of IS DISTINCT FROM c.receipt_id OR d.sha256 <> c.sha256
+                            OR d.size <> f.size OR d.archive_ref <> f.archive_ref
+                            OR (SELECT count(*) FROM audit_events a WHERE a.entity_id = d.receipt_id
+                                AND a.entity = 'inbound_file' AND a.actor = 'system'
+                                AND a.action = 'DUPLICATE_RECEIVED' AND a.at >= d.received_at) <> 1))
+        LIMIT 1`;
+      if (invalid.length) throw Error('INVALID_CONTROL_EVIDENCE');
+      return db.test_interchange_controls.findMany({
+        select: { receipt_id: true, scope_hash: true, sha256: true },
+      });
     },
 
     async archiveMetadata(id: string) {
@@ -407,20 +471,7 @@ export function createReceiptStore(url: string) {
     },
 
     async list() {
-      const rows = await db.inbound_files.findMany({
-        orderBy: [{ received_at: 'desc' }, { receipt_id: 'desc' }],
-        select: {
-          receipt_id: true, received_at: true, size: true, duplicate_of: true,
-          test_control: { select: { conflict_with: true } },
-        },
-      });
-      return rows.map((row) => ({
-        id: row.receipt_id,
-        receivedAt: row.received_at.toISOString(),
-        size: Number(row.size),
-        duplicateOf: row.duplicate_of,
-        ...(row.test_control && { testControl: { conflictWith: row.test_control.conflict_with } }),
-      }));
+      return db.$transaction(receiptList, { isolationLevel: 'RepeatableRead' });
     },
 
     close: () => db.$disconnect(),

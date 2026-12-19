@@ -409,3 +409,21 @@ model test_interchange_controls {
 
   @@unique([receipt_id, scope_hash])
 }
+
+model local_intake_exercise {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  singleton Boolean @unique @default(true)
+  state     String
+  attempt   Int     @default(1)
+}
+
+model edi_drafts {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_key String
+  version     Int
+  profile     Json
+  author      String
+  created_at  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([profile_key, version])
+}

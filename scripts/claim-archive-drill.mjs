@@ -29,7 +29,7 @@ const file = [
   'IEA*2*000000001', '',
 ].join('~');
 
-await browserSandbox(async ({ url, root, db }) => {
+await browserSandbox(async ({ url, root, db, name: database }) => {
   const exchange = await LocalFolderExchangeAdapter.create(root);
   const receipts = createReceiptStore(url);
   const poller = new InboundReceiptPoller(exchange, receipts);
@@ -133,6 +133,10 @@ await browserSandbox(async ({ url, root, db }) => {
       [{ action: 'TEST_837_CONTROL_REUSED', entity_id: rejected }]);
     assert.equal((await db.query('SELECT * FROM test_interchange_controls')).rowCount, 4);
     console.log('Concurrent control reuse, replay, separate senders and audit counts passed.');
+    if (process.argv.includes('--restore')) {
+      const { restoreControls } = await import('./control-restore.mjs');
+      await restoreControls({ name: database, root, db }, rejected, separate, repeat, broken);
+    }
     if (process.argv.includes('--browser')) {
       const { reviewControls } = await import('./control-browser.mjs');
       await reviewControls(root, receipts, winner, rejected, repeat, first);

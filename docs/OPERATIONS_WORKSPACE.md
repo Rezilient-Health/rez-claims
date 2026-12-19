@@ -2,6 +2,18 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Compare incoming 837 files
+
+In the local sandbox, open **Operations → Files → View all receipts** and select **Run intake example**. The worker stages four generated files. After pickup, open **Compare test submissions**. If all four examples are already present, open the comparison directly. The exercise keeps one set of test receipts.
+
+- **Same content** shows the duplicate receipt and the original.
+- **Changed reference** shows a different facility claim under the same control number. Select **Inspect linked original** to check the first receipt.
+- **New control** shows a separate control registration. This check stops before claim mapping and payment.
+
+The **Simulated response** section shows what the recorded intake result would mean for this exercise. A 999 preview covers structural checks. A TA1 preview shows a rejected interchange when different content reuses the control. An identical resend creates no second response. A 277CA requires separate claim edits, which these examples do not perform. **Response withheld** means Intake needs to review the evidence. Nothing is sent to FinThrive.
+
+If a staged file disappears, select **Restage missing files**. If staging is blocked, have the local operator inspect the inbound folder before retrying. The worker preserves conflicting files. These actions are available only in the sandbox. Demo → File intake can inspect the results.
+
 ## Exception review
 
 Filter **Exceptions** by team and select a claim. The next step shows the reason and routes finance cases to payment review. Expand History for notes or Archive and outbound files for receipts and responses. For held and rejected claims, expand **Reprocess in a fresh local run** to review replay options. Opening the panel does not start a run. **Back to exceptions** retains the team filter.
@@ -369,3 +381,9 @@ The main review queue opens with four status cards. Choose **Filter by Team** be
 | Reserve funds, review the payout, check settlement, reconcile and follow up on returns | Finance |
 
 A single claim can appear under both Payment and Remittance. For example, Finance can verify settlement while Operations matches the 835 response. A link with both a team and a stage matches claims where the same task satisfies both filters. Completed claims have no pending team. Observers can inspect work. Server permissions and run checks govern each action.
+
+## Partner exchange templates
+
+In Operations → Settings → EDI templates, choose **Review template** to start with FinThrive and WakeMed. Admin and local sandbox users can also start blank or copy a template. Check every copied rule with the new partner. Supply only synthetic identifiers and a route alias. Leave undecided values open. Keep credentials and patient data out of these fields.
+
+Save each partner, employer and environment combination independently. Review previous versions and restore one as a new draft to keep the original history. Download the guide for review alongside the [partner checklist](EDI_EXCHANGE_DRAFT.md). Production is a planning label. Saving a draft never connects to a partner, changes claim processing, sends files or authorizes a payment.
