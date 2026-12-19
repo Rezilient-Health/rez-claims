@@ -219,7 +219,10 @@ try {
             await touch.detach();
           }
           const summary = page.locator('.claim-cost summary');
+          // After a touch reorder, center the disclosure away from the sticky action bar.
+          await summary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
           await tap(summary, 'Compare cost sharing');
+          await page.locator('.claim-cost[open]').waitFor();
           await page.getByText('Member $532.00', { exact: true }).waitFor();
           await page.getByLabel('Preview % of billed').fill('50');
           await page.getByText('Preview member $471.25').waitFor();

@@ -85,7 +85,8 @@ await browserSandbox(async ({ url, db, root }) => {
         await dialog.getByText('Response withheld').waitFor();
         await dialog.getByText(/linked original has inconsistent evidence/).waitFor();
         assert.equal(await dialog.locator('time').count(), 0);
-        assert.equal(await dialog.getByText(/TA1|999|Content differs/).count(), 0);
+        // The receipt UUID can contain 999. Check response labels as whole words.
+        assert.equal(await dialog.getByText(/\b(?:TA1|999)\b|Content differs/).count(), 0);
         assert.equal(await dialog.getByRole('button', { name: 'Open original receipt' }).count(), 0);
       });
     }
