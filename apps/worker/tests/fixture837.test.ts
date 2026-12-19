@@ -77,3 +77,24 @@ test('reject shadowed identity, archive and amount fields in a single fixture', 
   companion.lines[0].code = code;
   assert.equal(decode(encode(payload.envelope, companion), id)!.lines[0]!.code, code);
 });
+
+test('reject lossy numeric tokens before trusting line amounts or positions', () => {
+  const text = data.toString();
+  for (const [original, changed] of [
+    ['"billedCents":30000', '"billedCents":30000.0000000000001'],
+    ['"sourceSegment":5', '"sourceSegment":5.0000000000000001'],
+    ['"lineNo":1', '"lineNo":0.999999999999999999999'],
+    ['"billedCents":5000', '"billedCents":5e3'],
+  ] as const) {
+    const altered = text.replace(original, changed);
+    assert.notEqual(altered, text);
+    assert.deepEqual(JSON.parse(altered), JSON.parse(text));
+    assert.throws(() => decode(Buffer.from(altered), id), /^Error: INVALID_FIXTURE_PAYLOAD$/);
+  }
+  const companion = structuredClone(payload.companion);
+  companion.lines[0].units = '1.025';
+  companion.lines[0].code = 'SYN-"5e3"';
+  const line = decode(encode(payload.envelope, companion), id)!.lines[0]!;
+  assert.equal(line.units, '1.025');
+  assert.equal(line.code, companion.lines[0].code);
+});

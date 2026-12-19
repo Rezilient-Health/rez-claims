@@ -126,7 +126,9 @@ After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` agains
 
 The generated 837 decoder rejects duplicate JSON keys even when a key uses Unicode escapes. Only the envelope supplies the claim reference, billed total and source controls. Companion records supply the synthetic claim details and cannot override those fields. Extra group or trailer fields outside the generated FIXTURE layout stop the entire batch.
 
-The mixed receipt drill archives three malformed examples in a disposable database. It previews each receipt and tries to index it twice, compares the retained bytes and metadata, then checks that the patient, mixed claim and job tables remain empty. A verified archive confirms what arrived. It does not establish that the contents can be processed. Partner-specific parsing and acknowledgment outcomes still require the approved examples and guides.
+Generated cents and line or segment positions must be written as unsigned integer digits. The decoder checks the original JSON tokens so fractional or exponent values cannot round to an accepted position or amount. Service units remain decimal strings.
+
+The mixed receipt drill archives five malformed examples in a disposable database. It previews each receipt and tries to index it twice, compares the retained bytes and metadata, then checks that the patient, mixed claim and job tables remain empty. A verified archive confirms what arrived. It does not establish that the contents can be processed. Partner-specific parsing and acknowledgment outcomes still require the approved examples and guides.
 
 ### Persist the local example
 

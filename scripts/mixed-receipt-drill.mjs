@@ -588,6 +588,8 @@ await browserSandbox(async ({ url, root, db }) => {
         text.replace('"memberId"', '"member\\u0049d":"SYN-OTHER","memberId"'),
         /INVALID_FIXTURE_PAYLOAD/,
       ],
+      [text.replace('"billedCents":60000', '"billedCents":60000.000000000001'), /INVALID_FIXTURE_PAYLOAD/],
+      [text.replace('"claimSegment":11', '"claimSegment":11.0000000000000001'), /INVALID_FIXTURE_PAYLOAD/],
       [text.replace('IEA*1*000000001', 'IEA*1*000000001*EXTRA'), /UNSUPPORTED_FIXTURE_837/],
       [text.replace('"companion":{', '"companion":{"source":{},'), /INVALID_FIXTURE_COMPANION/],
     ];

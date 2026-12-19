@@ -1,6 +1,6 @@
 # Phase plan
 
-**G2.14 surface disputed ledger postings in the Finance review queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.17 validate original 837 fixture amounts and positions before numeric conversion · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.17** — Reject lossy JSON number tokens and test single and mixed receipts through archive replay.
 - [x] **G2.14** — Route posting conflicts to Finance, display the reason on the queue and verify recovery.
 - [x] **G2.13** — Remove blocked payment actions and stale funding proposals. Link reviewers to the affected run and test recovery.
 - [x] **G2.12** — Verify registered and daily reports against ledger evidence before export and test filtered comparisons.

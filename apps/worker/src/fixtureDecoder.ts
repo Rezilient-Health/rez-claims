@@ -5,9 +5,12 @@ const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 // JSON.parse validates syntax but discards earlier occurrences of the same key.
 // Scan only validated JSON. Consume whole strings so punctuation inside a value
 // never changes scope, and compare decoded keys (including Unicode escapes).
-function rejectDuplicateKeys(text: string) {
+// Generated numeric fields are integer cents and positions. Inspect the
+// original token because JSON.parse can round a fraction to an integer.
+// Service units and identifiers remain strings, including decimal units.
+function checkFixtureTokens(text: string) {
   const objects: Set<string>[] = [];
-  for (const match of text.matchAll(/[{}]|"(?:[^"\\]|\\.)*"\s*(:)?/g)) {
+  for (const match of text.matchAll(/[{}]|"(?:[^"\\]|\\.)*"\s*(:)?|-?\d[\d.eE+-]*/g)) {
     if (match[0] === '{') objects.push(new Set());
     else if (match[0] === '}') objects.pop();
     else if (match[1]) {
@@ -15,6 +18,8 @@ function rejectDuplicateKeys(text: string) {
       const key = JSON.parse(match[0].slice(0, -1));
       if (keys.has(key)) throw Error('INVALID_FIXTURE_PAYLOAD');
       keys.add(key);
+    } else if (!match[0].startsWith('"') && !/^\d+$/.test(match[0])) {
+      throw Error('INVALID_FIXTURE_PAYLOAD');
     }
   }
 }
@@ -24,7 +29,7 @@ function readFixture(bytes: Buffer) {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     payload = JSON.parse(text);
-    rejectDuplicateKeys(text);
+    checkFixtureTokens(text);
   } catch {
     throw Error('INVALID_FIXTURE_PAYLOAD');
   }
