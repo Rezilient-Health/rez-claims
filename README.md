@@ -1,6 +1,6 @@
 # rez-claims
 
-**B2.42 validate restored correction history and reconcile stale review evidence after recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.43 verify service review history against the independent recovery handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist | B2.42 validate restored correction history and reconcile stale review evidence after recovery · awaiting_review | Bind the service review and audit pair to the separate recovery manifest and challenge simultaneous loss of both records | B2.43 verify service review history against the independent recovery handoff |
+| B2.42 validate restored correction history and reconcile stale review evidence after recovery | B2.43 verify service review history against the independent recovery handoff · awaiting_review | Verify pending 999 and 277CA publication and recovery after interrupted intake | B2.44 validate recovery of pending inbound acknowledgment evidence |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

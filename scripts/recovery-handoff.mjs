@@ -1,3 +1,4 @@
+import { serviceDigest, stageServiceReview } from './service-backup.mjs';
 import { stageComparison, stageReassessment, comparisonDigest } from './comparison-backup.mjs';
 import { stageDispatch, dispatchDigest } from './dispatch-backup.mjs';
 import {
@@ -100,6 +101,7 @@ async function resumeRemittance(target, store, manifest) {
     );
     assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
     await verifyEmployerDigest(target.db, manifest.members);
+    if (manifest.version >= 9) assert.equal(await serviceDigest(target.db, store, batch), manifest.services);
     if (manifest.version >= 7)
       assert.equal(await comparisonDigest(target.db, store, manifest.batch, manifest.version), manifest.comparison);
     if (manifest.version >= 6) await verifyFollowUp(target.db, store, manifest);
@@ -141,6 +143,7 @@ async function prepare() {
             },
             'finance',
           );
+          await stageServiceReview(source.db, store, ids[0]);
           await stageReassessment(store, ids[0]);
           await stageReview(store, ids[0]);
           await stageFollowUp(store, ids[0]);
@@ -159,8 +162,9 @@ async function prepare() {
       );
       await stageFamily(source);
       const registry = createLocalClaims(source.url);
-      let family;
+      let family, services;
       try {
+        services = await serviceDigest(source.db, registry, batch);
         family = await familyDigest(source, registry);
       } finally {
         await registry.close();
@@ -174,7 +178,8 @@ async function prepare() {
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 8,
+        version: 9,
+        services,
         comparison,
         followUp,
         dispatch,
@@ -209,7 +214,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4, 5, 6, 7, 8].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5, 6, 7, 8, 9].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'services'), manifest.version >= 9);
+  if (manifest.version >= 9) assert.match(manifest.services, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'comparison'), manifest.version >= 7);
   if (manifest.version >= 7) assert.match(manifest.comparison, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'followUp'), manifest.version >= 6);
@@ -256,6 +263,7 @@ async function verify(fingerprint) {
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',
         );
+        if (manifest.version >= 9) assert.equal(await serviceDigest(target.db, store, manifest.batch), manifest.services);
         if (manifest.version >= 7)
           assert.equal(await comparisonDigest(target.db, store, manifest.batch, manifest.version), manifest.comparison);
         if (manifest.version >= 6) await verifyFollowUp(target.db, store, manifest);
@@ -278,6 +286,7 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 9) console.log('835 review and audit verified across worker restart.');
   if (manifest.version >= 8)
     console.log('Linked reassessment and original finding verified after restart.');
   if (manifest.version >= 7)

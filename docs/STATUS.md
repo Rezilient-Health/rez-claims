@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.42 validate restored correction history and reconcile stale review evidence after recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.43 verify service review history against the independent recovery handoff · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist |
-| Current item | B2.42 validate restored correction history and reconcile stale review evidence after recovery |
+| Previous item | B2.42 validate restored correction history and reconcile stale review evidence after recovery |
+| Current item | B2.43 verify service review history against the independent recovery handoff |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / 58e6c57 |
-| Scope / paths | RP-1724 · Recovery drill and missing service audit safeguards |
-| Next concrete step | Bind the service review and audit pair to the separate recovery manifest and challenge simultaneous loss of both records |
-| Next item in phase | B2.43 verify service review history against the independent recovery handoff |
-| Next queued package | B2.43 verify service review history against the independent recovery handoff |
+| Branch / base | feat/remittance-field-evidence / c97cddb |
+| Scope / paths | RP-1724 · Detect simultaneous loss of the review and audit event in a synthetic restore |
+| Next concrete step | Verify pending 999 and 277CA publication and recovery after interrupted intake |
+| Next item in phase | B2.44 validate recovery of pending inbound acknowledgment evidence |
+| Next queued package | B2.44 validate recovery of pending inbound acknowledgment evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.42 evidence below. |
+| Verification | See dated B2.43 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 60 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 427 commits through `58e6c57`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 61 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 428 commits through `c97cddb`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1798,3 +1798,7 @@ RP-1724 · The Operations team queue and all-runs worklist distinguish new servi
 ### December 18, 2026 — B2.42 validate restored correction history and reconcile stale review evidence after recovery — awaiting_review
 
 RP-1724 · Complete and partial database restores preserve correction history or route missing evidence to Operations. The audit hold persists after the original 835 is restored. Build, 277 automated tests, full restore suite, mobile service review drill, 24 Demo scenarios and port 4311 checks passed. Local API, worker and web healthy with 1,128 claims and zero synthetic service reviews added to the regular workspace. Paired loss still requires an external manifest check.
+
+### December 18, 2026 — B2.43 verify service review history against the independent recovery handoff — awaiting_review
+
+RP-1724 · Version 9 binds the historical 835 review and audit to the independent manifest. Paired loss with a matching dump checksum failed verification. Build, 277 tests, handoff, mobile recovery, 24 Demo scenarios and port 4311 Settings and payment checks passed. Local services healthy with 1,128 claims. Earlier manifests lack the new check.

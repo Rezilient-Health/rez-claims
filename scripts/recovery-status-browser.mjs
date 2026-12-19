@@ -80,9 +80,15 @@ try {
   assert.equal(await reassessment.count(), 0);
   assert.equal(await set({ ...success, version: 8 }), 200);
   await reassessment.waitFor();
+  const service = panel.getByText('835 service review verified');
+  assert.equal(await service.count(), 0);
+  await checkPhonePanel(page, panel);
+  assert.equal(await set({ ...success, version: 9 }), 200);
+  await service.waitFor();
   await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
+  assert.equal(await service.count(), 0);
   assert.equal(await transfers.count(), 0);
   assert.equal(await comparison.count(), 0);
   assert.equal(await bank.count(), 0);
