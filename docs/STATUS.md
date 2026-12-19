@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.56 extend role-specific review to other exception types · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.56a restore browser validation for claim handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.55 role-based manual review and optional guidance |
-| Current item | E2.56 extend role-specific review to other exception types |
+| Previous item | E2.56 extend role-specific review to other exception types |
+| Current item | E2.56a restore browser validation for claim handoffs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-role-handoffs / 5bfa4ea |
-| Scope / paths | RP-1743 · Role-specific claim actions, optional zero-payment guidance, audit history and 837 analysis in apps/web/src, scripts and docs |
-| Next concrete step | Richard to verify the switch, audit and 837 viewer and role-specific handoffs |
-| Next item in phase | E2.57 validate role handoffs in the partner pilot |
-| Next queued package | E2.57 validate role handoffs in the partner pilot |
+| Branch / base | feat/claims-role-handoffs / b7fb521 |
+| Scope / paths | RP-1743 · Resolve Actions failures on PRs 26 through 29 |
+| Next concrete step | Check GitHub validation before merge |
+| Next item in phase | E2.57 add optional Codex analysis for synthetic investigations |
+| Next queued package | E2.57 add optional Codex analysis for synthetic investigations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.56 evidence below. |
+| Verification | See dated E2.56a evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1915,3 +1915,7 @@ RP-1743 · Codex updated Demo and Local Claims to place Audit trail beside the c
 Both web builds and 285 unit tests passed. Browser checks covered all 24 Demo claims, specialist returns at 320, 390, 430, 768, 1024 and 1440 pixels, patient-link integrity and manual role controls under both preference and deployment opt-out. Inspected phone and desktop captures. The 837 control wraps below the heading on narrow screens and the simulated 835 selector fills its row. Both dialogs opened in the refreshed local preview. Role tests use synthetic sessions and a simulated concurrent payment and 835 state. No live AI calls, partner exchanges or funds. Human review remains open.
 
 The isolated Operations suite passed all 14 scenarios, including payment returns, rejected 835 review, role checks and replay history.
+
+### December 19, 2026 — E2.56a restore browser validation for claim handoffs — awaiting_review
+
+RP-1743 · Pending archived 835 replies stay visible for Finance. Recording remains restricted to authorized users. Pricing recovery checks both saved guidance settings without offering specialist decisions on an unpriced job. Scoped the specialist test to the review disclosure and waited for the 837 dialog to detach. Local builds, pending reply comparison and administrator action, pricing recovery, specialist return, conflicting replies and mobile workspace actions and evidence passed. Full exchange restore and Actions validation pending.
