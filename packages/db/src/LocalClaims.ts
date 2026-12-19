@@ -1,3 +1,4 @@
+import { localLedgers } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import { escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
@@ -2251,6 +2252,7 @@ export function createLocalClaims(
           // Read related collections serially on this single PostgreSQL connection.
           // One repeatable snapshot keeps trace checks and displayed history in sync.
           const batch_id = { in: runs.map((r) => r.id) };
+          const ledgers = await localLedgers(tx, batch_id.in);
           const replayHistory = await replayChecks(tx, batch_id.in);
           const objects = await tx.demo_objects.findMany({
             where: { batch_id },
@@ -2345,6 +2347,7 @@ export function createLocalClaims(
               rows.some((c) => c.events.some((e) => e.action === 'RESERVE' && e.evidence_ref));
             result.push({
               ...run,
+              ledger: ledgers.get(run.id) ?? null,
               replayIssue: replayIssue(replayHistory.get(run.id)),
               objects: objects.filter((o) => o.batch_id === run.id),
               claims: rows,
@@ -2379,6 +2382,7 @@ export function createLocalClaims(
       return LocalRuns.parse(
         batches.map((b) => ({
           id: b.id,
+          ledger: b.ledger,
           reservationGroups: b.groups,
           replayOf: b.replayIssue ? null : b.replay_of,
           replayIssue: b.replayIssue,

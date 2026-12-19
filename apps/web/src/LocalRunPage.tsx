@@ -383,16 +383,10 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       Array.from(new Set([...groups, ...(filters.employer ? [filters.employer] : [])])),
     ]);
   const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
-  const holdReason = batch && registerHoldReason(batch);
-  const payments = rows.filter((r) => r.events.some((e) => e.action === 'RESERVE'));
-  const paid = payments
-    .filter((r) => ['SETTLED', 'RECONCILED'].includes(r.payment))
-    .reduce((sum, r) => sum + r.review!.total!, 0);
-  const returned = payments
-    .filter((r) => r.events.some((e) => e.action === 'PAYMENT_RETURNED'))
-    .reduce((n, r) => n + r.review!.total!, 0);
+  const balances = batch?.ledger?.balances;
+  const holdReason = query.isError || session.isError ? 'the latest account data'
+    : batch && (registerHoldReason(batch) ?? (!balances ? 'ledger availability' : null));
   const report = batch?.s3Demo ? exchangeReport(batch) : null;
-  const used = payments.reduce((sum, r) => sum + r.review!.total!, 0);
   return (
     <main className="runs">
       <Link className="link" to={back}>
@@ -764,7 +758,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 );
               }}
             />
-            {holdReason ? (
+            {holdReason || !balances ? (
               <div className="run-bank" role="alert">
                 Bank totals paused · Verify {holdReason}.
               </div>
@@ -774,16 +768,16 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   Local bank<b>Simulated</b>
                 </div>
                 <div>
-                  Available<b>{money((batch.funded ? 500000 : 0) - used)}</b>
+                  Available<b>{money(balances.available)}</b>
                 </div>
                 <div>
-                  Reserved<b>{money(used - paid)}</b>
+                  Reserved<b>{money(balances.reserved)}</b>
                 </div>
                 <div>
-                  Net paid<b>{money(paid - returned)}</b>
+                  Net paid<b>{money(balances.netPaid)}</b>
                 </div>
                 <div>
-                  Returned<b>{money(returned)}</b>
+                  Returned<b>{money(balances.returned)}</b>
                 </div>
                 <div>
                   835 timing<b>{readable(batch.trigger)}</b>
@@ -955,9 +949,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         <p>The failure is technical. No pricing result is available for a specialist to verify.</p>
                       )}
                     </LocalGuidance>
-                    {c.payment === 'NONE' && c.claim === 'APPROVED' && (
+                    {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
-                        Available funds · <b>{money((batch.funded ? 500000 : 0) - used)}</b>
+                        Available funds · <b>{money(balances.available)}</b>
                       </p>
                     )}
                     {c.reasons.length > 0 && (

@@ -1,0 +1,34 @@
+import type { Prisma } from './generated/prisma/client.js';
+import { LocalLedger } from '@rez-claims/contracts';
+
+// Read within the same repeatable snapshot as claims. Only disclose a claim
+// link for a current member of this run, never the underlying posting key.
+export async function localLedgers(tx: Prisma.TransactionClient, ids: string[]) {
+  const result = new Map<string, LocalLedger>();
+  if (!ids.length) return result;
+  const [schema] = await tx.$queryRaw<{ ready: boolean }[]>`
+    SELECT to_regclass('local_ledger_balances') IS NOT NULL AS ready`;
+  if (!schema?.ready) return result;
+  const rows = await tx.$queryRaw<{ batch_id: string; ledger: unknown }[]>`
+    SELECT b.batch_id, jsonb_build_object(
+      'entries', b.entries, 'reconstructed', b.reconstructed,
+      'balances', CASE WHEN b.matched THEN jsonb_build_object(
+        'funded', b.funded, 'available', b.available, 'reserved', b.reserved,
+        'inFlight', b.in_flight, 'netPaid', b.net_paid, 'returned', b.returned
+      ) END,
+      'issues', coalesce(issues.items, '[]'::jsonb)
+    ) AS ledger
+    FROM local_ledger_balances b
+    LEFT JOIN (
+      SELECT d.batch_id, jsonb_agg(jsonb_build_object(
+        'kind', split_part(d.posting_key, ':', 1), 'claim', c.id
+      ) ORDER BY d.posting_key) AS items
+      FROM local_ledger_discrepancies d
+      LEFT JOIN local_claims c ON c.batch_id=d.batch_id
+        AND c.id::text=split_part(d.posting_key, ':', 2)
+      WHERE d.batch_id=ANY(${ids}::uuid[]) GROUP BY d.batch_id
+    ) issues ON issues.batch_id=b.batch_id
+    WHERE b.batch_id=ANY(${ids}::uuid[])`;
+  for (const row of rows) result.set(row.batch_id, LocalLedger.parse(row.ledger));
+  return result;
+}

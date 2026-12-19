@@ -232,3 +232,9 @@ The database view `local_ledger_balances` derives integer cents from postings. `
 | Return professional | $4,475 | $0 | $0 | $400 | $125 |
 
 The $125 return offsets the original settlement and remains separate from spendable funds in this simulator. A mismatched confirmation does not post a settlement. No new return disposition, general reversal rule, split payout or reissue is authorized. Finance must confirm the production posting model and provide independent acceptance examples.
+
+### Run ledger in Operations → Payments
+
+Select a run to compare synthetic postings with its approval and payment history. In-flight transfers are included in reserved funds. Returned funds remain separate from available funds. The posting count identifies entries reconstructed during migration.
+
+A disagreement pauses totals and the payment register download for that run. Open the affected claim from the posting warning and compare its events with the archived evidence. If the ledger is unavailable, check the local migration. Refresh after restoring the source evidence in an isolated test database. Do not rewrite postings to clear a warning.

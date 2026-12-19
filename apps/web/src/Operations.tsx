@@ -1,7 +1,8 @@
+import { LedgerSummary } from './LedgerSummary.js';
 import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
-import { paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { ledgerMatches, paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { RejectionReview } from './RejectionReview.js';
 import { claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
@@ -335,10 +336,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const paymentRows = new Map(
     rows.filter((row) => row.batch === batch?.id).map((row) => [row.id, row]),
   );
+  const ledgerBlocked = !!batch && !ledgerMatches(batch);
   const paymentBlocked = (claim: LocalRuns[number]['claims'][number]) =>
     !batch ||
     !info ||
     stale ||
+    ledgerBlocked ||
     conflicts.has(claim.id) ||
     !paymentRecordsAgree(batch.id, claim, paymentRows.get(claim.id)) ||
     !!paymentRows.get(claim.id)?.reservationIssue ||
@@ -1285,6 +1288,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             </div>
             {batch && (
               <>
+                <LedgerSummary batch={batch} stale={stale || !info || batch.id !== run} />
                 <div className="op-line">
                   SYN-E · Employer-funded claims · {group.length} awaiting reservation{' '}
                   <b>{money(total)}</b>
@@ -1294,6 +1298,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     className="run-button"
                     disabled={
                       !can('group') ||
+                      ledgerBlocked ||
                       !group.length ||
                       incompleteGroup ||
                       invalidAcknowledgment ||

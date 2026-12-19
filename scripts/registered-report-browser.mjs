@@ -533,6 +533,34 @@ await browserSandbox((lab) =>
       const payments = root + '/operations?tab=Payments&run=';
       const beforeFunding = await store.list(undefined, batch);
       await page.goto(payments + batch);
+      const ledgerCard = page.getByRole('region', { name: 'Run ledger' });
+      const ledgerAmounts = () => ledgerCard.locator('dt + dd').allTextContents();
+      await ledgerCard.getByText('Balances match').waitFor();
+      assert.deepEqual(await ledgerAmounts(), ['$5,000.00', '$4,875.00', '$0.00', '$125.00', '$0.00']);
+      await checkPhonePanel(page, ledgerCard);
+      // A timestamp mismatch leaves the claim price and settlement amount intact.
+      // Only a comparison with the original posting detects the changed source.
+      const shiftSettlement = async (direction) => lab.db.query(
+        "UPDATE local_events SET at=at + $2::int * interval '1 second' WHERE claim_id=$1 AND action='SETTLE'",
+        [id, direction],
+      );
+      await shiftSettlement(1);
+      await page.reload();
+      await ledgerCard.getByText('Settlement · Source mismatch').waitFor();
+      assert.deepEqual(await ledgerAmounts(), []);
+      await checkPhonePanel(page, ledgerCard);
+      assert.ok(await page.getByRole('button', { name: 'Approve and reserve batch' }).isDisabled());
+      const exportBatch = (run) => fetch(api + '/api/payment-register.csv?batch=' + run);
+      assert.equal((await exportBatch(batch)).status, 409);
+      assert.equal((await exportBatch(baseline)).status, 200);
+      await ledgerCard.getByRole('link', { name: /Review Professional/i }).click();
+      await page.locator('.claim-payment').getByText('Payment trace · ' + id).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('run'), batch);
+      await shiftSettlement(-1);
+      await page.goto(payments + batch);
+      await ledgerCard.getByText('Balances match').waitFor();
+      assert.equal((await exportBatch(batch)).status, 200);
+      console.log('Mobile ledger withheld conflicting totals and scoped exports, then recovered.');
       const funding = page.getByRole('region', { name: 'Funding simulation' });
       await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
       // A directory match must never override a disputed source document.
@@ -595,6 +623,8 @@ await browserSandbox((lab) =>
         })),
       });
       await page.goto(payments + batch);
+      await ledgerCard.getByText('Balances match').waitFor();
+      assert.deepEqual(await ledgerAmounts(), ['$5,000.00', '$4,325.00', '$550.00', '$125.00', '$0.00']);
       const checks = page.getByRole('region', { name: 'Reservation checks' });
       await checks.getByText('Batch verified').click();
       await checks.getByText('$550.00 approved').waitFor();

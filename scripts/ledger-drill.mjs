@@ -3,9 +3,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { stage } from './contention.mjs';
 import { sandbox, archiveDatabase } from './recovery-lab.mjs';
-import { paymentRegister } from '@rez-claims/contracts';
+import { ledgerMatches, registerOnHold, paymentRegister } from '@rez-claims/contracts';
 
-async function balances(db, batch) {
+async function databaseBalances(db, batch) {
   const { rows: [row] } = await db.query(
     'SELECT * FROM local_ledger_balances WHERE batch_id=$1', [batch]);
   assert.equal(row.matched, true);
@@ -29,8 +29,20 @@ await sandbox(async (lab) => {
     };
     // Fixed cents from the two generated cases. In-flight is part of reserved.
     async function check(...expected) {
-      assert.deepEqual(await balances(db, batch), expected);
-      const register = paymentRegister(await snapshot());
+      assert.deepEqual(await databaseBalances(db, batch), expected);
+      const run = await snapshot();
+      assert.ok(ledgerMatches(run));
+      const { balances, ...history } = run.ledger;
+      assert.deepEqual(
+        [history.entries, balances.available, balances.reserved, balances.inFlight,
+          balances.netPaid, balances.returned], expected,
+      );
+      assert.equal(registerOnHold({ ...run, ledger: null }), true);
+      for (const key of Object.keys(balances)) {
+        const changed = { ...history, balances: { ...balances, [key]: balances[key] + 1 } };
+        assert.equal(registerOnHold({ ...run, ledger: changed }), true, key);
+      }
+      const register = paymentRegister(run);
       const [, available, reserved, , paid, returned] = expected;
       assert.deepEqual([register.reserved, register.paid, register.returned], [reserved, paid, returned]);
       assert.equal(available + reserved + paid + returned, 500000);
@@ -111,7 +123,7 @@ await sandbox(async (lab) => {
       archiveDatabase('pg_restore', target.name,
         ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'], dump);
       assert.deepEqual(await postings(target.db, batch), saved);
-      assert.deepEqual(await balances(target.db, batch), [8, 447500, 0, 0, 40000, 12500]);
+      assert.deepEqual(await databaseBalances(target.db, batch), [8, 447500, 0, 0, 40000, 12500]);
       await assert.rejects(target.db.query('DELETE FROM local_ledger_entries'), /append-only/);
     }, { migrate: false });
     console.log('One reservation group, two payouts and one return survived retries and restore.');

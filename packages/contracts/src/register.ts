@@ -67,6 +67,24 @@ export function rejectionReview(c: LocalRuns[number]['claims'][number]) {
     return review;
 }
 
+// Independently compare the simulated account with approved claim history.
+// Initiated transfers remain reserved. A return is not available for reuse.
+export function ledgerMatches(batch: LocalRuns[number]) {
+  const ledger = batch.ledger;
+  const totals = ledger?.balances;
+  if (!totals || ledger.issues.length || ledger.reconstructed > ledger.entries) return false;
+  const report = paymentRegister(batch);
+  const inFlight = batch.claims.reduce((sum, c) =>
+    sum + (c.payment === 'INITIATED' ? c.review?.total ?? 0 : 0), 0);
+  const entries = batch.claims.reduce((sum, c) => sum + c.events.filter((e) =>
+    ['RESERVE', 'INITIATE', 'SETTLE', 'PAYMENT_RETURNED'].includes(e.action)).length,
+    Number(batch.funded));
+  return ledger.entries === entries && totals.funded === (batch.funded ? 500000 : 0) &&
+    totals.reserved === report.reserved && totals.inFlight === inFlight &&
+    totals.netPaid === report.paid && totals.returned === report.returned &&
+    totals.available + report.reserved + report.paid + report.returned === totals.funded;
+}
+
 // Check the full run before applying register filters. Keep ledger rows visible for review.
 export function registerHoldReason(batch: LocalRuns[number]) {
   const approval =
@@ -76,6 +94,7 @@ export function registerHoldReason(batch: LocalRuns[number]) {
   if (bank && approval) return 'approval, reservation and bank records';
   if (bank) return 'bank history and payment references';
   if (approval) return 'approval and reservation records';
+  if (batch.ledger !== undefined && !ledgerMatches(batch)) return 'ledger postings and claim history';
   return null;
 }
 
@@ -100,6 +119,8 @@ export function paymentRegister(batch: LocalRuns[number]) {
       const initiated = event('INITIATE');
       const doc = c.documents.find((d) => d.kind === '835');
       const issues: string[] = [];
+      if (batch.ledger?.issues.some((issue) => issue.claim === c.id))
+        issues.push('Check ledger posting');
       if (c.bankDispatch?.state === 'PENDING') issues.push('Bank confirmation pending');
       if (c.bankDispatch?.state === 'REJECTED')
         issues.push(payoutReview(c) ? 'Payout reviewed · Funds on hold' : 'Bank payout rejected');

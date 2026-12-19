@@ -250,9 +250,26 @@ export const AcknowledgmentProblem = z.strictObject({
 export type AcknowledgmentProblem = z.infer<typeof AcknowledgmentProblem>;
 
 export const ReplayIssue = z.enum(['UNVERIFIED', 'CONFLICT']);
+const cents = z.int().nonnegative();
+export const LocalLedger = z.strictObject({
+  entries: z.int().nonnegative(),
+  reconstructed: z.int().nonnegative(),
+  balances: z.strictObject({
+    funded: cents, available: cents, reserved: cents,
+    inFlight: cents, netPaid: cents, returned: cents,
+  }).nullable(),
+  issues: z.array(z.strictObject({
+    kind: z.enum(['FUNDING_RECEIVED', 'PAYMENT_RESERVED', 'PAYMENT_INITIATED',
+      'PAYMENT_SETTLED', 'PAYMENT_RETURNED']),
+    claim: z.uuid().nullable(),
+  })),
+});
+export type LocalLedger = z.infer<typeof LocalLedger>;
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
+    ledger: LocalLedger.nullish(),
     reservationGroups: z.array(ReservationGroup).optional(),
     createdAt: z.string(),
     replayOf: z.uuid().nullable().optional(),
