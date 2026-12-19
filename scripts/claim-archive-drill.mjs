@@ -133,6 +133,10 @@ await browserSandbox(async ({ url, root, db }) => {
       [{ action: 'TEST_837_CONTROL_REUSED', entity_id: rejected }]);
     assert.equal((await db.query('SELECT * FROM test_interchange_controls')).rowCount, 4);
     console.log('Concurrent control reuse, replay, separate senders and audit counts passed.');
+    if (process.argv.includes('--browser')) {
+      const { reviewControls } = await import('./control-browser.mjs');
+      await reviewControls(root, receipts, winner, rejected, repeat, first);
+    }
     await db.query('UPDATE inbound_files SET duplicate_of=$1 WHERE receipt_id=$2', [broken, repeat]);
     await assert.rejects(check(repeat), /INVALID_DUPLICATE_RECEIPT/);
     await writeFile(join(root, 'archive', result.index.sha256 + '.bin'), file.replace('FIRST', 'OTHER'));

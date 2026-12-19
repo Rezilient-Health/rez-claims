@@ -409,13 +409,17 @@ export function createReceiptStore(url: string) {
     async list() {
       const rows = await db.inbound_files.findMany({
         orderBy: [{ received_at: 'desc' }, { receipt_id: 'desc' }],
-        select: { receipt_id: true, received_at: true, size: true, duplicate_of: true },
+        select: {
+          receipt_id: true, received_at: true, size: true, duplicate_of: true,
+          test_control: { select: { conflict_with: true } },
+        },
       });
       return rows.map((row) => ({
         id: row.receipt_id,
         receivedAt: row.received_at.toISOString(),
         size: Number(row.size),
         duplicateOf: row.duplicate_of,
+        ...(row.test_control && { testControl: { conflictWith: row.test_control.conflict_with } }),
       }));
     },
 

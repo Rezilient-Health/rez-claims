@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.22 identify conflicting control numbers across distinct archived 837 receipts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.23** — Show the original receipt, conflict reason and comparison in File intake.
 - [x] **B2.22** — Check archived 837 controls atomically across concurrent workers and retries.
 - [x] **B2.21** — Test same-size 837 replacement and interrupted archive routing through a worker restart.
 - [x] **B2.20** — Validate sender, receiver, direction and transaction controls against a supplied route before handing an archive to a mapper.

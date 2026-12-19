@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.22 identify conflicting control numbers across distinct archived 837 receipts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.21 verify archive routing across interrupted pickup and mixed files |
-| Current item | B2.22 identify conflicting control numbers across distinct archived 837 receipts |
+| Previous item | B2.22 identify conflicting control numbers across distinct archived 837 receipts |
+| Current item | B2.23 surface archive control conflicts and duplicate links in File intake |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/archived-interchange-controls / 46abe62 |
-| Scope / paths | RP-1724 · Test control registry, receipt store, worker and archive drill |
-| Next concrete step | Show linked original receipts for control conflicts in the intake list and detail view |
-| Next item in phase | B2.23 surface archive control conflicts and duplicate links in File intake |
-| Next queued package | B2.23 surface archive control conflicts and duplicate links in File intake |
+| Branch / base | feat/archived-interchange-controls / f472ec1 |
+| Scope / paths | RP-1724 · Receipt metadata, intake comparison and mobile verification |
+| Next concrete step | Verify control links and audit entries against restored archive bytes before any further processing |
+| Next item in phase | B2.24 verify registered archive evidence after database restore |
+| Next queued package | B2.24 verify registered archive evidence after database restore |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.22 evidence below. |
+| Verification | See dated B2.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 39 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 403 commits through `46abe62`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 40 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 404 commits through `f472ec1`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1716,3 +1716,7 @@ RP-1724 · §§6–8 and I1. Codex implemented fresh-file stability checks acros
 ### December 18, 2026 — B2.22 identify conflicting control numbers across distinct archived 837 receipts — awaiting_review
 
 RP-1724 · §§6–8 and I1. Codex added the explicit register837 test worker operation and PostgreSQL migration on a follow-up branch after PR #17. Only verified originals register. Concurrent reuse links to the first successful registration with a separate audit event. Build passed. Loopback tests initially failed with EPERM in the sandbox, then all 267 tests and 24 Demo scenarios passed with local listeners enabled. Two isolated archive drills verified retries, concurrency, distinct senders and zero claims, jobs or sends. No shared migrations or partner responses. Confirm control scope and rollover with FinThrive before activation. Human review pending.
+
+### December 18, 2026 — B2.23 surface archive control conflicts and duplicate links in File intake — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex added a protected Operations receipt viewer, retained Demo intake and exposed test control conflicts with a linked receipt comparison on both routes. First mobile run caught small touch targets, corrected and verified at 320–1280 px. Build, 267 automated tests, 24 Demo scenarios, isolated control browser and mixed receipt browser drills passed. Test registry migration required before use. No shared database modified. Registration is explicit, partner rules and human review pending.

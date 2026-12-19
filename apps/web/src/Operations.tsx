@@ -1184,7 +1184,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             </>
           )}
           {tab === 'Files' && (
-            <Link to="/demo/intake">View all receipts including transport-only files</Link>
+            <Link className="claim-button" to="/operations/intake">View all receipts including transport-only files</Link>
           )}
         </>
       )}

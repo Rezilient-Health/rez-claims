@@ -11,6 +11,7 @@ export const IntakeResponse = z.object({
       receivedAt: z.iso.datetime(),
       size: z.int().nonnegative(),
       duplicateOf: z.uuid().nullable(),
+      testControl: z.object({ conflictWith: z.uuid().nullable() }).optional(),
     }),
   ),
 });

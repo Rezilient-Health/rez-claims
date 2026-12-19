@@ -282,3 +282,9 @@ Run `node scripts/claim-archive-drill.mjs` against the local test database after
 After building, run `node scripts/claim-archive-drill.mjs` against disposable PostgreSQL. The explicit worker operation `register837` verifies the recorded archive and route before registering the control. The read-only `preflight837` remains available for inspection. Identical resends keep their duplicate receipt links. Concurrent different files with the same ISA13 and interchange parties yield one registered receipt and a conflict pointing to it. Each original receives one audit entry even after replay. The test confirms that another sender or a different ISA13 can proceed independently.
 
 The synthetic registry uses the first successful registration, regardless of arrival order. Its scope includes direction, test usage and both qualified interchange IDs. Partner ordering, control rollover, retention and rejection rules remain open. No live pickup, automatic TA1 rejection, claim mapping or payment runs here.
+
+### B2.23 · File intake comparison
+
+Run `node scripts/claim-archive-drill.mjs --browser` after the build and test browser installation. Operations → Files → View all receipts opens `/operations/intake`. Demo → File intake retains its own route and employee access check. Filter by Control conflicts, inspect the reason and original receipt metadata, then use Open original receipt. An identical resend instead appears under Duplicates. The test covers both routes at mobile and desktop widths and verifies that the comparison needs no raw file request. The list exposes only the related receipt ID for a conflict. It does not include the scope hash, control number or archive contents.
+
+Apply the test registry migration before starting this version of the receipt service. Only explicit test registrations produce comparison records. No approval, correction request or partner response is sent by the viewer.

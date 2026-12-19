@@ -8,7 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
-const filters = ['All receipts', 'Unique files', 'Duplicates'] as const;
+const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
 
 export function Intake({ canBrowse }: { canBrowse: boolean }) {
   const { read } = useWorkspaceEvidence();
@@ -44,11 +44,15 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
       { replace: true },
     );
   }, [linked, query.data, setParams]);
+  const current = rows.find((r) => r.id === selected?.id);
+  const reference = current?.testControl?.conflictWith ?? current?.duplicateOf;
+  const original = reference ? rows.find((r) => r.id === reference) : undefined;
+  const conflicts = rows.filter((r) => r.testControl?.conflictWith).length;
   const duplicates = rows.filter((r) => r.duplicateOf).length;
-  const counts = [rows.length, rows.length - duplicates, duplicates];
+  const counts = [rows.length, rows.length - duplicates - conflicts, duplicates, conflicts];
   const visible = rows.filter(
     (r) =>
-      (filter === 0 || (filter === 2) === !!r.duplicateOf) &&
+      (filter === 0 || filter === (r.duplicateOf ? 2 : r.testControl?.conflictWith ? 3 : 1)) &&
       r.id.includes(search.trim().toLowerCase()),
   );
   const offset = Math.min(page, Math.max(0, Math.ceil(visible.length / 10) - 1)) * 10;
@@ -60,7 +64,10 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
   return (
     <section className="intake">
       <h2>File intake</h2>
-      {selected && <FileDetail canBrowse={canBrowse} row={selected} dismiss={() => select(undefined)} />}
+      {current && (
+        <FileDetail key={current.id} canBrowse={canBrowse} row={current} original={original}
+          openOriginal={() => select(original)} dismiss={() => select(undefined)} />
+      )}
       <p>Select a receipt to inspect its synthetic claims and available file details.</p>
       {query.isError && (
         <div role="alert" className="panel empty">
@@ -79,7 +86,7 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
               <button
                 key={label}
                 aria-pressed={filter === index}
-                className={'card tone' + [1, 3, 0][index]}
+                className={'card tone' + [1, 3, 0, 2][index]}
                 onClick={() => show(index, search)}
               >
                 <span className="tile">
@@ -165,9 +172,9 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
                           </td>
                           <td>{row.size.toLocaleString('en-US')} bytes</td>
                           <td>
-                            <span className={'badge ' + (row.duplicateOf ? 'tone0' : 'tone3')}>
+                            <span className={'badge ' + (row.duplicateOf ? 'tone0' : row.testControl?.conflictWith ? 'tone2' : 'tone3')}>
                               <i />
-                              {row.duplicateOf ? 'Duplicate' : 'Archived'}
+                              {row.duplicateOf ? 'Duplicate' : row.testControl?.conflictWith ? 'Control reused' : 'Archived'}
                             </span>
                             {row.duplicateOf && (
                               <button
@@ -217,10 +224,14 @@ type Receipt = IntakeResponse['receipts'][number];
 export function FileDetail({
   canBrowse,
   row,
+  original,
+  openOriginal,
   dismiss,
 }: {
   canBrowse: boolean;
   row: Receipt | Pick<Receipt, 'id'>;
+  original?: Receipt | undefined;
+  openOriginal?: () => void;
   dismiss: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -228,9 +239,11 @@ export function FileDetail({
     ref.current?.showModal();
   }, []);
   const { read, confirm } = useWorkspaceEvidence();
+  const control = 'testControl' in row ? row.testControl : undefined;
   const [raw, setRaw] = useState(false);
   const query = useQuery({
     queryKey: ['received-file', row.id],
+    enabled: !control,
     queryFn: async ({ signal }) => {
       const res = await read('/api/intake/' + row.id, { signal });
       if (!res.ok) throw Error('Unavailable');
@@ -241,7 +254,7 @@ export function FileDetail({
     retry: false,
     gcTime: 0,
   });
-  const verified = query.isError ? undefined : query.data;
+  const verified = control || query.isError ? undefined : query.data;
   const mixed = verified?.format === 'MIXED_837' ? verified : null;
   const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
@@ -274,8 +287,27 @@ export function FileDetail({
       {'duplicateOf' in row && row.duplicateOf && (
         <p>Duplicate of {row.duplicateOf} · Showing the original receipt.</p>
       )}
-      {query.isPending && <p role="status">Checking receipt…</p>}
-      {(query.isError || file === null) && (
+      {control && (
+        <section aria-label="Interchange check">
+          <h3>{control.conflictWith ? 'Control number reused' : 'Original interchange registered'}</h3>
+          {control.conflictWith ? (
+            <>
+              <p>Two different 837 files used the same control number for the same sender and receiver.</p>
+              <dl>
+                <div><dt>File comparison</dt><dd>Content differs</dd></div>
+                <div><dt>Original receipt</dt><dd>{control.conflictWith}</dd></div>
+                {original && <div><dt>Original received</dt><dd>{new Date(original.receivedAt).toLocaleString()} · {original.size} bytes</dd></div>}
+              </dl>
+              <p>Review the original with the intake team before requesting a corrected file. This test check stopped before claim creation. No response was sent.</p>
+            </>
+          ) : (
+            <p>This receipt registered the control number for this sender and receiver. Claim details have not been mapped.</p>
+          )}
+        </section>
+      )}
+      {original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
+      {!control && query.isPending && <p role="status">Checking receipt…</p>}
+      {!control && (query.isError || file === null) && (
         <p>
           {query.isError
             ? 'Could not verify this file. File text is hidden.'
