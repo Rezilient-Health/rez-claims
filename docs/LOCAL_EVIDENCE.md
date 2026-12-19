@@ -344,3 +344,9 @@ npm run check passed 275 tests. The Settings drill and all 24 Demo scenarios pas
 ## December 18, 2026 — B2.35 source positions
 
 276 workspace tests and 24 Demo scenarios passed. The disposable PostgreSQL browser drill verified exact source positions in repeated references, header differences and service adjustments, including switching from CAS03 to SV203, keyboard dismissal and phone layouts. The standard 4311 preview opened the one-cent adjustment at the expected 835 position. After visual inspection the segment list also scrolls to the selected row. A repeat browser drill verified selection and return to the original position. These are generated documents only.
+
+## December 18, 2026 — B2.36 payment record consistency
+
+The disposable PostgreSQL bank-review browser drill changed just the overview 835 delivery state while leaving claim version and bank reference unchanged. The payment controls were withheld until the refreshed records agreed. Additional checks varied document identity, request state, duplicate counts, line charges, adjustments, dates, units and modifiers. Explicitly suppressed summaries remain unverified.
+
+A first browser repeat timed out opening the approval alert. The next passed that step but raced the 15-second overview interval after an audit repair. The drill now explicitly refreshes after that repair and passed end to end, including the stale 835 case. A migrated disposable copy of the 82-run synthetic database had 60 available 835 summaries with zero line or overview mismatches. Three additional summaries remained withheld by existing evidence checks.

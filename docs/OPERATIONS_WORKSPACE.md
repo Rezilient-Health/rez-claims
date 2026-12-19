@@ -417,3 +417,9 @@ Switch to the repeated reference scenario. Both payment entries remain visible i
 ### Inspect a discrepancy
 
 In **Compare 835**, choose **Inspect payment totals** to open the payment header and switch to individual claim payments in **Source field**. **Inspect references** includes all matching occurrences and their segment positions, including repeated references. **Inspect line** opens the adjustments, original charge, reported charge and paid amount. The source selector uses one-based segment numbers in each generated document. Return to the selected position after exploring other fields, then use **Close evidence** or Escape to return to the same comparison. The viewer uses the actual generated transaction from that scenario. It does not save the document or create a claim link.
+
+### When the payment record changes
+
+The Operations overview and claim detail refresh separately. A missing, repeated or changed 835 document ID, conflicting delivery status, or conflicting response request makes the payment views disagree. Refresh Operations before using settlement or return controls. If the warning persists, inspect the receipt, remittance history and payment events before taking further action.
+
+For local synthetic runs, the register also compares each available remittance line with the submitted and approved service, including units, billed amount, paid amount, adjustment and recorded dates and modifiers. Withheld summaries cannot establish a match. Explicitly flagged cases remain available for investigation. These checks supplement the existing server-side payment and remittance controls.

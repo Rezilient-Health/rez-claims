@@ -1,3 +1,4 @@
+import { remittanceLinesAgree } from './paymentRecords.js';
 import type { LocalRuns } from './localRun.js';
 // Bank and reply status are independent. Only the unique sent 835 can
 // supply an archived reply for an operator to confirm.
@@ -168,10 +169,7 @@ export function paymentRegister(batch: LocalRuns[number]) {
         );
       if (
         !!doc !== !!(batch.trigger === 'INITIATION' ? initiated : settlement) ||
-        (doc &&
-          (doc.summary?.amount !== amt ||
-            doc.summary.trace !== c.id ||
-            doc.summary.claim !== c.submission?.claimReference))
+        (doc && (doc.summary?.amount !== amt || !remittanceLinesAgree(c)))
       )
         issues.push('Remittance mismatch');
       const reconciled =
