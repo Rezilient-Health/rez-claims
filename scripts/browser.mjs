@@ -81,6 +81,9 @@ try {
   await p.reload();
   await visible('Signed in as Pricing');
   await p.getByLabel('Specialist note').fill('Checking the rate');
+  const nextStep = p.getByRole('combobox', { name: 'Next step', exact: true });
+  await nextStep.selectOption({ label: 'Keep with Pricing' });
+  assert.equal(await p.getByRole('button', { name: 'Resolve and return to review' }).count(), 0);
   await click('Add note and keep escalated');
   await p
     .locator('.escalation-case')
@@ -88,7 +91,11 @@ try {
     .waitFor();
   await p.reload();
   await p.getByLabel('Specialist note').fill('Reviewed rate evidence');
-  await p.getByLabel(/I reviewed the claim evidence/).check();
+  await nextStep.selectOption({ label: 'Return finding to Claims Review' });
+  const confirmation = p.getByLabel(/I reviewed the claim evidence/);
+  assert.equal(await confirmation.isChecked(), false);
+  assert.ok(await p.getByRole('button', { name: 'Resolve and return to review' }).isDisabled());
+  await confirmation.check();
   await click('Resolve and return to review');
   await p.locator('.case-resolution').getByText('Reviewed rate evidence').waitFor();
   assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);
