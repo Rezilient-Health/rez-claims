@@ -1925,3 +1925,7 @@ RP-1743 · Codex implementation on PR #26. Shared instructions, controlled vocab
 ### December 19, 2026 — E2.57a standardize claim menus — awaiting_review
 
 RP-1743 · Codex removed the extra cost-sharing padding. Compare cost sharing, Review team and Files and history share a full-width header with a 44 px minimum height. Longer labels can wrap. The web build, manual role browser and 24 Demo scenarios passed. Browser checks at 320, 390, 430, 768 and 1440 px verified matching header widths, heights, left alignment and edge clicks. Phone and desktop captures showed matching labels and spacing. Refreshed the local web preview. No permissions or claim actions changed. Human QA pending.
+
+### December 19, 2026 — E2.56a restore browser validation for claim handoffs — awaiting_review
+
+RP-1743 · Pending archived 835 replies stay visible for Finance. Recording remains restricted to authorized users. Pricing recovery checks both saved guidance settings without offering specialist decisions on an unpriced job. Scoped the specialist test to the review disclosure and waited for the 837 dialog to detach. Local builds, pending reply comparison and administrator action, pricing recovery, specialist return, conflicting replies and mobile workspace actions and evidence passed. Full exchange restore and Actions validation pending.

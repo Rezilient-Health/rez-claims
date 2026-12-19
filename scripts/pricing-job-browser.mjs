@@ -192,9 +192,13 @@ await browserSandbox(async ({ db, url, root }) => {
       exact: true,
     });
     for (const enabled of [true, false]) {
-      if ((await toggle.getAttribute("aria-checked")) !== String(enabled))
-        await toggle.click();
+      // A failed job has no pricing evidence to investigate. Exercise both
+      // saved preferences without expecting an inapplicable guidance switch.
+      await page.evaluate(on => localStorage.setItem("rez-claims:synthetic-guidance", on ? "on" : "off"), enabled);
+      await page.reload();
       await exception.waitFor();
+      assert.equal(await toggle.count(), 0);
+      await page.getByText(enabled ? "Operations · Technical hold" : "Operations · Pricing recovery", { exact: true }).waitFor();
       assert.equal(
         await page
           .getByRole("button", { name: "Escalate to selected specialist" })
