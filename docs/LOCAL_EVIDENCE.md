@@ -287,10 +287,16 @@ The synthetic registry uses the first successful registration, regardless of arr
 
 Run `node scripts/claim-archive-drill.mjs --browser` after the build and test browser installation. Operations → Files → View all receipts opens `/operations/intake`. Demo → File intake retains its own route and employee access check. Filter by Control conflicts, inspect the reason and original receipt metadata, then use Open original receipt. An identical resend instead appears under Duplicates. The test covers both routes at mobile and desktop widths and verifies that the comparison needs no raw file request. The list exposes only the related receipt ID for a conflict. It does not include the scope hash, control number or archive contents.
 
-Apply the test registry migration before starting this version of the receipt service. Only explicit test registrations produce comparison records. No approval, correction request or partner response is sent by the viewer.
+Apply the test registry migration before starting this version of the receipt service. Only registered test receipts produce comparison records. No approval, correction request or partner response is sent by the viewer.
 
 ### B2.24 · Restored control evidence
 
 Run `node scripts/claim-archive-drill.mjs --browser --restore` with the local PostgreSQL test container and Chromium. The drill backs up a generated database, restores it into a new database, copies the synthetic archive into a fresh directory and starts the worker. The restored receipt IDs, duplicate links, conflict evidence and audit IDs must agree with the source. The worker reopens registered bytes from the intake archive and checks both generated test routes before processing queued work.
 
 The isolated restore rejects a missing file, a changed file of the same size, an incorrect duplicate link, a different control owner with an otherwise valid foreign key, an altered audit actor, a missing expected action and an orphaned audit event. Restoring the evidence allows startup. No jobs, claims or outbound documents are created. The startup check cross-checks surviving records. Detecting coordinated loss of both a registration and its entire audit history requires an independent inventory.
+
+### B2.25 · Automatic pickup of generated 837 examples
+
+After building, run `npm run test:control-pickup` with the local PostgreSQL test container and Chromium. The rehearsal creates disposable storage, runs the receipt poller and removes its generated drops before worker processing. It verifies that altered intake audit evidence prevents registration, and that a missing archived file stops processing until the archive is repaired. Two workers resume from the recorded receipts. Repeated startup preserves the three registration decisions and the one duplicate link.
+
+The local worker checks four generated examples by source name digest, content digest and byte count. Two distinct controls register, an identical resend keeps the original receipt link and a changed submission with a reused control links to the first registered receipt. An unexpected file using the same name remains archived only. Inspect both routes in the browser drill. No partner intake, claim creation, outbound response or payment is enabled by this change.

@@ -1,3 +1,4 @@
+import { controlManifest } from './controlExamples.js';
 import { createHash } from 'node:crypto';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -100,4 +101,14 @@ export async function verifyTestControls(
   } catch {
     throw Error('LOCAL_ARCHIVE_PREFLIGHT_FAILED');
   }
+}
+
+// The durable receipt is the retry point even if the sender removed the drop.
+// Restrict automatic registration to the exact local rehearsal manifest.
+export async function registerPendingExamples(
+  receipts: ReturnType<typeof createReceiptStore>,
+  archive: LocalFolderExchangeAdapter,
+) {
+  for (const row of await receipts.pendingTestControls(controlManifest))
+    await register837(receipts, archive, row.receipt_id, testRoute('SYN'));
 }

@@ -13,7 +13,7 @@ import {
 import { InboundReceiptPoller, type ClaimFileExchangePort } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { decode } from './fixtureDecoder.js';
-import { verifyTestControls } from './claimArchive.js';
+import { registerPendingExamples, verifyTestControls } from './claimArchive.js';
 import { verifyMixedArchives } from './mixedReceipt.js';
 export { decode } from './fixtureDecoder.js';
 
@@ -52,6 +52,7 @@ export async function localRuns(
   const directory = join(root, 'rehearsal');
   const archive = await LocalFolderExchangeAdapter.create(directory);
   // Verify before scheduling, intake, or resuming any pending publication.
+  const intake = await LocalFolderExchangeAdapter.create(root);
   const receipts = createReceiptStore(url);
   type Evidence = { sha256: string; size: bigint };
   async function verifyArchive(evidence: Evidence | null | undefined, storage = archive) {
@@ -61,7 +62,7 @@ export async function localRuns(
   }
   let replies: LocalFolderExchangeAdapter | undefined;
   try {
-    await verifyTestControls(receipts, await LocalFolderExchangeAdapter.create(root));
+    await verifyTestControls(receipts, intake);
     await verifyMixedArchives(receipts, archive);
     for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
     if (lab) {
@@ -161,7 +162,10 @@ export async function localRuns(
       return null;
     },
     async tick() {
-      if (!lab) await claims.scheduledTick();
+      if (!lab) {
+        await registerPendingExamples(receipts, intake);
+        await claims.scheduledTick();
+      }
       for (const b of await claims.pending()) {
         const progress: { stage: IntakeStage } = { stage: 'REPLAY_CHECK' };
         try {

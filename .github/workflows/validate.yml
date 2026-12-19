@@ -65,6 +65,7 @@ jobs:
       - run: node scripts/intake-smoke.mjs
       - run: npm run local:health
       - run: node scripts/claim-archive-drill.mjs --browser --restore
+      - run: npm run test:control-pickup
       - run: node scripts/mixed-receipt-drill.mjs --browser
       - run: npm run test:browser
       - run: node scripts/report-browser.mjs

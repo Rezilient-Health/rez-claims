@@ -241,6 +241,20 @@ export function createReceiptStore(url: string) {
         if (rows.length < 100) return;
       }
     },
+    async pendingTestControls(examples: { source_hash: string; sha256: string; size: bigint }[]) {
+      const rows = await db.inbound_files.findMany({
+        where: { OR: examples, duplicate_of: null, test_control: null },
+        select: { receipt_id: true, source_hash: true, received_at: true },
+        orderBy: [{ received_at: 'asc' }, { receipt_id: 'asc' }],
+      });
+      // Earlier receipts take precedence. Break timestamp ties by manifest order.
+      const rank = new Map(examples.map((item, i) => [item.source_hash, i]));
+      return rows.sort((a, b) =>
+        a.received_at.getTime() - b.received_at.getTime() ||
+        rank.get(a.source_hash)! - rank.get(b.source_hash)!,
+      );
+    },
+
     // Only verified originals enter this test registry. A losing receipt keeps
     // its own audit event and a permanent link to the first verified receipt.
     async registerTestControl(receiptId: string, sha256: string, scopeHash: string) {
@@ -266,6 +280,10 @@ export function createReceiptStore(url: string) {
             throw Error('CONTROL_EVIDENCE_MISMATCH');
           return conflict;
         }
+        const archived = await tx.audit_events.count({
+          where: { entity: 'inbound_file', entity_id: receiptId, actor: 'system', action: 'FILE_ARCHIVED' },
+        });
+        if (archived !== 1) throw Error('INVALID_CONTROL_SOURCE');
         await controls.create({
           data: { receipt_id: receiptId, sha256, scope_hash: scopeHash, conflict_with: conflict },
         });
