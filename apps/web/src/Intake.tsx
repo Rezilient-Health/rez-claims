@@ -1,3 +1,4 @@
+import { PatientLinkEvidence } from './PatientLinkEvidence.js';
 import { FileAnalysis, useReceivedFile } from './ReceiptExplorer.js';
 import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
 import { IntakeExercise } from './IntakeExercise.js';
@@ -257,6 +258,7 @@ export function FileDetail({
   const mixed = verified?.format === 'MIXED_837' ? verified : null;
   const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
+  const patientId = file?.patientLinkProblems || file?.recordedClaimDiffers ? null : file?.claimsPatientId;
   const [patient, choosePatient] = useState('');
   const people = new Map(
     mixed?.claims.map((item) => [
@@ -433,6 +435,13 @@ export function FileDetail({
             <strong>{file.format === '837' ? 'S3 demo · 837' : 'Local run · JSON with 837'}</strong>{' '}
             · {file.scenario} · {human(file.state)} {file.reasons.map(reasonLabel).join(', ')}
           </p>
+          {file.patientLinkProblems && <PatientLinkEvidence claim={file} receipt />}
+          {file.recordedClaimDiffers && (
+            <p role="alert">The stored claim differs from the original input. Review the differences with Operations before using the patient record.</p>
+          )}
+          {file.format === '837' && c && (
+            <p>Member, payer and service details come from the generated companion record. The received 837 contains the envelope and claim totals.</p>
+          )}
           <div className="file-options">
             {['Parsed claim', 'File text'].map((label, i) => (
               <button key={label} aria-pressed={raw === !!i} onClick={() => setRaw(!!i)}>
@@ -456,10 +465,10 @@ export function FileDetail({
               <code>{c.claimReference}</code>
               <dl>
                 {Object.entries({
-                  'Claims patient ID': file.claimsPatientId,
+                  'Claims patient ID': patientId,
                   'Claim ID': file.claimId,
                   Member: c.memberId,
-                  'Submitted payer (837)': c.payerId,
+                  'Submitted payer (fixture)': c.payerId,
                   'Billing NPI': c.billingNpi,
                   'Bill type': c.billType,
                   ISA13: c.source.interchange,
@@ -475,7 +484,7 @@ export function FileDetail({
                     ),
                 )}
               </dl>
-              {canBrowse && file.claimId && file.claimsPatientId && (
+              {canBrowse && file.claimId && patientId && (
                 <PatientHistoryLink onNavigate={dismiss} claimId={file.claimId} />
               )}
               <h3>Service lines</h3>

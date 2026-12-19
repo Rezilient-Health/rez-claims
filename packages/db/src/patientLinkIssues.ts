@@ -18,7 +18,7 @@ export const matchesPatient = Prisma.sql`c.canonical->>'memberId'=x.member AND c
 
 // Derive the hold and its explanation from the same checks. Missing evidence
 // fails closed, including null fields in a partially restored claim.
-export async function patientLinkFindings(tx: Prisma.TransactionClient, batches?: string[]) {
+export async function patientLinkFindings(tx: Prisma.TransactionClient, batches?: string[], claimId?: string) {
   const findings = new Map<string, PatientLinkProblem[]>();
   if (batches && !batches.length) return findings;
   const rows = await tx.$queryRaw<{ id: string; problems: PatientLinkProblem[] }[]>`
@@ -38,6 +38,7 @@ export async function patientLinkFindings(tx: Prisma.TransactionClient, batches?
       LEFT JOIN inbound_files f ON f.receipt_id=c.receipt_id
       ${expectedPatientJoin}
       WHERE (c.canonical IS NOT NULL OR c.person_id IS NOT NULL OR c.review IS NOT NULL)
+      ${claimId ? Prisma.sql`AND c.id=${claimId}::uuid` : Prisma.empty}
       ${batches ? Prisma.sql`AND c.batch_id=ANY(${batches}::uuid[])` : Prisma.empty}
     ) checked WHERE cardinality(problems)>0`;
   for (const row of rows) findings.set(row.id, row.problems);

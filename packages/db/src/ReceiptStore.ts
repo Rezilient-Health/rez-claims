@@ -1,3 +1,6 @@
+import { isDeepStrictEqual } from 'node:util';
+import { inspectFixture837 } from '@rez-claims/x12';
+import { patientLinkFindings } from './patientLinkIssues.js';
 import { receiptList } from './controlPreview.js';
 import { intakeExercise } from './intakeExercise.js';
 import { controlManifest } from './controlExamples.js';
@@ -356,30 +359,40 @@ export function createReceiptStore(url: string) {
       });
     },
     async detail(id: string) {
-      const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
-      if (!receipt) return null;
-      const original = receipt.duplicate_of ?? id;
-      if (receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('RECEIPT_MISMATCH');
-      if (receipt.duplicate_of) {
-        const source = await db.inbound_files.findUnique({ where: { receipt_id: original } });
-        if (!source || source.duplicate_of || source.sha256 !== receipt.sha256 ||
-            source.size !== receipt.size || source.archive_ref !== receipt.archive_ref)
-          throw Error('RECEIPT_MISMATCH');
-      }
-      const row = await db.local_claims.findUnique({
-        where: { receipt_id: original },
-        select: {
-          id: true,
-          person_id: true,
-          person: { select: { namespace: true, person_token: true } },
-          batch_id: true,
-          batch: { select: { s3_demo: true, replay_of: true } },
-          scenario: true,
-          canonical: true,
-          claim_state: true,
-          reasons: true,
-        },
-      });
+      // Resolve the delivery, canonical claim and registry findings against one snapshot.
+      const snapshot = await db.$transaction(async tx => {
+        const receipt = await tx.inbound_files.findUnique({ where: { receipt_id: id } });
+        if (!receipt) return null;
+        const original = receipt.duplicate_of ?? id;
+        if (receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('RECEIPT_MISMATCH');
+        if (receipt.duplicate_of) {
+          if (await tx.local_claims.findUnique({ where: { receipt_id: id }, select: { id: true } }))
+            throw Error('RECEIPT_MISMATCH');
+          const source = await tx.inbound_files.findUnique({ where: { receipt_id: original } });
+          if (!source || source.duplicate_of || source.sha256 !== receipt.sha256 ||
+              source.size !== receipt.size || source.archive_ref !== receipt.archive_ref)
+            throw Error('RECEIPT_MISMATCH');
+        }
+        const row = await tx.local_claims.findUnique({
+          where: { receipt_id: original },
+          select: {
+            id: true,
+            person_id: true,
+            batch_id: true,
+            batch: { select: { s3_demo: true, replay_of: true } },
+            scenario: true,
+            canonical: true,
+            claim_state: true,
+            reasons: true,
+          },
+        });
+        const problems = row ? (await patientLinkFindings(tx, undefined, row.id)).get(row.id) : undefined;
+        if (problems?.some(p => p === 'RECEIPT' || p === 'ARCHIVE' || p === 'DUPLICATE_RECEIPT'))
+          throw Error('CLAIM_MISMATCH');
+        return { receipt, original, row, problems };
+      }, { isolationLevel: 'RepeatableRead' });
+      if (!snapshot) return null;
+      const { receipt, original, row, problems } = snapshot;
       if (!row) {
         if (
           !(await db.local_mixed_claims.findFirst({
@@ -455,20 +468,24 @@ export function createReceiptStore(url: string) {
         createHash('sha256').update(text).digest('hex') !== receipt.sha256
       )
         throw Error('RECEIPT_MISMATCH');
-      const claim = row.canonical ? parseCanonicalClaim(row.canonical) : null;
-      if (claim && (claim.source.receiptId !== original || claim.source.sha256 !== receipt.sha256))
-        throw Error('CLAIM_MISMATCH');
+      // Never project a changed database value into the received-file view.
+      // S3 fixtures carry only the envelope. Their companion is generated locally.
+      let claim = null;
+      if (row.canonical) {
+        const parsed = inspectFixture837(Buffer.from(envelope));
+        claim = parseCanonicalClaim({
+          ...expected,
+          claimReference: parsed.claimReference,
+          billedCents: parsed.billedCents,
+          source: { ...parsed.source, receiptId: original, sha256: receipt.sha256 },
+        });
+      }
+      const recordedClaimDiffers = !!claim && !isDeepStrictEqual(row.canonical, claim);
       return ReceivedFile.parse({
         claimId: row.id,
-        claimsPatientId:
-          claim &&
-          receipt.archive_ref === receipt.sha256 + '.bin' &&
-          row.person?.namespace === 'synthetic-v1' &&
-          row.person.person_token === claim.memberId &&
-          claim.memberId === expected.memberId &&
-          claim.payerId === expected.payerId
-            ? row.person_id
-            : null,
+        claimsPatientId: claim && !problems && !recordedClaimDiffers ? row.person_id : null,
+        ...(problems && { patientLinkProblems: problems }),
+        ...(recordedClaimDiffers && { recordedClaimDiffers: true }),
         scenario,
         format: row.batch.s3_demo ? '837' : 'JSON',
         text,

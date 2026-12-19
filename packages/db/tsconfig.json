@@ -11,6 +11,7 @@
     {
       "path": "../contracts"
     },
+    { "path": "../x12" },
     {
       "path": "../domain"
     }

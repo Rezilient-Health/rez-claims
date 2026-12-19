@@ -36,8 +36,30 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     assert.deepEqual(row.patientLinkProblems, problems);
     assert.equal(row.coverageLabel, undefined);
     await assert.rejects(approve, /INVALID_REMITTANCE_IDENTITY/);
+    if (problems.some(p => ['RECEIPT', 'ARCHIVE', 'DUPLICATE_RECEIPT'].includes(p))) {
+      await assert.rejects(receipts.detail(receipt), /CLAIM_MISMATCH|RECEIPT_MISMATCH/);
+    } else {
+      const file = await receipts.detail(receipt);
+      assert.deepEqual(file.patientLinkProblems, problems);
+      assert.equal(file.claimsPatientId, null);
+      assert.equal(file.claim.memberId, canonical.memberId);
+      assert.equal(file.claim.payerId, canonical.payerId);
+      assert.equal(!!file.recordedClaimDiffers, problems.includes('PAYER') || problems.includes('MEMBER'));
+      assert.doesNotMatch(JSON.stringify(file), /SYN-INVALID/);
+    }
   }
   try {
+    for (const c of (await run()).claims) {
+      const file = await receipts.detail(c.receipt);
+      assert.equal(file.recordedClaimDiffers, undefined, c.scenario);
+      assert.equal(file.patientLinkProblems, undefined, c.scenario);
+      assert.equal(file.claimsPatientId, c.personId ?? null, c.scenario);
+    }
+    await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, code: 'CHANGED' })) });
+    const changed = await receipts.detail(receipt);
+    assert.equal(changed.recordedClaimDiffers, true);
+    assert.equal(changed.claimsPatientId, null);
+    assert.deepEqual(changed.claim.lines, canonical.lines);
     await change(null);
     await verify('MISSING_LINK');
     await change(other.personId);
@@ -61,6 +83,16 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     await withControlBrowser(lab.root, receipts, async (page, origin) => {
       const url = origin + '/runs?batch=' + batch + '&claim=' + id;
       await page.setViewportSize({ width: 1440, height: 960 });
+      const direct = origin + '/operations/intake?receipt=' + receipt;
+      await page.goto(direct);
+      const fileDialog = page.getByRole('dialog', { name: 'Received file' });
+      const notice = fileDialog.getByRole('region', { name: 'Patient link verification' });
+      await notice.getByText('Registry link differs').waitFor();
+      await notice.getByText('Payer ID differs').waitFor();
+      await fileDialog.getByText(/stored claim differs/).waitFor();
+      assert.doesNotMatch(await fileDialog.innerText(), /SYN-INVALID|Claims patient ID/);
+      assert.equal(await fileDialog.locator('.patient-history-link').count(), 0);
+      await checkPhonePanel(page, fileDialog);
       await page.goto(origin + '/?search=' + id);
       await page.getByText('Member hidden', { exact: true }).waitFor();
       await page.getByRole('button', { name: /Registry link differs/ }).click();
@@ -104,6 +136,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       await page.reload();
       await page.getByText('837 verification required', { exact: true }).first().waitFor();
       assert.equal(await page.getByRole('button', { name: 'View 837' }).count(), 0);
+      await page.goto(direct);
+      await fileDialog.getByText(/Could not verify this file/).waitFor();
+      assert.equal(await fileDialog.locator('.file-options').count(), 0);
       await page.goto(url);
       await page.locator('summary').filter({ hasText: 'Files and history' }).click();
       await page.getByText(/837 preview withheld/).waitFor();
@@ -142,6 +177,8 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.equal(await earlier.getAttribute('href'), '/operations/intake?receipt=' + receipt);
       await earlier.click();
       await page.waitForURL(origin + '/operations/intake?receipt=' + receipt);
+      await fileDialog.locator('.patient-history-link').waitFor();
+      assert.equal(await notice.count(), 0);
       await analyze.click();
       await viewer.getByText(/Verified synthetic receipt/).waitFor();
       await viewer.getByText('Close analysis').click();

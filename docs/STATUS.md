@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.48 verify patient-link evidence across Operations worklists and receipt navigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.49 validate and explain identity evidence when opening a receipt directly in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links |
-| Current item | B2.48 verify patient-link evidence across Operations worklists and receipt navigation |
+| Previous item | B2.48 verify patient-link evidence across Operations worklists and receipt navigation |
+| Current item | B2.49 validate and explain identity evidence when opening a receipt directly in File intake |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / f29c51f |
-| Scope / paths | RP-1724 · Operations worklists, patient links, receipt verification and web X12 viewer |
-| Next concrete step | Review Analyze 837 on a local receipt, a repeated reference and a Demo walkthrough |
-| Next item in phase | B2.49 validate and explain identity evidence when opening a receipt directly in File intake |
-| Next queued package | B2.49 validate and explain identity evidence when opening a receipt directly in File intake |
+| Branch / base | feat/remittance-field-evidence / af47a4e |
+| Scope / paths | RP-1724 · ReceiptStore, intake contract, File intake and patient link browser drill |
+| Next concrete step | Review the receipt identity warning and source data, then exercise service-line navigation |
+| Next item in phase | B2.50 verify service line evidence and link receipt lines to their LX segments |
+| Next queued package | B2.50 verify service line evidence and link receipt lines to their LX segments |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.48 evidence below. |
+| Verification | See dated B2.49 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 66 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 433 commits through `f29c51f`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 67 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 434 commits through `af47a4e`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1822,3 +1822,7 @@ RP-1724 · Non-Demo patient evidence now distinguishes seven failures. Combined 
 ### December 18, 2026 — B2.48 verify patient-link evidence across Operations worklists and receipt navigation — awaiting_review
 
 RP-1724 · Operations surfaces identity findings and withholds suspect receipts. Claim evidence and File intake open verified synthetic 837 segments at the selected claim. Demo and Pipeline use labeled illustrative fields. Build, 283 unit tests, all 24 Demo cases, isolated Operations, template drill, mixed-receipt drill with --browser, patient link browser (twice after stabilizing mismatch interception) and local port 4311 checks passed. Mobile coverage includes 320, 390 and 430 pixels. Local services healthy with 1,128 claims. No live partner file access or production conformance is implied.
+
+### December 18, 2026 — B2.49 validate and explain identity evidence when opening a receipt directly in File intake — awaiting_review
+
+RP-1724 · File intake re-parses verified synthetic receipts, explains registry, member and payer conflicts and hides history on mismatch. No automatic relinking. Build, 283 unit tests, all 24 Demo cases, patient-link browser checks including all 14 local scenarios, mixed receipts with --browser and remittance packet for both triggers passed. Verified local 835 to receipt, explorer and history navigation on port 4311 with 1,128 claims. Partner mappings and MPI ownership remain open.

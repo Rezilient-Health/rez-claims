@@ -57,10 +57,12 @@ export function patientLinkGuidance(claim: Claim) {
     ' Approval and payment remain on hold.';
 }
 
-export function PatientLinkEvidence({ claim }: { claim: Claim }) {
+export function PatientLinkEvidence({ claim, receipt = false }: { claim: Claim; receipt?: boolean }) {
   return <section aria-label="Patient link verification">
     <strong>Operations review</strong>
-    <p>Patient details are hidden until the original link is verified.</p>
+    <p>{receipt
+      ? 'Patient history is hidden until Operations verifies the link. The fields below come from the synthetic input.'
+      : 'Patient details are hidden until the original link is verified.'}</p>
     {claim.patientLinkProblems?.map(problem => <div className="patient-link-check" key={problem}>
       <strong>{checks[problem][0]}</strong>
       <span>{checks[problem][1]}</span>
