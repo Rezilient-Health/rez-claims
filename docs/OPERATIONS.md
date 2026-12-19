@@ -245,6 +245,8 @@ Version 6 adds a provider mismatch assigned to Benefits. A specialist records an
 
 Version 7 adds a signed comparison between a held possible duplicate and its earlier submission. The verifier looks up both claim IDs, checks that they return the same audit event and compares the reviewer finding, employee attribution, original evidence and saved claim pair against the retained fingerprint. It checks that the pair stays out of the picker and the duplicate remains unpaid and on hold before resuming the 835 and after each worker pass. **Prior claim comparison verified** appears only after these checks pass. Earlier versions make no claim about this evidence.
 
+Version 8 records a reviewer finding before the earlier claim is paid and a linked reassessment after simulated settlement. The verifier checks both signed events from each claim, their employee attribution and the link between revisions before and after each worker pass. The held duplicate must remain unpaid. The recovery panel shows **Original finding and reassessment verified from both claims** only for a successful version 8 drill.
+
 If review evidence differs, preserve both copies and inspect the original hold, referral, specialist notes and transfer history in the isolated database. Keep the claim on hold. Never recreate a note, reassign the claim or release a payment to make the check pass.
 
 If the check fails, keep the original handoff intact. Verify the retained fingerprint and matching application version, including the generated fixture definitions. Review the family index and archive in an isolated copy. Never repair a restore by creating replacement patients or assigning a subscriber's identity to a dependent.

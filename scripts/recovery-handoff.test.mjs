@@ -30,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 7, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 8, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Linked reassessment and original finding/);
     assert.match(verified.stdout, /Signed comparison verified from both claims/);
     assert.match(verified.stdout, /Four bank instructions and Finance review/);
     assert.match(verified.stdout, /Open Pricing escalation/);
@@ -68,9 +69,10 @@ try {
   ].map((sql) => ['unlisted', sql]);
   for (const [scenario, sql] of [
     ...reviewFaults,
-    ['possible-duplicate', "UPDATE local_review_actions SET comparison=NULL WHERE claim_id=$1"],
+    ['possible-duplicate', "UPDATE local_review_actions SET comparison=NULL WHERE claim_id=$1 AND action='ASSIGN'"],
+    ['possible-duplicate', "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='REVIEW_NOTE'"],
     ['possible-duplicate', "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='REVIEW_ASSIGN'"],
-    ['possible-duplicate', "UPDATE local_review_actions SET note='Changed finding.' WHERE claim_id=$1"],
+    ['possible-duplicate', "UPDATE local_review_actions SET note='Changed finding.' WHERE claim_id=$1 AND action='NOTE'"],
     ...[
       "DELETE FROM local_review_actions WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",
       "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='NOTE' AND investigation IS NOT NULL",

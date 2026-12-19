@@ -78,7 +78,9 @@ export function RecoveryStatusPanel() {
               {data.version >= 7 && (
                 <div className="op-line">
                   <strong>Prior claim comparison verified</strong>
-                  <span>Both claims point to the same reviewer finding</span>
+                  <span>{data.version >= 8
+                    ? 'Original finding and reassessment verified from both claims'
+                    : 'Both claims point to the same reviewer finding'}</span>
                   <span>Duplicate review remains on hold after restart</span>
                 </div>
               )}

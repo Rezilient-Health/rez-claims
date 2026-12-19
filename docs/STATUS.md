@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.47 guide reviewers through follow-up on historical comparisons · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.48 verify reassessments in recovery and restart drills · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.46 flag disputed prior comparisons for follow-up in Operations |
-| Current item | E2.47 guide reviewers through follow-up on historical comparisons |
+| Previous item | E2.47 guide reviewers through follow-up on historical comparisons |
+| Current item | E2.48 verify reassessments in recovery and restart drills |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 948fae0 |
-| Scope / paths | RP-1743 · Historical comparison follow-up, review history and role checks |
-| Next concrete step | Verify both linked findings through restore and worker restart |
-| Next item in phase | E2.48 verify reassessments in recovery and restart drills |
-| Next queued package | E2.48 verify reassessments in recovery and restart drills |
+| Branch / base | feat/patient-link-alerts / b8cc9d4 |
+| Scope / paths | RP-1755 · Restore reassessment history and show verification results |
+| Next concrete step | Route outstanding reassessments to reviewers with a direct link to the changed evidence |
+| Next item in phase | E2.49 surface changed prior submissions in the reviewer team queue |
+| Next queued package | E2.49 surface changed prior submissions in the reviewer team queue |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.47 evidence below. |
+| Verification | See dated E2.48 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 34 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 398 commits through `948fae0`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 35 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 399 commits through `b8cc9d4`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1696,3 +1696,7 @@ RP-1743 · Unverified comparisons appear in the Operations worklist, alerts, tea
 ### December 18, 2026 — E2.47 guide reviewers through follow-up on historical comparisons — awaiting_review
 
 RP-1743 · Eligible held claims show prior and current status in the History and patient evidence cards. A reviewer can record a new finding against a historical revision. Both findings remain auditable and only the current one informs assistance. The original intake link, payment and hold stay unchanged. Migration 20261218000500 limits each finding to one successor. Tested in disposable PostgreSQL only. npm run build, npm test (261), scripts/isolated-operations.mjs (14 scenarios, reporting and replay), --prior-only (mobile reassessment, stale selection, incorrect pair, role denial, assisted guidance and original audit damage) and 24 Demo scenarios passed. Human review pending.
+
+### December 18, 2026 — E2.48 verify reassessments in recovery and restart drills — awaiting_review
+
+RP-1755 · Recovery version 8 verifies both reviewer events, the link between revisions, original hold and absence of a duplicate payment through restoration and two worker passes. npm run build, npm test (261), npm run test:handoff and scripts/isolated-operations.mjs --recovery-only passed. The b8cc9d4 version 7 writer and version 8 verifier also passed in a temporary laboratory using the current synthetic schema. No shared backup or production environment changed. Human review pending.

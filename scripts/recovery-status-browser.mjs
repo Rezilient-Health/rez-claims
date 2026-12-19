@@ -76,6 +76,11 @@ try {
   await panel.getByText(/Duplicate review remains on hold/).waitFor();
   await transfers.waitFor();
   await checkPhonePanel(page, panel);
+  const reassessment = panel.getByText(/Original finding and reassessment/);
+  assert.equal(await reassessment.count(), 0);
+  assert.equal(await set({ ...success, version: 8 }), 200);
+  await reassessment.waitFor();
+  await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
   assert.equal(await transfers.count(), 0);

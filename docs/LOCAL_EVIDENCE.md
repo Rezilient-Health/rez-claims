@@ -208,6 +208,8 @@ Version 4 fingerprints a confirmed assisted escalation and assigned specialist n
 
 Version 7 checks the signed reviewer comparison on a possible duplicate before and after restarting the worker. The separate manifest contains a digest of the record. The drill changes the saved comparison, audit employee and finding in separate restored copies and checks a mismatched digest. It also verifies that manifests for versions 3 through 6 do not claim the new evidence.
 
+Version 8 verifies the historical comparison, its linked reassessment and the original hold after restoration and two worker passes. The drill alters each reviewer attribution separately and changes the original comparison and follow-up note in separate copies. Each change must fail verification. A version 7 backup generated with the previous writer also passed verification without claiming a reassessment.
+
 Run `node scripts/isolated-operations.mjs --recovery-only` to exercise the mobile recovery panel in a temporary preview. The mobile recovery regression also runs with `node scripts/recovery-status-browser.mjs` against the local preview. It substitutes an isolated summary directory for status reads, checks empty, failed, invalid and successful results, and verifies session boundaries without touching the retained backup.
 
 ## Download the local scenario handoff
