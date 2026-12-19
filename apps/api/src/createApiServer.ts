@@ -83,6 +83,8 @@ function conflict(error: unknown, code: string) {
         return { error: code, reason: 'rejection_review' };
       case 'RETURN_REVIEW_CONFLICT':
         return { error: code, reason: 'return_review' };
+      case 'LEDGER_CONFLICT':
+        return { error: code, reason: 'ledger_conflict' };
       case 'BANK_EVIDENCE_MISMATCH':
         return { error: code, reason: 'bank_history' };
       case 'REFERENCE_CONFLICT':

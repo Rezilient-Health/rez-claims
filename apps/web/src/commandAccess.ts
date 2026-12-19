@@ -63,6 +63,8 @@ export async function checkCommandAccess(response: Response) {
       );
     case 'return_review':
       throw Error('The return changed or was already reviewed. Check the refreshed claim history.');
+    case 'ledger_conflict':
+      throw new VerificationError('Ask Finance to verify the run ledger in Operations → Payments before continuing.');
     case 'bank_history':
       throw new VerificationError(
         'Ask Finance to compare the settlement and return history with the original bank statement before continuing.',

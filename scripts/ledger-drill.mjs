@@ -48,6 +48,24 @@ await sandbox(async (lab) => {
       assert.equal(available + reserved + paid + returned, 500000);
       assert.equal((await store.registeredReport(batch)).ledgerNet, paid);
     }
+    // Dispute the original funding time without changing any claim or amount.
+    async function disputed(submit) {
+      const shift = (seconds) => db.query(
+        "UPDATE local_batches SET created_at=created_at + $2::int * interval '1 second' WHERE id=$1",
+        [batch, seconds],
+      );
+      await shift(1);
+      try {
+        const held = await snapshot();
+        assert.equal(registerOnHold(held), true);
+        const entries = await postings(db, batch);
+        await assert.rejects(submit, /LEDGER_CONFLICT/);
+        assert.deepEqual(await snapshot(), held);
+        assert.deepEqual(await postings(db, batch), entries);
+      } finally {
+        await shift(-1);
+      }
+    }
     const a = 'professional';
     const b = 'facility';
     await check(1, 500000, 0, 0, 0, 0);
@@ -72,10 +90,12 @@ await sandbox(async (lab) => {
       const results = await Promise.allSettled([submit(), submit()]);
       assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     };
+    await disputed(() => store.operate(group));
     await race(() => store.operate(group));
     await check(3, 447500, 52500, 0, 0, 0);
     for (const name of [a, b]) {
       const initiate = await command(name, 'initiate');
+      await disputed(() => store.command(initiate, 'finance'));
       await race(() => store.command(initiate, 'finance'));
     }
     await check(5, 447500, 52500, 52500, 0, 0);
@@ -84,6 +104,7 @@ await sandbox(async (lab) => {
     }), 'finance');
     await check(5, 447500, 52500, 52500, 0, 0);
     const settle = await command(a, 'settle', { confirmedCents: 12500, bankReference: randomUUID() });
+    await disputed(() => store.command(settle, 'finance'));
     await Promise.all([store.command(settle, 'finance'), store.command(settle, 'finance')]);
     await check(6, 447500, 40000, 40000, 12500, 0);
     await assert.rejects(store.command(await command(b, 'settle', {
@@ -94,8 +115,17 @@ await sandbox(async (lab) => {
     }), 'finance');
     await worker.tick();
     await check(7, 447500, 0, 0, 52500, 0);
+    const remit = (await claim(a)).documents.find((d) => d.kind === '835');
+    await store.command(await command(a, 'acknowledge', {
+      documentId: remit.id, response: '999_ACCEPTED',
+    }), 'admin');
+    const reconcile = await command(a, 'reconcile');
+    await disputed(() => store.command(reconcile, 'finance'));
+    await store.command(reconcile, 'finance');
+    await check(7, 447500, 0, 0, 52500, 0);
     const before = await postings(db, batch);
     const ret = await command(a, 'return_payment', { reference: randomUUID() });
+    await disputed(() => store.operate(ret));
     await Promise.all([store.operate(ret), store.operate(ret)]);
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
     await check(8, 447500, 0, 0, 40000, 12500);

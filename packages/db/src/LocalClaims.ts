@@ -1,4 +1,4 @@
-import { localLedgers } from './localLedger.js';
+import { localLedgers, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import { escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
@@ -850,6 +850,8 @@ export function createLocalClaims(
       if (!evidence.valid) throw Error('INVALID_RESULT');
       if (!trace) await verifyGroup(tx, batch_id, id);
     }
+    if (['replenish', 'settle'].includes(command.action))
+      await requireRunLedger(tx, batch_id);
     if (command.action === 'review_payout') {
       if (employee?.role !== 'finance') throw Error('EMPLOYEE_EVIDENCE_REQUIRED');
       await verifyBank(tx, id);
@@ -934,6 +936,10 @@ export function createLocalClaims(
         where: { claim: { batch_id }, action: 'RESERVE' },
         _sum: { amount: true },
       });
+      const ledger = await requireRunLedger(tx, batch_id);
+      const funded = c.batch.replenished_at ? 500000 : c.batch.opening_cents;
+      if (ledger.funded !== funded || ledger.available !== funded - (spent._sum.amount ?? 0))
+        throw Error('LEDGER_CONFLICT');
       const funds = await checkFunding(
         simulation(tx, approver),
         'Bearer synthetic',
@@ -946,8 +952,7 @@ export function createLocalClaims(
         {
           employerId: batch_id,
           id: batch_id,
-          availableCents:
-            (c.batch.replenished_at ? 500000 : c.batch.opening_cents) - (spent._sum.amount ?? 0),
+          availableCents: ledger.available,
         },
       );
       actor = 'simulated approver';
@@ -970,6 +975,7 @@ export function createLocalClaims(
     } else if (action === 'initiate' && payment === 'RESERVED') {
       await requireIndependentFinance(tx, id, 'initiate', employee);
       await verifyBank(tx, id);
+      await requireRunLedger(tx, batch_id);
       if (typeof bankStep === 'object' && 'unmatched' in bankStep) {
         const record = bankStep.unmatched;
         if (employee?.role !== 'finance' || command.lookupOnly ||
@@ -1055,6 +1061,7 @@ export function createLocalClaims(
       verifyRemittance(doc, c, true);
       if ((await responseIssues(tx, { claim: id })).size) throw Error('RESPONSE_EVIDENCE_MISMATCH');
       await verifyBank(tx, c.id);
+      await requireRunLedger(tx, batch_id);
       await confirmDispatch(tx, id, employee, proof);
       actor = 'simulated finance';
       payment = 'RECONCILED';
@@ -1991,6 +1998,7 @@ export function createLocalClaims(
             )
               throw Error('INVALID_RETURN');
             await verifyGroup(tx, batch_id, c.id);
+            await requireRunLedger(tx, batch_id);
             await tx.local_claims.update({
               where: { id: c.id, version: c.version },
               data: { version: { increment: 1 } },

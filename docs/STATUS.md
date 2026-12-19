@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G2.9 surface posting discrepancies and independent balance checks in the Finance workspace · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.10 enforce ledger verification at the payment command boundary and on Finance exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G2.8 compare synthetic ledger postings with independent balances across replay and reversal |
-| Current item | G2.9 surface posting discrepancies and independent balance checks in the Finance workspace |
+| Previous item | G2.9 surface posting discrepancies and independent balance checks in the Finance workspace |
+| Current item | G2.10 enforce ledger verification at the payment command boundary and on Finance exports |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / f8afa0f |
-| Scope / paths | RP-1751 · Run-scoped local ledger comparison in Finance, typed API response and isolated tests. |
-| Next concrete step | Verify ledger evidence under the run lock before financial actions. Test command and export holds. |
-| Next item in phase | G2.10 enforce ledger verification at the payment command boundary and on Finance exports |
-| Next queued package | G2.10 enforce ledger verification at the payment command boundary and on Finance exports |
+| Branch / base | feat/patient-link-alerts / afb268c |
+| Scope / paths | RP-1751 · Local payment commands, API errors and synthetic database drills. |
+| Next concrete step | Verify queued 835 evidence before transport and at publication. Preserve original file IDs on recovery. |
+| Next item in phase | G2.11 verify ledger consistency before 835 publication and during recovery |
+| Next queued package | G2.11 verify ledger consistency before 835 publication and during recovery |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G2.9 evidence below. |
+| Verification | See dated G2.10 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 20 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 384 commits through `f8afa0f`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 and G2.9 add pending RP-1751 ledger evidence (38845). Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 21 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 385 commits through `afb268c`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.10 add pending RP-1751 ledger evidence (38845). Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1624,3 +1624,9 @@ Verified npm run build, 254 workspace tests, six PostgreSQL integration tests, f
 RP-1751 · Added scoped ledger snapshots and a responsive Finance comparison with links to disputed postings. The affected register export pauses until evidence matches. Command checks follow in G2.10.
 
 Verified npm run build, 254 tests, all 24 Demo claims, ledger-drill, recovery, isolated-operations and registered-report-browser in disposable local environments. A one-second settlement shift held totals and the register at mobile widths while an independent run remained exportable. Restoring the evidence cleared the hold. No shared migration or live payments.
+
+### December 18, 2026 — G2.10 enforce ledger verification at the payment command boundary and on Finance exports — awaiting_review
+
+RP-1751 · Financial commands check ledger availability and source consistency under the batch lock. Reservations compare available funds with prior commitments. Bank-specific failures retain their existing message. The register export retains its G2.9 hold.
+
+Verified build, 254 tests, ledger-drill, recovery, registered-report-browser and bank-reference-drill in isolated environments. A changed funding time prevented group reservation, initiation, settlement, reconciliation and return with unchanged postings and claims. Restoring the time allowed each action. Updated a stale restart assertion to expect the explicit publication failure reason. No real disbursement or partner traffic.

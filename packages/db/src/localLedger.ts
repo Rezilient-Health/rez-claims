@@ -32,3 +32,12 @@ export async function localLedgers(tx: Prisma.TransactionClient, ids: string[]) 
   for (const row of rows) result.set(row.batch_id, LocalLedger.parse(row.ledger));
   return result;
 }
+
+// Call only after locking the batch. A stale browser must not bypass a
+// posting conflict, even when the selected claim itself still looks valid.
+export async function requireRunLedger(tx: Prisma.TransactionClient, batch: string) {
+  const ledger = (await localLedgers(tx, [batch])).get(batch);
+  if (!ledger?.balances || ledger.issues.length || ledger.reconstructed > ledger.entries)
+    throw Error('LEDGER_CONFLICT');
+  return ledger.balances;
+}

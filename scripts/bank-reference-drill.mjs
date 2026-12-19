@@ -163,6 +163,7 @@ await browserSandbox((lab) =>
       await refuse({
         ...sent,
         responseIssue: true,
+        responseProblem: 'PUBLICATION', missingAcceptance: undefined,
         documents: sent.documents.map((d) => (d.id === pending.id ? { ...d, summary: null } : d)),
       });
     } finally {
