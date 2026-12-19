@@ -387,3 +387,9 @@ A single claim can appear under both Payment and Remittance. For example, Financ
 In Operations → Settings → EDI templates, choose **Review template** to start with FinThrive and WakeMed. Admin and local sandbox users can also start blank or copy a template. Check every copied rule with the new partner. Supply only synthetic identifiers and a route alias. Leave undecided values open. Keep credentials and patient data out of these fields.
 
 Save each partner, employer and environment combination independently. Review previous versions and restore one as a new draft to keep the original history. Download the guide for review alongside the [partner checklist](EDI_EXCHANGE_DRAFT.md). Production is a planning label. Saving a draft never connects to a partner, changes claim processing, sends files or authorizes a payment.
+
+### Compare synthetic envelopes
+
+Open **Test routes** in a valid template. Expand any included transaction to compare ISA, GS, payer and guide values and inspect generated segments. The sample 835 reverses the application and interchange addresses. Test profiles offer **Example IDs** to preview matching addresses without filling or saving fields. **Template IDs** restores the comparison with your own values. Real partner IDs will normally differ from these fictional IDs. Never change an agreed partner setting to make a synthetic example match.
+
+Production profiles show the test usage mismatch. Excluded formats are skipped. This browser-only comparison shares the archive route checker but has no archive receipt, storage, partner traffic or approval authority. Sample bodies are abbreviated and unsuitable for submission. A match does not establish content compliance, enrollment, pricing or financial readiness.

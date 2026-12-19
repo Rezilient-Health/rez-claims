@@ -322,3 +322,7 @@ This read uses recorded evidence. The worker checks actual archive bytes during 
 ## December 18, 2026 — B2.30 partner settings
 
 After building and migrating an isolated synthetic database, run `node scripts/edi-template-drill.mjs`. Chromium exercised mobile and desktop layouts, downloads, copied profiles, role restrictions, stale saves, restore and audit history. Invalid guide versions and unsupported input fields were rejected. Active settings stayed unchanged. The supplied examples were reviewed separately and were never loaded into the sandbox. See [sample coverage](EDI_EXCHANGE_DRAFT.md).
+
+## December 18, 2026 — B2.31 synthetic profile comparison
+
+Ran the workspace build, npm test, scripts/edi-template-drill.mjs, test:control-pickup, scripts/claim-archive-drill.mjs --browser --restore and scripts/demo-scenarios.mjs. Verified each ID independently, reversed 835 addressing, excluded formats, guide differences, phone widths, unsaved test comparisons, and test usage conflicts with production. No real IDs were used. Receipt hash checks still run in the archive indexer. A generated example is never archive evidence.

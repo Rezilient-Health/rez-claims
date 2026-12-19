@@ -34,10 +34,26 @@ await browserSandbox(async ({ url, root, db }) => {
         await checkPhonePanel(page, panel);
       }
       await page.setViewportSize({ width: 320, height: 770 });
+      await click('Test routes');
+      const comparison = panel.getByRole('region', { name: 'Route comparison' });
+      const results = (status) => comparison.locator('summary [data-result="' + status + '"]').count();
+      assert.equal(await results('Incomplete'), 3);
+      await click('Example IDs');
+      assert.equal(await results('Matched'), 3);
+      await comparison.getByText('835 · Outbound', { exact: true }).click();
+      await comparison.getByText('View generated 835 segments').click();
+      await comparison.getByText(/GS[*]HP[*]SYN-CLAIMS/).waitFor();
+      await checkResizing(page, panel);
+      await checkPhonePanel(page, panel);
+      await click('Identifiers');
+      assert.equal(await field('Partner interchange ID').inputValue(), '');
+      await click('Delivery');
       await field('Route alias').fill('SYN-LAB');
       await click('Identifiers');
       await field('Partner ISA qualifier').fill('ZZ');
       await field('Partner interchange ID').fill('SYN-LAB');
+      await click('Test routes');
+      assert.equal(await results('Mismatch'), 3);
       await click('Responses');
       await field('TA1 · Interchange').selectOption('On error');
       await click('Save draft');
@@ -71,6 +87,9 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(await field('Version history').inputValue(), '3');
       await field('Partner template').selectOption('new exchange|group b|production');
       assert.equal(await field('Environment').inputValue(), 'Production');
+      await click('Test routes');
+      assert.equal(await results('Mismatch'), 3);
+      assert.equal(await panel.getByRole('button', { name: 'Example IDs' }).count(), 0);
       const saved = (await local.ediVersions()).find((v) => v.profile.partner === 'New Exchange');
       assert.deepEqual(await Promise.all(['SFTP', 'HTTPS'].map(async (transport) =>
         (await post({ ...saved.profile, transport }, 1)).status())).then((s) => s.sort()), [200, 409]);

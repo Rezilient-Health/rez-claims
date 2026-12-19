@@ -21,3 +21,14 @@
   .edi-library .claim-button {flex:1 1 135px}
   .edi-summary>div {width:100%}
 }
+.edi-examples {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.edi-examples p {margin:0;font-size:14px}
+.edi-result {min-width:0;border:1px solid #cbd9e8;border-radius:12px;padding:6px 14px}
+.edi-result summary {display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:46px;color:var(--rez-action-blue);flex-wrap:wrap}
+.edi-result summary::-webkit-details-marker {display:none}
+.edi-result [data-result] {color:#485f7b;font-weight:600;font-size:13px}
+.edi-result :is([data-result=Match],[data-result=Matched]) {color:#126944}
+.edi-result :is([data-result=Mismatch],[data-result=Different],[data-result=Incomplete],[data-result=Missing]) {color:#8a4900}
+.edi-result p {margin:8px 0}
+.edi-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:6px;padding:12px 0;border-top:1px solid #e0eaf6;font-size:14px}
+.edi-result pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f8ff;padding:12px;border-radius:8px;font-size:13px}

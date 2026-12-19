@@ -1,0 +1,79 @@
+import { inspectRouteEnvelope } from './routeEnvelope.js';
+import { tokenize } from './envelope.js';
+
+// Fixed test envelopes independent of the profile under review.
+// Truncated transaction bodies exercise routing only. Never submit these examples.
+export const exampleIds = {
+  partnerQualifier: 'ZZ', partnerIsa: 'SYN-PARTNER', partnerGs: 'SYN-INBOX',
+  rezQualifier: 'ZZ', rezIsa: 'SYN-REZ', rezGs: 'SYN-CLAIMS', payerId: 'SYN-PLAN',
+} as const;
+const guides = { '837P': '005010X222A1', '837I': '005010X223A2', '835': '005010X221A1' };
+type Format = keyof typeof guides;
+type Profile = Record<keyof typeof exampleIds, string> & {
+  professional: boolean; institutional: boolean; remittance: boolean;
+  environment: 'Test' | 'Production'; guides: Record<Format, string>;
+};
+
+function sample(format: Format) {
+  const outbound = format === '835';
+  const facility = format === '837I';
+  const control = outbound ? '000000103' : facility ? '000000102' : '000000101';
+  const body = outbound
+    ? ['BPR*I*75*C*NON', 'TRN*1*SYN-TRACE', 'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN',
+       'N1*PE*SAMPLE PROVIDER', 'CLP*SYN-P*1*100*75*0', 'SVC*HC:99213*100*75', 'CAS*CO*45*25']
+    : ['NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN', facility ? 'CLM*SYN-I*150' : 'CLM*SYN-P*100',
+       'LX*1', facility ? 'SV2*0450**150*UN*1' : 'SV1*HC:99213*100*UN*1'];
+  return [
+    ['ISA','00',' '.repeat(10),'00',' '.repeat(10),'ZZ',(outbound ? 'SYN-REZ' : 'SYN-PARTNER').padEnd(15),
+      'ZZ',(outbound ? 'SYN-PARTNER' : 'SYN-REZ').padEnd(15),'261218','1200','^','00501',control,'0','T',':'].join('*'),
+    'GS*' + (outbound ? 'HP*SYN-CLAIMS*SYN-INBOX' : 'HC*SYN-INBOX*SYN-CLAIMS') + '*20261218*1200*1*X*' + guides[format],
+    outbound ? 'ST*835*0001' : 'ST*837*0001*' + guides[format], ...body,
+    'SE*' + (body.length + 2) + '*0001', 'GE*1*1', 'IEA*1*' + control, '',
+  ].join('~');
+}
+
+export function compareExamples(profile: Profile) {
+  const partner = { qualifier: profile.partnerQualifier, interchangeId: profile.partnerIsa, applicationId: profile.partnerGs };
+  const rez = { qualifier: profile.rezQualifier, interchangeId: profile.rezIsa, applicationId: profile.rezGs };
+  return (['837P', '837I', '835'] as const).map((format) => {
+    const outbound = format === '835';
+    const enabled = outbound ? profile.remittance : format === '837P' ? profile.professional : profile.institutional;
+    const text = sample(format);
+    const bytes = new TextEncoder().encode(text);
+    const { segments } = tokenize(bytes);
+    const isa = segments[0]!, gs = segments[1]!;
+    const payer = outbound ? segments.find(s => s[0] === 'REF' && s[1] === '2U')?.[2]
+      : segments.find(s => s[0] === 'NM1' && s[1] === 'PR')?.[9];
+    const sender = outbound ? rez : partner, receiver = outbound ? partner : rez;
+    const compare = (field: string, expected: string, actual?: string) => ({
+      field, expected, actual, status: !expected ? 'Missing' : expected === actual ? 'Match' : 'Different',
+    });
+    const checks = [
+      compare('Usage', profile.environment === 'Test' ? 'T' : 'P', isa[15]),
+      compare('Guide', profile.guides[format], gs[8]),
+      compare('Sender qualifier', sender.qualifier, isa[5]),
+      compare('Sender ID', sender.interchangeId, isa[6]?.trimEnd()),
+      compare('Sender application', sender.applicationId, gs[2]),
+      compare('Receiver qualifier', receiver.qualifier, isa[7]),
+      compare('Receiver ID', receiver.interchangeId, isa[8]?.trimEnd()),
+      compare('Receiver application', receiver.applicationId, gs[3]),
+      compare('Payer ID', profile.payerId, payer),
+    ];
+    let status = 'Excluded';
+    if (enabled) {
+      try {
+        inspectRouteEnvelope(bytes, {
+          usage: profile.environment === 'Test' ? 'T' : 'P', direction: outbound ? 'outbound' : 'inbound',
+          sender, receiver, interchangeVersion: '00501',
+          guides: [{ group: outbound ? 'HP' : 'HC', version: profile.guides[format], format }],
+        });
+        status = 'Matched';
+      } catch {
+        status = 'Check envelope';
+      }
+      if (checks.some(c => c.status === 'Different')) status = 'Mismatch';
+      else if (checks.some(c => c.status === 'Missing')) status = 'Incomplete';
+    }
+    return { format, outbound, status, checks: enabled ? checks : [], text: enabled ? text : '' };
+  });
+}
