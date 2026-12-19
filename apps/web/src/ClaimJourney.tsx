@@ -1,4 +1,5 @@
-import { ledgerMatches, payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
+import { localLedgerHold } from './claimTasks.js';
+import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
@@ -11,7 +12,7 @@ export function journey(c: Claim, b: Batch) {
     approved = c.claim === 'APPROVED',
     held = c.claim === 'HELD';
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
-  const ledgerHold = approved && !returned && !ledgerMatches(b);
+  const ledgerHold = !!localLedgerHold(c, b);
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
   const blocked = traceBlocked(b, c.id);
   const missingComparison =

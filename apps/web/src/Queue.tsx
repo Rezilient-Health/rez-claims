@@ -1,6 +1,6 @@
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { receiptAge, ReceiptAge } from './ReceiptAge.js';
-import { claimTasks, reservationHold, teamNames, phases, taskLabel } from './claimTasks.js';
+import { claimTasks, ledgerHold, reservationHold, teamNames, phases, taskLabel } from './claimTasks.js';
 import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useQuery } from '@tanstack/react-query';
@@ -15,7 +15,7 @@ const icons = ['Pending', 'In review', 'Escalated', 'Reviewed'] as const;
 const group = (r: CaseRow): number =>
   r.escalated
     ? 2
-    : reservationHold(r) || r.approvalAuditIssue || r.bankIssue || r.responseIssue || r.acknowledgmentIssue || r.referenceIssues?.length
+    : ledgerHold(r) || reservationHold(r) || r.approvalAuditIssue || r.bankIssue || r.responseIssue || r.acknowledgmentIssue || r.referenceIssues?.length
       ? 1
       : r.claim === 'REVIEW'
         ? 0
@@ -339,7 +339,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
                   </td>
                   <td data-field="Billed">{r.billed === null ? '—' : money(r.billed)}</td>
                   <td data-field="Status">
-                    {reservationHold(r) || r.approvalAuditIssue
+                    {ledgerHold(r) || reservationHold(r) || r.approvalAuditIssue
                       ? 'Payment paused'
                       : r.returned
                       ? 'Returned'

@@ -1280,6 +1280,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {tab === 'Payments' && !paymentFocus && (
         <>
+          {location.state?.fromReviewQueue && (
+            <button className="claim-button" onClick={() => goTo(-1)}>Back to review queue</button>
+          )}
           {simulation && allowed(role, 'group') && (
             <PaymentRehearsal finance={role === 'finance'} />
           )}

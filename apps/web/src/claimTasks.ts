@@ -1,4 +1,4 @@
-import { payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
 
@@ -50,7 +50,22 @@ export function reservationHold(row: CaseRow) {
 
 // One claim can have independent bank and clearinghouse tasks. Routing is for
 // navigation only. Command permissions and evidence checks remain authoritative.
-export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): Task[] {
+export function ledgerHold(row: CaseRow) {
+  return row.claim === 'APPROVED' && !!(row.ledgerIssue || row.ledgerWait);
+}
+
+export function localLedgerHold(claim: LocalClaim, batch: LocalRuns[number]) {
+  if (claim.claim !== 'APPROVED') return;
+  if (claimLedgerIssue(batch.ledger, claim.id)) return 'posting';
+  if (claim.payment !== 'RECONCILED' && !claim.events.some((e) => e.action === 'PAYMENT_RETURNED') &&
+      !ledgerMatches(batch)) return 'run';
+}
+
+export function claimTasks(
+  c: State & (CaseRow | LocalClaim),
+  blocked = false,
+  localHold?: ReturnType<typeof localLedgerHold>,
+): Task[] {
   const local = 'documents' in c;
   const docs = local
     ? c.documents.map((d) => ({
@@ -94,6 +109,8 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
   if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
   if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];
   const tasks: Task[] = [];
+  const postingDisputed = local ? localHold === 'posting' : !!c.ledgerIssue;
+  const waiting = local ? !!localHold : ledgerHold(c);
   const reviewed = local ? !!rejectionReview(c) : c.rejectionReviewed;
   const remit = docs.find((d) => d.kind === '835');
   if (c.responseIssue || c.remit === 'REJECTED' || remit?.state === 'Failed')
@@ -116,8 +133,15 @@ export function claimTasks(c: State & (CaseRow | LocalClaim), blocked = false): 
         ? task('Remittance', 'automation', 'Verify response')
         : task('Remittance', 'admin', c.pendingReply ? 'Confirm archived 835 reply' : 'Match 835 response'),
     );
-  else if (c.remit !== 'ACKNOWLEDGED' && (remit || c.payment === 'SETTLED'))
+  else if (!postingDisputed &&
+    c.remit !== 'ACKNOWLEDGED' && (remit || c.payment === 'SETTLED'))
     tasks.push(task('Remittance', 'automation', 'Publish 835'));
+  // A ledger hold interrupts payment, but Operations can still follow up
+  // on a sent or rejected 835. Do not advertise publication of a held file.
+  if (waiting) {
+    const finance = task('Payment', 'finance', 'Verify run ledger');
+    return [finance, ...tasks];
+  }
   // Returning a bank transfer does not close the clearinghouse investigation.
   if (returned) return [...tasks, task('Reconciliation', 'finance', 'Follow up on return')];
   switch (c.payment) {

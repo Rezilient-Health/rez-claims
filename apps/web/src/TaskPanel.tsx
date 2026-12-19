@@ -1,6 +1,6 @@
 import type { LocalRuns, Operator } from '@rez-claims/contracts';
 import { Link } from 'react-router-dom';
-import { claimTasks, roleLabel, teamNames } from './claimTasks.js';
+import { claimTasks, localLedgerHold, roleLabel, teamNames } from './claimTasks.js';
 import { traceBlocked } from './ReservationGroups.js';
 type Batch = LocalRuns[number];
 export function TaskPanel({
@@ -12,7 +12,7 @@ export function TaskPanel({
   batch: Batch;
   role: Operator;
 }) {
-  const tasks = claimTasks(claim, traceBlocked(batch, claim.id));
+  const tasks = claimTasks(claim, traceBlocked(batch, claim.id), localLedgerHold(claim, batch));
   return (
     <section className="claim-tasks" aria-label="Claim responsibilities">
       {tasks.map((t) => {

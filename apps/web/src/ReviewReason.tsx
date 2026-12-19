@@ -1,4 +1,4 @@
-import { reservationHold } from './claimTasks.js';
+import { ledgerHold, reservationHold } from './claimTasks.js';
 import { remittanceGuidance } from './remittanceProblem.js';
 import { QueueNavigation } from './queueNavigation.js';
 import { useContext, useEffect, useRef } from 'react';
@@ -73,6 +73,16 @@ export const notes: Record<string, Note> = {
     'Check approval audit',
     'The approval or reservation could not be verified against the audit trail.',
     'Finance should compare the reviewer approval, reservation and any payout authorization. Ask Operations to verify the signed records before continuing.',
+  ],
+  LEDGER_CONFLICT: [
+    'Check run ledger',
+    'The run ledger could not verify this payment or its funding.',
+    'Finance should compare the original postings with claim history before continuing.',
+  ],
+  LEDGER_WAIT: [
+    'Run funding paused',
+    'Another posting in this run needs verification. This claim has no posting discrepancy of its own.',
+    'Review the affected posting with Finance, then refresh this run before continuing.',
   ],
   BANK_HISTORY_CONFLICT: [
     'Check bank history',
@@ -280,6 +290,7 @@ const red = new Set([
   'BANK_PAYOUT_REJECTED',
   'APPROVAL_AUDIT_CONFLICT',
   'BANK_HISTORY_CONFLICT',
+  'LEDGER_CONFLICT',
   'REMITTANCE_MISMATCH',
   'ACKNOWLEDGMENT_MISMATCH',
   'PATIENT_LINK_MISMATCH',
@@ -317,6 +328,7 @@ export function reasons(row: CaseRow) {
         : row.bankIssue
           ? ['BANK_HISTORY_CONFLICT']
           : []),
+      ...(ledgerHold(row) ? [row.ledgerIssue ? 'LEDGER_CONFLICT' : 'LEDGER_WAIT'] : []),
       ...(row.responseIssue ? ['REMITTANCE_MISMATCH'] : []),
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),
@@ -411,6 +423,12 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
           </section>
         );
       })}
+      {ledgerHold(row) && (
+        <Link className="claim-button" state={{ fromReviewQueue: !!origin }}
+          to={'/operations?tab=Payments&run=' + row.batch}>
+          Review run ledger
+        </Link>
+      )}{' '}
       {(reservationHold(row) || row.approvalAuditIssue) && (
         <Link
           className="claim-button"

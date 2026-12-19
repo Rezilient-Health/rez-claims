@@ -1586,7 +1586,10 @@ export function createLocalClaims(
         })),
         rows: batches.flatMap((b) =>
           b.claims.map((c) => {
-            const ledgerIssue = claimLedgerIssue(ledgers.get(b.id), c.id);
+            const ledger = ledgers.get(b.id);
+            const ledgerIssue = claimLedgerIssue(ledger, c.id);
+            const ledgerWait = !ledgerIssue && !ledger?.balances && c.claim_state === 'APPROVED' &&
+              c.payment_state !== 'RECONCILED';
             const history = eventsByClaim.get(c.id) ?? [];
             const amount = c.review ? LocalReview.parse(c.review).total : null;
             const invalidReservation = blockedMembers.has(c.id) ||
@@ -1626,6 +1629,7 @@ export function createLocalClaims(
               ),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
+              ...(ledgerWait && !history.some((e) => e.action === 'PAYMENT_RETURNED') ? { ledgerWait: true } : {}),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
               ...(replyIssues.has(c.id) ? { responseIssue: true, ...replyIssues.get(c.id) } :
                 pending.has(c.id) ? { pendingReply: pending.get(c.id) } : {}),
