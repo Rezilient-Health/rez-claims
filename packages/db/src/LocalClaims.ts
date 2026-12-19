@@ -601,18 +601,18 @@ export function createLocalClaims(
         throw Error('INVALID_REVIEW_UPDATE');
       let comparison;
       if (command.prior) {
-        const { id: priorId, version, finding } = command.prior;
+        const { id: priorId, version, finding, reassesses } = command.prior;
         if (specialist || command.investigation || owner !== 'REVIEWER' ||
             operation !== (c.owner ? 'NOTE' : 'ASSIGN') || note !== priorNotes[finding])
           throw Error('INVALID_REVIEW_UPDATE');
-        const { current, candidates } = await priorClaims(tx, { id, search: '' }, priorId);
+        const { current, candidates } = await priorClaims(tx, { id, search: '' }, priorId, reassesses);
         const prior = candidates[0];
         if (!prior || prior.version !== version) throw Error('STALE');
-        comparison = { current, prior, finding };
+        comparison = { current, prior, finding, ...(reassesses ? { reassesses } : {}) };
       } else if (Object.values(priorNotes).includes(note)) throw Error('INVALID_REVIEW_UPDATE');
       if (command.investigation) {
         const historyChecks = await checkedUpdates(tx, [id]);
-        if (historyChecks.some((u) => 'comparisonStatus' in u && u.comparisonStatus !== 'VERIFIED'))
+        if (historyChecks.some((u) => u.comparisonStatus === 'UNVERIFIED' || (u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy)))
           throw Error('INVALID_REVIEW_UPDATE');
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
         if (!plan || plan.operation !== operation || plan.owner !== owner || plan.note !== note)

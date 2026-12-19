@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.46 flag disputed prior comparisons for follow-up in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.47 guide reviewers through follow-up on historical comparisons · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E2.47** — Show status changes and record an audited reassessment of a historical comparison without clearing the hold.
 - [x] **E2.46** — Identify disputed comparisons in the queue and verify Operations routing and recovery.
 - [x] **E2.45** — Verify signed prior comparisons before and after restoring the synthetic recovery handoff.
 - [x] **E2.44** — Verify saved comparisons against both submissions and the reviewer audit record before showing advice.

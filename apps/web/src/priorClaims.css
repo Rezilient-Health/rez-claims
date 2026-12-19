@@ -46,3 +46,13 @@
   cursor: pointer;
   font-weight: 600;
 }
+
+.prior-change {
+  margin-block: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #d6e1ef;
+  overflow-wrap: anywhere;
+}
+.prior-change .prior-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.prior-change .run-button { margin-top: 12px; }

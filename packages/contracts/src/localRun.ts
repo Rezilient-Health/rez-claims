@@ -103,7 +103,9 @@ export const PriorResults = z.strictObject({
 });
 export type PriorResults = z.infer<typeof PriorResults>;
 const finding = z.enum(['RELATED', 'DISTINCT', 'UNCERTAIN']);
-export const PriorComparison = z.strictObject({ current: PriorSnapshot, prior: PriorSnapshot, finding });
+export const PriorComparison = z.strictObject({ current: PriorSnapshot, prior: PriorSnapshot, finding,
+  reassesses: z.int().positive().optional(),
+});
 export const ComparisonStatus = z.enum(['VERIFIED', 'HISTORICAL', 'UNVERIFIED']);
 export const priorNotes = {
   RELATED: 'Prior submission appears related. Verify the encounter before resolution.',
@@ -128,7 +130,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('review_update'),
-    prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding }).optional(),
+    prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -336,6 +338,8 @@ export const LocalRuns = z.array(
             acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
             comparisonStatus: ComparisonStatus.optional(),
+            reassessedBy: z.int().positive().optional(),
+            latestPrior: PriorSnapshot.pick({ state: true, payment: true, version: true }).optional(),
             comparison: PriorComparison.nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),

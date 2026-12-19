@@ -195,7 +195,7 @@ model local_comparison_audit {
  action String
  evidence Json
  @@unique([claim_id,revision])
- @@unique([claim_id,prior_id])
+ // comparison_successor expression index is maintained by the SQL migration.
  @@index([prior_id],map:"comparison_history")
 }
 model local_review_actions {

@@ -34,7 +34,7 @@ function snapshot(row: Claim) {
 
 // The synthetic registry has one namespace. A future tenant boundary must come
 // from verified enrollment and access grants, never the submitted payer alone.
-export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string) {
+export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string, reassesses?: number) {
   const current = await tx.local_claims.findUniqueOrThrow({ where: { id: query.id }, include });
   if (!current.person_id || current.claim_state !== 'HELD' || current.escalated ||
       (current.owner && current.owner !== 'REVIEWER') ||
@@ -53,6 +53,15 @@ export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string
     original = checks.links.get(current.id) ?? null;
     if (!original) throw Error('STALE');
   }
+  if (reassesses !== undefined) {
+    if (!confirmId) throw Error('STALE');
+    const history = await checkedUpdates(tx, [current.id]);
+    const previous = history.find((u) => u.revision === reassesses);
+    if (!previous || previous.comparisonStatus !== 'HISTORICAL' || previous.reassessedBy ||
+        history.some((u) => u.comparisonStatus === 'UNVERIFIED') ||
+        PriorComparison.parse(previous.comparison).prior.id !== confirmId)
+      throw Error('STALE');
+  }
   const term = query.search.toLowerCase();
   const matches = await tx.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM local_claims c
@@ -62,10 +71,10 @@ export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string
       AND b.s3_demo=${current.batch.s3_demo} AND c.id<>${current.id}::uuid
       AND (c.id=${original}::uuid OR (c.batch_id<>${current.batch_id}::uuid
         AND f.received_at < ${current.receipt.received_at}))
-      AND NOT EXISTS (SELECT 1 FROM local_comparison_audit p
+      AND (${reassesses !== undefined} OR (NOT EXISTS (SELECT 1 FROM local_comparison_audit p
         WHERE p.claim_id=${current.id}::uuid AND p.prior_id=c.id)
       AND NOT EXISTS (SELECT 1 FROM local_review_actions a WHERE a.claim_id=${current.id}::uuid
-        AND a.comparison->'prior'->>'id'=c.id::text)
+        AND a.comparison->'prior'->>'id'=c.id::text)))
       AND (strpos(c.id::text,${term})>0 OR strpos(lower(c.canonical->>'claimReference'),${term})>0)
       ${confirmId ? Prisma.sql`AND c.id=${confirmId}::uuid` : Prisma.empty}
     ORDER BY (c.id=${original}::uuid) DESC,f.received_at DESC,c.id LIMIT 11
@@ -128,7 +137,11 @@ function checkComparison(link: Proof) {
       historical = true;
     }
   }
-  return { comparison, comparisonStatus: historical ? 'HISTORICAL' as const : 'VERIFIED' as const };
+  return { comparison,
+    ...(historical ? { latestPrior: {
+      state: prior.claim_state, payment: prior.payment_state, version: prior.version,
+    } } : {}),
+    comparisonStatus: historical ? 'HISTORICAL' as const : 'VERIFIED' as const };
 }
 
 export async function checkedComparisons(tx: Tx, where: Prisma.local_comparison_auditWhereInput) {
@@ -158,11 +171,21 @@ export async function checkedUpdates(tx: Tx, claims: string[]) {
   const updates = await tx.local_review_actions.findMany({ where, orderBy: { revision: 'asc' } });
   const links = await checkedComparisons(tx, where);
   const byRevision = new Map(links.map((l) => [l.claim + '/' + l.revision, l.result]));
-  return updates.map<(typeof updates)[number] & { comparisonStatus?: 'UNVERIFIED' | 'HISTORICAL' | 'VERIFIED' }>((u) => {
+  const successors = new Map<string, number>();
+  for (const { claim, revision, result } of links) {
+    if ('comparison' in result && result.comparison.reassesses)
+      successors.set(claim + '/' + result.comparison.reassesses, revision);
+  }
+  return updates.map<(typeof updates)[number] & {
+    comparisonStatus?: 'UNVERIFIED' | 'HISTORICAL' | 'VERIFIED';
+    reassessedBy?: number;
+    latestPrior?: { state: string; payment: string; version: number };
+  }>((u) => {
     const result = byRevision.get(u.claim_id + '/' + u.revision);
     if (!result && u.comparison === null) return u;
     if (!result || !('comparison' in result))
       return { ...u, ...unverified, comparison: null, note: 'Prior comparison could not be verified.' };
-    return { ...u, ...result };
+    const successor = successors.get(u.claim_id + '/' + u.revision);
+    return { ...u, ...result, ...(successor ? { reassessedBy: successor } : {}) };
   });
 }

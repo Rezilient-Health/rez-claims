@@ -237,6 +237,63 @@ export async function verifyPriorClaims(store, db) {
     } finally {
       signed.close();
     }
+    const readHeld = async () =>
+      (await store.list(undefined, last.id))[0].claims.find((c) => c.id === held.id);
+    const before = await readHeld();
+    const historical = before.updates.find((u) => u.comparisonStatus === 'HISTORICAL');
+    assert.equal(historical.latestPrior.state, 'APPROVED');
+    const follow = { ...action, id: held.id, operation: 'NOTE', version: before.version,
+      prior: { ...action.prior, id: original.id, version: historical.latestPrior.version,
+        reassesses: historical.revision } };
+    await assert.rejects(store.command(follow, 'finance'), /ROLE_DENIED/);
+    for (const override of [{ version: original.version }, { id: previous.id },
+      { reassesses: before.updates.at(-1).revision }]) {
+      await assert.rejects(store.command({ ...follow, prior: { ...follow.prior, ...override } },
+        'reviewer'), /STALE/);
+    }
+    await page.goto(root + '/operations?tab=Exceptions&claim=' + held.id);
+    await history.click();
+    const change = page.locator('.prior-change');
+    await change.getByText(/Review · Payment/).waitFor();
+    await change.getByText(/Approved · Payment/).waitFor();
+    await change.getByRole('button', { name: 'Reassess comparison' }).click();
+    const save = change.getByRole('button', { name: 'Save reassessment' });
+    assert.ok(await save.isDisabled());
+    await change.getByLabel('Updated finding').selectOption('DISTINCT');
+    await checkPhonePanel(page, change);
+    await save.click();
+    await change.waitFor({ state: 'detached' });
+    const updated = await readHeld();
+    assert.equal(updated.claim, 'HELD');
+    assert.equal(updated.payment, 'NONE');
+    assert.equal(updated.duplicateOf, original.id);
+    assert.equal(updated.updates.length, before.updates.length + 1);
+    const newest = updated.updates.at(-1);
+    assert.equal(newest.comparisonStatus, 'VERIFIED');
+    assert.equal(newest.comparison.finding, 'DISTINCT');
+    assert.equal(newest.comparison.reassesses, historical.revision);
+    assert.equal(updated.updates.find((u) => u.revision === historical.revision).reassessedBy, newest.revision);
+    const records = await comparisonEvents(original.id);
+    assert.equal(records.length, 2);
+    assert.deepEqual(records.find((e) => e.id === historyEvent.id), historyEvent);
+    assert.deepEqual(records.find((e) => e.id !== historyEvent.id).comparison, newest.comparison);
+    assert.equal((await store.priorClaims({ id: held.id, search: original.id })).candidates.length, 0);
+    await assert.rejects(store.command({ ...follow, version: updated.version }, 'reviewer'), /STALE/);
+    await page.reload();
+    await history.click();
+    await page.getByText(/Saved comparisons · 2/).waitFor();
+    assert.equal(await change.count(), 0);
+    await page.goto(root + '/runs?batch=' + last.id + '&claim=' + held.id);
+    await inspect();
+    await investigation.getByText(/reviewer found separate visits likely/).first().waitFor();
+    await db.query("UPDATE audit_events SET actor='unexpected' WHERE id=$1", [historyEvent.id]);
+    assert.equal((await readHeld()).comparisonIssue, true);
+    await page.reload();
+    await inspect();
+    await investigation.getByText(/Comparison unverified/).first().waitFor();
+    await db.query('UPDATE audit_events SET actor=$2 WHERE id=$1', [historyEvent.id, historyEvent.actor]);
+    await verifyRouting(false);
+    console.log('Historical reassessment, role, stale pair, mobile and immutable audit checks passed.');
     console.log('Prior claim search, role checks, stale and damaged evidence, mobile confirmation and retained history passed.');
   } finally {
     await browser.close();

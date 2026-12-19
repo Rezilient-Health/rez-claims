@@ -43,11 +43,53 @@ export function PriorPair({ current, prior }: { current: Snapshot; prior: Snapsh
   );
 }
 
-export function PriorClaims({ claim, disabled, send }: {
+type ReviewProps = {
   claim: Claim;
   disabled: boolean;
   send: (command: LocalCommand) => void;
-}) {
+};
+
+function Reassessment({ claim, disabled, send, entry }: ReviewProps & { entry: Claim['updates'][number] }) {
+  const [active, open] = useState(false);
+  const [finding, choose] = useState<keyof typeof findings | ''>('');
+  const { comparison, latestPrior, revision } = entry;
+  if (!comparison || !latestPrior || entry.reassessedBy || entry.comparisonStatus !== 'HISTORICAL') return null;
+  const { prior, current } = comparison;
+  return (
+    <section className="prior-change" aria-label="Earlier claim status changed">
+      <strong>Earlier claim changed · {prior.id.slice(0, 8)}</strong>
+      <p>Previous finding · {findings[comparison.finding]}</p>
+      <div className="prior-pair">
+        <div><b>When compared</b><p>{human(prior.state)} · Payment {human(prior.payment)}</p></div>
+        <div><b>Now</b><p>{human(latestPrior.state)} · Payment {human(latestPrior.payment)}</p></div>
+      </div>
+      <button className="claim-button" aria-expanded={active} onClick={() => {
+        choose(''); open(!active);
+      }}>{active ? 'Cancel reassessment' : 'Reassess comparison'}</button>
+      {active && <>
+        <PriorPair current={{ ...current, state: claim.claim, payment: claim.payment }}
+          prior={{ ...prior, ...latestPrior }} />
+        <label>Updated finding
+          <select value={finding} onChange={(e) => choose(e.target.value as typeof finding)}>
+            <option value="">Choose a finding</option>
+            {Object.entries(findings).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </label>
+        <p>Saving keeps both findings in history. The claim stays on hold.</p>
+        <button className="run-button" disabled={!finding || disabled} onClick={() => {
+          if (finding) send({
+            action: 'review_update', id: claim.id, version: claim.version,
+            operation: claim.owner ? 'NOTE' : 'ASSIGN', owner: 'REVIEWER',
+            note: priorNotes[finding],
+            prior: { id: prior.id, version: latestPrior.version, finding, reassesses: revision },
+          });
+        }}>Save reassessment</button>
+      </>}
+    </section>
+  );
+}
+
+export function PriorClaims({ claim, disabled, send }: ReviewProps) {
   const [active, open] = useState(false);
   const [search, filter] = useState('');
   const [selected, select] = useState('');
@@ -71,11 +113,15 @@ export function PriorClaims({ claim, disabled, send }: {
       return result;
     },
   });
-  const saved = claim.updates.filter((u) => u.comparison).length;
+  const saved = claim.updates.filter((u) => u.comparison && !u.reassessedBy).length;
   const result = query.isError ? undefined : query.data;
   const prior = result?.candidates.find((item) => item.id + '/' + item.version === selected);
   return (
     <section className="prior-search" aria-label="Prior claim review">
+      {!claim.comparisonIssue && claim.updates.map((entry) => (
+        <Reassessment key={entry.revision + '/' + entry.latestPrior?.version} entry={entry}
+          claim={claim} disabled={disabled} send={send} />
+      ))}
       <button className="claim-button" aria-expanded={active} onClick={() => open(!active)}>
         {active ? 'Close comparison' : 'Compare prior claims'}
       </button>

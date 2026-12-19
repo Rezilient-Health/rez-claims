@@ -3,7 +3,7 @@ import { PriorPair } from './PriorClaims.js';
 
 type Claim = LocalRuns[number]['claims'][number];
 type Entry = Claim['updates'][number];
-type Record = Pick<Entry, 'comparisonStatus' | 'comparison'>;
+type Record = Pick<Entry, 'comparisonStatus' | 'comparison' | 'reassessedBy'>;
 const finding = {
   RELATED: 'Possibly related',
   DISTINCT: 'Appears separate',
@@ -13,12 +13,12 @@ const finding = {
 export function comparisonWarning(claim: Claim) {
   if (claim.updates.some((u) => u.comparisonStatus === 'UNVERIFIED'))
     return 'Operations must verify the saved comparison against both 837s and the reviewer audit event.';
-  if (claim.updates.some((u) => u.comparisonStatus === 'HISTORICAL'))
+  if (claim.updates.some((u) => u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy))
     return 'A claim or payment status changed after comparison. Check the latest claim history before deciding.';
 }
 
 export function comparisonAdvice(claim: Claim) {
-  const entries = claim.updates.filter((u) => u.comparisonStatus === 'VERIFIED' && u.comparison);
+  const entries = claim.updates.filter((u) => u.comparisonStatus === 'VERIFIED' && !u.reassessedBy && u.comparison);
   if (!entries.length) return;
   if (claim.scenario === 'possible-duplicate') {
     const match = entries.find((u) => u.comparison?.prior.id === claim.duplicateOf);
@@ -51,7 +51,8 @@ export function ComparisonEvidence({ entry, audit = false }: { entry: Record; au
     <details className="comparison-proof">
       <summary>{audit ? 'Reviewer comparison' : 'Saved comparison'} · {prior.id.slice(0, 8)}</summary>
       <p><b>Reviewer finding · {finding[comparison.finding]}</b></p>
-      {comparisonStatus === 'HISTORICAL' && <p>Historical snapshot. Claim or payment status has changed since confirmation.</p>}
+      {comparison.reassesses && <p>Reassessment of review {comparison.reassesses}. The original finding remains in history.</p>}
+      {entry.reassessedBy ? <p>Reassessed in review {entry.reassessedBy}.</p> : comparisonStatus === 'HISTORICAL' && <p>Historical snapshot. Claim or payment status has changed since confirmation.</p>}
       <p>At confirmation · {fields.map(([name, same]) => name + (same ? ' matches' : ' differs')).join(' · ')}</p>
       <PriorPair current={current} prior={prior} />
       {audit && <p>Current claim · {current.id}<br />Earlier claim · {prior.id}</p>}
