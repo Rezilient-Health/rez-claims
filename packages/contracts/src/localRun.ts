@@ -1,7 +1,7 @@
 import { z } from 'zod';
 // First failed verification step. No raw errors, document bodies or actor IDs.
 export const ResponseProblem = z.enum([
-  'DOCUMENT', 'REJECTION_REVIEW', 'IDENTITY', 'RESERVATION', 'PAYMENT', 'CONTENTS',
+  'DOCUMENT', 'SERVICE_AUDIT', 'REJECTION_REVIEW', 'IDENTITY', 'RESERVATION', 'PAYMENT', 'CONTENTS',
   'PUBLICATION', 'REQUEST', 'ARCHIVE', 'REPLY', 'REPLY_AUDIT', 'RECONCILIATION',
 ]);
 export type ResponseProblem = z.infer<typeof ResponseProblem>;
@@ -25,8 +25,8 @@ export function serviceWork(c: {
   serviceReviewIssue?: boolean | undefined;
   serviceReviews?: { current: boolean }[] | undefined;
 }): ServiceWork | undefined {
-  if (!c.serviceReviewKey) return;
   if (c.serviceReviewIssue) return 'SERVICE_AUDIT_REQUIRED';
+  if (!c.serviceReviewKey) return;
   return c.serviceReviews?.some(r => r.current) ? 'SERVICE_CORRECTION_PENDING' : 'SERVICE_REVIEW_REQUIRED';
 }
 

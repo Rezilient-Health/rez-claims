@@ -459,3 +459,9 @@ In the main Review queue select **Operations** under **Filter by team**. Search 
 | Verify 835 review history | Check the audit trail with Operations before recording another review. |
 
 The general 835 mismatch filter still includes these claims. Specific service filters open the exception review. Other unresolved payment and intake checks stay visible. The worklist contains no disputed service values.
+
+### After restoring an 835 dispute
+
+If **Verify 835 review history** appears, open **Operations service review → Audit trail**. Check that the saved service review belongs to the claim and original 835 and that the audit event identifies the Operations role. Restore missing evidence from a verified backup before continuing. Another confirmation cannot replace the missing record. A matching 835 alone cannot clear this hold.
+
+A changed 835 requires fresh review. Once the original verified evidence is restored, earlier findings remain in the claim history. The normal response checks and Finance reconciliation still apply. Never resend the 835 or repeat a payout to repair an audit gap.

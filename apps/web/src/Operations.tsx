@@ -756,8 +756,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
               {c && batch && (
                 <>
                   {c.responseIssue && <RemittanceReply claim={c} />}
-                  {inExceptions && c.serviceReviewKey && (
-                    <ServiceReview key={c.id + c.version + c.serviceReviewKey}
+                  {inExceptions && (c.serviceReviewKey || c.serviceReviewIssue) && (
+                    <ServiceReview key={c.id + c.version + (c.serviceReviewKey ?? 'audit')}
                       claim={c} batch={batch} role={role} submit={send}
                       disabled={!can('review_services') || !!c.bankIssue || !!reservationWarning ||
                         !paymentRecordsAgree(batch.id, c, focus)} />
@@ -798,7 +798,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       Review bank return
                     </Link>
                   )}
-                  {tab === 'Exceptions' && !c.serviceReviewKey && c.remit !== 'REJECTED' && (
+                  {tab === 'Exceptions' && !c.serviceReviewKey && !c.serviceReviewIssue && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
                       <div>
                         <strong>What happens next · {exceptionTeams(focus).join(' · ')}</strong>
@@ -1307,9 +1307,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 <Link className="claim-button" to={path('Payments', batch.id)}>
                   View payment batch
                 </Link>
-                {(c.serviceReviewKey || exception(focus)) && (
+                {(c.serviceReviewKey || c.serviceReviewIssue || exception(focus)) && (
                   <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
-                    {c.serviceReviewKey ? 'Operations service review' : 'Review exception'}
+                    {c.serviceReviewKey || c.serviceReviewIssue ? 'Operations service review' : 'Review exception'}
                   </Link>
                 )}
               </div>

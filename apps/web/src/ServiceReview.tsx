@@ -13,14 +13,19 @@ export function ServiceReview({ claim, batch, role, submit, disabled }: {
 }) {
   const [confirmed, confirm] = useState(false);
   const key = claim.serviceReviewKey;
+  if (claim.serviceReviewIssue) return (
+    <section className="remit-reply" aria-label="Operations service review">
+      <strong>Operations · Verify 835 review history</strong>
+      <p role="alert">Recording another review is paused. Match the original review to its audit event before resuming.</p>
+      <ClaimAudit local={claim} batch={batch} role={role} />
+    </section>
+  );
   if (!key || !claim.serviceFindings?.length) return null;
   const review = claim.serviceReviews?.find(r => r.current);
   return (
     <section className="remit-reply" aria-label="Operations service review">
       <strong>Operations · {review ? 'Correction pending' : 'Review service discrepancies'}</strong>
-      {claim.serviceReviewIssue ? (
-        <p role="alert">Previous service review could not be verified. Ask Operations to check the audit record before continuing.</p>
-      ) : review ? (
+      {review ? (
         <p>Reviewed {new Date(review.at).toLocaleString()}. Obtain a verified correction before reconciliation.
           This review did not resend the 835 or change the payment.</p>
       ) : !allowed(role, 'review_services') ? (

@@ -15,7 +15,7 @@ import {
 } from '@rez-claims/domain';
 import { verifiedEmployerHistory, enrollmentEvidence } from './employerEvidence.js';
 import { bankFindings, bankIssues, verifyBank, bankPosting, lockBankReference, postedEvent } from './bankEvidence.js';
-import { type PendingReply, expectedReply, labReplyReceipts, responseIssues } from './responseEvidence.js';
+import { type PendingReply, expectedReply, labReplyReceipts, responseIssues, serviceAction, validServiceAudit } from './responseEvidence.js';
 import { acknowledgmentIssues, verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import {
   savedReference,
@@ -267,7 +267,6 @@ async function queueChecks(tx: Tx, batch?: string) {
 `;
 }
 const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60000 };
-const serviceAction = 'SERVICE_CORRECTION_NEEDED';
 function serviceEvidence(c: {
   id: string; parsed: CanonicalClaim | null | undefined; review: unknown;
   documents: { id: string; kind: string; payload: unknown; sha256: string | null }[];
@@ -288,6 +287,7 @@ function serviceReviewView(c: Parameters<typeof serviceEvidence>[0] & {
   approvalAuditIssue: boolean; referenceIssues?: string[];
   serviceReviews: Prisma.local_service_reviewsGetPayload<{ include: { event: true } }>[];
 }) {
+  if (c.responseProblem === 'SERVICE_AUDIT') return { serviceReviewIssue: true as const };
   const evidence = c.responseProblem === 'CONTENTS' && !c.patientIssue && !c.acknowledgmentIssue &&
     !c.approvalAuditIssue && !c.referenceIssues?.length ? serviceEvidence(c) : {};
   if (!c.serviceReviews.length) return evidence;
@@ -318,6 +318,8 @@ async function serviceQueue(
   approvalAudit: ReadonlySet<string>,
 ) {
   const states = new Map<string, ServiceWork>();
+  for (const [id, reason] of replies)
+    if (reason.responseProblem === 'SERVICE_AUDIT') states.set(id, 'SERVICE_AUDIT_REQUIRED');
   const ids = [...replies].filter(([id, reason]) => reason.responseProblem === 'CONTENTS' &&
     !patients.has(id) && !acks.has(id) && !duplicates.has(id) && !approvalAudit.has(id)).map(([id]) => id);
   if (!ids.length) return states;
@@ -340,12 +342,6 @@ async function serviceQueue(
     if (state) states.set(c.id, state);
   }
   return states;
-}
-
-function validServiceAudit(id: string, audit: Prisma.audit_eventsGetPayload<{}>) {
-  return audit.entity === 'local_claim' && audit.entity_id === id && audit.action === serviceAction &&
-    audit.actor === 'simulated operations' &&
-    (audit.employee_id ? audit.employee_role === 'admin' : audit.employee_role === null);
 }
 
 function attribution(employee?: EmployeeAudit) {

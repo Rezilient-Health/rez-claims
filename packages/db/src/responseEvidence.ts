@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from './generated/prisma/client.js';
-import type { ResponseProblem } from '@rez-claims/contracts';
+import { ServiceFinding, type ResponseProblem } from '@rez-claims/contracts';
 import { identityEvidence, RemittanceFailure, verifyRemittance } from './remittanceEvidence.js';
+
+export const serviceAction = 'SERVICE_CORRECTION_NEEDED';
+export function validServiceAudit(id: string, audit: Prisma.audit_eventsGetPayload<{}>) {
+  return audit.entity === 'local_claim' && audit.entity_id === id && audit.action === serviceAction &&
+    audit.actor === 'simulated operations' &&
+    (audit.employee_id ? audit.employee_role === 'admin' : audit.employee_role === null);
+}
 
 const reviews = ['TA1_REJECTION_REVIEWED', '999_REJECTION_REVIEWED'];
 const replies = ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'];
@@ -148,6 +155,15 @@ async function checkResponses(
     where: { entity: 'local_claim', entity_id: claim_id, action: { in: [...reviews, ...replies] } },
     select: { entity_id: true, action: true, actor: true, employee_id: true, employee_role: true },
   });
+  // Check both directions. A partial restore may retain the audit event without
+  // its review, or a linked event may refer to a different claim or role.
+  const serviceAudits = await tx.audit_events.findMany({
+    where: { OR: [
+      { entity: 'local_claim', entity_id: claim_id, action: serviceAction },
+      { service_review: { is: { claim_id } } },
+    ] },
+    include: { service_review: true },
+  });
   const documents = await tx.local_documents.findMany({ where: { claim_id, kind: '835' } });
   const rows = claims.map((c) => ({
     ...c,
@@ -183,6 +199,14 @@ async function checkResponses(
     const responses = c.events.filter((e) => replies.includes(e.action));
     const failure = (): ResponseProblem | null => {
       if (!d || c.documents.length !== 1) return 'DOCUMENT';
+      for (const audit of serviceAudits) {
+        const review = audit.service_review;
+        if (audit.entity_id !== c.id && review?.claim_id !== c.id) continue;
+        if (!review || review.claim_id !== c.id || !validServiceAudit(c.id, audit) ||
+            review.document_id !== d.id || review.revision > c.version ||
+            !ServiceFinding.array().min(1).safeParse(review.findings).success)
+          return 'SERVICE_AUDIT';
+      }
       const decisions = c.events.filter((e) => reviews.includes(e.action));
       const logged = history.filter((a) => a.entity_id === c.id && reviews.includes(a.action));
       const replyAudits = history.filter((a) => a.entity_id === c.id && replies.includes(a.action));
