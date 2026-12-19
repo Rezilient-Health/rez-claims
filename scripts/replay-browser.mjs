@@ -30,6 +30,52 @@ export async function verifyReplays(store, db, worker, stopPolling) {
     });
     assert.equal(blocked.status(), 409);
     assert.deepEqual(await store.list(undefined, disallowed), []);
+    await store.importReference({
+      ...referenceTemplate, version: 'SYN-LAB-EXPIRED',
+      effectiveFrom: '2020-01-01', effectiveThrough: '2020-12-31',
+    });
+    await store.importReference({ ...referenceTemplate, version: 'SYN-LAB-CURRENT' });
+    await page.goto(root + '/operations?tab=Exceptions&claim=' + find('zero-pay').id);
+    const cards = page.locator('.exception-case .evidence-card');
+    await cards.first().waitFor();
+    const positions = () => cards.evaluateAll((els) => els.map((el) => {
+      const { top, width } = el.getBoundingClientRect();
+      return { top, width };
+    }));
+    const closed = await positions();
+    assert.equal(closed.length, 3);
+    assert.ok(closed.every((card) => card.top === closed[0].top));
+    await cards.nth(1).locator('summary').first().click();
+    await cards.last().locator('summary').click();
+    assert.equal(await page.locator('.exception-case .evidence-card[open]').count(), 1);
+    const [history, files, replay] = await positions();
+    assert.ok(replay.top < history.top && history.top === files.top);
+    assert.ok(Math.abs(history.width - files.width) < 1 && replay.width > history.width * 2);
+    const input = page.getByRole('combobox', { name: 'Replay reference' });
+    const submit = page.getByRole('button', { name: 'Replay with references' });
+    await input.fill('missing');
+    await page.getByText('No matching reference version').waitFor();
+    await input.press('Tab');
+    assert.ok(await submit.isDisabled());
+    await input.fill('expired');
+    await page.getByRole('option', { name: 'SYN-LAB-EXPIRED' }).click();
+    await page.getByText(/outside this schedule/).waitFor();
+    assert.ok(await submit.isDisabled());
+    await input.fill('current');
+    await page.getByRole('option', { name: 'SYN-LAB-CURRENT' }).click();
+    await page.getByText(/All submitted service dates/).waitFor();
+    assert.ok(await submit.isEnabled());
+    await checkPhonePanel(page, page.locator('.exception-case'));
+    await submit.click();
+    await page.waitForURL((url) => url.searchParams.get('tab') === 'Claims' && url.searchParams.has('run'));
+    const replayId = new URL(page.url()).searchParams.get('run');
+    await page.getByRole('region', { name: 'Replay comparison' })
+      .getByRole('link', { name: 'Review remaining exception' }).waitFor({ timeout: 65000 });
+    const [zeroRun] = await store.list(undefined, replayId);
+    assert.equal(zeroRun.referenceVersion, 'SYN-LAB-CURRENT');
+    assert.equal(zeroRun.replayOf, find('zero-pay').id);
+    assert.equal(zeroRun.claims.find((c) => c.scenario === 'zero-pay').claim, 'HELD');
+    assert.deepEqual(await original(), before);
     for (const scenario of ['bad-isa', 'unlisted']) {
       const sourceClaim = find(scenario);
       const corrected = scenario === 'bad-isa';

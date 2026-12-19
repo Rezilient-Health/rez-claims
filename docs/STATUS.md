@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.17 validate original 837 fixture amounts and positions before numeric conversion · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.42 searchable replay references and exception evidence cards · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G2.14 surface disputed ledger postings in the Finance review queue |
-| Current item | B2.17 validate original 837 fixture amounts and positions before numeric conversion |
+| Previous item | B2.17 validate original 837 fixture amounts and positions before numeric conversion |
+| Current item | E2.42 searchable replay references and exception evidence cards |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 24352bf |
-| Scope / paths | RP-1724 · Synthetic 837 decoder, worker tests, mixed receipt archive drill. No partner formats or rate changes. |
-| Next concrete step | Compare generated interchange metadata with the existing fixture generator and verify unsupported values stop before indexing. |
+| Branch / base | feat/patient-link-alerts / 04a3e29 |
+| Scope / paths | RP-1743 · Operations exception evidence and replay tests |
+| Next concrete step | Resume generated 837 metadata checks for B2.18 |
 | Next item in phase | B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing |
 | Next queued package | B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.17 evidence below. |
+| Verification | See dated E2.42 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 26 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 390 commits through `24352bf`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 27 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 391 commits through `04a3e29`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1664,3 +1664,7 @@ RP-1724 · Original numeric tokens in generated 837 JSON must contain unsigned i
 Worker build, 258 tests, mixed-receipt-drill --browser and 24 Demo scenarios passed. Five malformed variants retained exact receipts and archived bytes across two indexing attempts with no patients, claims or jobs created. Licensed guides and independently reviewed samples remain open.
 
 RP-1718 · The shared Jira format and posting skills now start work updates from the dated Confluence record. Consolidate the summary and PR evidence before daily Jira approval. Use page IDs to preserve title changes.
+
+### December 18, 2026 — E2.42 searchable replay references and exception evidence cards — awaiting_review
+
+RP-1743 · Operations now groups history, files and eligible replay actions in responsive evidence cards. Replay searches reusable reference versions and checks known service dates in the picker. npm run build, 258 unit tests, 24 Demo claims and isolated Operations passed. Chromium checked 14 scenarios, single-card expansion, 320/390/430 px layouts, invalid searches, expired schedules and a linked zero-payment replay that preserved the original and remained held. Prior-claim matching, AI review of links and final zero-payment policy remain proposals in DECISIONS.md. B2.18 is queued.

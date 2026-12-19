@@ -88,6 +88,14 @@ Earlier actions without a saved comparison say so in the timeline. A pending req
 
 Generated intake steps are labeled separately from walkthrough actions. Demo records confirmed AI referrals and accepted changes, including requests for evidence and rejected matches. It has no authenticated employee identity and does not log opening a panel or dismissing an unsubmitted suggestion. This local rehearsal record has no production retention or tamper-resistance guarantee.
 
+## Check a reference version in Operations
+
+Open **Exceptions** and select the claim. Under **Claim evidence**, use **History** to review events and notes, or **Archive and outbound files** to inspect the receipt and responses. Use **Compare replay** to check a linked result before starting another run.
+
+For eligible held or rejected examples, open **Reprocess in a fresh local run**. Search by version, then select a result. **Baseline references** uses the built-in schedule and eligibility roster. The picker checks submitted service dates against a named schedule’s effective period. A matching date alone cannot confirm a rate or coverage. If dates are missing, the picker says so. Exact duplicates have no replay action.
+
+Replay creates a separate local run with all 14 scenarios. Only the corresponding replacement appears in the comparison. The original keeps its status and audit trail. A zero-dollar result still requires policy review. Selecting a schedule never links a prior encounter or authorizes payment.
+
 ## Resolve the displayed exception
 
 [WM-10479](http://127.0.0.1:4311/demo/flow?claim=WM-10479) opens at provider verification in a fresh walkthrough. Compare the submitted facility, billing provider and service date with the missing roster entry. Choose **Request updated provider roster**. Review the simulated response. Rejecting the match keeps the hold. Confirming the match resumes pricing with the original intake acknowledgments. Approval remains a separate decision.

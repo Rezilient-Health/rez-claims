@@ -490,25 +490,44 @@
   font-size:13px;
 }
 .exception-facts b {display:block; margin-top:5px;color:var(--rez-primary);font-size:15px;}
-.ops .exception-case .op-grid {padding:0;align-items:start;gap:12px;margin-bottom:12px;}
-.exception-evidence {
-  min-width:0;
-  border:1px solid #d6e2f1;
-  border-radius:10px;
-  padding:4px 14px;
+.ops .exception-case :is(.exception-nav button, .tools a.claim-button) {
+  border: 1px solid #b3c9ef;
+  border-radius: 8px;
+  min-height: 44px;
+  background: white;
+  padding: 10px 14px;
+  text-decoration: none;
 }
-.ops .exception-case .exception-evidence > summary {
-  padding:12px 0;
-  font-weight:600;
+.ops .exception-case .exception-nav button:hover,
+.ops .exception-case .tools a.claim-button:hover { background: #f0f5ff; }
+.ops .replay-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
 }
-.exception-case .op-grid .exception-evidence[open] {grid-column:1/-1;}
-.exception-evidence[open] {padding-bottom:14px;}
+.ops .replay-picker .MuiAutocomplete-inputRoot {
+  min-height: 48px;
+  padding-right: 92px;
+}
+.ops .replay-picker .MuiAutocomplete-endAdornment {
+  top: calc(50% - 22px);
+  right: 4px;
+}
+.ops .replay-picker .MuiAutocomplete-endAdornment button {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.ops .replay-picker [role=status] {grid-column: 1 / -1;}
+.ops .replay-picker .run-button {min-height: 44px;}
+.ops .op-grid > section:nth-child(3) {grid-column: 1 / -1;}
 @media(max-width:700px){
   .exception-facts,.exception-teams > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
   .exception-teams button:first-child {grid-column:1/-1;}
   .exception-step .run-button {width:100%;}
-  .ops .exception-case .op-grid {grid-template-columns:minmax(0,1fr);}
-  .exception-evidence .tools {padding:0;}
+  .ops .replay-picker {grid-template-columns:minmax(0,1fr);}
 }
 
 .ops .return-review {

@@ -1,3 +1,5 @@
+import { ReplayReference } from './ReplayReference.js';
+import './evidenceCard.css';
 import { LedgerSummary } from './LedgerSummary.js';
 import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
@@ -164,18 +166,22 @@ function ReturnReview({
   );
 }
 function EvidenceSection({
-  title,
-  folded,
-  children,
+  title, folded, icon, finding, expanded, children,
 }: {
   title: string;
   folded: boolean;
+  icon: 'history' | 'file' | 'automation';
+  finding: string;
+  expanded?: boolean;
   children: ReactNode;
 }) {
   return folded ? (
-    <details className="exception-evidence">
-      <summary>{title}</summary>
-      {children}
+    <details className="evidence-card" name="exception-evidence" open={expanded}>
+      <summary>
+        <span className="evidence-icon"><Icon name={icon} /></span>
+        <span><b>{title}</b><small>{finding}</small></span>
+      </summary>
+      <div className="evidence-body">{children}</div>
     </details>
   ) : (
     <section>
@@ -203,7 +209,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const [page, turn] = useState(0);
   const [file, inspect] = useState<IntakeResponse['receipts'][number]>();
   const [note, showNote] = useState<CaseRow>();
-  const [revision, change] = useState('');
   const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const index = useQuery({
@@ -494,7 +499,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
     turn(0);
     filter('');
     setQuery('');
-    change('');
     if (!mutation.isPending) mutation.reset();
   }
   return (
@@ -683,7 +687,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           : navigate(owner ? { tab, team: owner } : { tab })
                       }
                     >
-                      ‹ {location.state?.fromAlerts ? 'Back to alerts' : 'Back to exceptions'}
+                      {location.state?.fromAlerts ? 'Back to alerts' : 'Back to exceptions'}
                     </button>
                     {preview(focus)}
                   </div>
@@ -846,143 +850,137 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       </b>
                     </div>
                   )}
-                  <div className="op-grid">
-                    <EvidenceSection folded={inExceptions} title="History">
-                      {c.events.map((e, i) => (
-                        <div className="op-line" key={i}>
-                          {stamp(e.at)}{' '}
-                          <span>
-                            {human(e.action)} · {e.actor} {e.amount !== null && money(e.amount)}
-                          </span>
-                        </div>
-                      ))}
-                      {c.updates.map((u) => (
-                        <div key={u.revision}>
-                          <p>
-                            {stamp(u.at)} · {u.owner} · {u.note}
-                          </p>
-                          <InvestigationHistory entry={u} />
-                        </div>
-                      ))}
-                    </EvidenceSection>
-                    <EvidenceSection folded={inExceptions} title="Archive and outbound files">
-                      <p>{focus.reference || focus.receipt}</p>
-                      <p>Receipt · {c.receipt}</p>
-                      <p>
-                        Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
-                      </p>
-                      <AcknowledgmentWarnings claim={c} />
-                      {!c.responseIssue && <RemittanceReply claim={c} />}
-                      <IntakeResponses
-                        claim={c}
-                        s3={batch.s3Demo}
-                        disabled={!can('retry_exchange')}
-                        retry={(d) =>
-                          send({
-                            action: 'retry_exchange',
-                            documentId: d.id,
-                            failedAt: d.failedAt!,
-                            id: c.id,
-                            version: c.version,
-                          })
-                        }
-                      />
-                      {c.documents
-                        .filter((d) => d.kind === '835')
-                        .map((d) => (
-                          <details key={d.id}>
-                            <summary>
-                              {d.kind} ·{' '}
-                              {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'}{' '}
-                              {d.response}
-                            </summary>
-                            <p>
-                              {d.id} · {d.sentAt && stamp(d.sentAt)}
-                            </p>
-                            <p>{d.sha256}</p>
-                            {c.responseIssue ? (
-                              <p>Verify the remittance and reply records before continuing.</p>
-                            ) : c.acknowledgmentIssue ? (
-                              <p>
-                                Response details paused until Operations verifies the intake
-                                acknowledgments.
-                              </p>
-                            ) : (
-                              <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
-                            )}
-                            {batch.s3Demo && d.failedAt && (
-                              <button
-                                className="run-button"
-                                disabled={!can('retry_exchange')}
-                                onClick={() =>
-                                  send({
-                                    action: 'retry_exchange',
-                                    documentId: d.id,
-                                    failedAt: d.failedAt!,
-                                    id: c.id,
-                                    version: c.version,
-                                  })
-                                }
-                              >
-                                Retry exchange
-                              </button>
-                            )}
-                          </details>
+                  <div key={c.id} className={inExceptions ? 'claim-evidence' : undefined}>
+                    {inExceptions && <h3>Claim evidence</h3>}
+                    <div className={inExceptions ? 'evidence-grid' : 'op-grid'}>
+                      <EvidenceSection folded={inExceptions} title="History" icon="history"
+                        finding={c.events.length + ' events · ' + c.updates.length + ' notes'}>
+                        {c.events.map((e, i) => (
+                          <div className="op-line" key={i}>
+                            {stamp(e.at)}{' '}
+                            <span>
+                              {human(e.action)} · {e.actor} {e.amount !== null && money(e.amount)}
+                            </span>
+                          </div>
                         ))}
-                      {batch.s3Demo && (
-                        <details>
-                          <summary>Run object verification</summary>
-                          {batch.objects.map((o) => (
-                            <p key={o.key}>
-                              {o.verified ? 'Verified' : 'Pending'} · {o.key}
+                        {c.updates.map((u) => (
+                          <div key={u.revision}>
+                            <p>
+                              {stamp(u.at)} · {u.owner} · {u.note}
                             </p>
-                          ))}
-                        </details>
-                      )}
-                    </EvidenceSection>
-                  </div>
-                  {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && !c.reasons.includes('EXACT_DUPLICATE') && (
-                    <EvidenceSection folded={inExceptions && !needsPricingRecovery(focus)} title="Reprocess in a fresh local run">
-                      <div className="tools">
-                        <select
-                          aria-label="Replay reference"
-                          value={revision}
-                          onChange={(e) => change(e.target.value)}
-                        >
-                          <option value="">Baseline references</option>
-                          {versions.data?.map((v) => (
-                            <option key={v.version}>{v.version}</option>
-                          ))}
-                        </select>
-                        <button
-                          className="run-button"
-                          disabled={!can('start')}
-                          onClick={() => {
-                            turn(0);
-                            setQuery('');
-                            filter('');
+                            <InvestigationHistory entry={u} />
+                          </div>
+                        ))}
+                      </EvidenceSection>
+                      <EvidenceSection folded={inExceptions} title="Archive and outbound files" icon="file"
+                        finding={'Receipt ' + short(c.receipt)}>
+                        <p>{focus.reference || focus.receipt}</p>
+                        <p>Receipt · {c.receipt}</p>
+                        <p>
+                          Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
+                        </p>
+                        <AcknowledgmentWarnings claim={c} />
+                        {!c.responseIssue && <RemittanceReply claim={c} />}
+                        <IntakeResponses
+                          claim={c}
+                          s3={batch.s3Demo}
+                          disabled={!can('retry_exchange')}
+                          retry={(d) =>
                             send({
-                              action: 'start',
-                              id: crypto.randomUUID(),
-                              replayOf: c.id,
-                              trigger: settings.trigger,
-                              empty: settings.empty,
-                              ...(revision ? { referenceVersion: revision } : {}),
-                            });
-                          }}
-                        >
-                          {['bad-isa', 'reused-control'].includes(c.scenario)
-                            ? 'Correct envelope and replay'
-                            : 'Replay with references'}
-                        </button>
-                        <small>
-                          {needsPricingRecovery(focus) && 'Confirm worker recovery with Engineering and check previous runs before starting another replay. '}
-                          Runs all 14 scenarios with the selected schedule and roster. The original
-                          remains unchanged.
-                        </small>
-                      </div>
-                    </EvidenceSection>
-                  )}
+                              action: 'retry_exchange',
+                              documentId: d.id,
+                              failedAt: d.failedAt!,
+                              id: c.id,
+                              version: c.version,
+                            })
+                          }
+                        />
+                        {c.documents
+                          .filter((d) => d.kind === '835')
+                          .map((d) => (
+                            <details key={d.id}>
+                              <summary>
+                                {d.kind} ·{' '}
+                                {d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued'}{' '}
+                                {d.response}
+                              </summary>
+                              <p>
+                                {d.id} · {d.sentAt && stamp(d.sentAt)}
+                              </p>
+                              <p>{d.sha256}</p>
+                              {c.responseIssue ? (
+                                <p>Verify the remittance and reply records before continuing.</p>
+                              ) : c.acknowledgmentIssue ? (
+                                <p>
+                                  Response details paused until Operations verifies the intake
+                                  acknowledgments.
+                                </p>
+                              ) : (
+                                <pre>{JSON.stringify(d.summary ?? d.acknowledgment, null, 2)}</pre>
+                              )}
+                              {batch.s3Demo && d.failedAt && (
+                                <button
+                                  className="run-button"
+                                  disabled={!can('retry_exchange')}
+                                  onClick={() =>
+                                    send({
+                                      action: 'retry_exchange',
+                                      documentId: d.id,
+                                      failedAt: d.failedAt!,
+                                      id: c.id,
+                                      version: c.version,
+                                    })
+                                  }
+                                >
+                                  Retry exchange
+                                </button>
+                              )}
+                            </details>
+                          ))}
+                        {batch.s3Demo && (
+                          <details>
+                            <summary>Run object verification</summary>
+                            {batch.objects.map((o) => (
+                              <p key={o.key}>
+                                {o.verified ? 'Verified' : 'Pending'} · {o.key}
+                              </p>
+                            ))}
+                          </details>
+                        )}
+                      </EvidenceSection>
+                      {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && !c.reasons.includes('EXACT_DUPLICATE') && (
+                        <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run"
+                          expanded={needsPricingRecovery(focus)} icon="automation" finding={replayLinks.length ? replayLinks.length + (replayLinks.length === 1 ? ' linked run' : ' linked runs') : 'Compare schedule and roster'}>
+                          <ReplayReference
+                            versions={versions.data}
+                            failed={versions.isError}
+                            lines={c.submission?.lines}
+                            disabled={!can('start')}
+                            label={['bad-isa', 'reused-control'].includes(c.scenario)
+                              ? 'Correct envelope and replay' : 'Replay with references'}
+                            replay={(revision) => {
+                              turn(0);
+                              setQuery('');
+                              filter('');
+                              send({
+                                action: 'start',
+                                id: crypto.randomUUID(),
+                                replayOf: c.id,
+                                trigger: settings.trigger,
+                                empty: settings.empty,
+                                ...(revision ? { referenceVersion: revision } : {}),
+                              });
+                            }}
+                          />
+                          <small>
+                            {needsPricingRecovery(focus) && 'Confirm worker recovery with Engineering and check previous runs before starting another replay. '}
+                            Runs all 14 scenarios with the selected schedule and roster. The original
+                            remains unchanged.
+                          </small>
+                        </EvidenceSection>
+                      )}
+                    </div>
+                  </div>
                 </>
               )}
             </section>
@@ -1095,7 +1093,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
                               <button
                                 className="link"
                                 onClick={() => {
-                                  change('');
                                   navigate(
                                     inExceptions && owner
                                       ? { tab, team: owner, claim: r.id }

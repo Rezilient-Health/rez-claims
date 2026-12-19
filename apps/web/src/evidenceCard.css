@@ -1,9 +1,9 @@
-.flow-detail .claim-evidence {
+:is(.flow-detail, .exception-case) .claim-evidence {
   container-type: inline-size;
   margin-block: 22px;
   min-width: 0;
 }
-.flow-detail .claim-evidence > h3 {
+:is(.flow-detail, .exception-case) .claim-evidence > h3 {
   margin: 0 0 12px;
   font-size: 16px;
 }
@@ -12,7 +12,7 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.flow-detail .claim-evidence .evidence-card {
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card {
   flex: 1 1 0;
   scroll-margin-top: 12px;
   margin: 0;
@@ -24,11 +24,11 @@
   overflow-wrap: anywhere;
   font-size: 14px;
 }
-.flow-detail .claim-evidence .evidence-card[open] {
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card[open] {
   order: -1;
   flex-basis: 100%;
 }
-.flow-detail .claim-evidence .evidence-card > summary {
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
@@ -44,21 +44,21 @@
 .evidence-card > summary::-webkit-details-marker {
   display: none;
 }
-.flow-detail .claim-evidence .evidence-card > summary:hover,
-.flow-detail .claim-evidence .evidence-card[open] > summary {
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary:hover,
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card[open] > summary {
   background: #f4f8ff;
 }
-.evidence-grid .evidence-icon {
+.evidence-grid [data-evidence] .evidence-icon {
   touch-action: none;
   cursor: grab;
   position: relative;
 }
-.evidence-grid .evidence-icon::before {
+.evidence-grid [data-evidence] .evidence-icon::before {
   content: '';
   position: absolute;
   inset: -5px;
 }
-.evidence-grid .evidence-icon:active {
+.evidence-grid [data-evidence] .evidence-icon:active {
   cursor: grabbing;
 }
 .evidence-icon {
@@ -69,7 +69,7 @@
   display: grid;
   place-items: center;
 }
-.flow-detail .claim-evidence .evidence-card > summary small {
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary small {
   display: block;
   color: #49637d;
   font-size: 13px;
@@ -96,7 +96,7 @@
 }
 
 @container (max-width: 570px) {
-  .flow-detail .claim-evidence .evidence-card {
+  :is(.flow-detail, .exception-case) .claim-evidence .evidence-card {
     flex-basis: 100%;
   }
 }
@@ -109,11 +109,11 @@
   min-height: 44px;
 }
 
-.flow-detail .claim-evidence .evidence-card:not([open]) > summary {
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card:not([open]) > summary {
   height: 100%;
 }
 @container (min-width: 571px) and (max-width: 745px) {
-  .flow-detail .claim-evidence .evidence-card > summary {
+  :is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary {
     padding: 10px;
     gap: 6px;
   }

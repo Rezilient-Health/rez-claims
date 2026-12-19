@@ -2,6 +2,15 @@
 
 Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
 
+## Prior claims and zero-payment review · proposal for review · December 18, 2026
+
+The Operations replay picker selects a reusable fee schedule and roster. It does not decide whether two claims represent the same visit. The following prior-claim workflow is proposed for E2 and requires review before implementation.
+
+- Keep active work separate from historical search. Close only the reviewed exception after an authorized decision and retain the reason, actor, timestamp, evidence versions and any outstanding work. A zero payable amount alone cannot close a claim. Confirm who may record a final zero-payment disposition and what response is required.
+- Receive a repeat submission under its own receipt. Within authorized organization boundaries, look up prior claims including resolved ones. Compare verified patient identity, provider, service dates, service lines, amounts and original control references. A shared subscriber ID or a matching amount alone is insufficient. Distinguish a duplicate, a correction and a separate encounter.
+- Show eligible actions for the current submission and keep prior outcomes available as evidence. Recheck permissions, current status and link consistency on the server before saving. Prevent self-links and repeated actions. Preserve both histories and prevent a second payment for a confirmed duplicate.
+- AI may summarize matches, contradictions and missing evidence. Require a reviewer to confirm the relationship or route uncertain evidence to the responsible team. Record the suggestion and the human decision separately. Linking alone cannot reopen a claim, authorize payment or send an 835.
+
 ## Employer and clearinghouse roles · December 17, 2026
 
 Richard clarified the WakeMed walkthrough in conversation for G1.17. WakeMed is the employer and funds the claims account. Rezilient administers payment on WakeMed’s behalf. FinThrive drops the 837 in inbound S3 and picks up Rezilient’s 835 from outbound S3. This supersedes the earlier demo labels showing WakeMed as the recipient.
