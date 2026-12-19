@@ -1,6 +1,6 @@
 # Phase plan
 
-**G2.10 enforce ledger verification at the payment command boundary and on Finance exports · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.11 verify ledger consistency before 835 publication and during recovery · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G2.11** — Test 835 preflight, transactional publication and retry against disputed run postings.
 - [x] **G2.10** — Check locked run postings before simulated financial changes and verify independent run isolation.
 - [x] **G2.9** — Compare per-run ledger balances to claim history and show the affected postings in Finance. Verify mobile holds, recovery and isolation.
 - [x] **G2.8** — Compare ledger entries and balances to hand-calculated amounts during duplicate requests, simultaneous reservations, settlement and reversal.

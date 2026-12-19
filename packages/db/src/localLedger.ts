@@ -33,11 +33,21 @@ export async function localLedgers(tx: Prisma.TransactionClient, ids: string[]) 
   return result;
 }
 
-// Call only after locking the batch. A stale browser must not bypass a
-// posting conflict, even when the selected claim itself still looks valid.
+// Writers lock the batch first. Outbound preflight also checks before transport
+// and repeats the check under the lock when recording publication.
 export async function requireRunLedger(tx: Prisma.TransactionClient, batch: string) {
   const ledger = (await localLedgers(tx, [batch])).get(batch);
   if (!ledger?.balances || ledger.issues.length || ledger.reconstructed > ledger.entries)
     throw Error('LEDGER_CONFLICT');
   return ledger.balances;
+}
+
+// An 835 describes one claim. Keep an independent settlement deliverable
+// when a different reservation group in the same run needs investigation.
+export async function requireRemittanceLedger(tx: Prisma.TransactionClient, batch: string, claim: string) {
+  const ledger = (await localLedgers(tx, [batch])).get(batch);
+  if (!ledger || ledger.reconstructed > ledger.entries ||
+      (!ledger.balances && !ledger.issues.length) ||
+      ledger.issues.some((issue) => !issue.claim || issue.claim === claim))
+    throw Error('LEDGER_CONFLICT');
 }

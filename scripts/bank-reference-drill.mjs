@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { copyFile, readFile, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   bankReferences,
   matchSettlements,
@@ -103,6 +103,26 @@ await browserSandbox((lab) =>
           [pending.id],
         )
       ).rows.map((e) => e.action);
+    // A source timestamp can change after preflight without changing the 835.
+    await store.verifyOutbound(pending);
+    const shift = (seconds) => lab.db.query(
+      "UPDATE local_events SET at=at + $2::int * interval '1 second' WHERE claim_id=$1 AND action='SETTLE'",
+      [b.id, seconds],
+    );
+    await shift(1);
+    try {
+      const digest = createHash('sha256').update(JSON.stringify(pending.payload)).digest('hex');
+      await assert.rejects(store.sent(pending.id, digest), /LEDGER_CONFLICT/);
+      assert.deepEqual(await publication(), []);
+      await assert.rejects(store.verifyOutbound(pending), /LEDGER_CONFLICT/);
+      await worker.tick();
+      assert.equal((await claim(1)).remit, 'READY');
+      assert.ok((await claim(2)).documents.some((d) => d.kind === '835' && d.sent));
+      await assert.rejects(readFile(output), { code: 'ENOENT' });
+      assert.deepEqual(await publication(), ['PUBLICATION_FAILED']);
+    } finally {
+      await shift(-1);
+    }
     await changeReturn(ret.reference, b.bankReference);
     try {
       await assert.rejects(store.verifyOutbound(pending), /BANK_EVIDENCE_MISMATCH/);

@@ -1,4 +1,4 @@
-import { localLedgers, requireRunLedger } from './localLedger.js';
+import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import { escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
@@ -523,6 +523,7 @@ export function createLocalClaims(
     )
       throw Error('REPRICE_REQUIRED');
     await verifyGroup(tx, claim.batch_id, claim.id);
+    await requireRemittanceLedger(tx, claim.batch_id, claim.id);
   }
   async function applyClaim(
     tx: Tx,
@@ -2707,6 +2708,12 @@ export function createLocalClaims(
             claim: { batch: { s3_demo: !!exchangeId, ...(exchangeId ? { id: exchangeId } : {}) } },
           },
         });
+        if (doc.kind === '835') {
+          const claim = await tx.local_claims.findUniqueOrThrow({
+            where: { id: doc.claim_id }, select: { batch_id: true },
+          });
+          await lock(tx, claim.batch_id);
+        }
         if (createHash('sha256').update(JSON.stringify(doc.payload)).digest('hex') !== sha256)
           throw Error('PUBLICATION_DIGEST_MISMATCH');
         if (exchangeId) {
