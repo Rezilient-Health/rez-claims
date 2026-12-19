@@ -1367,6 +1367,7 @@ try {
     .setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('invalid') });
   await p.getByText(/draft was not changed/).waitFor();
   await tab('Settings');
+  await button('Integration routes').click();
   await p.getByRole('button', { name: /837 claims/ }).click();
   await p.getByLabel('Connection type').selectOption('SFTP');
   await p.getByLabel('Directory', { exact: true }).fill('rez-claims-demo/../');

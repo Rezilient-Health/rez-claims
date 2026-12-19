@@ -97,3 +97,5 @@ export function compareExamples(profile: Profile) {
     return { format, outbound, status, checks: enabled ? checks : [], text: enabled ? text : '' };
   });
 }
+
+export { tokenize } from './envelope.js';

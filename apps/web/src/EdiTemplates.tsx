@@ -1,3 +1,4 @@
+import { EdiInspector } from './EdiInspector.js';
 import { EdiPair } from './EdiPair.js';
 import { EdiExamples } from './EdiExamples.js';
 import { useState } from 'react';
@@ -176,6 +177,7 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
         <div><strong>{revision}</strong> · {draft.transport === 'Confirm' ? 'Transport pending' : draft.transport}
           <p>{transactions.filter((k) => draft[k]).map((k) => names[k]).join(' · ') || 'Choose a transaction'}</p>
         </div>
+        {!open && <button className="claim-button primary" onClick={() => { expand(true); changeSection('Explore format'); }}>Explore format</button>}
         <button className="claim-button" aria-expanded={open} onClick={() => expand(!open)}>
           {open ? 'Collapse template' : 'Review template'}
         </button>
@@ -203,9 +205,10 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
           {field('partner')}{field('employer')}{field('environment', ['Test', 'Production'])}
         </div>
         <div className="edi-tabs" role="group" aria-label="Template sections">
-          {['Transactions', 'Identifiers', 'Responses', 'Delivery', 'Test routes', 'Compare 835'].map((tab) =>
+          {['Explore format', 'Transactions', 'Identifiers', 'Responses', 'Delivery', 'Test routes', 'Compare 835'].map((tab) =>
             <button className="claim-button" key={tab} aria-pressed={section === tab} onClick={() => changeSection(tab)}>{tab}</button>)}
         </div>
+        {section === 'Explore format' && <EdiInspector profile={draft} identify={() => changeSection('Identifiers')} />}
         {section === 'Transactions' && <div className="edi-fields">
           {transactions.map((k, i) => (
             <button className="edi-guide" key={k} disabled={older} aria-pressed={draft[k]}

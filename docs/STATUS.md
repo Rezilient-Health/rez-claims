@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.32 compare generated claim and remittance service lines and adjustments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.33 inspect and translate 837 and 835 template fields in Settings · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.31 validate partner profile selections against generated 837 and 835 examples |
-| Current item | B2.32 compare generated claim and remittance service lines and adjustments |
+| Previous item | B2.32 compare generated claim and remittance service lines and adjustments |
+| Current item | B2.33 inspect and translate 837 and 835 template fields in Settings |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/archived-interchange-controls / 3202ceb |
-| Scope / paths | RP-1724 · Generated remittance checks, Settings comparison and mobile evidence |
-| Next concrete step | Build an interactive field translator for the generated examples |
-| Next item in phase | B2.33 inspect and translate 837 and 835 template fields in Settings |
-| Next queued package | B2.33 inspect and translate 837 and 835 template fields in Settings |
+| Branch / base | feat/edi-field-explorer / 6323b53 |
+| Scope / paths | RP-1724 · Template inspector, element dictionary and phone checks |
+| Next concrete step | Review field translations and add multi-claim grouping with explicit duplicate handling |
+| Next item in phase | B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references |
+| Next queued package | B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.32 evidence below. |
+| Verification | See dated B2.33 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 50 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 417 commits through `3202ceb`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 51 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 418 commits through `6323b53`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1758,3 +1758,7 @@ RP-1724 · Added synthetic route comparisons under Settings with the same pure e
 ### December 18, 2026 — B2.32 compare generated claim and remittance service lines and adjustments — awaiting_review
 
 RP-1724 · Added generated professional and institutional pair comparison with explicit claim-reference, adjustment and payment discrepancies. Build, 272 tests and isolated Settings browser checks passed. Fixed the narrow service card after a 320px failure. No partner processing or change to payment authority. See local evidence.
+
+### December 18, 2026 — B2.33 inspect and translate 837 and 835 template fields in Settings — awaiting_review
+
+RP-1724 · Added a searchable field explorer and internal Settings navigation. Build, 272 automated tests, disposable PostgreSQL browser checks and all 24 independent Demo scenarios passed. Only admin and sandbox can explore drafts. Browser-only synthetic input is temporary. The dictionary is partial and does not establish partner compliance. No change to operational approval gates.

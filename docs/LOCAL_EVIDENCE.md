@@ -330,3 +330,7 @@ Ran the workspace build, npm test, scripts/edi-template-drill.mjs, test:control-
 ## December 18, 2026 — B2.32 sample remittance
 
 npm run check passed. The EDI browser drill exercised a generated two-line institutional payment, patient share, one cent difference, claim mismatch and payment mismatch. Replaced a fixed-width article and reran the phone checks successfully. These tests apply to the constrained synthetic dialect only. The partner institutional response is still unconfirmed.
+
+## December 18, 2026 — B2.33 field explorer and Settings sections
+
+The isolated EDI browser drill exercised ISA padding, empty NM1 elements, payer fields, dependent identity, procedure components, adjustment translation, production indicator rejection and local synthetic file clearing. A unique test reference did not appear in the observed URLs or request bodies. Unsaved profile and template inputs survived switching Settings sections. Checked 320 through 1280 pixels, with a separate 320-pixel preview check for all three sections. The X12 field names cover common positions only. A test indicator is not a privacy check. No sample content was committed or sent to a model.

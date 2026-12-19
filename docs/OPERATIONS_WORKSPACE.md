@@ -399,3 +399,11 @@ Production profiles show the test usage mismatch. Excluded formats are skipped. 
 Under **Compare 835**, choose a Test profile with at least one claim type and remittance enabled. Select a professional or institutional example. The two-line institutional case includes a patient share and two contract adjustments. Inspect the source segments alongside the reported amounts. Switch scenarios to see a one-cent service discrepancy, a payment header mismatch or a different claim reference. A reference conflict hides the linked line comparison until the correct pair is chosen.
 
 The examples are generated locally and independent of the supplied files, plan rules, bank and template identifiers. They never create claims, investigations, payments or audit events. The abbreviated examples do not represent a complete X12 implementation guide. A balanced pair still requires separate verification of pricing, eligibility and settlement.
+
+### Explore an X12 template
+
+Open Operations → Settings. Select **EDI templates** and **Explore format**. Choose 837P, 837I or 835. Find a position such as ISA06, a label such as payer, or a segment such as CLM. Select a result and then a token or a field row. Empty fields keep their original positions. A colon in the generated procedure field separates the qualifier and code. For a mapped ID, **View identifiers** opens the profile editor. Switching between Settings sections retains unsaved values. Environment defaults and integration routes share one save action. EDI drafts have a separate version history.
+
+**Open test file** reads a synthetic test interchange in the browser. Do not select private claim data. One ISA marked T, one transaction family, up to 512 KB, 3,000 segments, 100 fields per segment and 512 characters per value are supported. The viewer masks selected authorization and banking positions, not patient identifiers. Clear the file after review. A test marker does not guarantee de-identification.
+
+This is a field reference for common positions, not a required-field validator. Unmapped positions need the implementation and partner guides. Compare the public X12 examples for [professional claims](https://x12.org/examples/005010x222) and [remittance](https://x12.org/examples/005010x221). The embedded samples use fictional data and abbreviated bodies.

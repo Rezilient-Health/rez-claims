@@ -1,0 +1,145 @@
+import { useRef, useState } from 'react';
+import type { EdiProfile } from '@rez-claims/contracts';
+import { generatedPair, tokenize } from '@rez-claims/x12/examples';
+import { explain, segmentName, position } from './ediFields.js';
+
+const formats = ['837P','837I','835'] as const;
+type Format = typeof formats[number];
+function example(format: Format) {
+  const pair = generatedPair(format === '837P' ? '837P' : '837I');
+  const file = tokenize(new TextEncoder().encode(format === '835' ? pair.remit : pair.claim));
+  const rows = file.segments;
+  function insert(before: string, ...lines: string[]) {
+    rows.splice(rows.findIndex(r => r[0] === before), 0, ...lines.map(s => s.split('*')));
+  }
+  if (format === '835') {
+    insert('SVC','NM1*QC*1*EXAMPLE*RILEY','NM1*IL*1*EXAMPLE*JORDAN****MI*SYN-SUB');
+  } else {
+    const dependent = format === '837I';
+    insert('NM1', 'BHT*0019*00*SYN-EXAMPLE*20261218*1200*CH',
+      'NM1*41*2*SAMPLE SUBMITTER*****46*SYN-SUBMIT','NM1*40*2*SAMPLE RECEIVER*****46*SYN-RECEIVE',
+      'HL*1**20*1','NM1*85*2*SAMPLE PROVIDER','HL*2*1*22*' + (dependent ? '1' : '0'),
+      dependent ? 'SBR*P**SYN-GROUP' : 'SBR*P*18*SYN-GROUP',
+      'NM1*IL*1*EXAMPLE*JORDAN****MI*SYN-SUB','DMG*D8*19800101*U');
+    if (dependent) insert('CLM','HL*3*2*23*0','PAT*19','NM1*QC*1*EXAMPLE*RILEY','DMG*D8*20150101*U');
+  }
+  rows.find(r => r[0] === 'SE')![1] = String(rows.length - 4);
+  return file;
+}
+
+function readTest(bytes: Uint8Array) {
+  const file = tokenize(bytes);
+  const rows = file.segments;
+  if (rows.length > 3000 || rows[0]?.[15] !== 'T' || rows.filter(s => s[0] === 'ISA').length !== 1 ||
+      rows.some(r => r.length > 100 || r.some(v => v.length > 512))) throw Error();
+  const tx = rows.filter(r => r[0] === 'ST');
+  if (!tx.length || tx.some(r => !['837','835'].includes(r[1]!) || r[1] !== tx[0]?.[1])) throw Error();
+  // Omit authorization, security and bank details even for test files.
+  for (const r of rows) {
+    const mask = r[0] === 'ISA' ? [2,4] : r[0] === 'BPR' ? [7,9,10,11,13,15] : [];
+    for (const n of mask) if (r[n]?.trim()) r[n] = '[hidden]';
+  }
+  return file;
+}
+
+export function EdiInspector({ profile, identify }: { profile: EdiProfile; identify: () => void }) {
+  const [format, select] = useState<Format>(profile.professional ? '837P' : profile.institutional ? '837I' : '835');
+  const [file, setFile] = useState<ReturnType<typeof tokenize>>();
+  const [error, warn] = useState('');
+  const [query, search] = useState('');
+  const [index, jump] = useState(0);
+  const [field, inspect] = useState(6);
+  const id = useRef(0);
+  const picker = useRef<HTMLInputElement>(null);
+  const { segments, element, component, repetition, terminator } = file ?? example(format);
+  const outbound = segments.find(s => s[0] === 'ST')?.[1] === '835';
+  const row = segments[index]!;
+  const value = row[field] ?? '';
+  const detail = explain(row,field,outbound,profile);
+  function label(r: string[]) {
+    const role = ['NM1','N1','REF'].includes(r[0]) && explain(r,1,outbound,profile).decoded;
+    return role || segmentName(r[0]);
+  }
+  const matches = segments.flatMap((r,i) => {
+    const needle = query.trim().toLowerCase();
+    const at = !needle || label(r).toLowerCase().includes(needle) ? 1 : r.findIndex((v,n) =>
+      v.toLowerCase().includes(needle) || (n && (position(r[0],n) + ' ' + explain(r,n,outbound,profile).title).toLowerCase().includes(needle)));
+    return at < 0 ? [] : [{ i, at: Math.max(1,at) }];
+  });
+  function reset() { jump(0); inspect(6); search(''); warn(''); setFile(undefined); }
+  async function open(input: HTMLInputElement) {
+    const f = input.files?.[0];
+    if (!f) return;
+    input.value = '';
+    const token = ++id.current;
+    reset();
+    try {
+      if (f.size > 524288) throw Error();
+      const parsed = readTest(new Uint8Array(await f.arrayBuffer()));
+      if (id.current === token) setFile(parsed);
+    } catch {
+      if (id.current === token) warn('Choose one synthetic X12 test interchange with an 837 or 835, up to 512 KB and 3,000 segments.');
+    }
+  }
+  const composite = value.includes(component) && detail.id !== 'ISA16';
+  return <section className="x12-viewer" aria-label="X12 field explorer">
+    <div className="edi-tabs">
+      {formats.map(f => <button key={f} className="claim-button" aria-pressed={!file && f === format}
+        onClick={() => { id.current++; reset(); select(f); }}>{f}</button>)}
+      <button className="claim-button" onClick={() => picker.current?.click()}>Open test file</button>
+      <input hidden ref={picker} type="file" accept=".edi,.x12,.txt,.837,.835" onChange={e => void open(e.target)} />
+      {file && <button className="claim-button" onClick={reset}>Clear file</button>}
+    </div>
+    <p>{file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile.partner || 'partner') : (profile.partner || 'Partner') + ' → Rezilient'} · {segments.length} segments</p>
+    <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>
+    {error && <p role="alert">{error}</p>}
+    <div className="x12-layout">
+      <div>
+        <label>Find a segment or field
+          <input type="search" placeholder="ISA06, payer, CLM…" autoComplete="off" value={query} onChange={e => search(e.target.value)} />
+        </label>
+        <div className="x12-list" aria-label="Segments" role="group">
+          {!matches.length && <p>No matching segments</p>}
+          {matches.map(({i,at}) => {
+            const r = segments[i]!;
+            return <button key={i} aria-pressed={index === i} onClick={() => { jump(i); inspect(at); }}>
+              <span>{i+1}</span><strong>{r[0]}</strong><span>{label(r)}</span>
+              <code>{r.join(element).slice(0,65)}</code>
+            </button>;
+          })}
+        </div>
+      </div>
+      <div className="x12-inspect" key={index}>
+        <strong>{index+1} · {row[0]} · {segmentName(row[0])}</strong>
+        <div className="x12-slots">
+          <b>{row[0]}</b>
+          {row.slice(1).map((v,k) => <span key={k}>{element}<button
+            aria-label={position(row[0],k+1) + ' ' + (v.trim() || 'Empty')} aria-pressed={field === k+1}
+            onClick={() => inspect(k+1)}>{v.trim() || '∅'}</button></span>)}
+          <b>{terminator}</b>
+        </div>
+        <div className="x12-detail" aria-live="polite">
+          <strong>{detail.id} · {detail.title}</strong>
+          <p>{value.trim() || (value ? 'Blank padding' : 'Empty position')}{detail.decoded && ' · ' + detail.decoded}</p>
+          {detail.hint && <p>{detail.hint}</p>}
+          {composite && value.split(component).map((v,i) =>
+            <p key={i}>{detail.id}-{i+1} · {['SV101','SV202','SVC01'].includes(detail.id)
+              ? (i === 0 ? 'Qualifier' : i === 1 ? 'Procedure' : i <= 5 ? 'Modifier' : 'Description') : 'Component'} · {v || 'Empty'}</p>)}
+          {detail.key && <>
+            <p>{detail.binding} · Template value · {detail.expected || 'Not configured'}</p>
+            <button className="claim-button" onClick={identify}>View identifiers</button>
+          </>}
+        </div>
+        <div className="x12-fields">
+          {row.slice(1).map((v,k) => <button key={k} aria-pressed={field === k+1}
+            onClick={() => inspect(k+1)}><b>{position(row[0],k+1)}</b>
+            <span>{explain(row,k+1,outbound,profile).title}</span><code>{v.trim() || '∅'}</code></button>)}
+        </div>
+      </div>
+    </div>
+    <p>Element {element} · Component {component} · Repetition {repetition} · Segment end {terminator}</p>
+    <details className="edi-result"><summary>View all segments</summary>
+      <pre>{segments.map(r => r.join(element) + terminator).join('\n')}</pre>
+    </details>
+  </section>;
+}
