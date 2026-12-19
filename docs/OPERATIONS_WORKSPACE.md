@@ -2,6 +2,26 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Verify an original 837
+
+From the Review queue, open **Verify original 837** for the reason, then open the claim and select **Analyze 837**. Select a segment and field to inspect its meaning and submitted value. Compare the service lines with the stored claim. From File intake, select a receipt and use **Analyze 837** to inspect the same source. From an 835, use **Open original 837**.
+
+An unverified source may indicate a missing replay link. Check the run history before concluding that a service changed. Operations owns this review. Financial actions and affected report totals stay paused until the original evidence verifies. Opening the viewer does not clear a hold.
+
+Patient history keeps the receipt and claim links for a verified person. While the 837 is unverified, the history hides the service date, claim type and submitted payer. The queue withholds the employer label. Use **Open receipt** to inspect the source.
+
+In **Payments**, use **Review 837** on the batch warning to open the affected claim. Before reservation, one unverified source pauses the whole request. After reservation, **Reservation checks** retains the recorded amounts and marks the affected claim for Operations. Opening **View 837** leaves the original approval and reservation history intact.
+
+### QA walkthrough
+
+1. In [Settings](http://127.0.0.1:4311/operations?tab=Settings), switch between EDI templates, Environment & defaults and Integration routes. Only the selected section should appear. Reload and use Back to verify navigation.
+2. In [File intake](http://127.0.0.1:4311/operations/intake), open a generated 837 receipt. Inspect its claim reference and service fields, then close the analysis. The same receipt should remain open.
+3. In [Payments](http://127.0.0.1:4311/operations?tab=Payments), select a settled claim with an 835. Compare the service amounts and follow **Open original 837** from the claim’s 835 review. In a narrow window the fields should remain accessible.
+4. In [Patient history](http://127.0.0.1:4311/operations?tab=Patients), check a historical replay with an unverified link. The claim and receipt remain accessible while submitted service and payer details are withheld.
+5. Use [Demo](http://127.0.0.1:4311/demo) for the independent payment and return walkthrough. In Operations a simulated return requires a verified original submission. Finance review preserves the original 835 and leaves the balance outstanding.
+
+All examples are synthetic. Avoid changing stored records to provoke holds. The automated drills use temporary databases for that purpose.
+
 ## Compare incoming 837 files
 
 In the local sandbox, open **Operations → Files → View all receipts** and select **Run intake example**. The worker stages four generated files. After pickup, open **Compare test submissions**. If all four examples are already present, open the comparison directly. The exercise keeps one set of test receipts.

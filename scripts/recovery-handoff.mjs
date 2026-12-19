@@ -9,7 +9,7 @@ import {
   verifyFollowUp,
 } from './review-backup.mjs';
 import { stageFamily, familyDigest } from './registry-backup.mjs';
-import { RecoveryStatus } from '@rez-claims/contracts';
+import { RecoveryStatus, scenarios } from '@rez-claims/contracts';
 import { rename } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -42,8 +42,20 @@ async function inventory(root) {
   return files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+// This handoff is a single synthetic run. Check every source, including
+// unpaid claims that do not contribute to the payment register digest.
+function verifySubmissions(run) {
+  assert.ok(run.ready && !run.replayIssue);
+  assert.deepEqual(run.claims.map(c => c.scenario).sort(), [...scenarios].sort());
+  for (const claim of run.claims) {
+    assert.ok(!claim.submissionIssue && !claim.referenceIssues?.includes('SUBMISSION_MISMATCH'));
+    assert.ok(!claim.referenceIssues?.includes('PATIENT_LINK_MISMATCH'));
+  }
+}
+
 async function settlementEvidence(store, batch) {
   const [run] = await store.list(undefined, batch);
+  verifySubmissions(run);
   const record = run.claims.find((c) => c.scenario === 'professional');
   assert.equal(record.payment, 'SETTLED');
   assert.equal(record.remit, 'READY');
@@ -258,7 +270,7 @@ async function verify(fingerprint) {
         const { history } = await store.employers();
         assert.equal(history.length, 6);
         const [run] = await store.list(undefined, manifest.batch, true);
-        assert.equal(run.claims.length, 14);
+        verifySubmissions(run);
         assert.equal(
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',

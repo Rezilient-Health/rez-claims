@@ -4,20 +4,21 @@ import { PriorComparison, priorNotes, PriorResults, type PriorSearch } from '@re
 import { Prisma } from './generated/prisma/client.js';
 import { acknowledgmentIssues } from './acknowledgmentEvidence.js';
 import { patientLinkIssues } from './patientLinkIssues.js';
-import { duplicateChecks, verifiedSubmission } from './duplicateEvidence.js';
+import { originalSubmission, replayChecks, type ReplayCheck } from './originalSubmission.js';
+import { duplicateChecks } from './duplicateEvidence.js';
 import { identityEvidence, verifyClaimIdentity } from './remittanceEvidence.js';
 
 type Tx = Prisma.TransactionClient;
 const include = {
   ...identityEvidence,
-  receipt: { select: { ...identityEvidence.receipt.select, received_at: true } },
-  batch: { select: { ready: true, s3_demo: true } },
+  receipt: { select: { ...identityEvidence.receipt.select, received_at: true, size: true } },
+  batch: { select: { ready: true, s3_demo: true, replay_of: true } },
 } as const;
 type Claim = Prisma.local_claimsGetPayload<{ include: typeof include }>;
 
-function snapshot(row: Claim) {
+function snapshot(row: Claim, checks: Map<string, ReplayCheck>) {
   verifyClaimIdentity(row);
-  const claim = verifiedSubmission(row, row.batch.s3_demo);
+  const claim = originalSubmission(row, row.batch, checks.get(row.batch_id));
   if (!claim || !row.batch.ready) throw Error('STALE');
   return {
     id: row.id, batch: row.batch_id, receipt: row.receipt_id,
@@ -47,7 +48,7 @@ export function eligibleForComparison(current: Pick<Claim,
 export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string, reassesses?: number) {
   const current = await tx.local_claims.findUniqueOrThrow({ where: { id: query.id }, include });
   if (!eligibleForComparison(current)) throw Error('STALE');
-  const source = snapshot(current);
+  const source = snapshot(current, await replayChecks(tx, [current.batch_id]));
   // Same-run files can arrive together or out of order. Only the existing
   // verified intake link establishes the original inside this run.
   let original: string | null = null;
@@ -87,10 +88,11 @@ export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string
   const prior = await tx.local_claims.findMany({
     where: { id: { in: matches.slice(0, 10).map((m) => m.id) } }, include,
   });
+  const checks = await replayChecks(tx, [...new Set(prior.map(r => r.batch_id))]);
   const candidates = matches.slice(0, 10).map(({ id }) => {
     const row = prior.find((entry) => entry.id === id);
     if (!row || row.person_id !== current.person_id) throw Error('STALE');
-    const item = snapshot(row);
+    const item = snapshot(row, checks);
     if (item.payer !== source.payer) throw Error('STALE');
     return item;
   });
@@ -105,7 +107,7 @@ const proof = {
 type Proof = Prisma.local_comparison_auditGetPayload<{ include: typeof proof }>;
 const unverified = { comparisonStatus: 'UNVERIFIED' } as const;
 
-function checkComparison(link: Proof) {
+function checkComparison(link: Proof, checks: Map<string, ReplayCheck>) {
   const { review, event, prior, confirmed_at, employee_id, action } = link;
   const current = review.claim;
   const parsed = PriorComparison.safeParse(link.evidence);
@@ -131,7 +133,7 @@ function checkComparison(link: Proof) {
   for (const [row, saved] of [[current, comparison.current], [prior, comparison.prior]] as const) {
     let fresh;
     try {
-      fresh = snapshot(row);
+      fresh = snapshot(row, checks);
     } catch {
       return unverified;
     }
@@ -151,9 +153,11 @@ function checkComparison(link: Proof) {
 
 export async function checkedComparisons(tx: Tx, where: Prisma.local_comparison_auditWhereInput) {
   const links = await tx.local_comparison_audit.findMany({ where, include: proof });
+  const batches = new Set(links.flatMap(l => [l.review.claim.batch_id, l.prior.batch_id]));
+  const checks = batches.size ? await replayChecks(tx, [...batches]) : new Map<string, ReplayCheck>();
   return links.map((link) => ({
     event: link.event_id, claim: link.claim_id, revision: link.revision,
-    result: checkComparison(link),
+    result: checkComparison(link, checks),
   }));
 }
 

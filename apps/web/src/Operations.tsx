@@ -98,6 +98,8 @@ function ReturnReview({
   blocked: boolean;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  if (claim.referenceIssues?.includes('SUBMISSION_MISMATCH'))
+    return <p role="alert">Return review paused. Ask Operations to verify the original 837.</p>;
   const settled = claim.events.find((e) => e.action === 'SETTLE');
   const returned = claim.events.find((e) => e.action === 'PAYMENT_RETURNED');
   const reviewed = claim.events.find((e) => e.action === 'RETURN_REVIEWED');
@@ -384,7 +386,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
     needsPricingRecovery(r) || r.referenceIssues?.some(
-      (i) => i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
+      (i) => i === 'SUBMISSION_MISMATCH' || i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
     )
       ? 'Operations'
       : reservationHold(r) || r.approvalAuditIssue || r.bankIssue ||
@@ -494,7 +496,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
   );
   const incompleteGroup = missingApproval || group.some(paymentBlocked);
   const invalidAcknowledgment = group.some((x) => x.acknowledgmentIssue);
-  const invalidReference = group.some((x) => x.referenceIssues?.length);
+  const sourceHolds = group.filter(x => x.referenceIssues?.includes('SUBMISSION_MISMATCH'));
+  const invalidReference = group.some(x => x.referenceIssues?.some(issue => issue !== 'SUBMISSION_MISMATCH'));
   const invalidResult = group.some(
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
   );
@@ -1284,7 +1287,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {focus.returned && !batch.s3Demo ? (
                 <ReturnReview
-                  key={c.id + '-' + c.version + '-' + paymentBlocked(c)}
+                  key={c.id + '-' + c.version + '-' + paymentBlocked(c) + '-' + !!c.referenceIssues?.includes('SUBMISSION_MISMATCH')}
                   claim={c}
                   send={send}
                   authorized={
@@ -1353,6 +1356,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       !group.length ||
                       incompleteGroup ||
                       invalidAcknowledgment ||
+                      sourceHolds.length > 0 ||
                       invalidReference ||
                       invalidResult ||
                       batch.s3Demo ||
@@ -1399,10 +1403,22 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     Reservation paused. Check intake acknowledgments for the affected claims.
                   </p>
                 )}
+                {sourceHolds.length > 0 && (
+                  <div role="alert" className="payment-links">
+                    <p>
+                      Reservation paused. Operations needs to verify the original 837 for{' '}
+                      {sourceHolds.length} {sourceHolds.length === 1 ? 'claim' : 'claims'} before this batch can be reserved.
+                    </p>
+                    {sourceHolds.map(item => (
+                      <Link key={item.id} className="claim-button" to={'/runs?batch=' + batch.id + '&claim=' + item.id}>
+                        Review 837 · {short(item.id)}
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 {invalidReference && (
                   <p role="alert">
-                    Reservation paused. Verify the affected claims' patient links, schedule and
-                    eligibility records.
+                    Reservation paused. Check the flagged patient, duplicate or pricing evidence below.
                   </p>
                 )}
                 {invalidResult && (
@@ -1414,7 +1430,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 {batch.claims
                   .filter((x) => x.claim === 'APPROVED')
                   .map((x) => {
-                    const blocked = paymentBlocked(x);
+                    const blocked = paymentBlocked(x) || !!x.referenceIssues?.includes('SUBMISSION_MISMATCH');
                     const current = paymentRecordsAgree(batch.id, x, paymentRows.get(x.id));
                     const returned = x.events.find((e) => e.action === 'PAYMENT_RETURNED');
                     const trace = x.events.find((e) => e.action === 'RESERVE')?.evidence_ref;
@@ -1449,6 +1465,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           {x.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') && (
                             <strong>Check duplicate evidence · </strong>
                           )}
+                          {x.referenceIssues?.includes('SUBMISSION_MISMATCH') && <strong>Verify original 837 · </strong>}
                           {x.referenceIssues?.includes('PATIENT_LINK_MISMATCH') && (
                             <strong>Check patient link · </strong>
                           )}

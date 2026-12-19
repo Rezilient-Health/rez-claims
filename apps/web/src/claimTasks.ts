@@ -103,7 +103,8 @@ function workflowTasks(
   const returned = local ? c.events.some((e) => e.action === 'PAYMENT_RETURNED') : c.returned;
   const checks: Task[] = [];
   if (c.acknowledgmentIssue) checks.push(task('Intake', 'admin', 'Verify acknowledgment'));
-  if (c.referenceIssues?.length) checks.push(task('Review', 'admin', 'Verify claim evidence'));
+  if (c.referenceIssues?.includes('SUBMISSION_MISMATCH')) checks.push(task('Intake', 'admin', 'Verify original 837'));
+  else if (c.referenceIssues?.length) checks.push(task('Review', 'admin', 'Verify claim evidence'));
   const reservation = blocked || (!local && reservationHold(c));
   const financeCheck = c.responseIssue && remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance';
   if (c.approvalAuditIssue || reservation || c.bankIssue || financeCheck) {

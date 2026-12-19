@@ -567,6 +567,18 @@ await browserSandbox((lab) =>
       await button('Refresh').tap();
       await form.waitFor();
       assert.equal(commands.length, beforeRefresh);
+      const initialSource = (await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1', [first.id])).rows[0];
+      await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`, [first.id]);
+      try {
+        await button('Refresh').tap();
+        await page.getByText(/Verify original 837/).first().waitFor({ timeout: 8000 });
+        await form.waitFor({ state: 'detached' });
+        assert.equal(commands.length, beforeRefresh);
+      } finally {
+        await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [first.id, initialSource.canonical]);
+      }
+      await button('Refresh').tap();
+      await form.waitFor();
       bank.returnFunds(first.id);
       const returned = await bank.client.lookup(payment);
       await form.getByLabel('Return reference').fill(returned.returnReference);

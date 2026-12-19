@@ -17,7 +17,21 @@ await browserSandbox((lab) =>
     const settlementReference = randomUUID();
     const returnReference = randomUUID();
     const amount = first.review.total;
-    for (const action of ['approve', 'reserve', 'initiate']) await move(action);
+    async function checkHold(attempt) {
+      const before = await claim();
+      const { rows: [source] } = await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1', [id]);
+      await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`, [id]);
+      try {
+        await assert.rejects(attempt(), /SUBMISSION_MISMATCH/);
+      } finally {
+        await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [id, source.canonical]);
+      }
+      assert.deepEqual(await claim(), before);
+    }
+    for (const action of ['approve', 'reserve', 'initiate']) {
+      await checkHold(() => move(action));
+      await move(action);
+    }
     const settle = () =>
       move('settle', { bankReference: settlementReference, confirmedCents: amount });
     await move('settle', { bankReference: randomUUID(), confirmedCents: amount - 1 });
@@ -93,12 +107,14 @@ await browserSandbox((lab) =>
     });
     await challenge('RECONCILE', settle);
     await assert.rejects(store.operate(cmd), /BANK_EVIDENCE_MISMATCH/);
-    await store.operate({
+    const postReturn = () => store.operate({
       action: 'return_payment',
       id,
       version: paid.version,
       reference: returnReference,
     });
+    await checkHold(postReturn);
+    await postReturn();
     await assert.rejects(store.operate(cmd), /RETURN_REVIEW_CONFLICT/);
     await challenge('PAYMENT_RETURNED', settle);
     const returned = await claim();
@@ -117,6 +133,10 @@ await browserSandbox((lab) =>
     await assert.rejects(store.operate(cmd, finance), /FORBIDDEN/);
     await access(false);
     assert.deepEqual(await claim(), returned);
+    await checkHold(async () => {
+      await postReturn();
+      await store.operate(cmd, finance);
+    });
     const outcomes = await Promise.allSettled([
       store.operate(cmd, finance),
       store.operate(cmd, { ...finance, employeeId: randomUUID() }),

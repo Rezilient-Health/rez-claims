@@ -35,6 +35,7 @@ const recovery: Record<Alerts['rows'][number]['kind'], string> = {
   'Comparison unverified': 'Compare both archived claims with the signed review in the audit trail.',
   'Duplicate evidence mismatch':
     'Compare both 837 receipts, their acknowledgments and the reviewer decision before release.',
+  '837 source unverified': 'Compare the recorded claim with the original 837 and any corrected submission before resuming payment.',
   'Patient link mismatch':
     'Ask Operations to compare the original 837 with the patient registry before approval or payment.',
   'Reference mismatch': 'Ask the import owner to verify the original version.',

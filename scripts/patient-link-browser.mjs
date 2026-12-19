@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { dailyReport, paymentRegister } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -17,6 +18,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
   const change = (person, input = canonical) =>
     db.query('UPDATE local_claims SET person_id=$2,canonical=$3 WHERE id=$1', [id, person, input]);
   const approve = () => store.command({ id, version, action: 'approve' }, 'reviewer');
+  const sourceWork = () => store.worklist({ kind: 'SUBMISSION_MISMATCH' });
   const work = () => store.worklist({ kind: 'PATIENT_LINK_MISMATCH' });
   async function verify(...problems) {
     const current = await get();
@@ -49,6 +51,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     }
   }
   try {
+    assert.equal((await sourceWork()).total, 0);
     for (const c of (await run()).claims) {
       const file = await receipts.detail(c.receipt);
       assert.equal(file.recordedClaimDiffers, undefined, c.scenario);
@@ -56,10 +59,32 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.equal(file.claimsPatientId, c.personId ?? null, c.scenario);
     }
     await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, code: 'CHANGED' })) });
+    const history = async () => (await store.registryPage({
+      mode: 'claim', claim: id, historyPage: 0,
+    })).profile.claims[0];
+    const heldVisit = await history();
+    assert.equal(heldVisit.id, id);
+    assert.equal(heldVisit.receipt, receipt);
+    assert.equal(heldVisit.sourceUnverified, true);
+    for (const field of ['serviceDate', 'submittedPayerId', 'type']) assert.ok(!(field in heldVisit));
+    assert.deepEqual((await store.patients(id))[0].claims.find(r => r.id === id), heldVisit);
+    assert.equal((await get()).coverageLabel, undefined);
+    const overview = await store.overview(true);
+    assert.equal(overview.rows.find(c => c.id === id).coverageLabel, undefined);
+    assert.ok(overview.rows.find(c => c.id === other.id).coverageLabel);
     const changed = await receipts.detail(receipt);
     assert.equal(changed.recordedClaimDiffers, true);
     assert.equal(changed.claimsPatientId, null);
     assert.deepEqual(changed.claim.lines, canonical.lines);
+    const sourceFlag = (await sourceWork()).items;
+    assert.deepEqual(sourceFlag.map(item => item.claim), [id]);
+    assert.ok(!sourceFlag[0].flags.includes('REVIEW'));
+    const changedDaily = dailyReport(await store.overview(), {});
+    assert.equal(changedDaily.csv, null);
+    assert.equal(changedDaily.conflicts, 1);
+    assert.deepEqual(changedDaily.evidence[0].reasons, ['Original 837']);
+    assert.equal((await store.alerts({ team: 'Operations', batch })).rows.filter(
+      a => a.kind === '837 source unverified' && a.claim === id).length, 1);
     await change(null);
     await verify('MISSING_LINK');
     await change(other.personId);
@@ -153,8 +178,19 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       await change(personId, { ...canonical, lines: canonical.lines.map(l => ({
         ...l, code: 'CHANGED', units: '4', modifiers: ['XX'],
       })) });
-      await page.reload();
+      await page.goto(origin + '/operations?tab=Patients&fromClaim=' + id);
+      const visit = page.locator('article').filter({ hasText: 'Selected claim' }).last();
+      await visit.getByText('Verify original 837').waitFor();
+      assert.equal(await visit.getByText(/Submitted payer/).count(), 0);
+      assert.ok((await visit.getByRole('link', { name: 'Open receipt' }).getAttribute('href')).endsWith(receipt));
+      await checkPhonePanel(page, visit);
+      await page.goto(origin + '/?search=' + id);
+      await page.getByRole('button', { name: /Verify original 837/ }).click();
+      await reason.getByText(/stored claim could not be verified/).waitFor();
+      await checkPhonePanel(page, reason);
+      await page.goto(url);
       await rates.locator(':scope > summary').click();
+      assert.equal(await actions.getByRole('button', { name: 'Approve as priced' }).count(), 0);
       await sourceButton.click();
       const comparison = viewer.getByRole('region', { name: 'Service comparison' });
       await comparison.getByText('Original · VISIT').waitFor();
@@ -222,7 +258,54 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     assert.equal((await work()).total, 0);
     assert.equal((await get()).patientLinkProblems, undefined);
     assert.equal((await get()).version, version);
+    assert.equal((await sourceWork()).total, 0);
+    assert.equal((await history()).serviceDate, canonical.lines[0].serviceDate);
+    assert.equal((await history()).submittedPayerId, canonical.payerId);
+    assert.ok((await get()).coverageLabel);
     await approve();
+    const approved = await get();
+    await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, units: '9' })) });
+    const onHold = await get();
+    assert.ok(onHold.referenceIssues.includes('SUBMISSION_MISMATCH'));
+    const pending = (await sourceWork()).items[0];
+    assert.equal(pending.claim, id);
+    assert.ok(!pending.flags.includes('RESERVE'));
+    assert.equal(dailyReport(await store.overview(), {}).csv, null);
+    assert.match(paymentRegister(await run()).rows[0].issues, /Check original 837/);
+    await assert.rejects(store.registeredReport(batch), /SUBMISSION_MISMATCH/);
+    await assert.rejects(store.registeredComparison(batch, batch), /SUBMISSION_MISMATCH/);
+    const payments = '/operations?tab=Payments&run=' + batch;
+    await withControlBrowser(lab.root, receipts, async (page, origin) => {
+      await page.goto(origin + payments);
+      const warning = page.getByRole('alert').filter({ hasText: 'Operations needs to verify the original 837' });
+      await warning.waitFor();
+      assert.ok(await page.getByRole('button', { name: 'Approve and reserve batch' }).isDisabled());
+      await checkPhonePanel(page, warning);
+      await warning.getByRole('link', { name: /Review 837/ }).click();
+      await page.getByRole('button', { name: 'Analyze 837' }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('claim'), id);
+    }, store);
+    await change(personId);
+    assert.deepEqual(await get(), approved);
+    assert.ok(await store.registeredReport(batch));
+    assert.ok(dailyReport(await store.overview(), {}).csv);
+    assert.equal((await sourceWork()).total, 0);
+    await store.operate({ action: 'group', batch, items: [{ id, version: approved.version }], total: approved.review.total });
+    const reserved = await get();
+    await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, units: '9' })) });
+    await withControlBrowser(lab.root, receipts, async (page, origin) => {
+      await page.goto(origin + payments);
+      const checks = page.getByRole('region', { name: 'Reservation checks' });
+      await checks.getByRole('alert').waitFor();
+      assert.equal(await checks.getByText('Batch verified').count(), 0);
+      await checkPhonePanel(page, checks);
+      await checks.getByRole('button', { name: 'View 837' }).click();
+      await page.getByRole('dialog', { name: 'Received file' }).getByText('Analyze 837').waitFor();
+      await change(personId);
+      await page.reload();
+      await checks.getByText('Batch verified').waitFor();
+    }, store);
+    assert.deepEqual(await get(), reserved);
     console.log('Seven patient link faults, combined holds, manual and assisted guidance and verified recovery passed.');
   } finally {
     await receipts.close();

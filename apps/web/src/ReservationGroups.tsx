@@ -31,18 +31,22 @@ export function ReservationGroups({ batch, canBrowse }: { batch: Batch; canBrows
       </p>
       {batch.reservationGroups.map((g) => {
         const ids = [...new Set([...g.items.map((i) => i.id), ...g.observed])];
+        const held = batch.claims.filter(c => ids.includes(c.id) && c.referenceIssues?.includes('SUBMISSION_MISMATCH'));
         return (
-          <details className="routing-row" open={!g.verified} key={g.trace}>
+          <details className="routing-row" open={!g.verified || !!held.length} key={g.trace}>
             <summary>
               <strong>Batch {g.trace.slice(0, 8)}</strong>
               <span>
                 {g.total === null ? 'Approval list unavailable' : money(g.total) + ' approved'}
               </span>
-              <b className={g.verified ? '' : 'routing-held'}>
-                {g.verified ? 'Batch verified' : 'Finance review required'}
+              <b className={g.verified && !held.length ? '' : 'routing-held'}>
+                {!g.verified ? 'Finance review required' : held.length ? 'Verify original 837' : 'Batch verified'}
               </b>
             </summary>
             <p>Reservation trace · {g.trace}</p>
+            {held.length > 0 && (
+              <p role="alert">Operations needs to verify the flagged 837 before the affected payment can proceed.</p>
+            )}
             {!g.verified && (
               <p role="alert">
                 {g.total === null
@@ -75,8 +79,9 @@ export function ReservationGroups({ batch, canBrowse }: { batch: Batch; canBrows
                       ? 'Reserved ' + money(reserved.amount)
                       : 'Reservation missing'}
                   </span>
+                  {claim?.referenceIssues?.includes('SUBMISSION_MISMATCH') && <strong>Verify original 837</strong>}
                   {claim && !receiptOnHold(claim) && (
-                    <button className="link" onClick={() => show(claim.receipt)}>
+                    <button className="claim-button" onClick={() => show(claim.receipt)}>
                       View 837
                     </button>
                   )}

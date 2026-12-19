@@ -232,6 +232,20 @@ await sandbox((lab) =>
         c.events.some((e) => e.action === 'APPROVE' && e.consumedAt),
       ).length;
     assert.equal(await consumed(), 0);
+    // Fail on the last member so the transaction has to undo the first reservation.
+    const last = input.items.at(-1).id;
+    const prior = await get();
+    const { rows: [source] } = await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1', [last]);
+    await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`, [last]);
+    try {
+      await assert.rejects(store.operate(input), /SUBMISSION_MISMATCH/);
+      assert.equal(await consumed(), 0);
+      assert.equal(paymentRegister(await get()).reserved, 0);
+      assert.equal((await lab.db.query('SELECT trace FROM local_reservation_groups WHERE batch_id=$1', [batch])).rowCount, 0);
+    } finally {
+      await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [last, source.canonical]);
+    }
+    assert.deepEqual(await get(), prior);
     const corrupt = cases[1].id;
     const swap = async (claim, action, actor) =>
       lab.db.query('UPDATE local_events SET actor_id=$1 WHERE claim_id=$2 AND action=$3', [

@@ -111,6 +111,13 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
           const before = await get();
           await saveSource(source);
           try {
+            const held = await store.worklist({ kind: 'SUBMISSION_MISMATCH' });
+            const item = held.items.find(row => row.claim === initial.id);
+            assert.ok(item);
+            for (const action of [
+              'REVIEW', 'HELD', 'RESERVE', 'INITIATE', 'CONFIRM_SETTLEMENT',
+              'RESPONSE_PENDING', 'CONFIRM_835_REPLY', 'RECONCILE',
+            ]) assert.ok(!item.flags.includes(action), action);
             await assert.rejects(attempt(), /SUBMISSION_MISMATCH/);
           } finally {
             await saveSource(original);

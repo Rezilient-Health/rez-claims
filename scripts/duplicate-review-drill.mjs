@@ -26,6 +26,20 @@ await browserSandbox((lab) =>
       );
     const work = (kind) => store.worklist({ kind, hours: '0', page: '0' });
     assert.equal((await work(kind)).total, 0);
+    const original = (await run()).claims.find(c => c.scenario === 'professional');
+    for (const target of [original.receipt, receipt]) {
+      const adjust = delta => lab.db.query('UPDATE inbound_files SET size=size+$2 WHERE receipt_id=$1', [target, delta]);
+      await adjust(1);
+      try {
+        assert.equal((await current()).duplicateOf, undefined);
+        assert.ok((await current()).referenceIssues.includes(kind));
+        assert.equal((await work(kind)).total, target === receipt ? 1 : 2);
+        await assert.rejects(move('resolve'), /SUBMISSION_MISMATCH|DUPLICATE_EVIDENCE_MISMATCH/);
+      } finally {
+        await adjust(-1);
+      }
+      assert.equal((await current()).duplicateOf, original.id);
+    }
     await move('resolve');
     await move('approve');
     const initial = await store.registeredReport(batch);

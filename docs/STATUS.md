@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**B2.52 check the original receipt against stored services before local payment approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.58 verify the source on simulated bank dispatch and return workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 18, 2026 (America/Denver). Development paused at Richard’s request for QA. Resume only when requested. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
-| Current item | B2.52 check the original receipt against stored services before local payment approval |
+| Previous item | B2.57 review source verification across batch approval and recovery diagnostics |
+| Current item | B2.58 verify the source on simulated bank dispatch and return workflows |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / 0635533 |
-| Scope / paths | RP-1724 · Original source consistency gates, API errors and isolated lifecycle checks |
-| Next concrete step | Review the independent original submission gate and surface the same findings in the worklist |
-| Next item in phase | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
-| Next queued package | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
+| Branch / base | feat/claims-source-holds / fe0c166 |
+| Scope / paths | RP-1724 · Local bank simulation, Finance controls and return tests |
+| Next concrete step | Paused for Richard’s QA. Review the walkthrough in docs/OPERATIONS_WORKSPACE.md and resume only on request |
+| Next item in phase | B2.59 review pending bank confirmation and recovery evidence on held claims |
+| Next queued package | B2.59 review pending bank confirmation and recovery evidence on held claims |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.52 evidence below. |
+| Verification | See dated B2.58 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 70 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 437 commits through `0635533`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 77 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 444 commits through `fe0c166`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1838,3 +1838,27 @@ RP-1724 · Service cards in Operations and Demo open at the original line. The c
 ### December 18, 2026 — B2.52 check the original receipt against stored services before local payment approval — awaiting_review
 
 RP-1724 · Verified original submission now required before approval, reservation, bank commands, 835 publication and response, reconciliation and assisted review actions. Balanced charge and adjustment drift reproduced before the fix, rejected after. Verified corrected bad-ISA and reused-control replays. Build, 283 unit tests, 24 Demo cases, six DB integration tests, three local workflow tests, three fake S3 tests, Operations drill, patient-link browser and both remittance timings passed. B2.51 Operations rerun passed including session changes and replay. Local API, worker and web healthy with 1,128 claims. Queue and reporting visibility tracked next. No external financial or partner activity.
+
+### December 18, 2026 — B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting — awaiting_review
+
+RP-1724 · Operations now routes claims with unverified original submissions to source review. Payment, reply, reconciliation and affected financial reports wait for verified evidence. The local sandbox contains 27 flagged claims in two unverified historical replays. No records were changed. Build, 283 tests, six database tests, 24 Demo claims, Operations desktop and phone drills, original receipt inspection, both 835 triggers and recovery passed. Synthetic verification only.
+
+### December 18, 2026 — B2.54 verify source consistency for claim history and employer attribution across downstream views — awaiting_review
+
+RP-1724 · Patient history retains receipt and claim links while suppressing service, payer and type on unverified submissions. Review queue and local runs omit affected employer coverage. Build, 283 unit and API tests, six database tests, 14 Operations cases and restored history on mobile passed. Port 4311 verified the historical replay prompt and 837 inspection from a claim, receipt and 835. Existing records remain unchanged.
+
+### December 18, 2026 — B2.55 check source verification during historical reassessment and prior claim selection — awaiting_review
+
+RP-1724 · Prior search, confirmation and historical reassessment now verify both receipts and replay links. TypeScript and the isolated prior-claims browser drill passed. Changing either receipt size blocked confirmation and hid the comparison while preserving its audit record. Restoring the fixture restored the historical comparison.
+
+### December 18, 2026 — B2.56 verify receipt provenance for duplicate resolution and linked original disclosures — awaiting_review
+
+RP-1724 · Both duplicate receipts now use the same size, replay, source and service checks as the claim viewer workflow. Damaging either receipt blocked resolution and removed the duplicate link. Restoring the originals allowed the simulated claim through reconciliation. TypeScript, 283 unit and API tests, six PostgreSQL tests, isolated duplicate, prior, mobile patient and both 835 timing drills passed. External acceptance remains open.
+
+### December 18, 2026 — B2.57 review source verification across batch approval and recovery diagnostics — awaiting_review
+
+RP-1724 · Payments identifies source holds before and after group reservation and links to the affected claim. The restore handoff checks every scenario before resuming the 835. Build, operations-drill, patient-link-browser at 320/390/430 px and recovery-handoff.test passed. A last-member source fault left both approvals unconsumed, no reservation and no manifest. A matching dump checksum did not mask altered units on an unpaid claim. No external transactions.
+
+### December 18, 2026 — B2.58 verify the source on simulated bank dispatch and return workflows — awaiting_review
+
+RP-1724 · New simulated bank returns and Finance decisions verify the original 837 before posting. Exact retries preserve the existing posting. Build, 283 unit and API tests, 24 Demo cases, return-review, bank-dispatch-drill, bank-review-browser, patient-link-browser and local preview smoke passed. The preview retains 1,128 synthetic claims including 27 flagged records from two historical replays. Live exchange and real funds remain off. Goal paused for QA after publication. B2.59 remains not_started.

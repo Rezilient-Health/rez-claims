@@ -223,13 +223,17 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
                 </p>
               )}
               <strong>
-                {c.serviceDate} · {c.type}
+                {c.sourceUnverified ? 'Verify original 837' : c.serviceDate + ' · ' + c.type}
               </strong>
               <p>
                 {c.batch ? human(c.state) : 'Indexed for review'} · Received{' '}
                 {new Date(c.receivedAt).toLocaleDateString()}
               </p>
-              <p>Submitted payer (837) · {c.submittedPayerId} · Unverified</p>
+              {c.sourceUnverified ? (
+                <p>Check the receipt and replay history before using the service date or payer.</p>
+              ) : (
+                <p>Submitted payer (837) · {c.submittedPayerId} · Unverified</p>
+              )}
               <p>
                 Claim ID
                 <br />
