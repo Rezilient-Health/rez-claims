@@ -2,6 +2,14 @@
 
 **Current status** · Local synthetic processing only. Demo offers prepared CLI guidance on request. Runtime AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
 
+## Work without AI
+
+A new Review queue opens on the active employee’s team. Sandbox and observer sessions start with all teams. Select **All teams** to broaden a search. Team selection filters the list. The API checks the employee’s permissions independently.
+
+On an isolated zero-payment hold, Claims Review can read the submitted service and dated schedule, then select the missing decision. Policy questions go to Benefits. Schedule disputes go to Pricing. If evidence is missing, document it and keep the hold. The assigned specialist sees the latest request and chooses whether to keep the work, transfer it, or return a finding. Returning requires explicit confirmation. Operations can compare a corrected schedule in a linked test run. Other roles see the owner and status. The full history stays in **Audit trail**. None of those steps requires a model.
+
+For a dedicated manual-only deployment, set `VITE_CLAIMS_ASSISTANCE=off` when building the web app. For Compose, run `VITE_CLAIMS_ASSISTANCE=off docker compose --profile app build web` and redeploy the web service. Both Demo and Local Claims hide guidance controls even if the browser saved an enabled preference. Existing audited actions remain visible. The synthetic preview defaults to guidance on. This build setting covers the whole web deployment. A shared deployment serving organizations with different policies still needs a trusted organization identifier and server-enforced policy before live inference is enabled.
+
 ## Restarting a walkthrough
 
 **Restart demo** creates a fresh run and keeps the AI switch at its current setting. With guidance enabled, intake starts with a scripted recommendation to archive the new 837. The card follows the current run and stage. A specific investigation or referral becomes available at a supported review or hold. With guidance disabled, manual actions remain available. Prior decisions stay in the audit trail. Neither mode calls a live model or authorizes a payment.

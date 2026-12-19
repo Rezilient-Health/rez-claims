@@ -102,6 +102,7 @@ export function LocalGuidance({
       <AcknowledgmentWarnings claim={claim} />
       <RemittanceReply claim={claim} />
       {(!manualZero || claim.escalated) && <Escalation
+        manualZero={manualZero}
         noteRef={noteRef}
         claim={claim}
         disabled={disabled}

@@ -31,6 +31,7 @@ try {
       billed: 5000, amount: null, owner: null, escalated: false, claim: 'REJECTED',
       payment: 'NONE', remit: 'NONE', reasons: ['REUSED_CONTROL'], bank: [], returned: false, docs: [],
     };
+    let sessionRole = 'sandbox';
     let role = 'sandbox';
     let status = 200;
     let hold;
@@ -43,7 +44,7 @@ try {
       }
       if (path === '/api/preview') return route.fulfill({ json: demo });
       if (path === '/api/session')
-        return route.fulfill({ json: { mode: 'simulation', role: 'sandbox', expiresAt: null } });
+        return route.fulfill({ json: { mode: 'simulation', role: sessionRole, expiresAt: null } });
       if (path === '/api/operator') return route.fulfill({ json: { role: 'sandbox' } });
       if (path === '/api/local-alerts') return route.fulfill({ json: { total: 0, rows: [] } });
       if (path !== '/api/operations') return route.fulfill({ json: [] });
@@ -152,6 +153,23 @@ try {
     await list.getByRole('button', { name: 'Reset' }).click();
     await list.getByRole('heading', { name: 'All claims 24' }).waitFor();
     assert.equal(await age.inputValue(), '');
+    const team = page.getByLabel('Filter by Team');
+    for (const employee of ['benefits','pricing','finance','reviewer','admin','observer']) {
+      sessionRole = role = employee;
+      await page.goto(root + '/');
+      await team.waitFor();
+      assert.equal(await team.inputValue(), employee === 'observer' ? '' : employee);
+      if (employee === 'pricing') {
+        if (process.env.CLAIMS_ROLE_SHOTS) await page.screenshot({path:process.env.CLAIMS_ROLE_SHOTS+'queue'+width+'.png'});
+        await page.getByRole('button', {name:'View all teams'}).click();
+        await queue.getByText('SYN-AFTER').waitFor();
+        assert.equal(await team.inputValue(), '');
+        await team.selectOption('admin');
+        await queue.getByText('SYN-AFTER').waitFor();
+        await page.getByRole('button', { name: 'Clear filters' }).click();
+        assert.equal(await team.inputValue(), '');
+      }
+    }
     assert.equal(writes, 0);
     assert.deepEqual(errors, []);
     await page.close();

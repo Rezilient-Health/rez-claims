@@ -10,6 +10,8 @@ import { useRef, useState } from 'react';
 import guides from './investigationNotes.json';
 import './investigation.css';
 
+// Deployment policy takes precedence over a browser preference.
+const guidanceAllowed = (import.meta.env.VITE_CLAIMS_ASSISTANCE ?? 'on') === 'on';
 const storageKey = 'rez-claims:synthetic-guidance';
 const aliases = new Map([
   ['Potential duplicate', 'POTENTIAL_DUPLICATE'],
@@ -26,7 +28,8 @@ function preference() {
   }
 }
 export function useAssistance() {
-  const [enabled, setEnabled] = useState(preference);
+  const [enabled, setEnabled] = useState(() => guidanceAllowed && preference());
+  if (!guidanceAllowed) return { enabled: false, control: null };
   const control = (
     <div className="ai-controls">
       <div className="investigation-heading">

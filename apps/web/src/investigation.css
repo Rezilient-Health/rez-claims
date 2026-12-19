@@ -406,3 +406,60 @@
 .zero-decision .zero-confirm input {
   accent-color: #174bd1;
 }
+
+.zero-decision .zero-heading {
+  display: grid;
+  gap: 4px;
+}
+.zero-decision .zero-heading small {
+  color: #355476;
+  font-weight: 600;
+}
+.zero-decision .zero-heading h3,
+.zero-decision .zero-heading p,
+.zero-decision .zero-finding p {
+  margin: 0;
+}
+.zero-decision .zero-finding {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f1f6ff;
+  color: #102c55;
+}
+.escalation-case label.specialist-outcome {
+  display: grid;
+  gap: 6px;
+  height: auto;
+  margin: 12px 0;
+}
+.specialist-outcome select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  font: inherit;
+  color: #092647;
+  background: white;
+  border: 1px solid #c9dcff;
+  border-radius: 8px;
+}
+
+.zero-decision .zero-heading h3 {
+  font-size: 18px;
+  line-height: 1.3;
+  color: #082646;
+}
+.manual-handoff {
+  display: grid;
+  gap: 4px;
+  background: #f1f6ff;
+  padding: 12px;
+  margin: 12px 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.manual-handoff p {
+  margin: 0;
+}

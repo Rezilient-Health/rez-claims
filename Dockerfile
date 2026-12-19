@@ -5,6 +5,7 @@ COPY package.json package-lock.json .npmrc ./
 COPY packages ./packages
 COPY apps ./apps
 COPY tsconfig*.json ./
+ARG VITE_CLAIMS_ASSISTANCE=on
 RUN npm install --global npm@11.19.0 && npm ci && npm run build
 
 FROM build AS preview

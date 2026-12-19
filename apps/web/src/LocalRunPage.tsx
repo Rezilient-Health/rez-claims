@@ -3,7 +3,7 @@ import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
-import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
+import { ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -272,9 +272,12 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   );
   const sourceHold = c?.referenceIssues?.includes('SUBMISSION_MISMATCH');
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
-  const manualZero = c && needsZeroDecision(c);
   const pricingRecovery = c && needsPricingRecovery(c);
-  const teamForm = c &&
+  const canAssist = c && (c.escalated ? ownsEscalation(role, c.owner) : allowed(role, 'approve'));
+  const manualZero = !!c && needsZeroDecision(c, !!canAssist && assistance.enabled);
+  const showAssistance = !!canAssist && !manualZero && !pricingRecovery && !!c &&
+    ['HELD', 'REVIEW'].includes(c.claim);
+  const teamForm = c && !manualZero &&
     !pricingRecovery &&
     allowed(role, 'approve') &&
     !c.escalated &&
@@ -894,7 +897,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   {session.data && !session.isError && (
                     <TaskPanel claim={c} batch={batch} role={role} />
                   )}
-                  {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
+                  {(showAssistance || (manualZero && canAssist && !c.updates.length)) && assistance.control}
                 </div>
                 <button
                   type="button"
@@ -953,7 +956,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         JSON.stringify(c.review),
                       ].join('-')}
                       manualZero={!!manualZero}
-                      enabled={!manualZero && !pricingRecovery && assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim)}
+                      enabled={showAssistance && assistance.enabled}
                       claim={c}
                       earlier={rows.find((r) => r.id === c.duplicateOf)}
                       role={role}
@@ -1288,7 +1291,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       )
                     )}
 
-                    {((!manualZero && !pricingRecovery && !assistance.enabled &&
+                    {((!manualZero && !pricingRecovery && !assistance.enabled && allowed(role, 'approve') &&
                       !c.escalated &&
                       ['HELD', 'REVIEW'].includes(c.claim)) ||
                       c.claim === 'REJECTED') && (

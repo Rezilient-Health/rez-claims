@@ -1,3 +1,4 @@
+import { requestReason } from './ZeroPayment.js';
 import { useState, type ReactNode, type Ref } from 'react';
 import { escalationTiming, reviewStatements } from '@rez-claims/contracts';
 import { EscalationWait, useReviewTime } from './EscalationWait.js';
@@ -9,6 +10,7 @@ type Claim = LocalRuns[number]['claims'][number];
 type Update = Extract<LocalCommand, { action: 'review_update' }>;
 export function Escalation({
   claim,
+  manualZero,
   disabled,
   canResolve,
   submit,
@@ -19,6 +21,7 @@ export function Escalation({
   noteRef,
 }: {
   claim: Claim;
+  manualZero: boolean;
   disabled: boolean;
   canResolve: boolean;
   submit: (command: Update) => void;
@@ -29,6 +32,7 @@ export function Escalation({
   edit: (active: boolean) => void;
 }) {
   const now = useReviewTime();
+  const [outcome, selectOutcome] = useState('RETURN');
   const [confirmed, confirm] = useState(false);
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
   const result = last('RETURN');
@@ -59,9 +63,11 @@ export function Escalation({
       ['ASSIGN', 'NOTE'].includes(u.action) &&
       u.revision > (request?.revision ?? result?.revision ?? 0),
   );
+  const handoff = comments.at(-1) ?? request;
   return (
     <section className="escalation-case" aria-label="Escalation request">
-      <h3>Why this was escalated</h3>
+      <h3>{manualZero ? (canResolve ? human(claim.owner!) + ' · Zero payment' :
+        'Waiting for ' + human(claim.owner ?? 'REVIEWER')) : 'Why this was escalated'}</h3>
       <div className="escalation-wait">
         <EscalationWait
           now={now}
@@ -71,6 +77,13 @@ export function Escalation({
           }}
         />
       </div>
+      {manualZero && handoff ? (
+        <div className="manual-handoff">
+          <strong>{handoff.action === 'NOTE' ? 'Latest note' : 'Request'} from {human(handoff.acting_role ?? 'REVIEWER')}</strong>
+          <p>{requestReason(handoff.note)}</p>
+          <small>{new Date(handoff.at).toLocaleString()} · Full history in Audit trail</small>
+        </div>
+      ) : <>
       <p className="escalation-reason">
         {request?.note ??
           'No request note was recorded. Confirm the reason with the reviewer before returning this claim.'}
@@ -93,6 +106,7 @@ export function Escalation({
             {u.note}
           </p>
         ))}
+      </>}
       {!canResolve ? (
         <p>
           Waiting for {human(claim.owner ?? 'REVIEWER')}. Only the assigned role can add findings
@@ -138,6 +152,9 @@ export function Escalation({
             </>
           ) : (
             <>
+              {manualZero ? <p>{claim.owner === 'PRICING'
+                ? 'Compare the submitted service with the effective schedule in Eligibility and rates.'
+                : 'Check the plan rule on the service date. Record any missing policy evidence.'}</p> : <>
               <h3>Specialist review</h3>
               <p>
                 {claim.owner === 'PRICING'
@@ -147,7 +164,7 @@ export function Escalation({
                 {claim.claim === 'HELD'
                   ? 'Returning this claim keeps the original hold in place.'
                   : 'The reviewer must still approve the claim separately.'}
-              </p>
+              </p></>}
               <form
                 key={claim.id + '/' + claim.version}
                 onSubmit={(event) => {
@@ -155,6 +172,7 @@ export function Escalation({
                   const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
                     'value',
                   );
+                  if (manualZero && operation !== outcome) return;
                   if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN')
                     return;
                   const note = String(new FormData(event.currentTarget).get('note')).trim();
@@ -199,26 +217,34 @@ export function Escalation({
                 <small>
                   Synthetic notes only. Use letters and punctuation without patient details.
                 </small>
-                <label className="review-confirmation">
+                {manualZero && <label className="specialist-outcome">Next step
+                  <select value={outcome} disabled={disabled}
+                    onChange={e => { selectOutcome(e.target.value); confirm(false); }}>
+                    <option value="RETURN">Return finding to Claims Review</option>
+                    <option value="NOTE">Keep with {human(claim.owner!)}</option>
+                    <option value="ASSIGN">Transfer to {human(other)}</option>
+                  </select>
+                </label>}
+                {(!manualZero || outcome === 'RETURN') && <label className="review-confirmation">
                   <input type="checkbox" checked={confirmed} disabled={disabled}
                     onChange={e => confirm(e.currentTarget.checked)} />
                   <span>{reviewStatements.CLAIM_EVIDENCE}</span>
-                </label>
+                </label>}
                 <div className="run-actions">
-                  <button type="submit" className="run-button" value="RETURN" disabled={disabled || !confirmed}>
+                  {(!manualZero || outcome === 'RETURN') && <button type="submit" className="run-button" value="RETURN" disabled={disabled || !confirmed}>
                     Resolve and return to review
-                  </button>
-                  <button
+                  </button>}
+                  {(!manualZero || outcome === 'NOTE') && <button
                     type="submit"
-                    className="link"
+                    className={manualZero ? 'run-button' : 'link'}
                     value="NOTE"
                     disabled={disabled || !claim.owner}
                   >
                     Add note and keep escalated
-                  </button>
-                  <button type="submit" className="link" value="ASSIGN" disabled={disabled}>
+                  </button>}
+                  {(!manualZero || outcome === 'ASSIGN') && <button type="submit" className={manualZero ? 'run-button' : 'link'} value="ASSIGN" disabled={disabled}>
                     Transfer to {human(other)}
-                  </button>
+                  </button>}
                 </div>
               </form>
             </>
