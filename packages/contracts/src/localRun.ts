@@ -291,6 +291,7 @@ const ReservationGroup = z.strictObject({
 });
 export const ReferenceIssue = z.enum([
   'PATIENT_LINK_MISMATCH',
+  'SUBMISSION_MISMATCH',
   'DUPLICATE_EVIDENCE_MISMATCH',
   'REFERENCE_MISMATCH',
   'SCHEDULE_MISMATCH',

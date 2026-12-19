@@ -65,6 +65,7 @@ export function paymentRecordsAgree(batch: string, c: Claim, row?: CaseRow) {
     row.batch !== batch ||
     row.receipt !== c.receipt ||
     row.version !== c.version ||
+    !!row.referenceIssues?.includes('SUBMISSION_MISMATCH') !== !!c.referenceIssues?.includes('SUBMISSION_MISMATCH') ||
     row.claim !== c.claim ||
     row.payment !== c.payment ||
     row.remit !== c.remit ||

@@ -226,7 +226,8 @@ export function PilotEvidence({
                   Intake ·{' '}
                   {c?.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
                     ? 'Check patient link'
-                    : c?.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH')
+                    : c?.referenceIssues?.includes('SUBMISSION_MISMATCH') ? 'Check original 837'
+                      : c?.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH')
                       ? 'Check duplicate evidence'
                       : c?.acknowledgmentIssue
                         ? 'Check documents'

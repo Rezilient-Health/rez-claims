@@ -2,6 +2,10 @@
 
 December 16, 2026. Local development only. [Phase plan](PHASES.md) and [open decisions](DECISIONS.md) govern acceptance.
 
+## Original 837 verification
+
+In an isolated browser database, `scripts/patient-link-browser.mjs` changes service details, checks the queue and original receipt viewer, and verifies that an approved claim with changed units cannot enter reservation or financial reports. Restoring the fixture restores the original claim without another approval. `scripts/remittance-packet.mjs` checks worklist suppression and command rejection through reconciliation for both payment triggers. These checks use generated sources only.
+
 ## What runs
 
 The running API and web app serve the original review queue and Demo. The API checks fixture balances on approval and remittance. The local worker watches synthetic inbound files, verifies copies and records receipts. Ordinary inbound processing stops before parsing. [Local runs](LOCAL_RUNS.md) exercise the integrated synthetic path with separate generated files and no external effects.

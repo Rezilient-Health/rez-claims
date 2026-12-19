@@ -11,6 +11,7 @@ import { assertBalanced } from './balance.js';
 
 type Claim = LocalRuns[number]['claims'][number];
 const evidenceLabels: Record<ReferenceIssue, string> = {
+  SUBMISSION_MISMATCH: 'Check original 837',
   PATIENT_LINK_MISMATCH: 'Check patient link',
   DUPLICATE_EVIDENCE_MISMATCH: 'Check duplicate evidence',
   ROSTER_MISMATCH: 'Check eligibility roster',

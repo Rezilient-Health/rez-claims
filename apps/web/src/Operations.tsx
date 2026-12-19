@@ -384,7 +384,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
   const workstream = (r: CaseRow) =>
     needsPricingRecovery(r) || r.referenceIssues?.some(
-      (i) => i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
+      (i) => i === 'SUBMISSION_MISMATCH' || i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
     )
       ? 'Operations'
       : reservationHold(r) || r.approvalAuditIssue || r.bankIssue ||
@@ -1449,6 +1449,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           {x.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') && (
                             <strong>Check duplicate evidence · </strong>
                           )}
+                          {x.referenceIssues?.includes('SUBMISSION_MISMATCH') && <strong>Verify original 837 · </strong>}
                           {x.referenceIssues?.includes('PATIENT_LINK_MISMATCH') && (
                             <strong>Check patient link · </strong>
                           )}

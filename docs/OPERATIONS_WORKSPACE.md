@@ -2,6 +2,12 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Verify an original 837
+
+From the Review queue, open **Verify original 837** for the reason, then open the claim and select **Analyze 837**. Select a segment and field to inspect its meaning and submitted value. Compare the service lines with the stored claim. From File intake, select a receipt and use **Analyze 837** to inspect the same source. From an 835, use **Open original 837**.
+
+An unverified source may indicate a missing replay link. Check the run history before concluding that a service changed. Operations owns this review. Financial actions and affected report totals stay paused until the original evidence verifies. Opening the viewer does not clear a hold.
+
 ## Compare incoming 837 files
 
 In the local sandbox, open **Operations → Files → View all receipts** and select **Run intake example**. The worker stages four generated files. After pickup, open **Compare test submissions**. If all four examples are already present, open the comparison directly. The exercise keeps one set of test receipts.

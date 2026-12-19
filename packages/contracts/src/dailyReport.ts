@@ -16,6 +16,7 @@ export const DailyQuery = z
   .refine((q) => !q.from || !q.to || q.from <= q.to);
 
 const referenceLabels: Record<NonNullable<CaseRow['referenceIssues']>[number], string> = {
+  SUBMISSION_MISMATCH: 'Original 837',
   PATIENT_LINK_MISMATCH: 'Patient identity',
   DUPLICATE_EVIDENCE_MISMATCH: 'Duplicate review',
   REFERENCE_MISMATCH: 'Reference version',
@@ -30,6 +31,8 @@ export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string,
   else if (row.reservationIssue) issues.push('Approval and reservation');
   if (row.missingBatchApproval) issues.push('Batch approval list missing');
   if (row.missingPaymentActor) issues.push('Approval or reservation actor ID missing');
+  if (row.claim !== 'APPROVED' && row.referenceIssues?.includes('SUBMISSION_MISMATCH'))
+    issues.push(referenceLabels.SUBMISSION_MISMATCH);
   if (row.claim === 'APPROVED') {
     for (const issue of row.referenceIssues ?? []) issues.push(referenceLabels[issue]);
     if (row.acknowledgmentIssue) issues.push('837 acknowledgments');

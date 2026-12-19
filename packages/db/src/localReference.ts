@@ -153,8 +153,10 @@ export async function issueLookup(tx: Prisma.TransactionClient, versions: (strin
     review: unknown,
     patientIssue: boolean,
     duplicateIssue: boolean,
+    submissionIssue = false,
   ) => {
     const issues: ReferenceIssue[] = patientIssue ? ['PATIENT_LINK_MISMATCH'] : [];
+    if (submissionIssue) issues.push('SUBMISSION_MISMATCH');
     if (duplicateIssue) issues.push('DUPLICATE_EVIDENCE_MISMATCH');
     if (!review) return issues.length ? { referenceIssues: issues } : {};
     const pin = pins.get(version);

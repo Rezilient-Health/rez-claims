@@ -120,6 +120,7 @@ const readable = (text: string) =>
   text === 'COMPARISON_UNVERIFIED' ||
   text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
+  text === 'SUBMISSION_MISMATCH' ||
   text === 'BANK_CONFIRMATION_PENDING' ||
   text === 'BANK_PAYOUT_REVIEWED' ||
   text === 'BANK_PAYOUT_REJECTED' ||
@@ -524,6 +525,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
               {work.kind === 'DUPLICATE_EVIDENCE_MISMATCH' && (
                 <p>{notes.DUPLICATE_EVIDENCE_MISMATCH![2]}</p>
               )}
+              {work.kind === 'SUBMISSION_MISMATCH' && <p>{notes.SUBMISSION_MISMATCH![2]}</p>}
               {work.kind === 'PATIENT_LINK_MISMATCH' && <p>{notes.PATIENT_LINK_MISMATCH![2]}</p>}
               {work.kind === 'ACKNOWLEDGMENT_MISMATCH' && (
                 <p>{notes.ACKNOWLEDGMENT_MISMATCH![2]}</p>

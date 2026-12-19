@@ -66,7 +66,7 @@ export function journey(c: Claim, b: Batch) {
   const settle = ['Settle funds', settled] as const;
   const steps: (readonly [string, boolean])[] = [
     ['Receive 837', true],
-    ['Validate file', !badFile && !c.acknowledgmentIssue],
+    ['Validate file', !badFile && !issues.includes('SUBMISSION_MISMATCH') && !c.acknowledgmentIssue],
     ['Accept claim', !rejected],
     ['Verify eligibility', !eligibilityIssue && !!c.review?.eligible],
     ['Price services', !rateIssue && c.review?.total != null],
@@ -85,6 +85,10 @@ export function journey(c: Claim, b: Batch) {
     if (issues.includes('PATIENT_LINK_MISMATCH')) {
       const [title, , step] = notes.PATIENT_LINK_MISMATCH!;
       return [title, patientLinkGuidance(c) ?? step];
+    }
+    if (issues.includes('SUBMISSION_MISMATCH')) {
+      const [title, , step] = notes.SUBMISSION_MISMATCH!;
+      return [title, step];
     }
     if (c.acknowledgmentIssue) {
       const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;

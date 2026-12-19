@@ -129,12 +129,13 @@ export function paymentRegister(batch: LocalRuns[number]) {
         issues.push(c.approvalAuditIssue ? 'Check approval audit' : 'Check bank history');
       if (c.responseIssue) issues.push('Check 835 response');
       if (c.acknowledgmentIssue) issues.push('Check intake response');
+      if (c.referenceIssues?.includes('SUBMISSION_MISMATCH')) issues.push('Check original 837');
       if (c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')) issues.push('Check patient link');
       if (c.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH'))
         issues.push('Check duplicate evidence');
       if (
         c.referenceIssues?.some(
-          (issue) => issue !== 'PATIENT_LINK_MISMATCH' && issue !== 'DUPLICATE_EVIDENCE_MISMATCH',
+          (issue) => issue !== 'SUBMISSION_MISMATCH' && issue !== 'PATIENT_LINK_MISMATCH' && issue !== 'DUPLICATE_EVIDENCE_MISMATCH',
         )
       )
         issues.push('Check pricing references');

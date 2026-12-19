@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.52 check the original receipt against stored services before local payment approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.53** — Flag disagreement with original 837 evidence in Operations and suppress financial actions and unverified reporting.
 - [x] **B2.52** — Reject balanced changes to the original 837 before human approval, reservation, bank and 835 operations using the verified synthetic source.
 - [x] **B2.51** — Open original line evidence from the reviewer and Demo cards, show field-level differences and keep action panels in place.
 - [x] **B2.50** — Open the exact 837 LX segment from each service in File intake and Demo, verify claim boundaries and explain the source of accompanying service details.
