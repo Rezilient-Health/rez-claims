@@ -608,7 +608,7 @@ export function createLocalClaims(
     await requireOriginalSubmission(tx, claim);
     verifyRemittance(doc, { ...claim, events }, false);
     if (claim.scenario === 'possible-duplicate')
-      await verifyDuplicate(tx, { ...claim, events }, !!exchangeId, preparer, false);
+      await verifyDuplicate(tx, { ...claim, events }, preparer, false);
     await verifyBank(tx, claim.id);
     await verifyAcknowledgments(tx, claim.id, exchangeId);
     const review = LocalReview.parse(claim.review);
@@ -883,7 +883,7 @@ export function createLocalClaims(
       (c.scenario === 'possible-duplicate' &&
         ['approve', 'reserve', 'initiate', 'settle', 'reconcile', 'review_payout'].includes(command.action))
     ) {
-      await verifyDuplicate(tx, c, c.batch.s3_demo, preparer, command.action === 'resolve');
+      await verifyDuplicate(tx, c, preparer, command.action === 'resolve');
     }
     // Rebuild the decision from the pinned synthetic inputs, including on payout.
     const { schedule, reference } = await verifiedSchedule(tx, batch_id, review.schedule);

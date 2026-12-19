@@ -1,11 +1,8 @@
-import { createHash } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
-import { CanonicalClaim, scenarios } from '@rez-claims/contracts';
+import { originalSubmission, replayChecks, type ReplayCheck } from './originalSubmission.js';
 import { intakeChecks, syntheticPreparer } from '@rez-claims/domain';
 import { Prisma } from './generated/prisma/client.js';
 import { verifyAcknowledgments } from './acknowledgmentEvidence.js';
 import { identityEvidence, verifyClaimIdentity } from './remittanceEvidence.js';
-import { fixture } from './fixture.js';
 
 type Submission = {
   id: string;
@@ -14,6 +11,7 @@ type Submission = {
   job_id: string | null;
   canonical: unknown;
   receipt_id: string;
+  receipt: { size: bigint };
   person_id: string | null;
   claim_state: string;
   events: {
@@ -26,45 +24,11 @@ type Submission = {
   }[];
 };
 
-// This adapter knows the generated source files and the fixed order in which
-// the two rehearsal workers admit them. Never infer real intake order this way.
-export function verifiedSubmission(
-  row: Pick<Submission, 'scenario' | 'canonical' | 'batch_id' | 'receipt_id'>,
-  exchange: boolean,
-  delivery?: { correction: string | undefined; size: bigint },
-) {
-  const scenario = scenarios.find((s) => s === row.scenario);
-  const parsed = CanonicalClaim.safeParse(row.canonical);
-  if (!scenario || !parsed.success) return;
-  const claim = parsed.data;
-  const bytes = fixture(row.batch_id, scenario, delivery?.correction);
-  const { envelope, companion } = JSON.parse(bytes.toString());
-  const received = exchange ? envelope : bytes;
-  if (delivery && BigInt(Buffer.byteLength(received)) !== delivery.size) return;
-  const sha = createHash('sha256')
-    .update(received)
-    .digest('hex');
-  const { source, claimReference, billedCents, ...fields } = claim;
-  const [isa, gs, st, clm] = envelope.split('~');
-  if (
-    source.receiptId !== row.receipt_id ||
-    sha !== source.sha256 ||
-    !isDeepStrictEqual(fields, companion) ||
-    clm !== 'CLM*' + claimReference + '*' + billedCents ||
-    source.interchange !== isa.split('*')[13] ||
-    source.group !== gs.split('*')[6] ||
-    source.transaction !== st.split('*')[2] ||
-    source.version !== st.split('*')[3] ||
-    source.claimSegment !== 4
-  )
-    return;
-  return claim;
-}
-
-export function duplicateSource(
+function duplicateSource(
   row: Submission,
   original: Submission | undefined,
-  exchange: boolean,
+  batch: { s3_demo: boolean; replay_of: string | null },
+  replay?: ReplayCheck,
 ) {
   const exact = row.scenario === 'exact-duplicate';
   if (!exact && row.scenario !== 'possible-duplicate') return;
@@ -83,8 +47,8 @@ export function duplicateSource(
     )
   )
     return;
-  const current = verifiedSubmission(row, exchange);
-  const prior = verifiedSubmission(original, exchange);
+  const current = originalSubmission(row, batch, replay);
+  const prior = originalSubmission(original, batch, replay);
   if (!current || !prior) return;
   const verdict = intakeChecks(current, 'SYN-P', [prior]);
   if (
@@ -108,8 +72,7 @@ export function verifiedResolution(row: Submission, preparer: string) {
 
 export async function verifyDuplicate(
   tx: Prisma.TransactionClient,
-  c: Submission,
-  exchange: boolean,
+  c: Submission & { batch: { s3_demo: boolean; replay_of: string | null } },
   preparer: string,
   resolving: boolean,
 ) {
@@ -117,10 +80,11 @@ export async function verifyDuplicate(
     where: { batch_id: c.batch_id, scenario: 'professional' },
     include: { ...identityEvidence, events: { where: { revision: 0 } } },
   });
-  if (c.scenario !== 'possible-duplicate' || !original || !duplicateSource(c, original, exchange))
+  const replay = (await replayChecks(tx, [c.batch_id])).get(c.batch_id);
+  if (c.scenario !== 'possible-duplicate' || !original || !duplicateSource(c, original, c.batch, replay))
     throw Error('DUPLICATE_EVIDENCE_MISMATCH');
   verifyClaimIdentity(original);
-  await verifyAcknowledgments(tx, original.id, exchange ? c.batch_id : undefined);
+  await verifyAcknowledgments(tx, original.id, c.batch.s3_demo ? c.batch_id : undefined);
   if (resolving ? c.events.some((e) => e.action === 'RESOLVE') : !verifiedResolution(c, preparer))
     throw Error('DUPLICATE_EVIDENCE_MISMATCH');
 }
@@ -136,17 +100,22 @@ export async function duplicateChecks(
   const links = new Map<string, string>();
   const issues = new Set<string>();
   if (batches?.length === 0) return { links, issues };
-  type Evidence = Submission & { s3_demo: boolean; published: boolean };
-  const rows = await tx.$queryRaw<Evidence[]>`
+  type Evidence = Omit<Submission, 'receipt'> & {
+    size: bigint; s3_demo: boolean; replay_of: string | null; published: boolean;
+  };
+  const records = await tx.$queryRaw<Evidence[]>`
     SELECT c.id,c.batch_id,c.scenario,c.job_id,c.canonical,c.receipt_id,c.person_id,c.claim_state,
-      b.s3_demo, (SELECT count(*)=2 FROM local_documents d WHERE d.claim_id=c.id
+      f.size, b.s3_demo, b.replay_of, (SELECT count(*)=2 FROM local_documents d WHERE d.claim_id=c.id
         AND d.kind IN ('999','277CA') AND d.sent_at IS NOT NULL) AS published,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('action',e.action,'revision',e.revision,
         'actor',e.actor,'actor_id',e.actor_id,'evidence_ref',e.evidence_ref,'resolution',e.resolution))
         FROM local_events e WHERE e.claim_id=c.id AND (e.revision=0 OR e.action='RESOLVE')),'[]') AS events
     FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
+    JOIN inbound_files f ON f.receipt_id=c.receipt_id
     WHERE b.ready AND c.scenario IN ('professional','exact-duplicate','possible-duplicate')
     ${batches ? Prisma.sql`AND c.batch_id=ANY(${batches}::uuid[])` : Prisma.empty}`;
+  const rows = records.map(r => ({ ...r, receipt: { size: r.size } }));
+  const checks = await replayChecks(tx, batches);
   const originals = new Map(
     rows.filter((r) => r.scenario === 'professional').map((r) => [r.batch_id, r]),
   );
@@ -158,7 +127,7 @@ export async function duplicateChecks(
     const valid = resolved
       ? verifiedResolution(row, syntheticPreparer)
       : !row.events.some((e) => e.action === 'RESOLVE');
-    const prior = duplicateSource(row, original, row.s3_demo);
+    const prior = duplicateSource(row, original, row, checks.get(row.batch_id));
     if (
       !valid ||
       !original ||
