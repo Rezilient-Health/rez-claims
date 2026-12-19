@@ -1,5 +1,5 @@
 import type { Prisma } from './generated/prisma/client.js';
-import { LocalLedger } from '@rez-claims/contracts';
+import { claimLedgerIssue, LocalLedger } from '@rez-claims/contracts';
 
 // Read within the same repeatable snapshot as claims. Only disclose a claim
 // link for a current member of this run, never the underlying posting key.
@@ -46,8 +46,5 @@ export async function requireRunLedger(tx: Prisma.TransactionClient, batch: stri
 // when a different reservation group in the same run needs investigation.
 export async function requireRemittanceLedger(tx: Prisma.TransactionClient, batch: string, claim: string) {
   const ledger = (await localLedgers(tx, [batch])).get(batch);
-  if (!ledger || ledger.reconstructed > ledger.entries ||
-      (!ledger.balances && !ledger.issues.length) ||
-      ledger.issues.some((issue) => !issue.claim || issue.claim === claim))
-    throw Error('LEDGER_CONFLICT');
+  if (claimLedgerIssue(ledger, claim)) throw Error('LEDGER_CONFLICT');
 }

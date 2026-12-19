@@ -266,6 +266,14 @@ export const LocalLedger = z.strictObject({
 });
 export type LocalLedger = z.infer<typeof LocalLedger>;
 
+// Funding and unscoped discrepancies affect all claims. An identified posting
+// dispute should not hide independent evidence for another claim.
+export function claimLedgerIssue(ledger: LocalLedger | null | undefined, id: string) {
+  return !ledger || ledger.reconstructed > ledger.entries ||
+    (!ledger.balances && !ledger.issues.length) ||
+    ledger.issues.some((issue) => !issue.claim || issue.claim === id);
+}
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),

@@ -25,6 +25,7 @@ const referenceLabels: Record<NonNullable<CaseRow['referenceIssues']>[number], s
 
 export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string, string>) {
   const issues: string[] = [];
+  if (row.ledgerIssue && !row.bankIssue) issues.push('Run ledger');
   if (row.approvalAuditIssue) issues.push('Approval audit');
   else if (row.reservationIssue) issues.push('Approval and reservation');
   if (row.missingBatchApproval) issues.push('Batch approval list missing');

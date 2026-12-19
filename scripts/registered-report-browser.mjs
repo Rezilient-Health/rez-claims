@@ -553,6 +553,14 @@ await browserSandbox((lab) =>
       const exportBatch = (run) => fetch(api + '/api/payment-register.csv?batch=' + run);
       assert.equal((await exportBatch(batch)).status, 409);
       assert.equal((await exportBatch(baseline)).status, 200);
+      const auditPayment = api + '/api/payment-audit.csv?batch=' + batch + '&claim=' + id;
+      for (const url of [base, paired, compareUrl + baseline + range,
+        api + '/api/registered-report?batch=' + baseline + '&baseline=' + batch +
+          '&from=2025-01-01&through=2025-01-31', api + '/api/daily-report.csv']) {
+        const blocked = await fetch(url);
+        assert.equal(blocked.status, 409, url);
+        assert.equal(blocked.headers.get('content-disposition'), null);
+      }
       await ledgerCard.getByRole('link', { name: /Review Professional/i }).click();
       await page.locator('.claim-payment').getByText('Payment trace · ' + id).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('run'), batch);
@@ -560,6 +568,8 @@ await browserSandbox((lab) =>
       await page.goto(payments + batch);
       await ledgerCard.getByText('Balances match').waitFor();
       assert.equal((await exportBatch(batch)).status, 200);
+      for (const url of [base, paired, api + '/api/daily-report.csv'])
+        assert.equal((await fetch(url)).status, 200, url);
       console.log('Mobile ledger withheld conflicting totals and scoped exports, then recovered.');
       const funding = page.getByRole('region', { name: 'Funding simulation' });
       await funding.getByText('2 awaiting reservation · 2 proposed batches').waitFor();
@@ -832,6 +842,15 @@ await browserSandbox((lab) =>
         [auditUrl(outside, external.id), 'unverified_payment'],
       ];
       for (const [url] of exportsToCheck) assert.equal((await fetch(url)).status, 200, url);
+      // The audit becomes downloadable only after 835 publication.
+      await shiftSettlement(1);
+      try {
+        assert.equal((await fetch(auditPayment)).status, 409);
+        assert.equal((await fetch(auditUrl(outside, external.id))).status, 200);
+      } finally {
+        await shiftSettlement(-1);
+      }
+      assert.equal((await fetch(auditPayment)).status, 200);
       await changeBank(returnedRef);
       try {
         await checkSharedHold();

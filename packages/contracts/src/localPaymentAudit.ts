@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LocalRuns } from './localRun.js';
+import { claimLedgerIssue, type LocalRuns } from './localRun.js';
 import { paymentRegister } from './register.js';
 
 export const PaymentAuditQuery = z.strictObject({ batch: z.uuid(), claim: z.uuid() });
@@ -27,6 +27,7 @@ export function localPaymentAuditCsv(batch: LocalRuns[number], id: string) {
   const matches = batch.claims.filter((c) => c.id === id);
   const c = matches[0];
   if (!batch.ready || !c || matches.length !== 1 || c.approvalAuditIssue) return;
+  if (batch.ledger !== undefined && claimLedgerIssue(batch.ledger, id)) return;
   const payment = paymentRegister(batch).rows.find((r) => r.trace === id);
   const docs = c.documents.filter((d) => d.kind === '835');
   const doc = docs[0];

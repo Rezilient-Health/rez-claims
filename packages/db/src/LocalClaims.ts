@@ -1,6 +1,6 @@
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
-import { escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
+import { claimLedgerIssue, escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
 import { patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
@@ -425,6 +425,10 @@ async function paymentSnapshot(tx: Tx, batch: string, period?: ServicePeriod) {
   // before filtering, even if Finance has not yet reconciled the payment.
   const disputed = await responseIssues(tx, { batches: [batch] });
   if (rows.some((row) => disputed.has(row.id))) throw Error('RESPONSE_EVIDENCE_MISMATCH');
+  // Compare the entire account before restricting rows to a service period.
+  const balances = await requireRunLedger(tx, batch);
+  if (balances.netPaid !== report.ledgerNet || balances.returned !== report.totals.returned)
+    throw Error('LEDGER_CONFLICT');
   if (!period) return report;
   const selected = claims.filter((c) => firstServiceInPeriod(c.dates, period));
   const scoped = registeredReport(
@@ -1393,6 +1397,7 @@ export function createLocalClaims(
         blockedMembers,
         replayHistory,
         replayProblems,
+        ledgers,
       ] = await db.$transaction(
         async (tx) => {
           const result = [
@@ -1519,6 +1524,7 @@ export function createLocalClaims(
             ),
             checks,
             await replayFindings(tx, checks),
+            await localLedgers(tx, result[1].map((batch) => batch.id)),
           ] as const;
         },
         // The queue verifies all runs, including historical bank and receipt
@@ -1580,6 +1586,7 @@ export function createLocalClaims(
         })),
         rows: batches.flatMap((b) =>
           b.claims.map((c) => {
+            const ledgerIssue = claimLedgerIssue(ledgers.get(b.id), c.id);
             const history = eventsByClaim.get(c.id) ?? [];
             const amount = c.review ? LocalReview.parse(c.review).total : null;
             const invalidReservation = blockedMembers.has(c.id) ||
@@ -1618,6 +1625,7 @@ export function createLocalClaims(
                 duplicates.issues.has(c.id),
               ),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
+              ...(ledgerIssue ? { ledgerIssue: true } : {}),
               ...(bankProblems.has(c.id) ? { bankIssue: true } : {}),
               ...(replyIssues.has(c.id) ? { responseIssue: true, ...replyIssues.get(c.id) } :
                 pending.has(c.id) ? { pendingReply: pending.get(c.id) } : {}),

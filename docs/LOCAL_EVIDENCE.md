@@ -238,3 +238,7 @@ The $125 return offsets the original settlement and remains separate from spenda
 Select a run to compare synthetic postings with its approval and payment history. In-flight transfers are included in reserved funds. Returned funds remain separate from available funds. The posting count identifies entries reconstructed during migration.
 
 A disagreement pauses totals and the payment register download for that run. Open the affected claim from the posting warning and compare its events with the archived evidence. If the ledger is unavailable, check the local migration. Refresh after restoring the source evidence in an isolated test database. Do not rewrite postings to clear a warning.
+
+Payment commands recheck postings under the run lock. The 835 delivery check covers the claim, shared funding and its reservation group before transport and at publication. An unrelated claim with verified evidence can still deliver. Payment audit downloads require the published 835 and verified claim postings.
+
+Registered reports check the full run and both sides of a comparison before applying service dates. A daily report with disputed postings pauses downloads for its selected rows. Restore evidence in the disposable lab and refresh before retrying. A successful local drill does not establish Finance acceptance.
