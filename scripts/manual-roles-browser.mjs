@@ -102,8 +102,33 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const paid = run.claims.find(c => c.scenario === 'professional');
     url = origin + '/runs?batch=' + batch + '&claim=' + paid.id;
     Object.assign(paid, { claim:'APPROVED', payment:'INITIATED', remit:'SENT' });
+    paid.owner = 'REVIEWER';
+    paid.updates.push({owner:'REVIEWER', acting_role:'REVIEWER', revision:paid.version,
+      action:'NOTE', note:'Synthetic review.', at:new Date().toISOString(), actor_id:crypto.randomUUID()});
     paid.documents.push({...paid.documents[0], id:crypto.randomUUID(), kind:'835', sent:true, requested:null});
     await page.route('**/api/local-runs?batch=*', route => route.fulfill({json:[run]}));
+    await open('reviewer');
+    const menus = page.locator('.claim-record > .claim-menu > summary');
+    await menus.nth(2).waitFor();
+    for (const width of [320,390,430,768,1440]) {
+      await page.setViewportSize({width,height:900});
+      await page.evaluate(() => document.fonts.ready);
+      const sizes = await menus.evaluateAll(nodes => nodes.map(el => {
+        const box = el.getBoundingClientRect();
+        return [box.x, box.width, box.height, getComputedStyle(el).paddingLeft];
+      }));
+      assert.equal(sizes.length, 3);
+      for (const size of sizes) {
+        assert.equal(size[2], 44);
+        assert.deepEqual(size, sizes[0]);
+      }
+      if (process.env.CLAIMS_ROLE_SHOTS) await capture('menus' + width, page.locator('.claim-record'));
+      for (const header of await menus.all()) {
+        await header.click({position:{x:4,y:4}});
+        assert.ok(await header.evaluate(el => el.parentElement.open));
+        await header.click();
+      }
+    }
     await open('admin', 320);
     await page.getByLabel('Simulated 835 response').selectOption('999_REJECTED');
     await button('Reject with 999').waitFor();

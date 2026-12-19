@@ -1,14 +1,3 @@
-.claim-cost {
-  margin-block: 16px;
-  overflow-wrap: anywhere;
-}
-.claim-cost > summary {
-  cursor: pointer;
-  color: var(--rez-action-blue);
-  font-weight: 600;
-  padding: 14px 10px;
-  min-height: 44px;
-}
 .claim-cost .cost-options,
 .claim-cost .cost-totals {
   display: grid;

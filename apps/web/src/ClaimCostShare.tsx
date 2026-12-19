@@ -40,7 +40,7 @@ export function ClaimCostShare({
     };
   });
   return (
-    <details className="claim-cost">
+    <details className="claim-cost claim-menu">
       <summary>Compare cost sharing</summary>
       <p>
         Illustration only · {money(total)} allowed. These examples leave the claim, payment and 835
