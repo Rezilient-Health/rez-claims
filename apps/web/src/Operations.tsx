@@ -336,7 +336,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const paymentRows = new Map(
     rows.filter((row) => row.batch === batch?.id).map((row) => [row.id, row]),
   );
-  const ledgerBlocked = !!batch && !ledgerMatches(batch);
+  const overviewLedgerHold = [...paymentRows.values()].some((row) => row.ledgerIssue);
+  const ledgerBlocked = !!batch && (!ledgerMatches(batch) || overviewLedgerHold);
+  const ledgerStale = overviewLedgerHold && !!batch?.ledger?.balances;
   const paymentBlocked = (claim: LocalRuns[number]['claims'][number]) =>
     !batch ||
     !info ||
@@ -1288,7 +1290,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             </div>
             {batch && (
               <>
-                <LedgerSummary batch={batch} stale={stale || !info || batch.id !== run} />
+                <LedgerSummary batch={batch} stale={stale || ledgerStale || !info || batch.id !== run} />
                 <div className="op-line">
                   SYN-E · Employer-funded claims · {group.length} awaiting reservation{' '}
                   <b>{money(total)}</b>
@@ -1514,17 +1516,23 @@ export function Operations({ simulation }: { simulation: boolean }) {
           </section>
           {batch && <ReservationGroups canBrowse={canBrowse} batch={batch} key={batch.id} />}
           {batch && !batch.s3Demo && batch.ready && info && !info.replay && !info.replayIssue && !stale && (
-            <FundingReview key={batch.id} batch={batch} />
+            ledgerBlocked ? (
+              <section className="panel" aria-label="Funding simulation">
+                <h2>Funding simulation paused</h2>
+                <p>Verify the run ledger in Payment batches before comparing funding proposals.</p>
+              </section>
+            ) : <FundingReview key={batch.id} batch={batch} />
           )}
           {batch && (
             <SettlementReview
+              ledgerBlocked={ledgerBlocked}
               conflicts={conflicts}
               stale={stale}
               key={batch.id}
               batch={batch}
               rows={rows}
               disabled={
-                !can('settle') || !!info?.revoked.includes('payment_approver') || detail.isError
+                ledgerBlocked || !can('settle') || !!info?.revoked.includes('payment_approver') || detail.isError
               }
               send={send}
             />

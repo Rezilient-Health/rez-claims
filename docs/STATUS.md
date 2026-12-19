@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**G2.12 compare Finance reporting snapshots against the run ledger · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.13 align Finance actions and funding previews with ledger holds · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | G2.11 verify ledger consistency before 835 publication and during recovery |
-| Current item | G2.12 compare Finance reporting snapshots against the run ledger |
+| Previous item | G2.12 compare Finance reporting snapshots against the run ledger |
+| Current item | G2.13 align Finance actions and funding previews with ledger holds |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 9245c93 |
-| Scope / paths | RP-1751 · Finance report reconciliation, scoped daily reporting and isolated export tests. |
-| Next concrete step | Compare the synthetic lifecycle with Finance-provided posting and return examples. Keep live release disabled. |
-| Next item in phase | G2 review with Finance against independent posting and reversal examples |
-| Next queued package | G2 review with Finance against independent posting and reversal examples |
+| Branch / base | feat/patient-link-alerts / 42a9958 |
+| Scope / paths | RP-1751 · Claim guidance, Operations payments and mobile browser evidence. |
+| Next concrete step | Connect scoped ledger issues to Finance queue tasks and claim evidence. |
+| Next item in phase | G2.14 surface disputed ledger postings in the Finance review queue |
+| Next queued package | G2.14 surface disputed ledger postings in the Finance review queue |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated G2.12 evidence below. |
+| Verification | See dated G2.13 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 23 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 387 commits through `9245c93`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.12 add pending RP-1751 ledger evidence (38845). Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 24 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 388 commits through `42a9958`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.13 add pending RP-1751 ledger evidence (38845). Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1642,3 +1642,9 @@ Verified DB build, ledger-drill, bank-reference-drill and recovery on disposable
 RP-1751 · Registered reports compare net and returned balances with the full ledger before grouping or filtering either run. Daily reports flag affected rows. Claim audit downloads check the same scoped postings as 835 delivery.
 
 Verified build, 254 automated tests, 24 Demo and 14 Operations scenarios, recovery, bank-reference-drill, ledger-drill and registered-report-browser using disposable fixtures. A disputed settlement withheld daily and registered reports, filtered comparisons in both directions and the affected published audit. An independent audit stayed available. Restoring evidence reopened downloads. The audit check runs after the 835 publishes. Independent Finance approval and shared migration remain outstanding.
+
+### December 18, 2026 — G2.13 align Finance actions and funding previews with ledger holds — awaiting_review
+
+RP-1751 · Suppress payment commands, funding proposals and settlement totals during disputed postings. Claim actions link to the selected ledger or reservation group. Imported statements remain available when the overview changes during reconciliation.
+
+Verified npm run build, 254 tests, 24 Demo scenarios, 14 local scenarios, registered-report-browser and bank-review-browser in isolated labs. Phone checks covered a held claim, correct ledger navigation and restored reservation. A disputed overview suppressed settlement without submitting a command. Restoring the overview rechecked the existing statement. Finance rules and independent approval remain open.

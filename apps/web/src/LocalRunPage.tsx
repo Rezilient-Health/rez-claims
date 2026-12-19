@@ -1,5 +1,5 @@
 import { needsPricingRecovery } from './claimTasks.js';
-import { payoutReview, registerHoldReason } from '@rez-claims/contracts';
+import { ledgerMatches, payoutReview, registerHoldReason } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -79,7 +79,7 @@ type Step = Exclude<
   | 'acknowledge'
   | 'retry_exchange'
 >;
-function options(c: Row, funded: boolean): [Step, string][] {
+function options(c: Row, funded: boolean, ledgerBlocked: boolean): [Step, string][] {
   if (
     (c.scenario === 'possible-duplicate' && !c.duplicateOf) ||
     c.bankIssue ||
@@ -93,7 +93,7 @@ function options(c: Row, funded: boolean): [Step, string][] {
   if (c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'POTENTIAL_DUPLICATE')
     return [['resolve', 'Confirm separate encounter']];
   if (c.claim === 'REVIEW') return [['approve', 'Approve as priced']];
-  if (c.claim !== 'APPROVED') return [];
+  if (c.claim !== 'APPROVED' || ledgerBlocked) return [];
   if (c.payment === 'NONE') return [['reserve', 'Reserve funds']];
   if (c.payment === 'AWAITING_FUNDS')
     return funded
@@ -383,6 +383,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
       Array.from(new Set([...groups, ...(filters.employer ? [filters.employer] : [])])),
     ]);
   const mismatch = c?.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH');
+  const ledgerBlocked = !!batch && !ledgerMatches(batch);
   const balances = batch?.ledger?.balances;
   const holdReason = query.isError || session.isError ? 'the latest account data'
     : batch && (registerHoldReason(batch) ?? (!balances ? 'ledger availability' : null));
@@ -1085,8 +1086,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         Review batch evidence
                       </Link>
                     )}
+                    {ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
+                      <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
+                        Review run ledger
+                      </Link>
+                    )}
                     <div className="run-actions">
-                      {!c.acknowledgmentIssue &&
+                      {!ledgerBlocked && !c.acknowledgmentIssue &&
                         !c.referenceIssues?.length &&
                         !c.bankIssue &&
                         !c.bankDispatch &&
@@ -1167,7 +1173,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               )}
                             </div>
                           ))}
-                      {options(c, batch.funded)
+                      {options(c, batch.funded, ledgerBlocked)
                         .filter(([action]) => allowed(role, action))
                         .map(([action, label]) =>
                           action === 'resolve' ? (

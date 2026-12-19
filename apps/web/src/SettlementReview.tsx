@@ -19,6 +19,7 @@ export function SettlementReview({
   rows,
   send,
   disabled,
+  ledgerBlocked,
   stale: unavailable,
   conflicts,
 }: {
@@ -26,6 +27,7 @@ export function SettlementReview({
   rows: CaseRow[];
   send: (cmd: LocalCommand) => void;
   disabled: boolean;
+  ledgerBlocked: boolean;
   stale: boolean;
   conflicts: ReadonlyMap<string, string>;
 }) {
@@ -63,7 +65,7 @@ export function SettlementReview({
                 claim.referenceIssues?.length ||
                 summary.referenceIssues?.length
               ? 'Check claim evidence'
-              : null;
+              : ledgerBlocked ? 'Check run ledger' : null;
     return {
       ...row,
       hold,
@@ -101,7 +103,7 @@ export function SettlementReview({
       <div className="tools">
         <h2>Settlement review</h2>
         <strong>
-          {held.size
+          {held.size || ledgerBlocked
             ? 'Payment totals paused'
             : money(report.unmatched) + ' settled and unreconciled'}
         </strong>
@@ -192,13 +194,15 @@ export function SettlementReview({
                 </b>
                 {r.status === 'Check bank history' && (
                   <span>
-                    {held.get(r.trace) === 'Refresh payment records'
-                      ? 'The run and Operations overview disagree. Refresh before posting.'
-                      : held.get(r.trace) === 'Check claim evidence'
-                        ? 'Review the claim evidence before posting.'
-                        : held.get(r.trace) === 'Check approval audit'
-                          ? 'Verify the approval and independent Finance reservation before posting.'
-                          : 'Finance must verify the bank events and audit trail before posting.'}
+                    {held.get(r.trace) === 'Check run ledger'
+                      ? 'Verify the run ledger in Payment batches before recording settlement.'
+                      : held.get(r.trace) === 'Refresh payment records'
+                        ? 'The run and Operations overview disagree. Refresh before posting.'
+                        : held.get(r.trace) === 'Check claim evidence'
+                          ? 'Review the claim evidence before posting.'
+                          : held.get(r.trace) === 'Check approval audit'
+                            ? 'Verify the approval and independent Finance reservation before posting.'
+                            : 'Finance must verify the bank events and audit trail before posting.'}
                   </span>
                 )}
                 {r.status === 'Conflicting settlement' && (

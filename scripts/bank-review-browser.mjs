@@ -91,6 +91,7 @@ await browserSandbox((lab) =>
       const commands = [];
       let sharedRef;
       let stalePayment = false;
+      let disputedOverview = false;
       let changedReturn = false;
       let overviewDown = false;
       let activeJwt = finance.jwt;
@@ -116,12 +117,13 @@ await browserSandbox((lab) =>
           body = JSON.stringify(runs);
         }
         if (
-          (sharedRef || stalePayment) &&
+          (sharedRef || stalePayment || disputedOverview) &&
           url.pathname === '/api/operations' &&
           !cmd &&
           response.ok
         ) {
           const overview = JSON.parse(body);
+          if (disputedOverview) overview.rows.find((r) => r.id === first.id).ledgerIssue = true;
           if (stalePayment) overview.rows.find((r) => r.id === first.id).version--;
           if (sharedRef)
             overview.rows.find((r) => r.id === second.id).bank.push(sharedRef.toUpperCase());
@@ -401,6 +403,17 @@ await browserSandbox((lab) =>
         ),
       });
       await button('Record settlement').waitFor({ timeout: 8000 });
+      // A newer overview may see a dispute while the claim detail and
+      // imported statement still agree. Preserve the file for rechecking.
+      disputedOverview = true;
+      await button('Refresh').tap();
+      await page.getByText('Verify the run ledger in Payment batches before recording settlement.').waitFor();
+      await page.getByText('Refresh Operations to check the latest postings.').waitFor();
+      assert.equal(await button('Record settlement').count(), 0);
+      assert.equal(commands.length, beforeSearch);
+      disputedOverview = false;
+      await button('Refresh').tap();
+      await button('Record settlement').waitFor({ timeout: 12000 });
       const conflict = async (reference) => {
         sharedRef = reference;
         await button('Refresh').tap();

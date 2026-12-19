@@ -242,3 +242,5 @@ A disagreement pauses totals and the payment register download for that run. Ope
 Payment commands recheck postings under the run lock. The 835 delivery check covers the claim, shared funding and its reservation group before transport and at publication. An unrelated claim with verified evidence can still deliver. Payment audit downloads require the published 835 and verified claim postings.
 
 Registered reports check the full run and both sides of a comparison before applying service dates. A daily report with disputed postings pauses downloads for its selected rows. Restore evidence in the disposable lab and refresh before retrying. A successful local drill does not establish Finance acceptance.
+
+When the ledger is disputed, an approved claim offers **Review run ledger** in Claim actions. For a reservation group conflict, choose **Review batch evidence**. Both open the selected run in Operations → Payments. Funding proposals and settlement totals pause during a ledger hold. If the overview and detail disagree, refresh Operations before reviewing the statement again. Refreshing does not submit a payment.

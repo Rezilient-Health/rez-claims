@@ -550,6 +550,20 @@ await browserSandbox((lab) =>
       assert.deepEqual(await ledgerAmounts(), []);
       await checkPhonePanel(page, ledgerCard);
       assert.ok(await page.getByRole('button', { name: 'Approve and reserve batch' }).isDisabled());
+      const pausedFunding = page.getByRole('region', { name: 'Funding simulation' });
+      await pausedFunding.getByText('Funding simulation paused').waitFor();
+      const settlementHeading = page.getByRole('heading', { name: 'Settlement review' }).locator('..');
+      await settlementHeading.getByText('Payment totals paused').waitFor();
+      assert.equal(await pausedFunding.getByLabel(/Available dollars/).count(), 0);
+      await checkPhonePanel(page, pausedFunding);
+      const facilityUrl = root + '/runs?batch=' + batch + '&claim=' + sample('facility').id;
+      await page.goto(facilityUrl);
+      await openActions();
+      await drawer.getByText(/Ask Finance to verify the run ledger/).waitFor();
+      assert.equal(await drawer.getByRole('button', { name: 'Reserve funds' }).count(), 0);
+      await drawer.getByRole('link', { name: 'Review run ledger' }).click();
+      await ledgerCard.getByText('Settlement · Source mismatch').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('run'), batch);
       const exportBatch = (run) => fetch(api + '/api/payment-register.csv?batch=' + run);
       assert.equal((await exportBatch(batch)).status, 409);
       assert.equal((await exportBatch(baseline)).status, 200);
@@ -565,6 +579,10 @@ await browserSandbox((lab) =>
       await page.locator('.claim-payment').getByText('Payment trace · ' + id).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('run'), batch);
       await shiftSettlement(-1);
+      await page.goto(facilityUrl);
+      await openActions();
+      await drawer.getByRole('button', { name: 'Reserve funds' }).waitFor();
+      await closeActions();
       await page.goto(payments + batch);
       await ledgerCard.getByText('Balances match').waitFor();
       assert.equal((await exportBatch(batch)).status, 200);
@@ -661,7 +679,7 @@ await browserSandbox((lab) =>
       await facility.getByRole('link').click();
       await openActions();
       await page.getByRole('link', { name: 'Review batch evidence' }).waitFor();
-      assert.ok(await page.getByRole('button', { name: 'Initiate simulated payout' }).isDisabled());
+      assert.equal(await drawer.getByRole('button', { name: 'Initiate simulated payout' }).count(), 0);
       await closeActions();
       await page.getByRole('button', { name: 'Run tools' }).click();
       await page

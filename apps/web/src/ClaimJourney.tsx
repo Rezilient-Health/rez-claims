@@ -1,4 +1,4 @@
-import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
+import { ledgerMatches, payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
 import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
@@ -11,6 +11,7 @@ export function journey(c: Claim, b: Batch) {
     approved = c.claim === 'APPROVED',
     held = c.claim === 'HELD';
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
+  const ledgerHold = approved && !returned && !ledgerMatches(b);
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
   const blocked = traceBlocked(b, c.id);
   const missingComparison =
@@ -23,6 +24,7 @@ export function journey(c: Claim, b: Batch) {
     issues.includes('REFERENCE_MISMATCH');
   const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
   const finished =
+    !ledgerHold &&
     !missingComparison &&
     !c.bankIssue &&
     !c.responseIssue &&
@@ -43,6 +45,7 @@ export function journey(c: Claim, b: Batch) {
         ? 'BANK_CONFIRMATION_PENDING'
         : undefined;
   const paused =
+    ledgerHold ||
     !!bankHold ||
     c.bankIssue ||
     missingComparison ||
@@ -156,6 +159,11 @@ export function journey(c: Claim, b: Batch) {
       return [
         'Confirm pricing',
         'Verify eligibility and the service amounts below. Approve the price or use Review team to escalate.',
+      ];
+    if (ledgerHold)
+      return [
+        'Payment on hold',
+        'Ask Finance to verify the run ledger before continuing. The original claim and payment history are available below.',
       ];
     if (finished)
       return ['Reconciled', 'The payment and remittance match. No further action is needed.'];
