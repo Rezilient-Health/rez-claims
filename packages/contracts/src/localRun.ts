@@ -1,3 +1,4 @@
+import { PlanStep } from './planRule.js';
 import { z } from 'zod';
 // First failed verification step. No raw errors, document bodies or actor IDs.
 export const ResponseProblem = z.enum([
@@ -167,6 +168,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('review_update'),
     confirmedReview: ReviewConfirmation.optional(),
+    planCheck: z.strictObject({step:PlanStep, confirmed:z.literal(true)}).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
     id: z.uuid(),

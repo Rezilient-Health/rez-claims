@@ -1,3 +1,4 @@
+import { planChoices, planNote, planPrefix, planPending, planProgress, sampleRuleApplies } from '@rez-claims/contracts';
 import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
@@ -693,6 +694,31 @@ export function createLocalClaims(
         (operation === 'ASSIGN' && (owner === c.owner || (transfer && owner === 'REVIEWER')))
       )
         throw Error('INVALID_REVIEW_UPDATE');
+      if (command.planCheck) {
+        const { step: planStep, confirmed } = command.planCheck;
+        if (confirmed !== true || command.prior || command.investigation ||
+            operation !== (c.owner ? 'NOTE' : 'ASSIGN') ||
+            owner !== (c.escalated ? 'BENEFITS' : 'REVIEWER') ||
+            (c.owner && owner !== c.owner) || c.claim_state !== 'HELD' ||
+            c.reasons.length !== 1 || c.reasons[0] !== 'ZERO_PAY_REVIEW' ||
+            c.payment_state !== 'NONE' || c.remit_state !== 'NONE' || c.documents.some(d => d.kind === '835' || !d.sent_at) ||
+            note !== planNote(planStep)) throw Error('INVALID_REVIEW_UPDATE');
+        const history = await tx.local_review_actions.findMany({where:{claim_id:id}});
+        if (!planChoices(planProgress(history)).includes(planStep)) throw Error('STALE');
+        await requireOriginalSubmission(tx,c);
+        await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
+        const review = LocalReview.parse(c.review);
+        const canonical = parseCanonicalClaim(c.canonical);
+        if (review.total !== 0 || !review.eligible ||
+            (['DRAFT','CORRECT','MATCH','VERIFY'].includes(planStep) && !sampleRuleApplies(canonical.lines)))
+          throw Error('REPRICE_REQUIRED');
+      } else {
+        if (note.startsWith(planPrefix)) throw Error('INVALID_REVIEW_UPDATE');
+        if (c.reasons.includes('ZERO_PAY_REVIEW') && (operation === 'RETURN' || owner === 'PRICING')) {
+          const history = await tx.local_review_actions.findMany({where:{claim_id:id}});
+          if (planPending(planProgress(history))) throw Error('INVALID_REVIEW_UPDATE');
+        }
+      }
       let comparison;
       if (command.prior) {
         const { id: priorId, version, finding, reassesses } = command.prior;
