@@ -418,12 +418,15 @@ export function FileDetail({
                   <p>Earlier match · Claim segment {claim.intake.matchedSegment} in this file</p>
                 )}
                 {claim.lines.map((line) => (
-                  <p key={line.lineNo}>
-                    <strong>
-                      Line {line.lineNo} · {line.code}
-                    </strong>{' '}
-                    · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
-                  </p>
+                  <div className="receipt-service" key={line.lineNo}>
+                    <span>
+                      <strong>
+                        Line {line.lineNo} · {line.code}
+                      </strong>{' '}
+                      · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
+                    </span>
+                    <FileAnalysis file={mixed} segment={claim.segment} line={line.lineNo} />
+                  </div>
                 ))}
               </details>
             ))}
@@ -489,13 +492,16 @@ export function FileDetail({
               )}
               <h3>Service lines</h3>
               {c.lines.map((l) => (
-                <p key={l.lineNo}>
-                  <strong>
-                    {l.lineNo}. {l.code} {l.modifiers.join(' ')}
-                  </strong>{' '}
-                  · {l.serviceDate} · {l.units} units · {money(l.billedCents)}
-                  {l.revenueCode && ' · Revenue ' + l.revenueCode}
-                </p>
+                <div className="receipt-service" key={l.lineNo}>
+                  <span>
+                    <strong>
+                      {l.lineNo}. {l.code} {l.modifiers.join(' ')}
+                    </strong>{' '}
+                    · {l.serviceDate} · {l.units} units · {money(l.billedCents)}
+                    {l.revenueCode && ' · Revenue ' + l.revenueCode}
+                  </span>
+                  <FileAnalysis file={file} line={l.lineNo} />
+                </div>
               ))}
             </>
           ) : (

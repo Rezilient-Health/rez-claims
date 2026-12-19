@@ -346,7 +346,13 @@ try {
         .getByText(/WM-10481/)
         .first()
         .waitFor();
-      await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 837');
+      await tap(dialog.getByRole('button', { name: 'View line 1 in 837' }), 'Open service line');
+      const service = page.getByRole('dialog', { name: 'Demo 837' });
+      await service.getByText('2 · LX · Service line').waitFor();
+      await service.getByText('LX01 · Line number').waitFor();
+      await tap(service.getByText('Close analysis'), 'Close service line');
+      await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      await tap(page.getByRole('dialog', { name: 'Incoming 837' }).getByRole('button', { name: 'Close', exact: true }), 'Close 837');
       await page.goto(root + '/flow?claim=WM-10481');
       await openActions();
       await tap(

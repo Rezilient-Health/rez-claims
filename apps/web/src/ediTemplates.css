@@ -90,3 +90,15 @@
 .edi-parties {padding:14px;overflow-wrap:anywhere}
 .edi-parties .edi-summary {background:none;padding:0 0 12px}
 .edi-parties .edi-fields {font-size:14px}
+.receipt-service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 12px;
+  border-top: 1px solid #dae4f0;
+}
+.receipt-service > span { flex: 1 1 210px; overflow-wrap: anywhere }
+.receipt-service > button { min-height: 44px }
+@media (max-width: 480px) { .receipt-service > button { width: 100% } }

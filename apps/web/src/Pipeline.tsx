@@ -153,9 +153,9 @@ function Detail({
           <DemoAnalysis claim={claim} />
           <h3>Submitted services</h3>
           {claim.lines.map((line, i) => (
-            <div className="row line" key={i}>
-              {line.label}
-              <span>{money(line.billed)}</span>
+            <div className="receipt-service" key={i}>
+              <span>{line.label} · {money(line.billed)}</span>
+              <DemoAnalysis claim={claim} line={i + 1} />
             </div>
           ))}
           <strong className="row line">

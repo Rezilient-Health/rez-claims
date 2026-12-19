@@ -22,16 +22,25 @@ export function useReceivedFile(id: string, enabled: boolean) {
   });
 }
 
-function Analysis({ title, children }: { title: string; children: ReactNode }) {
+type Selection = { line?: number | undefined };
+
+function Analysis({ title, children, line }: Selection & { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
   return <>
-    <button type="button" className="claim-button" onClick={() => setOpen(true)}>Analyze 837</button>
+    <button type="button" className="claim-button" onClick={() => setOpen(true)}>
+      {line ? 'View line ' + line + ' in 837' : 'Analyze 837'}
+    </button>
     {open && <dialog ref={dialog} className="edi-evidence edi-library" aria-label={title}
-      onKeyDown={event => event.stopPropagation()} onClose={() => setOpen(false)}>
+      onKeyDown={event => event.stopPropagation()}
+      onClose={event => {
+        // React forwards the native close event to the surrounding Pipeline drawer.
+        event.stopPropagation();
+        setOpen(false);
+      }}>
       <div className="edi-summary">
         <strong>{title}</strong>
         <button type="button" className="claim-button" onClick={() => dialog.current?.close()}>Close analysis</button>
@@ -44,10 +53,12 @@ function Analysis({ title, children }: { title: string; children: ReactNode }) {
 function Fields({ source, segment, label }: {
   source: ReturnType<typeof readTest>; segment: number; label: string;
 }) {
-  return <EdiInspector evidence={{ source, sourceLabel: label, point: { segment, tag: 'CLM', element: 1 } }} />;
+  return <EdiInspector evidence={{ source, sourceLabel: label, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
 }
 
-function Original({ file, segment }: { file: ReceivedFile; segment?: number | undefined }) {
+type ReceiptSelection = Selection & { file: ReceivedFile; segment?: number | undefined };
+
+function Original({ file, segment, line }: ReceiptSelection) {
   try {
     const mixed = file.format === 'MIXED_837';
     const text = mixed ? file.envelope : file.format === 'JSON' ? JSON.parse(file.text).envelope : file.text;
@@ -60,10 +71,24 @@ function Original({ file, segment }: { file: ReceivedFile; segment?: number | un
         (!mixed && rows.filter(r => r[0] === 'CLM').length !== 1) ||
         rows.some(r => r[0] === 'ST' && r[1] !== '837') ||
         (claim && (row[1] !== claim.claimReference || row[2] !== String(claim.billedCents)))) throw Error();
+    // Generated 837s have one LX per service immediately after the owning CLM.
+    // A repeated line number in a neighboring claim is never a substitute.
+    const services = claim?.lines ?? [];
+    if (services.some((service, index) => {
+      const lx = rows[service.sourceSegment - 1];
+      return service.sourceSegment !== start + index + 1 || service.lineNo !== index + 1 ||
+        lx?.[0] !== 'LX' || lx[1] !== String(service.lineNo);
+    }) || (claim && rows[start + services.length]?.[0] === 'LX')) throw Error();
+    const selected = services.find(service => service.lineNo === line);
+    if (line !== undefined && !selected) throw Error();
     return <>
+      {file.format !== 'MIXED_837' && file.recordedClaimDiffers &&
+        <p role="alert">The stored claim differs from the verified input. Review the original in File intake.</p>}
+      {selected && <p><strong>Claim {row[1]} · Line {selected.lineNo}</strong><br />
+        LX01 identifies the line. The companion record supplies the service code, date, units and charge.</p>}
       <p>CLM02 is in cents in this test file. Patient and service details are stored separately.
         {mixed && ' All claims in this receipt are visible below.'}</p>
-      <Fields source={source} segment={start}
+      <Fields source={source} segment={selected?.sourceSegment ?? start}
         label={file.format === '837' ? 'Verified synthetic 837' : 'Verified synthetic receipt · Embedded 837'} />
     </>;
   } catch {
@@ -71,8 +96,8 @@ function Original({ file, segment }: { file: ReceivedFile; segment?: number | un
   }
 }
 
-export function FileAnalysis({ file, segment }: { file: ReceivedFile; segment?: number }) {
-  return <Analysis title="Received 837"><Original file={file} segment={segment} /></Analysis>;
+export function FileAnalysis(props: ReceiptSelection) {
+  return <Analysis title="Received 837" line={props.line}><Original {...props} /></Analysis>;
 }
 
 type Link = { receipt: string; claimId: string; reference: string };
@@ -90,7 +115,7 @@ export function ClaimAnalysis(props: Link) {
   return <Analysis title="Received 837"><LinkedFile {...props} /></Analysis>;
 }
 
-export function DemoAnalysis({ claim }: { claim: Claim }) {
+export function DemoAnalysis({ claim, line }: Selection & { claim: Claim }) {
   const cents = claim.lines.reduce((sum, line) => sum + line.billed, 0);
   const segments = [
     ['CLM', claim.id, (cents / 100).toFixed(2)],
@@ -99,9 +124,11 @@ export function DemoAnalysis({ claim }: { claim: Claim }) {
       ['DTP', '472', 'D8', claim.serviceDate.replaceAll('-', '')],
     ]),
   ];
-  return <Analysis title="Demo 837">
+  const segment = line === undefined ? 1 : segments.findIndex(r => r[0] === 'LX' && r[1] === String(line)) + 1;
+  if (!segment) return null;
+  return <Analysis title="Demo 837" line={line}>
     <p>These fields illustrate the walkthrough. No original file was received.</p>
-    <Fields segment={1} label={'Demo · ' + claim.id}
+    <Fields segment={segment} label={'Demo · ' + claim.id}
       source={{ segments, element: '*', component: ':', repetition: '^', terminator: '~' }} />
   </Analysis>;
 }

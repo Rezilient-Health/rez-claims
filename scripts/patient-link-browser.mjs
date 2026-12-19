@@ -171,6 +171,15 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.equal(await viewer.locator('.x12-viewer').count(), 0);
       await viewer.getByText('Close analysis').click();
       await page.unroute(endpoint);
+      const wrongLine = await receipts.detail(receipt);
+      wrongLine.claim.lines[0].sourceSegment++;
+      await page.route(endpoint, route => route.fulfill({ json: wrongLine }));
+      await page.goto(direct);
+      await fileDialog.getByText('View line 1 in 837').click();
+      await viewer.getByText(/Cannot match a readable 837/).waitFor();
+      assert.equal(await viewer.locator('.x12-viewer').count(), 0);
+      await viewer.getByText('Close analysis').click();
+      await page.unroute(endpoint);
       const duplicate = (await run()).claims.find(c => c.scenario === 'possible-duplicate');
       await page.goto(origin + '/runs?batch=' + batch + '&claim=' + duplicate.id);
       const earlier = page.getByRole('link', { name: 'Open earlier 837' }).first();
