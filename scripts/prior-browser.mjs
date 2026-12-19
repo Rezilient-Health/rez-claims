@@ -30,6 +30,11 @@ export async function verifyPriorClaims(store, db) {
     id: current.id, version: current.version, note: priorNotes.UNCERTAIN,
     prior: { id: earlier.id, version: earlier.version, finding: 'UNCERTAIN' },
   };
+  async function withWrongSize(row, test) {
+    const adjust = delta => db.query('UPDATE inbound_files SET size=size+$2 WHERE receipt_id=$1', [row.receipt, delta]);
+    await adjust(1);
+    try { await test(); } finally { await adjust(-1); }
+  }
   const api = await operatorLab(store);
   try {
     const reviewer = await api.issue('reviewer');
@@ -45,6 +50,12 @@ export async function verifyPriorClaims(store, db) {
     const match = await store.priorClaims({ id: possible.id, search: possible.duplicateOf });
     assert.equal(match.candidates[0].id, possible.duplicateOf);
     assert.equal((await store.priorClaims({ id: earlier.id, search: current.id })).candidates.length, 0);
+    for (const row of [earlier, current]) {
+      await withWrongSize(row, async () => {
+        assert.equal((await api.request(reviewer.jwt, request, 'prior-claims')).status, 409);
+        assert.equal((await api.request(reviewer.jwt, action)).status, 409);
+      });
+    }
     const original = await db.query('SELECT canonical FROM local_claims WHERE id=$1', [earlier.id]);
     await db.query("UPDATE local_claims SET canonical=jsonb_set(canonical,'{billingNpi}', 'null') WHERE id=$1", [earlier.id]);
     try {
@@ -206,6 +217,14 @@ export async function verifyPriorClaims(store, db) {
     await store.command({ action: 'approve', id: original.id, version: original.version }, 'reviewer');
     const [historyEvent] = await comparisonEvents(original.id);
     assert.equal(historyEvent.comparisonStatus, 'HISTORICAL');
+    for (const row of [held, original]) {
+      await withWrongSize(row, async () => {
+        const [damaged] = await comparisonEvents(original.id);
+        assert.equal(damaged.comparisonStatus, 'UNVERIFIED');
+        assert.equal(damaged.comparison, undefined);
+      });
+      assert.deepEqual(await comparisonEvents(original.id), [historyEvent]);
+    }
     await verifyRouting(false);
     assert.equal(historyEvent.comparison.prior.state, 'REVIEW');
     const previous = first.claims.find((c) => c.scenario === 'possible-duplicate');

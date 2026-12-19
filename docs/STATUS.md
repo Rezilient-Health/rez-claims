@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.54 verify source consistency for claim history and employer attribution across downstream views · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.55 check source verification during historical reassessment and prior claim selection · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
-| Current item | B2.54 verify source consistency for claim history and employer attribution across downstream views |
+| Previous item | B2.54 verify source consistency for claim history and employer attribution across downstream views |
+| Current item | B2.55 check source verification during historical reassessment and prior claim selection |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-source-holds / f0c2403 |
-| Scope / paths | RP-1724 · Patient registry, claim history, employer labels and mobile source review |
-| Next concrete step | Verify prior claim and reassessment evidence against the same source |
-| Next item in phase | B2.55 check source verification during historical reassessment and prior claim selection |
-| Next queued package | B2.55 check source verification during historical reassessment and prior claim selection |
+| Branch / base | feat/claims-source-holds / 28cb8bf |
+| Scope / paths | RP-1724 · Original submission checks for prior claims and historical comparisons |
+| Next concrete step | Check original receipt evidence on the duplicate resolution path |
+| Next item in phase | B2.56 verify receipt provenance for duplicate resolution and linked original disclosures |
+| Next queued package | B2.56 verify receipt provenance for duplicate resolution and linked original disclosures |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.54 evidence below. |
+| Verification | See dated B2.55 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1846,3 +1846,7 @@ RP-1724 · Operations now routes claims with unverified original submissions to 
 ### December 18, 2026 — B2.54 verify source consistency for claim history and employer attribution across downstream views — awaiting_review
 
 RP-1724 · Patient history retains receipt and claim links while suppressing service, payer and type on unverified submissions. Review queue and local runs omit affected employer coverage. Build, 283 unit and API tests, six database tests, 14 Operations cases and restored history on mobile passed. Port 4311 verified the historical replay prompt and 837 inspection from a claim, receipt and 835. Existing records remain unchanged.
+
+### December 18, 2026 — B2.55 check source verification during historical reassessment and prior claim selection — awaiting_review
+
+RP-1724 · Prior search, confirmation and historical reassessment now verify both receipts and replay links. TypeScript and the isolated prior-claims browser drill passed. Changing either receipt size blocked confirmation and hid the comparison while preserving its audit record. Restoring the fixture restored the historical comparison.

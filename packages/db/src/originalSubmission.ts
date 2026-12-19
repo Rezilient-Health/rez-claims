@@ -21,11 +21,11 @@ type SourceBatch = { s3_demo: boolean; replay_of: string | null };
 
 // A changed charge and offsetting adjustment can still balance. Use the same
 // independent source check for worklists, reporting and decisions.
-function sourceMatches(row: SourceRow, batch: SourceBatch, replay?: ReplayCheck) {
+export function originalSubmission(row: SourceRow, batch: SourceBatch, replay?: ReplayCheck) {
   if ((batch.replay_of || replay) && (
     replay?.state !== 'VERIFIED' || replay.original_id !== batch.replay_of || !replay.scenario
-  )) return false;
-  return !!verifiedSubmission(row, batch.s3_demo, {
+  )) return;
+  return verifiedSubmission(row, batch.s3_demo, {
     correction: replay?.scenario ?? undefined, size: row.receipt.size,
   });
 }
@@ -34,13 +34,13 @@ export async function requireOriginalSubmission(tx: Tx, row: Parameters<typeof v
   SourceRow & { batch: SourceBatch }) {
   verifyClaimIdentity(row);
   const replay = (await replayChecks(tx, [row.batch_id])).get(row.batch_id);
-  if (!sourceMatches(row, row.batch, replay)) throw Error('SUBMISSION_MISMATCH');
+  if (!originalSubmission(row, row.batch, replay)) throw Error('SUBMISSION_MISMATCH');
 }
 
 export function changedSource(row: SourceRow & {claim_state: string}, batch: SourceBatch, replay?: ReplayCheck) {
   // A malformed envelope can be rejected before a canonical claim exists.
   return !(row.canonical === null && row.claim_state === 'REJECTED' && row.scenario === 'bad-isa' && replay?.scenario !== 'bad-isa') &&
-    !sourceMatches(row, batch, replay);
+    !originalSubmission(row, batch, replay);
 }
 
 export async function changedSources(tx: Tx, batch?: string, claimIds?: string[]) {
