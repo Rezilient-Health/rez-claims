@@ -250,3 +250,9 @@ Payment commands recheck postings under the run lock. The 835 delivery check cov
 Registered reports check the full run and both sides of a comparison before applying service dates. A daily report with disputed postings pauses downloads for its selected rows. Restore evidence in the disposable lab and refresh before retrying. A successful local drill does not establish Finance acceptance.
 
 When the ledger is disputed, an approved claim offers **Review run ledger** in Claim actions. For a reservation group conflict, choose **Review batch evidence**. Both open the selected run in Operations → Payments. Funding proposals and settlement totals pause during a ledger hold. If the overview and detail disagree, refresh Operations before reviewing the statement again. Refreshing does not submit a payment.
+
+### Prior claim comparisons
+
+Migration `20261218000300_prior_comparison` adds a nullable comparison snapshot and a unique index per ordered claim pair. Existing notes retain their original meaning. Apply the migration to the intended local database before starting the updated API. No shared database was upgraded during this exercise.
+
+Run `node scripts/isolated-operations.mjs --prior-only` with the disposable browser test database after building. The drill checks a verified same-run intake link, historical approved records, wrong-patient and self-link rejection, role and revision checks, altered source evidence, mobile layouts, confirmation after reload and concurrent signed updates. Confirmed evidence remains separate from intake links and replay lineage. This lab has one synthetic patient namespace. Production requires verified tenant boundaries and access grants.

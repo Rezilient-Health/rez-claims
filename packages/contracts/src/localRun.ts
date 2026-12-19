@@ -83,6 +83,33 @@ export function savedSpecialistFinding<T extends {
   }
 }
 
+export const PriorSearch = z.strictObject({
+  id: z.uuid(),
+  search: z.string().trim().max(80).regex(/^[a-zA-Z0-9-]*$/),
+});
+export type PriorSearch = z.infer<typeof PriorSearch>;
+const PriorSnapshot = z.strictObject({
+  id: z.uuid(), batch: z.uuid(), receipt: z.uuid(),
+  version: z.int().nonnegative(), received: z.iso.datetime(),
+  reference: z.string(), provider: z.string(), payer: z.string(),
+  billed: z.int().nonnegative(), state: z.string(), payment: z.string(),
+  source: z.string().regex(/^[a-f0-9]{64}$/),
+  services: z.array(z.string()).min(1),
+});
+export const PriorResults = z.strictObject({
+  current: PriorSnapshot,
+  candidates: z.array(PriorSnapshot).max(10),
+  more: z.boolean(),
+});
+export type PriorResults = z.infer<typeof PriorResults>;
+const finding = z.enum(['RELATED', 'DISTINCT', 'UNCERTAIN']);
+const PriorComparison = z.strictObject({ current: PriorSnapshot, prior: PriorSnapshot, finding });
+export const priorNotes = {
+  RELATED: 'Prior submission appears related. Verify the encounter before resolution.',
+  DISTINCT: 'Prior submission appears distinct. Separate review is required to clear the hold.',
+  UNCERTAIN: 'Prior submission needs further investigation. Keep the hold pending verification.',
+};
+
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('propose_line'),
@@ -100,6 +127,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('review_update'),
+    prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding }).optional(),
     investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -306,6 +334,7 @@ export const LocalRuns = z.array(
             owner: z.enum(reviewTeams),
             acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
+            comparison: PriorComparison.nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),

@@ -41,6 +41,7 @@ import {
   ClaimsPatients,
   RegistryClaimId,
   RegistryQuery,
+  PriorSearch, PriorResults,
   type RegistryPage,
   checkedRegistryPage,
   Overview,
@@ -124,6 +125,7 @@ export function createApiServer(
       period?: ServicePeriod,
     ): Promise<RegisteredComparison | null>;
     registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
+    priorClaims?(input: PriorSearch): Promise<PriorResults>;
     registryPage?(input: RegistryQuery): Promise<RegistryPage>;
     patients?(claimId?: string): Promise<ClaimsPatients>;
     employers?(): Promise<EmployerDirectory>;
@@ -533,6 +535,26 @@ export function createApiServer(
           return send(503, { error: 'probe_failed' });
         } finally {
           testing = false;
+        }
+      }
+      if (request.url === '/api/prior-claims') {
+        if (role !== 'reviewer' && role !== 'sandbox') return send(403, { error: 'permission_denied' });
+        if (request.method !== 'POST') return send(405, { error: 'search_only' });
+        if (request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403, { error: 'synthetic_only' });
+        if (!local?.priorClaims) return send(503, { error: 'unavailable' });
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 512) return send(413, { error: 'too_large' });
+        }
+        try {
+          const query = PriorSearch.parse(JSON.parse(body));
+          const result = await readForSession(local.priorClaims(query));
+          if (!result) return;
+          return send(200, PriorResults.parse(result.data));
+        } catch {
+          return send(409, { error: 'comparison_unavailable' });
         }
       }
       if (request.url === '/api/patients/search') {

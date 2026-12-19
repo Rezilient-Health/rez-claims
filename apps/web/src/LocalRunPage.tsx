@@ -1,3 +1,4 @@
+import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery } from './claimTasks.js';
 import { ledgerMatches, payoutReview, registerHoldReason } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
@@ -1319,6 +1320,11 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               {batch.claims.filter((other) => other.personId === c.personId).length}{' '}
                               submission(s) for this person in this run.
                             </p>
+                            {canComparePrior(c, role) && (
+                              <PriorClaims key={c.id + '/' + c.version} claim={c}
+                                disabled={mutation.isPending || query.isError || session.isError}
+                                send={(command) => mutation.mutate(command)} />
+                            )}
                             {allowed(role, 'register_employer') && (
                               <PatientHistoryLink claimId={c.id} />
                             )}

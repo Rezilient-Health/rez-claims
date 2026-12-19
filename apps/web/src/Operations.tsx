@@ -1,3 +1,4 @@
+import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { ReplayReference } from './ReplayReference.js';
 import './evidenceCard.css';
 import { LedgerSummary } from './LedgerSummary.js';
@@ -251,6 +252,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   });
   const batch = detail.data;
   const c = batch?.claims.find((x) => x.id === focus?.id);
+  const comparePrior = canComparePrior(c, data?.role);
   const reservationWarning = batch && c && reservationProblem(batch, c.id);
   const receipts = useQuery({
     queryKey: ['intake', 'receipts'],
@@ -854,7 +856,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     {inExceptions && <h3>Claim evidence</h3>}
                     <div className={inExceptions ? 'evidence-grid' : 'op-grid'}>
                       <EvidenceSection folded={inExceptions} title="History" icon="history"
-                        finding={c.events.length + ' events · ' + c.updates.length + ' notes'}>
+                        finding={comparePrior ? 'Compare prior claims' : c.events.length + ' events · ' + c.updates.length + ' notes'}>
+                        {comparePrior && <PriorClaims key={c.version} claim={c} disabled={!can('review_update')} send={send} />}
                         {c.events.map((e, i) => (
                           <div className="op-line" key={i}>
                             {stamp(e.at)}{' '}

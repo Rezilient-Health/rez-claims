@@ -88,6 +88,17 @@ Earlier actions without a saved comparison say so in the timeline. A pending req
 
 Generated intake steps are labeled separately from walkthrough actions. Demo records confirmed AI referrals and accepted changes, including requests for evidence and rejected matches. It has no authenticated employee identity and does not log opening a panel or dismissing an unsubmitted suggestion. This local rehearsal record has no production retention or tamper-resistance guarantee.
 
+## Compare a prior claim
+
+Use a sandbox or claims reviewer session. Run two local batches to create an earlier zero-payment example. In **Operations → Exceptions**, open the newer zero-payment hold and expand **History**. The same action appears under **Patient and coverage** on the local claim. For a possible duplicate, the original identified by intake can also appear in the same run.
+
+1. Choose **Compare prior claims**. Search by claim ID or 837 reference. The list shows up to ten matching submissions for the verified synthetic patient, including approved claims. Refine the search for older results.
+2. Select an earlier submission. Compare both 837 references, providers, service lines, charges and payment states. A matching patient or charge alone cannot establish a duplicate.
+3. Choose **Possibly related**, **Appears separate** or **More evidence needed**. Select **Confirm comparison**. An unassigned claim moves to the reviewer team. Existing reviewer ownership stays in place.
+4. Open **Saved comparison** in the history to see both records as they appeared at confirmation. The same pair drops out of the picker. A future submission can still reference either claim.
+
+This action records evidence only. It cannot authorize payment, resolve a hold, change the intake duplicate link or send an 835. A zero-payment disposition still requires policy confirmation. If the underlying claim or reviewer role changes before submission, refresh and review the latest evidence.
+
 ## Check a reference version in Operations
 
 Open **Exceptions** and select the claim. Under **Claim evidence**, use **History** to review events and notes, or **Archive and outbound files** to inspect the receipt and responses. Use **Compare replay** to check a linked result before starting another run.

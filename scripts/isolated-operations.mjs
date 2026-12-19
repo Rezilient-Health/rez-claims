@@ -37,8 +37,14 @@ await browserSandbox(async ({ url, root, db }) => {
     });
     process.env.CLAIMS_DRILL_PORT = String(web.httpServer.address().port);
     if (!process.argv.includes('--replay-only')) {
+      const { verifyPriorClaims } = await import('./prior-browser.mjs');
+      if (process.argv.includes('--prior-only')) {
+        await verifyPriorClaims(store, db);
+        return;
+      }
       await import('./operations-browser.mjs');
       await import('./report-browser.mjs');
+      await verifyPriorClaims(store, db);
     }
     const { verifyReplays } = await import('./replay-browser.mjs');
     await verifyReplays(store, db, worker, async () => {

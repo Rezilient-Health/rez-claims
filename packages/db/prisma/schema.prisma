@@ -182,6 +182,7 @@ model local_batches {
  claims local_claims[]
 }
 model local_review_actions {
+ comparison Json?
  investigation Json?
  acting_role String?
  proposal Json?

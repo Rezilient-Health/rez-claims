@@ -1,3 +1,5 @@
+import { priorClaims } from './priorClaims.js';
+import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import { claimLedgerIssue, escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
@@ -586,6 +588,17 @@ export function createLocalClaims(
         (operation === 'ASSIGN' && (owner === c.owner || (transfer && owner === 'REVIEWER')))
       )
         throw Error('INVALID_REVIEW_UPDATE');
+      let comparison;
+      if (command.prior) {
+        const { id: priorId, version, finding } = command.prior;
+        if (specialist || command.investigation || owner !== 'REVIEWER' ||
+            operation !== (c.owner ? 'NOTE' : 'ASSIGN') || note !== priorNotes[finding])
+          throw Error('INVALID_REVIEW_UPDATE');
+        const { current, candidates } = await priorClaims(tx, { id, search: '' }, priorId);
+        const prior = candidates[0];
+        if (!prior || prior.version !== version) throw Error('STALE');
+        comparison = { current, prior, finding };
+      } else if (Object.values(priorNotes).includes(note)) throw Error('INVALID_REVIEW_UPDATE');
       if (command.investigation) {
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
         if (!plan || plan.operation !== operation || plan.owner !== owner || plan.note !== note)
@@ -642,6 +655,7 @@ export function createLocalClaims(
           actor_id: actor.actorId,
           acting_role: actingRole,
           ...(command.investigation && { investigation: command.investigation }),
+          ...(comparison && { comparison }),
           owner,
           action: operation,
           note,
@@ -1795,6 +1809,9 @@ export function createLocalClaims(
         },
         { isolationLevel: 'RepeatableRead' },
       );
+    },
+    async priorClaims(query: PriorSearch) {
+      return db.$transaction((tx) => priorClaims(tx, query), { isolationLevel: 'RepeatableRead' });
     },
     async registryPage(query: RegistryQuery) {
       return db.$transaction((tx) => registryPage(tx, query), { isolationLevel: 'RepeatableRead' });

@@ -28,7 +28,7 @@ type Submission = {
 
 // This adapter knows the generated source files and the fixed order in which
 // the two rehearsal workers admit them. Never infer real intake order this way.
-function verified(row: Submission, exchange: boolean) {
+export function verifiedSubmission(row: Pick<Submission, 'scenario' | 'canonical' | 'batch_id' | 'receipt_id'>, exchange: boolean) {
   const scenario = scenarios.find((s) => s === row.scenario);
   const parsed = CanonicalClaim.safeParse(row.canonical);
   if (!scenario || !parsed.success) return;
@@ -77,8 +77,8 @@ export function duplicateSource(
     )
   )
     return;
-  const current = verified(row, exchange);
-  const prior = verified(original, exchange);
+  const current = verifiedSubmission(row, exchange);
+  const prior = verifiedSubmission(original, exchange);
   if (!current || !prior) return;
   const verdict = intakeChecks(current, 'SYN-P', [prior]);
   if (

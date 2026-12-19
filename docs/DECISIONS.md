@@ -4,7 +4,7 @@ Richard confirmed the local integration direction on December 16, 2026. The prod
 
 ## Prior claims and zero-payment review · proposal for review · December 18, 2026
 
-The Operations replay picker selects a reusable fee schedule and roster. It does not decide whether two claims represent the same visit. The following prior-claim workflow is proposed for E2 and requires review before implementation.
+The Operations replay picker selects a reusable fee schedule and roster. It does not decide whether two claims represent the same visit. E2.43 implements reviewer-confirmed comparisons for synthetic zero-payment and possible-duplicate holds. An earlier approved claim remains searchable. Each pair drops out of the comparison picker after confirmation and remains visible in History. A finding is evidence only. The separate resolution, production identity and AI policies below still need review.
 
 - Keep active work separate from historical search. Close only the reviewed exception after an authorized decision and retain the reason, actor, timestamp, evidence versions and any outstanding work. A zero payable amount alone cannot close a claim. Confirm who may record a final zero-payment disposition and what response is required.
 - Receive a repeat submission under its own receipt. Within authorized organization boundaries, look up prior claims including resolved ones. Compare verified patient identity, provider, service dates, service lines, amounts and original control references. A shared subscriber ID or a matching amount alone is insufficient. Distinguish a duplicate, a correction and a separate encounter.
