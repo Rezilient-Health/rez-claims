@@ -13,17 +13,18 @@ const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311)
 try {
   for (const width of phoneWidths) {
     const dir = await mkdtemp(join(tmpdir(), 'claims-phone-'));
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width, height: 740 },
       hasTouch: true,
       isMobile: true,
     });
+    const page = await context.newPage();
     page.setDefaultTimeout(8000);
     try {
       const demo = createPreview(dir);
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.route('**/api/preview', async (route) => {
+      await context.route('**/api/preview', async (route) => {
         const req = route.request();
         if (req.method() === 'POST') assert.ok(demo.update(req.postDataJSON()));
         await route.fulfill({ json: demo.list() });
@@ -196,28 +197,41 @@ try {
           await closeActions();
           assert.ok(await checks.evaluate((el) => el.open));
           await tap(checks.locator('summary'), 'Close review checks');
-          const grid = page.locator('.evidence-grid');
-          await grid.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-          const touch = await page.context().newCDPSession(page);
+          // Keep raw CDP gestures on a separate target from Playwright's touchscreen.
+          // Reload that target to check the new order was saved for this browser.
+          const dragPage = await context.newPage();
+          dragPage.on('pageerror', error => errors.push(error.message));
+          dragPage.setDefaultTimeout(8000);
           try {
-            const point = (selector) =>
-              grid.locator(selector).evaluate((el) => {
-                const box = el.getBoundingClientRect();
-                return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-              });
-            const from = await point('.review-checks .evidence-icon');
-            const to = await point('.rates .evidence-icon');
-            for (const [type, touchPoints] of [
-              ['touchStart', [from]],
-              ['touchMove', [to]],
-              ['touchEnd', []],
-            ])
-              await touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+            await dragPage.goto(page.url());
+            const grid = dragPage.locator('.evidence-grid');
+            await grid.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+            const touch = await context.newCDPSession(dragPage);
+            try {
+              const point = (selector) =>
+                grid.locator(selector).evaluate((el) => {
+                  const box = el.getBoundingClientRect();
+                  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+                });
+              const from = await point('.review-checks .evidence-icon');
+              const to = await point('.rates .evidence-icon');
+              for (const [type, touchPoints] of [
+                ['touchStart', [from]],
+                ['touchMove', [to]],
+                ['touchEnd', []],
+              ])
+                await touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+              await grid.locator('.review-checks:last-child').waitFor();
+              assert.equal(await grid.locator('details[open]').count(), 0);
+            } finally {
+              await touch.detach();
+            }
+            await dragPage.reload();
             await grid.locator('.review-checks:last-child').waitFor();
-            assert.equal(await grid.locator('details[open]').count(), 0);
           } finally {
-            await touch.detach();
+            await dragPage.close();
           }
+          await page.bringToFront();
           const summary = page.locator('.claim-cost summary');
           // After a touch reorder, center the disclosure away from the sticky action bar.
           await summary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -571,7 +585,7 @@ try {
           'px touch workflow passed for 999 recovery, payment correction and return, patient recovery, both documents and duplicate review',
       );
     } finally {
-      await page.close();
+      await context.close();
       await rm(dir, { recursive: true, force: true });
     }
   }
