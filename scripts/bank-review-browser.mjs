@@ -521,6 +521,22 @@ await browserSandbox((lab) =>
           paymentRecordsAgree(ids[0], settledClaim, { ...settledRow, ...change }),
           false,
         );
+      const detailUrl = root + '/operations?tab=Payments&run=' + ids[0] + '&claim=' + first.id;
+      const lines = page.locator('.claim-payment .remittance-lines');
+      await page.goto(detailUrl);
+      await lines.locator('summary').tap();
+      await lines.getByText(/Bank settlement recorded/).waitFor();
+      assert.deepEqual(await lines.locator('dd').allTextContents(),
+        ['$300.00', '$300.00', '$175.00', '$175.00', '$125.00', '$125.00']);
+      await checkPhonePanel(page, lines);
+      await checkResizing(page, lines);
+      stale835 = true;
+      await button('Refresh').tap();
+      await page.getByRole('heading', { name: 'Payment unavailable' }).waitFor();
+      assert.equal(await lines.count(), 0);
+      stale835 = false;
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
+      await form.waitFor();
       const beforeRefresh = commands.length;
       await find.fill(accepted.bankReference);
       await lookupPanel.getByText(/Settlement · /).waitFor();
@@ -582,6 +598,10 @@ await browserSandbox((lab) =>
       posted.evidence_ref = returned.returnReference;
       posted.amount--;
       assert.equal(paymentRegister(inconsistent).rows[0].verification, 'Needs verification');
+      await page.goto(detailUrl);
+      await lines.locator('summary').tap();
+      await lines.getByText(/bank returned .*Net paid \$0\.00/).waitFor();
+      assert.equal(await lines.locator('dd').last().innerText(), '$125.00');
       await page.goto(root + '/operations?tab=Payments&run=' + ids[1]);
       const beforeLookup = commands.length;
       const history = page.getByRole('region', { name: 'Bank reference history' });
@@ -590,12 +610,15 @@ await browserSandbox((lab) =>
       await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
       await history.getByText(/Net paid \$0.00/).waitFor();
       await history.getByText(/835 document/).waitFor();
+      const paymentLink = history.getByRole('link', { name: 'Review payment and 835' });
+      assert.equal(await paymentLink.getAttribute('href'), new URL(detailUrl).pathname + new URL(detailUrl).search);
       sharedRef = returned.returnReference;
       await button('Refresh').tap();
       await history
         .getByText(/Another claim uses a linked bank reference/)
         .waitFor({ timeout: 8000 });
       assert.equal(await history.getByText(/Net paid/).count(), 0);
+      assert.equal(await paymentLink.count(), 0);
       await button('Compare linked claims').tap();
       await history.getByText(/Multiple claims use this reference/).waitFor();
       sharedRef = undefined;

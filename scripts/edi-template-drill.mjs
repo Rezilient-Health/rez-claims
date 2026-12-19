@@ -28,6 +28,13 @@ await browserSandbox(async ({ url, root, db }) => {
       const field = (name) => panel.getByLabel(name, { exact: true });
       const nav = page.getByRole('navigation', { name: 'Settings sections' });
       const section = name => nav.getByRole('button', { name, exact: true }).click();
+      await section('Integration routes');
+      assert.equal(new URL(page.url()).searchParams.get('section'), 'routes');
+      await page.reload();
+      await page.getByRole('heading', { name: /^Integration routes/ }).waitFor();
+      assert.equal(await panel.isVisible(), false);
+      await page.goBack();
+      await panel.waitFor();
       await click('Explore format');
       const viewer = panel.getByRole('region', { name: 'X12 field explorer' });
       const find = viewer.getByRole('searchbox');

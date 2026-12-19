@@ -1,0 +1,27 @@
+.remittance-lines {
+  margin-block: 16px;
+  padding: 0 14px;
+  border: 1px solid #d5e2f4;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.remittance-lines summary {
+  padding-block: 13px;
+  min-height: 44px;
+  color: var(--rez-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.remittance-service {
+  border-top: 1px solid #d5e2f4;
+  padding-block: 14px;
+}
+.remittance-service h3 { margin: 0 0 4px; }
+.remittance-service dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+}
+.remittance-service dt { font-size: 13px; color: #506580; }
+.remittance-service dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }

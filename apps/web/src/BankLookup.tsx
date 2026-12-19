@@ -174,6 +174,9 @@ function RecordedPayment({ row, reference, batch }: Match & { batch: LocalRuns[n
         <>
           <p>835 document · {doc.id}</p>
           <RemittanceReply claim={claim} />
+          <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + claim.id}>
+            Review payment and 835
+          </Link>
         </>
       ) : (
         <p>No 835 recorded.</p>

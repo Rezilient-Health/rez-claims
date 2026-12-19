@@ -18,6 +18,7 @@ import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
+import { RemittanceLines } from './RemittanceLines.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
@@ -1277,6 +1278,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
               ) : (
                 <p>Open the claim to check funding and the next payment action.</p>
               )}
+              <RemittanceLines key={c.id} claim={c} payment={payment} trigger={batch.trigger}
+                blocked={paymentBlocked(c) || !!focus.approvalAuditIssue || !!focus.submissionIssue ||
+                  !!focus.comparisonIssue || !!focus.referenceIssues?.length} />
               <RemittanceReply claim={c} />
               <div className="payment-links">
                 {c.remit === 'REJECTED' && (
@@ -1731,17 +1735,25 @@ export function Operations({ simulation }: { simulation: boolean }) {
 function SettingsMenu({ data, save, editable, disabled }: {
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
-  const sections = [...(editable ? ['EDI templates'] : []), 'Environment & defaults', 'Integration routes'];
-  const [choice, select] = useState(sections[0]);
-  const active = sections.includes(choice) ? choice : sections[0];
+  const [params, navigate] = useSearchParams();
+  const sections = [
+    ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
+    { id: 'environment', name: 'Environment & defaults' },
+    { id: 'routes', name: 'Integration routes' },
+  ];
+  const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
   return <>
     <nav className="settings-sections" aria-label="Settings sections">
-      {sections.map(name => <button key={name} className="claim-button" aria-pressed={active === name}
-        onClick={() => select(name)}>{name}</button>)}
+      {sections.map(({ id, name }) => (
+        <button key={id} className="claim-button" aria-pressed={active.id === id}
+          onClick={() => {
+            if (active.id !== id) navigate({ tab: 'Settings', section: id });
+          }}>{name}</button>
+      ))}
     </nav>
-    {editable && <div hidden={active !== 'EDI templates'}><EdiTemplates disabled={disabled} /></div>}
-    <div hidden={active === 'EDI templates'}>
-      <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active === 'Integration routes'} />
+    {editable && <div hidden={active.id !== 'edi'}><EdiTemplates disabled={disabled} /></div>}
+    <div hidden={active.id === 'edi'}>
+      <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;
 }

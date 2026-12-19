@@ -423,3 +423,9 @@ In **Compare 835**, choose **Inspect payment totals** to open the payment header
 The Operations overview and claim detail refresh separately. A missing, repeated or changed 835 document ID, conflicting delivery status, or conflicting response request makes the payment views disagree. Refresh Operations before using settlement or return controls. If the warning persists, inspect the receipt, remittance history and payment events before taking further action.
 
 For local synthetic runs, the register also compares each available remittance line with the submitted and approved service, including units, billed amount, paid amount, adjustment and recorded dates and modifiers. Withheld summaries cannot establish a match. Explicitly flagged cases remain available for investigation. These checks supplement the existing server-side payment and remittance controls.
+
+### Settings navigation and service evidence
+
+Open [EDI templates](http://127.0.0.1:4311/operations?tab=Settings&section=edi), [Environment and defaults](http://127.0.0.1:4311/operations?tab=Settings&section=environment) or [Integration routes](http://127.0.0.1:4311/operations?tab=Settings&section=routes). Only the selected section is visible. Refresh keeps that section. Browser Back and Forward step through previous selections. Template access requires configuration permissions. Switching sections retains drafts in memory. Save changes before reloading.
+
+From a matched bank reference, choose **Review payment and 835**. On the payment, expand **Compare 837 and 835** to check the billed charge, approved adjustment and payment against the generated 835 for each service. The delivery status describes the file. Bank settlement and returns determine net paid. A returned payment keeps its original 835 amounts for review.
