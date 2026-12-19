@@ -51,7 +51,7 @@ import {
   type AuditFilter,
   AuditPage,
   ownsEscalation,
-  investigationDraft,
+  investigationDraft, reviewStatements, ReviewConfirmation,
   investigationPrefix,
   savedSpecialistFinding,
   allowed,
@@ -674,7 +674,11 @@ export function createLocalClaims(
         batch_id,
         'reviewer',
       );
-      const { operation, owner, note } = command;
+      const { operation, owner, note, confirmedReview } = command;
+      if (operation === 'RETURN' ? !ReviewConfirmation.safeParse(confirmedReview).success :
+          confirmedReview !== undefined) throw Error('INVALID_REVIEW_UPDATE');
+      if (confirmedReview === 'SERVICE_RATE' && c.owner !== 'PRICING')
+        throw Error('INVALID_REVIEW_UPDATE');
       if (
         (operation === 'ESCALATE' && (c.escalated || owner === 'REVIEWER')) ||
         (operation === 'RETURN' && (!c.escalated || owner !== 'REVIEWER')) ||
@@ -760,7 +764,7 @@ export function createLocalClaims(
       });
       const event = await tx.audit_events.create({
         data: {
-          ...(comparison && { at: reviewAction.at }),
+          ...((comparison || confirmedReview) && { at: reviewAction.at }),
           ...attribution(employee),
           entity: 'local_claim',
           entity_id: id,
@@ -768,6 +772,11 @@ export function createLocalClaims(
           action: transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
+      if (confirmedReview) {
+        await tx.local_review_confirmations.create({ data: {
+          event_id: event.id, claim_id: id, revision, statement: reviewStatements[confirmedReview],
+        } });
+      }
       if (comparison) {
         await tx.local_comparison_audit.create({
           data: {

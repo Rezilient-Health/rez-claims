@@ -64,7 +64,7 @@ await browserSandbox((lab) =>
       await api.denied('benefits', note);
       await api.denied('reviewer', note);
       await assert.rejects(
-        api.run('pricing', { ...note, operation: 'RETURN', owner: 'REVIEWER' }),
+        api.run('pricing', { ...note, operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE', owner: 'REVIEWER', note: 'Reviewed.' }),
         /command_conflict/,
       );
       await api.run('pricing', note);
@@ -126,9 +126,40 @@ await browserSandbox((lab) =>
       await handoff('pricing', 'ASSIGN', 'BENEFITS');
       await handoff('benefits', 'ASSIGN', 'PRICING');
       await rejectRepeat(await find('unlisted'));
-      await handoff('pricing', 'RETURN', 'REVIEWER');
+      const awaitingReturn = await find('unlisted');
+      const returning = {
+        action: 'review_update', id: awaitingReturn.id, version: awaitingReturn.version,
+        operation: 'RETURN', owner: 'REVIEWER', note: 'Check the applicable schedule.',
+      };
+      const pricing = await api.issue('pricing');
+      for (const confirmedReview of [undefined, false, 'UNKNOWN']) {
+        const rejected = await api.request(pricing.jwt, { ...returning, confirmedReview });
+        assert.equal(rejected.status, 400);
+      }
+      await assert.rejects(store.command(returning, 'pricing'), /INVALID_REVIEW_UPDATE/);
+      assert.deepEqual(await find('unlisted'), awaitingReturn);
+      const confirmed = { ...returning, confirmedReview: 'CLAIM_EVIDENCE' };
+      assert.equal((await api.request(pricing.jwt, { ...confirmed, version: confirmed.version - 1 })).status, 409);
+      assert.equal((await api.request(pricing.jwt, confirmed)).status, 200);
+      // After return the specialist no longer owns this claim.
+      assert.equal((await api.request(pricing.jwt, confirmed)).status, 403);
       const returned = await find('unlisted');
       assert.equal(returned.claim, 'HELD');
+      const record = returned.updates.at(-1).confirmation;
+      assert.equal(record.event.employee_id, pricing.employeeId);
+      assert.equal(record.event.employee_role, 'pricing');
+      const route = 'review-audit.csv?batch=' + batch + '&claim=' + awaitingReturn.id;
+      assert.equal((await api.request(pricing.jwt, undefined, route)).status, 403);
+      const observer = await api.issue('observer');
+      const report = await api.request(observer.jwt, undefined, route);
+      assert.equal(report.status, 200);
+      const csv = await report.text();
+      assert.equal(csv.trim().split('\n').length, 2);
+      for (const value of [record.statement, record.event_id, pricing.employeeId, awaitingReturn.id])
+        assert.ok(csv.includes(value));
+      assert.equal(csv.includes(returning.note), false);
+      await assert.rejects(lab.db.query('DELETE FROM local_review_confirmations WHERE event_id=$1',
+        [record.event_id]), /immutable/);
       await api.run('reviewer', plan(returned));
       await api.run('pricing', plan(await find('unlisted')));
       const reopened = await find('unlisted');
@@ -142,7 +173,20 @@ await browserSandbox((lab) =>
       const followUp = plan(await find('unknown-provider'));
       assert.match(followUp.note, /updated provider roster/);
       await api.run('benefits', followUp);
-      assert.equal((await find('unknown-provider')).payment, 'NONE');
+      const active = await find('unknown-provider');
+      assert.equal(active.payment, 'NONE');
+      const benefitReturn = { ...confirmed, id: active.id, version: active.version };
+      const specialist = await api.issue('benefits');
+      assert.equal((await api.request(specialist.jwt, {
+        ...benefitReturn, confirmedReview: 'SERVICE_RATE',
+      })).status, 409);
+      assert.equal((await api.request(specialist.jwt, benefitReturn)).status, 200);
+      const runRoute = 'review-audit.csv?batch=' + batch + '&scope=run';
+      const runCsv = await (await api.request(observer.jwt, undefined, runRoute)).text();
+      assert.equal(runCsv.trim().split('\n').length, 3);
+      assert.ok(runCsv.includes(specialist.employeeId) && runCsv.includes(pricing.employeeId));
+      assert.equal((await api.request(observer.jwt, undefined, route + '&scope=run')).status, 400);
+      assert.equal(await (await api.request(observer.jwt, undefined, route)).text(), csv);
       assert.equal(
         investigationDraft(['NOT_ELIGIBLE_ON_DOS', 'CODE_NOT_ON_SCHEDULE'], false, null),
         undefined,

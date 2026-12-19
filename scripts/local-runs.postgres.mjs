@@ -146,6 +146,7 @@ async function exerciseRun({ url, db, root }, trigger) {
         version,
         owner,
         operation,
+        ...(operation === 'RETURN' && { confirmedReview: 'CLAIM_EVIDENCE' }),
         note: 'Synthetic evidence checked',
       });
     };

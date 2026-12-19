@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
-import { localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
+import { reviewAuditCsv, localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
 import { PaymentAuditExport } from './PaymentAuditExport.js';
 import { paymentHold } from './paymentHold.js';
 import { eventRole } from './demoRoles.js';
@@ -221,6 +221,18 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       detail: <span>{u.note}</span>,
       evidence: (
         <>
+          {u.action === 'RETURN' && (u.confirmation ? (
+            <div className="confirmed-review">
+              <strong>Review confirmed</strong>
+              <p>{u.confirmation.statement}</p>
+              <small>{u.confirmation.event.employee_id
+                ? 'Employee · ' + u.confirmation.event.employee_id
+                : 'Simulation · No individual identity'}</small>
+              <details><summary>Confirmation record</summary>
+                Event {u.confirmation.event_id} · Revision {u.revision} · {u.at}
+              </details>
+            </div>
+          ) : <p>Review confirmation not recorded.</p>)}
           <InvestigationHistory entry={u} />
           {u.proposal && <ProposalSummary proposal={u.proposal} />}
           <details>
@@ -310,6 +322,9 @@ function Timeline(props: Source) {
           <p>
             Claim {props.local.id} · Receipt {props.local.receipt}
           </p>
+          {props.role && ['admin', 'observer', 'sandbox'].includes(props.role) && (
+            <ReviewExport batch={props.batch} id={props.local.id} />
+          )}
           {props.batch.replayOf && (
             <Link
               className="claim-button"
@@ -384,6 +399,31 @@ function Timeline(props: Source) {
         ))}
       </ol>
     </>
+  );
+}
+
+function ReviewExport({ batch, id }: { batch: Batch; id: string }) {
+  const client = useQueryClient();
+  const [message, notify] = useState('');
+  const [all, setAll] = useState(false);
+  const csv = reviewAuditCsv(batch, all ? 'run' : id);
+  if (!csv) return null;
+  return (
+    <section aria-label="Review audit export">
+      <div className="review-report">
+        <select aria-label="Review confirmation report scope" value={all ? 'run' : 'claim'}
+          onChange={e => { setAll(e.target.value === 'run'); notify(''); }}>
+          <option value="claim">This claim</option>
+          <option value="run">All claims in this run</option>
+        </select>
+        <CsvDownload key={csv} path={'/api/review-audit.csv?batch=' + batch.id +
+          (all ? '&scope=run' : '&claim=' + id)}
+        expected={csv} filename={'synthetic-review-audit-' + (all ? batch.id : id) + '.csv'}
+        className="claim-button" label="Export review confirmations" notify={notify}
+        refresh={() => void client.invalidateQueries({ queryKey: ['local-runs'] })} />
+      </div>
+      {message && <p role="alert">{message}</p>}
+    </section>
   );
 }
 

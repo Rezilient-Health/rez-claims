@@ -73,7 +73,7 @@ await sandbox((lab) =>
         id,
         version: pending.version,
         owner: 'REVIEWER',
-        operation: 'RETURN',
+        operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE',
         note: 'Keep the original rate.',
       };
       await api.denied('benefits', response);

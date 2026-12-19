@@ -518,6 +518,7 @@ await browserSandbox((lab) =>
         .first()
         .waitFor();
       await page.getByLabel('Specialist note').fill('Coverage checked. Review rate separately.');
+      await page.getByLabel(/I reviewed the claim evidence/).check();
       await page.getByRole('button', { name: 'Resolve and return to review' }).click();
       await openActions();
       await drawer.getByText(/Returned by Benefits/).waitFor();

@@ -29,6 +29,7 @@ model inbound_files {
 }
 
 model audit_events {
+ review_confirmation local_review_confirmations?
  service_review local_service_reviews?
  comparison_link local_comparison_audit?
  replay_start local_replay_starts?
@@ -200,7 +201,17 @@ model local_comparison_audit {
  // comparison_successor expression index is maintained by the SQL migration.
  @@index([prior_id],map:"comparison_history")
 }
+model local_review_confirmations {
+ event_id String @id @db.Uuid
+ event audit_events @relation(fields:[event_id], references:[id], onDelete:NoAction,onUpdate:NoAction)
+ claim_id String @db.Uuid
+ revision Int
+ statement String
+ review local_review_actions @relation(fields:[claim_id,revision], references:[claim_id,revision],onDelete:NoAction,onUpdate:NoAction)
+ @@unique([claim_id,revision])
+}
 model local_review_actions {
+ confirmation local_review_confirmations?
  comparison_link local_comparison_audit?
  comparison Json?
  investigation Json?

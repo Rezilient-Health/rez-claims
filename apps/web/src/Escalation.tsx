@@ -1,5 +1,5 @@
-import type { ReactNode, Ref } from 'react';
-import { escalationTiming } from '@rez-claims/contracts';
+import { useState, type ReactNode, type Ref } from 'react';
+import { escalationTiming, reviewStatements } from '@rez-claims/contracts';
 import { EscalationWait, useReviewTime } from './EscalationWait.js';
 import { ProposalSummary } from './LineProposal.js';
 import type { LocalCommand, LocalRuns } from '@rez-claims/contracts';
@@ -29,6 +29,7 @@ export function Escalation({
   edit: (active: boolean) => void;
 }) {
   const now = useReviewTime();
+  const [confirmed, confirm] = useState(false);
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
   const result = last('RETURN');
   const latest = last('ESCALATE');
@@ -157,10 +158,11 @@ export function Escalation({
                   if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN')
                     return;
                   const note = String(new FormData(event.currentTarget).get('note')).trim();
-                  if (note.length < 3) return;
+                  if (note.length < 3 || (operation === 'RETURN' && !confirmed)) return;
                   submit({
                     action: 'review_update',
                     operation,
+                    ...(operation === 'RETURN' && { confirmedReview: 'CLAIM_EVIDENCE' as const }),
                     owner:
                       operation === 'RETURN'
                         ? 'REVIEWER'
@@ -184,6 +186,7 @@ export function Escalation({
                   maxLength={240}
                   placeholder="What did you verify and what should the reviewer do?"
                   onChange={(e) => {
+                    confirm(false);
                     edit(!!e.currentTarget.value);
                     const value = e.currentTarget.value.trim();
                     e.currentTarget.setCustomValidity(
@@ -196,8 +199,13 @@ export function Escalation({
                 <small>
                   Synthetic notes only. Use letters and punctuation without patient details.
                 </small>
+                <label className="review-confirmation">
+                  <input type="checkbox" checked={confirmed} disabled={disabled}
+                    onChange={e => confirm(e.currentTarget.checked)} />
+                  <span>{reviewStatements.CLAIM_EVIDENCE}</span>
+                </label>
                 <div className="run-actions">
-                  <button type="submit" className="run-button" value="RETURN" disabled={disabled}>
+                  <button type="submit" className="run-button" value="RETURN" disabled={disabled || !confirmed}>
                     Resolve and return to review
                   </button>
                   <button

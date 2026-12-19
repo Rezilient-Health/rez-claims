@@ -159,7 +159,7 @@ async function exercise(transport, response) {
       await move(
         'review_update',
         {
-          operation: 'RETURN',
+          operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE',
           owner: 'REVIEWER',
           note: 'Rate matches the test schedule.',
         },
@@ -172,7 +172,7 @@ async function exercise(transport, response) {
       });
       await move(
         'review_update',
-        { operation: 'RETURN', owner: 'REVIEWER', note: 'Coverage confirmed.' },
+        { operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE', owner: 'REVIEWER', note: 'Coverage confirmed.' },
         'benefits',
       );
       await move('review_update', {
@@ -205,7 +205,7 @@ async function exercise(transport, response) {
       await assert.rejects(move('approve'), /command_conflict/);
       await move(
         'review_update',
-        { operation: 'RETURN', owner: 'REVIEWER', note: 'Benefits verified.' },
+        { operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE', owner: 'REVIEWER', note: 'Benefits verified.' },
         'benefits',
       );
       assert.deepEqual(

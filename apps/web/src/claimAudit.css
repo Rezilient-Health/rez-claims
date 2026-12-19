@@ -72,3 +72,20 @@
 .claim-trail time {
   font-size: 12px;
 }
+
+.claim-trail .confirmed-review {
+  margin-top: 12px;
+}
+.claim-trail .review-report {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.claim-trail .review-report > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.claim-trail > a.claim-button {
+  width: 100%;
+  text-align: center;
+}
