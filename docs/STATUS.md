@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.53 record specialist review confirmations for audit and reporting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.55 role-based manual review and optional guidance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.52 order exception review before the confirmed specialist return |
-| Current item | E2.53 record specialist review confirmations for audit and reporting |
+| Previous item | E2.54b route zero-payment findings to manual resolution |
+| Current item | E2.55 role-based manual review and optional guidance |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-review-attestation / 858f39e |
-| Scope / paths | RP-1743 · Review confirmation, claim history and CSV report |
-| Next concrete step | Validate the guided investigation and access to recorded decisions |
-| Next item in phase | E2.54 separate investigation evidence, recommendation and decision |
-| Next queued package | E2.54 separate investigation evidence, recommendation and decision |
+| Branch / base | feat/claims-investigation-steps / 9920363 |
+| Scope / paths | RP-1743 · Manual review, role ownership and optional AI |
+| Next concrete step | Validate queue defaults and manual handoffs with Pricing, Benefits and Claims Review |
+| Next item in phase | E2.56 extend role-specific review to other exception types |
+| Next queued package | E2.56 extend role-specific review to other exception types |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.53 evidence below. |
+| Verification | See dated E2.55 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 89 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 457 commits through `858f39e`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 94 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 462 commits through `9920363`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1891,3 +1891,19 @@ RP-1743 · Zero-pay Pricing shows Review exception first and Resolve and save fo
 ### December 19, 2026 — E2.53 record specialist review confirmations for audit and reporting — awaiting_review
 
 RP-1743 · Assisted and manual specialist returns require explicit confirmation in the UI and on the server. Added immutable confirmation evidence and audit CSV for one claim or its run. Historical returns remain unconfirmed. Web build, 285 unit tests, local PostgreSQL, signed employee and sandbox evidence, both CSV scopes, stale and missing confirmation, Operations and Demo walkthrough and both remittance timings passed. Inspected desktop and 320px audit history. Local migration preserved 1,128 claims and added zero confirmations to 35 existing returns. No production deployment.
+
+### December 19, 2026 — E2.54 separate investigation evidence, recommendation and decision — awaiting_review
+
+RP-1743 · Actionable investigations start with evidence and explicit confirmation. Reviewers can revisit the evidence before or after declining, or proceed to a separate confirmation. Local Claims records sign-off and decline without changing the claim revision. Demo choices stay in the walkthrough. The audit CSV includes evidence references and the reviewer identity when available. Verified 285 tests, signed role and stale evidence checks, all 24 Demo claims, isolated Operations and a zero-pay decline followed by a separate specialist return. Inspected desktop and phone screenshots. The local migration retained 1,128 claims without backfilling decisions.
+
+### December 19, 2026 — E2.54a simplify the verified Pricing follow-up actions — awaiting_review
+
+RP-1743 · Removed the duplicate exception shortcut from the Pricing decision. Both surfaces show resolution first and manual follow-up second. Desktop and 320px screenshots confirmed matching widths, an outlined secondary action and wrapped checkbox text. Browser checks at 320, 390, 430 and 1440px verified the two actions, protected draft, explicit return, hold and audit CSV.
+
+### December 19, 2026 — E2.54b route zero-payment findings to manual resolution — awaiting_review
+
+RP-1743 · Verified the returned Pricing case on desktop and at 320px. The reviewer can document missing evidence or send an explicit question to Benefits or Pricing. The correction picker blocked a second zero and previewed a synthetic corrected entry at $95 without changing the held claim. Passed 285 tests, the specialist browser flow and isolated replay checks. Confirmed the local example opens manual review without an exception link. Final disposition and override rules remain open in DECISIONS.md.
+
+### December 19, 2026 — E2.55 role-based manual review and optional guidance — awaiting_review
+
+RP-1743 · Added team defaults for fresh employee queues and a manual-only web build option. Verified 285 tests, queue filters at 390 and 1440px, the assisted specialist flow and two manual browser runs with simulated roles against disposable data. Reviewed desktop and phone screenshots. Fixed a low-contrast heading and replaced repeated notes with the latest handoff. At 320px the Benefits next step and action fit in the drawer. Organization-specific rules within a shared deployment remain open.

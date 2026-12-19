@@ -970,8 +970,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       </EvidenceSection>
                       {['HELD', 'REJECTED'].includes(c.claim) && c.scenario !== 'exact-duplicate' && !c.reasons.includes('EXACT_DUPLICATE') && (
                         <EvidenceSection folded={inExceptions} title="Reprocess in a fresh local run"
-                          expanded={needsPricingRecovery(focus)} icon="automation" finding={replayLinks.length ? replayLinks.length + (replayLinks.length === 1 ? ' linked run' : ' linked runs') : 'Compare schedule and roster'}>
+                          expanded={needsPricingRecovery(focus) || location.state?.compareSchedule === c.id} icon="automation" finding={replayLinks.length ? replayLinks.length + (replayLinks.length === 1 ? ' linked run' : ' linked runs') : 'Compare schedule and roster'}>
                           <ReplayReference
+                            correction={location.state?.compareSchedule === c.id
+                              ? { claim: c, current: batch.referenceVersion } : undefined}
                             versions={versions.data}
                             failed={versions.isError}
                             lines={c.submission?.lines}

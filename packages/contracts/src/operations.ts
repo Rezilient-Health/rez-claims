@@ -33,8 +33,8 @@ export function ownsEscalation(role: Operator, owner: string | null) {
 }
 export function allowed(role: Operator, action: string) {
   if (action === 'review_payout') return role === 'finance';
-  if (role === 'pricing' || role === 'benefits') return action === 'review_update';
-  const permission = ['approve', 'resolve', 'review_update', 'propose_line'].includes(action)
+  if (role === 'pricing' || role === 'benefits') return action === 'review_update' || action === 'investigation_step';
+  const permission = ['approve', 'resolve', 'review_update', 'investigation_step', 'propose_line'].includes(action)
     ? 'reviewer'
     : [
           'reserve',

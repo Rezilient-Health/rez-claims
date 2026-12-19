@@ -200,6 +200,21 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       });
     }
   }
+  for (const item of c.investigationSteps ?? []) {
+    entries.push({
+      at: item.at, revision: item.revision, actor: human(item.team),
+      title: item.step === 'REVIEWED' ? 'Investigation evidence confirmed' : 'AI suggestion declined',
+      detail: <span>{item.step === 'DECLINED' ? 'Declined suggestion · ' : ''}{item.summary}</span>,
+      evidence: <details>
+        <summary>Reviewed evidence</summary>
+        <span>Review · {item.review_id}</span>
+        <span>{item.employee_id ? 'Employee · ' + item.employee_id : 'Simulated role'}</span>
+        <span>837 SHA-256 · {item.evidence.source}</span>
+        <span>Eligibility roster · {item.evidence.roster}</span>
+        <span>Fee schedule · {item.evidence.schedule}</span>
+      </details>,
+    });
+  }
   let escalated = false;
   for (const u of c.updates) {
     const team = human(u.owner);

@@ -1,8 +1,9 @@
+import { needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
-import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
+import { ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -78,6 +79,7 @@ type Step = Exclude<
   | 'review_payout'
   | 'propose_line'
   | 'review_update'
+  | 'investigation_step'
   | 'start'
   | 'retry'
   | 'acknowledge'
@@ -271,7 +273,11 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const sourceHold = c?.referenceIssues?.includes('SUBMISSION_MISMATCH');
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
   const pricingRecovery = c && needsPricingRecovery(c);
-  const teamForm = c &&
+  const canAssist = c && (c.escalated ? ownsEscalation(role, c.owner) : allowed(role, 'approve'));
+  const manualZero = !!c && needsZeroDecision(c, !!canAssist && assistance.enabled);
+  const showAssistance = !!canAssist && !manualZero && !pricingRecovery && !!c &&
+    ['HELD', 'REVIEW'].includes(c.claim);
+  const teamForm = c && !manualZero &&
     !pricingRecovery &&
     allowed(role, 'approve') &&
     !c.escalated &&
@@ -891,7 +897,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   {session.data && !session.isError && (
                     <TaskPanel claim={c} batch={batch} role={role} />
                   )}
-                  {['HELD', 'REVIEW'].includes(c.claim) && assistance.control}
+                  {(showAssistance || (manualZero && canAssist && !c.updates.length)) && assistance.control}
                 </div>
                 <button
                   type="button"
@@ -949,7 +955,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         c.documents.map((d) => [d.id, d.sent, d.failed].join()).join(),
                         JSON.stringify(c.review),
                       ].join('-')}
-                      enabled={!pricingRecovery && assistance.enabled && ['HELD', 'REVIEW'].includes(c.claim)}
+                      manualZero={!!manualZero}
+                      enabled={showAssistance && assistance.enabled}
                       claim={c}
                       earlier={rows.find((r) => r.id === c.duplicateOf)}
                       role={role}
@@ -957,6 +964,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       submit={(command) => mutation.mutate(command)}
                       batch={batch.id}
                     >
+                      {manualZero ? (!c.escalated && <ZeroPayment claim={c} batch={batch} role={role}
+                        disabled={mutation.isPending || query.isError || session.isError}
+                        submit={command => mutation.mutate(command)} />) : <>
                       <strong>
                         {pricingRecovery
                           ? assistance.enabled ? 'Operations · Technical hold' : 'Operations · Pricing recovery'
@@ -966,13 +976,14 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       {pricingRecovery && assistance.enabled && (
                         <p>The failure is technical. No pricing result is available for a specialist to verify.</p>
                       )}
+                      </>}
                     </LocalGuidance>
                     {!holdReason && balances && c.payment === 'NONE' && c.claim === 'APPROVED' && (
                       <p>
                         Available funds · <b>{money(balances.available)}</b>
                       </p>
                     )}
-                    {c.reasons.length > 0 && (
+                    {!manualZero && c.reasons.length > 0 && (
                       <aside>
                         {c.reasons.map((r) => (
                           <div key={r}>
@@ -1245,7 +1256,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         )}
                     </div>
                     {(c.claim === 'REJECTED' ||
-                      (c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
+                      (!manualZero && c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
                       c.responseIssue || c.remit === 'REJECTED') && (
                       <Link
                         className="claim-button"
@@ -1280,7 +1291,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       )
                     )}
 
-                    {((!pricingRecovery && !assistance.enabled &&
+                    {((!manualZero && !pricingRecovery && !assistance.enabled && allowed(role, 'approve') &&
                       !c.escalated &&
                       ['HELD', 'REVIEW'].includes(c.claim)) ||
                       c.claim === 'REJECTED') && (

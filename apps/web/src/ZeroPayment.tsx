@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { allowed, type LocalCommand, type LocalRuns, type Operator } from '@rez-claims/contracts';
+import { money } from './demoModel.js';
+import { ServiceEvidence } from './InvestigationEvidence.js';
+import { investigationBlocker } from './InvestigationPlan.js';
+import { human } from './ReviewReason.js';
+
+type Run = LocalRuns[number];
+type Claim = Run['claims'][number];
+
+export function needsZeroDecision(c: Claim, assisted: boolean) {
+  return c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'ZERO_PAY_REVIEW' &&
+    c.review?.total === 0 && c.payment === 'NONE' && c.remit === 'NONE' &&
+    (!assisted || c.updates.some(u => u.action === 'RETURN' ||
+      routes.some(r => u.note.startsWith(r.note)))) &&
+    !investigationBlocker(c);
+}
+
+const routes = [
+  { title: 'Check the plan policy', team: 'BENEFITS',
+    note: 'Confirm the plan rule for this service and date. Document whether the zero rate is supported and cite the applicable policy.' },
+  { title: 'Dispute the fee schedule entry', team: 'PRICING',
+    note: 'Investigate a schedule mismatch. Identify the correct contract, service code, modifiers and effective entry before repricing.' },
+  { title: 'Wait for missing evidence', team: 'REVIEWER',
+    note: 'Manual review pending.' },
+] as const;
+
+// The full submitted statement remains available in the claim audit trail.
+export function requestReason(note: string) {
+  for (const route of routes) {
+    const prefix = route.note + ' I reviewed the findings. ';
+    if (note.startsWith(prefix)) return note.slice(prefix.length);
+  }
+  return note;
+}
+
+export function ZeroPayment({ claim, batch, role, disabled, submit }: {
+  claim: Claim;
+  batch: Run;
+  role: Operator;
+  disabled: boolean;
+  submit: (command: LocalCommand) => void;
+}) {
+  const [choice, choose] = useState('');
+  const [reason, edit] = useState('');
+  const [confirmed, check] = useState(false);
+  const route = routes.find(r => r.team === choice);
+  const last = claim.updates.at(-1);
+  const findings = claim.updates.filter(u => u.action === 'RETURN').reverse();
+  const latest = findings[0];
+  const pending = last && ['NOTE', 'ASSIGN'].includes(last.action) && last.note.startsWith(routes[2].note);
+  const canRoute = allowed(role, 'approve') && (!claim.owner || claim.owner === 'REVIEWER');
+  const valid = /^[a-zA-Z .,!?'-]{3,85}$/.test(reason.trim()) && /[a-zA-Z]{2}/.test(reason);
+  const [changing, change] = useState(false);
+  return (
+    <section className="zero-decision" aria-label="Zero payment resolution">
+      <div className="zero-heading">
+        <small>Claims Review · Payment on hold</small>
+        <h3>{pending && !changing ? 'Waiting for evidence' : canRoute ? (latest ? 'Review the latest finding' : 'Why is the payment zero?') : 'Zero payment review'}</h3>
+        <p>{money(claim.submission!.billedCents)} billed · $0.00 calculated</p>
+      </div>
+      {latest && <div className="zero-finding">
+        <strong>{human(latest.acting_role ?? latest.owner)} finding</strong>
+        <p>{latest.note}</p>
+      </div>}
+      <details>
+        <summary>Service and schedule evidence</summary>
+        <ServiceEvidence claim={claim} />
+      </details>
+      {findings.slice(1).map(u => <details key={u.revision}>
+        <summary>{human(u.acting_role ?? u.owner)} finding · {new Date(u.at).toLocaleDateString()}</summary>
+        <p>{u.note}</p>
+      </details>)}
+      {pending && <p>{requestReason(last.note)}</p>}
+      {!canRoute ? <p>{role === 'admin' && !batch.s3Demo && !batch.replayOf
+        ? 'Compare a corrected schedule only when Pricing has identified a mismatch.'
+        : 'Claims Review is checking the rate and plan rule. No action is needed from you.'}</p> : pending && !changing ? (
+        <button className="claim-button" disabled={disabled} onClick={() => change(true)}>Update manual review</button>
+      ) : <>
+        <label>What needs resolution?
+          <select value={choice} disabled={disabled} onChange={e => {
+            choose(e.target.value); edit(''); check(false);
+          }}>
+            <option value="">Choose a next step</option>
+            {routes.map(r => <option key={r.team} value={r.team}>{r.title}</option>)}
+          </select>
+        </label>
+        {route && <>
+          {route.team !== 'REVIEWER' && <div className="zero-finding">
+            <strong>Request for {human(route.team)}</strong>
+            <p>{route.note}</p>
+          </div>}
+          {route.team === 'PRICING' && <small>Operations can test a corrected schedule in a linked run. The original price stays unchanged.</small>}
+          <label>{route.team === 'REVIEWER' ? 'What evidence is missing?' : 'Reason for referral'}
+            <textarea rows={3} maxLength={85} disabled={disabled} value={reason}
+              onChange={e => { edit(e.target.value); check(false); }} />
+          </label>
+          <small>Use synthetic details only. Letters and punctuation · {reason.length}/85</small>
+          {reason && !valid && <small role="alert">Enter at least three characters using words and basic punctuation.</small>}
+          <label className="zero-confirm">
+            <input type="checkbox" disabled={disabled || !valid} checked={confirmed}
+              onChange={e => check(e.target.checked)} />
+            I reviewed the findings.
+          </label>
+          <button className="run-button" disabled={disabled || !valid || !confirmed}
+            onClick={() => submit({
+              action: 'review_update', id: claim.id, version: claim.version,
+              operation: route.team === 'REVIEWER' ? (claim.owner ? 'NOTE' : 'ASSIGN') : 'ESCALATE',
+              owner: route.team, note: route.note + ' I reviewed the findings. ' + reason.trim(),
+            })}>
+            {route.team === 'REVIEWER' ? 'Save and keep on hold' : 'Send to ' + human(route.team)}
+          </button>
+        </>}
+      </>}
+      {(choice === 'PRICING' || role === 'admin') && allowed(role, 'start') && !batch.s3Demo && !batch.replayOf &&
+        <Link className="claim-button" state={{ compareSchedule: claim.id }}
+          to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + claim.id}>
+          Test a corrected schedule
+        </Link>}
+    </section>
+  );
+}

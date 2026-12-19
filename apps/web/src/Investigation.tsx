@@ -10,6 +10,8 @@ import { useRef, useState } from 'react';
 import guides from './investigationNotes.json';
 import './investigation.css';
 
+// Deployment policy takes precedence over a browser preference.
+const guidanceAllowed = (import.meta.env.VITE_CLAIMS_ASSISTANCE ?? 'on') === 'on';
 const storageKey = 'rez-claims:synthetic-guidance';
 const aliases = new Map([
   ['Potential duplicate', 'POTENTIAL_DUPLICATE'],
@@ -26,7 +28,8 @@ function preference() {
   }
 }
 export function useAssistance() {
-  const [enabled, setEnabled] = useState(preference);
+  const [enabled, setEnabled] = useState(() => guidanceAllowed && preference());
+  if (!guidanceAllowed) return { enabled: false, control: null };
   const control = (
     <div className="ai-controls">
       <div className="investigation-heading">
@@ -131,9 +134,15 @@ export function Investigation({
               Close investigation
             </button>
           </div>
-          {context && <InvestigationPlan context={context} close={close} />}
+          {context && <InvestigationPlan
+            key={context.kind === 'local'
+              ? [context.claim.id, context.claim.version, context.role, context.claim.submission?.source.sha256,
+                context.claim.review?.roster, context.claim.review?.schedule].join('/')
+              : context.claim.id}
+            context={context} close={close} />}
           {preview && <InvestigationEvidence source={preview} />}
-          <h3>Investigation guide</h3>
+          <details className="investigation-guide" open={!context}>
+          <summary>Investigation guide</summary>
           {topics.map((key) => (
             <div className="investigation-note" key={key}>
               <b>{guides[key].question}</b>
@@ -146,6 +155,7 @@ export function Investigation({
             </div>
           ))}
           <small>Prepared with Codex CLI for this sample scenario · Reviewer decides</small>
+          </details>
         </div>
       </Drawer>
     </div>

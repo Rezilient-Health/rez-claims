@@ -34,6 +34,7 @@ export function queueNavigation(
       const value = params.get(name);
       if (value) kept.set(name, value);
     }
+    if (!kept.size && params.has('team')) kept.set('team', '');
     return kept.toString();
   };
   const state = location.state as { workspace?: unknown; filters?: unknown } | null;

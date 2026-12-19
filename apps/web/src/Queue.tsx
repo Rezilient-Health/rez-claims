@@ -127,7 +127,9 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
     new Set(all.flatMap((r) => (r.coverageLabel ? [r.coverageLabel] : []))),
   ).sort();
   const employer = params.get('employer') ?? '';
-  const team = params.get('team') ?? '';
+  // A new visit starts with the employee's team. Preserve cross-team links and explicit filters.
+  const homeTeam = Object.hasOwn(teamNames, data.role) ? data.role : '';
+  const team = params.get('team') ?? (params.size === 0 ? homeTeam : '');
   const stage = params.get('stage') ?? '';
   const tasks = new Map(all.map((r) => [r.id, claimTasks(r)]));
   const { age, matches } = receiptAge(params.get('age'), now);
@@ -206,7 +208,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
           </button>
         ))}
       </div>
-      {['benefits', 'pricing'].includes(data.role) && (
+      {team !== homeTeam && ['benefits', 'pricing'].includes(data.role) && (
         <button
           className="link"
           onClick={() =>
@@ -272,11 +274,11 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
             value={team}
             onChange={(e) => change({ team: e.target.value })}
           >
-            <option value="">Filter by Team</option>
+            <option value="">{homeTeam ? 'All teams' : 'Filter by Team'}</option>
             {team && !Object.hasOwn(teamNames, team) && <option value={team}>Unknown team</option>}
             {Object.entries(teamNames).map(([key, name]) => (
               <option key={key} value={key}>
-                {name} · {candidates.filter((r) => matchesRole(r, key)).length}
+                {name}{key === homeTeam ? ' (my team)' : ''} · {candidates.filter((r) => matchesRole(r, key)).length}
               </option>
             ))}
           </select>
@@ -299,7 +301,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
           </select>
           <ReceiptAge age={age} change={change} />
           {(status || reason || search || employer || team || stage || age) && (
-            <button className="link" onClick={() => set({})}>
+            <button className="link" onClick={() => set(homeTeam ? { team: '' } : {})}>
               Clear filters
             </button>
           )}
@@ -404,7 +406,9 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
           </footer>
         ) : (
           <p className="empty">
-            {!all.length ? (
+            {homeTeam && team === homeTeam && params.size === 0 ? (
+              <>No claims waiting for your team. <button className="link" onClick={() => change({ team: '' })}>View all teams</button></>
+            ) : !all.length && ['sandbox', 'admin'].includes(data.role) ? (
               <Link to="/operations?tab=Tests">Start a synthetic run to populate the queue</Link>
             ) : (
               'No matching claims.'

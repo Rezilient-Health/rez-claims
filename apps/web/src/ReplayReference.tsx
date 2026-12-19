@@ -1,25 +1,32 @@
+import type { LocalRuns, Reference } from '@rez-claims/contracts';
+import { previewZeroRate } from '@rez-claims/domain/schedule-preview';
+import { money } from './demoModel.js';
 import { useState } from 'react';
 import { Autocomplete, TextField } from '@mui/material';
 
 const baseline = 'Baseline references';
-type Schedule = { version: string; effectiveFrom: string; effectiveThrough: string };
+
 
 export function ReplayReference({
-  versions, lines, failed, disabled, label, replay,
+  versions, lines, failed, disabled, label, replay, correction,
 }: {
-  versions?: Schedule[];
+  versions?: Reference[];
+  correction?: { claim: LocalRuns[number]['claims'][number]; current: string | null } | undefined;
   lines?: { serviceDate: string }[];
   failed: boolean;
   disabled: boolean;
   label: string;
   replay: (version?: string) => void;
 }) {
-  const [choice, choose] = useState<string | null>(baseline);
-  const [query, search] = useState(baseline);
+  const initial = correction ? '' : baseline;
+  const [choice, choose] = useState<string | null>(initial || null);
+  const [query, search] = useState(initial);
   const selected = versions?.find((v) => v.version === choice);
   const outside = selected && lines?.find(({ serviceDate }) =>
     serviceDate < selected.effectiveFrom || serviceDate > selected.effectiveThrough);
-  const valid = choice === query && (choice === baseline || (selected && !outside && !failed));
+  const preview = correction && selected && !outside && !failed
+    ? previewZeroRate(correction.claim, selected) : undefined;
+  const valid = (!correction || (preview && !preview.holds.size && preview.total !== null && preview.total > 0)) && choice === query && (choice === baseline || (selected && !outside && !failed));
   return (
     <div className="replay-picker">
       <Autocomplete
@@ -27,7 +34,9 @@ export function ReplayReference({
         openOnFocus
         selectOnFocus
         clearOnBlur={false}
-        options={[baseline, ...(versions ?? []).map((v) => v.version)]}
+        options={correction
+          ? (versions ?? []).filter(v => v.version !== correction.current).map(v => v.version)
+          : [baseline, ...(versions ?? []).map(v => v.version)]}
         loading={!versions && !failed}
         value={choice}
         inputValue={query}
@@ -42,6 +51,14 @@ export function ReplayReference({
       <button className="run-button" disabled={disabled || !valid}
         onClick={() => replay(selected?.version)}>{label}</button>
       <div role="status">
+        {correction && !selected && <p>Choose a different schedule to compare against the recorded $0.00. If none applies, keep the hold and request a corrected entry from Pricing.</p>}
+        {preview && <>
+          {preview.lines.map((line, i) => <p key={i}>
+            {line.code} · {line.entryId ?? 'No unique entry'} · {line.paid === null ? 'Unpriced' : money(line.paid)}
+          </p>)}
+          <strong>{valid ? 'Preview only. Replay verifies eligibility and pricing.' :
+            'This schedule does not clear the pricing hold.'}</strong>
+        </>}
         {failed && <p>Named versions unavailable. Refresh to try again.</p>}
         {selected ? (
           <>

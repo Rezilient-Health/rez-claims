@@ -332,19 +332,21 @@ function decline(source: Local | Claim) {
 export function InvestigationEvidence({
   source,
   earlier,
-  decision,
+  onInspect,
+  initiallyOpen = false,
 }: {
   source: Local | Claim;
   earlier?: Local | undefined;
-  decision?: string | undefined;
+  onInspect?: () => void;
+  initiallyOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
   const demo = 'stage' in source;
   const why = demo ? explainDemo(source) : explain(source);
   return (
-    <section className="ai-evidence" aria-label="Evidence reviewed">
-      <strong>Evidence reviewed</strong>
+    <section className="ai-evidence" aria-label="Claim evidence">
+      <strong>Claim evidence</strong>
       <p>{why}</p>
       {!demo && source.updates.some((u) => u.comparisonStatus) && (
         <p>{comparisonWarning(source) ?? comparisonAdvice(source)}</p>
@@ -354,7 +356,7 @@ export function InvestigationEvidence({
         className="evidence-toggle"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(!open)}
+        onClick={() => { if (!open) onInspect?.(); setOpen(!open); }}
       >
         {open ? 'Hide evidence' : 'Show evidence'}
         <span aria-hidden="true">{open ? '−' : '+'}</span>
@@ -373,17 +375,16 @@ export function InvestigationEvidence({
           <LocalComparison claim={source} earlier={earlier} />
         )}
       </div>
-      {decision && (
-        <div className="decision-check">
-          <strong>How to decide</strong>
-          <p>
-            <b>Approve</b> {decision}
-          </p>
-          <p>
-            <b>Decline</b> {decline(source)}
-          </p>
-        </div>
-      )}
     </section>
+  );
+}
+
+export function DecisionGuide({source, decision}: {source: Local | Claim; decision: string}) {
+  return (
+    <details className="decision-check">
+      <summary>How to decide</summary>
+      <p><b>Approve</b> {decision}</p>
+      <p><b>Decline</b> {decline(source)}</p>
+    </details>
   );
 }

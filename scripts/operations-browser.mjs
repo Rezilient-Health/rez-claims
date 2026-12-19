@@ -1,3 +1,4 @@
+import { confirmEvidence } from './investigation-steps.mjs';
 import { presentationActions } from './presentation-actions.mjs';
 import {
   checkEvidenceLayout,
@@ -365,7 +366,7 @@ try {
   const comparison = p.getByRole('region', { name: 'Routing comparison' });
   await comparison.getByText('1 current · 3 proposed schedules').waitFor();
   const snapshotRun = async () =>
-    (await p.request.get(api + '/api/local-runs?batch=' + run)).json();
+    (await (await p.request.get(api + '/api/local-runs?batch=' + run)).json()).map(batch => ({ ...batch, claims: batch.claims.map(({ investigationSteps, ...claim }) => claim) }));
   const original = await snapshotRun();
   const scenarioPage = await newPage();
   scenarioPage.setDefaultTimeout(6000);
@@ -1558,13 +1559,12 @@ try {
   await p.waitForURL(root + '/runs?batch=' + run + '&claim=' + heldClaim.id);
   const savedPlan = await snapshotRun();
   await button('Escalate with AI').click();
-  await plan.getByText('Escalate to Pricing.').waitFor();
   await button('Show evidence').click();
   const proof = plan.locator('.ai-evidence');
   await proof.getByText('ABSENT × 1').waitFor();
   await proof.getByText('No recorded rate').waitFor();
   await proof.getByText('Payable pending').waitFor();
-  await proof.getByText(/if you can identify a matching rate/).waitFor();
+  assert.equal(await plan.getByText('How to decide').count(), 0);
   assert.equal(await proof.locator('.check-pass').count(), 5);
   await proof.locator('summary').filter({ hasText: 'Source references' }).click();
   for (const ref of [
@@ -1580,9 +1580,14 @@ try {
   );
   await checkPhonePanel(p, plan);
   await checkResizing(p, plan);
+  await confirmEvidence(plan, true);
+  await plan.getByText('Escalate to Pricing.').waitFor();
+  await plan.getByText('How to decide').click();
+  await plan.getByText(/if you can identify a matching rate/).waitFor();
   await button('Decline suggestion').click();
   await plan.getByText(/Suggestion declined/).waitFor();
   await button('Review suggestion again').click();
+  await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await button('Send escalation to Pricing').waitFor();
   const runPath = '**/api/local-runs?batch=' + run;
@@ -1602,6 +1607,7 @@ try {
   await p.unroute(runPath, alteredSnapshot);
   await button('Escalate with AI').waitFor();
   await button('Escalate with AI').click();
+  await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await closePlan();
   const headerSize = () =>
@@ -1644,6 +1650,7 @@ try {
   await button('Claim actions').click();
   await nextCard.getByRole('button', { name: 'Escalate with AI' }).click();
   assert.equal(await button('Send escalation to Pricing').count(), 0);
+  await confirmEvidence(plan);
   await button('Approve suggestion').click();
   assert.deepEqual(await snapshotRun(), savedPlan);
   await button('Send escalation to Pricing').click();
@@ -1716,6 +1723,7 @@ try {
   assert.equal(await specialistField.inputValue(), 'Checking service dates.');
   await specialistField.fill('');
   await button('Investigate with AI').click();
+  await confirmEvidence(plan);
   await plan.getByText(/Unresolved · Pricing/).waitFor();
   const previewNote = plan.getByLabel('Specialist note draft');
   const proposedNote = await previewNote.inputValue();
@@ -1731,6 +1739,7 @@ try {
   await openSpecialist('Open specialist review');
   assert.equal(await specialistField.inputValue(), '');
   await button('Investigate with AI').click();
+  await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await plan.getByText(/Specialist note filled in/).waitFor();
   const finding = await previewNote.inputValue();
@@ -1743,12 +1752,14 @@ try {
   assert.equal(await specialistField.inputValue(), '');
   await specialistField.fill('');
   await button('Investigate with AI').click();
+  await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await button('Reconsider').click();
   await closePlan();
   assert.equal(await specialistField.inputValue(), '');
   assert.deepEqual(await snapshotRun(), beforeFinding);
   await button('Investigate with AI').click();
+  await confirmEvidence(plan);
   await button('Approve suggestion').click();
   await p.route('**/api/local-runs', async (route) => {
     assert.equal(route.request().postDataJSON().operation, 'NOTE');
