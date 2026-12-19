@@ -386,6 +386,11 @@ try {
         const ai = scenarioPage.getByRole('switch', { name: 'Show AI investigation guidance' });
         if ((await ai.getAttribute('aria-checked')) === 'true') await ai.click();
       }
+      if (name === 'zero-pay') {
+        await card.getByRole('region', {name: 'Zero payment resolution'}).getByRole('combobox').waitFor();
+        assert.equal(await approve.count(), 0);
+        continue;
+      }
       await card.getByRole('button', { name: 'Review manually' }).click();
       assert.equal(await approve.count(), Number(review), name);
       assert.equal(await card.getByRole('button', { name: 'Reserve funds' }).count(), 0, name);
@@ -1689,6 +1694,7 @@ try {
     assert.equal(await field.inputValue(), '');
     // A session can also change after restore and just before a save.
     await field.fill('Another unsent finding.');
+    await phoneReview.locator('.specialist-outcome select').selectOption('NOTE');
     // Finish drawer motion and scrolling before replacing the session. The
     // next tap exercises the command guard before background revalidation.
     await addNote.tap({ trial: true });
@@ -1845,8 +1851,9 @@ try {
   await p.route('**/api/operator', (route) => route.fulfill({ json: { role: 'benefits' } }));
   await p.reload();
   await p.getByText('Signed in as Benefits').waitFor();
-  await button('Investigate with AI').click();
-  await plan.getByText(/Read only/).waitFor();
+  await p.getByText(/Waiting for Pricing/).first().waitFor();
+  assert.equal(await button('Investigate with AI').count(), 0);
+  assert.equal(await p.getByLabel('Specialist note', {exact:true}).count(), 0);
   assert.equal(await button('Approve suggestion').count(), 0);
   assert.equal(await button('Save specialist note').count(), 0);
   await p.unroute('**/api/operator');

@@ -12,7 +12,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
   await withControlBrowser(lab.root, receipts, async (page, origin) => {
     const button = name => page.getByRole('button', { name, exact: true });
     const decision = page.getByRole('region', { name: 'Zero payment resolution' });
-    const url = origin + '/runs?batch=' + batch + '&claim=' + id;
+    let url = origin + '/runs?batch=' + batch + '&claim=' + id;
     const policy = process.env.CLAIMS_MANUAL_DIST;
     let role;
     await page.route('**/api/operator', route => route.fulfill({ json: { role } }));
@@ -24,7 +24,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await page.getByText(/Signed in as/).first().waitFor();
       if (width < 1100) await button('Claim actions').click();
       assert.equal(await page.locator('.ai-launch').count(), 0);
-      if (policy || role !== 'reviewer') assert.equal(await page.locator('.ai-controls').count(), 0);
+      if (policy || ['finance','admin','observer'].includes(role)) assert.equal(await page.locator('.ai-controls').count(), 0);
     }
     const capture = async (name, target) => {
       assert.ok(await target.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
@@ -78,6 +78,49 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     assert.deepEqual(result.updates.slice(-3).map(u => u.action), ['ESCALATE','ASSIGN','RETURN']);
     assert.equal(result.claim, 'HELD');
     assert.equal(result.payment, 'NONE');
+    const run = (await store.list(undefined, batch))[0];
+    const unlisted = run.claims.find(c => c.scenario === 'unlisted');
+    url = origin + '/runs?batch=' + batch + '&claim=' + unlisted.id;
+    await open('reviewer', 390);
+    await button('Review manually').click();
+    const form = page.locator('.role-fields');
+    await form.getByLabel('Assign to role').selectOption('PRICING');
+    await form.getByLabel('Internal note').fill('Verify the applicable rate.');
+    await capture('routing', form);
+    await button('Request specialist review').click();
+    await page.getByRole('dialog', {name:'Claim actions'}).waitFor({state:'hidden'});
+    await open('benefits');
+    await page.getByText(/Waiting for Pricing/).first().waitFor();
+    assert.equal(await specialist.count(), 0);
+    await open('pricing');
+    await outcome.selectOption('NOTE');
+    await button('Add note and keep escalated').waitFor();
+    await capture('rate', page.locator('.escalation-case'));
+    assert.equal(await button('Resolve and return to review').count(), 0);
+
+    // Render concurrent bank and clearinghouse work without submitting a reply.
+    const paid = run.claims.find(c => c.scenario === 'professional');
+    url = origin + '/runs?batch=' + batch + '&claim=' + paid.id;
+    Object.assign(paid, { claim:'APPROVED', payment:'INITIATED', remit:'SENT' });
+    paid.documents.push({...paid.documents[0], id:crypto.randomUUID(), kind:'835', sent:true, requested:null});
+    await page.route('**/api/local-runs?batch=*', route => route.fulfill({json:[run]}));
+    await open('admin', 320);
+    await page.getByLabel('Simulated 835 response').selectOption('999_REJECTED');
+    await button('Reject with 999').waitFor();
+    assert.equal(await button('Simulate matching 999').count(), 0);
+    const replyWidth = await page.getByLabel('Simulated 835 response').evaluate(el => el.offsetWidth);
+    assert.ok(replyWidth >= 230);
+    await capture('reply', page.locator('.next-step'));
+    await open('finance');
+    assert.equal(await page.getByLabel('Simulated 835 response').count(), 0);
+    assert.match(await page.locator('.claim-tasks > div').first().innerText(), /Finance/);
+    await page.getByText('835 evidence · Awaiting confirmation').click();
+    await page.getByText('835 response · Awaiting gateway reply').first().waitFor();
+    await page.getByText('835 evidence · Awaiting confirmation').click();
+    await capture('bank', page.locator('.next-step'));
+    await open('observer');
+    await page.getByText(/No action needed from you/).waitFor();
+    assert.equal(await page.locator('.next-step button.run-button').count(), 0);
     console.log('Manual review passed through Benefits, Pricing and Claims Review with role-specific controls.');
   }, store, process.env.CLAIMS_MANUAL_DIST).finally(() => receipts.close());
 }));

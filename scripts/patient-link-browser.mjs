@@ -212,6 +212,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       await page.keyboard.press('Escape');
       await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await sourceButton.waitFor();
+      await page.locator('.review-checks > summary').click();
       await analyze.click();
       await viewer.getByText(/Verified synthetic receipt/).waitFor();
       await viewer.locator('.x12-detail').getByText(canonical.claimReference, { exact: true }).waitFor();
@@ -282,6 +283,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.ok(await page.getByRole('button', { name: 'Approve and reserve batch' }).isDisabled());
       await checkPhonePanel(page, warning);
       await warning.getByRole('link', { name: /Review 837/ }).click();
+      await page.locator('.review-checks > summary').click();
       await page.getByRole('button', { name: 'Analyze 837' }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('claim'), id);
     }, store);

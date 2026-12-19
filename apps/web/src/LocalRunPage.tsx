@@ -5,7 +5,9 @@ import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { ownsEscalation, ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
-import { TaskPanel } from './TaskPanel.js';
+import { RoutingFields, ReplyChoice } from './RoleControls.js';
+import { remittanceTeam } from '@rez-claims/contracts';
+import { TaskPanel, RoleStep } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
 import { ManualReview } from './ManualReview.js';
 import { ServiceEvidence } from './InvestigationEvidence.js';
@@ -277,6 +279,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const manualZero = !!c && needsZeroDecision(c, !!canAssist && assistance.enabled);
   const showAssistance = !!canAssist && !manualZero && !pricingRecovery && !!c &&
     ['HELD', 'REVIEW'].includes(c.claim);
+  const finance = role === 'finance' || role === 'sandbox';
+  const operations = role === 'admin' || role === 'sandbox';
   const teamForm = c && !manualZero &&
     !pricingRecovery &&
     allowed(role, 'approve') &&
@@ -318,6 +322,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
           });
         }}
       >
+        {role !== 'sandbox' ? <RoutingFields owner={c.owner} suggested={suggested}
+          disabled={mutation.isPending || query.isError} /> : <>
         <p>
           Choose Benefits or Pricing and explain what needs investigation to escalate this claim.
         </p>
@@ -366,7 +372,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
           <button className="link" value="ESCALATE">
             Escalate to selected specialist
           </button>
-        </fieldset>
+        </fieldset></>}
       </form>
     );
   useEffect(() => {
@@ -890,14 +896,16 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
             ) : (
               <section key={c.id} className="panel run-detail flow-detail">
                 <div className="claim-summary">
-                  <JourneyHeader claim={c} batch={batch} />
+                  <JourneyHeader claim={c} batch={batch}>
+                    <ClaimAudit local={c} batch={batch} role={session.isError ? undefined : session.data} />
+                  </JourneyHeader>
                   {session.isError && (
                     <p role="alert">Role unavailable. Claim actions are paused.</p>
                   )}
                   {session.data && !session.isError && (
                     <TaskPanel claim={c} batch={batch} role={role} />
                   )}
-                  {(showAssistance || (manualZero && canAssist && !c.updates.length)) && assistance.control}
+                  {(showAssistance || (manualZero && canAssist)) && assistance.control}
                 </div>
                 <button
                   type="button"
@@ -956,6 +964,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         JSON.stringify(c.review),
                       ].join('-')}
                       manualZero={!!manualZero}
+                      guidedZero={manualZero && !!canAssist && assistance.enabled}
                       enabled={showAssistance && assistance.enabled}
                       claim={c}
                       earlier={rows.find((r) => r.id === c.duplicateOf)}
@@ -966,7 +975,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     >
                       {manualZero ? (!c.escalated && <ZeroPayment claim={c} batch={batch} role={role}
                         disabled={mutation.isPending || query.isError || session.isError}
-                        submit={command => mutation.mutate(command)} />) : <>
+                        submit={command => mutation.mutate(command)} />) : role !== 'sandbox' ? (
+                        !c.escalated && <RoleStep claim={c} batch={batch} role={role} fallback={journey(c, batch).next} />
+                      ) : <>
                       <strong>
                         {pricingRecovery
                           ? assistance.enabled ? 'Operations · Technical hold' : 'Operations · Pricing recovery'
@@ -1114,7 +1125,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         require a corrected confirmation.
                       </aside>
                     )}
-                    {traceBlocked(batch, c.id) && (
+                    {finance && traceBlocked(batch, c.id) && (
                       <Link
                         className="claim-button"
                         to={'/operations?tab=Payments&run=' + batch.id}
@@ -1122,13 +1133,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         Review batch evidence
                       </Link>
                     )}
-                    {ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
+                    {finance && ledgerBlocked && c.claim === 'APPROVED' && !traceBlocked(batch, c.id) && (
                       <Link className="claim-button" to={'/operations?tab=Payments&run=' + batch.id}>
                         Review run ledger
                       </Link>
                     )}
                     <div className="run-actions">
-                      {!ledgerBlocked && !c.acknowledgmentIssue &&
+                      {role === 'sandbox' && !ledgerBlocked && !c.acknowledgmentIssue &&
                         !c.referenceIssues?.length &&
                         !c.bankIssue &&
                         !c.bankDispatch &&
@@ -1169,10 +1180,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         c.documents
                           .filter((d) => d.kind === '835' && d.sent && !d.requested)
                           .map((doc) => (
-                            <div key={doc.id} className="run-actions">
-                              {(c.pendingReply ? [c.pendingReply.response] :
-                                ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] as const).map(
-                                (response) => (
+                            <div key={doc.id} className="run-actions reply-options">
+                              <ReplyChoice key={c.version} pending={c.pendingReply?.response} sandbox={role === 'sandbox'}>
+                                {response => (
                                   <button
                                     key={response}
                                     className="run-button"
@@ -1205,8 +1215,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                                       ? 'Simulate matching 999'
                                       : 'Reject with ' + response.split('_')[0]}
                                   </button>
-                                ),
-                              )}
+                                )}
+                              </ReplyChoice>
                             </div>
                           ))}
                       {options(c, batch.funded, ledgerBlocked)
@@ -1255,9 +1265,10 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                           ),
                         )}
                     </div>
-                    {(c.claim === 'REJECTED' ||
-                      (!manualZero && c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
-                      c.responseIssue || c.remit === 'REJECTED') && (
+                    {((operations && c.claim === 'REJECTED') ||
+                      ((pricingRecovery ? operations : allowed(role, 'approve')) && !manualZero && c.claim === 'HELD' && !c.escalated && (pricingRecovery || c.scenario !== 'possible-duplicate')) ||
+                      (c.responseIssue ? (remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance' ? finance : operations)
+                        : operations && c.remit === 'REJECTED')) && (
                       <Link
                         className="claim-button"
                         to={'/operations?tab=Exceptions&run=' + batch.id + '&claim=' + c.id}
@@ -1276,12 +1287,10 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               ? 'Return reviewed · Unpaid. Finance follow-up remains open.'
                               : 'Bank returned this payment. Finance review required.'}
                         </strong>
-                        <Link
-                          className="claim-button"
-                          to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}
-                        >
+                        {finance && <Link className="claim-button"
+                          to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}>
                           View payments
-                        </Link>
+                        </Link>}
                       </>
                     ) : (
                       !c.responseIssue &&
@@ -1294,7 +1303,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     {((!manualZero && !pricingRecovery && !assistance.enabled && allowed(role, 'approve') &&
                       !c.escalated &&
                       ['HELD', 'REVIEW'].includes(c.claim)) ||
-                      c.claim === 'REJECTED') && (
+                      (operations && c.claim === 'REJECTED')) && (
                       <ManualReview key={c.id + ':' + c.version}>
                         {c.claim === 'REJECTED' ? (
                           <>
@@ -1328,21 +1337,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   <section className="claim-evidence" aria-label="Claim evidence">
                     <div className="evidence-heading">
                       <h3>Claim evidence</h3>
-                      <div className="file-options">
-                        <ClaimAudit
-                          local={c}
-                          batch={batch}
-                          role={session.isError ? undefined : session.data}
-                        />
-                        {c.submission && !receiptOnHold(c) && (
-                          <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
-                            reference={c.submission.claimReference} />
-                        )}
-                      </div>
                     </div>
                     <LocalDuplicate claim={c} rows={rows} />
                     <EvidenceGrid>
-                      {checks && checkPanel.rows(checks)}
+                      {checks && checkPanel.rows(checks, c.submission && !receiptOnHold(c) && (
+                        <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
+                          reference={c.submission.claimReference} />
+                      ))}
                       <EvidenceCard
                         kind="identity"
                         title="Patient and coverage"

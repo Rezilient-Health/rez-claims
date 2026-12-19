@@ -8,6 +8,7 @@ import {
 } from '@rez-claims/contracts';
 import { investigationBlocker } from './InvestigationPlan.js';
 import { Investigation } from './Investigation.js';
+import guides from './investigationNotes.json';
 import { Escalation } from './Escalation.js';
 import { AcknowledgmentWarnings } from './IntakeResponses.js';
 import { RemittanceReply } from './RemittanceReply.js';
@@ -22,6 +23,7 @@ export function LocalGuidance({
   earlier,
   enabled,
   manualZero,
+  guidedZero,
   role,
   disabled,
   submit,
@@ -32,6 +34,7 @@ export function LocalGuidance({
   earlier: Local | undefined;
   enabled: boolean;
   manualZero: boolean;
+  guidedZero: boolean;
   role: Operator;
   disabled: boolean;
   submit: (command: Update) => void;
@@ -69,6 +72,17 @@ export function LocalGuidance({
     ) : null;
   return (
     <>
+      {guidedZero && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
+        <strong>AI recommendation</strong>
+        <p>{claim.escalated
+          ? claim.owner === 'BENEFITS'
+            ? 'Check the plan rule for this service date. If coverage is unclear, keep the hold and record which policy is missing.'
+            : 'Compare the service and modifiers with the effective rate. If the entry is wrong, identify the correction before returning the finding.'
+          : claim.updates.at(-1)?.acting_role === 'PRICING'
+            ? 'A zero rate alone does not establish plan policy. If the rate is correct, ask Benefits to confirm the plan rule.'
+            : guides.ZERO_PAY_REVIEW.check}</p>
+        <small>Recorded guidance · No live AI request</small>
+      </section>}
       {enabled ? (
         <Investigation
           key={disabled ? 'disabled' : 'active'}
@@ -100,9 +114,16 @@ export function LocalGuidance({
         children
       )}
       <AcknowledgmentWarnings claim={claim} />
-      <RemittanceReply claim={claim} />
+      {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&
+        claim.remit === 'SENT' && claim.documents.some(d => d.kind === '835' && !d.failed && !d.responseFailed)
+        ? <details className="reply-evidence">
+            <summary>835 evidence · Awaiting confirmation</summary>
+            <RemittanceReply claim={claim} />
+          </details>
+        : <RemittanceReply claim={claim} />}
       {(!manualZero || claim.escalated) && <Escalation
         manualZero={manualZero}
+        guided={manualZero || role !== 'sandbox'}
         noteRef={noteRef}
         claim={claim}
         disabled={disabled}

@@ -34,10 +34,10 @@ export function useCheckPanel(scope: string, show: () => void) {
   const clear = () => select(undefined);
   return {
     clear,
-    rows(group: Group) {
+    rows(group: Group, analysis: React.ReactNode) {
       return (
         <EvidenceCard kind="review-checks" title="Review checks" finding={group.finding}>
-          <strong>{group.heading}</strong>
+          <div className="check-source"><strong>{group.heading}</strong>{analysis}</div>
           {group.rows.map(({ label }) => (
             <button
               type="button"

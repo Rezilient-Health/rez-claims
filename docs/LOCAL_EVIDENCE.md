@@ -409,7 +409,7 @@ Run `node scripts/patient-link-browser.mjs` against the local test server. The d
 
 ### Inspect a received 837
 
-Select **Analyze 837** beside **Claim evidence** or open a receipt in **File intake** and choose **Analyze 837** beside **Parsed claim** and **File text**. On a multi-claim receipt, expand the intended claim first. The viewer starts at its CLM01 position, even when the same reference occurs twice. Search by segment, field name, position or value. Select a field for its translation and use **Return to CLM01** to return to the original selection.
+Expand **Claim evidence → Review checks** and select **Analyze 837** or open a receipt in **File intake** and choose **Analyze 837** beside **Parsed claim** and **File text**. On a multi-claim receipt, expand the intended claim first. The viewer starts at its CLM01 position, even when the same reference occurs twice. Search by segment, field name, position or value. Select a field for its translation and use **Return to CLM01** to return to the original selection.
 
 The local API reconstructs allowlisted synthetic inputs and checks the archive reference, byte length and SHA-256. Local JSON receipts expose the embedded interchange in the explorer. S3 demo receipts use the verified 837 text. The abbreviated fixtures encode CLM02 in cents and keep additional details in companion records. The explorer does not insert missing fields or load a template when verification fails. No live partner archive is read.
 
