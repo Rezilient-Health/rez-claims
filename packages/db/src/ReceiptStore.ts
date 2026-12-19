@@ -1,3 +1,4 @@
+import { intakeExercise } from './intakeExercise.js';
 import { controlManifest, matchedExample } from './controlExamples.js';
 import { mixedIntake } from '@rez-claims/domain';
 import { labReplyReceipts, pendingLabReply, responseIssues } from './responseEvidence.js';
@@ -14,6 +15,7 @@ type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveR
 export function createReceiptStore(url: string) {
   const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
+    ...intakeExercise(db),
     async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<'recorded' | 'replayed'> {
       const digest = /^[a-f0-9]{64}$/;
       if (

@@ -809,3 +809,6 @@ body[data-check-access]::before {
   .control-options {grid-template-columns:repeat(2,minmax(0,1fr))}
   .control-options button {padding:10px;overflow-wrap:anywhere}
 }
+.intake .intake-exercise {display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:16px 0;padding:18px}
+.intake-exercise > div {flex:1 1 360px;min-width:0}
+.intake-exercise p {margin:5px 0 0;color:#48617e}

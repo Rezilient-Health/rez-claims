@@ -5,7 +5,7 @@ import { preview } from 'vite';
 import { createApiServer, createPreview } from '@rez-claims/api';
 import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
 
-export async function reviewControls(root, intake, winner, rejected, repeat, first, guided = false) {
+export async function withControlBrowser(root, intake, visit) {
   const server = createApiServer(createPreview(root), intake);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -24,6 +24,17 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
     const page = await browser.newPage({ hasTouch: true });
     page.setDefaultTimeout(6000);
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    await visit(page, origin);
+  } finally {
+    await browser?.close();
+    await web?.close();
+    server.close();
+    server.closeAllConnections();
+  }
+}
+
+export async function reviewControls(root, intake, winner, rejected, repeat, first, guided = false) {
+  await withControlBrowser(root, intake, async (page, origin) => {
     const dialog = page.getByRole('dialog');
     const button = (name) => page.getByRole('button', { name });
     const requests = [];
@@ -86,10 +97,5 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
     assert.deepEqual(data.receipts.find((r) => r.id === rejected).testControl, { conflictWith: winner });
     assert.doesNotMatch(JSON.stringify(data), /sha256|scope_hash|archive_ref|000000001|CLM\*/);
     console.log('Operations and Demo control comparison, duplicate links and mobile layout passed.');
-  } finally {
-    await browser?.close();
-    await web?.close();
-    server.close();
-    server.closeAllConnections();
-  }
+  });
 }

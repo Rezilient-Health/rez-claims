@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { referenceTemplate, scenarios } from '@rez-claims/contracts';
 import {
+  controlExamples,
   createLocalClaims,
   localProposal,
   createReceiptStore,
@@ -163,6 +164,17 @@ export async function localRuns(
     },
     async tick() {
       if (!lab) {
+        const exercise = await receipts.exerciseStatus();
+        if (exercise.state === 'queued') {
+          let staged = false;
+          try {
+            for (const sample of controlExamples()) await intake.publishFixture(sample.key, sample.bytes);
+            staged = true;
+          } catch {
+            // Preserve any existing file. The sandbox operator can retry after inspection.
+          }
+          await receipts.finishExercise(exercise.attempt, staged ? 'staged' : 'blocked');
+        }
         await registerPendingExamples(receipts, intake);
         await claims.scheduledTick();
       }

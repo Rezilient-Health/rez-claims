@@ -233,7 +233,7 @@ function Workspace() {
             <Route path="/operations/intake" element={
               <main>
                 <NavLink className="claim-button" to="/operations?tab=Files">Back to files</NavLink>
-                <Intake canBrowse={allowed(session.data?.role ?? 'observer', 'register_employer')} />
+                <Intake exercise={session.data?.mode === 'simulation' && role === 'sandbox'} canBrowse={allowed(session.data?.role ?? 'observer', 'register_employer')} />
               </main>
             } />
             <Route path="/runs" element={

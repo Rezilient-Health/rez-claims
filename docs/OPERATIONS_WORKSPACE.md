@@ -2,6 +2,16 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Compare incoming 837 files
+
+In the local sandbox, open **Operations → Files → View all receipts** and select **Run intake example**. The worker stages four generated files. After pickup, open **Compare test submissions**. If all four examples are already present, open the comparison directly. The exercise keeps one set of test receipts.
+
+- **Same content** shows the duplicate receipt and the original.
+- **Changed reference** shows a different facility claim under the same control number. Select **Inspect linked original** to check the first receipt.
+- **New control** shows a separate control registration. This check stops before claim mapping and payment.
+
+If a staged file disappears, select **Restage missing files**. If staging is blocked, have the local operator inspect the inbound folder before retrying. The worker preserves conflicting files. These actions are available only in the sandbox. Demo → File intake can inspect the results.
+
 ## Exception review
 
 Filter **Exceptions** by team and select a claim. The next step shows the reason and routes finance cases to payment review. Expand History for notes or Archive and outbound files for receipts and responses. For held and rejected claims, expand **Reprocess in a fresh local run** to review replay options. Opening the panel does not start a run. **Back to exceptions** retains the team filter.

@@ -112,6 +112,8 @@ function conflict(error: unknown, code: string) {
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: {
+    exerciseStatus?(): Promise<{ state: string; attempt: number }>;
+    requestExercise?(restage?: number): Promise<void>;
     detail?(id: string): Promise<ReceivedFile | null>;
     list(): Promise<IntakeResponse['receipts']>;
   },
@@ -661,6 +663,24 @@ export function createApiServer(
           }
           return send(200, { ok: true });
         }
+      }
+      if (request.url === '/api/intake-exercise') {
+        if (!lab || !intake?.requestExercise || !intake.exerciseStatus)
+          return send(404, { error: 'unavailable' });
+        if (role !== 'sandbox') return send(403, { error: 'permission_denied' });
+        if (request.method === 'POST') {
+          if (request.headers['x-synthetic-run'] !== '1' || request.headers['transfer-encoding'] ||
+              (request.headers['content-length'] ?? '0') !== '0')
+            return send(400, { error: 'invalid_request' });
+          const retry = request.headers['x-intake-retry'];
+          if (retry !== undefined && (typeof retry !== 'string' || !/^[1-9][0-9]{0,8}$/.test(retry)))
+            return send(400, { error: 'invalid_request' });
+          if (!(await maySubmit())) return;
+          await intake.requestExercise(retry === undefined ? undefined : Number(retry));
+        } else if (request.method !== 'GET') return send(405, { error: 'invalid_method' });
+        const result = await readForSession(intake.exerciseStatus());
+        if (!result) return;
+        return send(200, { state: result.data.state, attempt: result.data.attempt });
       }
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());

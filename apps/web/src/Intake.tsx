@@ -1,3 +1,4 @@
+import { IntakeExercise } from './IntakeExercise.js';
 import { ControlComparison } from './ControlComparison.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { PatientHistoryLink } from './Patients.js';
@@ -11,7 +12,7 @@ import { Icon } from './Icon.js';
 
 const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
 
-export function Intake({ canBrowse }: { canBrowse: boolean }) {
+export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; exercise?: boolean }) {
   const { read } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: ['intake', 'receipts'],
@@ -100,6 +101,9 @@ export function Intake({ canBrowse }: { canBrowse: boolean }) {
               </button>
             ))}
           </div>
+          {exercise && !query.isError &&
+            rows.filter((row) => row.controlExample && (row.duplicateOf || row.testControl)).length < 4 &&
+            <IntakeExercise refresh={() => void query.refetch()} />}
           {!query.isError && <ControlComparison rows={rows} open={select} />}
           <section className="panel">
             <div className="tools">

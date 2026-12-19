@@ -77,3 +77,23 @@ test('intake exposes only receipt metadata and stays separate from demo activity
   }
   assert.deepEqual(await (await fetch(base + '/api/preview')).json(), demo.list());
 });
+
+test('fixed employee roles cannot read or trigger the sandbox intake exercise', async (t) => {
+  let calls = 0;
+  const server = createApiServer(undefined, {
+    list: async () => [],
+    requestExercise: async () => { calls++; },
+    exerciseStatus: async () => { calls++; return { state: 'idle', attempt: 0 }; },
+  }, undefined, 'admin');
+  t.after(() => { server.close(); });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = 'http://127.0.0.1:' + address.port + '/api/intake-exercise';
+  for (const method of ['GET', 'POST']) {
+    const result = await fetch(url, { method, headers: { 'x-synthetic-run': '1' } });
+    assert.equal(result.status, 404);
+  }
+  assert.equal(calls, 0);
+});

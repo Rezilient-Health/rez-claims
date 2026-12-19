@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdir, unlink, writeFile } from 'node:fs/promises';
+import { readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { controlExamples, createReceiptStore } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
@@ -70,6 +70,72 @@ await browserSandbox(async ({ url, db, root }) => {
     }
     console.log('Archived pickup resumed after interruption. Two controls, one conflict, one duplicate and one transport-only receipt.');
   } finally {
+    await receipts.close();
+  }
+});
+
+if (process.argv.includes('--browser')) await browserSandbox(async ({ url, db, root }) => {
+  const { withControlBrowser } = await import('./control-browser.mjs');
+  const { checkPhonePanel } = await import('./phone-layout.mjs');
+  const files = await LocalFolderExchangeAdapter.create(root);
+  const receipts = createReceiptStore(url);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const worker = await localRuns(url, root);
+  try {
+    await withControlBrowser(root, receipts, async (page, origin) => {
+      const example = page.getByRole('region', { name: 'Intake example' });
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      await page.goto(origin + '/demo/intake');
+      await page.getByText('No files received yet').waitFor();
+      assert.equal(await example.count(), 0);
+      await page.goto(origin + '/operations/intake');
+      await button('Run intake example').waitFor();
+      await checkPhonePanel(page, example);
+      await page.setViewportSize({ width: 320, height: 760 });
+      const api = origin + '/api/intake-exercise';
+      const headers = { 'x-synthetic-run': '1' };
+      assert.equal((await page.request.post(api)).status(), 400);
+      assert.equal((await page.request.post(api, { headers, data: 'unexpected' })).status(), 400);
+      assert.equal((await receipts.exerciseStatus()).state, 'idle');
+      const existing = join(root, 'inbound', controlExamples()[0].key);
+      await writeFile(existing, 'other test content', { flag: 'wx' });
+      await button('Run intake example').tap();
+      await example.getByText(/Waiting for the local worker/).waitFor();
+      await worker.tick();
+      assert.equal((await receipts.exerciseStatus()).state, 'blocked');
+      assert.equal(await readFile(existing, 'utf8'), 'other test content');
+      await unlink(existing);
+      await button('Retry intake example').tap();
+      await example.getByText(/Waiting for the local worker/).waitFor();
+      await Promise.all([receipts.requestExercise(), receipts.requestExercise()]);
+      assert.deepEqual(await receipts.exerciseStatus(), { state: 'queued', attempt: 2 });
+      await worker.tick();
+      await button('Refresh status').tap();
+      await example.getByText(/Four files staged/).waitFor();
+      await unlink(existing);
+      await button('Restage missing files').tap();
+      await example.getByText(/Waiting for the local worker/).waitFor();
+      await worker.tick();
+      await receipts.requestExercise(2);
+      assert.deepEqual(await receipts.exerciseStatus(), { state: 'staged', attempt: 3 });
+      const now = Date.now();
+      assert.equal((await poller.poll(now)).recorded, 0);
+      assert.equal((await poller.poll(now + 1)).recorded, 4);
+      await worker.tick();
+      await button('Refresh status').tap();
+      await page.getByText('Compare test submissions · 4 of 4 received').tap();
+      await page.getByText('SECOND → CHANGE').waitFor();
+      assert.equal(await example.count(), 0);
+      assert.equal((await receipts.list()).length, 4);
+      assert.equal((await db.query("SELECT 1 FROM audit_events WHERE entity='intake_exercise'")).rowCount, 6);
+      await page.request.post(origin + '/api/session', { headers: { ...headers, 'x-synthetic-operator': 'reviewer' } });
+      assert.equal((await page.request.post(api, { headers })).status(), 403);
+      assert.equal((await page.request.get(api)).status(), 403);
+      assert.deepEqual(await readdir(join(root, 'outbound')), []);
+      console.log('Sandbox request, no-overwrite protection, retry, polling, comparison and reviewer denial passed.');
+    });
+  } finally {
+    await worker.close();
     await receipts.close();
   }
 });
