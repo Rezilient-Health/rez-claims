@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.58 plan rule correction and scenario coverage · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.59 route investigations by evidence and decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,13 +10,13 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.57a standardize claim menus | E2.58 plan rule correction and scenario coverage · awaiting_review | Richard to verify both internal roles and review the shared publication and final disposition gaps | E2.59 validate policy ownership and handoffs in the pilot |
+| E2.58 plan rule correction and scenario coverage | E2.59 route investigations by evidence and decision · awaiting_review | Verify provider referral and manual fallback. Validate access to corrected source versions before enabling a follow-up read. | E2.60 validate policy ownership and handoffs in the pilot |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
 [Plan-rule review and scenario gaps](docs/PLAN_RULES.md) covers internal ownership, external confirmation and the synthetic zero-payment drill.
 
-[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** to open the evidence. Select **Show evidence**, check the review box and choose **Confirm review and continue**. Use **Review confirmed** to revisit evidence at the decision step. Local Claims records confirmation and decline in **Audit trail → Export review confirmations** beside the claim ID. Sending a referral or saving a note requires a separate confirmation. Recorded guides are prepared offline. The [optional AI lab](docs/CLAIMS_AUTOMATION.md#optional-model-analysis-in-local-claims) uses shared, provider-independent instructions for fictional examples. Claim decisions and payment release remain human-controlled.
+[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** to open the evidence. Select **Show evidence**, check the review box and choose **Confirm review and continue**. Use **Review confirmed** to revisit evidence at the decision step. Local Claims records confirmation and decline in **Audit trail → Export review confirmations** beside the claim ID. Sending a referral or saving a note requires a separate confirmation. Recorded guides are prepared offline. The [decision framework](docs/CLAIMS_ORCHESTRATION.md) selects relevant evidence for the current role. The [optional AI lab in Operations → Tests](docs/CLAIMS_AUTOMATION.md#optional-model-analysis) uses shared, provider-independent instructions for fictional examples. Claim decisions and payment release remain human-controlled.
 
 Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
 

@@ -95,6 +95,10 @@ Design every reviewer and Demo workflow for touch and narrow screens as well as 
 
 Record scope, source sections, contribution mode, security/role impact, relevant checks, remaining risks and follow-up in each work handoff/PR. Never mark a payment or deployment approved based on an agent-authored status entry. Keep secrets, real claims and licensed source data outside Git. Update the README diagram if accepted architecture changes.
 
+## Claim investigation routing
+
+Follow [Claims investigation orchestration](docs/CLAIMS_ORCHESTRATION.md). Begin with the active role, claim revision, unresolved question and evidence references. Reuse prior findings. Offer another investigation only when an authorized, unused source can change the next action. Present one supported handoff when external evidence is missing. Benefits or Claims Review records external confirmation internally. Keep fictional model evaluations in Operations → Tests. Preserve the manual workflow, explicit human decisions and server checks with every adapter.
+
 ## Review confirmation
 
 Require an unchecked confirmation for every specialist return. Bind the selected statement to the current claim, revision and authenticated session. Changing a manual note clears its confirmation. Save the statement and audit event atomically with the return. Never infer sign-off from a note, viewing evidence, or prior history. Preserve old returns as unconfirmed. In Audit trail beside the claim ID, authorized audit users can export the current claim or all returns in its run. Keep the signed employee reference separate from the simulated actor and omit patient details and free-text notes.

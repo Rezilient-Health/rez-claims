@@ -1,6 +1,5 @@
 import { needsZeroDecision } from './ZeroPayment.js';
 import { PlanRuleReview } from './PlanRuleReview.js';
-import { ReviewAnalysis } from './ReviewAnalysis.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ownsEscalation, reviewStatements, planProgress, planPending,
@@ -90,8 +89,6 @@ export function LocalGuidance({
             ? 'A zero rate alone does not establish plan policy. If the rate is correct, ask Benefits to confirm the plan rule.'
             : guides.ZERO_PAY_REVIEW.check}</p>
         <small>Recorded guidance</small>
-        {role === 'sandbox' && !disabled && plan !== 'VERIFY' && <ReviewAnalysis reasons={claim.reasons}
-          policy={planPending(plan) || claim.owner === 'BENEFITS' || (!claim.escalated && claim.updates.at(-1)?.acting_role === 'PRICING')} />}
       </section>}
       {enabled ? (
         <Investigation

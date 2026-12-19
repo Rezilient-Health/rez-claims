@@ -1,3 +1,4 @@
+import { ReviewLab } from './ReviewAnalysis.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { EdiTemplates } from './EdiTemplates.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
@@ -1699,6 +1700,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           </p>
         </section>
       )}
+      {tab === 'Tests' && role === 'sandbox' && <ReviewLab />}
       {tab === 'Tests' && (
         <section className="panel">
           <div className="tools">

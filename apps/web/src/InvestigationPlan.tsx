@@ -1,4 +1,3 @@
-import { ReviewAnalysis } from './ReviewAnalysis.js';
 import { patientLinkGuidance } from './PatientLinkEvidence.js';
 import { comparisonAdvice, comparisonWarning } from './ComparisonEvidence.js';
 import { DecisionGuide, InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
@@ -7,7 +6,7 @@ import { postCommand, useWorkspaceSubmit } from './commandAccess.js';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   allowed,
-  investigationDraft,
+  reviewDecision,
   investigationPrefix, reviewEvidenceText,
   ownsEscalation,
   type Claim,
@@ -88,18 +87,23 @@ function planState(context: InvestigationContext) {
   );
   const returned = !local?.escalated && local?.reasons.includes('ZERO_PAY_REVIEW') &&
     handoff?.action === 'RETURN' && handoff.acting_role === 'PRICING';
-  const draft = local && !returned ? investigationDraft(local.reasons, local.escalated, local.owner) : undefined;
-  const owner = draft?.owner;
   const blocker = local && investigationBlocker(local);
-  const blocked = !!blocker;
   const authorized =
     context.kind === 'demo' ||
     (context.claim.escalated
       ? ownsEscalation(context.role, context.claim.owner)
       : allowed(context.role, 'approve'));
+  const route = context.kind === 'local' ? reviewDecision({
+    submitted: context.claim.submission?.lines ?? [],
+    reasons: context.claim.reasons, owner: context.claim.owner, escalated: context.claim.escalated,
+    review: context.claim.review, authorized, blocked: !!blocker,
+    pricingReturned: !!returned, hasWork: !!(context.editing || context.saved),
+  }) : undefined;
+  const blocked = !!blocker || route?.kind === 'CONFLICT';
+  const draft = route?.draft;
+  const owner = draft?.owner;
   const note = draft?.note;
-  const canSend =
-    !!draft && !blocked && !(context.kind === 'local' && (context.editing || context.saved));
+  const canSend = !!draft;
   const demoEscalation = !demo?.resolved && demo?.flowActions.includes('Escalate review');
   function nextStep() {
     if (context.kind === 'demo') {
@@ -107,6 +111,8 @@ function planState(context: InvestigationContext) {
       return context.review?.proposal ?? 'Check the claim evidence with the assigned team.';
     }
     if (blocker) return 'Unable to resolve from the available evidence. ' + blocker;
+    if (route?.kind === 'CONFLICT')
+      return 'The provider flag conflicts with the roster checks. Verify the source with Operations.';
     if (returned)
       return 'Review the Pricing finding and confirm the zero-payment policy before disposition. Payment remains on hold.';
     if (context.editing) return 'Continue your specialist note. Your draft has been preserved.';
@@ -147,6 +153,7 @@ function planState(context: InvestigationContext) {
     canSend,
     demoEscalation,
     proposal,
+    route,
   };
 }
 
@@ -179,6 +186,7 @@ export function InvestigationPlan({
     canSend,
     demoEscalation,
     proposal,
+    route,
   } = planState(context);
   const displayNote = step === 'review' && note?.startsWith(investigationPrefix)
     ? note.slice(investigationPrefix.length)
@@ -369,8 +377,12 @@ export function InvestigationPlan({
       </>}
       {!guided && <strong>Suggested action</strong>}
       <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
-      {guided && step === 'review' && context.kind === 'local' && context.role === 'sandbox' &&
-        !context.disabled && <ReviewAnalysis reasons={context.claim.reasons} />}
+      {guided && step === 'review' && route?.evidence && route.evidence.lines.length > 0 && (
+        <p className="decision-source">
+          <strong>{route.evidence.question}</strong><br />
+          {route.evidence.source === 'roster' ? 'No active roster match' : 'Review needed'} · {route.evidence.lines.length === 1 ? 'Line' : 'Lines'} {route.evidence.lines.join(', ')}
+        </p>
+      )}
       {local && !guided &&
         (blocked || !canSend) &&
         local.reasons

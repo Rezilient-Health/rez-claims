@@ -11,12 +11,21 @@ const ratings = [
   ['HELPFUL', 'Helpful'], ['WRONG_CHECK','Wrong check'], ['MISSING_CONTEXT','Missing context'],
 ] as const;
 
-export function ReviewAnalysis({ reasons, policy = false }: { reasons:string[]; policy?:boolean }) {
-  const primary = reasons.filter(r => r !== 'PRICING_REQUIRED');
-  if (import.meta.env.VITE_CLAIMS_AI_LAB !== 'on' || location.origin !== 'http://127.0.0.1:4311' ||
-      primary.length !== 1 || !Object.hasOwn(examples, primary[0]!)) return null;
-  const topic = policy && primary[0] === 'ZERO_PAY_REVIEW' ? 'ZERO_POLICY' : primary[0]!;
-  return <Analysis key={topic} topic={topic as keyof typeof examples} />;
+export function ReviewLab() {
+  const [topic, choose] = useState<keyof typeof examples>('ZERO_PAY_REVIEW');
+  if (import.meta.env.VITE_CLAIMS_AI_LAB !== 'on' ||
+      (import.meta.env.VITE_CLAIMS_ASSISTANCE ?? 'on') !== 'on' ||
+      location.origin !== 'http://127.0.0.1:4311') return null;
+  return <section className="panel">
+    <h2>AI review lab</h2>
+    <label>Fictional scenario
+      <select value={topic} onChange={e => choose(e.target.value as keyof typeof examples)}>
+        {Object.entries(examples).map(([key, item]) =>
+          <option key={key} value={key}>{item.gap.replaceAll('_', ' ').toLowerCase()}</option>)}
+      </select>
+    </label>
+    <Analysis key={topic} topic={topic} />
+  </section>;
 }
 
 function Analysis({topic}: {topic:keyof typeof examples}) {
@@ -57,9 +66,9 @@ function Analysis({topic}: {topic:keyof typeof examples}) {
     } finally { active.current = undefined; }
   }
   return <section className="model-review" aria-label="AI analysis" aria-live="polite">
-    <strong>{answer ? answer.provider + ' · Synthetic example' : 'Optional second opinion'}</strong>
+    <strong>{answer ? answer.provider + ' · Synthetic example' : 'Test the model'}</strong>
     {!answer ? <>
-      <p>The model will analyze a fictional example of this issue. The claim and your notes stay here.</p>
+      <p>{examples[topic].sample}</p>
       <button type="button" className="claim-button" disabled={status === 'waiting'} onClick={() => request()}>
         {status === 'waiting' ? 'Analyzing example…' : 'Run AI analysis'}
       </button>

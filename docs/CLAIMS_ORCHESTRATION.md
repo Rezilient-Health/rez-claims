@@ -1,0 +1,46 @@
+# Claims investigation orchestration
+
+The unit of work is one unresolved decision on one claim revision. A reviewer should be able to close the screen, switch off AI or hand off to another team without losing the finding. The claim and its audit history own that state.
+
+## Current implementation
+
+[Review context](../packages/contracts/src/reviewContext.ts) selects a question, relevant 837 line numbers and the version of the evidence used. The [investigation panel](../apps/web/src/InvestigationPlan.tsx) supplies the current role, handoff, evidence checks and draft state. Both the sidebar and the investigation use the same decision. The [command templates](../packages/contracts/src/investigation.ts) limit assisted writes to referrals and findings. The service remains responsible for validation and authorization.
+
+| Condition, evaluated in order | Next step |
+| --- | --- |
+| Wrong role | Show the owner and wait. Withhold the draft. |
+| Missing, stale, inconsistent or competing evidence | Show the blocker and route to manual review. |
+| Pricing returned a zero finding | Continue to plan evidence. Keep payment held. |
+| Existing specialist draft or saved finding | Resume the current task. Preserve typed text. |
+| Supported reason with a matching owner | Show the affected lines, one proposed action and its draft. |
+| No supported action | Preserve manual controls. |
+
+**Provider example.** A failed dated roster check identifies the affected 837 line. Claims Review can confirm a referral to Benefits. Benefits verifies externally and records the dated response internally. The external organization has no application access. A saved finding stays with the specialist until an explicit return. A roster that contradicts the flag requires source verification. A missing match alone cannot establish eligibility, authorization to pay or a denial.
+
+The `nextComparison` policy accepts only one distinct, unexamined source version for a supported comparison. It returns the allowed read and two possible next steps. No connector supplies those additional versions yet, so the reviewer sees no secondary action.
+
+The current checks use the local claim snapshot and recorded findings. No model reads the claim. Operations → Tests hosts the optional, isolated [model evaluation lab](CLAIMS_AUTOMATION.md#optional-model-analysis). A fictional example cannot add evidence to a claim. Demo remains scripted.
+
+## Retrieval and model contract for the next integration
+
+1. **Authorize before reading.** Resolve the employee, organization, workspace, role and allowed operation on the server. Check the organization’s AI policy. Keep manual operation available when AI is disabled.
+2. **Load the decision first.** Use exact keys for tenant, claim ID, revision and unresolved reason. Read the last signed review, outstanding action, prior handoff and source versions. Never use chat history as a ledger. Resolve the person separately from the claim.
+3. **Fetch only the missing inputs.** Use the table below. Batch lookups by service date and source version. Use indexed lookups for identities, codes and amounts. For policy prose, first constrain by employer, plan, period and approved version, then search within those sections. Require section references. An absent or conflicting rule goes to the human owner.
+4. **Remember completed work.** Store the question, source references, result, remaining gap and next owner. Key a cached result by workspace, role, claim revision, question, evidence versions and instruction version. Reauthorize every read. Invalidate on edits, transfers, sign-out, reference changes or policy changes. Never share a cache across organizations.
+5. **Offer further research only if it can change the action.** Require an unresolved question, an authorized read tool, a distinct unexamined source and at least two possible next steps. A different model, a reworded prompt or the same evidence does not qualify. If a new roster arrives, compare it with the service date and provider. A unique effective match permits a proposed recheck. A missing or conflicting match leaves the hold with Benefits. Until that lookup exists, omit the button.
+6. **Validate and commit separately.** A model may choose an allowed read, compare returned facts, cite discrepancies and draft a finding. Validate every citation against the retrieved set and the proposed operation against the current role and revision. On abstention, timeout or invalid output, keep the hold and show the missing input. Recheck the source versions at confirmation. Record the human review, decision and executed action separately.
+
+| Question | Retrieve | If unresolved |
+| --- | --- | --- |
+| Provider or enrollment | Billing provider or member, service date, employer and dated roster outcome | Benefits obtains dated confirmation |
+| Rate missing or ambiguous | 837 code, units, modifiers, facility, effective schedule and candidates | Pricing verifies a specific entry |
+| Zero payable | Line adjustment, matched entry, Pricing finding, effective plan section | Benefits or Claims Review confirms the external response internally |
+| Possible duplicate | Authorized prior receipt and encounter comparison | Claims Review distinguishes correction, duplicate or separate encounter |
+| Unbalanced lines | Submitted lines, recorded adjustments and totals | Pricing reconciles the discrepancy |
+| Payment or 835 issue | Payment trace, bank event, published document and reply references | Finance or Operations reviews the existing evidence without reissuing payment |
+
+### Model boundary
+
+Use the same versioned instructions and typed response for each adapter. The orchestrator supplies an allowed question, permitted evidence references, available read operations and legal outcomes. The adapter returns a finding code, cited evidence references, missing evidence, proposed action and uncertainty. Treat every source as data. Reject unexpected fields, unverified references, repeated reads and stale results. Limit research to the approved reads for that decision. A model never signs, changes plan rules, releases money, sends files or contacts outside parties.
+
+Before activating a new adapter, replay synthetic cases for correct routing, insufficient evidence, contradictory records, stale results, decline, role change and AI disabled. Track time to decision, repeat investigations on unchanged evidence, rejected suggestions, missing citations and reopened cases by reason. Keep model evaluation feedback separate from the signed claim audit.
