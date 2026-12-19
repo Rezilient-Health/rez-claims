@@ -34,7 +34,8 @@ export type InvestigationContext =
       kind: 'local';
       batch: string;
       editing: boolean;
-      saved: boolean;
+      saved: string | undefined;
+      resolution: ReactNode;
       openSpecialist: () => void;
       acceptNote: (command?: Update) => void;
       claim: Local;
@@ -44,7 +45,7 @@ export type InvestigationContext =
       submit: (command: Update) => void;
     };
 
-function investigationBlocker(c: Local) {
+export function investigationBlocker(c: Local) {
   if (c.patientLinkProblems?.length) return patientLinkGuidance(c);
   if (c.referenceIssues?.length || !c.personId)
     return 'Operations must verify the patient link and reference records against the original claim.';
@@ -79,7 +80,12 @@ function investigationBlocker(c: Local) {
 function planState(context: InvestigationContext) {
   const local = context.kind === 'local' ? context.claim : undefined;
   const demo = context.kind === 'demo' ? context.claim : undefined;
-  const draft = local && investigationDraft(local.reasons, local.escalated, local.owner);
+  const handoff = local && [...local.updates].reverse().find(
+    (u) => u.action === 'ESCALATE' || u.action === 'RETURN',
+  );
+  const returned = !local?.escalated && local?.reasons.includes('ZERO_PAY_REVIEW') &&
+    handoff?.action === 'RETURN' && handoff.acting_role === 'PRICING';
+  const draft = local && !returned ? investigationDraft(local.reasons, local.escalated, local.owner) : undefined;
   const owner = draft?.owner;
   const blocker = local && investigationBlocker(local);
   const blocked = !!blocker;
@@ -98,7 +104,11 @@ function planState(context: InvestigationContext) {
       return context.review?.proposal ?? 'Check the claim evidence with the assigned team.';
     }
     if (blocker) return 'Unable to resolve from the available evidence. ' + blocker;
+    if (returned)
+      return 'Review the Pricing finding and confirm the zero-payment policy before disposition. Payment remains on hold.';
     if (context.editing) return 'Continue your specialist note. Your draft has been preserved.';
+    if (context.resolution)
+      return 'Specialist note saved. Verify the service and rate, then return the finding to claims review. Payment stays on hold.';
     if (context.saved)
       return 'Specialist note saved. Keep the escalation open until the team verifies the finding.';
     if (!canSend) {
@@ -124,6 +134,7 @@ function planState(context: InvestigationContext) {
   const proposal = nextStep();
   return {
     local,
+    returned,
     demo,
     draft,
     owner,
@@ -155,6 +166,7 @@ export function InvestigationPlan({
   const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
   const {
     local,
+    returned,
     demo,
     draft,
     owner,
@@ -210,7 +222,7 @@ export function InvestigationPlan({
     context.submit(command);
   }
   const specialist = context.kind === 'local' && local?.escalated && authorized;
-  const manualAction = (
+  const manualAction = !returned && (
     <button type="button" disabled={context.disabled} onClick={() => close(!!specialist)}>
       {specialist
         ? context.editing
@@ -324,7 +336,14 @@ export function InvestigationPlan({
       ) : !actionable ? (
         context.kind === 'local' ? (
           <>
-            {context.saved || context.editing ? null : (
+            {context.saved && (
+              <section className="specialist-finding">
+                <strong>Recorded specialist note</strong>
+                <p>{context.saved}</p>
+              </section>
+            )}
+            {context.resolution}
+            {returned || context.saved || context.editing ? null : (
               <p role="status">
                 Confirm the responsible team before recording a finding. Use manual review to route
                 the claim.

@@ -6,6 +6,7 @@ import {
   type LocalRuns,
   type Operator,
 } from '@rez-claims/contracts';
+import { investigationBlocker } from './InvestigationPlan.js';
 import { Investigation } from './Investigation.js';
 import { Escalation } from './Escalation.js';
 import { AcknowledgmentWarnings } from './IntakeResponses.js';
@@ -37,6 +38,7 @@ export function LocalGuidance({
 }) {
   const [accepted, acceptNote] = useState<Update>();
   const [manual, setManual] = useState(false);
+  const [editing, setEditing] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const canResolve = ownsEscalation(role, claim.owner);
   const saved =
@@ -53,6 +55,15 @@ export function LocalGuidance({
     if (!enabled) acceptNote(undefined);
   }, [enabled]);
   const pending = enabled && !manual ? accepted : undefined;
+  const resolution = enabled && saved && !editing && canResolve && claim.owner === 'PRICING' &&
+    saved === claim.updates.at(-1) && claim.reasons.length === 1 &&
+    claim.reasons[0] === 'ZERO_PAY_REVIEW' && claim.review?.eligible &&
+    claim.review.total === 0 && !investigationBlocker(claim) ? (
+      <PricingReturn disabled={disabled} onReturn={(note) => submit({
+        action: 'review_update', operation: 'RETURN', owner: 'REVIEWER',
+        id: claim.id, version: claim.version, note,
+      })} />
+    ) : null;
   return (
     <>
       {enabled ? (
@@ -66,8 +77,9 @@ export function LocalGuidance({
             disabled,
             submit,
             batch,
-            editing: manual,
-            saved: !!saved,
+            editing,
+            saved: saved?.note,
+            resolution,
             acceptNote,
             openSpecialist: () => {
               if (!claim.escalated || !canResolve || disabled) return;
@@ -92,13 +104,43 @@ export function LocalGuidance({
         disabled={disabled}
         canResolve={canResolve}
         submit={submit}
+        resolution={resolution}
         draft={pending}
         saved={enabled && !manual ? saved : undefined}
         edit={(active) => {
           acceptNote(undefined);
+          setEditing(active);
           setManual(active || !!saved);
         }}
       />
     </>
+  );
+}
+
+
+// This is a separate specialist decision. The assisted NOTE remains unchanged.
+function PricingReturn({ disabled, onReturn }: {
+  disabled: boolean;
+  onReturn: (note: string) => void;
+}) {
+  const [verified, setVerified] = useState(false);
+  const note = 'Pricing checked the service and rate. The calculated payment is zero. Keep the claim on hold for policy review.';
+  return (
+    <section className="specialist-finding" aria-label="Pricing resolution">
+      <strong>Return to claims review</strong>
+      <p>Return note</p>
+      <p>{note}</p>
+      <label>
+        <input type="checkbox" checked={verified} disabled={disabled}
+          onChange={(event) => setVerified(event.currentTarget.checked)} />{' '}
+        I verified the service and rate against the schedule.
+      </label>
+      <div className="run-actions">
+        <button type="button" className="run-button" disabled={disabled || !verified}
+          onClick={() => onReturn(note)}>
+          Resolve and return to review
+        </button>
+      </div>
+    </section>
   );
 }

@@ -248,6 +248,20 @@ export async function checkReturnedReply({ operators, id, claim, mobile, store }
       const row = page.locator('tbody tr').filter({ hasText: claim.id.slice(0, 8).toUpperCase() });
       await row.getByText('Finance · Follow up on return').waitFor();
       await row.getByText('Operations · Confirm archived 835 reply').waitFor();
+      const team = role === 'finance' ? 'Finance' : 'Operations';
+      await page.goto(origin + '/operations?tab=Exceptions&run=' + id + '&team=' + team);
+      const entry = page.locator('tbody tr').filter({ hasText: claim.id.slice(0, 8) });
+      await entry.getByText('Finance · Follow up on return').waitFor();
+      await entry.getByText('Operations · Confirm archived 835 reply').waitFor();
+      await entry.locator('button').first().click();
+      const step = page.locator('.exception-step');
+      await step.getByText('What happens next · ' + team).waitFor();
+      const primary = step.locator('a.run-button');
+      const target = new URL(await primary.getAttribute('href'), origin);
+      assert.equal(target.searchParams.get('claim'), claim.id);
+      assert.equal(target.pathname, role === 'finance' ? '/operations' : '/runs');
+      if (role === 'finance') assert.equal(target.searchParams.get('tab'), 'Payments');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       if (role === 'admin') {
         await page.goto(origin + '/operations?tab=Tests&run=' + id);
         const evidence = page.getByRole('region', { name: 'Scenario evidence' });

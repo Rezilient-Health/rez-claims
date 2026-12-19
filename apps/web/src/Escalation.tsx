@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { escalationTiming } from '@rez-claims/contracts';
 import { EscalationWait, useReviewTime } from './EscalationWait.js';
 import { ProposalSummary } from './LineProposal.js';
@@ -12,6 +12,7 @@ export function Escalation({
   disabled,
   canResolve,
   submit,
+  resolution,
   draft,
   saved,
   edit,
@@ -21,6 +22,7 @@ export function Escalation({
   disabled: boolean;
   canResolve: boolean;
   submit: (command: Update) => void;
+  resolution: ReactNode;
   draft: Update | undefined;
   saved: Claim['updates'][number] | undefined;
   noteRef: Ref<HTMLTextAreaElement>;
@@ -107,11 +109,11 @@ export function Escalation({
               )}
               <label htmlFor="specialist-response">Specialist note</label>
               <textarea id="specialist-response" value={saved?.note ?? draft?.note} rows={6} readOnly />
-              <p>
+              {resolution || <p>
                 {saved ? 'Saved to claim history. ' : 'Not saved yet. '}Keep this escalation open
                 until {human(claim.owner!)} verifies the finding. Only a specialist can transfer or
                 return it.
-              </p>
+              </p>}
               <div className="run-actions">
                 {draft && !saved && (
                   <button
@@ -127,7 +129,7 @@ export function Escalation({
                   type="button"
                   className="claim-button"
                   disabled={disabled}
-                  onClick={() => edit(!!saved)}
+                  onClick={() => edit(false)}
                 >
                   {saved ? 'Write follow-up' : 'Discard draft and write my own'}
                 </button>

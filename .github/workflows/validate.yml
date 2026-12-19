@@ -74,6 +74,7 @@ jobs:
       - run: node scripts/registered-report-browser.mjs
       - run: node scripts/alert-browser.mjs
       - run: node scripts/pricing-job-browser.mjs
+      - run: node scripts/specialist-return-browser.mjs
       - run: node scripts/remittance-conflict-browser.mjs
       - run: node scripts/phone-demo.mjs
       - run: node scripts/demo-handoff.mjs
