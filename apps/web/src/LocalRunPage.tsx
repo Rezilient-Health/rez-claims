@@ -477,8 +477,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
             </button>
           )}
         </div>
+        {/* Preserve an opened alert panel while a deep-linked batch is loading. */}
         <AlertPanel
-          key={batch?.id}
+          key={batch?.id ?? (run || target)}
           batch={batch?.id}
           open={(id, claim) => {
             browse([]);
