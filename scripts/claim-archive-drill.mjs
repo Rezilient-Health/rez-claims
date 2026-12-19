@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createReceiptStore } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { preflight837 } from '@rez-claims/worker';
+import { preflight837, register837 } from '@rez-claims/worker';
 import { browserSandbox } from './lab-db.mjs';
 
 const route = {
@@ -92,6 +92,47 @@ await browserSandbox(async ({ url, root, db }) => {
     await assert.rejects(check(broken), /TRANSACTION_ROUTE_MISMATCH/);
     await assert.rejects(check(first, { ...route, usage: 'P' }), /TEST_INBOUND_ONLY/);
     await assert.rejects(check(first, { ...route, receiver: route.sender }), /INTERCHANGE_ROUTE_MISMATCH/);
+    const register = (id, profile = route) => register837(receipts, exchange, id, profile);
+    await assert.rejects(register(broken), /TRANSACTION_ROUTE_MISMATCH/);
+    await assert.rejects(register(first, { ...route, usage: 'P' }), /TEST_INBOUND_ONLY/);
+    assert.equal((await register(repeat)).status, 'duplicate');
+    assert.equal((await db.query('SELECT * FROM test_interchange_controls')).rowCount, 0);
+    const other = await drop('other.837', file.replace('SECOND', 'CHANGE'));
+    const peer = createReceiptStore(url);
+    let winner, rejected;
+    try {
+      const race = await Promise.all([
+        register(first), register837(peer, exchange, other, route), register(first), register(other),
+      ]);
+      assert.deepEqual(race.slice(0, 2), race.slice(2));
+      winner = race.find((item) => item.status === 'indexed').receiptId;
+      rejected = winner === first ? other : first;
+      assert.deepEqual(race.find((item) => item.status === 'conflict'), {
+        status: 'conflict', reason: 'REUSED_CONTROL', receiptId: rejected, original: winner,
+      });
+    } finally {
+      await peer.close();
+    }
+    const reopened = createReceiptStore(url);
+    try {
+      assert.equal((await register837(reopened, exchange, rejected, route)).original, winner);
+      assert.equal((await register837(reopened, exchange, winner, route)).status, 'indexed');
+    } finally {
+      await reopened.close();
+    }
+    const next = await drop('next.837', file.replaceAll('000000001', '000000002'));
+    assert.equal((await register(next)).status, 'indexed');
+    const sender = { ...route.sender, interchangeId: 'ALT' };
+    const separate = await drop('alternate.837', file.replace('SYN', 'ALT'));
+    assert.equal((await register(separate, { ...route, sender })).status, 'indexed');
+    const events = await db.query(
+      "SELECT action, entity_id FROM audit_events WHERE action LIKE 'TEST_837_CONTROL_%'",
+    );
+    assert.equal(events.rowCount, 4);
+    assert.deepEqual(events.rows.filter((row) => row.action === 'TEST_837_CONTROL_REUSED'),
+      [{ action: 'TEST_837_CONTROL_REUSED', entity_id: rejected }]);
+    assert.equal((await db.query('SELECT * FROM test_interchange_controls')).rowCount, 4);
+    console.log('Concurrent control reuse, replay, separate senders and audit counts passed.');
     await db.query('UPDATE inbound_files SET duplicate_of=$1 WHERE receipt_id=$2', [broken, repeat]);
     await assert.rejects(check(repeat), /INVALID_DUPLICATE_RECEIPT/);
     await writeFile(join(root, 'archive', result.index.sha256 + '.bin'), file.replace('FIRST', 'OTHER'));

@@ -241,6 +241,44 @@ export function createReceiptStore(url: string) {
         if (rows.length < 100) return;
       }
     },
+    // Only verified originals enter this test registry. A losing receipt keeps
+    // its own audit event and a permanent link to the first verified receipt.
+    async registerTestControl(receiptId: string, sha256: string, scopeHash: string) {
+      if (!/^[a-f0-9]{64}$/.test(scopeHash)) throw Error('INVALID_CONTROL_SCOPE');
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${scopeHash}, 1))`;
+        const source = await tx.inbound_files.findUniqueOrThrow({ where: { receipt_id: receiptId } });
+        if (source.duplicate_of || source.sha256 !== sha256 || source.archive_ref !== sha256 + '.bin')
+          throw Error('INVALID_CONTROL_SOURCE');
+        const controls = tx.test_interchange_controls;
+        const owner = await controls.findFirst({
+          where: { scope_hash: scopeHash, conflict_with: null },
+          include: { receipt: true },
+        });
+        if (owner && (owner.receipt.duplicate_of || owner.receipt.sha256 !== owner.sha256 ||
+            owner.receipt.archive_ref !== owner.sha256 + '.bin' ||
+            (owner.receipt_id === receiptId) !== (owner.sha256 === sha256)))
+          throw Error('INVALID_CONTROL_OWNER');
+        const conflict = owner && owner.receipt_id !== receiptId ? owner.receipt_id : null;
+        const prior = await controls.findUnique({ where: { receipt_id: receiptId } });
+        if (prior) {
+          if (prior.scope_hash !== scopeHash || prior.sha256 !== sha256 || prior.conflict_with !== conflict)
+            throw Error('CONTROL_EVIDENCE_MISMATCH');
+          return conflict;
+        }
+        await controls.create({
+          data: { receipt_id: receiptId, sha256, scope_hash: scopeHash, conflict_with: conflict },
+        });
+        await tx.audit_events.create({
+          data: {
+            entity: 'inbound_file', entity_id: receiptId, actor: 'system',
+            action: conflict ? 'TEST_837_CONTROL_REUSED' : 'TEST_837_CONTROL_REGISTERED',
+          },
+        });
+        return conflict;
+      }, { isolationLevel: 'ReadCommitted' });
+    },
+
     async archiveMetadata(id: string) {
       return db.inbound_files.findUnique({
         where: { receipt_id: id },

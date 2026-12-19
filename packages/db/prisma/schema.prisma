@@ -10,6 +10,7 @@ datasource db {
 }
 
 model inbound_files {
+  test_control test_interchange_controls?
  replay_starts local_replay_starts[]
   mixed_claims local_mixed_claims[]
   local_claim local_claims?
@@ -395,4 +396,16 @@ model local_ledger_entries {
  reservation_ref String? @db.Uuid
  reconstructed Boolean @default(false)
  @@index([batch_id])
+}
+
+model test_interchange_controls {
+  receipt_id    String @id @db.Uuid
+  receipt       inbound_files @relation(fields: [receipt_id], references: [receipt_id], onDelete: Restrict)
+  scope_hash    String @db.Char(64)
+  sha256        String @db.Char(64)
+  conflict_with String? @db.Uuid
+  original      test_interchange_controls? @relation("test_controls", fields: [conflict_with, scope_hash], references: [receipt_id, scope_hash], onDelete: Restrict)
+  conflicts     test_interchange_controls[] @relation("test_controls")
+
+  @@unique([receipt_id, scope_hash])
 }

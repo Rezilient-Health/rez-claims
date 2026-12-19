@@ -276,3 +276,9 @@ The test route labels are local examples. A structural index cannot establish gu
 ### B2.21 · Interrupted pickup and same-size replacements
 
 Run `node scripts/claim-archive-drill.mjs` against the local test database after building. The drill interrupts the receipt write after sending the commit, retries pickup and replaces the source with a file of equal length. A fresh worker reads the archived original by receipt, verifies both transactions and rejects the replacement's invalid second route. The drill checks that no jobs, claims or outbound files were created. Fresh files need matching size, modification time and revision across observations. The existing age threshold still applies to older files.
+
+### B2.22 · Test interchange control registry
+
+After building, run `node scripts/claim-archive-drill.mjs` against disposable PostgreSQL. The explicit worker operation `register837` verifies the recorded archive and route before registering the control. The read-only `preflight837` remains available for inspection. Identical resends keep their duplicate receipt links. Concurrent different files with the same ISA13 and interchange parties yield one registered receipt and a conflict pointing to it. Each original receives one audit entry even after replay. The test confirms that another sender or a different ISA13 can proceed independently.
+
+The synthetic registry uses the first successful registration, regardless of arrival order. Its scope includes direction, test usage and both qualified interchange IDs. Partner ordering, control rollover, retention and rejection rules remain open. No live pickup, automatic TA1 rejection, claim mapping or payment runs here.
