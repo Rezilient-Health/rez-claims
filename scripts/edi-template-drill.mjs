@@ -70,6 +70,17 @@ await browserSandbox(async ({ url, root, db }) => {
       assert.equal(requests.some(r => r.includes('TEST-LOCAL-ONLY')), false);
       await click('Identifiers');
       await field('Partner interchange ID').fill('SYN-KEEP');
+      for (const width of [320,390,430,659,1280]) {
+        await page.setViewportSize({width,height:820});
+        await section('Environment & defaults');
+        await page.getByRole('heading',{ name: /Environment and partner profile/ }).waitFor();
+        assert.ok(!await panel.isVisible());
+        await section('Integration routes');
+        await page.getByRole('heading',{name:'Integration routes'}).waitFor();
+        assert.ok(!await page.getByLabel('Refresh seconds').isVisible());
+        await section('EDI templates');
+        assert.equal(await field('Partner interchange ID').inputValue(), 'SYN-KEEP');
+      }
       await section('Environment & defaults');
       await page.getByLabel('Refresh seconds').fill('77');
       await section('Integration routes');
@@ -107,6 +118,19 @@ await browserSandbox(async ({ url, root, db }) => {
       await pair.getByLabel('Test scenario').selectOption('reference');
       assert.equal(await pair.locator('.edi-service').count(), 0);
       await pair.getByText(/Confirm the correct remittance/).waitFor();
+      await pair.getByLabel('Claim type').selectOption('batch');
+      const batch = pair.getByRole('region', { name: 'Batch comparison' });
+      await batch.getByText('Batch balances').waitFor();
+      await batch.getByText('Zero payment', { exact: true }).click();
+      await batch.getByText('Patient share · $100.00').waitFor();
+      await batch.getByLabel('Batch scenario').selectOption('duplicate');
+      await batch.getByText(/Repeated reference/).waitFor();
+      await batch.getByText(/Missing from this 835/).waitFor();
+      await batch.getByText(/Paid · \$120.00/).first().click();
+      await checkResizing(page, panel);
+      await checkPhonePanel(page, panel);
+      await batch.getByLabel('Batch scenario').selectOption('payment');
+      await batch.getByText(/Finance · Compare/).waitFor();
       await click('Test routes');
       const comparison = panel.getByRole('region', { name: 'Route comparison' });
       const results = (status) => comparison.locator('summary [data-result="' + status + '"]').count();

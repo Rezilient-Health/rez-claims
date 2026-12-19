@@ -407,3 +407,9 @@ Open Operations → Settings. Select **EDI templates** and **Explore format**. C
 **Open test file** reads a synthetic test interchange in the browser. Do not select private claim data. One ISA marked T, one transaction family, up to 512 KB, 3,000 segments, 100 fields per segment and 512 characters per value are supported. The viewer masks selected authorization and banking positions, not patient identifiers. Clear the file after review. A test marker does not guarantee de-identification.
 
 This is a field reference for common positions, not a required-field validator. Unmapped positions need the implementation and partner guides. Compare the public X12 examples for [professional claims](https://x12.org/examples/005010x222) and [remittance](https://x12.org/examples/005010x221). The embedded samples use fictional data and abbreviated bodies.
+
+### Compare several claims in one 835
+
+In Settings → EDI templates → Review template → Compare 835, choose **Mixed batch** for a Test template including both 837 types and 835. The three generated submissions arrive in a different order from the payment entries. Expand the zero-payment row to compare the full charge with the fictional patient share. A zero payment by itself cannot establish the reason for a payment decision.
+
+Switch to the repeated reference scenario. Both payment entries remain visible in the source document, and their amounts still contribute to the reported payment sum. The comparison withholds the ambiguous link while retaining independent evidence for the other unique claim. Review the missing submission separately. A balanced header cannot clear reference or service discrepancies. This exercise is read-only and has no connection to settlement.

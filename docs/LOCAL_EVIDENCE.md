@@ -334,3 +334,9 @@ npm run check passed. The EDI browser drill exercised a generated two-line insti
 ## December 18, 2026 — B2.33 field explorer and Settings sections
 
 The isolated EDI browser drill exercised ISA padding, empty NM1 elements, payer fields, dependent identity, procedure components, adjustment translation, production indicator rejection and local synthetic file clearing. A unique test reference did not appear in the observed URLs or request bodies. Unsaved profile and template inputs survived switching Settings sections. Checked 320 through 1280 pixels, with a separate 320-pixel preview check for all three sections. The X12 field names cover common positions only. A test indicator is not a privacy check. No sample content was committed or sent to a model.
+
+## December 18, 2026 — B2.34 batch comparison and local Settings refresh
+
+The normal 4311 preview was still on the prior interface. Verified a local backup by restoring and migrating a disposable copy before refreshing the local app. Counts matched before and after for runs, claims, receipts and audit events. Verified one visible Settings section at a time at 320, 390, 430 and 1366 pixels. Removed inherited fixed mobile navigation height that interfered with button clicks. The isolated browser drill also clicks all three sections at 659 and 1280 pixels.
+
+npm run check passed 275 tests. The Settings drill and all 24 Demo scenarios passed. Mixed batches preserve unrelated evidence across duplicate, missing and cross-payer mismatches. Both a one-cent payment discrepancy and an unbalanced line block the sample result. The generated comparison does not post payments or resolve claims.

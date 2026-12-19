@@ -33,7 +33,7 @@
 .edi-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:6px;padding:12px 0;border-top:1px solid #e0eaf6;font-size:14px}
 .edi-result pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f8ff;padding:12px;border-radius:8px;font-size:13px}
 
-.settings-sections {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.settings-sections {height:auto;order:initial;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .settings-sections .claim-button {min-height:44px}
 .settings-sections button[aria-pressed=true] {background:var(--rez-primary);color:white;border-color:var(--rez-primary)}
 .x12-viewer {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;container-type:inline-size}

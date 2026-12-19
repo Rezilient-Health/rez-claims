@@ -57,3 +57,41 @@ test('line matching checks service identity, patient share and amounts without r
   assert.throws(() => change('CAS*CO','CAS*ZZ'), /adjustment/);
   assert.throws(() => change('*T*:', '*P*:'), /USAGE/);
 });
+
+import { generatedBatch, compareGeneratedBatch } from '@rez-claims/x12/examples';
+
+test('one payment balances unordered professional, facility and zero-paid claims by scoped reference', () => {
+  const data = generatedBatch('balanced');
+  const batch = compareGeneratedBatch(data);
+  assert.equal(batch.balanced, true);
+  assert.equal(batch.payment, 19500);
+  assert.equal(batch.count, 3);
+  assert.deepEqual(batch.rows.map(r => [r.ref, r.evidence?.paid]), [['SYN-P',7500],['SYN-I',12000],['SYN-Z',0]]);
+  assert.equal(batch.rows[2]!.evidence?.rows[0]?.r.costShare, 10000);
+  assert.equal(compareGeneratedBatch({ ...data, claims: [...data.claims].reverse() }).balanced, true);
+  assert.throws(() => compareGeneratedPair({ claim: data.claims[0]!, remit: data.remit }), /single remittance/);
+});
+
+test('duplicate, missing and cross-payer references block only the affected links despite balanced totals', () => {
+  const data = generatedBatch('balanced');
+  for (const input of [generatedBatch('duplicate'),generatedBatch('missing'),
+    { ...data, claims: [...data.claims, data.claims[0]!] },
+    { ...data, claims: data.claims.map((s,i) => i ? s : s.replace('SYN-PLAN','OTHER')) }]) {
+    const result = compareGeneratedBatch(input);
+    assert.equal(result.balanced, false);
+    assert.equal(result.payment, result.total);
+    assert.ok(result.rows.some(r => !r.evidence && r.issues.length));
+    assert.equal(result.rows.find(r => r.ref === 'SYN-I')?.evidence?.paid,12000);
+  }
+});
+
+test('a line discrepancy blocks a balanced header and a header mismatch preserves claim evidence', () => {
+  const line = compareGeneratedBatch(generatedBatch('adjustment'));
+  assert.equal(line.balanced,false);
+  assert.equal(line.payment,line.total);
+  assert.equal(line.rows[1]!.evidence?.rows[0]?.difference,1);
+  const header = compareGeneratedBatch(generatedBatch('payment'));
+  assert.equal(header.balanced,false);
+  assert.equal(header.payment - header.total,-1);
+  assert.ok(header.rows.every(row => row.evidence && !row.issues.length));
+});

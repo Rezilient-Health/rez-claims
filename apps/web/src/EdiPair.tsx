@@ -1,3 +1,4 @@
+import { EdiBatch } from './EdiBatch.js';
 import { useState } from 'react';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { compareGeneratedPair, generatedPair } from '@rez-claims/x12/examples';
@@ -7,12 +8,12 @@ const money = (amount: number) => currency.format(amount / 100);
 type Scenario = NonNullable<Parameters<typeof generatedPair>[1]>;
 
 export function EdiPair({ profile }: { profile: EdiProfile }) {
-  const [kind, choose] = useState<'837P' | '837I'>(profile.professional ? '837P' : '837I');
+  const [kind, choose] = useState<'837P' | '837I' | 'batch'>(profile.professional ? '837P' : '837I');
   const [scenario, change] = useState<Scenario>('balanced');
   if (profile.environment !== 'Test') return <p>Choose a Test template to compare synthetic remittances.</p>;
   if (!profile.remittance || !(profile.professional || profile.institutional))
     return <p>Include an inbound 837 and outbound 835 under Transactions to compare a sample pair.</p>;
-  const pair = generatedPair(kind, scenario);
+  const pair = generatedPair(kind === 'batch' ? '837P' : kind, scenario);
   const { issues, evidence } = compareGeneratedPair(pair);
   return (
     <section className="edi-examples" aria-label="Sample remittance">
@@ -21,19 +22,21 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
       <div className="edi-fields">
         <label>Claim type
           <select value={kind} onChange={e => choose(e.target.value as typeof kind)}>
+            {profile.professional && profile.institutional && <option value="batch">Mixed batch · 3 claims</option>}
             {profile.professional && <option value="837P">837P · Professional</option>}
             {profile.institutional && <option value="837I">837I · Institutional</option>}
           </select>
         </label>
-        <label>Test scenario
+        {kind !== 'batch' && <label>Test scenario
           <select value={scenario} onChange={e => change(e.target.value as Scenario)}>
             <option value="balanced">Balanced remittance</option>
             <option value="adjustment">One cent missing</option>
             <option value="reference">Different claim reference</option>
             <option value="payment">Payment total differs</option>
           </select>
-        </label>
+        </label>}
       </div>
+      {kind === 'batch' ? <EdiBatch /> : <>
       <div className="edi-summary" role="status">
         <strong>{issues.length ? 'Review needed' : 'Sample balances'}</strong>
         {issues.map(issue => <p key={issue}>{issue}</p>)}
@@ -63,6 +66,7 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
           <summary>Inspect sample {name}</summary>
           <pre>{text.replaceAll('~', '~\n')}</pre>
         </details>)}
+      </>}
     </section>
   );
 }

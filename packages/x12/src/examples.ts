@@ -99,3 +99,22 @@ export function compareExamples(profile: Profile) {
 }
 
 export { tokenize } from './envelope.js';
+
+export { compareGeneratedBatch } from './pair.js';
+
+export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 'payment' | 'adjustment') {
+  const professional = generatedPair('837P');
+  const facility = generatedPair('837I', scenario === 'adjustment' ? 'adjustment' : 'balanced');
+  const zero = professional.claim.replaceAll('SYN-P*100','SYN-Z*100').replace('SYN-P-A','SYN-Z-A')
+    .replaceAll('000000101','000000105');
+  const extract = (text: string) => text.slice(text.indexOf('CLP*'), text.indexOf('SE*')).split('~').slice(0,-1);
+  const header = professional.remit.split('~').slice(0,8);
+  header[0] = header[0]!.replace('000000103','000000106');
+  header[3] = 'BPR*I*' + (scenario === 'payment' ? '194.99' : '195') + '*C*NON';
+  header[4] = 'TRN*1*TRACE-SYN-BATCH';
+  const segments = [...header, ...extract(facility.remit),
+    'CLP*' + (scenario === 'duplicate' ? 'SYN-P' : scenario === 'missing' ? 'SYN-OTHER' : 'SYN-Z') + '*1*100*0*100',
+    'SVC*HC:99213*100*0','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
+  return { claims: [professional.claim, facility.claim, zero],
+    remit: [...segments, 'SE*' + (segments.length - 1) + '*0001', 'GE*1*1', 'IEA*1*000000106',''].join('~') };
+}
