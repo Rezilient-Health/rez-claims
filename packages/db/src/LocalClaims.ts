@@ -1424,6 +1424,9 @@ export function createLocalClaims(
  SELECT (SELECT count(*)::int FROM issues) total,COALESCE(jsonb_agg(
  jsonb_build_object('batch',batch,'claim',claim,'kind',kind,'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
  || jsonb_build_object('team',team) || COALESCE(finding - 'team','{}'::jsonb)
+ || CASE WHEN kind IN ('Bank confirmation pending','Bank payout rejected','Rejected payout on hold')
+  AND EXISTS (SELECT FROM base c WHERE c.id=page.claim AND c.bad_source)
+  THEN '{"sourceHold":true}'::jsonb ELSE '{}'::jsonb END
  || CASE WHEN kind='Delivery overdue' THEN jsonb_build_object('delivery',
   (SELECT d.delivery FROM overdue_documents d WHERE d.claim=page.claim))
   ELSE '{}'::jsonb END

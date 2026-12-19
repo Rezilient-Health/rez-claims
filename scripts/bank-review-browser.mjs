@@ -146,6 +146,37 @@ await browserSandbox((lab) =>
           await Promise.all(el.getAnimations().map((a) => a.finished));
         });
       };
+      // The bank outcome remains visible while the 837 is disputed. Neither a
+      // confirmation lookup nor a payout review may advance the claim.
+      for (const [index, row, kind] of [
+        [0, first, 'BANK_CONFIRMATION_PENDING'], [1, second, 'BANK_PAYOUT_REJECTED'],
+      ]) {
+        const before = (await snapshot(index)).claims.find(c => c.id === row.id);
+        const beforeAttempts = attempts;
+        const { rows: [saved] } = await lab.db.query('SELECT canonical FROM local_claims WHERE id=$1', [row.id]);
+        await lab.db.query(`UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"') WHERE id=$1`, [row.id]);
+        try {
+          const alert = (await store.alerts({ team: 'Finance', batch: ids[index] })).rows.find(a => a.claim === row.id);
+          assert.equal(alert.sourceHold, true);
+          assert.deepEqual(await work(kind), []);
+          await page.goto(root + '/runs?batch=' + ids[index] + '&claim=' + row.id);
+          await openActions();
+          await status.getByText(/Operations must verify the original 837/).waitFor();
+          await checkPhonePanel(page, status);
+          for (const name of ['Check bank confirmation', 'Record payout review', 'Initiate simulated payout'])
+            assert.equal(await button(name).count(), 0);
+          const decision = index === 0 ? { action: 'initiate', lookupOnly: true } :
+            { action: 'review_payout', amount: 12500, bankReference: before.bankDispatch.reference };
+          assert.equal((await api.request(finance.jwt, {
+            ...decision, id: row.id, version: before.version,
+          })).status, 409);
+          assert.equal(attempts, beforeAttempts);
+        } finally {
+          await lab.db.query('UPDATE local_claims SET canonical=$2 WHERE id=$1', [row.id, saved.canonical]);
+        }
+        assert.deepEqual((await snapshot(index)).claims.find(c => c.id === row.id), before);
+        assert.deepEqual(await work(kind), [row.id]);
+      }
       await alterRejection('RESERVE', 'MISSING');
       const auditAlerts = async () =>
         (await store.alerts({ team: 'Finance', batch: ids[1] })).rows.map((r) => r.kind);

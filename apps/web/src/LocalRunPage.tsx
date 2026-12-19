@@ -268,6 +268,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const checkPanel = useCheckPanel(c?.id + ':' + c?.version + ':' + role, () =>
     showActions(c?.id ?? ''),
   );
+  const sourceHold = c?.referenceIssues?.includes('SUBMISSION_MISMATCH');
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
   const pricingRecovery = c && needsPricingRecovery(c);
   const teamForm = c &&
@@ -1016,8 +1017,14 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               : 'Bank accepted the instruction'}
                         </strong>
                         <p>Authorized {new Date(c.bankDispatch.authorizedAt).toLocaleString()}</p>
+                        {sourceHold && (
+                          <p role="alert">
+                            Operations must verify the original 837 before Finance can continue.
+                            Do not submit another payout.
+                          </p>
+                        )}
                         {c.bankDispatch.state === 'PENDING' ? (
-                          <p>Check the existing instruction only. No second payout will be sent.</p>
+                          !sourceHold && <p>Check the existing instruction only. No second payout will be sent.</p>
                         ) : (
                           <p>Bank reference · {c.bankDispatch.reference}</p>
                         )}
@@ -1026,12 +1033,14 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                             <p>
                               {payoutReview(c)
                                 ? 'Finance recorded the rejection review.'
+                                : sourceHold ? 'Payout review paused.'
                                 : 'Finance must compare the rejection with the original instruction.'}{' '}
                               Funds remain reserved. No payout or 835 was issued.
                             </p>
                             {role === 'finance' &&
                               c.bankDispatch.rejectedAt &&
                               !c.bankIssue &&
+                              !c.referenceIssues?.length &&
                               !payoutReview(c) &&
                               c.payment === 'RESERVED' &&
                               c.remit === 'NONE' &&
@@ -1071,7 +1080,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               )}
                           </>
                         )}
-                        {c.bankDispatch.state === 'ACCEPTED' && c.payment === 'INITIATED' && (
+                        {!sourceHold && c.bankDispatch.state === 'ACCEPTED' && c.payment === 'INITIATED' && (
                           <p>Settlement still needs bank confirmation.</p>
                         )}
                       </aside>

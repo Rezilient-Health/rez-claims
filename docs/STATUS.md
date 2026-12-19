@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**B2.58 verify the source on simulated bank dispatch and return workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.59 review pending bank confirmation and recovery evidence on held claims · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 18, 2026 (America/Denver). Development paused at Richard’s request for QA. Resume only when requested. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.57 review source verification across batch approval and recovery diagnostics |
-| Current item | B2.58 verify the source on simulated bank dispatch and return workflows |
+| Previous item | B2.58 verify the source on simulated bank dispatch and return workflows |
+| Current item | B2.59 review pending bank confirmation and recovery evidence on held claims |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-source-holds / fe0c166 |
-| Scope / paths | RP-1724 · Local bank simulation, Finance controls and return tests |
-| Next concrete step | Paused for Richard’s QA. Review the walkthrough in docs/OPERATIONS_WORKSPACE.md and resume only on request |
-| Next item in phase | B2.59 review pending bank confirmation and recovery evidence on held claims |
-| Next queued package | B2.59 review pending bank confirmation and recovery evidence on held claims |
+| Branch / base | fix/claims-held-bank-review / be38a9b |
+| Scope / paths | RP-1724 · Delivery alerts, synthetic bank evidence, pending recovery and browser drills |
+| Next concrete step | Review the new PR checks and exercise the downstream browser suites after the corrected delivery drill |
+| Next item in phase | B2.60 verify source holds across the remaining browser regression suite |
+| Next queued package | B2.60 verify source holds across the remaining browser regression suite |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.58 evidence below. |
+| Verification | See dated B2.59 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 77 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 444 commits through `fe0c166`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 79 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 446 commits through `be38a9b`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1862,3 +1862,7 @@ RP-1724 · Payments identifies source holds before and after group reservation a
 ### December 18, 2026 — B2.58 verify the source on simulated bank dispatch and return workflows — awaiting_review
 
 RP-1724 · New simulated bank returns and Finance decisions verify the original 837 before posting. Exact retries preserve the existing posting. Build, 283 unit and API tests, 24 Demo cases, return-review, bank-dispatch-drill, bank-review-browser, patient-link-browser and local preview smoke passed. The preview retains 1,128 synthetic claims including 27 flagged records from two historical replays. Live exchange and real funds remain off. Goal paused for QA after publication. B2.59 remains not_started.
+
+### December 19, 2026 — B2.59 review pending bank confirmation and recovery evidence on held claims — awaiting_review
+
+RP-1724 · Both GitHub jobs on merged PR #21 stopped when the overdue 835 test changed payment event timestamps but expected publication despite a ledger conflict. The isolated drill now verifies the hold and retries after restoring timestamps from the unchanged ledger. Bank alerts and claim actions show the Operations source hold while preserving pending and rejected instructions. Successful local checks include the build, 283 unit and API tests, 24 Demo cases, mobile bank review, dispatch recovery, both alert clocks, pricing jobs, remittance conflicts and service lines. Synthetic only. No live exchange or funds.
