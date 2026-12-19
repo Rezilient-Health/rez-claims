@@ -429,3 +429,9 @@ For local synthetic runs, the register also compares each available remittance l
 Open [EDI templates](http://127.0.0.1:4311/operations?tab=Settings&section=edi), [Environment and defaults](http://127.0.0.1:4311/operations?tab=Settings&section=environment) or [Integration routes](http://127.0.0.1:4311/operations?tab=Settings&section=routes). Only the selected section is visible. Refresh keeps that section. Browser Back and Forward step through previous selections. Template access requires configuration permissions. Switching sections retains drafts in memory. Save changes before reloading.
 
 From a matched bank reference, choose **Review payment and 835**. On the payment, expand **Compare 837 and 835** to check the billed charge, approved adjustment and payment against the generated 835 for each service. The delivery status describes the file. Bank settlement and returns determine net paid. A returned payment keeps its original 835 amounts for review.
+
+### Review several services on one claim
+
+Under **Local claims → Files and history → Review 835**, use **Open original 837** to inspect the Operations receipt or **Compare service payments** to open the payment. For multiple services the comparison shows totals before the individual lines. Check the billed amount, adjustment and approved payment against each reported service. A payment can still be awaiting settlement when an initiation-triggered 835 is available.
+
+The generated local format uses consecutive 837 service numbers starting at one and the same line order in the 835. An equal claim total cannot verify a shifted payment between services. When verification fails, check the receipt and approved pricing before reconciling. If the server withholds the 835, follow the displayed verification instructions. Partner service identifiers and sequencing still require confirmation.

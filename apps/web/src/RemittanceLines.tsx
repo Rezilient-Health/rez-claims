@@ -14,7 +14,9 @@ export function RemittanceLines({ claim, payment, trigger, blocked }: {
   const file = claim.documents.find(d => d.kind === '835');
   const input = claim.submission;
   const review = claim.review;
-  if (blocked || claim.responseIssue || claim.acknowledgmentIssue ||
+  // RemittanceReply provides the specific recovery instructions for a withheld document.
+  if (claim.responseIssue) return null;
+  if (blocked || claim.acknowledgmentIssue ||
       payment.verification === 'Needs verification' || (file && !remittanceLinesAgree(claim))) {
     return <p>835 comparison on hold. Review the claim and audit trail with Finance before reconciling.</p>;
   }
@@ -28,12 +30,23 @@ export function RemittanceLines({ claim, payment, trigger, blocked }: {
         ? `The bank returned ${money(payment.returnedCents)}. The original 835 is historical. Net paid ${money(payment.paidCents)}.`
         : payment.settledAt ? `Bank settlement recorded · ${money(payment.paidCents)}.`
         : 'Bank settlement is pending.'}</p>
+      {file.summary.lines.length > 1 && (
+        <div className="remittance-service">
+          <h3>Claim totals · {file.summary.lines.length} services</h3>
+          <dl>
+            <div><dt>837 billed</dt><dd>{money(input.billedCents)}</dd></div>
+            <div><dt>835 adjustments</dt><dd>{money(file.summary.lines.reduce((sum, line) => sum + line.adjustment!, 0))}</dd></div>
+            <div><dt>Approved payment</dt><dd>{money(payment.approvedCents)}</dd></div>
+            <div><dt>835 payment</dt><dd>{money(file.summary.amount)}</dd></div>
+          </dl>
+        </div>
+      )}
       {file.summary.lines.map((line, i) => {
         const service = input.lines[i]!;
         const approved = review.lines[i]!;
         return (
           <div key={i} className="remittance-service">
-            <h3>Line {i + 1} · {[service.code, ...service.modifiers].join(' · ')} × {service.units}</h3>
+            <h3>Line {service.lineNo} · {[service.code, ...service.modifiers].join(' · ')} × {service.units}</h3>
             <small>Service date · {service.serviceDate}</small>
             <dl>
               <div><dt>837 billed</dt><dd>{money(service.billedCents)}</dd></div>

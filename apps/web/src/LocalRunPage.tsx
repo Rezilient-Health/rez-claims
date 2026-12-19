@@ -1,6 +1,6 @@
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery } from './claimTasks.js';
-import { ledgerMatches, payoutReview, registerHoldReason } from '@rez-claims/contracts';
+import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -256,6 +256,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const linesMatch = c && remittanceLinesAgree(c);
   const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
   const checks = batch && c ? localChecks(batch, c.id) : undefined;
   const checkPanel = useCheckPanel(c?.id + ':' + c?.version + ':' + role, () =>
@@ -1502,7 +1503,10 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         <div key={d.id} className="row line">
                           <div>
                             <strong>835 · Remittance</strong>
-                            {d.summary && (
+                            {d.summary && !linesMatch && (
+                              <p role="alert">835 service details do not match the submission and approval. Check the original claim before reconciling.</p>
+                            )}
+                            {d.summary && linesMatch && (
                               <details>
                                 <summary>Review 835 · {money(d.summary.amount)}</summary>
                                 <section
@@ -1529,9 +1533,15 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                                   )}
                                   <Link
                                     className="claim-button"
-                                    to={'/demo/intake?receipt=' + c.receipt}
+                                    to={'/operations/intake?receipt=' + c.receipt}
                                   >
                                     Open original 837
+                                  </Link>
+                                  <Link
+                                    className="claim-button"
+                                    to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}
+                                  >
+                                    Compare service payments
                                   </Link>
                                 </section>
                                 {d.summary.lines.map((l, i) => (

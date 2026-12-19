@@ -354,3 +354,7 @@ A first browser repeat timed out opening the approval alert. The next passed tha
 ### B2.37 · Settings and Finance
 
 The isolated EDI drill checked section routing, reload, Back, editing and role restrictions. The bank browser drill compared a $300.00 simulated charge, $175.00 adjustment and $125.00 payment with the generated 835. A stale delivery status removed the comparison. After a bank return the original $125.00 remained visible with $0.00 net paid. Conflicting bank references hid the direct payment link. The initial test expectation was corrected against the generated professional fixture. The independent Demo passed all 24 scenarios on a stable bundle after a timeout during a concurrent rebuild.
+
+### B2.38 · Multi-line comparison
+
+Run `node scripts/remittance-lines-browser.mjs` after building with a disposable PostgreSQL test service. The drill uses a generated two-service claim, reviewer approval, simulated Finance reservation and initiation, then settlement. It checks $350 billed, $200 adjusted and $150 reported, and verifies the original Operations receipt and payment links. It rejects missing, reversed, held or misnumbered lines and offsetting one-cent changes. Browser-only substitution and an altered disposable database document exercise separate safeguards. The server withholds suspect contents and the browser shows the recovery guidance. Restoring the fixture re-enables the comparison. No production X12 or bank interface is exercised.

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.37 surface itemized 835 reconciliation evidence to Operations reviewers · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.38 verify multi-line 835 comparisons and withheld service evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.36 validate generated 835 evidence against the local payment and remittance register |
-| Current item | B2.37 surface itemized 835 reconciliation evidence to Operations reviewers |
+| Previous item | B2.37 surface itemized 835 reconciliation evidence to Operations reviewers |
+| Current item | B2.38 verify multi-line 835 comparisons and withheld service evidence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / f623c78 |
-| Scope / paths | RP-1724 · Operations Settings navigation, 835 line evidence and browser tests |
-| Next concrete step | Review the Settings links and payment comparison on port 4311. Validate split-service claims and partial adjustments next |
-| Next item in phase | B2.38 verify multi-line 835 comparisons and withheld service evidence |
-| Next queued package | B2.38 verify multi-line 835 comparisons and withheld service evidence |
+| Branch / base | feat/remittance-field-evidence / ef0102f |
+| Scope / paths | RP-1724 · Multi-line Operations comparison and isolated payment checks |
+| Next concrete step | Identify which service check failed and provide a direct source review path without exposing withheld amounts |
+| Next item in phase | B2.39 explain mismatched service lines and route Finance to the source evidence |
+| Next queued package | B2.39 explain mismatched service lines and route Finance to the source evidence |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.37 evidence below. |
+| Verification | See dated B2.38 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 55 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 422 commits through `f623c78`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 56 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 423 commits through `ef0102f`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1778,3 +1778,7 @@ RP-1724 · Compared 835 document identity, delivery, response request and approv
 ### December 18, 2026 — B2.37 surface itemized 835 reconciliation evidence to Operations reviewers — awaiting_review
 
 RP-1724 · Settings sections retain their own URLs. Bank reference history links to the verified payment comparison. Build, 276 automated tests, isolated EDI and bank browser drills and 24 independent Demo claims passed. Verified the local web refresh on port 4311 at 320, 390, 430 and 1366 pixels, including Settings selection, refresh, Back and a simulated payment comparison. No live transfers or partner files.
+
+### December 18, 2026 — B2.38 verify multi-line 835 comparisons and withheld service evidence — awaiting_review
+
+RP-1724 · Operations shows service totals and Local Claims validates the same lines before showing a match. The 837 link stays within Operations. Build, 276 automated tests, dedicated PostgreSQL multi-line and bank browser drills and all 24 independent Demo scenarios passed. Confirmed the updated links, comparison and Settings on port 4311. Synthetic service numbering only, partner rules remain open.
