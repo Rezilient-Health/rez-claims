@@ -1,6 +1,10 @@
 import type { ResponseProblem } from '@rez-claims/contracts';
 
 const guidance: Record<ResponseProblem, [string, string]> = {
+  SERVICE_AUDIT: [
+    '835 service review history is incomplete',
+    'Operations should verify the original review, linked audit event and reviewer role before continuing.',
+  ],
   DOCUMENT: [
     '835 document missing or ambiguous',
     'Operations should locate the original 835 and match its claim trace.',

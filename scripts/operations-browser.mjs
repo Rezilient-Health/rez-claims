@@ -462,11 +462,11 @@ try {
       assert.equal(await panel.getByText(/Claim reference/).count(), 2);
       assert.equal(
         await panel.getByRole('link', { name: 'Open earlier 837' }).getAttribute('href'),
-        '/demo/intake?receipt=' + prior.receipt,
+        '/operations/intake?receipt=' + prior.receipt,
       );
       assert.equal(
         await panel.getByRole('link', { name: 'Open current 837' }).getAttribute('href'),
-        '/demo/intake?receipt=' + flagged.receipt,
+        '/operations/intake?receipt=' + flagged.receipt,
       );
       await checkResizing(duplicatePage, panel);
       await checkPhonePanel(duplicatePage, panel);
@@ -659,7 +659,7 @@ try {
     await brokenLink.route('**/api/local-runs?batch=' + run, (route) => route.fulfill({ json }));
     await brokenLink.goto(p.url());
     await brokenLink.getByText('Check patient link', { exact: true }).first().waitFor();
-    await brokenLink.getByText('Claims identity unavailable').click();
+    await brokenLink.locator('[data-evidence=identity] summary').filter({ hasText: 'Check patient link' }).click();
     await brokenLink.getByText(/Patient details are hidden/).waitFor();
     assert.equal(await brokenLink.locator('.claim-cost').count(), 0);
     for (const width of phoneWidths) {
@@ -1534,6 +1534,15 @@ try {
       await evidence.getByText(/cannot establish eligibility/).waitFor();
     }
     assert.equal(await evidence.locator('.evidence-service').count(), row.submission.lines.length);
+    if (scenario === 'multi-line') {
+      await evidence.getByText('View line 2 in 837').click();
+      const source = p.getByRole('dialog', { name: 'Received 837' });
+      await source.getByText('6 · LX · Service line').waitFor();
+      await source.getByText(/Recorded service matches/).waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      await evidence.getByText('View line 2 in 837').waitFor();
+    }
     await closePlan();
   }
   await p.setViewportSize({ width: 1280, height: 800 });
@@ -1672,6 +1681,9 @@ try {
     assert.equal(await field.inputValue(), '');
     // A session can also change after restore and just before a save.
     await field.fill('Another unsent finding.');
+    // Finish drawer motion and scrolling before replacing the session. The
+    // next tap exercises the command guard before background revalidation.
+    await addNote.tap({ trial: true });
     await signInPricing();
     await addNote.tap();
     await phoneReview.getByText(/Access changed.*action was declined/).waitFor();

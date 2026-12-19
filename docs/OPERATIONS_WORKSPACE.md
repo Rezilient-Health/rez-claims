@@ -413,3 +413,79 @@ This is a field reference for common positions, not a required-field validator. 
 In Settings → EDI templates → Review template → Compare 835, choose **Mixed batch** for a Test template including both 837 types and 835. The three generated submissions arrive in a different order from the payment entries. Expand the zero-payment row to compare the full charge with the fictional patient share. A zero payment by itself cannot establish the reason for a payment decision.
 
 Switch to the repeated reference scenario. Both payment entries remain visible in the source document, and their amounts still contribute to the reported payment sum. The comparison withholds the ambiguous link while retaining independent evidence for the other unique claim. Review the missing submission separately. A balanced header cannot clear reference or service discrepancies. This exercise is read-only and has no connection to settlement.
+
+### Verify who the comparison belongs to
+
+In **Compare 835**, choose **Patient IDs differ** for a generated mixed batch. The dependent shares a subscriber with a second claim. The institutional example stays on hold even though the payer, claim number and dollars match. Use **Inspect identities** to see the submitted patient field first and select the next field to see the 835 patient. A self claim uses the submitted subscriber as the patient. A dependent has a separate patient identifier. Repeated claim references remain unresolved even when the identities appear to agree.
+
+The generated direct-payment scenario expects the billing provider and payee to use the same synthetic identifier. A mismatch calls for checking the authorized recipient. The placeholder is not a valid NPI. Partner-specific payee mapping, enrollment verification and MPI linkage remain separate decisions. The inspector never relinks a person, changes a claim or initiates a payment.
+
+### Inspect a discrepancy
+
+In **Compare 835**, choose **Inspect payment totals** to open the payment header and switch to individual claim payments in **Source field**. **Inspect references** includes all matching occurrences and their segment positions, including repeated references. **Inspect line** opens the adjustments, original charge, reported charge and paid amount. The source selector uses one-based segment numbers in each generated document. Return to the selected position after exploring other fields, then use **Close evidence** or Escape to return to the same comparison. The viewer uses the actual generated transaction from that scenario. It does not save the document or create a claim link.
+
+For **Original units differ**, **Inspect line** opens the submitted quantity in SV104 or SV205. Choose the next source field to compare it with SVC07. SVC05 shows paid units separately. A missing original quantity in this exercise needs review even if the paid quantity happens to match. For **Service dates differ**, compare DTP03 and DTM02. For **Claim and line charges differ**, use **Inspect charges** to check CLM02 and CLP03 against each service charge. A zero payment difference alone cannot clear any of these discrepancies.
+
+These checks cover the generated examples with whole units and single service dates. They do not establish partner rules for fractional units, date ranges or optional fields. The uploaded test-file viewer remains read-only and separate.
+
+### When the payment record changes
+
+The Operations overview and claim detail refresh separately. A missing, repeated or changed 835 document ID, conflicting delivery status, or conflicting response request makes the payment views disagree. Refresh Operations before using settlement or return controls. If the warning persists, inspect the receipt, remittance history and payment events before taking further action.
+
+For local synthetic runs, the register also compares each available remittance line with the submitted and approved service, including units, billed amount, paid amount, adjustment and recorded dates and modifiers. Withheld summaries cannot establish a match. Explicitly flagged cases remain available for investigation. These checks supplement the existing server-side payment and remittance controls.
+
+### Settings navigation and service evidence
+
+Open [EDI templates](http://127.0.0.1:4311/operations?tab=Settings&section=edi), [Environment and defaults](http://127.0.0.1:4311/operations?tab=Settings&section=environment) or [Integration routes](http://127.0.0.1:4311/operations?tab=Settings&section=routes). Only the selected section is visible. Refresh keeps that section. Browser Back and Forward step through previous selections. Template access requires configuration permissions. Switching sections retains drafts in memory. Save changes before reloading.
+
+From a matched bank reference, choose **Review payment and 835**. On the payment, expand **Compare 837 and 835** to check the billed charge, approved adjustment and payment against the generated 835 for each service. The delivery status describes the file. Bank settlement and returns determine net paid. A returned payment keeps its original 835 amounts for review.
+
+### Review several services on one claim
+
+Under **Local claims → Files and history → Review 835**, use **Open original 837** to inspect the Operations receipt or **Compare service payments** to open the payment. For multiple services the comparison shows totals before the individual lines. Check the billed amount, adjustment and approved payment against each reported service. A payment can still be awaiting settlement when an initiation-triggered 835 is available.
+
+The generated local format uses consecutive 837 service numbers starting at one and the same line order in the 835. An equal claim total cannot verify a shifted payment between services. When verification fails, check the receipt and approved pricing before reconciling. If the server withholds the 835, follow the displayed verification instructions. Partner service identifiers and sequencing still require confirmation.
+
+### Investigate a disputed 835 service
+
+In the **835 response** card, **Services to check** identifies disputed service positions and the fields that need review. Select **Review source 837** to open that claim's original Operations receipt. Compare the reported positions with approved pricing and the archived file. Operations owns the content review. Finance should keep reconciliation on hold and avoid repeating the payment.
+
+The card lists check names only. If the document cannot be tied to the claim, the service counts differ, or the source positions are ambiguous, use the document-level guidance. A missing list does not verify a match. Resolving the source discrepancy requires separate evidence. Viewing the receipt never clears the hold.
+
+### Record the need for a service correction
+
+From a disputed payment, choose **Operations service review** to open Exceptions. A reviewer can inspect the 837 and the affected service checks. An Operations administrator or the synthetic sandbox can confirm that the submitted services and approved pricing were compared, then select **Record correction needed**. The record is internal. No notice goes to FinThrive, no replacement 835 is issued, and the bank and claim state stay unchanged.
+
+**Audit trail → 835 service correction needed → Reviewed services** shows the affected positions and checks at the time of review, the document reference and the audit event. A change to the source, pricing or disputed payload requires a fresh review. Prior reviews remain visible as history when the original discrepancy no longer matches. A review that cannot be verified should be investigated by Operations. The current workflow stops at correction pending until verified evidence is available. No production correction policy is assumed.
+
+### Find 835 service work
+
+In the main Review queue select **Operations** under **Filter by team**. Search for the task name and choose **Open service review**. Back returns to the filtered queue. In Local claims, open **Run tools → Open worklist → Needs attention** to filter across runs.
+
+| Task | Action |
+| --- | --- |
+| Review 835 services | Compare the affected services with the original submission and approval. A material change to previously reviewed evidence brings the claim back here. |
+| 835 correction pending | The current evidence was reviewed. Follow up on the correction while reconciliation remains on hold. |
+| Verify 835 review history | Check the audit trail with Operations before recording another review. |
+
+The general 835 mismatch filter still includes these claims. Specific service filters open the exception review. Other unresolved payment and intake checks stay visible. The worklist contains no disputed service values.
+
+### After restoring an 835 dispute
+
+If **Verify 835 review history** appears, open **Operations service review → Audit trail**. Check that the saved service review belongs to the claim and original 835 and that the audit event identifies the Operations role. Restore missing evidence from a verified backup before continuing. Another confirmation cannot replace the missing record. A matching 835 alone cannot clear this hold.
+
+A changed 835 requires fresh review. Once the original verified evidence is restored, earlier findings remain in the claim history. The normal response checks and Finance reconciliation still apply. Never resend the 835 or repeat a payout to repair an audit gap.
+
+### Patient link verification in Local claims
+
+When a claim shows **Check patient link**, open **Patient and coverage**. The summary shows the first failed check and the count of additional findings. Expand the card to review every finding. Both assisted and manual guidance direct the hold to Operations.
+
+- For a missing or conflicting registry link, compare the individual identifier with the record created at intake. Shared subscriber coverage cannot establish an individual match.
+- For a member or payer discrepancy, compare the original 837 with the recorded submission and eligibility evidence for the service date.
+- For receipt, duplicate or archive discrepancies, establish the original receipt and verify the archive before relying on the linked file.
+
+The comparison uses synthetic fixture identities and stored receipt metadata. A reference mismatch does not by itself prove the archived bytes changed. The hold hides the patient link and coverage. It never edits a registry record, chooses an MPI identity or approves a payment. After authorized recovery of the original evidence, refresh and confirm all findings have cleared before continuing review.
+
+### Receipt checks
+
+The review queue and worklist flag patient link problems and hide unverified member identifiers. A receipt or archive conflict withholds the 837 preview. A registry disagreement alone leaves the verified submission available for comparison. Open **Patient and coverage** for the specific checks. Operations receipt links stay in Operations. See [Inspect a received 837](LOCAL_EVIDENCE.md#inspect-a-received-837) for field navigation and synthetic file limits.

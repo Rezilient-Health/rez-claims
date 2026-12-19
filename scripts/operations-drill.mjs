@@ -1,6 +1,6 @@
 import { reviewReadiness } from '@rez-claims/domain/review-readiness';
 import { createReceiptStore } from '@rez-claims/db';
-import { sandbox } from './lab-db.mjs';
+import { browserSandbox as sandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import {
   claimTotals,
@@ -421,6 +421,9 @@ await sandbox((lab) =>
         assert.notEqual(source.receipt, result.receipt);
         assert.ok((await receipts.detail(result.receipt)).claim);
         assert.equal((await receipts.detail(source.receipt)).state, 'REJECTED');
+        await store.command({ action: 'approve', id: result.id, version: result.version }, 'reviewer');
+        const approved = (await store.list(undefined, fresh))[0].claims.find(c => c.id === result.id);
+        assert.equal(approved.claim, 'APPROVED');
       }
     } finally {
       await receipts.close();

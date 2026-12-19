@@ -1,3 +1,4 @@
+import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { EdiTemplates } from './EdiTemplates.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { ReplayReference } from './ReplayReference.js';
@@ -7,8 +8,9 @@ import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
 import { ledgerMatches, paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { ServiceReview } from './ServiceReview.js';
 import { RejectionReview } from './RejectionReview.js';
-import { claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
+import { serviceLabels, claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
@@ -18,6 +20,7 @@ import { RecoveryStatusPanel } from './RecoveryStatusPanel.js';
 import { PilotEvidence } from './PilotEvidence.js';
 import { PaymentRehearsal } from './PaymentRehearsal.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
+import { RemittanceLines } from './RemittanceLines.js';
 import { RemittanceReply } from './RemittanceReply.js';
 import { AcknowledgmentWarnings, IntakeResponses } from './IntakeResponses.js';
 import { CommandAlert } from './CommandAlert.js';
@@ -279,12 +282,15 @@ export function Operations({ simulation }: { simulation: boolean }) {
         'return_payment',
         'review_return',
         'review_rejection',
+        'review_services',
       ].includes(input.action)
         ? 'operations'
         : 'local-runs';
       const res = await postCommand(submitAction, route, input);
       if (res.status === 409 && input.action === 'review_update' && input.prior?.reassesses)
         throw Error('The comparison changed. Review the refreshed claim before saving again.');
+      if (res.status === 409 && input.action === 'review_services')
+        throw Error('The evidence changed or the review was already recorded. Check the refreshed claim history.');
       if (res.status === 409 && input.action === 'settle')
         throw Error(
           'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',
@@ -410,7 +416,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const changed = comparePrior && !!c?.reassessmentPending;
   const reassessed = mutation.isSuccess && mutation.variables.action === 'review_update' &&
     mutation.variables.id === c?.id && !!mutation.variables.prior?.reassesses;
-  const fromQueue = comparisonLink && location.state?.fromReviewQueue;
+  const fromQueue = inExceptions && location.state?.fromReviewQueue;
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
   const owner = params.get('team');
@@ -465,10 +471,13 @@ export function Operations({ simulation }: { simulation: boolean }) {
       ))}
     </select>
   );
+  const withheld = (row: CaseRow) => receiptOnHold(row) ||
+    (c?.id === row.id && (c.receipt !== row.receipt || receiptOnHold(c)));
   const preview = (r: CaseRow) => {
+    if (withheld(r)) return <span>837 verification required</span>;
     const receipt = receipts.data?.find((x) => x.id === r.receipt);
     return (
-      <button className={inExceptions ? "claim-button" : "link"} disabled={!receipt} onClick={() => inspect(receipt)}>
+      <button className={inExceptions ? "claim-button" : "link"} disabled={!receipt || stale} onClick={() => inspect(receipt)}>
         View 837
       </button>
     );
@@ -574,7 +583,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
         </p>
       )}
       {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
-      {file && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}
+      {file && !stale && rows.some(row => row.receipt === file.id && !withheld(row)) && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}
       {tab === 'Patients' &&
         (canBrowse ? (
           <Patients key={params.get('fromClaim')} fromClaim={params.get('fromClaim')} />
@@ -710,7 +719,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     </span>
                     <h2>{primary ? label(primary) : 'Claim review'}</h2>
                     <p>
-                      Claim {short(focus.id)} · {focus.member} · Received {stamp(focus.at)}
+                      Claim {short(focus.id)} · {focus.member || (focus.patientLinkProblems ? 'Member hidden' : 'Member unavailable')} · Received {stamp(focus.at)}
                     </p>
                   </div>
                 </>
@@ -734,7 +743,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     </button>
                   </div>
                   <p>
-                    {focus.reference || focus.receipt} · {focus.member} ·{' '}
+                    {focus.reference || focus.receipt} · {focus.member || (focus.patientLinkProblems ? 'Member hidden' : 'Member unavailable')} ·{' '}
                     {focus.owner ?? 'Unassigned'} ·{' '}
                     {focus.submissionIssue || focus.comparisonIssue || reservationHold(focus) || focus.approvalAuditIssue || focus.bankIssue ||
                     focus.responseIssue ||
@@ -750,7 +759,14 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {c && batch && (
                 <>
+                  {c.patientLinkProblems?.length && <PatientLinkEvidence claim={c} />}
                   {c.responseIssue && <RemittanceReply claim={c} />}
+                  {inExceptions && (c.serviceReviewKey || c.serviceReviewIssue) && (
+                    <ServiceReview key={c.id + c.version + (c.serviceReviewKey ?? 'audit')}
+                      claim={c} batch={batch} role={role} submit={send}
+                      disabled={!can('review_services') || !!c.bankIssue || !!reservationWarning ||
+                        !paymentRecordsAgree(batch.id, c, focus)} />
+                  )}
                   {(c.approvalAuditIssue || focus.approvalAuditIssue) && (
                     <ApprovalAuditHold role={role} />
                   )}
@@ -787,7 +803,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       Review bank return
                     </Link>
                   )}
-                  {tab === 'Exceptions' && c.remit !== 'REJECTED' && (
+                  {tab === 'Exceptions' && !c.serviceReviewKey && !c.serviceReviewIssue && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
                       <div>
                         <strong>What happens next · {exceptionTeams(focus).join(' · ')}</strong>
@@ -898,12 +914,14 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         ))}
                       </EvidenceSection>
                       <EvidenceSection folded={inExceptions} title="Archive and outbound files" icon="file"
-                        finding={'Receipt ' + short(c.receipt)}>
+                        finding={withheld(focus) ? '837 verification required' : 'Receipt ' + short(c.receipt)}>
+                        {withheld(focus) ? <p>Verify the receipt link and archive before using this file.</p> : <>
                         <p>{focus.reference || focus.receipt}</p>
                         <p>Receipt · {c.receipt}</p>
                         <p>
                           Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
                         </p>
+                        </>}
                         <AcknowledgmentWarnings claim={c} />
                         {!c.responseIssue && <RemittanceReply claim={c} />}
                         <IntakeResponses
@@ -1130,7 +1148,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             )}
                             <small>
                               {!inExceptions && short(r.batch) + ' · '}
-                              {r.member}
+                              {r.patientLinkProblems ? patientLinkSummary(r) : r.member}
                             </small>
                           </td>
                           <td data-field="Received">{stamp(r.at)}</td>
@@ -1152,7 +1170,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
                                 {r.docs.map((d) => d.kind + ' ' + d.state).join(' · ') || 'Pending'}
                               </button>
                             ) : inExceptions ? (
-                              exceptionTeams(r).join(' · ')
+                              <>
+                                {exceptionTeams(r).join(' · ')}
+                                {r.serviceWork && <small>{serviceLabels[r.serviceWork]}</small>}
+                              </>
                             ) : r.returned ? (
                               'Returned'
                             ) : (
@@ -1277,6 +1298,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
               ) : (
                 <p>Open the claim to check funding and the next payment action.</p>
               )}
+              <RemittanceLines key={c.id} claim={c} payment={payment} trigger={batch.trigger}
+                blocked={paymentBlocked(c) || !!focus.approvalAuditIssue || !!focus.submissionIssue ||
+                  !!focus.comparisonIssue || !!focus.referenceIssues?.length} />
               <RemittanceReply claim={c} />
               <div className="payment-links">
                 {c.remit === 'REJECTED' && (
@@ -1290,9 +1314,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 <Link className="claim-button" to={path('Payments', batch.id)}>
                   View payment batch
                 </Link>
-                {exception(focus) && (
+                {(c.serviceReviewKey || c.serviceReviewIssue || exception(focus)) && (
                   <Link className="claim-button" to={path('Exceptions', batch.id, c.id)}>
-                    Review exception
+                    {c.serviceReviewKey || c.serviceReviewIssue ? 'Operations service review' : 'Review exception'}
                   </Link>
                 )}
               </div>
@@ -1731,17 +1755,25 @@ export function Operations({ simulation }: { simulation: boolean }) {
 function SettingsMenu({ data, save, editable, disabled }: {
   data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
 }) {
-  const sections = [...(editable ? ['EDI templates'] : []), 'Environment & defaults', 'Integration routes'];
-  const [choice, select] = useState(sections[0]);
-  const active = sections.includes(choice) ? choice : sections[0];
+  const [params, navigate] = useSearchParams();
+  const sections = [
+    ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
+    { id: 'environment', name: 'Environment & defaults' },
+    { id: 'routes', name: 'Integration routes' },
+  ];
+  const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
   return <>
     <nav className="settings-sections" aria-label="Settings sections">
-      {sections.map(name => <button key={name} className="claim-button" aria-pressed={active === name}
-        onClick={() => select(name)}>{name}</button>)}
+      {sections.map(({ id, name }) => (
+        <button key={id} className="claim-button" aria-pressed={active.id === id}
+          onClick={() => {
+            if (active.id !== id) navigate({ tab: 'Settings', section: id });
+          }}>{name}</button>
+      ))}
     </nav>
-    {editable && <div hidden={active !== 'EDI templates'}><EdiTemplates disabled={disabled} /></div>}
-    <div hidden={active === 'EDI templates'}>
-      <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active === 'Integration routes'} />
+    {editable && <div hidden={active.id !== 'edi'}><EdiTemplates disabled={disabled} /></div>}
+    <div hidden={active.id === 'edi'}>
+      <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;
 }

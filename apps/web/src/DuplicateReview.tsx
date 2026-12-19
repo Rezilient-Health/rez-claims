@@ -39,7 +39,7 @@ function Comparison({
               <div key={index}>{line}</div>
             ))}
             {item.receipt && (
-              <Link className="claim-button" to={'/demo/intake?receipt=' + item.receipt}>
+              <Link className="claim-button" to={(demo ? '/demo/intake?receipt=' : '/operations/intake?receipt=') + item.receipt}>
                 Open {i ? 'current' : 'earlier'} 837
               </Link>
             )}
@@ -59,7 +59,8 @@ function Comparison({
 export function LocalDuplicate({ claim, rows }: { claim: Row; rows: Row[] }) {
   if (!['possible-duplicate', 'exact-duplicate'].includes(claim.scenario)) return null;
   const original = rows.find((r) => r.id === claim.duplicateOf);
-  if (!original?.submission || !claim.submission)
+  if (!original?.submission || !claim.submission ||
+      [claim, original].some(r => r.referenceIssues?.includes('PATIENT_LINK_MISMATCH')))
     return (
       <p role="alert">
         Comparison unavailable. Ask Operations to verify both patient links, original receipts,

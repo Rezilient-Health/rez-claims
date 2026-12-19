@@ -14,6 +14,7 @@ import { money, stageLabel, returnReference, trace } from './demoModel.js';
 import { human } from './ReviewReason.js';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { ProposalSummary } from './LineProposal.js';
+import { checkLabels } from './RemittanceReply.js';
 import './claimAudit.css';
 
 type Batch = LocalRuns[number];
@@ -230,6 +231,25 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       ),
     });
   }
+  for (const review of c.serviceReviews ?? []) {
+    entries.push({
+      at: review.at,
+      revision: review.revision,
+      title: '835 service correction needed',
+      actor: 'Operations',
+      detail: <span>{review.current ? 'Correction pending' : 'Historical review'} · No payment or delivery action</span>,
+      evidence: (
+        <details>
+          <summary>Reviewed services</summary>
+          {review.findings.map(line => (
+            <span key={line.position}>Line {line.position} · {line.checks.map(k => checkLabels[k]).join(' · ')}</span>
+          ))}
+          <span>835 document · {review.documentId}</span>
+          <span>Audit event · {review.eventId}</span>
+        </details>
+      ),
+    });
+  }
   for (const d of c.documents) {
     const add = (at: string | undefined | null, action: string) => {
       if (at)
@@ -285,6 +305,7 @@ function Timeline(props: Source) {
         <p>{props.demo.id} · Demo actions are simulated. Individual identities are unavailable.</p>
       ) : (
         <>
+          {props.local.serviceReviewIssue && <p role="alert">835 service review history could not be verified.</p>}
           {props.local.approvalAuditIssue && <ApprovalAuditHold role={props.role} />}
           <p>
             Claim {props.local.id} · Receipt {props.local.receipt}

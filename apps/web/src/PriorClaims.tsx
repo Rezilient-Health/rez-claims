@@ -34,7 +34,7 @@ export function PriorPair({ current, prior }: { current: Snapshot; prior: Snapsh
           <p>Billing NPI {item.provider} · Payer {item.payer}</p>
           {item.services.map((line, i) => <div key={i}>{line}</div>)}
           <p>{human(item.state)} · Payment {human(item.payment)}</p>
-          <Link className="claim-button" to={'/demo/intake?receipt=' + item.receipt}>
+          <Link className="claim-button" to={'/operations/intake?receipt=' + item.receipt}>
             {index ? 'View earlier 837' : 'View current 837'}
           </Link>
         </div>

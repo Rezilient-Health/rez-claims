@@ -1,3 +1,4 @@
+import { patientLinkGuidance } from './PatientLinkEvidence.js';
 import { comparisonAdvice, comparisonWarning } from './ComparisonEvidence.js';
 import { InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
 import { useState, type ReactNode } from 'react';
@@ -44,6 +45,7 @@ export type InvestigationContext =
     };
 
 function investigationBlocker(c: Local) {
+  if (c.patientLinkProblems?.length) return patientLinkGuidance(c);
   if (c.referenceIssues?.length || !c.personId)
     return 'Operations must verify the patient link and reference records against the original claim.';
   if (c.acknowledgmentIssue)

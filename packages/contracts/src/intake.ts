@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { CanonicalClaim } from './claim.js';
-import { scenarios } from './localRun.js';
+import { PatientLinkProblem, scenarios } from './localRun.js';
 
 // The same fixed examples drive the worker generator and the comparison view.
 // Example IDs and recorded decision evidence cross the API. No payload fields are exposed.
@@ -38,6 +38,8 @@ export const ReceiptId = z.uuid();
 const SingleFile = z.object({
   claimId: z.uuid().optional(),
   claimsPatientId: z.uuid().nullable().optional(),
+  patientLinkProblems: z.array(PatientLinkProblem).nonempty().optional(),
+  recordedClaimDiffers: z.literal(true).optional(),
   scenario: z.enum(scenarios),
   format: z.enum(['JSON', '837']),
   text: z.string().max(32768),
@@ -52,6 +54,7 @@ const SingleFile = z.object({
 });
 const MixedFile = z.object({
   format: z.literal('MIXED_837'),
+  envelope: z.string().max(32768),
   claims: z
     .array(
       z.object({

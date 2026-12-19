@@ -103,6 +103,8 @@ function conflict(error: unknown, code: string) {
         return { error: code, reason: 'remittance' };
       case 'INVALID_ACKNOWLEDGMENT':
         return { error: code, reason: 'acknowledgment' };
+      case 'SUBMISSION_MISMATCH':
+        return { error: code, reason: 'submission' };
       case 'REPRICE_REQUIRED':
         return { error: code, reason: 'reprice' };
     }
@@ -152,6 +154,8 @@ export function createApiServer(
 ) {
   const overviews = refreshReads<Overview>();
   const registers = refreshReads<LocalRuns>();
+  const runs = refreshReads<LocalRuns>();
+  const worklists = refreshReads<WorkPage>();
   const alerts = refreshReads<Alerts>();
   const pages = refreshReads<Map<string, Alerts>>();
   const filters = new Map<string, Set<AlertSettings['team']>>();
@@ -793,32 +797,30 @@ export function createApiServer(
         const filter = WorkFilter.safeParse(Object.fromEntries(params));
         if (!filter.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_filter' });
-        const result = await readForSession(local.worklist(filter.data));
-        if (!result) return;
-        return send(200, WorkPage.parse(result.data));
+        const result = await verifiedRead('local_work', () =>
+          worklists(JSON.stringify([scope(), filter.data]), async () =>
+            WorkPage.parse(await local.worklist(filter.data))), currentAccess);
+        if (result.state === 'expired') return send(401, { error: 'unauthorized' });
+        if (result.state === 'invalid') return send(409, { error: 'unverified_worklist' });
+        if (result.state === 'unavailable') return send(503, { error: 'worklist_unavailable' });
+        return send(200, result.data);
       }
-      if (local && request.method === 'GET' && request.url?.startsWith('/api/local-runs?')) {
-        const cursor =
-          /^\/api\/local-runs\?(before|batch)=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
-            request.url,
-          );
-        if (!cursor) return send(400, { error: 'invalid_cursor' });
-        const result = await readForSession(
-          local.list(
-            cursor[1] === 'before' ? cursor[2] : undefined,
-            cursor[1] === 'batch' ? cursor[2] : undefined,
-            withCoverage,
-          ),
+      if (local && request.method === 'GET' && path === '/api/local-runs') {
+        const cursor = /^\/api\/local-runs\?(before|batch)=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(
+          request.url ?? '',
         );
-        if (!result) return;
-        return send(200, LocalRuns.parse(result.data));
+        if (!cursor && request.url !== path) return send(400, { error: 'invalid_cursor' });
+        const before = cursor?.[1] === 'before' ? cursor[2] : undefined;
+        const batch = cursor?.[1] === 'batch' ? cursor[2] : undefined;
+        const result = await verifiedRead('local_runs', () =>
+          runs(JSON.stringify([scope(), before, batch]), async () =>
+            LocalRuns.parse(await local.list(before, batch, withCoverage))), currentAccess);
+        if (result.state === 'expired') return send(401, { error: 'unauthorized' });
+        if (result.state === 'invalid') return send(409, { error: 'unverified_runs' });
+        if (result.state === 'unavailable') return send(503, { error: 'local_runs_unavailable' });
+        return send(200, result.data);
       }
       if (local && request.url === '/api/local-runs') {
-        if (request.method === 'GET') {
-          const result = await readForSession(local.list(undefined, undefined, withCoverage));
-          if (!result) return;
-          return send(200, LocalRuns.parse(result.data));
-        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||

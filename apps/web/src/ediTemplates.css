@@ -76,3 +76,34 @@
   .x12-viewer .edi-tabs .claim-button {min-width:0;padding-inline:6px}
   .x12-viewer .edi-tabs button:nth-child(n+4) {grid-column:1/-1}
 }
+.edi-evidence {width:min(1060px,96vw);max-width:96vw;max-height:92dvh;margin:auto;padding:clamp(10px,2vw,22px);color:var(--rez-primary);border:1px solid #cbd9e8;border-radius:16px;overscroll-behavior:contain}
+.edi-evidence::backdrop {background:rgb(0 26 58 / 44%)}
+.edi-evidence>.edi-summary {position:sticky;top:0;z-index:1}
+.edi-evidence>label {margin:14px 0;grid-template-columns:minmax(0,1fr)}
+.edi-comparison .claim-button {min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+.edi-charges {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px}
+.edi-charges p,.edi-service p {font-size:14px}
+.edi-service h4 {margin:10px 0}
+.edi-result>.edi-result {margin:12px 0}
+
+.edi-parties {padding:14px;overflow-wrap:anywhere}
+.edi-parties .edi-summary {background:none;padding:0 0 12px}
+.edi-parties .edi-fields {font-size:14px}
+.receipt-service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 12px;
+  border-top: 1px solid #dae4f0;
+}
+.receipt-service > span { flex: 1 1 210px; overflow-wrap: anywhere }
+.receipt-service > button { min-height: 44px }
+@media (max-width: 480px) { .receipt-service > button { width: 100% } }
+.evidence-service > .claim-button { display: block; margin: 10px 0; min-height: 44px }
+.source-comparison { padding: 14px; background: #f1f6fc; border-radius: 10px; margin-bottom: 12px; overflow-wrap: anywhere }
+.source-comparison > div { display: grid; gap: 8px; margin-top: 10px; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)) }
+.source-comparison [role=alert] { color: #a02631 }
+.source-comparison p { margin-bottom: 0 }

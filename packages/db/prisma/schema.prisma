@@ -29,6 +29,7 @@ model inbound_files {
 }
 
 model audit_events {
+ service_review local_service_reviews?
  comparison_link local_comparison_audit?
  replay_start local_replay_starts?
   employee_id String? @db.Uuid
@@ -226,6 +227,7 @@ model local_claim_people {
  @@unique([namespace,person_token])
 }
 model local_claims {
+ service_reviews local_service_reviews[]
  prior_comparisons local_comparison_audit[]
  ledger local_ledger_entries[]
  replay_starts local_replay_starts[]
@@ -273,6 +275,7 @@ model local_events {
  @@unique([claim_id,action])
 }
 model local_documents {
+ service_reviews local_service_reviews[]
  delivery_order DateTime @default(now()) @db.Timestamptz(6)
  requested_response String?
  response_failed_at DateTime? @db.Timestamptz(3)
@@ -426,4 +429,17 @@ model edi_drafts {
   created_at  DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([profile_key, version])
+}
+
+model local_service_reviews {
+  event_id String @id @db.Uuid
+  event audit_events @relation(fields:[event_id], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  claim_id String @db.Uuid
+  claim local_claims @relation(fields:[claim_id], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  document_id String @db.Uuid
+  document local_documents @relation(fields:[document_id], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  revision Int
+  evidence_key String
+  findings Json
+  @@unique([claim_id, evidence_key])
 }

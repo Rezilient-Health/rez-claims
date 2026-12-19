@@ -1,3 +1,4 @@
+import { DemoAnalysis } from './ReceiptExplorer.js';
 import { RejectionFacts } from './RejectionFacts.js';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { demoRole, responsibility } from './demoRoles.js';
@@ -654,7 +655,7 @@ export function ClaimFlow({
           {assistance.control}
           {(payment || c.stage === 'approved') && <DemoBank claim={c} />}
           <section className="claim-evidence" aria-label="Claim evidence" key={c.id + ':' + c.run}>
-            <h3>Claim evidence</h3>
+            <div className="evidence-heading"><h3>Claim evidence</h3><DemoAnalysis claim={c} /></div>
             <DemoDuplicate claim={c} />
             <EvidenceGrid>
               {checks && checkPanel.rows(checks)}

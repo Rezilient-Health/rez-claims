@@ -1,10 +1,34 @@
 import { z } from 'zod';
 // First failed verification step. No raw errors, document bodies or actor IDs.
 export const ResponseProblem = z.enum([
-  'DOCUMENT', 'REJECTION_REVIEW', 'IDENTITY', 'RESERVATION', 'PAYMENT', 'CONTENTS',
+  'DOCUMENT', 'SERVICE_AUDIT', 'REJECTION_REVIEW', 'IDENTITY', 'RESERVATION', 'PAYMENT', 'CONTENTS',
   'PUBLICATION', 'REQUEST', 'ARCHIVE', 'REPLY', 'REPLY_AUDIT', 'RECONCILIATION',
 ]);
 export type ResponseProblem = z.infer<typeof ResponseProblem>;
+
+// Only local source positions and known check names can cross the API boundary.
+export const ServiceFinding = z.strictObject({
+  position: z.int().positive(),
+  checks: z.array(z.enum([
+    'SERVICE', 'DATE', 'UNITS', 'MODIFIERS', 'BILLED', 'ADJUSTMENT', 'PAYMENT', 'PRICING', 'FORMAT',
+  ])).min(1).max(9),
+});
+export type ServiceFinding = z.infer<typeof ServiceFinding>;
+
+export const serviceWorkKinds = [
+  'SERVICE_REVIEW_REQUIRED', 'SERVICE_CORRECTION_PENDING', 'SERVICE_AUDIT_REQUIRED',
+] as const;
+export type ServiceWork = (typeof serviceWorkKinds)[number];
+
+export function serviceWork(c: {
+  serviceReviewKey?: string | undefined;
+  serviceReviewIssue?: boolean | undefined;
+  serviceReviews?: { current: boolean }[] | undefined;
+}): ServiceWork | undefined {
+  if (c.serviceReviewIssue) return 'SERVICE_AUDIT_REQUIRED';
+  if (!c.serviceReviewKey) return;
+  return c.serviceReviews?.some(r => r.current) ? 'SERVICE_CORRECTION_PENDING' : 'SERVICE_REVIEW_REQUIRED';
+}
 
 export function remittanceTeam(problem?: ResponseProblem, missingAcceptance = false) {
   return !missingAcceptance &&
@@ -305,6 +329,12 @@ export function claimLedgerIssue(ledger: LocalLedger | null | undefined, id: str
     ledger.issues.some((issue) => !issue.claim || issue.claim === id);
 }
 
+// Only failed checks cross the API boundary. Never include candidate IDs or names.
+export const PatientLinkProblem = z.enum([
+  'MISSING_LINK', 'REGISTRY', 'MEMBER', 'PAYER', 'RECEIPT', 'DUPLICATE_RECEIPT', 'ARCHIVE',
+]);
+export type PatientLinkProblem = z.infer<typeof PatientLinkProblem>;
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
@@ -378,6 +408,7 @@ export const LocalRuns = z.array(
         payment: z.string(),
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
+        patientLinkProblems: z.array(PatientLinkProblem).min(1).optional(),
         bankDispatch: z
           .discriminatedUnion('state', [
             z.object({ state: z.literal('PENDING'), authorizedAt: z.iso.datetime() }),
@@ -396,6 +427,14 @@ export const LocalRuns = z.array(
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
         responseProblem: ResponseProblem.optional(),
+        serviceFindings: z.array(ServiceFinding).optional(),
+        serviceReviewIssue: z.literal(true).optional(),
+        serviceReviewKey: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+        serviceReviews: z.array(z.strictObject({
+          at: z.iso.datetime(), revision: z.int().nonnegative(),
+          documentId: z.uuid(), eventId: z.uuid(), current: z.boolean(),
+          findings: z.array(ServiceFinding).min(1),
+        })).optional(),
         missingAcceptance: z.literal(true).optional(),
         pendingReply: ArchivedReply.optional(),
         duplicateOf: z.uuid().optional(),
@@ -466,6 +505,7 @@ export const workKinds = [
   'BANK_PAYOUT_REJECTED',
   'BANK_PAYOUT_REVIEWED',
   'REMITTANCE_MISMATCH',
+  ...serviceWorkKinds,
   'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',
@@ -508,6 +548,7 @@ export const WorkPage = z.object({
         scenario: z.enum(scenarios).nullable(),
         since: z.iso.datetime(),
         flags: z.array(z.enum(workKinds)).nonempty(),
+        patientLinkProblems: z.array(PatientLinkProblem).min(1).optional(),
       }),
     )
     .max(10),

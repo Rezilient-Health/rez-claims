@@ -21,6 +21,7 @@
     "@prisma/client": "7.10.1",
     "@rez-claims/contracts": "0.1.0",
     "@rez-claims/domain": "0.1.0",
+    "@rez-claims/x12": "0.1.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {

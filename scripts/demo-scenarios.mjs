@@ -200,6 +200,11 @@ try {
       if ((await toggle.getAttribute('aria-checked')) !== (index % 2 ? 'true' : 'false'))
         await toggle.click();
       if (c.id === 'WM-10472') {
+        await button('Analyze 837').click();
+        const projection = page.getByRole('dialog', { name: 'Demo 837' });
+        await projection.getByText(/No original file was received/).waitFor();
+        await projection.locator('.x12-detail').getByText(c.id, { exact: true }).waitFor();
+        await projection.getByText('Close analysis').click();
         if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
         const current = () => demo.list().find((row) => row.id === c.id);
         const panel = page.getByRole('dialog', { name: 'AI investigation' });

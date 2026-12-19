@@ -93,6 +93,10 @@ export async function checkCommandAccess(response: Response) {
       throw new VerificationError(
         'The intake acknowledgments could not be verified. Ask Operations to compare the 999 and 277CA with the original 837 receipt and delivery history before retrying.',
       );
+    case 'submission':
+      throw new VerificationError(
+        'The recorded claim could not be verified against the original 837. Ask Operations to compare the receipt and service lines before retrying.',
+      );
     case 'reprice':
       throw new VerificationError(
         'The recorded decision could not be reproduced. Review eligibility and line amounts with Benefits and Pricing before retrying.',

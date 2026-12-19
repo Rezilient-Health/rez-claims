@@ -1,3 +1,5 @@
+import { PatientLinkEvidence } from './PatientLinkEvidence.js';
+import { FileAnalysis, useReceivedFile } from './ReceiptExplorer.js';
 import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
 import { IntakeExercise } from './IntakeExercise.js';
 import { ControlComparison } from './ControlComparison.js';
@@ -8,7 +10,7 @@ import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
+import { IntakeResponse } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
 const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
@@ -247,28 +249,16 @@ export function FileDetail({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const { read, confirm } = useWorkspaceEvidence();
   const control = 'testControl' in row ? row.testControl : undefined;
   const example = 'controlExample' in row && row.controlExample;
   const withheld = 'receivedAt' in row && needsVerification(row);
   const [raw, setRaw] = useState(false);
-  const query = useQuery({
-    queryKey: ['received-file', row.id],
-    enabled: !control && !example,
-    queryFn: async ({ signal }) => {
-      const res = await read('/api/intake/' + row.id, { signal });
-      if (!res.ok) throw Error('Unavailable');
-      const detail = ReceivedFile.nullable().parse(await res.json());
-      await confirm(signal);
-      return detail;
-    },
-    retry: false,
-    gcTime: 0,
-  });
-  const verified = control || example || query.isError ? undefined : query.data;
+  const query = useReceivedFile(row.id, !control && !example && !withheld);
+  const verified = control || example || withheld || query.isError ? undefined : query.data;
   const mixed = verified?.format === 'MIXED_837' ? verified : null;
   const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
+  const patientId = file?.patientLinkProblems || file?.recordedClaimDiffers ? null : file?.claimsPatientId;
   const [patient, choosePatient] = useState('');
   const people = new Map(
     mixed?.claims.map((item) => [
@@ -379,6 +369,7 @@ export function FileDetail({
                 <p>
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
+                <FileAnalysis file={mixed} segment={claim.segment} />
                 {claim.syntheticParties && (
                   <>
                     <h4>
@@ -427,12 +418,15 @@ export function FileDetail({
                   <p>Earlier match · Claim segment {claim.intake.matchedSegment} in this file</p>
                 )}
                 {claim.lines.map((line) => (
-                  <p key={line.lineNo}>
-                    <strong>
-                      Line {line.lineNo} · {line.code}
-                    </strong>{' '}
-                    · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
-                  </p>
+                  <div className="receipt-service" key={line.lineNo}>
+                    <span>
+                      <strong>
+                        Line {line.lineNo} · {line.code}
+                      </strong>{' '}
+                      · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
+                    </span>
+                    <FileAnalysis file={mixed} segment={claim.segment} line={line.lineNo} />
+                  </div>
                 ))}
               </details>
             ))}
@@ -444,12 +438,20 @@ export function FileDetail({
             <strong>{file.format === '837' ? 'S3 demo · 837' : 'Local run · JSON with 837'}</strong>{' '}
             · {file.scenario} · {human(file.state)} {file.reasons.map(reasonLabel).join(', ')}
           </p>
+          {file.patientLinkProblems && <PatientLinkEvidence claim={file} receipt />}
+          {file.recordedClaimDiffers && (
+            <p role="alert">The stored claim differs from the original input. Review the differences with Operations before using the patient record.</p>
+          )}
+          {file.format === '837' && c && (
+            <p>Member, payer and service details come from the generated companion record. The received 837 contains the envelope and claim totals.</p>
+          )}
           <div className="file-options">
             {['Parsed claim', 'File text'].map((label, i) => (
               <button key={label} aria-pressed={raw === !!i} onClick={() => setRaw(!!i)}>
                 {label}
               </button>
             ))}
+            <FileAnalysis file={file} />
           </div>
           {raw ? (
             <>
@@ -466,10 +468,10 @@ export function FileDetail({
               <code>{c.claimReference}</code>
               <dl>
                 {Object.entries({
-                  'Claims patient ID': file.claimsPatientId,
+                  'Claims patient ID': patientId,
                   'Claim ID': file.claimId,
                   Member: c.memberId,
-                  'Submitted payer (837)': c.payerId,
+                  'Submitted payer (fixture)': c.payerId,
                   'Billing NPI': c.billingNpi,
                   'Bill type': c.billType,
                   ISA13: c.source.interchange,
@@ -485,18 +487,21 @@ export function FileDetail({
                     ),
                 )}
               </dl>
-              {canBrowse && file.claimId && file.claimsPatientId && (
+              {canBrowse && file.claimId && patientId && (
                 <PatientHistoryLink onNavigate={dismiss} claimId={file.claimId} />
               )}
               <h3>Service lines</h3>
               {c.lines.map((l) => (
-                <p key={l.lineNo}>
-                  <strong>
-                    {l.lineNo}. {l.code} {l.modifiers.join(' ')}
-                  </strong>{' '}
-                  · {l.serviceDate} · {l.units} units · {money(l.billedCents)}
-                  {l.revenueCode && ' · Revenue ' + l.revenueCode}
-                </p>
+                <div className="receipt-service" key={l.lineNo}>
+                  <span>
+                    <strong>
+                      {l.lineNo}. {l.code} {l.modifiers.join(' ')}
+                    </strong>{' '}
+                    · {l.serviceDate} · {l.units} units · {money(l.billedCents)}
+                    {l.revenueCode && ' · Revenue ' + l.revenueCode}
+                  </span>
+                  <FileAnalysis file={file} line={l.lineNo} />
+                </div>
               ))}
             </>
           ) : (

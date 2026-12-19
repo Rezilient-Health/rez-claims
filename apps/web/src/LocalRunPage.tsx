@@ -1,6 +1,8 @@
+import { ClaimAnalysis } from './ReceiptExplorer.js';
+import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
-import { needsPricingRecovery } from './claimTasks.js';
-import { ledgerMatches, payoutReview, registerHoldReason } from '@rez-claims/contracts';
+import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
+import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import { TaskPanel } from './TaskPanel.js';
 import { ApprovalAuditHold, ClaimAudit } from './ClaimAudit.js';
@@ -31,7 +33,7 @@ import { Register } from './Register.js';
 import { References } from './References.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   reviewTeams,
   Operator,
@@ -39,6 +41,7 @@ import {
   WorkPage,
   exchangeReport,
   workKinds,
+  serviceWorkKinds,
   LocalRuns,
   scenarios,
   type IntakeStage,
@@ -113,6 +116,7 @@ function options(c: Row, funded: boolean, ledgerBlocked: boolean): [Step, string
   return steps;
 }
 const readable = (text: string) =>
+  Object.hasOwn(serviceLabels, text) ? serviceLabels[text as keyof typeof serviceLabels] :
   text === 'COMPARISON_UNVERIFIED' ||
   text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
@@ -149,6 +153,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const entry = useLocation();
+  const navigate = useNavigate();
   const [drawer, setDrawer] = useState(() => {
     const claim = new URLSearchParams(entry.search).get('claim');
     return claim && entry.state?.openReply === claim ? { claim } : null;
@@ -256,6 +261,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
     );
   });
   const c = selected ? visible.find((r) => r.id === selected) : visible[0];
+  const linesMatch = c && remittanceLinesAgree(c);
   const unmatchedBank = c?.events.find((e) => e.action === 'BANK_AUTHORIZATION_MISSING');
   const checks = batch && c ? localChecks(batch, c.id) : undefined;
   const checkPanel = useCheckPanel(c?.id + ':' + c?.version + ':' + role, () =>
@@ -510,6 +516,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 <p>{notes.APPROVAL_AUDIT_CONFLICT![2]}</p>
               )}
               {work.kind === 'BANK_HISTORY_CONFLICT' && <p>{notes.BANK_HISTORY_CONFLICT![2]}</p>}
+              {work.kind === 'SERVICE_REVIEW_REQUIRED' && <p>Operations should compare the 837 and approved pricing before recording a correction.</p>}
+              {work.kind === 'SERVICE_CORRECTION_PENDING' && <p>Operations has reviewed these services. Keep reconciliation on hold until the correction is verified.</p>}
+              {work.kind === 'SERVICE_AUDIT_REQUIRED' && <p>Operations should verify the prior review against the claim audit trail.</p>}
               {work.kind === 'REMITTANCE_MISMATCH' && <p>{notes.REMITTANCE_MISMATCH![2]}</p>}
               {work.kind === 'COMPARISON_UNVERIFIED' && <p>{notes.COMPARISON_UNVERIFIED![2]}</p>}
               {work.kind === 'DUPLICATE_EVIDENCE_MISMATCH' && (
@@ -544,6 +553,11 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                       disabled={mutation.isPending}
                       key={item.claim ?? item.batch}
                       onClick={() => {
+                        if (item.claim && serviceWorkKinds.some(kind => item.flags.includes(kind)) &&
+                            Object.hasOwn(serviceLabels, work.kind)) {
+                          navigate('/operations?tab=Exceptions&run=' + item.batch + '&claim=' + item.claim);
+                          return;
+                        }
                         browse([]);
                         setTarget(item.batch);
                         setRun(item.batch);
@@ -558,7 +572,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                           Run {item.batch.slice(0, 6)} · {new Date(item.since).toLocaleString()}
                         </small>
                       </span>
-                      <span>{item.flags.map(readable).join(' · ')}</span>
+                      <span>{item.flags.map(flag => flag === 'PATIENT_LINK_MISMATCH'
+                        ? 'Operations · ' + patientLinkSummary(item) : readable(flag)).join(' · ')}</span>
                       <strong>Open →</strong>
                     </button>
                   ))}
@@ -918,6 +933,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         c.version,
                         role,
                         c.referenceIssues?.join(),
+                        c.patientLinkProblems?.join(),
                         c.acknowledgmentIssue,
                         c.bankIssue,
                         c.approvalAuditIssue,
@@ -1293,7 +1309,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 </WorkflowPanel>
                 <div className="claim-record">
                   <section className="claim-evidence" aria-label="Claim evidence">
-                    <h3>Claim evidence</h3>
+                    <div className="evidence-heading">
+                      <h3>Claim evidence</h3>
+                      {c.submission && !receiptOnHold(c) && (
+                        <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
+                          reference={c.submission.claimReference} />
+                      )}
+                    </div>
                     <LocalDuplicate claim={c} rows={rows} />
                     <EvidenceGrid>
                       {checks && checkPanel.rows(checks)}
@@ -1301,7 +1323,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         kind="identity"
                         title="Patient and coverage"
                         finding={
-                          !c.personId
+                          c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+                            ? patientLinkSummary(c)
+                            : !c.personId
                             ? 'Claims identity unavailable'
                             : c.coverageLabel
                               ? c.coverageLabel === 'No coverage'
@@ -1310,7 +1334,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               : 'Claims patient linked'
                         }
                       >
-                        {c.personId ? (
+                        {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH') ? (
+                          <PatientLinkEvidence claim={c} />
+                        ) : c.personId ? (
                           <>
                             {c.coverageLabel && (
                               <p>Simulated employer coverage · {c.coverageLabel}</p>
@@ -1332,11 +1358,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                             )}
                           </>
                         ) : (
-                          <p>
-                            {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
-                              ? 'Patient details are hidden until the original link is verified.'
-                              : 'No verified synthetic person identifier was available at intake.'}
-                          </p>
+                          <p>No verified synthetic person identifier was available at intake.</p>
                         )}
                       </EvidenceCard>
                       {c.review && (
@@ -1458,7 +1480,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
 
                   <details>
                     <summary>Files and history · {c.documents.length} outbound</summary>
-                    {c.submission ? (
+                    {receiptOnHold(c) ? (
+                      <p role="alert">837 preview withheld. Verify the receipt and archive under Patient and coverage.</p>
+                    ) : c.submission ? (
                       <details>
                         <summary>
                           Review {c.submission.type} · {money(c.submission.billedCents)}
@@ -1502,7 +1526,10 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         <div key={d.id} className="row line">
                           <div>
                             <strong>835 · Remittance</strong>
-                            {d.summary && (
+                            {d.summary && !linesMatch && (
+                              <p role="alert">835 service details do not match the submission and approval. Check the original claim before reconciling.</p>
+                            )}
+                            {d.summary && linesMatch && (
                               <details>
                                 <summary>Review 835 · {money(d.summary.amount)}</summary>
                                 <section
@@ -1529,9 +1556,15 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                                   )}
                                   <Link
                                     className="claim-button"
-                                    to={'/demo/intake?receipt=' + c.receipt}
+                                    to={'/operations/intake?receipt=' + c.receipt}
                                   >
                                     Open original 837
+                                  </Link>
+                                  <Link
+                                    className="claim-button"
+                                    to={'/operations?tab=Payments&run=' + batch.id + '&claim=' + c.id}
+                                  >
+                                    Compare service payments
                                   </Link>
                                 </section>
                                 {d.summary.lines.map((l, i) => (
@@ -1600,7 +1633,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         <span>{new Date(e.at).toLocaleTimeString()}</span>
                       </div>
                     ))}
-                    <small>Receipt · {c.receipt}</small>
+                    {!receiptOnHold(c) && <small>Receipt · {c.receipt}</small>}
                     <small>
                       Pricing fixture SYN-E · Received{' '}
                       {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} · Manual

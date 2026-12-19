@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.52 check the original receipt against stored services before local payment approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.33 inspect and translate 837 and 835 template fields in Settings |
-| Current item | B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references |
+| Previous item | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
+| Current item | B2.52 check the original receipt against stored services before local payment approval |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/edi-field-explorer / ba972e0 |
-| Scope / paths | RP-1724 · Generated remittance batch reconciliation and mobile comparison |
-| Next concrete step | Link each synthetic batch discrepancy to its source positions and comparison fields |
-| Next item in phase | B2.35 connect remittance exceptions to exact segment positions in the field explorer |
-| Next queued package | B2.35 connect remittance exceptions to exact segment positions in the field explorer |
+| Branch / base | feat/remittance-field-evidence / 0635533 |
+| Scope / paths | RP-1724 · Original source consistency gates, API errors and isolated lifecycle checks |
+| Next concrete step | Review the independent original submission gate and surface the same findings in the worklist |
+| Next item in phase | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
+| Next queued package | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.34 evidence below. |
+| Verification | See dated B2.52 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 52 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 419 commits through `ba972e0`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 70 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 437 commits through `0635533`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1766,3 +1766,75 @@ RP-1724 · Added a searchable field explorer and internal Settings navigation. B
 ### December 18, 2026 — B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references — awaiting_review
 
 RP-1724 · Added multi-claim 835 comparison and corrected mobile navigation height. Verified the normal local preview on port 4311 after backup and migration rehearsal. All prior local counts retained. 275 tests, independent Demo scenarios and browser checks passed. Synthetic examples only. No production change.
+
+### December 18, 2026 — B2.35 connect remittance exceptions to exact segment positions in the field explorer — awaiting_review
+
+RP-1724 · Payment, reference and service comparisons link to parsed positions in generated source documents. Browser checks covered selection, multiple identical references, keyboard dismissal, scenario retention and phone sizing. Workspace tests and Demo passed. No new access or live processing.
+
+### December 18, 2026 — B2.36 validate generated 835 evidence against the local payment and remittance register — awaiting_review
+
+RP-1724 · Compared 835 document identity, delivery, response request and approved service evidence in the payment views. Build, 276 tests, bank-review browser drill and restored-copy audit passed. All 60 available summaries agreed across 82 restored synthetic runs, with three withheld. The local 4311 preview retained all counts and passed field inspection. No live payment or partner integration.
+
+### December 18, 2026 — B2.37 surface itemized 835 reconciliation evidence to Operations reviewers — awaiting_review
+
+RP-1724 · Settings sections retain their own URLs. Bank reference history links to the verified payment comparison. Build, 276 automated tests, isolated EDI and bank browser drills and 24 independent Demo claims passed. Verified the local web refresh on port 4311 at 320, 390, 430 and 1366 pixels, including Settings selection, refresh, Back and a simulated payment comparison. No live transfers or partner files.
+
+### December 18, 2026 — B2.38 verify multi-line 835 comparisons and withheld service evidence — awaiting_review
+
+RP-1724 · Operations shows service totals and Local Claims validates the same lines before showing a match. The 837 link stays within Operations. Build, 276 automated tests, dedicated PostgreSQL multi-line and bank browser drills and all 24 independent Demo scenarios passed. Confirmed the updated links, comparison and Settings on port 4311. Synthetic service numbering only, partner rules remain open.
+
+### December 18, 2026 — B2.39 explain mismatched service lines and route Finance to the source evidence — awaiting_review
+
+RP-1724 · Local API and UI report service positions and check names for verified document associations. Withheld amounts and labels stay hidden. Build, 276 tests, disposable multi-line browser drill, both synthetic remittance triggers at five widths and 24 Demo scenarios passed. Normal port 4311 Settings, payment and receipt links verified. Local claim count remained 1,128. The 20 partner review checks are still pending.
+
+### December 18, 2026 — B2.40 connect disputed 835 review to role-owned corrective follow-up and audit history — awaiting_review
+
+RP-1724 · Admin or sandbox review records a correction need with immutable evidence linked to the attributed audit event. Payment, delivery, revision and the hold remain unchanged. Build, 276 tests, multi-line and bank browser drills and all 24 Demo scenarios passed. Restored 82 synthetic runs in isolation and verified 60 linked and three withheld summaries. Applied the tested additive migration locally. All 1,128 claims remained, with zero service reviews inserted into the normal database. Port 4311 links and mobile checks passed. One unfiltered /api/local-runs request returned 500 after refresh, then four Local Claims reads and Operations returned 200. Cause unconfirmed.
+
+### December 18, 2026 — B2.41 surface outstanding and reviewed 835 discrepancies in the role worklist — awaiting_review
+
+RP-1724 · The Operations team queue and all-runs worklist distinguish new service reviews, correction pending and audit verification. Build, 277 automated tests, service review browser drill, both synthetic remittance triggers and 24 Demo scenarios passed. All 18 overlapping local reads across two runs before and after the update passed. Port 4311 links and mobile layout verified. The earlier HTTP 500 did not recur and its original cause is unknown. Quick database disconnects now retry once for authorized reads only.
+
+### December 18, 2026 — B2.42 validate restored correction history and reconcile stale review evidence after recovery — awaiting_review
+
+RP-1724 · Complete and partial database restores preserve correction history or route missing evidence to Operations. The audit hold persists after the original 835 is restored. Build, 277 automated tests, full restore suite, mobile service review drill, 24 Demo scenarios and port 4311 checks passed. Local API, worker and web healthy with 1,128 claims and zero synthetic service reviews added to the regular workspace. Paired loss still requires an external manifest check.
+
+### December 18, 2026 — B2.43 verify service review history against the independent recovery handoff — awaiting_review
+
+RP-1724 · Version 9 binds the historical 835 review and audit to the independent manifest. Paired loss with a matching dump checksum failed verification. Build, 277 tests, handoff, mobile recovery, 24 Demo scenarios and port 4311 Settings and payment checks passed. Local services healthy with 1,128 claims. Earlier manifests lack the new check.
+
+### December 18, 2026 — B2.44 validate recovery of pending inbound acknowledgment evidence — awaiting_review
+
+RP-1724 · Pending 999 and 277CA now verify the paired publication before transport and at confirmation. Both interruption points recovered with one publication per document. Build, 277 tests, 24 Demo claims, 42 acknowledgment faults, backlog, three fake S3 tests, full restore suite and desktop/mobile port 4311 checks passed. API and worker healthy with 1,128 claims. Synthetic JSON only. Partner conformance remains open.
+
+### December 18, 2026 — B2.45 verify professional and institutional line mappings against synthetic 837 transactions — awaiting_review
+
+RP-1724 · Generated 837P and 837I service checks distinguish original and paid quantities, verify single dates and expose claim and line charges. Matched references with conflicting evidence require review even with balanced payment totals. Build, 280 tests, isolated template browser drill, 24 Demo claims and desktop/mobile port 4311 checks passed with 1,128 local claims intact. Live partner mapping remains open.
+
+### December 18, 2026 — B2.46 compare synthetic billing provider and subscriber context before matching claim references — awaiting_review
+
+RP-1724 · Linked 837 and 835 examples now require unique references and matching provider, subscriber and patient context. Conflicts show source fields and withhold service comparisons. Build, 283 automated tests, isolated desktop and mobile template checks, 24 Demo scenarios and local port 4311 checks passed with all 1,128 claims retained. Direct payment is a synthetic assumption. Partner mappings, MPI linkage and identity ownership remain open.
+
+### December 18, 2026 — B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links — awaiting_review
+
+RP-1724 · Non-Demo patient evidence now distinguishes seven failures. Combined registry and payer faults show both findings in the evidence card. Assisted and manual guidance agree. Build, 283 tests, isolated identity and remittance drills, 24 Demo claims and port 4311 checks passed. All nine concurrent reads succeeded. Local API, worker and web healthy with 1,128 claims preserved. No MPI link, ownership decision or automatic correction.
+
+### December 18, 2026 — B2.48 verify patient-link evidence across Operations worklists and receipt navigation — awaiting_review
+
+RP-1724 · Operations surfaces identity findings and withholds suspect receipts. Claim evidence and File intake open verified synthetic 837 segments at the selected claim. Demo and Pipeline use labeled illustrative fields. Build, 283 unit tests, all 24 Demo cases, isolated Operations, template drill, mixed-receipt drill with --browser, patient link browser (twice after stabilizing mismatch interception) and local port 4311 checks passed. Mobile coverage includes 320, 390 and 430 pixels. Local services healthy with 1,128 claims. No live partner file access or production conformance is implied.
+
+### December 18, 2026 — B2.49 validate and explain identity evidence when opening a receipt directly in File intake — awaiting_review
+
+RP-1724 · File intake re-parses verified synthetic receipts, explains registry, member and payer conflicts and hides history on mismatch. No automatic relinking. Build, 283 unit tests, all 24 Demo cases, patient-link browser checks including all 14 local scenarios, mixed receipts with --browser and remittance packet for both triggers passed. Verified local 835 to receipt, explorer and history navigation on port 4311 with 1,128 claims. Partner mappings and MPI ownership remain open.
+
+### December 18, 2026 — B2.50 verify service line evidence and link receipt lines to their LX segments — awaiting_review
+
+RP-1724 · File intake now opens each service at its exact LX position with claim and line checks, Return to LX01 and companion provenance. Demo Pipeline uses illustrative fields and keeps the drawer open after closing analysis. Web build, patient link browser, mixed receipt drill with --browser, cross-claim line tampering, 24 Demo cases and 320, 390 and 430 pixel touch walkthroughs passed. Local port 4311 refreshed. No live trading partner file read.
+
+### December 18, 2026 — B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines — awaiting_review
+
+RP-1724 · Service cards in Operations and Demo open at the original line. The comparison distinguishes original and recorded service fields. Web build, targeted changed line and restored line tests, all 24 Demo cases and all three touch walkthroughs passed. Isolated Operations reached the AI line checks, then a session-change test raced the drawer transition. Re-run after a trial tap in progress. A separate disposable test demonstrated that balancing a changed charge with its adjustment allowed approval. B2.52 tracks that gate.
+
+### December 18, 2026 — B2.52 check the original receipt against stored services before local payment approval — awaiting_review
+
+RP-1724 · Verified original submission now required before approval, reservation, bank commands, 835 publication and response, reconciliation and assisted review actions. Balanced charge and adjustment drift reproduced before the fix, rejected after. Verified corrected bad-ISA and reused-control replays. Build, 283 unit tests, 24 Demo cases, six DB integration tests, three local workflow tests, three fake S3 tests, Operations drill, patient-link browser and both remittance timings passed. B2.51 Operations rerun passed including session changes and replay. Local API, worker and web healthy with 1,128 claims. Queue and reporting visibility tracked next. No external financial or partner activity.

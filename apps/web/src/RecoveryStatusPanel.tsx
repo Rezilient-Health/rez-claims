@@ -75,6 +75,12 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 9 && (
+                <div className="op-line">
+                  <strong>835 service review verified</strong>
+                  <span>The original discrepancy and reviewer audit matched the backup after restart.</span>
+                </div>
+              )}
               {data.version >= 7 && (
                 <div className="op-line">
                   <strong>Prior claim comparison verified</strong>

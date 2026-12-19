@@ -3,7 +3,7 @@
 const disconnected = new Set(['P1001', 'P1017', 'ECONNRESET', 'ECONNREFUSED', '08006', '57P01']);
 
 export async function verifiedRead<T>(
-  source: 'payment_export' | 'review_queue',
+  source: 'payment_export' | 'review_queue' | 'local_runs' | 'local_work',
   load: () => Promise<T>,
   current: () => Promise<boolean>,
 ) {

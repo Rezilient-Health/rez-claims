@@ -95,3 +95,138 @@ test('a line discrepancy blocks a balanced header and a header mismatch preserve
   assert.equal(header.payment - header.total,-1);
   assert.ok(header.rows.every(row => row.evidence && !row.issues.length));
 });
+
+test('comparison positions identify each original field even for reordered files and equal references', () => {
+  for (const mode of ['balanced','adjustment','duplicate','missing','payment','units','date','charge'] as const) {
+    const batch = generatedBatch(mode);
+    batch.claims.reverse();
+    const report = compareGeneratedBatch(batch);
+    const positions = [...report.payments, ...report.rows.flatMap(r => r.references),
+      ...report.rows.flatMap(r => r.evidence?.rows.flatMap(l => l.fields) ?? []),
+      ...report.rows.flatMap(r => r.evidence?.charges.fields ?? [])];
+    assert.equal(report.payments.length,4);
+    for (const p of positions) {
+      const file = p.format === '835' ? batch.remit : batch.claims[p.document]!;
+      const fields = file.split('~')[p.segment - 1]!.split('*');
+      assert.equal(fields[0], p.tag);
+      assert.equal(fields[p.element], p.value);
+      assert.ok(p.value);
+    }
+    if (mode === 'duplicate') {
+      const repeated = report.rows.find(r => r.ref === 'SYN-P')!.references.filter(p => p.format === '835');
+      assert.equal(new Set(repeated.map(p => p.segment)).size, 2);
+    }
+    if (mode === 'adjustment') {
+      const line = report.rows.find(r => r.ref === 'SYN-I')!.evidence!.rows[0]!;
+      assert.deepEqual(line.r.fields.filter(f => f.tag === 'CAS').map(f => f.value), ['24.99','10']);
+    }
+  }
+});
+
+test('service identity checks flag original units and dates even with a balanced payment', () => {
+  for (const format of ['837P','837I'] as const) {
+    for (const scenario of ['units','date','charge'] as const) {
+      const pair = generatedPair(format, scenario);
+      const { issues, evidence } = compareGeneratedPair(pair);
+      assert.equal(issues.length, 1);
+      assert.ok(evidence);
+      const first = evidence.rows[0]!;
+      assert.equal(first.difference, 0);
+      assert.equal(first.line.units, 1);
+      assert.equal(first.line.date, '2026-12-08');
+      assert.equal(first.r.paidUnits, 1);
+      if (scenario === 'charge') {
+        assert.match(issues[0]!, /claim charge/);
+        assert.equal(evidence.charges.claim - evidence.charges.submitted, 100);
+        assert.equal(evidence.charges.reported, evidence.charges.services);
+      } else {
+        assert.match(issues[0]!, scenario === 'units' ? /original units/ : /service date/);
+        assert.deepEqual(first.fields.slice(0,2).map(f => f.tag + f.element), scenario === 'date'
+          ? ['DTP3','DTM2'] : [format === '837P' ? 'SV14' : 'SV25','SVC7']);
+      }
+      const batch = compareGeneratedBatch(generatedBatch(scenario));
+      assert.equal(batch.payment, batch.total);
+      assert.equal(batch.balanced, false);
+      assert.deepEqual(batch.rows.filter(row => row.issues.length).map(row => row.ref), ['SYN-I']);
+    }
+  }
+});
+
+test('submitted units compare with original units independently of paid quantity', () => {
+  const pair = generatedPair('837P');
+  const compare = (suffix: string) => compareGeneratedPair({
+    claim: pair.claim.replace('UN*1','UN*3'), remit: pair.remit.replace('*1**1~DTM', suffix + '~DTM'),
+  });
+  const partial = compare('*1**3');
+  assert.deepEqual(partial.issues, []);
+  assert.equal(partial.evidence?.rows[0]?.r.paidUnits, 1);
+  assert.match(compare('*3').issues.join(), /Original units missing/);
+  assert.throws(() => compare('*1**2.5'), /units/);
+  assert.throws(() => compare('*-1**3'), /units/);
+});
+
+test('generated service examples reject unsupported units, invalid dates and broken line sequence', () => {
+  for (const format of ['837P','837I'] as const) {
+    const pair = generatedPair(format);
+    const change = (a: string, b: string) => compareGeneratedPair({ ...pair, claim: pair.claim.replace(a,b) });
+    for (const value of ['0','-1','1.5','','1e1']) assert.throws(() => change('UN*1','UN*'+value), /units/);
+    assert.throws(() => change('UN*1','ZZ*1'), /unit type/);
+    assert.throws(() => change('LX*1','LX*2'), /sequence/);
+    assert.throws(() => change('472*D8','472*RD8'), /date format/);
+    assert.throws(() => change('D8*20261208','D8*20260229'), /service date/);
+    assert.throws(() => compareGeneratedPair({ ...pair, remit: pair.remit.replace('472*20261208','472*20261301') }), /service date/);
+    if (format === '837I') assert.throws(() => change('SV2*0450','SV2*'), /service details/);
+  }
+});
+
+test('generated direct payment checks require a unique reference and three matching identities', () => {
+  for (const kind of ['837P', '837I'] as const) {
+    const matched = compareGeneratedPair(generatedPair(kind));
+    assert.equal(matched.parties?.self, kind === '837P');
+    assert.deepEqual(matched.parties?.checks.map(c => c.submitted.value),
+      ['SYN-PROVIDER','SYN-SUB',kind === '837P' ? 'SYN-SUB' : 'SYN-DEPENDENT']);
+    for (const role of ['provider','subscriber','patient'] as const) {
+      const input = generatedPair(kind, role);
+      const result = compareGeneratedPair(input);
+      assert.equal(result.evidence, null);
+      assert.match(result.issues.join(), /Identity review/);
+      assert.deepEqual(result.parties?.checks.filter(c => !c.matches).map(c => c.role), [role]);
+    }
+    assert.equal(compareGeneratedPair(generatedPair(kind,'reference')).parties, null);
+  }
+});
+
+test('mixed remittance holds only conflicting identities and never chooses among duplicate references', () => {
+  for (const role of ['provider','subscriber','patient'] as const) {
+    const input = generatedBatch(role);
+    input.claims.reverse();
+    const result = compareGeneratedBatch(input);
+    assert.equal(result.balanced, false);
+    assert.equal(result.total, result.payment);
+    assert.deepEqual(result.rows.filter(r => !r.evidence).map(r => r.ref), ['SYN-I']);
+    for (const row of result.rows) {
+      assert.ok(row.parties);
+      for (const check of row.parties.checks) {
+        assert.equal(check.matches, row.ref !== 'SYN-I' || role !== check.role);
+        for (const point of [check.submitted, check.reported]) {
+          const raw = point.format === '835' ? input.remit : input.claims[point.document]!;
+          const segment = raw.split('~')[point.segment - 1]!.split('*');
+          assert.equal(segment[0], point.tag);
+          assert.equal(segment[point.element], point.value);
+        }
+      }
+    }
+  }
+  const duplicate = compareGeneratedBatch(generatedBatch('duplicate'));
+  assert.equal(duplicate.rows.find(r => r.ref === 'SYN-P')!.parties, null);
+});
+
+test('invalid party roles, missing IDs and ambiguous dependent context cannot produce a comparison', () => {
+  const input = generatedPair('837I');
+  for (const [before, after] of [['HL*3*2','HL*3*1'], ['SBR*P**','SBR*P*18*'],
+      ['SYN-DEPENDENT','SYN-SUB'], ['SYN-SUB~','~'], ['NM1*85','NM1*82'], ['MI*SYN-SUB','XX*SYN-SUB']] as const) {
+    assert.throws(() => compareGeneratedPair({ ...input, claim: input.claim.replace(before,after) }));
+  }
+  assert.throws(() => compareGeneratedPair({ ...input, remit: input.remit.replace('N1*PE','N1*PR') }));
+  assert.throws(() => compareGeneratedPair({ ...input, remit: input.remit.replace('NM1*QC','NM1*IL') }));
+});

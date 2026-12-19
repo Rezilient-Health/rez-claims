@@ -1,7 +1,7 @@
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { serviceWorkKinds, PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, PatientLinkProblem, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -52,6 +52,7 @@ export function allowed(role: Operator, action: string) {
             'retry',
             'acknowledge',
             'review_rejection',
+            'review_services',
             'retry_exchange',
             'reference',
             'register_employer',
@@ -121,6 +122,13 @@ export const OpsCommand = z.discriminatedUnion('action', [
       .array(z.strictObject({ id: z.uuid(), version: z.int().nonnegative() }))
       .min(1)
       .max(14),
+  }),
+  z.strictObject({
+    action: z.literal('review_services'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    evidenceKey: z.string().regex(/^[0-9a-f]{64}$/),
+    confirmed: z.literal(true),
   }),
   z.strictObject({
     action: z.literal('review_rejection'),
@@ -205,6 +213,7 @@ export const Overview = z.object({
       payment: z.string(),
       remit: z.string(),
       referenceIssues: z.array(ReferenceIssue).optional(),
+      patientLinkProblems: z.array(PatientLinkProblem).min(1).optional(),
       reservationIssue: z.boolean().optional(),
       missingBatchApproval: z.literal(true).optional(),
       missingPaymentActor: z.literal(true).optional(),
@@ -217,6 +226,7 @@ export const Overview = z.object({
       bankIssue: z.boolean().optional(),
       responseIssue: z.boolean().optional(),
       responseProblem: ResponseProblem.optional(),
+      serviceWork: z.enum(serviceWorkKinds).optional(),
       missingAcceptance: z.literal(true).optional(),
       pendingReply: ArchivedReply.optional(),
       acknowledgmentIssue: z.boolean().optional(),

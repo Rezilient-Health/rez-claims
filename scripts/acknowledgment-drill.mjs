@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { sandbox } from './lab-db.mjs';
+import { sandbox } from './recovery-lab.mjs';
 import { stage } from './contention.mjs';
 
 await sandbox((lab) =>

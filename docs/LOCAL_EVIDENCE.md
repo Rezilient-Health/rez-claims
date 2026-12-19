@@ -340,3 +340,87 @@ The isolated EDI browser drill exercised ISA padding, empty NM1 elements, payer 
 The normal 4311 preview was still on the prior interface. Verified a local backup by restoring and migrating a disposable copy before refreshing the local app. Counts matched before and after for runs, claims, receipts and audit events. Verified one visible Settings section at a time at 320, 390, 430 and 1366 pixels. Removed inherited fixed mobile navigation height that interfered with button clicks. The isolated browser drill also clicks all three sections at 659 and 1280 pixels.
 
 npm run check passed 275 tests. The Settings drill and all 24 Demo scenarios passed. Mixed batches preserve unrelated evidence across duplicate, missing and cross-payer mismatches. Both a one-cent payment discrepancy and an unbalanced line block the sample result. The generated comparison does not post payments or resolve claims.
+
+## December 18, 2026 — B2.35 source positions
+
+276 workspace tests and 24 Demo scenarios passed. The disposable PostgreSQL browser drill verified exact source positions in repeated references, header differences and service adjustments, including switching from CAS03 to SV203, keyboard dismissal and phone layouts. The standard 4311 preview opened the one-cent adjustment at the expected 835 position. After visual inspection the segment list also scrolls to the selected row. A repeat browser drill verified selection and return to the original position. These are generated documents only.
+
+## December 18, 2026 — B2.36 payment record consistency
+
+The disposable PostgreSQL bank-review browser drill changed just the overview 835 delivery state while leaving claim version and bank reference unchanged. The payment controls were withheld until the refreshed records agreed. Additional checks varied document identity, request state, duplicate counts, line charges, adjustments, dates, units and modifiers. Explicitly suppressed summaries remain unverified.
+
+A first browser repeat timed out opening the approval alert. The next passed that step but raced the 15-second overview interval after an audit repair. The drill now explicitly refreshes after that repair and passed end to end, including the stale 835 case. A migrated disposable copy of the 82-run synthetic database had 60 available 835 summaries with zero line or overview mismatches. Three additional summaries remained withheld by existing evidence checks.
+
+### B2.37 · Settings and Finance
+
+The isolated EDI drill checked section routing, reload, Back, editing and role restrictions. The bank browser drill compared a $300.00 simulated charge, $175.00 adjustment and $125.00 payment with the generated 835. A stale delivery status removed the comparison. After a bank return the original $125.00 remained visible with $0.00 net paid. Conflicting bank references hid the direct payment link. The initial test expectation was corrected against the generated professional fixture. The independent Demo passed all 24 scenarios on a stable bundle after a timeout during a concurrent rebuild.
+
+### B2.38 · Multi-line comparison
+
+Run `node scripts/remittance-lines-browser.mjs` after building with a disposable PostgreSQL test service. The drill uses a generated two-service claim, reviewer approval, simulated Finance reservation and initiation, then settlement. It checks $350 billed, $200 adjusted and $150 reported, and verifies the original Operations receipt and payment links. It rejects missing, reversed, held or misnumbered lines and offsetting one-cent changes. Browser-only substitution and an altered disposable database document exercise separate safeguards. The server withholds suspect contents and the browser shows the recovery guidance. Restoring the fixture re-enables the comparison. No production X12 or bank interface is exercised.
+
+### B2.39 · Disputed service diagnostics
+
+The isolated multi-line browser drill changed both service payments and adjustments while preserving the total. Both positions were identified without exposing the disputed amounts. A separate change on line two checked code, units, date, modifiers, charge and pricing. Untrusted labels did not appear in the API output. A malformed service returned only a format finding. Changes to the document ID, trace, claim reference or line count suppressed positional findings. The original Operations receipt opened on the matching claim. Restoring the synthetic document removed the discrepancy panel. The drill changes only its disposable records.
+
+### B2.40 · Operations service review
+
+The migration adds an append-only service review table linked to the claim, document and audit event. A disposable copy of the local synthetic database migrated successfully. The scan found 82 runs, 60 linked 835 summaries, three withheld summaries and no mismatches among the linked summaries.
+
+The isolated multi-line browser drill opens Exceptions from a disputed payment and records a correction need. It checks confirmation, role denials, revoked access, stale versions, altered evidence, duplicate submissions, concurrent admin commands, audit attribution and the immutable review record. A changed payload requires a fresh confirmation even if its service check names are unchanged. Restoring the original synthetic file leaves both historical records intact. The drill confirms the review itself leaves payment events, claim revision, original documents and the content hold unchanged.
+
+### B2.41 · Role worklist and read recovery
+
+The disposable service browser drill checked direct navigation and return to the filtered Operations team queue, the all-runs worklist on phone widths, and the transitions from unreviewed to pending correction, back to review after changed evidence, to audit verification for an invalid event and out of the queue after source restoration. The aggregate mismatch filter retained the affected claim throughout.
+
+The local runs and worklist API tests simulate one lost connection, repeated disconnection, transaction failure, invalid snapshots and an access change. Only a quick connection loss is retried once. Simultaneous reads share a pending request only for the same authenticated workspace and cursor or filter. Reads arriving after the database operation starts require a fresh snapshot. Writes use their existing handlers.
+
+### B2.42 · Service review recovery
+
+Run `npm run test:restore` after building. The service review drill exports a generated PostgreSQL database twice and restores both copies into separate disposable databases with the corresponding synthetic files. One export omits service review rows while retaining the associated audit events. The worker rejects a disputed payload that differs from the published copy. The incomplete restore blocks a replacement review, the 999 acknowledgment and financial reporting even after the original payload is restored. The mobile browser test verifies that invalid role attribution opens the audit warning without a confirmation button.
+
+The complete restore preserves two historical decisions and their attribution. A third payload requires a new decision. Restoring the original document permits worker startup, 999 acceptance and separate Finance reconciliation with one settlement and one 835 publication in history. These are local simulation tests. A database-only link check cannot detect simultaneous loss of both the review and its audit event. Independent recovery evidence remains necessary.
+
+### B2.43 · Historical 835 service review
+
+Run `npm run test:handoff` with the disposable PostgreSQL rehearsal. The version 9 manifest covers the historical line discrepancy, claim and document, review revision, evidence key, employee, role and audit timestamp. The test re-exports an isolated copy without the service review or its audit event and supplies the matching dump checksum while retaining the original review fingerprint. Verification must fail. A complete restore must publish one pending 835 across two worker passes and retain the original simulated $125 settlement. Only a verified version 9 result exposes the service review check on the recovery panel.
+
+### B2.44 · Interrupted acknowledgment recovery
+
+Run `npm run test:restore` for the PostgreSQL acknowledgment restore drill. A separate dump for each pending 999 and 277CA is restored with and without an existing outbound file. The test changes the other acknowledgment's publication actor after startup. Verification, confirmation and worker delivery must all stop, Operations must surface the discrepancy and a restart must fail until the audit is restored. With valid evidence, two worker passes must preserve existing file timestamps, restore the expected digests and leave one worker publication per document. Approval remains a separate reviewer action. These checks cover synthetic JSON acknowledgments and do not establish partner X12 conformance.
+
+### B2.45 · Service fields in the template inspector
+
+Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.mjs` browser exercise. The professional and institutional examples cover submitted versus original units, different service dates and mismatched billed totals. The mixed batch isolates the affected claim even when the payment header balances. Tests check exact segment and element positions after file reordering, invalid dates, broken line sequencing, missing revenue codes and unsupported quantities. Paid quantity alone never supplies missing original units.
+
+### B2.46 · Identity context for generated remittances
+
+Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.mjs` browser exercise. The examples use one synthetic subscriber across self and dependent claims. Test payer and reference uniqueness before comparing party IDs. Conflicting provider, subscriber or patient evidence must suppress line comparisons and point to the corresponding fields on each side. Reorder a mixed batch and confirm only the conflicting claim requires review. Missing IDs, malformed hierarchy, party role substitution and ambiguous dependent identity must fail closed. No external registry or provider lookup runs.
+
+### B2.47 · Patient link holds
+
+Run `node scripts/patient-link-browser.mjs` against the local test server. The drill creates a disposable database and exercises missing and conflicting registry links, member and payer substitution, receipt mismatch, duplicate intake and archive reference mismatch. Each fault must reach the worklist, hide patient and coverage links and block approval without changing the original version or claim events. Combined findings must appear on the same patient evidence card at desktop and phone widths. Assisted and manual guidance must agree. Restoring the original evidence clears the issue and leaves a separate reviewer approval.
+
+### Inspect a received 837
+
+Select **Analyze 837** beside **Claim evidence** or open a receipt in **File intake** and choose **Analyze 837** beside **Parsed claim** and **File text**. On a multi-claim receipt, expand the intended claim first. The viewer starts at its CLM01 position, even when the same reference occurs twice. Search by segment, field name, position or value. Select a field for its translation and use **Return to CLM01** to return to the original selection.
+
+The local API reconstructs allowlisted synthetic inputs and checks the archive reference, byte length and SHA-256. Local JSON receipts expose the embedded interchange in the explorer. S3 demo receipts use the verified 837 text. The abbreviated fixtures encode CLM02 in cents and keep additional details in companion records. The explorer does not insert missing fields or load a template when verification fails. No live partner archive is read.
+
+The Demo walkthrough and inbound Pipeline show illustrative CLM, LX and DTP fields from the selected scenario. These views are separate from verified receipt analysis. Inspecting fields has no effect on claim, payment or template state.
+
+When a single receipt opens, the API reads the delivery, stored claim and registry findings in one database snapshot. It compares the stored claim to the parsed, verified example. For S3 tests, member, payer and service details come from the scenario companion. Only the 837 envelope is matched to the received digest. A difference hides patient history and leaves the original input available for comparison. A source receipt or archive conflict blocks the preview. These read checks cannot repair a link or change claim status.
+
+**View line in 837** opens the selected service at LX01. For an abbreviated receipt, every service must match the sequence of LX segments immediately following its own CLM. A line copied from another claim fails this check even if both are numbered 1. Search or browse the rest of the file and select **Return to LX01** to restore the selected occurrence. In the Demo Pipeline, closing the illustrative line view leaves the incoming claim drawer open.
+
+### Review one submitted service
+
+In a local claim, expand **Eligibility and rates** or open the pricing comparison from the investigation. Choose **View line in 837** on the service. The selected line number opens at its original LX01. A comparison checks the recorded date, service code, revenue code, modifiers, units and charge against the generated companion. A disagreement shows the original and recorded values for each affected field. A match covers only that service. It does not confirm eligibility, approve the fee schedule or release a payment. Resolve any other claim-level warnings separately.
+
+When the original receipt cannot be verified, line analysis stays unavailable. The independent Demo uses illustrative positions in both the service card and the investigation. Closing the viewer returns to the same review.
+
+### Original submission required for financial decisions
+
+In a disposable local run, increasing both billed charges and adjustments by one dollar left the payable amount unchanged. Repricing the changed copy could still reproduce that decision. The command handler now verifies the original synthetic submission independently. It checks the expected fixture or verified correction, receipt length and digest, control values, claim reference, charge, companion fields and line positions. It repeats the check before outbound 835 publication and at confirmation. Manual notes remain available for investigation.
+
+The remittance packet drill changes both stored copies, verifies that each attempted decision fails and confirms the claim returns to the same state after the test restores the copies. The Operations drill checks corrected bad-ISA and reused-control examples. This is a local synthetic safeguard. Live exchanges still require an approved mapping and independently verified archive access.

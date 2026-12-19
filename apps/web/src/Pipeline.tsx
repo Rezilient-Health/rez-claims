@@ -1,3 +1,4 @@
+import { DemoAnalysis } from './ReceiptExplorer.js';
 import { PartnerChecks } from './PartnerChecks.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { RejectionFacts } from './RejectionFacts.js';
@@ -149,11 +150,12 @@ function Detail({
       {input ? (
         <>
           <p>Claim reference (CLM01) · {claim.id}</p>
+          <DemoAnalysis claim={claim} />
           <h3>Submitted services</h3>
           {claim.lines.map((line, i) => (
-            <div className="row line" key={i}>
-              {line.label}
-              <span>{money(line.billed)}</span>
+            <div className="receipt-service" key={i}>
+              <span>{line.label} · {money(line.billed)}</span>
+              <DemoAnalysis claim={claim} line={i + 1} />
             </div>
           ))}
           <strong className="row line">

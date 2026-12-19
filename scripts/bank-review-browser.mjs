@@ -91,6 +91,7 @@ await browserSandbox((lab) =>
       const commands = [];
       let sharedRef;
       let stalePayment = false;
+      let stale835 = false;
       let disputedOverview = false;
       let changedReturn = false;
       let overviewDown = false;
@@ -117,13 +118,15 @@ await browserSandbox((lab) =>
           body = JSON.stringify(runs);
         }
         if (
-          (sharedRef || stalePayment || disputedOverview) &&
+          (sharedRef || stalePayment || disputedOverview || stale835) &&
           url.pathname === '/api/operations' &&
           !cmd &&
           response.ok
         ) {
           const overview = JSON.parse(body);
           if (disputedOverview) overview.rows.find((r) => r.id === first.id).ledgerIssue = true;
+          if (stale835)
+            overview.rows.find(r => r.id === first.id).docs.find(d => d.kind === '835').state = 'Failed';
           if (stalePayment) overview.rows.find((r) => r.id === first.id).version--;
           if (sharedRef)
             overview.rows.find((r) => r.id === second.id).bank.push(sharedRef.toUpperCase());
@@ -478,6 +481,34 @@ await browserSandbox((lab) =>
       const settledClaim = (await snapshot(0)).claims.find((r) => r.id === first.id);
       const settledRow = (await store.overview()).rows.find((r) => r.id === first.id);
       assert.ok(paymentRecordsAgree(ids[0], settledClaim, settledRow));
+      const remittance = settledRow.docs.find(d => d.kind === '835');
+      assert.equal(remittance.state, 'Sent');
+      const others = settledRow.docs.filter(d => d.kind !== '835');
+      for (const docs of [others, [...others,remittance,remittance],
+        ...[{id:randomUUID()}, {state:'Queued'}, {state:'Failed'}, {requested:!remittance.requested}]
+          .map(patch => [...others,{...remittance,...patch}])]) {
+        assert.equal(paymentRecordsAgree(ids[0], settledClaim, {...settledRow,docs}),false);
+      }
+      const hidden = structuredClone(settledClaim);
+      hidden.documents.find(d => d.kind === '835').summary = null;
+      assert.equal(paymentRecordsAgree(ids[0], hidden, settledRow), false);
+      hidden.responseIssue = true;
+      assert.ok(paymentRecordsAgree(ids[0], hidden, {...settledRow, responseIssue: true}));
+      const fresh = await snapshot(0);
+      for (const corrupt of [
+        l => { l.paid--; l.adjustment++; },
+        l => { l.code = 'OTHER'; },
+        l => { l.serviceDate = '2000-01-01'; },
+        l => { l.modifiers = ['XX']; },
+        l => { l.units = '99'; },
+        l => { l.adjustment++; },
+      ]) {
+        const changed = structuredClone(fresh);
+        const affected = changed.claims.find(c => c.id === first.id);
+        corrupt(affected.documents.find(d => d.kind === '835').summary.lines[0]);
+        assert.equal(paymentRecordsAgree(ids[0], affected, settledRow),false);
+        assert.match(paymentRegister(changed).rows[0].issues,/Remittance mismatch/);
+      }
       for (const change of [
         { version: undefined },
         { receipt: randomUUID() },
@@ -490,12 +521,36 @@ await browserSandbox((lab) =>
           paymentRecordsAgree(ids[0], settledClaim, { ...settledRow, ...change }),
           false,
         );
+      const detailUrl = root + '/operations?tab=Payments&run=' + ids[0] + '&claim=' + first.id;
+      const lines = page.locator('.claim-payment .remittance-lines');
+      await page.goto(detailUrl);
+      await lines.locator('summary').tap();
+      await lines.getByText(/Bank settlement recorded/).waitFor();
+      assert.deepEqual(await lines.locator('dd').allTextContents(),
+        ['$300.00', '$300.00', '$175.00', '$175.00', '$125.00', '$125.00']);
+      await checkPhonePanel(page, lines);
+      await checkResizing(page, lines);
+      stale835 = true;
+      await button('Refresh').tap();
+      await page.getByRole('heading', { name: 'Payment unavailable' }).waitFor();
+      assert.equal(await lines.count(), 0);
+      stale835 = false;
+      await page.goto(root + '/operations?tab=Payments&run=' + ids[0]);
+      await form.waitFor();
       const beforeRefresh = commands.length;
       await find.fill(accepted.bankReference);
       await lookupPanel.getByText(/Settlement · /).waitFor();
       await conflict(accepted.bankReference);
       assert.equal(await form.count(), 0);
       await clearConflict();
+      await form.waitFor();
+      stale835 = true;
+      await button('Refresh').tap();
+      await page.getByText(/Payment records differ/).waitFor({ timeout: 8000 });
+      assert.equal(await form.count(), 0);
+      await lookupPanel.getByText(/Payment records disagree/).waitFor();
+      stale835 = false;
+      await button('Refresh').tap();
       await form.waitFor();
       stalePayment = true;
       await button('Refresh').tap();
@@ -543,6 +598,10 @@ await browserSandbox((lab) =>
       posted.evidence_ref = returned.returnReference;
       posted.amount--;
       assert.equal(paymentRegister(inconsistent).rows[0].verification, 'Needs verification');
+      await page.goto(detailUrl);
+      await lines.locator('summary').tap();
+      await lines.getByText(/bank returned .*Net paid \$0\.00/).waitFor();
+      assert.equal(await lines.locator('dd').last().innerText(), '$125.00');
       await page.goto(root + '/operations?tab=Payments&run=' + ids[1]);
       const beforeLookup = commands.length;
       const history = page.getByRole('region', { name: 'Bank reference history' });
@@ -551,12 +610,15 @@ await browserSandbox((lab) =>
       await history.getByText('Settlement · $125.00', { exact: true }).waitFor({ timeout: 8000 });
       await history.getByText(/Net paid \$0.00/).waitFor();
       await history.getByText(/835 document/).waitFor();
+      const paymentLink = history.getByRole('link', { name: 'Review payment and 835' });
+      assert.equal(await paymentLink.getAttribute('href'), new URL(detailUrl).pathname + new URL(detailUrl).search);
       sharedRef = returned.returnReference;
       await button('Refresh').tap();
       await history
         .getByText(/Another claim uses a linked bank reference/)
         .waitFor({ timeout: 8000 });
       assert.equal(await history.getByText(/Net paid/).count(), 0);
+      assert.equal(await paymentLink.count(), 0);
       await button('Compare linked claims').tap();
       await history.getByText(/Multiple claims use this reference/).waitFor();
       sharedRef = undefined;
@@ -583,6 +645,9 @@ await browserSandbox((lab) =>
       assert.equal(await history.getByText(/Net paid/).count(), 0);
       await checkPhonePanel(page, history);
       await rename('MISSING', 'RESERVE');
+      // The overview can poll every 15s, independently of the five-second bank lookup.
+      // Refresh both snapshots after repairing the audit row in the disposable database.
+      await button('Refresh').tap();
       await history.getByText(/Net paid \$0.00/).waitFor({ timeout: 15000 });
       await keyInput.fill(randomUUID());
       await history.getByText(/No exact posting/).waitFor();

@@ -14,17 +14,31 @@ type Profile = Record<keyof typeof exampleIds, string> & {
   environment: 'Test' | 'Production'; guides: Record<Format, string>;
 };
 
-export { compareGeneratedPair } from './pair.js';
+export { compareGeneratedPair, type ExamplePosition } from './pair.js';
 
-export function generatedPair(kind: '837P' | '837I', scenario: 'balanced' | 'adjustment' | 'reference' | 'payment' = 'balanced') {
+type CommonScenario = 'balanced' | 'adjustment' | 'payment' | 'units' | 'date' | 'charge'
+  | 'provider' | 'subscriber' | 'patient';
+
+export function generatedPair(kind: '837P' | '837I', scenario: CommonScenario | 'reference' = 'balanced') {
   const remit = sample('835', kind === '837I');
   return {
-    claim: sample(kind),
-    remit: scenario === 'adjustment' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*45*24.99~')
+    claim: scenario === 'charge' ? sample(kind).replace(/(CLM[*][^*]+[*])\d+/, (_, prefix) => prefix + (kind === '837I' ? '171' : '101')) : sample(kind),
+    remit: scenario === 'provider' ? remit.replace('SYN-PROVIDER', 'SYN-OTHER-PROVIDER')
+      : scenario === 'subscriber' ? remit.replace(subscriber, subscriber.replace('SYN-SUB', 'SYN-OTHER-SUB'))
+      : scenario === 'patient' ? remit.replace(patient(kind === '837I'), 'NM1*QC*1*EXAMPLE*CASEY****MI*SYN-OTHER-PATIENT')
+      : scenario === 'adjustment' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*45*24.99~')
+      : scenario === 'units' ? remit.replace('*1**1~DTM', '*1**2~DTM')
+      : scenario === 'date' ? remit.replace('DTM*472*20261208', 'DTM*472*20261209')
       : scenario === 'payment' ? remit.replace(/BPR\*I\*[^*]+/, 'BPR*I*0')
       : scenario === 'reference' ? remit.replace('CLP*SYN-', 'CLP*OTHER-') : remit,
   };
 }
+
+// Test identifiers only. The provider placeholder is deliberately not a real NPI.
+const subscriber = 'NM1*IL*1*EXAMPLE*JORDAN****MI*SYN-SUB';
+const patient = (dependent: boolean) => dependent
+  ? 'NM1*QC*1*EXAMPLE*RILEY****MI*SYN-DEPENDENT'
+  : 'NM1*QC*1*EXAMPLE*JORDAN****MI*SYN-SUB';
 
 function sample(format: Format, hospital = false) {
   const outbound = format === '835';
@@ -33,13 +47,21 @@ function sample(format: Format, hospital = false) {
   const ref = facility ? 'SYN-I' : 'SYN-P';
   const body = outbound
     ? ['BPR*I*' + (facility ? '120' : '75') + '*C*NON', 'TRN*1*TRACE-' + ref,
-       'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN', 'N1*PE*SAMPLE PROVIDER',
+       'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN', 'N1*PE*SAMPLE PROVIDER*XX*SYN-PROVIDER',
        facility ? 'CLP*SYN-I*1*170*120*10' : 'CLP*SYN-P*1*100*75*0',
-       facility ? 'SVC*HC:99283*100*65*0450' : 'SVC*HC:99213*100*75',
+       patient(facility), subscriber,
+       facility ? 'SVC*HC:99283*100*65*0450*1**1' : 'SVC*HC:99213*100*75**1**1',
        'DTM*472*20261208', 'CAS*CO*45*25',
        ...(facility ? ['CAS*PR*3*10'] : []), 'REF*6R*' + ref + '-A',
-       ...(facility ? ['SVC*HC:71046*70*55*0320', 'DTM*472*20261208', 'CAS*CO*45*15', 'REF*6R*SYN-I-B'] : [])]
-    : ['NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN', facility ? 'CLM*SYN-I*170' : 'CLM*SYN-P*100',
+       ...(facility ? ['SVC*HC:71046*70*55*0320*1**1', 'DTM*472*20261208', 'CAS*CO*45*15', 'REF*6R*SYN-I-B'] : [])]
+    : ['BHT*0019*00*SYN-EXAMPLE*20261218*1200*CH',
+       'NM1*41*2*SAMPLE SUBMITTER*****46*SYN-SUBMIT','NM1*40*2*SAMPLE RECEIVER*****46*SYN-RECEIVE',
+       'HL*1**20*1','NM1*85*2*SAMPLE PROVIDER*****XX*SYN-PROVIDER',
+       'HL*2*1*22*' + (facility ? '1' : '0'),
+       facility ? 'SBR*P**SYN-GROUP' : 'SBR*P*18*SYN-GROUP',
+       subscriber,'DMG*D8*19800101*U','NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN',
+       ...(facility ? ['HL*3*2*23*0','PAT*19',patient(true),'DMG*D8*20150101*U'] : []),
+       facility ? 'CLM*SYN-I*170' : 'CLM*SYN-P*100',
        'LX*1', facility ? 'SV2*0450*HC:99283*100*UN*1' : 'SV1*HC:99213*100*UN*1',
        'DTP*472*D8*20261208', 'REF*6R*' + ref + '-A',
        ...(facility ? ['LX*2','SV2*0320*HC:71046*70*UN*1','DTP*472*D8*20261208','REF*6R*SYN-I-B'] : [])];
@@ -102,9 +124,9 @@ export { tokenize } from './envelope.js';
 
 export { compareGeneratedBatch } from './pair.js';
 
-export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 'payment' | 'adjustment') {
+export function generatedBatch(scenario: CommonScenario | 'duplicate' | 'missing') {
   const professional = generatedPair('837P');
-  const facility = generatedPair('837I', scenario === 'adjustment' ? 'adjustment' : 'balanced');
+  const facility = generatedPair('837I', scenario === 'duplicate' || scenario === 'missing' || scenario === 'payment' ? 'balanced' : scenario);
   const zero = professional.claim.replaceAll('SYN-P*100','SYN-Z*100').replace('SYN-P-A','SYN-Z-A')
     .replaceAll('000000101','000000105');
   const extract = (text: string) => text.slice(text.indexOf('CLP*'), text.indexOf('SE*')).split('~').slice(0,-1);
@@ -114,7 +136,10 @@ export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 
   header[4] = 'TRN*1*TRACE-SYN-BATCH';
   const segments = [...header, ...extract(facility.remit),
     'CLP*' + (scenario === 'duplicate' ? 'SYN-P' : scenario === 'missing' ? 'SYN-OTHER' : 'SYN-Z') + '*1*100*0*100',
-    'SVC*HC:99213*100*0','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
-  return { claims: [professional.claim, facility.claim, zero],
+    patient(false), subscriber, 'SVC*HC:99213*100*0****1','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
+  // One payee covers the batch. Challenge just the facility's billing provider.
+  const institutional = scenario === 'provider'
+    ? facility.claim.replace('SYN-PROVIDER', 'SYN-OTHER-PROVIDER') : facility.claim;
+  return { claims: [professional.claim, institutional, zero],
     remit: [...segments, 'SE*' + (segments.length - 1) + '*0001', 'GE*1*1', 'IEA*1*000000106',''].join('~') };
 }

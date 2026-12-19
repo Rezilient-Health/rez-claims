@@ -97,6 +97,14 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await checkResizing(page, dialog);
       await filter.selectOption({ label: 'Riley Example (5)' });
       assert.equal(await dialog.locator('summary').count(), 5);
+      // Same CLM01 as segment four. Preserve the selected occurrence.
+      await dialog.locator('summary').nth(2).tap();
+      await dialog.getByRole('button', { name: 'Analyze 837' }).tap();
+      const viewer = page.getByRole('dialog', { name: 'Received 837' });
+      await viewer.getByText('10 · CLM · Claim').waitFor();
+      await viewer.getByText('Close analysis').tap();
+      await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      await dialog.locator('summary').nth(2).tap();
       await dialog.locator('summary').first().tap();
       await dialog.locator('details[open]').getByText('Patient · Dependent child').waitFor();
       await dialog
@@ -163,6 +171,18 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       }
       assert.equal(await dialog.getByText('Intake passed').count(), 3);
       await dialog.getByText('Line 2 · LAB').waitFor();
+      await dialog.getByRole('button', { name: 'View line 2 in 837' }).tap();
+      const viewer = page.getByRole('dialog', { name: 'Received 837' });
+      await viewer.getByText('Claim B · Line 2').waitFor();
+      await viewer.getByText('8 · LX · Service line').waitFor();
+      await viewer.getByText('LX01 · Line number').waitFor();
+      await checkPhonePanel(page, viewer);
+      await viewer.getByRole('searchbox').fill('CLM');
+      await viewer.locator('.x12-list button').first().tap();
+      await viewer.getByText('Return to LX01').tap();
+      await viewer.getByText('8 · LX · Service line').waitFor();
+      await viewer.getByText('Close analysis').tap();
+      await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await dialog.getByText('Transaction 02 · Claim segment 11').waitFor();
       assert.equal(await dialog.locator('pre').count(), 0);
       await checkPhonePanel(page, dialog);
@@ -170,6 +190,15 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await dialog.waitFor({ state: 'detached' });
       await page.setViewportSize({ width: 320, height: 760 });
     }
+    const altered = await intake.detail(original.id);
+    altered.claims[1].lines[0].sourceSegment = altered.claims[0].lines[0].sourceSegment;
+    await page.route('**/api/intake/' + original.id, route => route.fulfill({ json: altered }));
+    await page.goto(origin + '/demo/intake?receipt=' + original.id);
+    await page.locator('summary').filter({ hasText: 'Claim B · 837P' }).tap();
+    await page.getByRole('button', { name: 'View line 1 in 837' }).tap();
+    const blocked = page.getByRole('dialog', { name: 'Received 837' });
+    await blocked.getByText(/Cannot match a readable 837/).waitFor();
+    assert.equal(await blocked.locator('.x12-viewer').count(), 0);
     console.log(
       'Original and duplicate mixed detail, all claims, service lines and mobile dialog passed.',
     );

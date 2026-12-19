@@ -28,6 +28,13 @@ await browserSandbox(async ({ url, root, db }) => {
       const field = (name) => panel.getByLabel(name, { exact: true });
       const nav = page.getByRole('navigation', { name: 'Settings sections' });
       const section = name => nav.getByRole('button', { name, exact: true }).click();
+      await section('Integration routes');
+      assert.equal(new URL(page.url()).searchParams.get('section'), 'routes');
+      await page.reload();
+      await page.getByRole('heading', { name: /^Integration routes/ }).waitFor();
+      assert.equal(await panel.isVisible(), false);
+      await page.goBack();
+      await panel.waitFor();
       await click('Explore format');
       const viewer = panel.getByRole('region', { name: 'X12 field explorer' });
       const find = viewer.getByRole('searchbox');
@@ -109,10 +116,60 @@ await browserSandbox(async ({ url, root, db }) => {
       await pair.getByText('Patient share · $10.00').waitFor();
       await pair.getByLabel('Test scenario').selectOption('adjustment');
       await pair.getByText('Difference · $0.01').waitFor();
+      const evidence = page.getByRole('dialog');
+      await click('Inspect line · SYN-I-A');
+      await evidence.locator('.x12-detail').getByText('24.99', { exact: true }).waitFor();
+      await evidence.getByLabel('Source field').selectOption('2');
+      await evidence.locator('.x12-detail').getByText(/SV203/).waitFor();
+      await checkResizing(page, evidence);
+      await checkPhonePanel(page, evidence);
+      await page.keyboard.press('Escape');
+      await evidence.waitFor({ state: 'hidden' });
+      assert.equal(await pair.getByLabel('Test scenario').inputValue(), 'adjustment');
       await pair.getByText('Inspect sample 835').click();
       await pair.getByText(/CAS[*]CO[*]45[*]24.99/).waitFor();
       await checkResizing(page, panel);
       await checkPhonePanel(page, panel);
+      for (const format of ['837P','837I']) {
+        await pair.getByLabel('Claim type').selectOption(format);
+        const id = format === '837P' ? 'SYN-P' : 'SYN-I';
+        for (const [role, submitted, reported] of [
+          ['provider','Billing provider','Payee'],
+          ['subscriber','Subscriber','Subscriber'],
+          ['patient',format === '837I' ? 'Patient' : 'Subscriber','Patient'],
+        ]) {
+          await pair.getByLabel('Test scenario').selectOption(role);
+          await pair.getByText(/Identity review needed/).waitFor();
+          assert.equal(await pair.locator('.edi-service').count(), 0);
+          const parties = pair.getByRole('region', { name: 'Identity comparison · ' + id });
+          await parties.getByText(format === '837I' ? 'Dependent patient' : 'Patient is the subscriber').waitFor();
+          assert.equal(await parties.locator('[data-result=Mismatch]').count(), 1);
+          await checkPhonePanel(page, parties);
+          await click('Inspect identities · ' + id);
+          await evidence.locator('.x12-detail strong').filter({ hasText: 'NM109 · ' + submitted }).waitFor();
+          await evidence.getByLabel('Source field').selectOption('1');
+          await evidence.locator('.x12-detail strong').filter({ hasText: (role === 'provider' ? 'N104' : 'NM109') + ' · ' + reported }).waitFor();
+          await evidence.locator('.x12-detail').getByText(/^SYN-OTHER-/).waitFor();
+          await checkPhonePanel(page, evidence);
+          await page.keyboard.press('Escape');
+          await evidence.waitFor({ state: 'hidden' });
+        }
+        for (const [scenario, title, first, second] of [
+          ['units', 'Inspect line · ' + id + '-A', format === '837P' ? 'SV104' : 'SV205', 'SVC07'],
+          ['date', 'Inspect line · ' + id + '-A', 'DTP03', 'DTM02'],
+          ['charge', 'Inspect charges · ' + id, 'CLM02', format === '837P' ? 'SV102' : 'SV203'],
+        ]) {
+          await pair.getByLabel('Test scenario').selectOption(scenario);
+          await pair.getByText('Review needed', { exact: true }).waitFor();
+          await click(title);
+          await evidence.locator('.x12-detail strong').filter({ hasText: first }).waitFor();
+          await evidence.getByLabel('Source field').selectOption('1');
+          await evidence.locator('.x12-detail strong').filter({ hasText: second }).waitFor();
+          await checkPhonePanel(page, evidence);
+          await page.keyboard.press('Escape');
+          await evidence.waitFor({ state: 'hidden' });
+        }
+      }
       await pair.getByLabel('Test scenario').selectOption('payment');
       await pair.getByText(/Check the reported payment/).waitFor();
       await pair.getByLabel('Test scenario').selectOption('reference');
@@ -123,14 +180,53 @@ await browserSandbox(async ({ url, root, db }) => {
       await batch.getByText('Batch balances').waitFor();
       await batch.getByText('Zero payment', { exact: true }).click();
       await batch.getByText('Patient share · $100.00').waitFor();
+      await batch.getByLabel('Batch scenario').selectOption('patient');
+      await batch.getByText(/Shared coverage alone/).waitFor();
+      await batch.getByText('Claims needing review · 1').waitFor();
+      await click('Inspect identities · SYN-I');
+      await evidence.locator('.x12-detail').getByText('SYN-DEPENDENT', { exact: true }).waitFor();
+      await evidence.getByLabel('Source field').selectOption('1');
+      await evidence.locator('.x12-detail').getByText('SYN-OTHER-PATIENT', { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await evidence.waitFor({ state: 'hidden' });
+      await batch.getByLabel('Batch scenario').selectOption('units');
+      await batch.getByText(/Submitted and original units differ/).waitFor();
+      await click('Inspect line · SYN-I-A');
+      await evidence.locator('.x12-detail strong').filter({ hasText: 'SV205' }).waitFor();
+      await evidence.getByLabel('Source field').selectOption('1');
+      await evidence.locator('.x12-detail strong').filter({ hasText: 'SVC07' }).waitFor();
+      await evidence.locator('.x12-detail').getByText('2', {exact:true}).waitFor();
+      await page.keyboard.press('Escape');
+      await evidence.waitFor({ state: 'hidden' });
       await batch.getByLabel('Batch scenario').selectOption('duplicate');
       await batch.getByText(/Repeated reference/).waitFor();
       await batch.getByText(/Missing from this 835/).waitFor();
+      await click('Inspect references · SYN-P');
+      const sourceField = evidence.getByLabel('Source field');
+      assert.equal(await sourceField.locator('option').count(), 3);
+      await sourceField.selectOption('1');
+      assert.ok(await evidence.locator('.x12-list').evaluate(el => {
+        const selected = el.querySelector('button[aria-pressed=true]').getBoundingClientRect();
+        return selected.top >= el.getBoundingClientRect().top && selected.bottom <= el.getBoundingClientRect().bottom;
+      }));
+      await evidence.getByRole('button', { name: /^CLP04 / }).first().click();
+      await evidence.getByRole('button', { name: 'Return to CLP01' }).click();
+      const firstPosition = await evidence.locator('.x12-inspect > strong').innerText();
+      await sourceField.selectOption('2');
+      assert.notEqual(await evidence.locator('.x12-inspect > strong').innerText(), firstPosition);
+      await evidence.locator('.x12-detail').getByText('SYN-P',{exact:true}).waitFor();
+      await evidence.getByRole('button',{name:'Close evidence'}).click();
+      await evidence.waitFor({state:'hidden'});
       await batch.getByText(/Paid · \$120.00/).first().click();
       await checkResizing(page, panel);
       await checkPhonePanel(page, panel);
       await batch.getByLabel('Batch scenario').selectOption('payment');
       await batch.getByText(/Finance · Compare/).waitFor();
+      await click('Inspect payment totals');
+      await evidence.locator('.x12-detail').getByText('194.99', { exact: true }).waitFor();
+      await evidence.getByLabel('Source field').selectOption('2');
+      await evidence.locator('.x12-detail').getByText('0', { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
       await click('Test routes');
       const comparison = panel.getByRole('region', { name: 'Route comparison' });
       const results = (status) => comparison.locator('summary [data-result="' + status + '"]').count();

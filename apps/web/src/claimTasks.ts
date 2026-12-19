@@ -1,6 +1,12 @@
 import { claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
-import { rejectionReview } from '@rez-claims/contracts';
+import { rejectionReview, serviceWork, type ServiceWork } from '@rez-claims/contracts';
 import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
+
+export const serviceLabels: Record<ServiceWork, string> = {
+  SERVICE_REVIEW_REQUIRED: 'Review 835 services',
+  SERVICE_CORRECTION_PENDING: '835 correction pending',
+  SERVICE_AUDIT_REQUIRED: 'Verify 835 review history',
+};
 
 export const teamNames = {
   reviewer: 'Claims reviewer',
@@ -85,6 +91,8 @@ function workflowTasks(
   localHold?: ReturnType<typeof localLedgerHold>,
 ): Task[] {
   const local = 'documents' in c;
+  const service = local ? serviceWork(c) : c.serviceWork;
+  const responseTask = service ? serviceLabels[service] : 'Verify 835 history';
   const docs = local
     ? c.documents.map((d) => ({
         kind: d.kind,
@@ -106,7 +114,7 @@ function workflowTasks(
   }
   if (checks.length) {
     if (c.responseIssue && !financeCheck)
-      checks.push(task('Remittance', 'admin', c.missingAcceptance ? 'Verify 999 acceptance' : 'Verify 835 history'));
+      checks.push(task('Remittance', 'admin', c.missingAcceptance ? 'Verify 999 acceptance' : responseTask));
     return checks;
   }
   if (docs.some((d) => d.kind !== '835' && d.state === 'Failed'))
@@ -137,7 +145,7 @@ function workflowTasks(
         'Remittance',
         'admin',
         c.responseIssue
-          ? 'Verify 835 history'
+          ? responseTask
           : c.remit === 'REJECTED'
             ? reviewed
               ? 'Await corrected 835 instructions'

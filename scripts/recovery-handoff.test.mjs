@@ -30,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 8, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 9, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /835 review and audit/);
     assert.match(verified.stdout, /Linked reassessment and original finding/);
     assert.match(verified.stdout, /Signed comparison verified from both claims/);
     assert.match(verified.stdout, /Four bank instructions and Finance review/);
@@ -50,6 +51,7 @@ try {
   verify();
   const manifest = join(root, '.local', 'recovery-manifests', key + '.json');
   const record = JSON.parse(await readFile(manifest, 'utf8'));
+  assert.match(record.services, /^[a-f0-9]{64}$/);
   assert.match(record.comparison, /^[a-f0-9]{64}$/);
   assert.match(record.dispatch, /^[a-f0-9]{64}$/);
   assert.match(record.followUp, /^[a-f0-9]{64}$/);
@@ -60,6 +62,29 @@ try {
   const archive = join(folder, 'exchange');
   // Change one fact at a time in a new restored copy. Never edit the source.
   const dump = await readFile(join(folder, 'claims.dump'));
+  // Re-export a disposable restore with both halves of the review missing.
+  // Its dump checksum matches, so only the independent evidence can catch this.
+  const partial = await sandbox(async target => {
+    archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
+    return archiveDatabase('pg_dump', target.name, [
+      '-Fc', '--no-owner', '--no-acl', '--exclude-table-data=public.local_service_reviews',
+    ]);
+  }, { migrate: false });
+  const missing = await sandbox(async target => {
+    archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], partial);
+    const result = await target.db.query("DELETE FROM audit_events WHERE action='SERVICE_CORRECTION_NEEDED'");
+    assert.equal(result.rowCount, 1);
+    return archiveDatabase('pg_dump', target.name, ['-Fc', '--no-owner', '--no-acl']);
+  }, { migrate: false });
+  const damaged = JSON.stringify({ ...record, dump: createHash('sha256').update(missing).digest('hex') });
+  const damagedKey = createHash('sha256').update(damaged).digest('hex');
+  await writeFile(join(root, '.local', 'recovery-manifests', damagedKey + '.json'), damaged, { flag: 'wx' });
+  try {
+    await writeFile(join(folder, 'claims.dump'), missing);
+    blocked(damagedKey);
+  } finally {
+    await writeFile(join(folder, 'claims.dump'), dump);
+  }
   const reviewFaults = [
     "UPDATE local_claims SET owner='BENEFITS' WHERE id=$1",
     "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='ESCALATE'",
@@ -142,9 +167,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4, 5, 6]) {
+  for (const version of [3, 4, 5, 6, 8]) {
     const legacy = { ...record, version };
-    delete legacy.comparison;
+    delete legacy.services;
+    if (version < 7) delete legacy.comparison;
     if (version < 6) delete legacy.followUp;
     if (version < 5) delete legacy.dispatch;
     if (version === 3) delete legacy.review;
@@ -159,7 +185,8 @@ try {
     assert.equal(previous.stdout.includes('Open Pricing escalation'), version >= 4);
     assert.equal(previous.stdout.includes('Four bank instructions'), version >= 5);
     assert.equal(previous.stdout.includes('Benefits follow-up'), version >= 6);
-    assert.doesNotMatch(previous.stdout, /Signed comparison/);
+    assert.equal(previous.stdout.includes('Signed comparison'), version >= 7);
+    assert.doesNotMatch(previous.stdout, /835 review and audit/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -172,12 +199,14 @@ try {
     'review',
     'dispatch',
     'followUp',
+    'services',
     'comparison',
     'version',
   ]) {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 5;
     else if (
+      field === 'services' ||
       field === 'comparison' ||
       field === 'followUp' ||
       field === 'dispatch' ||
