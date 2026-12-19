@@ -1,3 +1,4 @@
+import { receiptOnHold } from './PatientLinkEvidence.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LocalRuns } from '@rez-claims/contracts';
@@ -74,7 +75,7 @@ export function ReservationGroups({ batch, canBrowse }: { batch: Batch; canBrows
                       ? 'Reserved ' + money(reserved.amount)
                       : 'Reservation missing'}
                   </span>
-                  {claim && (
+                  {claim && !receiptOnHold(claim) && (
                     <button className="link" onClick={() => show(claim.receipt)}>
                       View 837
                     </button>
@@ -85,7 +86,7 @@ export function ReservationGroups({ batch, canBrowse }: { batch: Batch; canBrows
           </details>
         );
       })}
-      {receipt && <FileDetail canBrowse={canBrowse} row={{ id: receipt }} dismiss={() => show('')} />}
+      {receipt && batch.claims.some(c => c.receipt === receipt && !receiptOnHold(c)) && <FileDetail canBrowse={canBrowse} row={{ id: receipt }} dismiss={() => show('')} />}
     </section>
   );
 }

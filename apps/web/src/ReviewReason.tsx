@@ -1,3 +1,4 @@
+import { PatientLinkEvidence, patientLinkSummary } from './PatientLinkEvidence.js';
 import { ledgerHold, reservationHold } from './claimTasks.js';
 import { remittanceGuidance } from './remittanceProblem.js';
 import { QueueNavigation } from './queueNavigation.js';
@@ -393,7 +394,7 @@ export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
       }
       onClick={open}
     >
-      {label(first)}
+      {first === 'PATIENT_LINK_MISMATCH' ? patientLinkSummary(row) : label(first)}
       {codes.length > 1 && <span> +{codes.length - 1}</span>}
       <span aria-hidden="true"> ›</span>
     </button>
@@ -425,6 +426,8 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
       <h2 id="review-note-title">Review reason</h2>
       <p>{row.reference || row.receipt}</p>
       {reasons(row).map((code) => {
+        if (code === 'PATIENT_LINK_MISMATCH' && row.patientLinkProblems?.length)
+          return <PatientLinkEvidence key={code} claim={row} />;
         const note = code === 'REMITTANCE_MISMATCH'
           ? [label(code), ...remittanceGuidance(row.responseProblem)]
           : notes[code];
@@ -458,7 +461,7 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
           Review payment evidence
         </Link>
       )}{' '}
-      <Link className="link" state={origin} to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
+      <Link className="claim-button" state={origin} to={'/runs?batch=' + row.batch + '&claim=' + row.id}>
         Open claim history →
       </Link>
     </dialog>

@@ -462,11 +462,11 @@ try {
       assert.equal(await panel.getByText(/Claim reference/).count(), 2);
       assert.equal(
         await panel.getByRole('link', { name: 'Open earlier 837' }).getAttribute('href'),
-        '/demo/intake?receipt=' + prior.receipt,
+        '/operations/intake?receipt=' + prior.receipt,
       );
       assert.equal(
         await panel.getByRole('link', { name: 'Open current 837' }).getAttribute('href'),
-        '/demo/intake?receipt=' + flagged.receipt,
+        '/operations/intake?receipt=' + flagged.receipt,
       );
       await checkResizing(duplicatePage, panel);
       await checkPhonePanel(duplicatePage, panel);
@@ -659,7 +659,7 @@ try {
     await brokenLink.route('**/api/local-runs?batch=' + run, (route) => route.fulfill({ json }));
     await brokenLink.goto(p.url());
     await brokenLink.getByText('Check patient link', { exact: true }).first().waitFor();
-    await brokenLink.getByText('Claims identity unavailable').click();
+    await brokenLink.locator('[data-evidence=identity] summary').filter({ hasText: 'Check patient link' }).click();
     await brokenLink.getByText(/Patient details are hidden/).waitFor();
     assert.equal(await brokenLink.locator('.claim-cost').count(), 0);
     for (const width of phoneWidths) {

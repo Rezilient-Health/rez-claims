@@ -1,3 +1,4 @@
+import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { EdiTemplates } from './EdiTemplates.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { ReplayReference } from './ReplayReference.js';
@@ -470,10 +471,13 @@ export function Operations({ simulation }: { simulation: boolean }) {
       ))}
     </select>
   );
+  const withheld = (row: CaseRow) => receiptOnHold(row) ||
+    (c?.id === row.id && (c.receipt !== row.receipt || receiptOnHold(c)));
   const preview = (r: CaseRow) => {
+    if (withheld(r)) return <span>837 verification required</span>;
     const receipt = receipts.data?.find((x) => x.id === r.receipt);
     return (
-      <button className={inExceptions ? "claim-button" : "link"} disabled={!receipt} onClick={() => inspect(receipt)}>
+      <button className={inExceptions ? "claim-button" : "link"} disabled={!receipt || stale} onClick={() => inspect(receipt)}>
         View 837
       </button>
     );
@@ -579,7 +583,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
         </p>
       )}
       {note && <ReviewNote row={note} close={() => showNote(undefined)} />}
-      {file && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}
+      {file && !stale && rows.some(row => row.receipt === file.id && !withheld(row)) && <FileDetail canBrowse={canBrowse} row={file} dismiss={() => inspect(undefined)} />}
       {tab === 'Patients' &&
         (canBrowse ? (
           <Patients key={params.get('fromClaim')} fromClaim={params.get('fromClaim')} />
@@ -715,7 +719,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     </span>
                     <h2>{primary ? label(primary) : 'Claim review'}</h2>
                     <p>
-                      Claim {short(focus.id)} · {focus.member} · Received {stamp(focus.at)}
+                      Claim {short(focus.id)} · {focus.member || (focus.patientLinkProblems ? 'Member hidden' : 'Member unavailable')} · Received {stamp(focus.at)}
                     </p>
                   </div>
                 </>
@@ -739,7 +743,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     </button>
                   </div>
                   <p>
-                    {focus.reference || focus.receipt} · {focus.member} ·{' '}
+                    {focus.reference || focus.receipt} · {focus.member || (focus.patientLinkProblems ? 'Member hidden' : 'Member unavailable')} ·{' '}
                     {focus.owner ?? 'Unassigned'} ·{' '}
                     {focus.submissionIssue || focus.comparisonIssue || reservationHold(focus) || focus.approvalAuditIssue || focus.bankIssue ||
                     focus.responseIssue ||
@@ -755,6 +759,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {c && batch && (
                 <>
+                  {c.patientLinkProblems?.length && <PatientLinkEvidence claim={c} />}
                   {c.responseIssue && <RemittanceReply claim={c} />}
                   {inExceptions && (c.serviceReviewKey || c.serviceReviewIssue) && (
                     <ServiceReview key={c.id + c.version + (c.serviceReviewKey ?? 'audit')}
@@ -909,12 +914,14 @@ export function Operations({ simulation }: { simulation: boolean }) {
                         ))}
                       </EvidenceSection>
                       <EvidenceSection folded={inExceptions} title="Archive and outbound files" icon="file"
-                        finding={'Receipt ' + short(c.receipt)}>
+                        finding={withheld(focus) ? '837 verification required' : 'Receipt ' + short(c.receipt)}>
+                        {withheld(focus) ? <p>Verify the receipt link and archive before using this file.</p> : <>
                         <p>{focus.reference || focus.receipt}</p>
                         <p>Receipt · {c.receipt}</p>
                         <p>
                           Archive SHA-256 · {c.submission?.source.sha256 ?? 'See verified file text'}
                         </p>
+                        </>}
                         <AcknowledgmentWarnings claim={c} />
                         {!c.responseIssue && <RemittanceReply claim={c} />}
                         <IntakeResponses
@@ -1141,7 +1148,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             )}
                             <small>
                               {!inExceptions && short(r.batch) + ' · '}
-                              {r.member}
+                              {r.patientLinkProblems ? patientLinkSummary(r) : r.member}
                             </small>
                           </td>
                           <td data-field="Received">{stamp(r.at)}</td>

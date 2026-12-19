@@ -91,7 +91,7 @@ const codes: Record<string,Record<string,string>> = {
   CAS01:{CO:'Contractual obligation', PR:'Patient responsibility', OA:'Other adjustment'},
   CLP02:{'1':'Processed as primary','4':'Denied','22':'Reversal of previous payment'},
 };
-export function explain(row: string[], n: number, outbound: boolean, profile: EdiProfile) {
+export function explain(row: string[], n: number, outbound: boolean, profile?: EdiProfile) {
   const [tag, qualifier] = row;
   const id = position(tag,n);
   const party = Object.hasOwn(roles, qualifier) && (tag === 'NM1' || tag === 'N1') && roles[qualifier];
@@ -102,12 +102,12 @@ export function explain(row: string[], n: number, outbound: boolean, profile: Ed
     GS02:sender+'Gs' as keyof EdiProfile, GS03:receiver+'Gs' as keyof EdiProfile,
   };
   if (id === 'NM109' && qualifier === 'PR' && row[8] === 'PI' || id === 'REF02' && qualifier === '2U') bindings[id]='payerId';
-  const key = bindings[id];
+  const key = profile && bindings[id];
   const title = (id === 'REF02' && Object.hasOwn(refs, qualifier) && refs[qualifier]) || layout[tag]?.split('|')[n];
   const decoded = (Object.hasOwn(codes[id] ?? {},row[n]) && codes[id]?.[row[n]]) || (tag === 'CAS' && n % 3 === 2 && ['3','45'].includes(row[n]) &&
     ({'3':'Copayment','45':'Charge above the applicable allowance'} as Record<string,string>)[row[n]]);
   return { id, title: (party && n > 1 ? party + ' · ' : '') + (title || 'Unmapped field'),
     hint: tips[id] || (title ? '' : 'Check the applicable implementation and partner guides for this position.'),
-    decoded, key, binding: key ? (key === 'payerId' ? 'Payer' : key.startsWith('rez') ? 'Rezilient' : profile.partner || 'Partner') : '',
-    expected: key ? String(profile[key]) : undefined };
+    decoded, key, binding: key && profile ? (key === 'payerId' ? 'Payer' : key.startsWith('rez') ? 'Rezilient' : profile.partner || 'Partner') : '',
+    expected: key && profile ? String(profile[key]) : undefined };
 }

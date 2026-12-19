@@ -1,3 +1,4 @@
+import { FileAnalysis, useReceivedFile } from './ReceiptExplorer.js';
 import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
 import { IntakeExercise } from './IntakeExercise.js';
 import { ControlComparison } from './ControlComparison.js';
@@ -8,7 +9,7 @@ import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
+import { IntakeResponse } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
 const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
@@ -247,25 +248,12 @@ export function FileDetail({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const { read, confirm } = useWorkspaceEvidence();
   const control = 'testControl' in row ? row.testControl : undefined;
   const example = 'controlExample' in row && row.controlExample;
   const withheld = 'receivedAt' in row && needsVerification(row);
   const [raw, setRaw] = useState(false);
-  const query = useQuery({
-    queryKey: ['received-file', row.id],
-    enabled: !control && !example,
-    queryFn: async ({ signal }) => {
-      const res = await read('/api/intake/' + row.id, { signal });
-      if (!res.ok) throw Error('Unavailable');
-      const detail = ReceivedFile.nullable().parse(await res.json());
-      await confirm(signal);
-      return detail;
-    },
-    retry: false,
-    gcTime: 0,
-  });
-  const verified = control || example || query.isError ? undefined : query.data;
+  const query = useReceivedFile(row.id, !control && !example && !withheld);
+  const verified = control || example || withheld || query.isError ? undefined : query.data;
   const mixed = verified?.format === 'MIXED_837' ? verified : null;
   const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
@@ -379,6 +367,7 @@ export function FileDetail({
                 <p>
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
+                <FileAnalysis file={mixed} segment={claim.segment} />
                 {claim.syntheticParties && (
                   <>
                     <h4>
@@ -450,6 +439,7 @@ export function FileDetail({
                 {label}
               </button>
             ))}
+            <FileAnalysis file={file} />
           </div>
           {raw ? (
             <>

@@ -359,6 +359,13 @@ export function createReceiptStore(url: string) {
       const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
       if (!receipt) return null;
       const original = receipt.duplicate_of ?? id;
+      if (receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('RECEIPT_MISMATCH');
+      if (receipt.duplicate_of) {
+        const source = await db.inbound_files.findUnique({ where: { receipt_id: original } });
+        if (!source || source.duplicate_of || source.sha256 !== receipt.sha256 ||
+            source.size !== receipt.size || source.archive_ref !== receipt.archive_ref)
+          throw Error('RECEIPT_MISMATCH');
+      }
       const row = await db.local_claims.findUnique({
         where: { receipt_id: original },
         select: {
@@ -414,6 +421,7 @@ export function createReceiptStore(url: string) {
         const decisions = mixedIntake(claims, 'SYN-P');
         return ReceivedFile.parse({
           format: 'MIXED_837',
+          envelope: JSON.parse(bytes.toString()).envelope,
           claims: claims.map((c, i) => ({
             intake: decisions[i],
             claimId: verified.claims[i]!.id,

@@ -485,3 +485,7 @@ When a claim shows **Check patient link**, open **Patient and coverage**. The su
 - For receipt, duplicate or archive discrepancies, establish the original receipt and verify the archive before relying on the linked file.
 
 The comparison uses synthetic fixture identities and stored receipt metadata. A reference mismatch does not by itself prove the archived bytes changed. The hold hides the patient link and coverage. It never edits a registry record, chooses an MPI identity or approves a payment. After authorized recovery of the original evidence, refresh and confirm all findings have cleared before continuing review.
+
+### Receipt checks
+
+The review queue and worklist flag patient link problems and hide unverified member identifiers. A receipt or archive conflict withholds the 837 preview. A registry disagreement alone leaves the verified submission available for comparison. Open **Patient and coverage** for the specific checks. Operations receipt links stay in Operations. See [Inspect a received 837](LOCAL_EVIDENCE.md#inspect-a-received-837) for field navigation and synthetic file limits.

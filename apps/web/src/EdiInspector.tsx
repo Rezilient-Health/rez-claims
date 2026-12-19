@@ -10,7 +10,7 @@ function example(format: Format) {
   return tokenize(new TextEncoder().encode(format === '835' ? pair.remit : pair.claim));
 }
 
-function readTest(bytes: Uint8Array) {
+export function readTest(bytes: Uint8Array) {
   const file = tokenize(bytes);
   const rows = file.segments;
   if (rows.length > 3000 || rows[0]?.[15] !== 'T' || rows.filter(s => s[0] === 'ISA').length !== 1 ||
@@ -26,11 +26,15 @@ function readTest(bytes: Uint8Array) {
 }
 
 export function EdiInspector({ profile, identify, evidence }: {
-  profile: EdiProfile;
+  profile?: EdiProfile;
   identify?: () => void;
-  evidence?: { source: ReturnType<typeof tokenize>; point: ExamplePosition };
+  evidence?: {
+    source: ReturnType<typeof tokenize>;
+    point: Pick<ExamplePosition, 'segment' | 'element' | 'tag'> & { format?: string };
+    sourceLabel?: string;
+  };
 }) {
-  const [format, select] = useState<Format>(profile.professional ? '837P' : profile.institutional ? '837I' : '835');
+  const [format, select] = useState<Format>(profile?.professional ? '837P' : profile?.institutional ? '837I' : '835');
   const [file, setFile] = useState<ReturnType<typeof tokenize>>();
   const [error, warn] = useState('');
   const [query, search] = useState('');
@@ -87,7 +91,7 @@ export function EdiInspector({ profile, identify, evidence }: {
       <input hidden ref={picker} type="file" accept=".edi,.x12,.txt,.837,.835" onChange={e => void open(e.target)} />
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
     </div>}
-    <p>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile.partner || 'partner') : (profile.partner || 'Partner') + ' → Rezilient'} · {segments.length} segments</p>
+    <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
     {evidence ? (query || index !== evidence.point.segment - 1 || field !== evidence.point.element) && <button className="claim-button" onClick={() => {
       jump(evidence.point.segment - 1); inspect(evidence.point.element); search('');
     }}>Return to {position(evidence.point.tag,evidence.point.element)}</button> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}

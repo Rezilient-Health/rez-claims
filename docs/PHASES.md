@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.48 verify patient-link evidence across Operations worklists and receipt navigation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.48** — Surface identity findings in Operations, withhold suspect receipts and open the X12 field explorer from claim evidence and File intake.
 - [x] **B2.47** — Explain registry, member, payer, receipt and archive verification failures on the held claim without revealing unverified IDs.
 - [x] **B2.46** — Compare generated provider, subscriber and patient identifiers before showing linked 835 service evidence.
 - [x] **B2.45** — Validate 837P and 837I service units, dates and totals and link discrepancies to their source fields.

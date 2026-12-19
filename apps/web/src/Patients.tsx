@@ -239,7 +239,7 @@ export function Patients({ fromClaim }: { fromClaim: string | null }) {
                 {c.batch && (
                   <Link to={'/runs?batch=' + c.batch + '&claim=' + c.id}>Review claim</Link>
                 )}
-                <Link to={'/demo/intake?receipt=' + c.receipt}>Open receipt</Link>
+                <Link to={'/operations/intake?receipt=' + c.receipt}>Open receipt</Link>
               </div>
             </article>
           ))}

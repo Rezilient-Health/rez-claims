@@ -548,6 +548,7 @@ export const WorkPage = z.object({
         scenario: z.enum(scenarios).nullable(),
         since: z.iso.datetime(),
         flags: z.array(z.enum(workKinds)).nonempty(),
+        patientLinkProblems: z.array(PatientLinkProblem).min(1).optional(),
       }),
     )
     .max(10),

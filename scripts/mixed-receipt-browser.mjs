@@ -97,6 +97,14 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await checkResizing(page, dialog);
       await filter.selectOption({ label: 'Riley Example (5)' });
       assert.equal(await dialog.locator('summary').count(), 5);
+      // Same CLM01 as segment four. Preserve the selected occurrence.
+      await dialog.locator('summary').nth(2).tap();
+      await dialog.getByRole('button', { name: 'Analyze 837' }).tap();
+      const viewer = page.getByRole('dialog', { name: 'Received 837' });
+      await viewer.getByText('10 · CLM · Claim').waitFor();
+      await viewer.getByText('Close analysis').tap();
+      await viewer.waitFor({ state: 'detached' });
+      await dialog.locator('summary').nth(2).tap();
       await dialog.locator('summary').first().tap();
       await dialog.locator('details[open]').getByText('Patient · Dependent child').waitFor();
       await dialog

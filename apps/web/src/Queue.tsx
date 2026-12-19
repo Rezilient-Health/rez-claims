@@ -1,3 +1,4 @@
+import { patientLinkSummary } from './PatientLinkEvidence.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { receiptAge, ReceiptAge } from './ReceiptAge.js';
 import { serviceLabels, claimTasks, ledgerHold, reservationHold, teamNames, phases, taskLabel } from './claimTasks.js';
@@ -162,6 +163,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
         r.reference,
         r.batch,
         r.member,
+        r.patientLinkProblems ? patientLinkSummary(r) : '',
         r.coverageLabel,
         r.receipt,
         r.scenario,
@@ -332,7 +334,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
                     <Link className="link" to={url(r)} state={origin}>
                       {r.id.slice(0, 8).toUpperCase()}
                     </Link>
-                    <small>{r.member}</small>
+                    <small>{r.patientLinkProblems ? 'Member hidden' : r.member}</small>
                     {r.coverageLabel && <small>{r.coverageLabel}</small>}
                     {r.escalated && <EscalationWait timing={r} now={now} />}
                   </td>

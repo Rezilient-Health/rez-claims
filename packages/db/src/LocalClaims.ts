@@ -240,7 +240,8 @@ async function queueChecks(tx: Tx, batch?: string) {
   // snapshot for its arrival time and for the alert and worklist decisions.
   const receipts = Object.fromEntries([...pending].map(([id, reply]) => [id, reply.receiptId]));
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
-  const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
+  const patientFindings = await patientLinkFindings(tx, batch ? [batch] : undefined);
+  const patients = new Set(patientFindings.keys());
   const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
   const services = await serviceQueue(tx, replies, patients, affected, duplicates.issues, approvalAudit);
   const findings = Object.fromEntries([...replies].map(([id, finding]) => [id, {
@@ -248,7 +249,7 @@ async function queueChecks(tx: Tx, batch?: string) {
     serviceWork: services.get(id),
   }]));
   const { disputes } = await comparisonQueue(tx, batch);
-  return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
+  const checks = Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  LEFT JOIN inbound_files reply_file ON reply_file.receipt_id=(${JSON.stringify(receipts)}::jsonb ->> c.id::text)::uuid
  CROSS JOIN LATERAL (SELECT
  reply_file.received_at AS reply_received,
@@ -265,6 +266,7 @@ async function queueChecks(tx: Tx, batch?: string) {
  (c.review IS NOT NULL AND p.valid IS TRUE AND (p.roster IS NULL OR p.roster IS DISTINCT FROM c.review->>'roster')) AS bad_roster
  ) issue
 `;
+  return { checks, patientFindings };
 }
 const policy = { maxAttempts: 3, backoffMs: 1000, maxDelayMs: 30000, staleMs: 60000 };
 function serviceEvidence(c: {
@@ -1331,7 +1333,7 @@ export function createLocalClaims(
     const requested = teams.map((team) => AlertSettings.parse({ team }).team ?? '');
     return db.$transaction(
       async (tx) => {
-        const checks = await queueChecks(tx, settings.batch);
+        const { checks } = await queueChecks(tx, settings.batch);
         const results = await tx.$queryRaw<{ requested: string; total: number; rows: unknown }[]>`
  WITH blocked AS MATERIALIZED (${blockedReservations}), cutoff AS (
  SELECT now()-${Number(settings.review)}::int*interval '1 minute' AS review_due,
@@ -1634,7 +1636,8 @@ export function createLocalClaims(
             tx,
             result[1].map((b) => b.reference_version),
           );
-          const patients = await patientLinkIssues(tx);
+          const findings = await patientLinkFindings(tx);
+          const patients = new Set(findings.keys());
           const acks = await acknowledgmentIssues(tx);
           const checks = await replayChecks(tx);
           const duplicateResults = await duplicateChecks(tx, patients, acks);
@@ -1642,7 +1645,7 @@ export function createLocalClaims(
           const bank = await bankFindings(tx);
           return [
             ...result,
-            patients,
+            findings,
             duplicateResults,
             await comparisonQueue(tx),
             issues,
@@ -1748,7 +1751,8 @@ export function createLocalClaims(
               ...(withCoverage && !invalid && !patients.has(c.id)
                 ? { coverageLabel: label(b, c.person_id, claim?.lines) }
                 : {}),
-              member: claim?.memberId ?? '',
+              member: patients.has(c.id) ? '' : claim?.memberId ?? '',
+              ...(patients.has(c.id) ? { patientLinkProblems: patients.get(c.id) } : {}),
               owner: c.owner,
               escalated: c.escalated,
               approvedAt: history.find((e) => e.action === 'APPROVE')?.at.toISOString() ?? null,
@@ -2389,7 +2393,7 @@ export function createLocalClaims(
       // Keep submissions, document payloads and individual audit records out of the result.
       return db.$transaction(
         async (tx) => {
-          const checks = await queueChecks(tx);
+          const { checks, patientFindings } = await queueChecks(tx);
           const [result] = await tx.$queryRaw<{ total: number; items: unknown }[]>`
  WITH blocked AS MATERIALIZED (${blockedReservations}), work AS (
  SELECT id AS batch, NULL::uuid AS claim,NULL::text AS scenario,created_at AS since,ARRAY['RUN_STOPPED'] AS flags FROM local_batches WHERE problem IS NOT NULL
@@ -2441,7 +2445,12 @@ export function createLocalClaims(
  SELECT (SELECT count(*)::int FROM filtered) AS total,
  COALESCE(json_agg(json_build_object('batch',batch,'claim',claim,'scenario',scenario,'flags',flags,
  'since',to_char(since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY since,batch,claim),'[]'::json) AS items FROM slice`;
-          return WorkPage.parse(result);
+          const work = WorkPage.parse(result);
+          for (const item of work.items) {
+            if (item.claim && item.flags.includes('PATIENT_LINK_MISMATCH'))
+              item.patientLinkProblems = patientFindings.get(item.claim);
+          }
+          return work;
         },
         { isolationLevel: 'RepeatableRead' },
       );

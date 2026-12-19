@@ -1,6 +1,16 @@
 import type { LocalRuns, PatientLinkProblem } from '@rez-claims/contracts';
 
-type Claim = LocalRuns[number]['claims'][number];
+type Claim = Pick<LocalRuns[number]['claims'][number], 'patientLinkProblems' | 'referenceIssues'>;
+
+// A registry disagreement can still have a trustworthy original receipt.
+// Older responses without specific findings cannot establish that distinction.
+export function receiptOnHold(claim: Claim) {
+  const problems = claim.patientLinkProblems;
+  return problems?.length
+    ? problems.some(problem => ['RECEIPT', 'DUPLICATE_RECEIPT', 'ARCHIVE'].includes(problem))
+    : !!claim.referenceIssues?.includes('PATIENT_LINK_MISMATCH');
+}
+
 const checks: Record<PatientLinkProblem, [string, string]> = {
   MISSING_LINK: [
     'Patient link missing',

@@ -400,3 +400,11 @@ Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.m
 ### B2.47 · Patient link holds
 
 Run `node scripts/patient-link-browser.mjs` against the local test server. The drill creates a disposable database and exercises missing and conflicting registry links, member and payer substitution, receipt mismatch, duplicate intake and archive reference mismatch. Each fault must reach the worklist, hide patient and coverage links and block approval without changing the original version or claim events. Combined findings must appear on the same patient evidence card at desktop and phone widths. Assisted and manual guidance must agree. Restoring the original evidence clears the issue and leaves a separate reviewer approval.
+
+### Inspect a received 837
+
+Select **Analyze 837** beside **Claim evidence** or open a receipt in **File intake** and choose **Analyze 837** beside **Parsed claim** and **File text**. On a multi-claim receipt, expand the intended claim first. The viewer starts at its CLM01 position, even when the same reference occurs twice. Search by segment, field name, position or value. Select a field for its translation and use **Return to CLM01** to return to the original selection.
+
+The local API reconstructs allowlisted synthetic inputs and checks the archive reference, byte length and SHA-256. Local JSON receipts expose the embedded interchange in the explorer. S3 demo receipts use the verified 837 text. The abbreviated fixtures encode CLM02 in cents and keep additional details in companion records. The explorer does not insert missing fields or load a template when verification fails. No live partner archive is read.
+
+The Demo walkthrough and inbound Pipeline show illustrative CLM, LX and DTP fields from the selected scenario. These views are separate from verified receipt analysis. Inspecting fields has no effect on claim, payment or template state.

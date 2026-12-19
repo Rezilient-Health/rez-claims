@@ -1,4 +1,5 @@
-import { PatientLinkEvidence, patientLinkSummary } from './PatientLinkEvidence.js';
+import { ClaimAnalysis } from './ReceiptExplorer.js';
+import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
@@ -571,7 +572,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                           Run {item.batch.slice(0, 6)} · {new Date(item.since).toLocaleString()}
                         </small>
                       </span>
-                      <span>{item.flags.map(readable).join(' · ')}</span>
+                      <span>{item.flags.map(flag => flag === 'PATIENT_LINK_MISMATCH'
+                        ? 'Operations · ' + patientLinkSummary(item) : readable(flag)).join(' · ')}</span>
                       <strong>Open →</strong>
                     </button>
                   ))}
@@ -1307,7 +1309,13 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                 </WorkflowPanel>
                 <div className="claim-record">
                   <section className="claim-evidence" aria-label="Claim evidence">
-                    <h3>Claim evidence</h3>
+                    <div className="evidence-heading">
+                      <h3>Claim evidence</h3>
+                      {c.submission && !receiptOnHold(c) && (
+                        <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
+                          reference={c.submission.claimReference} />
+                      )}
+                    </div>
                     <LocalDuplicate claim={c} rows={rows} />
                     <EvidenceGrid>
                       {checks && checkPanel.rows(checks)}
@@ -1472,7 +1480,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
 
                   <details>
                     <summary>Files and history · {c.documents.length} outbound</summary>
-                    {c.submission ? (
+                    {receiptOnHold(c) ? (
+                      <p role="alert">837 preview withheld. Verify the receipt and archive under Patient and coverage.</p>
+                    ) : c.submission ? (
                       <details>
                         <summary>
                           Review {c.submission.type} · {money(c.submission.billedCents)}
@@ -1623,7 +1633,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         <span>{new Date(e.at).toLocaleTimeString()}</span>
                       </div>
                     ))}
-                    <small>Receipt · {c.receipt}</small>
+                    {!receiptOnHold(c) && <small>Receipt · {c.receipt}</small>}
                     <small>
                       Pricing fixture SYN-E · Received{' '}
                       {new Date(c.events[0]?.at ?? batch.createdAt).toLocaleString()} · Manual

@@ -52,6 +52,7 @@ const SingleFile = z.object({
 });
 const MixedFile = z.object({
   format: z.literal('MIXED_837'),
+  envelope: z.string().max(32768),
   claims: z
     .array(
       z.object({
