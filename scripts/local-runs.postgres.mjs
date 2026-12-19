@@ -1,11 +1,10 @@
 import '../packages/db/tests/guard.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, readdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { readdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Client } from 'pg';
+import { browserSandbox } from './lab-db.mjs';
 import { paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
 import { claimsAdapter } from '../packages/db/dist/claimsAdapter.js';
@@ -13,44 +12,14 @@ import { PrismaClient } from '../packages/db/dist/generated/prisma/client.js';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 
 for (const trigger of ['INITIATION', 'SETTLEMENT'])
-  test('14 synthetic claims through local worker, review and bank / ' + trigger, async (t) => {
-    const url = process.env.DATABASE_URL;
-    const db = new Client({ connectionString: url });
-    await db.connect();
-    const root = await mkdtemp(join(tmpdir(), 'local-runs-'));
-    const store = createLocalClaims(url);
-    let worker = await localRuns(url, root);
-    const id = randomUUID();
-    t.after(async () => {
-      await worker.close();
-      await store.close();
-      try {
-        await db.query('BEGIN');
-        await db.query(
-          'CREATE TEMP TABLE cleanup ON COMMIT DROP AS SELECT id,job_id,receipt_id FROM local_claims WHERE batch_id=$1',
-          [id],
-        );
-        await db.query(
-          'DELETE FROM audit_events WHERE entity_id IN (SELECT id FROM cleanup UNION SELECT job_id FROM cleanup UNION SELECT receipt_id FROM cleanup UNION SELECT id FROM local_documents WHERE claim_id IN (SELECT id FROM cleanup))',
-        );
-        for (const table of ['local_documents', 'local_events'])
-          await db.query('DELETE FROM ' + table + ' WHERE claim_id IN (SELECT id FROM cleanup)');
-        await db.query('DELETE FROM local_claims WHERE batch_id=$1', [id]);
-        await db.query("DELETE FROM audit_events WHERE entity='local_batch' AND entity_id=$1", [
-          id,
-        ]);
-        await db.query('DELETE FROM local_batches WHERE id=$1', [id]);
-        await db.query('DELETE FROM dead_letters WHERE job_id IN (SELECT job_id FROM cleanup)');
-        await db.query('DELETE FROM claim_jobs WHERE id IN (SELECT job_id FROM cleanup)');
-        await db.query(
-          'DELETE FROM inbound_files WHERE receipt_id IN (SELECT receipt_id FROM cleanup)',
-        );
-        await db.query('COMMIT');
-      } finally {
-        await db.end();
-        await rm(root, { recursive: true, force: true });
-      }
-    });
+  test('14 synthetic claims through local worker, review and bank / ' + trigger, () =>
+    browserSandbox((lab) => exerciseRun(lab, trigger)));
+
+async function exerciseRun({ url, db, root }, trigger) {
+  const store = createLocalClaims(url);
+  let worker = await localRuns(url, root);
+  const id = randomUUID();
+  try {
     const work = async (kind = 'ALL', hours = '0', page = '0') =>
       store.worklist({ kind, hours, page });
     const flagged = async (kind, claim = null) =>
@@ -119,7 +88,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const newer = Array.from({ length: 10 }, () => randomUUID());
     try {
       await db.query(
-        "INSERT INTO local_batches(id,trigger_at,created_at,ready) SELECT unnest($1::uuid[]),'SETTLEMENT',now()+interval '1 day',true",
+        "INSERT INTO local_batches(id,trigger_at,created_at,ready,opening_cents) SELECT unnest($1::uuid[]),'SETTLEMENT',now()+interval '1 day',true,0",
         [newer],
       );
       const recent = await store.list();
@@ -310,8 +279,12 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await assert.rejects(move('initiate'));
       await assert.rejects(move('reserve'));
       assert.equal((await result())[0].consumed_at, null);
+      const opening = async () => (await db.query(
+        'SELECT entries, funded, available FROM local_ledger_balances WHERE batch_id=$1', [id])).rows[0];
+      assert.deepEqual(await opening(), { entries: '0', funded: '0', available: '0' });
       await move('replenish');
       await assert.rejects(move('replenish'));
+      assert.deepEqual(await opening(), { entries: '1', funded: '500000', available: '500000' });
     }
     await move('reserve');
     assert.ok((await result())[0].consumed_at);
@@ -508,7 +481,11 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.equal((await get()).ready, true);
     assert.deepEqual((await getCase('facility')).reasons, ['JOB_EXHAUSTED']);
     await assert.rejects(move('approve', 'facility'));
-  });
+  } finally {
+    await worker.close();
+    await store.close();
+  }
+}
 
 test('overlapping transaction queries stay ordered and recover after rollback', async (t) => {
   const db = new PrismaClient({ adapter: claimsAdapter(process.env.DATABASE_URL) });

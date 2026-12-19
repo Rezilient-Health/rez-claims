@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.8 compare synthetic ledger postings with independent balances across replay and reversal · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence |
-| Current item | F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet |
+| Previous item | F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet |
+| Current item | G2.8 compare synthetic ledger postings with independent balances across replay and reversal |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 50c773b |
-| Scope / paths | RP-1748 · Synthetic packet inventory, independent verification, partner evidence handoff and tests. |
-| Next concrete step | Inventory posting keys, replay and balance evidence for G2.2 and G2.3. Keep external posting rules and human acceptance open. |
-| Next item in phase | G2.8 compare synthetic ledger postings with independent balances across replay and reversal |
-| Next queued package | G2.8 compare synthetic ledger postings with independent balances across replay and reversal |
+| Branch / base | feat/patient-link-alerts / 61b602c |
+| Scope / paths | RP-1751 · Synthetic local ledger verification and repeatable database drill. No approved Finance policy or live funds. |
+| Next concrete step | Expose ledger comparisons in the local Finance view and verify missing or conflicting evidence pauses totals without changing the independent Demo |
+| Next item in phase | G2.9 surface posting discrepancies and independent balance checks in the Finance workspace |
+| Next queued package | G2.9 surface posting discrepancies and independent balance checks in the Finance workspace |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated F3.18 evidence below. |
+| Verification | See dated G2.8 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 18 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 382 commits through `50c773b`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). Preserve the approved baseline and edit the existing daily notes.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 19 verified under [rezilient-claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 383 commits through `61b602c`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 adds pending RP-1751 ledger evidence (38845). Preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
@@ -1612,3 +1612,9 @@ Verified npm run build, 254 npm tests, 24 Demo claims and all 14 local scenarios
 RP-1748 · F3.18 includes the offline feedback validation originally queued separately. The manual 835 guide maps F3.1–F3.3 to the generated artifacts and open decisions. A packet-specific CSV repeats five review checks across the two fixture types and both release settings. The offline command verifies a saved manifest digest, groups open feedback by reviewer and checks optional amount differences. It cannot grant partner acceptance.
 
 Verified npm run test:remittance -- --browser in disposable PostgreSQL. Four synthetic cases passed at 320, 390, 430, 820 and 1440 pixels. Checked duplicate, missing, mismatched and malformed rows, a wrong digest, a reordered facility follow-up and independent professional differences under both triggers. Original generated sheet has 20 pending rows. No partner files or transfers. F3 still requires approved samples, licensed guides, agreed amounts, timing, actual delivery checks and human feedback. Move to synthetic G2 evidence while those inputs remain open.
+
+### December 18, 2026 — G2.8 compare synthetic ledger postings with independent balances across replay and reversal — awaiting_review
+
+RP-1751 · Added the synthetic append-only ledger migration, source comparisons and derived balance view. Verified that a failed second reservation rolls the entire group back, competing submissions post once, a mismatched confirmation cannot settle, and a return leaves the settlement intact. The $525 group ended at $400 net paid and $125 returned. Restored rows matched exactly. The prior-schema drill marked five reconstructed postings and preserved source events. The shared preview database has not been migrated. Production Finance policy, independent examples and any general reversal or reissue remain open.
+
+Verified npm run build, 254 workspace tests, six PostgreSQL integration tests, five local run and exchange tests, scripts/ledger-drill.mjs, operations-drill.mjs, recovery.mjs, registered-report-browser.mjs and all 24 Demo scenarios. Local run and exchange tests now discard entire isolated databases to preserve append-only constraints. Adjusted the retry timing test to compare PostgreSQL timestamps at the stored millisecond precision. Corrected an outdated return test to expect the earlier bank evidence rejection on a mismatched actor and verified balances are withheld.

@@ -372,11 +372,17 @@ await sandbox((lab) =>
       reference: randomUUID(),
     };
     await swap(c.id, 'RESERVE', reviewerId);
-    await assert.rejects(store.operate(ret), /INVALID_RETURN/);
+    // The reservation actor is checked by the bank evidence gate before return validation.
+    await assert.rejects(store.operate(ret), /BANK_EVIDENCE_MISMATCH/);
+    const ledger = async () => (await lab.db.query(
+      'SELECT matched, net_paid FROM local_ledger_balances WHERE batch_id=$1', [batch])).rows[0];
+    assert.deepEqual(await ledger(), { matched: false, net_paid: null });
     assert.equal(paymentRegister(await get()).paid, 12500);
     await swap(c.id, 'RESERVE', financeId);
+    assert.deepEqual(await ledger(), { matched: true, net_paid: '12500' });
     await store.operate(ret);
     await store.operate(ret);
+    assert.deepEqual(await ledger(), { matched: true, net_paid: '0' });
     await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
     assert.equal(paymentRegister(await get()).paid, 0);
     assert.equal((await store.overview()).rows.filter((c) => c.returned).length, 1);

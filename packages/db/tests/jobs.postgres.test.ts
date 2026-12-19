@@ -123,7 +123,7 @@ test('queue races, lease fencing, transactional control numbers, rollback and de
   assert.equal(await store.take(worker), undefined);
   const due = async (delay: number) => {
     const { rows } = await client.query(
-      'SELECT extract(epoch from next_attempt_at-now()) AS wait FROM claim_jobs WHERE id=$1',
+      'SELECT extract(epoch from next_attempt_at-now()::timestamptz(3)) AS wait FROM claim_jobs WHERE id=$1',
       [id],
     );
     assert.ok(Number(rows[0].wait) > delay - 10 && Number(rows[0].wait) <= delay);

@@ -1,6 +1,6 @@
 # Phase plan
 
-**F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**G2.8 compare synthetic ledger postings with independent balances across replay and reversal · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **G2.8** — Compare ledger entries and balances to hand-calculated amounts during duplicate requests, simultaneous reservations, settlement and reversal.
 - [x] **F3.18** — Inventory the verification evidence and provide a packet-specific review record for unresolved partner checks.
 - [x] **F3.17** — Link pending and rejected replies, returns and reservation disputes to scoped evidence and verify independent handoffs.
 - [x] **F3.16** — Show grouped reservation membership and verify each claim retains its own 835 response and Finance status.
@@ -651,7 +652,7 @@ Prerequisites: A2, G1; human-approved posting rules. Source: §§6, 12.
 - [ ] **G2.2** — Prepare unique posting keys and atomic reservation/initiation/settlement/return recording.
 - [ ] **G2.3** — Prove replay cannot double-post and reconcile derived balances with independently approved examples.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Synthetic ledger drill](LOCAL_EVIDENCE.md#synthetic-ledger) covers rollback, concurrent requests, retry, return, immutable history, restore and upgrade. Production posting rules and independent Finance acceptance remain open.
 
 ### G3 — Reconciliation and bank-reference handling
 

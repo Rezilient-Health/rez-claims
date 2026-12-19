@@ -2,7 +2,7 @@ import '../packages/db/tests/guard.mjs';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Client } from 'pg';
+import { browserSandbox } from './lab-db.mjs';
 import { readinessSummary } from '@rez-claims/domain/review-readiness';
 import { createLocalClaims } from '@rez-claims/db';
 
@@ -13,49 +13,16 @@ for (const extended of [false, true])
   test(
     'versioned pickup, interruption recovery and replies / ' +
       (extended ? '14 initiation' : '4 settlement'),
-    async (t) => {
-      const url = process.env.DATABASE_URL;
-      const target = new URL(url);
-      assert.equal(target.pathname, '/claims_integration_test');
-      assert.ok(['127.0.0.1', 'localhost', 'postgres'].includes(target.hostname));
-      assert.equal(target.search, '');
-      const db = new Client({ connectionString: url });
-      await db.connect();
-      const store = createLocalClaims(url);
-      const id = randomUUID();
-      const client = fake('archive');
-      const service = () => exchangeWorker(url, id, client, {}, extended);
-      let worker = service();
-      t.after(async () => {
-        await worker.close();
-        await store.close();
-        try {
-          await db.query('BEGIN');
-          await db.query(
-            'CREATE TEMP TABLE cleanup ON COMMIT DROP AS SELECT id,job_id,receipt_id FROM local_claims WHERE batch_id=$1',
-            [id],
-          );
-          await db.query(
-            'DELETE FROM audit_events WHERE entity_id IN (SELECT id FROM cleanup UNION SELECT job_id FROM cleanup UNION SELECT receipt_id FROM cleanup UNION SELECT id FROM local_documents WHERE claim_id IN (SELECT id FROM cleanup))',
-          );
-          for (const table of ['local_documents', 'local_events'])
-            await db.query('DELETE FROM ' + table + ' WHERE claim_id IN (SELECT id FROM cleanup)');
-          await db.query('DELETE FROM local_claims WHERE batch_id=$1', [id]);
-          await db.query("DELETE FROM audit_events WHERE entity='local_batch' AND entity_id=$1", [
-            id,
-          ]);
-          await db.query('DELETE FROM local_batches WHERE id=$1', [id]);
-          await db.query('DELETE FROM dead_letters WHERE job_id IN (SELECT job_id FROM cleanup)');
-          await db.query('DELETE FROM claim_jobs WHERE id IN (SELECT job_id FROM cleanup)');
-          await db.query(
-            'DELETE FROM inbound_files WHERE receipt_id IN (SELECT receipt_id FROM cleanup)',
-          );
-          await db.query('COMMIT');
-        } finally {
-          await db.end();
-        }
-      });
+    () => browserSandbox((lab) => exerciseExchange(lab, extended)),
+  );
 
+async function exerciseExchange({ url, db }, extended) {
+    const store = createLocalClaims(url);
+    const id = randomUUID();
+    const client = fake('archive');
+    const service = () => exchangeWorker(url, id, client, {}, extended);
+    let worker = service();
+    try {
       const current = async () => (await store.list(undefined, id))[0];
       await worker.start(extended ? 'INITIATION' : 'SETTLEMENT', true);
       assert.ok(!(await store.pending()).some((b) => b.id === id));
@@ -314,5 +281,8 @@ for (const extended of [false, true])
         assert.ok(exchangeReport(await current()).issues.includes('NEGATIVE_RESPONSE'));
         await assert.rejects(act('reconcile'));
       }
-    },
-  );
+    } finally {
+      await worker.close();
+      await store.close();
+    }
+}

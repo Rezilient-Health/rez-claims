@@ -213,3 +213,22 @@ The isolated Operations browser test downloads a settled $125 scenario while its
 The pilot and manual review show an archived 999 acceptance, 999 rejection or TA1 rejection as pending confirmation. Finance still needs to confirm settlement when the 835 was released at initiation and settlement is outstanding. A disputed or mismatched reply requires verification. The exchange drill exercises archived synthetic replies over loopback HTTP and SFTP. No pilot action acknowledges the reply or releases funds.
 
 Run `node scripts/alert-browser.mjs` after building the web app, with disposable PostgreSQL available. The drill starts its own preview, creates two fresh runs and checks 44 mixed alerts, suggested-team filters, paging, small-screen controls and the specific claim opened. It removes a simulated reservation actor ID and tests a reservation linked to another run’s approval. Both cases must lead from the filtered report to the correct Finance evidence while the daily export stays paused. The API receives read requests only from this browser.
+
+## Synthetic ledger
+
+After building, run `node scripts/ledger-drill.mjs` with the local PostgreSQL service available. The drill creates disposable databases, exercises the worker and Finance commands, restores a dump and upgrades an older synthetic database. The local run and exchange integration suites also use disposable databases so cleanup never requires deleting ledger entries.
+
+Migration `20261218000200_local_ledger` captures funded openings and replenishment, reservation, initiation, settlement and return in the source transaction. The posting key combines the event kind with the claim ID, or with the run ID for funding. This matches the simulator’s single payment per claim and single funding per run. Existing source rows become reconstructed entries. They are useful for comparison but cannot independently substantiate an earlier balance. The migration leaves the original history intact. Updates, deletes and truncation of the posting table are rejected.
+
+The database view `local_ledger_balances` derives integer cents from postings. `local_ledger_discrepancies` identifies source differences including amounts, actor, reservation and bank references. When those records disagree, the balance view returns null amounts. These comparisons supplement the existing approval audit, reservation group and bank checks.
+
+| Synthetic checkpoint | Available | Reserved | In flight within reserved | Net paid | Returned |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Opening | $5,000 | $0 | $0 | $0 | $0 |
+| Reserve both claims | $4,475 | $525 | $0 | $0 | $0 |
+| Initiate both | $4,475 | $525 | $525 | $0 | $0 |
+| Settle professional | $4,475 | $400 | $400 | $125 | $0 |
+| Settle facility | $4,475 | $0 | $0 | $525 | $0 |
+| Return professional | $4,475 | $0 | $0 | $400 | $125 |
+
+The $125 return offsets the original settlement and remains separate from spendable funds in this simulator. A mismatched confirmation does not post a settlement. No new return disposition, general reversal rule, split payout or reissue is authorized. Finance must confirm the production posting model and provide independent acceptance examples.

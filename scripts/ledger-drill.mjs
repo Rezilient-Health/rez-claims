@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { stage } from './contention.mjs';
+import { sandbox, archiveDatabase } from './recovery-lab.mjs';
+import { paymentRegister } from '@rez-claims/contracts';
+
+async function balances(db, batch) {
+  const { rows: [row] } = await db.query(
+    'SELECT * FROM local_ledger_balances WHERE batch_id=$1', [batch]);
+  assert.equal(row.matched, true);
+  assert.equal(row.reconstructed, '0');
+  return ['entries', 'available', 'reserved', 'in_flight', 'net_paid', 'returned'].map((key) => {
+    assert.notEqual(row[key], null);
+    return Number(row[key]);
+  });
+}
+const postings = async (db, batch) => (await db.query(
+  'SELECT * FROM local_ledger_entries WHERE batch_id=$1 ORDER BY posting_key', [batch])).rows;
+
+await sandbox(async (lab) => {
+  const { db } = lab;
+  await stage(lab, 1, async ({ store, ids: [batch], worker }) => {
+    const snapshot = async () => (await store.list(undefined, batch))[0];
+    const claim = async (scenario) => (await snapshot()).claims.find((c) => c.scenario === scenario);
+    const command = async (name, action, extras = {}) => {
+      const { id, version } = await claim(name);
+      return { id, version, action, ...extras };
+    };
+    // Fixed cents from the two generated cases. In-flight is part of reserved.
+    async function check(...expected) {
+      assert.deepEqual(await balances(db, batch), expected);
+      const register = paymentRegister(await snapshot());
+      const [, available, reserved, , paid, returned] = expected;
+      assert.deepEqual([register.reserved, register.paid, register.returned], [reserved, paid, returned]);
+      assert.equal(available + reserved + paid + returned, 500000);
+      assert.equal((await store.registeredReport(batch)).ledgerNet, paid);
+    }
+    const a = 'professional';
+    const b = 'facility';
+    await check(1, 500000, 0, 0, 0, 0);
+    for (const name of [a, b]) await store.command(await command(name, 'approve'), 'reviewer');
+    const items = (await Promise.all([claim(a), claim(b)])).map(({ id, version }) => ({ id, version }));
+    const group = { action: 'group', batch, total: 52500, items };
+    await assert.rejects(store.operate({ ...group, total: 52501 }));
+    await check(1, 500000, 0, 0, 0, 0);
+    // Force the second posting to fail after the first has been written.
+    // The temporary constraint lives only in this disposable drill database.
+    const prepared = await snapshot();
+    await db.query(`ALTER TABLE local_ledger_entries ADD CONSTRAINT simulate_posting_failure
+      CHECK (kind <> 'PAYMENT_RESERVED' OR amount_cents <> 40000)`);
+    try {
+      await assert.rejects(store.operate(group), /simulate_posting_failure/);
+      assert.deepEqual(await snapshot(), prepared);
+      await check(1, 500000, 0, 0, 0, 0);
+    } finally {
+      await db.query('ALTER TABLE local_ledger_entries DROP CONSTRAINT simulate_posting_failure');
+    }
+    const race = async (submit) => {
+      const results = await Promise.allSettled([submit(), submit()]);
+      assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    };
+    await race(() => store.operate(group));
+    await check(3, 447500, 52500, 0, 0, 0);
+    for (const name of [a, b]) {
+      const initiate = await command(name, 'initiate');
+      await race(() => store.command(initiate, 'finance'));
+    }
+    await check(5, 447500, 52500, 52500, 0, 0);
+    await store.command(await command(a, 'settle', {
+      confirmedCents: 12501, bankReference: randomUUID(),
+    }), 'finance');
+    await check(5, 447500, 52500, 52500, 0, 0);
+    const settle = await command(a, 'settle', { confirmedCents: 12500, bankReference: randomUUID() });
+    await Promise.all([store.command(settle, 'finance'), store.command(settle, 'finance')]);
+    await check(6, 447500, 40000, 40000, 12500, 0);
+    await assert.rejects(store.command(await command(b, 'settle', {
+      confirmedCents: 40000, bankReference: settle.bankReference,
+    }), 'finance'), /REFERENCE_CONFLICT/);
+    await store.command(await command(b, 'settle', {
+      confirmedCents: 40000, bankReference: randomUUID(),
+    }), 'finance');
+    await worker.tick();
+    await check(7, 447500, 0, 0, 52500, 0);
+    const before = await postings(db, batch);
+    const ret = await command(a, 'return_payment', { reference: randomUUID() });
+    await Promise.all([store.operate(ret), store.operate(ret)]);
+    await assert.rejects(store.operate({ ...ret, reference: randomUUID() }));
+    await check(8, 447500, 0, 0, 40000, 12500);
+    const saved = await postings(db, batch);
+    assert.deepEqual(saved.filter((r) => r.kind !== 'PAYMENT_RETURNED'), before);
+    assert.equal(saved.find((r) => r.kind === 'PAYMENT_RETURNED').bank_ref, ret.reference);
+    assert.equal(saved.find((r) => r.bank_ref === settle.bankReference).amount_cents, 12500);
+    for (const sql of ['UPDATE local_ledger_entries SET amount_cents=1', 'DELETE FROM local_ledger_entries',
+      'TRUNCATE local_ledger_entries'])
+      await assert.rejects(db.query(sql), /append-only/);
+    await assert.rejects(db.query('INSERT INTO local_ledger_entries SELECT * FROM local_ledger_entries LIMIT 1'),
+      (err) => err.code === '23505');
+    await db.query('BEGIN');
+    try {
+      await db.query("UPDATE local_events SET amount=1 WHERE claim_id=$1 AND action='SETTLE'", [ret.id]);
+      const { rows: [held] } = await db.query(
+        'SELECT matched, available, reserved, in_flight, net_paid, returned FROM local_ledger_balances WHERE batch_id=$1',
+        [batch]);
+      assert.deepEqual(Object.values(held), [false, null, null, null, null, null]);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    const dump = archiveDatabase('pg_dump', lab.name, ['-Fc', '--no-owner', '--no-acl']);
+    await sandbox(async (target) => {
+      archiveDatabase('pg_restore', target.name,
+        ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'], dump);
+      assert.deepEqual(await postings(target.db, batch), saved);
+      assert.deepEqual(await balances(target.db, batch), [8, 447500, 0, 0, 40000, 12500]);
+      await assert.rejects(target.db.query('DELETE FROM local_ledger_entries'), /append-only/);
+    }, { migrate: false });
+    console.log('One reservation group, two payouts and one return survived retries and restore.');
+  });
+});
+
+// Upgrade a database at the previous schema without relying on the current
+// application to write older fixtures. Prove existing events remain unchanged.
+await sandbox(async ({ db }) => {
+  const migrations = new URL('../packages/db/prisma/migrations/', import.meta.url);
+  const ledger = '20261218000200_local_ledger';
+  const apply = async (name) =>
+    db.query(await readFile(new URL(name + '/migration.sql', migrations), 'utf8'));
+  for (const name of (await readdir(migrations)).sort()) {
+    if (name >= ledger) break;
+    if (/^\d{14}_/.test(name)) await apply(name);
+  }
+  const batch = randomUUID();
+  const id = randomUUID();
+  await db.query("INSERT INTO local_batches(id,trigger_at) VALUES ($1,'INITIATION')", [batch]);
+  await db.query(`WITH receipt AS (
+    INSERT INTO inbound_files(source_hash,sha256,size,archive_ref)
+    VALUES (repeat('a',64),repeat('b',64),0,repeat('b',64)||'.bin') RETURNING receipt_id
+  ), job AS (
+    INSERT INTO claim_jobs(idempotency_key,max_attempts,status)
+    VALUES (repeat('c',64),3,'DONE') RETURNING id
+  )
+  INSERT INTO local_claims(id,batch_id,scenario,receipt_id,job_id,claim_state,payment_state,reasons)
+  SELECT $1,$2,'professional',receipt_id,job.id,'APPROVED','SETTLED','{}' FROM receipt,job`, [id, batch]);
+  await db.query(`INSERT INTO local_events(claim_id,revision,action,actor,amount,bank_reference,evidence_ref)
+    VALUES ($1,1,'RESERVE','simulated approver',12500,null,null),
+           ($1,2,'INITIATE','local bank',12500,null,null),
+           ($1,3,'SETTLE','local bank',12500,gen_random_uuid(),null),
+           ($1,4,'PAYMENT_RETURNED','simulated finance',12500,null,gen_random_uuid())`, [id]);
+  const events = async () => (await db.query('SELECT * FROM local_events ORDER BY revision')).rows;
+  const before = await events();
+  await apply(ledger);
+  assert.deepEqual(await events(), before);
+  const restored = await postings(db, batch);
+  assert.equal(restored.length, 5);
+  assert.ok(restored.every((entry) => entry.reconstructed));
+  assert.deepEqual(new Set(restored.map((p) => p.source_event)), new Set([null, ...before.map((e) => e.id)]));
+  const result = await db.query('SELECT * FROM local_ledger_balances WHERE batch_id=$1', [batch]);
+  assert.deepEqual(result.rows[0], {
+    batch_id: batch, entries: '5', reconstructed: '5', matched: true,
+    funded: '500000', available: '487500', reserved: '0', in_flight: '0', net_paid: '0', returned: '12500',
+  });
+  console.log('Upgrade preserved source events and marked all five historical postings reconstructed.');
+}, { migrate: false });
