@@ -118,7 +118,7 @@ export function LocalGuidance({
       )}
       <AcknowledgmentWarnings claim={claim} />
       {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&
-        claim.remit === 'SENT' && claim.documents.some(d => d.kind === '835' && !d.failed && !d.responseFailed)
+        !claim.pendingReply && claim.remit === 'SENT' && claim.documents.some(d => d.kind === '835' && !d.failed && !d.responseFailed)
         ? <details className="reply-evidence">
             <summary>835 evidence · Awaiting confirmation</summary>
             <RemittanceReply claim={claim} />
