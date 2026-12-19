@@ -64,7 +64,7 @@ jobs:
       - run: curl -fsS http://127.0.0.1:4311/demo/activity | grep -F 'Rezilient Claims'
       - run: node scripts/intake-smoke.mjs
       - run: npm run local:health
-      - run: node scripts/claim-archive-drill.mjs --browser
+      - run: node scripts/claim-archive-drill.mjs --browser --restore
       - run: node scripts/mixed-receipt-drill.mjs --browser
       - run: npm run test:browser
       - run: node scripts/report-browser.mjs

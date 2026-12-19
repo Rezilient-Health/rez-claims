@@ -13,6 +13,7 @@ import {
 import { InboundReceiptPoller, type ClaimFileExchangePort } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
 import { decode } from './fixtureDecoder.js';
+import { verifyTestControls } from './claimArchive.js';
 import { verifyMixedArchives } from './mixedReceipt.js';
 export { decode } from './fixtureDecoder.js';
 
@@ -60,6 +61,7 @@ export async function localRuns(
   }
   let replies: LocalFolderExchangeAdapter | undefined;
   try {
+    await verifyTestControls(receipts, await LocalFolderExchangeAdapter.create(root));
     await verifyMixedArchives(receipts, archive);
     for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
     if (lab) {
