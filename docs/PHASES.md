@@ -11,6 +11,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 - [x] **E2.58** — Map missing scenarios and exercise manual and assisted plan evidence handoffs.
 - [x] **E2.57a** — Align the three claim disclosure headers and verify mobile touch targets.
 - [x] **E2.57** — Implement and test standardized findings and process feedback.
+- [x] **E2.56a** — Verify archived 835 and technical pricing recovery in the PR workflow.
 - [x] **E2.56** — Guide manual exception, payment and remittance work by assigned team.
 - [x] **E2.55** — Verify the zero-payment journey across roles with guidance disabled.
 - [x] **E2.54b** — Separate policy review, schedule correction and pending evidence.
