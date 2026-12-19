@@ -220,6 +220,8 @@ await browserSandbox((lab) =>
       assert.equal(await page.getByLabel('Search audit history').inputValue(), second.id);
       activeJwt = finance.jwt;
       await page.goto(root + '/runs?batch=' + ids[1] + '&claim=' + second.id);
+      // The alerts panel remounts when the selected batch loads.
+      await button('Audit trail').waitFor({ timeout: 8000 });
       await button('Run tools').tap({ timeout: 8000 });
       await page
         .locator('summary')
