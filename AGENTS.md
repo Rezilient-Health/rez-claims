@@ -12,7 +12,7 @@ Richard authorized starting the app/framework on December 16, 2026. Begin with A
 4. `docs/CLAIMS_BUILD_HANDOFF.md` in full; then `docs/CLAIMS_PLATFORM_STACK_HANDOFF.md`, `docs/SOURCES.md`, and relevant engineering standards in `docs/reference/engineering-standards.md`.
 5. Inspect branch, Git status and recent commits. Preserve existing work; confirm tracked state matches files before resuming.
 
-After opening a PR, share a short QA checklist with the screen, action and expected result. Continue independent work while Richard validates. Leave merging and human acceptance to Richard.
+After opening a PR, share a short QA checklist with the screen, action and expected result. Continue building and testing while Richard validates. Opening a PR or awaiting QA does not pause development. Pause when Richard asks. When a decision requires his input, explain the decision and what depends on it, then continue independent work where possible. Leave merging and human acceptance to Richard.
 
 ## Mandatory phase tracking — every work session
 
