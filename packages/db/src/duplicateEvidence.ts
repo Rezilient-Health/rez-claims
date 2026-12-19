@@ -28,15 +28,21 @@ type Submission = {
 
 // This adapter knows the generated source files and the fixed order in which
 // the two rehearsal workers admit them. Never infer real intake order this way.
-export function verifiedSubmission(row: Pick<Submission, 'scenario' | 'canonical' | 'batch_id' | 'receipt_id'>, exchange: boolean) {
+export function verifiedSubmission(
+  row: Pick<Submission, 'scenario' | 'canonical' | 'batch_id' | 'receipt_id'>,
+  exchange: boolean,
+  delivery?: { correction: string | undefined; size: bigint },
+) {
   const scenario = scenarios.find((s) => s === row.scenario);
   const parsed = CanonicalClaim.safeParse(row.canonical);
   if (!scenario || !parsed.success) return;
   const claim = parsed.data;
-  const bytes = fixture(row.batch_id, scenario);
+  const bytes = fixture(row.batch_id, scenario, delivery?.correction);
   const { envelope, companion } = JSON.parse(bytes.toString());
+  const received = exchange ? envelope : bytes;
+  if (delivery && BigInt(Buffer.byteLength(received)) !== delivery.size) return;
   const sha = createHash('sha256')
-    .update(exchange ? envelope : bytes)
+    .update(received)
     .digest('hex');
   const { source, claimReference, billedCents, ...fields } = claim;
   const [isa, gs, st, clm] = envelope.split('~');

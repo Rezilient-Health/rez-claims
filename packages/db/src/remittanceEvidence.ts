@@ -8,7 +8,7 @@ import { fixture } from './fixture.js';
 
 export const identityEvidence = {
   person: { select: { namespace: true, person_token: true } },
-  receipt: { select: { sha256: true, archive_ref: true, duplicate_of: true } },
+  receipt: { select: { sha256: true, size: true, archive_ref: true, duplicate_of: true } },
 } as const;
 
 type Identity = {

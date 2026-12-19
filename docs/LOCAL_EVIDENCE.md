@@ -418,3 +418,9 @@ When a single receipt opens, the API reads the delivery, stored claim and regist
 In a local claim, expand **Eligibility and rates** or open the pricing comparison from the investigation. Choose **View line in 837** on the service. The selected line number opens at its original LX01. A comparison checks the recorded date, service code, revenue code, modifiers, units and charge against the generated companion. A disagreement shows the original and recorded values for each affected field. A match covers only that service. It does not confirm eligibility, approve the fee schedule or release a payment. Resolve any other claim-level warnings separately.
 
 When the original receipt cannot be verified, line analysis stays unavailable. The independent Demo uses illustrative positions in both the service card and the investigation. Closing the viewer returns to the same review.
+
+### Original submission required for financial decisions
+
+In a disposable local run, increasing both billed charges and adjustments by one dollar left the payable amount unchanged. Repricing the changed copy could still reproduce that decision. The command handler now verifies the original synthetic submission independently. It checks the expected fixture or verified correction, receipt length and digest, control values, claim reference, charge, companion fields and line positions. It repeats the check before outbound 835 publication and at confirmation. Manual notes remain available for investigation.
+
+The remittance packet drill changes both stored copies, verifies that each attempted decision fails and confirms the claim returns to the same state after the test restores the copies. The Operations drill checks corrected bad-ISA and reused-control examples. This is a local synthetic safeguard. Live exchanges still require an approved mapping and independently verified archive access.

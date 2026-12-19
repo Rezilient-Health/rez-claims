@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.52 check the original receipt against stored services before local payment approval · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.50 verify service line evidence and link receipt lines to their LX segments |
-| Current item | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
+| Previous item | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
+| Current item | B2.52 check the original receipt against stored services before local payment approval |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / 4f2fe80 |
-| Scope / paths | RP-1724 · ServiceEvidence, original 837 comparison and mobile review |
-| Next concrete step | Review the line differences and enforce verified source consistency before approval |
-| Next item in phase | B2.52 check the original receipt against stored services before local payment approval |
-| Next queued package | B2.52 check the original receipt against stored services before local payment approval |
+| Branch / base | feat/remittance-field-evidence / 0635533 |
+| Scope / paths | RP-1724 · Original source consistency gates, API errors and isolated lifecycle checks |
+| Next concrete step | Review the independent original submission gate and surface the same findings in the worklist |
+| Next item in phase | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
+| Next queued package | B2.53 surface changed source evidence in the reviewer worklist and hold affected reporting |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.51 evidence below. |
+| Verification | See dated B2.52 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 69 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 436 commits through `4f2fe80`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 70 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 437 commits through `0635533`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1834,3 +1834,7 @@ RP-1724 · File intake now opens each service at its exact LX position with clai
 ### December 18, 2026 — B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines — awaiting_review
 
 RP-1724 · Service cards in Operations and Demo open at the original line. The comparison distinguishes original and recorded service fields. Web build, targeted changed line and restored line tests, all 24 Demo cases and all three touch walkthroughs passed. Isolated Operations reached the AI line checks, then a session-change test raced the drawer transition. Re-run after a trial tap in progress. A separate disposable test demonstrated that balancing a changed charge with its adjustment allowed approval. B2.52 tracks that gate.
+
+### December 18, 2026 — B2.52 check the original receipt against stored services before local payment approval — awaiting_review
+
+RP-1724 · Verified original submission now required before approval, reservation, bank commands, 835 publication and response, reconciliation and assisted review actions. Balanced charge and adjustment drift reproduced before the fix, rejected after. Verified corrected bad-ISA and reused-control replays. Build, 283 unit tests, 24 Demo cases, six DB integration tests, three local workflow tests, three fake S3 tests, Operations drill, patient-link browser and both remittance timings passed. B2.51 Operations rerun passed including session changes and replay. Local API, worker and web healthy with 1,128 claims. Queue and reporting visibility tracked next. No external financial or partner activity.

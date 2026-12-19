@@ -126,6 +126,7 @@ test('only known integrity failures expose a safe reason on local and group comm
       INVALID_REMITTANCE: 'remittance',
       INVALID_REMITTANCE_LINE: 'remittance',
       INVALID_ACKNOWLEDGMENT: 'acknowledgment',
+      SUBMISSION_MISMATCH: 'submission',
       REPRICE_REQUIRED: 'reprice',
     })) {
       problem = message;

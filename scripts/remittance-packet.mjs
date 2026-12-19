@@ -94,6 +94,29 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         };
         const remits = async () => (await get()).documents.filter((d) => d.kind === '835');
         const settle = () => move('settle', { bankReference: randomUUID(), confirmedCents: paid });
+        // Keep the payment amount balanced while changing the charge in both
+        // database copies. Only the independently verified receipt stays intact.
+        const original = (await db.query(
+          'SELECT canonical,review FROM local_claims WHERE id=$1', [initial.id],
+        )).rows[0];
+        const alteredSource = structuredClone(original);
+        alteredSource.canonical.billedCents += 100;
+        alteredSource.canonical.lines[0].billedCents += 100;
+        alteredSource.review.lines[0].billed += 100;
+        alteredSource.review.lines[0].adjustment += 100;
+        const saveSource = ({ canonical, review }) => db.query(
+          'UPDATE local_claims SET canonical=$2,review=$3 WHERE id=$1', [initial.id, canonical, review],
+        );
+        const rejectChangedSource = async (attempt, source = alteredSource) => {
+          const before = await get();
+          await saveSource(source);
+          try {
+            await assert.rejects(attempt(), /SUBMISSION_MISMATCH/);
+          } finally {
+            await saveSource(original);
+          }
+          assert.deepEqual(await get(), before);
+        };
         const other = (await batch()).claims.find(
           (c) => c.personId && c.personId !== initial.personId,
         );
@@ -148,6 +171,10 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         await assert.rejects(move('approve'), /INVALID_REMITTANCE_IDENTITY/);
         await setPayer(JSON.parse(source).companion.payerId);
         assert.equal((await registry()).profile.id, initial.personId);
+        await rejectChangedSource(() => move('approve'));
+        const shifted = structuredClone(original);
+        shifted.canonical.lines[0].sourceSegment++;
+        await rejectChangedSource(() => move('approve'), shifted);
         await move('approve');
         await setPatient(other.personId);
         assert.ok(!(await mismatches()).items[0].flags.includes('RESERVE'));
@@ -156,18 +183,22 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         await assert.rejects(move('reserve'), /INVALID_REMITTANCE_IDENTITY/);
         await setPatient(initial.personId);
         assert.ok(await store.registeredReport(id));
+        await rejectChangedSource(() => move('reserve'));
         await move('reserve');
         assert.equal((await remits()).length, 0);
+        await rejectChangedSource(() => move('initiate'));
         await move('initiate');
         if (trigger === 'SETTLEMENT') {
           await worker.tick();
           assert.equal((await remits()).length, 0);
+          await rejectChangedSource(settle);
           await settle();
         }
         const [intent] = await remits();
         const file = join(root, 'rehearsal', 'outbound', intent.id + '.json');
         const [pending] = (await store.unsent()).filter((d) => d.id === intent.id);
         assert.ok(pending);
+        await rejectChangedSource(() => store.verifyOutbound(pending));
         await setPatient(other.personId);
         await assert.rejects(store.verifyOutbound(pending), /INVALID_REMITTANCE_IDENTITY/);
         assert.equal((await remits())[0].summary, null);
@@ -226,7 +257,10 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
           [line.code, line.units, line.billed, line.adjustment, line.paid],
           [code, '1', billed, adjusted, paid],
         );
-        if (trigger === 'INITIATION') await settle();
+        if (trigger === 'INITIATION') {
+          await rejectChangedSource(settle);
+          await settle();
+        }
         const verifyQueue = async (flagged) => {
           const page = await store.worklist({ kind: 'REMITTANCE_MISMATCH' });
           assert.equal(page.total, flagged ? 1 : 0);
@@ -264,6 +298,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         await verifyQueue(true);
         await assert.rejects(move('acknowledge', reply), /RESPONSE_EVIDENCE_MISMATCH/);
         await setPublication('worker');
+        await rejectChangedSource(() => move('acknowledge', reply));
         await move('acknowledge', reply);
         const recorded = await get();
         const responded = (await remits())[0].respondedAt;
@@ -292,6 +327,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
         await replace(altered);
         await assert.rejects(move('reconcile'), /INVALID_REMITTANCE/);
         await replace(pending.payload);
+        await rejectChangedSource(() => move('reconcile'));
         await move('reconcile');
         const done = await get();
         assert.equal(done.payment, 'RECONCILED');
