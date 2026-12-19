@@ -287,12 +287,27 @@ await browserSandbox((lab) =>
         const source = fromRun
           ? root + '/runs?batch=' + ids[1] + '&claim=' + rows[1].id
           : root + '/operations?alerts=0&alertTeam=Finance';
-        await page.goto(source);
         if (fromRun) {
-          await page.getByRole('button', { name: 'Run tools' }).tap();
-          await panel.locator('summary').tap();
-          await panel.getByLabel('Suggested team').selectOption('Finance');
-        }
+          // Exercise the deep link before its slow batch request has finished.
+          const gate = Promise.withResolvers();
+          const path = '**/api/local-runs?batch=*';
+          const waitForPanel = async route => {
+            await gate.promise;
+            await route.fallback();
+          };
+          await page.route(path, waitForPanel);
+          try {
+            await page.goto(source);
+            await page.getByRole('button', { name: 'Run tools' }).tap();
+            await panel.locator('summary').tap();
+            await panel.getByLabel('Suggested team').selectOption('Finance');
+          } finally {
+            gate.resolve();
+            await page.unroute(path, waitForPanel);
+          }
+          await page.getByRole('button', { name: 'Audit trail', exact: true }).waitFor();
+          assert.equal(await panel.getByLabel('Suggested team').inputValue(), 'Finance');
+        } else await page.goto(source);
         const alert = panel.getByRole('button', { name: new RegExp(title) });
         await alert.waitFor({ timeout: 8000 });
         await checkPhonePanel(page, panel);
