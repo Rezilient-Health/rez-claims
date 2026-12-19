@@ -387,3 +387,29 @@ A single claim can appear under both Payment and Remittance. For example, Financ
 In Operations → Settings → EDI templates, choose **Review template** to start with FinThrive and WakeMed. Admin and local sandbox users can also start blank or copy a template. Check every copied rule with the new partner. Supply only synthetic identifiers and a route alias. Leave undecided values open. Keep credentials and patient data out of these fields.
 
 Save each partner, employer and environment combination independently. Review previous versions and restore one as a new draft to keep the original history. Download the guide for review alongside the [partner checklist](EDI_EXCHANGE_DRAFT.md). Production is a planning label. Saving a draft never connects to a partner, changes claim processing, sends files or authorizes a payment.
+
+### Compare synthetic envelopes
+
+Open **Test routes** in a valid template. Expand any included transaction to compare ISA, GS, payer and guide values and inspect generated segments. The sample 835 reverses the application and interchange addresses. Test profiles offer **Example IDs** to preview matching addresses without filling or saving fields. **Template IDs** restores the comparison with your own values. Real partner IDs will normally differ from these fictional IDs. Never change an agreed partner setting to make a synthetic example match.
+
+Production profiles show the test usage mismatch. Excluded formats are skipped. This browser-only comparison shares the archive route checker but has no archive receipt, storage, partner traffic or approval authority. Sample bodies are abbreviated and unsuitable for submission. A match does not establish content compliance, enrollment, pricing or financial readiness.
+
+### Compare a sample 835
+
+Under **Compare 835**, choose a Test profile with at least one claim type and remittance enabled. Select a professional or institutional example. The two-line institutional case includes a patient share and two contract adjustments. Inspect the source segments alongside the reported amounts. Switch scenarios to see a one-cent service discrepancy, a payment header mismatch or a different claim reference. A reference conflict hides the linked line comparison until the correct pair is chosen.
+
+The examples are generated locally and independent of the supplied files, plan rules, bank and template identifiers. They never create claims, investigations, payments or audit events. The abbreviated examples do not represent a complete X12 implementation guide. A balanced pair still requires separate verification of pricing, eligibility and settlement.
+
+### Explore an X12 template
+
+Open Operations → Settings. Select **EDI templates** and **Explore format**. Choose 837P, 837I or 835. Find a position such as ISA06, a label such as payer, or a segment such as CLM. Select a result and then a token or a field row. Empty fields keep their original positions. A colon in the generated procedure field separates the qualifier and code. For a mapped ID, **View identifiers** opens the profile editor. Switching between Settings sections retains unsaved values. Environment defaults and integration routes share one save action. EDI drafts have a separate version history.
+
+**Open test file** reads a synthetic test interchange in the browser. Do not select private claim data. One ISA marked T, one transaction family, up to 512 KB, 3,000 segments, 100 fields per segment and 512 characters per value are supported. The viewer masks selected authorization and banking positions, not patient identifiers. Clear the file after review. A test marker does not guarantee de-identification.
+
+This is a field reference for common positions, not a required-field validator. Unmapped positions need the implementation and partner guides. Compare the public X12 examples for [professional claims](https://x12.org/examples/005010x222) and [remittance](https://x12.org/examples/005010x221). The embedded samples use fictional data and abbreviated bodies.
+
+### Compare several claims in one 835
+
+In Settings → EDI templates → Review template → Compare 835, choose **Mixed batch** for a Test template including both 837 types and 835. The three generated submissions arrive in a different order from the payment entries. Expand the zero-payment row to compare the full charge with the fictional patient share. A zero payment by itself cannot establish the reason for a payment decision.
+
+Switch to the repeated reference scenario. Both payment entries remain visible in the source document, and their amounts still contribute to the reported payment sum. The comparison withholds the ambiguous link while retaining independent evidence for the other unique claim. Review the missing submission separately. A balanced header cannot clear reference or service discrepancies. This exercise is read-only and has no connection to settlement.

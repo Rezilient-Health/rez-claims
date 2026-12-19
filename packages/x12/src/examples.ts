@@ -1,0 +1,120 @@
+import { inspectRouteEnvelope } from './routeEnvelope.js';
+import { tokenize } from './envelope.js';
+
+// Fixed test envelopes independent of the profile under review.
+// Truncated transaction bodies exercise routing only. Never submit these examples.
+export const exampleIds = {
+  partnerQualifier: 'ZZ', partnerIsa: 'SYN-PARTNER', partnerGs: 'SYN-INBOX',
+  rezQualifier: 'ZZ', rezIsa: 'SYN-REZ', rezGs: 'SYN-CLAIMS', payerId: 'SYN-PLAN',
+} as const;
+const guides = { '837P': '005010X222A1', '837I': '005010X223A2', '835': '005010X221A1' };
+type Format = keyof typeof guides;
+type Profile = Record<keyof typeof exampleIds, string> & {
+  professional: boolean; institutional: boolean; remittance: boolean;
+  environment: 'Test' | 'Production'; guides: Record<Format, string>;
+};
+
+export { compareGeneratedPair } from './pair.js';
+
+export function generatedPair(kind: '837P' | '837I', scenario: 'balanced' | 'adjustment' | 'reference' | 'payment' = 'balanced') {
+  const remit = sample('835', kind === '837I');
+  return {
+    claim: sample(kind),
+    remit: scenario === 'adjustment' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*45*24.99~')
+      : scenario === 'payment' ? remit.replace(/BPR\*I\*[^*]+/, 'BPR*I*0')
+      : scenario === 'reference' ? remit.replace('CLP*SYN-', 'CLP*OTHER-') : remit,
+  };
+}
+
+function sample(format: Format, hospital = false) {
+  const outbound = format === '835';
+  const facility = format === '837I' || hospital;
+  const control = outbound ? (hospital ? '000000104' : '000000103') : facility ? '000000102' : '000000101';
+  const ref = facility ? 'SYN-I' : 'SYN-P';
+  const body = outbound
+    ? ['BPR*I*' + (facility ? '120' : '75') + '*C*NON', 'TRN*1*TRACE-' + ref,
+       'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN', 'N1*PE*SAMPLE PROVIDER',
+       facility ? 'CLP*SYN-I*1*170*120*10' : 'CLP*SYN-P*1*100*75*0',
+       facility ? 'SVC*HC:99283*100*65*0450' : 'SVC*HC:99213*100*75',
+       'DTM*472*20261208', 'CAS*CO*45*25',
+       ...(facility ? ['CAS*PR*3*10'] : []), 'REF*6R*' + ref + '-A',
+       ...(facility ? ['SVC*HC:71046*70*55*0320', 'DTM*472*20261208', 'CAS*CO*45*15', 'REF*6R*SYN-I-B'] : [])]
+    : ['NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN', facility ? 'CLM*SYN-I*170' : 'CLM*SYN-P*100',
+       'LX*1', facility ? 'SV2*0450*HC:99283*100*UN*1' : 'SV1*HC:99213*100*UN*1',
+       'DTP*472*D8*20261208', 'REF*6R*' + ref + '-A',
+       ...(facility ? ['LX*2','SV2*0320*HC:71046*70*UN*1','DTP*472*D8*20261208','REF*6R*SYN-I-B'] : [])];
+  return [
+    ['ISA','00',' '.repeat(10),'00',' '.repeat(10),'ZZ',(outbound ? 'SYN-REZ' : 'SYN-PARTNER').padEnd(15),
+      'ZZ',(outbound ? 'SYN-PARTNER' : 'SYN-REZ').padEnd(15),'261218','1200','^','00501',control,'0','T',':'].join('*'),
+    'GS*' + (outbound ? 'HP*SYN-CLAIMS*SYN-INBOX' : 'HC*SYN-INBOX*SYN-CLAIMS') + '*20261218*1200*1*X*' + guides[format],
+    outbound ? 'ST*835*0001' : 'ST*837*0001*' + guides[format], ...body,
+    'SE*' + (body.length + 2) + '*0001', 'GE*1*1', 'IEA*1*' + control, '',
+  ].join('~');
+}
+
+export function compareExamples(profile: Profile) {
+  const partner = { qualifier: profile.partnerQualifier, interchangeId: profile.partnerIsa, applicationId: profile.partnerGs };
+  const rez = { qualifier: profile.rezQualifier, interchangeId: profile.rezIsa, applicationId: profile.rezGs };
+  return (['837P', '837I', '835'] as const).map((format) => {
+    const outbound = format === '835';
+    const enabled = outbound ? profile.remittance : format === '837P' ? profile.professional : profile.institutional;
+    const text = sample(format);
+    const bytes = new TextEncoder().encode(text);
+    const { segments } = tokenize(bytes);
+    const isa = segments[0]!, gs = segments[1]!;
+    const payer = outbound ? segments.find(s => s[0] === 'REF' && s[1] === '2U')?.[2]
+      : segments.find(s => s[0] === 'NM1' && s[1] === 'PR')?.[9];
+    const sender = outbound ? rez : partner, receiver = outbound ? partner : rez;
+    const compare = (field: string, expected: string, actual?: string) => ({
+      field, expected, actual, status: !expected ? 'Missing' : expected === actual ? 'Match' : 'Different',
+    });
+    const checks = [
+      compare('Usage', profile.environment === 'Test' ? 'T' : 'P', isa[15]),
+      compare('Guide', profile.guides[format], gs[8]),
+      compare('Sender qualifier', sender.qualifier, isa[5]),
+      compare('Sender ID', sender.interchangeId, isa[6]?.trimEnd()),
+      compare('Sender application', sender.applicationId, gs[2]),
+      compare('Receiver qualifier', receiver.qualifier, isa[7]),
+      compare('Receiver ID', receiver.interchangeId, isa[8]?.trimEnd()),
+      compare('Receiver application', receiver.applicationId, gs[3]),
+      compare('Payer ID', profile.payerId, payer),
+    ];
+    let status = 'Excluded';
+    if (enabled) {
+      try {
+        inspectRouteEnvelope(bytes, {
+          usage: profile.environment === 'Test' ? 'T' : 'P', direction: outbound ? 'outbound' : 'inbound',
+          sender, receiver, interchangeVersion: '00501',
+          guides: [{ group: outbound ? 'HP' : 'HC', version: profile.guides[format], format }],
+        });
+        status = 'Matched';
+      } catch {
+        status = 'Check envelope';
+      }
+      if (checks.some(c => c.status === 'Different')) status = 'Mismatch';
+      else if (checks.some(c => c.status === 'Missing')) status = 'Incomplete';
+    }
+    return { format, outbound, status, checks: enabled ? checks : [], text: enabled ? text : '' };
+  });
+}
+
+export { tokenize } from './envelope.js';
+
+export { compareGeneratedBatch } from './pair.js';
+
+export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 'payment' | 'adjustment') {
+  const professional = generatedPair('837P');
+  const facility = generatedPair('837I', scenario === 'adjustment' ? 'adjustment' : 'balanced');
+  const zero = professional.claim.replaceAll('SYN-P*100','SYN-Z*100').replace('SYN-P-A','SYN-Z-A')
+    .replaceAll('000000101','000000105');
+  const extract = (text: string) => text.slice(text.indexOf('CLP*'), text.indexOf('SE*')).split('~').slice(0,-1);
+  const header = professional.remit.split('~').slice(0,8);
+  header[0] = header[0]!.replace('000000103','000000106');
+  header[3] = 'BPR*I*' + (scenario === 'payment' ? '194.99' : '195') + '*C*NON';
+  header[4] = 'TRN*1*TRACE-SYN-BATCH';
+  const segments = [...header, ...extract(facility.remit),
+    'CLP*' + (scenario === 'duplicate' ? 'SYN-P' : scenario === 'missing' ? 'SYN-OTHER' : 'SYN-Z') + '*1*100*0*100',
+    'SVC*HC:99213*100*0','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
+  return { claims: [professional.claim, facility.claim, zero],
+    remit: [...segments, 'SE*' + (segments.length - 1) + '*0001', 'GE*1*1', 'IEA*1*000000106',''].join('~') };
+}

@@ -79,10 +79,10 @@ export function ConnectionsEditor({
     <section className="connection-editor">
       <h2>Integration routes</h2>
       <p>
-        <strong>Partner access · Rezilient SFTP</strong>
+        <strong>Partner access · File exchange only</strong>
         <br />
-        Each organization has its own drop and pickup folders. Internal storage and test transport
-        options below do not grant partner access.
+        FinThrive drops 837 files and picks up 835 files through the planned S3 exchange.
+        Each partner uses separate inbound and outbound locations.
       </p>
       <p>
         Offline preview · Use placeholder hosts ending in .invalid and synthetic credential aliases

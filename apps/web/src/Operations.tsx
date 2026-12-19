@@ -1722,18 +1722,37 @@ export function Operations({ simulation }: { simulation: boolean }) {
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
       {tab === 'Benefits' && <BenefitLab />}
-      {tab === 'Settings' && allowed(role, 'configure') && <EdiTemplates disabled={!can('configure')} />}
       {tab === 'Settings' && (
-        <Profile key={data.version} data={data} save={send} disabled={!can('configure')} />
+        <SettingsMenu data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
     </main>
   );
 }
+function SettingsMenu({ data, save, editable, disabled }: {
+  data: Overview; save: (input: Action) => void; editable: boolean; disabled: boolean;
+}) {
+  const sections = [...(editable ? ['EDI templates'] : []), 'Environment & defaults', 'Integration routes'];
+  const [choice, select] = useState(sections[0]);
+  const active = sections.includes(choice) ? choice : sections[0];
+  return <>
+    <nav className="settings-sections" aria-label="Settings sections">
+      {sections.map(name => <button key={name} className="claim-button" aria-pressed={active === name}
+        onClick={() => select(name)}>{name}</button>)}
+    </nav>
+    {editable && <div hidden={active !== 'EDI templates'}><EdiTemplates disabled={disabled} /></div>}
+    <div hidden={active === 'EDI templates'}>
+      <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active === 'Integration routes'} />
+    </div>
+  </>;
+}
+
 function Profile({
+  routes,
   data,
   save,
   disabled,
 }: {
+  routes: boolean;
   data: Overview;
   save: (input: Action) => void;
   disabled: boolean;
@@ -1742,6 +1761,7 @@ function Profile({
   const valid = Settings.safeParse(draft);
   return (
     <section className="panel">
+      <div hidden={routes}>
       <h2>Environment and partner profile · v{data.version}</h2>
       <p>
         Refresh and scenario defaults apply to Operations. Partner routes are a planning preview
@@ -1797,11 +1817,15 @@ function Profile({
           </select>
         </label>
       </div>
+      </div>
+      <div hidden={!routes}>
       <ConnectionsEditor
         disabled={disabled}
         profiles={draft.connections}
         update={(connections) => set({ ...draft, connections })}
       />
+      </div>
+      <p>Save or reset applies to both environment defaults and integration routes.</p>
       {!valid.success && (
         <p role="alert">
           Check {valid.error.issues.map((x) => x.path.join('.')).join(', ')}. Use a SYN- identifier,
@@ -1816,7 +1840,7 @@ function Profile({
         >
           Save profile
         </button>
-        <button className="link" onClick={() => set(data.settings)}>
+        <button className="claim-button" onClick={() => set(data.settings)}>
           Reset changes
         </button>
       </div>

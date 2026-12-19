@@ -1,3 +1,6 @@
+import { EdiInspector } from './EdiInspector.js';
+import { EdiPair } from './EdiPair.js';
+import { EdiExamples } from './EdiExamples.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -174,6 +177,7 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
         <div><strong>{revision}</strong> · {draft.transport === 'Confirm' ? 'Transport pending' : draft.transport}
           <p>{transactions.filter((k) => draft[k]).map((k) => names[k]).join(' · ') || 'Choose a transaction'}</p>
         </div>
+        {!open && <button className="claim-button primary" onClick={() => { expand(true); changeSection('Explore format'); }}>Explore format</button>}
         <button className="claim-button" aria-expanded={open} onClick={() => expand(!open)}>
           {open ? 'Collapse template' : 'Review template'}
         </button>
@@ -201,9 +205,10 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
           {field('partner')}{field('employer')}{field('environment', ['Test', 'Production'])}
         </div>
         <div className="edi-tabs" role="group" aria-label="Template sections">
-          {['Transactions', 'Identifiers', 'Responses', 'Delivery'].map((tab) =>
+          {['Explore format', 'Transactions', 'Identifiers', 'Responses', 'Delivery', 'Test routes', 'Compare 835'].map((tab) =>
             <button className="claim-button" key={tab} aria-pressed={section === tab} onClick={() => changeSection(tab)}>{tab}</button>)}
         </div>
+        {section === 'Explore format' && <EdiInspector profile={draft} identify={() => changeSection('Identifiers')} />}
         {section === 'Transactions' && <div className="edi-fields">
           {transactions.map((k, i) => (
             <button className="edi-guide" key={k} disabled={older} aria-pressed={draft[k]}
@@ -229,6 +234,10 @@ function Editor({ library, disabled }: { library: EdiVersion[]; disabled: boolea
           {field('release', ['Confirm', 'Initiation', 'Settlement'])}
           {field('batching', ['Confirm', 'By payee', 'By payment', 'One claim'])}
         </div>}
+        {section === 'Compare 835' && <EdiPair key={JSON.stringify(draft)} profile={draft} />}
+        {section === 'Test routes' && (valid.success
+          ? <EdiExamples key={JSON.stringify(valid.data)} profile={valid.data} />
+          : <p>Complete the highlighted fields before testing routes.</p>)}
         {duplicate && <p role="alert">A template already exists for this partner, employer and environment. Select it from the library.</p>}
         {!valid.success && <p role="alert">Check the following fields · {problems.join(', ')}</p>}
         <div className="edi-actions">

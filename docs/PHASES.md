@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.30 manage partner exchange profiles and companion guide drafts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.34 exercise mixed remittance batches with zero-pay and ambiguous claim references · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,10 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.34** — Compare a multi-claim 835 with generated 837P and 837I sources, including zero payments and repeated references.
+- [x] **B2.33** — Expose selectable segments, elements and components with translated values and profile mapping.
+- [x] **B2.32** — Verify generated professional and institutional pairs by claim, service line, adjustments and payment totals.
+- [x] **B2.31** — Exercise both directions against fixed synthetic envelopes and show missing and conflicting identifiers in Settings.
 - [x] **B2.30** — Draft the companion guide and build versioned exchange settings with separate test and production plans.
 - [x] **B2.29** — Show verified receipt events, timestamps, linked originals and specific reasons for withholding a response.
 - [x] **B2.28** — Show a read-only simulated intake response from verified registration, duplicate and conflict evidence.

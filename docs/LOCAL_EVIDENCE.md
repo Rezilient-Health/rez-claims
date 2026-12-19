@@ -322,3 +322,21 @@ This read uses recorded evidence. The worker checks actual archive bytes during 
 ## December 18, 2026 — B2.30 partner settings
 
 After building and migrating an isolated synthetic database, run `node scripts/edi-template-drill.mjs`. Chromium exercised mobile and desktop layouts, downloads, copied profiles, role restrictions, stale saves, restore and audit history. Invalid guide versions and unsupported input fields were rejected. Active settings stayed unchanged. The supplied examples were reviewed separately and were never loaded into the sandbox. See [sample coverage](EDI_EXCHANGE_DRAFT.md).
+
+## December 18, 2026 — B2.31 synthetic profile comparison
+
+Ran the workspace build, npm test, scripts/edi-template-drill.mjs, test:control-pickup, scripts/claim-archive-drill.mjs --browser --restore and scripts/demo-scenarios.mjs. Verified each ID independently, reversed 835 addressing, excluded formats, guide differences, phone widths, unsaved test comparisons, and test usage conflicts with production. No real IDs were used. Receipt hash checks still run in the archive indexer. A generated example is never archive evidence.
+
+## December 18, 2026 — B2.32 sample remittance
+
+npm run check passed. The EDI browser drill exercised a generated two-line institutional payment, patient share, one cent difference, claim mismatch and payment mismatch. Replaced a fixed-width article and reran the phone checks successfully. These tests apply to the constrained synthetic dialect only. The partner institutional response is still unconfirmed.
+
+## December 18, 2026 — B2.33 field explorer and Settings sections
+
+The isolated EDI browser drill exercised ISA padding, empty NM1 elements, payer fields, dependent identity, procedure components, adjustment translation, production indicator rejection and local synthetic file clearing. A unique test reference did not appear in the observed URLs or request bodies. Unsaved profile and template inputs survived switching Settings sections. Checked 320 through 1280 pixels, with a separate 320-pixel preview check for all three sections. The X12 field names cover common positions only. A test indicator is not a privacy check. No sample content was committed or sent to a model.
+
+## December 18, 2026 — B2.34 batch comparison and local Settings refresh
+
+The normal 4311 preview was still on the prior interface. Verified a local backup by restoring and migrating a disposable copy before refreshing the local app. Counts matched before and after for runs, claims, receipts and audit events. Verified one visible Settings section at a time at 320, 390, 430 and 1366 pixels. Removed inherited fixed mobile navigation height that interfered with button clicks. The isolated browser drill also clicks all three sections at 659 and 1280 pixels.
+
+npm run check passed 275 tests. The Settings drill and all 24 Demo scenarios passed. Mixed batches preserve unrelated evidence across duplicate, missing and cross-payer mismatches. Both a one-cent payment discrepancy and an unbalanced line block the sample result. The generated comparison does not post payments or resolve claims.
