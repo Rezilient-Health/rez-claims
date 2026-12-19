@@ -329,6 +329,12 @@ export function claimLedgerIssue(ledger: LocalLedger | null | undefined, id: str
     ledger.issues.some((issue) => !issue.claim || issue.claim === id);
 }
 
+// Only failed checks cross the API boundary. Never include candidate IDs or names.
+export const PatientLinkProblem = z.enum([
+  'MISSING_LINK', 'REGISTRY', 'MEMBER', 'PAYER', 'RECEIPT', 'DUPLICATE_RECEIPT', 'ARCHIVE',
+]);
+export type PatientLinkProblem = z.infer<typeof PatientLinkProblem>;
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
@@ -402,6 +408,7 @@ export const LocalRuns = z.array(
         payment: z.string(),
         remit: z.string(),
         referenceIssues: z.array(ReferenceIssue).optional(),
+        patientLinkProblems: z.array(PatientLinkProblem).min(1).optional(),
         bankDispatch: z
           .discriminatedUnion('state', [
             z.object({ state: z.literal('PENDING'), authorizedAt: z.iso.datetime() }),

@@ -87,6 +87,7 @@ jobs:
       - run: node scripts/workspace-evidence-browser.mjs
       - run: node scripts/investigation-drill.mjs
       - run: node scripts/bank-review-browser.mjs
+      - run: node scripts/patient-link-browser.mjs
       - run: node scripts/remittance-lines-browser.mjs
       - run: node scripts/payment-rehearsal-browser.mjs
       - run: node scripts/recovery-status-browser.mjs

@@ -475,3 +475,13 @@ The general 835 mismatch filter still includes these claims. Specific service fi
 If **Verify 835 review history** appears, open **Operations service review → Audit trail**. Check that the saved service review belongs to the claim and original 835 and that the audit event identifies the Operations role. Restore missing evidence from a verified backup before continuing. Another confirmation cannot replace the missing record. A matching 835 alone cannot clear this hold.
 
 A changed 835 requires fresh review. Once the original verified evidence is restored, earlier findings remain in the claim history. The normal response checks and Finance reconciliation still apply. Never resend the 835 or repeat a payout to repair an audit gap.
+
+### Patient link verification in Local claims
+
+When a claim shows **Check patient link**, open **Patient and coverage**. The summary shows the first failed check and the count of additional findings. Expand the card to review every finding. Both assisted and manual guidance direct the hold to Operations.
+
+- For a missing or conflicting registry link, compare the individual identifier with the record created at intake. Shared subscriber coverage cannot establish an individual match.
+- For a member or payer discrepancy, compare the original 837 with the recorded submission and eligibility evidence for the service date.
+- For receipt, duplicate or archive discrepancies, establish the original receipt and verify the archive before relying on the linked file.
+
+The comparison uses synthetic fixture identities and stored receipt metadata. A reference mismatch does not by itself prove the archived bytes changed. The hold hides the patient link and coverage. It never edits a registry record, chooses an MPI identity or approves a payment. After authorized recovery of the original evidence, refresh and confirm all findings have cleared before continuing review.

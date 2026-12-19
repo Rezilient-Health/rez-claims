@@ -396,3 +396,7 @@ Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.m
 ### B2.46 · Identity context for generated remittances
 
 Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.mjs` browser exercise. The examples use one synthetic subscriber across self and dependent claims. Test payer and reference uniqueness before comparing party IDs. Conflicting provider, subscriber or patient evidence must suppress line comparisons and point to the corresponding fields on each side. Reorder a mixed batch and confirm only the conflicting claim requires review. Missing IDs, malformed hierarchy, party role substitution and ambiguous dependent identity must fail closed. No external registry or provider lookup runs.
+
+### B2.47 · Patient link holds
+
+Run `node scripts/patient-link-browser.mjs` against the local test server. The drill creates a disposable database and exercises missing and conflicting registry links, member and payer substitution, receipt mismatch, duplicate intake and archive reference mismatch. Each fault must reach the worklist, hide patient and coverage links and block approval without changing the original version or claim events. Combined findings must appear on the same patient evidence card at desktop and phone widths. Assisted and manual guidance must agree. Restoring the original evidence clears the issue and leaves a separate reviewer approval.

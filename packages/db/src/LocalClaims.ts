@@ -4,7 +4,7 @@ import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
 import { claimLedgerIssue, escalationTiming, type RegistryQuery } from '@rez-claims/contracts';
-import { patientLinkIssues } from './patientLinkIssues.js';
+import { patientLinkFindings, patientLinkIssues } from './patientLinkIssues.js';
 import { claimsPatients, registryPage } from './claimsPatients.js';
 import { confirmDispatch, dispatchStep } from './bankDispatch.js';
 import {
@@ -2521,7 +2521,8 @@ export function createLocalClaims(
             tx,
             runs.map((r) => r.reference_version),
           );
-          const patients = await patientLinkIssues(tx, batch_id.in);
+          const patientFindings = await patientLinkFindings(tx, batch_id.in);
+          const patients = new Set(patientFindings.keys());
           const { issues: bankProblems, approvalAudit } = await bankFindings(tx, { batches: batch_id.in });
           const pending = new Map<string, PendingReply>();
           const replyIssues = await responseIssues(tx, { batches: batch_id.in }, pending);
@@ -2551,6 +2552,7 @@ export function createLocalClaims(
                 duplicateOf: duplicates.links.get(c.id),
                 serviceReviews: serviceReviews.filter(r => r.claim_id === c.id),
                 patientIssue: patients.has(c.id),
+                patientLinkProblems: patientFindings.get(c.id),
                 bankDispatch: dispatches.get(c.id),
                 bankIssue: bankProblems.has(c.id),
                 approvalAuditIssue: approvalAudit.has(c.id),
@@ -2634,6 +2636,7 @@ export function createLocalClaims(
               ? { comparisonIssue: true } : {}),
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
             ...(c.parsed === undefined ? { submissionIssue: true } : {}),
+            ...(c.patientIssue ? { patientLinkProblems: c.patientLinkProblems } : {}),
             personId: c.patientIssue || c.parsed === undefined ? null : c.person_id,
             ...(label && c.parsed !== undefined && !c.patientIssue
               ? {

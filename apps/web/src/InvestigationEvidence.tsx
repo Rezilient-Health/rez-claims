@@ -1,3 +1,4 @@
+import { patientLinkGuidance } from './PatientLinkEvidence.js';
 import { comparisonAdvice, comparisonWarning, ComparisonEvidence } from './ComparisonEvidence.js';
 import { useId, useState } from 'react';
 import type { Claim, LocalReview, LocalRuns } from '@rez-claims/contracts';
@@ -49,6 +50,7 @@ function rate(result: Result) {
 }
 
 function explain(c: Local) {
+  if (c.patientLinkProblems?.length) return patientLinkGuidance(c);
   const review = c.review;
   if (!c.submission || !review)
     return 'The submitted claim or its review is missing. Verify intake before acting.';

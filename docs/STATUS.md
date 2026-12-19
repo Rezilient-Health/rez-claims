@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.46 compare synthetic billing provider and subscriber context before matching claim references · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.45 verify professional and institutional line mappings against synthetic 837 transactions |
-| Current item | B2.46 compare synthetic billing provider and subscriber context before matching claim references |
+| Previous item | B2.46 compare synthetic billing provider and subscriber context before matching claim references |
+| Current item | B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / b1c2fce |
-| Scope / paths | RP-1724 · Synthetic identity checks for professional, institutional and mixed 837 and 835 examples |
-| Next concrete step | Explain the specific patient registry, payer or archived 837 check behind a patient-link hold without exposing unverified identities |
-| Next item in phase | B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links |
-| Next queued package | B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links |
+| Branch / base | feat/remittance-field-evidence / 3ecf58c |
+| Scope / paths | RP-1724 · Non-Demo claim identity holds and action guidance |
+| Next concrete step | Carry the specific failed checks into Operations worklist navigation and prevent suspect receipt links from being presented as verified |
+| Next item in phase | B2.48 verify patient-link evidence across Operations worklists and receipt navigation |
+| Next queued package | B2.48 verify patient-link evidence across Operations worklists and receipt navigation |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.46 evidence below. |
+| Verification | See dated B2.47 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 64 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 431 commits through `b1c2fce`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 65 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 432 commits through `3ecf58c`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1814,3 +1814,7 @@ RP-1724 · Generated 837P and 837I service checks distinguish original and paid 
 ### December 18, 2026 — B2.46 compare synthetic billing provider and subscriber context before matching claim references — awaiting_review
 
 RP-1724 · Linked 837 and 835 examples now require unique references and matching provider, subscriber and patient context. Conflicts show source fields and withhold service comparisons. Build, 283 automated tests, isolated desktop and mobile template checks, 24 Demo scenarios and local port 4311 checks passed with all 1,128 claims retained. Direct payment is a synthetic assumption. Partner mappings, MPI linkage and identity ownership remain open.
+
+### December 18, 2026 — B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links — awaiting_review
+
+RP-1724 · Non-Demo patient evidence now distinguishes seven failures. Combined registry and payer faults show both findings in the evidence card. Assisted and manual guidance agree. Build, 283 tests, isolated identity and remittance drills, 24 Demo claims and port 4311 checks passed. All nine concurrent reads succeeded. Local API, worker and web healthy with 1,128 claims preserved. No MPI link, ownership decision or automatic correction.

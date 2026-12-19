@@ -1,6 +1,6 @@
 # rez-claims
 
-**B2.46 compare synthetic billing provider and subscriber context before matching claim references · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| B2.45 verify professional and institutional line mappings against synthetic 837 transactions | B2.46 compare synthetic billing provider and subscriber context before matching claim references · awaiting_review | Explain the specific patient registry, payer or archived 837 check behind a patient-link hold without exposing unverified identities | B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links |
+| B2.46 compare synthetic billing provider and subscriber context before matching claim references | B2.47 expose synthetic intake identity conflicts in the reviewer workflow without changing patient links · awaiting_review | Carry the specific failed checks into Operations worklist navigation and prevent suspect receipt links from being presented as verified | B2.48 verify patient-link evidence across Operations worklists and receipt navigation |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

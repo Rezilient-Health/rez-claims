@@ -1,3 +1,4 @@
+import { patientLinkGuidance } from './PatientLinkEvidence.js';
 import { localLedgerHold } from './claimTasks.js';
 import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
 import { rejectionReview } from '@rez-claims/contracts';
@@ -83,7 +84,7 @@ export function journey(c: Claim, b: Batch) {
   function guide(): [string, string] {
     if (issues.includes('PATIENT_LINK_MISMATCH')) {
       const [title, , step] = notes.PATIENT_LINK_MISMATCH!;
-      return [title, step];
+      return [title, patientLinkGuidance(c) ?? step];
     }
     if (c.acknowledgmentIssue) {
       const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;

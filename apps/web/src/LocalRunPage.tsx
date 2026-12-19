@@ -1,3 +1,4 @@
+import { PatientLinkEvidence, patientLinkSummary } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
 import { needsPricingRecovery, serviceLabels } from './claimTasks.js';
 import { ledgerMatches, payoutReview, registerHoldReason, remittanceLinesAgree } from '@rez-claims/contracts';
@@ -930,6 +931,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         c.version,
                         role,
                         c.referenceIssues?.join(),
+                        c.patientLinkProblems?.join(),
                         c.acknowledgmentIssue,
                         c.bankIssue,
                         c.approvalAuditIssue,
@@ -1313,7 +1315,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         kind="identity"
                         title="Patient and coverage"
                         finding={
-                          !c.personId
+                          c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
+                            ? patientLinkSummary(c)
+                            : !c.personId
                             ? 'Claims identity unavailable'
                             : c.coverageLabel
                               ? c.coverageLabel === 'No coverage'
@@ -1322,7 +1326,9 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                               : 'Claims patient linked'
                         }
                       >
-                        {c.personId ? (
+                        {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH') ? (
+                          <PatientLinkEvidence claim={c} />
+                        ) : c.personId ? (
                           <>
                             {c.coverageLabel && (
                               <p>Simulated employer coverage · {c.coverageLabel}</p>
@@ -1344,11 +1350,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                             )}
                           </>
                         ) : (
-                          <p>
-                            {c.referenceIssues?.includes('PATIENT_LINK_MISMATCH')
-                              ? 'Patient details are hidden until the original link is verified.'
-                              : 'No verified synthetic person identifier was available at intake.'}
-                          </p>
+                          <p>No verified synthetic person identifier was available at intake.</p>
                         )}
                       </EvidenceCard>
                       {c.review && (
