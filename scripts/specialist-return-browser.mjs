@@ -64,8 +64,13 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       assert.ok(text.x + text.width <= page.viewportSize().width, 'Label fits the viewport');
     };
     await checkLayout(page);
-    await button('Write follow-up').click();
+    assert.equal(await page.getByRole('link', { name: 'Review exception' }).count(), 0);
+    await button('Investigate with AI').click();
+    await confirmEvidence(panel);
+    await panel.getByRole('button', { name: 'Write follow-up' }).click();
+    await panel.waitFor({ state: 'hidden' });
     const field = page.getByLabel('Specialist note', { exact: true });
+    await page.locator("#specialist-response:not([readonly])").waitFor();
     assert.equal(await field.inputValue(), '');
     assert.equal(await page.getByText(/draft has been preserved/).count(), 0);
     const saved = await current();
@@ -96,13 +101,11 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await page.setViewportSize({ width, height: 760 });
       await checkLayout(panel);
       const action = await resolve.boundingBox();
-      const next = await panel.getByRole('link', { name: 'Review exception' }).boundingBox();
+      const next = await panel.getByRole('button', { name: 'Write follow-up' }).boundingBox();
+      assert.equal(await panel.getByRole('link', { name: 'Review exception' }).count(), 0);
       assert.equal(next.height, action.height);
-      assert.equal(await panel.getByRole('button', { name: 'Write specialist follow-up' }).count(), 0);
-      assert.equal(await panel.getByRole('link', { name: 'Review exception' }).getAttribute('href'),
-        '/operations?tab=Exceptions&run=' + batch + '&claim=' + id);
-      assert.ok(Math.abs(next.width - action.width) <= 1, 'Action widths match');
-      assert.ok(action.y >= next.y + next.height + 8, 'Return and exception actions are separated');
+      assert.ok(Math.abs(next.width - action.width) <= 1);
+      assert.ok(next.y >= action.y + action.height + 8);
     }
     await panel.getByText('I verified the service and rate against the schedule.').click();
     assert.ok(await resolve.isEnabled());
@@ -130,7 +133,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const csv = await readFile(await (await download).path(), 'utf8');
     assert.ok(csv.includes('Simulation'));
     assert.ok(csv.includes('DECLINED'));
-    assert.equal(csv.split('REVIEWED').length - 1, 4);
+    assert.equal(csv.split('REVIEWED').length - 1, 5);
     await history.getByText('AI suggestion declined', { exact: true }).waitFor();
     await history.getByLabel('Review confirmation report scope').selectOption('run');
     const full = page.waitForEvent('download');

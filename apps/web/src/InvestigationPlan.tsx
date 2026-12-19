@@ -37,7 +37,7 @@ export type InvestigationContext =
       batch: string;
       editing: boolean;
       saved: string | undefined;
-      resolution: ReactNode;
+      resolution: ((onWrite: () => void) => ReactNode) | null;
       openSpecialist: () => void;
       acceptNote: (command?: Update) => void;
       claim: Local;
@@ -426,7 +426,7 @@ export function InvestigationPlan({
                 the claim.
               </p>
             )}
-            {context.resolution || fallback}
+            {context.resolution?.(() => close(true)) ?? fallback}
           </>
         ) : (
           <>

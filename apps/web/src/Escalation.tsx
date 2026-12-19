@@ -115,7 +115,7 @@ export function Escalation({
                 until {human(claim.owner!)} verifies the finding. Only a specialist can transfer or
                 return it.
               </p>}
-              <div className="run-actions">
+              {!resolution && <div className="run-actions">
                 {draft && !saved && (
                   <button
                     type="button"
@@ -134,7 +134,7 @@ export function Escalation({
                 >
                   {saved ? 'Write follow-up' : 'Discard draft and write my own'}
                 </button>
-              </div>
+              </div>}
             </>
           ) : (
             <>

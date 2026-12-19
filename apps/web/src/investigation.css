@@ -344,3 +344,9 @@
 .decision-check p {
   padding: 0 14px 10px;
 }
+
+.investigation .pricing-return .pricing-actions .claim-button {
+  background: white;
+  color: #174bd1;
+  border: 1px solid #afc6ff;
+}

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.54 separate investigation evidence, recommendation and decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.54a simplify the verified Pricing follow-up actions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.53 record specialist review confirmations for audit and reporting |
-| Current item | E2.54 separate investigation evidence, recommendation and decision |
+| Previous item | E2.54 separate investigation evidence, recommendation and decision |
+| Current item | E2.54a simplify the verified Pricing follow-up actions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-investigation-steps / 2e4e227 |
-| Scope / paths | RP-1743 · Guided investigation in Demo and Local Claims with access to reviewed evidence and decisions |
-| Next concrete step | Validate a declined suggestion and a confirmed specialist return in the claim audit export |
+| Branch / base | feat/claims-investigation-steps / a1d9db1 |
+| Scope / paths | RP-1743 · Pricing follow-up in the sidebar and investigation drawer |
+| Next concrete step | Verify the two follow-up options on a saved zero-payment finding |
 | Next item in phase | E2.55 verify team handoffs from the review queue across mobile layouts |
 | Next queued package | E2.55 verify team handoffs from the review queue across mobile layouts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.54 evidence below. |
+| Verification | See dated E2.54a evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1895,3 +1895,7 @@ RP-1743 · Assisted and manual specialist returns require explicit confirmation 
 ### December 19, 2026 — E2.54 separate investigation evidence, recommendation and decision — awaiting_review
 
 RP-1743 · Actionable investigations start with evidence and explicit confirmation. Reviewers can revisit the evidence before or after declining, or proceed to a separate confirmation. Local Claims records sign-off and decline without changing the claim revision. Demo choices stay in the walkthrough. The audit CSV includes evidence references and the reviewer identity when available. Verified 285 tests, signed role and stale evidence checks, all 24 Demo claims, isolated Operations and a zero-pay decline followed by a separate specialist return. Inspected desktop and phone screenshots. The local migration retained 1,128 claims without backfilling decisions.
+
+### December 19, 2026 — E2.54a simplify the verified Pricing follow-up actions — awaiting_review
+
+RP-1743 · Removed the duplicate exception shortcut from the Pricing decision. Both surfaces show resolution first and manual follow-up second. Desktop and 320px screenshots confirmed matching widths, an outlined secondary action and wrapped checkbox text. Browser checks at 320, 390, 430 and 1440px verified the two actions, protected draft, explicit return, hold and audit CSV.
