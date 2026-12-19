@@ -88,6 +88,7 @@ try {
     .waitFor();
   await p.reload();
   await p.getByLabel('Specialist note').fill('Reviewed rate evidence');
+  await p.getByLabel(/I reviewed the claim evidence/).check();
   await click('Resolve and return to review');
   await p.locator('.case-resolution').getByText('Reviewed rate evidence').waitFor();
   assert.equal(await p.getByRole('button', { name: 'Approve as priced' }).count(), 0);

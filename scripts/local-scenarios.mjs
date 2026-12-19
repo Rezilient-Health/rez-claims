@@ -39,7 +39,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
                 assert.equal((await get(name)).owner, team[name]);
                 await assert.rejects(act('approve'));
                 await act('review_update', {
-                  operation: 'RETURN',
+                  operation: 'RETURN', confirmedReview: 'CLAIM_EVIDENCE',
                   owner: 'REVIEWER',
                   note: 'Await corrected evidence.',
                 });

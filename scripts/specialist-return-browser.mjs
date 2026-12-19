@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createReceiptStore } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
@@ -40,6 +41,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       const region = scope.getByRole('region', { name: 'Pricing resolution' });
       const checkbox = region.getByRole('checkbox', { name: /I verified the service/ });
       await checkbox.waitFor();
+      await checkbox.scrollIntoViewIfNeeded();
       const box = await checkbox.boundingBox();
       const text = await region.locator('label span').boundingBox();
       assert.ok(Math.abs(box.y - text.y) <= 2, 'Checkbox aligns with the first text line');
@@ -54,7 +56,13 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const saved = await current();
     assert.equal(saved.updates.at(-1).note, finding);
     assert.equal(saved.escalated, true);
+    const manual = button('Resolve and return to review');
+    const confirmation = page.getByLabel(/I reviewed the claim evidence/);
+    assert.ok(await manual.isDisabled());
+    await confirmation.check();
     await field.fill('Review still pending.');
+    assert.ok(await manual.isDisabled());
+    assert.equal(await confirmation.isChecked(), false);
     await button('Investigate with AI').click();
     await panel.getByText(/draft has been preserved/).waitFor();
     assert.equal(await panel.getByLabel('Pricing resolution').count(), 0);
@@ -92,6 +100,21 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await button('Investigate with AI').click();
     await panel.getByRole('link', { name: 'Review exception' }).waitFor();
     assert.equal(await panel.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    await audit.click();
+    await history.getByText('Review confirmed', { exact: true }).waitFor();
+    await history.getByText('I verified the service and rate against the schedule.').waitFor();
+    const download = page.waitForEvent('download');
+    await history.getByRole('button', { name: 'Export review confirmations' }).click();
+    const csv = await readFile(await (await download).path(), 'utf8');
+    assert.ok(csv.includes('Simulation'));
+    await history.getByLabel('Review confirmation report scope').selectOption('run');
+    const full = page.waitForEvent('download');
+    await history.getByRole('button', { name: 'Export review confirmations' }).click();
+    assert.equal((await full).suggestedFilename(), 'synthetic-review-audit-' + batch + '.csv');
+    assert.equal(await readFile(await (await full).path(), 'utf8'), csv);
+    assert.ok(csv.includes('I verified the service and rate against the schedule.'));
     const result = await current();
     assert.deepEqual(result.updates.slice(-3).map(u => u.action), ['ESCALATE', 'NOTE', 'RETURN']);
     assert.equal(result.updates.at(-1).acting_role, 'PRICING');

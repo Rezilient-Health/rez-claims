@@ -191,7 +191,13 @@ export async function comparisonQueue(tx: Tx, batch?: string) {
 
 export async function checkedUpdates(tx: Tx, claims: string[]) {
   const where = { claim_id: { in: claims } };
-  const updates = await tx.local_review_actions.findMany({ where, orderBy: { revision: 'asc' } });
+  const updates = await tx.local_review_actions.findMany({
+    where, orderBy: { revision: 'asc' },
+    include: { confirmation: { select: {
+      statement: true, event_id: true,
+      event: { select: { employee_id: true, employee_role: true } },
+    } } },
+  });
   const links = await checkedComparisons(tx, where);
   const byRevision = new Map(links.map((l) => [l.claim + '/' + l.revision, l.result]));
   const next = successors(links);

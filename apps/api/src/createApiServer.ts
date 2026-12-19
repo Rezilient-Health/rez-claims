@@ -12,7 +12,7 @@ import {
   EdiChange, EdiLibrary, EdiVersion,
   ScheduleBatch,
   PaymentAuditQuery,
-  localPaymentAuditCsv,
+  localPaymentAuditCsv, reviewAuditCsv,
   mayExportPaymentAudit,
   ScheduleLines,
   ScheduleCoverage,
@@ -350,6 +350,25 @@ export function createApiServer(
         response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
         response.end(contents);
       };
+      if (local && request.method === 'GET' && path === '/api/review-audit.csv') {
+        if (!['admin', 'observer', 'sandbox'].includes(role))
+          return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const runScope = params.get('scope') === 'run';
+        const parsed = runScope ? ScheduleBatch.safeParse({ batch: params.get('batch') })
+          : PaymentAuditQuery.safeParse(Object.fromEntries(params));
+        if (!parsed.success || params.size !== 2) return send(400, { error: 'invalid_scope' });
+        const { batch } = parsed.data;
+        const claim = runScope ? 'run' : params.get('claim')!;
+        const result = await readForSession(local.list(undefined, batch, false));
+        if (!result) return;
+        const runs = LocalRuns.parse(result.data);
+        if (runs.length !== 1 || runs[0]?.id !== batch)
+          return send(404, { error: 'batch_unavailable' });
+        const report = reviewAuditCsv(runs[0], claim);
+        if (!report) return send(404, { error: 'no_review_returns' });
+        return csv('synthetic-review-audit-' + (runScope ? batch : claim), report);
+      }
       if (
         local &&
         request.method === 'GET' &&

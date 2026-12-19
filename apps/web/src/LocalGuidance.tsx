@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ownsEscalation,
+  ownsEscalation, reviewStatements,
   savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
@@ -62,7 +62,7 @@ export function LocalGuidance({
     claim.review.total === 0 && !investigationBlocker(claim) ? (
       <PricingReturn exceptionUrl={'/operations?tab=Exceptions&run=' + batch + '&claim=' + claim.id}
         disabled={disabled} onReturn={(note) => submit({
-        action: 'review_update', operation: 'RETURN', owner: 'REVIEWER',
+        action: 'review_update', operation: 'RETURN', owner: 'REVIEWER', confirmedReview: 'SERVICE_RATE',
         id: claim.id, version: claim.version, note,
       })} />
     ) : null;
@@ -135,7 +135,7 @@ function PricingReturn({ disabled, onReturn, exceptionUrl }: {
       <label>
         <input type="checkbox" checked={verified} disabled={disabled}
           onChange={(event) => setVerified(event.currentTarget.checked)} />
-        <span>I verified the service and rate against the schedule.</span>
+        <span>{reviewStatements.SERVICE_RATE}</span>
       </label>
       <div className="pricing-actions">
         <Link className="claim-button" to={exceptionUrl}>Review exception</Link>

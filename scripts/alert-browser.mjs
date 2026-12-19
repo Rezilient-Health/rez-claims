@@ -180,6 +180,7 @@ await browserSandbox((lab) =>
       const update = async (role, operation, owner) => {
         await store.command({
           action: 'review_update', id: held.id, version: version++, operation, owner,
+          ...(operation === 'RETURN' && { confirmedReview: 'CLAIM_EVIDENCE' }),
           note: 'Check the synthetic service date.',
         }, role);
       };

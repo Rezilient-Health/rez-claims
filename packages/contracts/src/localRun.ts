@@ -65,6 +65,12 @@ export const exchangeScenarios = [
   'unlisted',
 ] as const;
 export type Scenario = (typeof scenarios)[number];
+export const reviewStatements = {
+  SERVICE_RATE: 'I verified the service and rate against the schedule.',
+  CLAIM_EVIDENCE: 'I reviewed the claim evidence and confirm my findings.',
+} as const;
+export const ReviewConfirmation = z.enum(['SERVICE_RATE', 'CLAIM_EVIDENCE']);
+
 export const reviewTeams = ['REVIEWER', 'BENEFITS', 'PRICING'] as const;
 export const LineProposal = z.strictObject({
   lineNo: z.int().positive(),
@@ -154,6 +160,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('review_update'),
+    confirmedReview: ReviewConfirmation.optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
@@ -219,7 +226,8 @@ export const LocalCommand = z.discriminatedUnion('action', [
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),
-]);
+]).refine(c => c.action !== 'review_update' ||
+  (c.operation === 'RETURN') === (c.confirmedReview !== undefined));
 export type LocalCommand = z.infer<typeof LocalCommand>;
 export const LocalReview = z.object({
   roster: z.uuid(),
@@ -366,6 +374,11 @@ export const LocalRuns = z.array(
             revision: z.int(),
             action: z.string(),
             owner: z.enum(reviewTeams),
+            confirmation: z.object({
+              event_id: z.uuid(),
+              statement: z.string().max(160),
+              event: z.object({ employee_id: z.uuid().nullable(), employee_role: z.string().nullable() }),
+            }).nullable().optional(),
             acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
             comparisonStatus: ComparisonStatus.optional(),
@@ -555,3 +568,29 @@ export const WorkPage = z.object({
     .max(10),
 });
 export type WorkPage = z.infer<typeof WorkPage>;
+
+// Keep legacy returns visible without implying a checkbox was selected.
+// Exclude free-text notes, patient details and source file contents.
+export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
+  const returns = batch.claims
+    .filter(c => claimId === 'run' || c.id === claimId)
+    .flatMap(claim => claim.updates.filter(u => u.action === 'RETURN').map(u => ({ claim, u })))
+    .sort((a, b) => a.u.at.localeCompare(b.u.at) || a.claim.id.localeCompare(b.claim.id) ||
+      a.u.revision - b.u.revision);
+  if (!returns.length) return;
+  const rows = returns.map(({ claim, u }) => {
+    const recorded = u.confirmation;
+    return [batch.id, claim.id, u.revision, u.at, u.acting_role ?? '', u.owner,
+      recorded ? 'Confirmed' : 'Not recorded', recorded?.statement ?? '',
+      recorded?.event_id ?? '', recorded ? recorded.event.employee_id ? 'Employee' : 'Simulation' : '',
+      recorded?.event.employee_id ?? '', recorded?.event.employee_role ?? '', u.actor_id];
+  });
+  return [
+    'batch_id,claim_id,revision,returned_at_utc,specialist_role,returned_to,review_status,statement,event_id,identity_type,employee_id,employee_role,actor_reference',
+    ...rows.map(row => row.map(value => {
+      const text = String(value);
+      if (/^\s*[=+@-]/.test(text)) throw Error('Invalid review field');
+      return '"' + text.replaceAll('"', '""') + '"';
+    }).join(',')),
+  ].join('\r\n') + '\r\n';
+}

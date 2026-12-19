@@ -711,6 +711,7 @@ try {
   await p.reload();
   await button('Claim actions').click();
   await p.getByLabel('Specialist note').fill('Keep the original visit rate.');
+  await p.getByLabel(/I reviewed the claim evidence/).check();
   await button('Resolve and return to review').click();
   await p.locator('.local-drawer').waitFor({ state: 'detached' });
   await button('Claim actions').click();
@@ -1883,6 +1884,7 @@ try {
   assert.equal(await specialistField.inputValue(), '');
   assert.deepEqual(await snapshotRun(), beforeFollowUp);
   await p.getByLabel('Specialist note').fill('Rate missing. Keep on hold for review.');
+  await p.getByLabel(/I reviewed the claim evidence/).check();
   await button('Resolve and return to review').click();
   await p.getByText(/The escalation is closed/).waitFor();
   await p.locator('main.runs').getByRole('link', { name: 'Review queue' }).click();
