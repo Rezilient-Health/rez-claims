@@ -384,3 +384,7 @@ The complete restore preserves two historical decisions and their attribution. A
 ### B2.43 · Historical 835 service review
 
 Run `npm run test:handoff` with the disposable PostgreSQL rehearsal. The version 9 manifest covers the historical line discrepancy, claim and document, review revision, evidence key, employee, role and audit timestamp. The test re-exports an isolated copy without the service review or its audit event and supplies the matching dump checksum while retaining the original review fingerprint. Verification must fail. A complete restore must publish one pending 835 across two worker passes and retain the original simulated $125 settlement. Only a verified version 9 result exposes the service review check on the recovery panel.
+
+### B2.44 · Interrupted acknowledgment recovery
+
+Run `npm run test:restore` for the PostgreSQL acknowledgment restore drill. A separate dump for each pending 999 and 277CA is restored with and without an existing outbound file. The test changes the other acknowledgment's publication actor after startup. Verification, confirmation and worker delivery must all stop, Operations must surface the discrepancy and a restart must fail until the audit is restored. With valid evidence, two worker passes must preserve existing file timestamps, restore the expected digests and leave one worker publication per document. Approval remains a separate reviewer action. These checks cover synthetic JSON acknowledgments and do not establish partner X12 conformance.

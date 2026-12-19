@@ -285,3 +285,7 @@ In the signed loopback rehearsal, open **Finance** alerts and review the affecte
 In **Review queue → Payment**, filter by Finance. **Check bank confirmation** opens the existing instruction for lookup. **Review rejected payout** keeps the reservation visible. The same two filters are available in the Local Claims worklist. Neither case belongs in the new payout queue. Open **Audit trail** to compare the recorded authorization and rejection. Missing, duplicate or incorrectly attributed evidence routes the claim to bank history verification.
 
 These statuses also appear as exceptions in the payment register while unresolved. The role-only sandbox continues to offer simulated settlements for claims without a connected bank instruction.
+
+### Interrupted intake acknowledgments
+
+A pending 999 or 277CA keeps approval on hold. If Operations shows **Acknowledgment mismatch**, inspect both responses for that receipt. A conflicting worker audit, delivery channel or digest on either response blocks publication of its counterpart. Preserve the files and compare the records with the trusted backup before restarting. Never clear a sent flag or fabricate a publication event to force a retry. After recovery, confirm one publication per document and the original receipt link before continuing review.

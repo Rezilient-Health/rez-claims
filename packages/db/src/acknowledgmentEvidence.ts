@@ -12,6 +12,7 @@ export async function verifyAcknowledgments(
   claimId: string,
   exchangeId?: string,
   pending?: Response,
+  confirming = false,
 ) {
   const claim = await tx.local_claims.findFirst({
     where: {
@@ -40,7 +41,6 @@ export async function verifyAcknowledgments(
   };
   const source = row.canonical ? parseCanonicalClaim(row.canonical).source : null;
   if (intakeProblems(row, source, pending).length) throw Error('INVALID_ACKNOWLEDGMENT');
-  if (pending) return;
   // Decisions require evidence for both acknowledgments, including a unique
   // publication by the worker. An unsent or incomplete set cannot qualify.
   const audits = await tx.audit_events.findMany({
@@ -51,7 +51,16 @@ export async function verifyAcknowledgments(
     },
     select: { entity_id: true, actor: true, action: true },
   });
-  if (publicationProblems(row.documents, audits, !!exchangeId, false).length)
+  // During confirmation only this document has just been marked sent inside
+  // the transaction. Its audit follows this check. Never exempt its sibling.
+  let documents = row.documents;
+  if (pending) {
+    const current = documents.find(d => d.id === pending.id);
+    if (!current || !!current.sent_at !== confirming || audits.some(a => a.entity_id === current.id))
+      throw Error('INVALID_ACKNOWLEDGMENT');
+    if (confirming) documents = documents.filter(d => d.id !== current.id);
+  }
+  if (publicationProblems(documents, audits, !!exchangeId, !!pending).length)
     throw Error('INVALID_ACKNOWLEDGMENT');
 }
 

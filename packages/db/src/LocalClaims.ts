@@ -585,6 +585,7 @@ export function createLocalClaims(
       payload: unknown;
       sha256: string | null;
     },
+    confirming = false,
   ) {
     // A publication and its audit event commit together. Conflicting evidence
     // must never cause a second transport call or a second success record.
@@ -596,7 +597,10 @@ export function createLocalClaims(
       }))
     )
       throw Error('PUBLICATION_AUDIT_MISMATCH');
-    if (doc.kind !== '835') return verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc);
+    if (doc.kind !== '835') {
+      if (doc.sha256 !== null) throw Error('INVALID_ACKNOWLEDGMENT');
+      return verifyAcknowledgments(tx, doc.claim_id, exchangeId, doc, confirming);
+    }
     const claim = await tx.local_claims.findFirstOrThrow({
       where: {
         id: doc.claim_id,
@@ -2943,7 +2947,7 @@ export function createLocalClaims(
         if (!changed.count) return;
         // Revalidate on the committing transaction. If evidence changed after
         // preflight, roll back the sent flag and retain the original document ID.
-        await checkOutbound(tx, doc);
+        await checkOutbound(tx, doc, true);
         await tx.audit_events.create({
           data: {
             entity: 'local_document',
