@@ -137,7 +137,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.investigation .investigation-plan button {
+.investigation .investigation-plan button:where(:not(.edi-evidence *)) {
   min-height: 44px;
   max-width: 100%;
   white-space: normal;

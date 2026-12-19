@@ -145,12 +145,37 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
       assert.equal(await page.locator('summary').filter({ hasText: 'Review 837P' }).count(), 0);
       const analyze = page.getByRole('button', { name: 'Analyze 837' });
       assert.equal(await analyze.count(), 0);
+      const rates = page.locator('[data-evidence="rates"]');
+      const sourceButton = rates.getByRole('button', { name: 'View line 1 in 837' });
+      await rates.locator(':scope > summary').click();
+      assert.equal(await sourceButton.count(), 0);
+      const viewer = page.getByRole('dialog', { name: 'Received 837' });
+      await change(personId, { ...canonical, lines: canonical.lines.map(l => ({
+        ...l, code: 'CHANGED', units: '4', modifiers: ['XX'],
+      })) });
+      await page.reload();
+      await rates.locator(':scope > summary').click();
+      await sourceButton.click();
+      const comparison = viewer.getByRole('region', { name: 'Service comparison' });
+      await comparison.getByText('Original · VISIT').waitFor();
+      await comparison.getByText('Recorded · CHANGED').waitFor();
+      await comparison.getByText('Recorded · XX').waitFor();
+      await comparison.getByText('Recorded · 4').waitFor();
+      await viewer.getByText('5 · LX · Service line').waitFor();
+      await checkPhonePanel(page, viewer);
+      await viewer.getByText('Close analysis').click();
+      await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await change(personId);
       await page.reload();
       await card.locator('summary').click();
       await card.getByText('Claims patient ID · ' + personId).waitFor();
       assert.equal(await findings.count(), 0);
-      const viewer = page.getByRole('dialog', { name: 'Received 837' });
+      await rates.locator(':scope > summary').click();
+      await sourceButton.click();
+      await comparison.getByText(/Recorded service matches/).waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      await sourceButton.waitFor();
       await analyze.click();
       await viewer.getByText(/Verified synthetic receipt/).waitFor();
       await viewer.locator('.x12-detail').getByText(canonical.claimReference, { exact: true }).waitFor();

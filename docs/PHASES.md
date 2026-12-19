@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.50 verify service line evidence and link receipt lines to their LX segments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.51** — Open original line evidence from the reviewer and Demo cards, show field-level differences and keep action panels in place.
 - [x] **B2.50** — Open the exact 837 LX segment from each service in File intake and Demo, verify claim boundaries and explain the source of accompanying service details.
 - [x] **B2.49** — Check the receipt and patient in one snapshot, distinguish verified source fields from conflicting records and withhold patient history on mismatch.
 - [x] **B2.48** — Surface identity findings in Operations, withhold suspect receipts and open the X12 field explorer from claim evidence and File intake.

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ReceivedFile, type Claim } from '@rez-claims/contracts';
+import { ReceivedFile, type Claim, type LocalRuns } from '@rez-claims/contracts';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { EdiInspector, readTest } from './EdiInspector.js';
+import { money } from './demoModel.js';
 import './ediTemplates.css';
 
 export function useReceivedFile(id: string, enabled: boolean) {
@@ -36,6 +37,7 @@ function Analysis({ title, children, line }: Selection & { title: string; childr
     </button>
     {open && <dialog ref={dialog} className="edi-evidence edi-library" aria-label={title}
       onKeyDown={event => event.stopPropagation()}
+      onCancel={event => event.stopPropagation()}
       onClose={event => {
         // React forwards the native close event to the surrounding Pipeline drawer.
         event.stopPropagation();
@@ -56,9 +58,39 @@ function Fields({ source, segment, label }: {
   return <EdiInspector evidence={{ source, sourceLabel: label, point: { segment, tag: source.segments[segment - 1]![0]!, element: 1 } }} />;
 }
 
-type ReceiptSelection = Selection & { file: ReceivedFile; segment?: number | undefined };
+type SubmittedLine = NonNullable<LocalRuns[number]['claims'][number]['submission']>['lines'][number];
+type ReceiptSelection = Selection & {
+  file: ReceivedFile;
+  segment?: number | undefined;
+  recorded?: SubmittedLine | undefined;
+};
 
-function Original({ file, segment, line }: ReceiptSelection) {
+function ServiceComparison({ original, recorded }: { original: SubmittedLine; recorded: SubmittedLine }) {
+  const fields = [
+    ['Service date', original.serviceDate, recorded.serviceDate],
+    ['Service code', original.code, recorded.code],
+    ['Revenue code', original.revenueCode, recorded.revenueCode],
+    ['Modifiers', original.modifiers.join(', '), recorded.modifiers.join(', ')],
+    ['Units', original.units, recorded.units],
+    ['Billed', money(original.billedCents), money(recorded.billedCents)],
+  ];
+  const changed = fields.filter(([, received, stored]) => received !== stored);
+  return <section className="source-comparison" aria-label="Service comparison">
+    {changed.length ? <>
+      <strong role="alert">Service details differ. Verify the original with Operations.</strong>
+      {changed.map(([name, received, stored]) => <div key={name}>
+        <b>{name}</b>
+        <span>Original · {received || 'None'}</span>
+        <span>Recorded · {stored || 'None'}</span>
+      </div>)}
+    </> : <>
+      <strong>Recorded service matches the synthetic companion</strong>
+      <p>{original.serviceDate} · {original.code ?? original.revenueCode} × {original.units} · {money(original.billedCents)} billed</p>
+    </>}
+  </section>;
+}
+
+function Original({ file, segment, line, recorded }: ReceiptSelection) {
   try {
     const mixed = file.format === 'MIXED_837';
     const text = mixed ? file.envelope : file.format === 'JSON' ? JSON.parse(file.text).envelope : file.text;
@@ -86,6 +118,7 @@ function Original({ file, segment, line }: ReceiptSelection) {
         <p role="alert">The stored claim differs from the verified input. Review the original in File intake.</p>}
       {selected && <p><strong>Claim {row[1]} · Line {selected.lineNo}</strong><br />
         LX01 identifies the line. The companion record supplies the service code, date, units and charge.</p>}
+      {selected && recorded && <ServiceComparison original={selected} recorded={recorded} />}
       <p>CLM02 is in cents in this test file. Patient and service details are stored separately.
         {mixed && ' All claims in this receipt are visible below.'}</p>
       <Fields source={source} segment={selected?.sourceSegment ?? start}
@@ -100,19 +133,19 @@ export function FileAnalysis(props: ReceiptSelection) {
   return <Analysis title="Received 837" line={props.line}><Original {...props} /></Analysis>;
 }
 
-type Link = { receipt: string; claimId: string; reference: string };
-function LinkedFile({ receipt, claimId, reference }: Link) {
+type Link = { receipt: string; claimId: string; reference: string; recorded?: SubmittedLine };
+function LinkedFile({ receipt, claimId, reference, recorded }: Link) {
   const query = useReceivedFile(receipt, true);
   const file = query.data;
   if (query.isPending || query.isFetching) return <p role="status">Checking receipt…</p>;
   if (query.isError || !file || file.format === 'MIXED_837' ||
       file.claimId !== claimId || file.claim?.claimReference !== reference)
     return <p role="alert">Could not verify this claim’s receipt. Analysis is unavailable.</p>;
-  return <Original file={file} />;
+  return <Original file={file} line={recorded?.lineNo} recorded={recorded} />;
 }
 
 export function ClaimAnalysis(props: Link) {
-  return <Analysis title="Received 837"><LinkedFile {...props} /></Analysis>;
+  return <Analysis title="Received 837" line={props.recorded?.lineNo}><LinkedFile {...props} /></Analysis>;
 }
 
 export function DemoAnalysis({ claim, line }: Selection & { claim: Claim }) {

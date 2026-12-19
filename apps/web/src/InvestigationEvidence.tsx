@@ -1,4 +1,5 @@
-import { patientLinkGuidance } from './PatientLinkEvidence.js';
+import { ClaimAnalysis, DemoAnalysis } from './ReceiptExplorer.js';
+import { patientLinkGuidance, receiptOnHold } from './PatientLinkEvidence.js';
 import { comparisonAdvice, comparisonWarning, ComparisonEvidence } from './ComparisonEvidence.js';
 import { useId, useState } from 'react';
 import type { Claim, LocalReview, LocalRuns } from '@rez-claims/contracts';
@@ -185,6 +186,11 @@ export function ServiceEvidence({ claim: c }: { claim: Local }) {
                 )}
               </div>
             </div>
+            {!receiptOnHold(c) && line.lineNo === i + 1 &&
+              submission.lines.filter(l => l.lineNo === line.lineNo).length === 1 && (
+                <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
+                  reference={submission.claimReference} recorded={line} />
+              )}
             <b>Roster on service date</b>
             {check && check.date === line.serviceDate ? (
               <dl>
@@ -264,6 +270,7 @@ export function DemoServiceEvidence({ claim: c, priced }: { claim: Claim; priced
                 )}
               </div>
             </div>
+            <DemoAnalysis claim={c} line={i + 1} />
           </section>
         );
       })}

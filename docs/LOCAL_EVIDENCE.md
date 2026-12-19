@@ -412,3 +412,9 @@ The Demo walkthrough and inbound Pipeline show illustrative CLM, LX and DTP fiel
 When a single receipt opens, the API reads the delivery, stored claim and registry findings in one database snapshot. It compares the stored claim to the parsed, verified example. For S3 tests, member, payer and service details come from the scenario companion. Only the 837 envelope is matched to the received digest. A difference hides patient history and leaves the original input available for comparison. A source receipt or archive conflict blocks the preview. These read checks cannot repair a link or change claim status.
 
 **View line in 837** opens the selected service at LX01. For an abbreviated receipt, every service must match the sequence of LX segments immediately following its own CLM. A line copied from another claim fails this check even if both are numbered 1. Search or browse the rest of the file and select **Return to LX01** to restore the selected occurrence. In the Demo Pipeline, closing the illustrative line view leaves the incoming claim drawer open.
+
+### Review one submitted service
+
+In a local claim, expand **Eligibility and rates** or open the pricing comparison from the investigation. Choose **View line in 837** on the service. The selected line number opens at its original LX01. A comparison checks the recorded date, service code, revenue code, modifiers, units and charge against the generated companion. A disagreement shows the original and recorded values for each affected field. A match covers only that service. It does not confirm eligibility, approve the fee schedule or release a payment. Resolve any other claim-level warnings separately.
+
+When the original receipt cannot be verified, line analysis stays unavailable. The independent Demo uses illustrative positions in both the service card and the investigation. Closing the viewer returns to the same review.

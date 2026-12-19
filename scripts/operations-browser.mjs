@@ -1534,6 +1534,15 @@ try {
       await evidence.getByText(/cannot establish eligibility/).waitFor();
     }
     assert.equal(await evidence.locator('.evidence-service').count(), row.submission.lines.length);
+    if (scenario === 'multi-line') {
+      await evidence.getByText('View line 2 in 837').click();
+      const source = p.getByRole('dialog', { name: 'Received 837' });
+      await source.getByText('6 · LX · Service line').waitFor();
+      await source.getByText(/Recorded service matches/).waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      await evidence.getByText('View line 2 in 837').waitFor();
+    }
     await closePlan();
   }
   await p.setViewportSize({ width: 1280, height: 800 });
@@ -1672,6 +1681,9 @@ try {
     assert.equal(await field.inputValue(), '');
     // A session can also change after restore and just before a save.
     await field.fill('Another unsent finding.');
+    // Finish drawer motion and scrolling before replacing the session. The
+    // next tap exercises the command guard before background revalidation.
+    await addNote.tap({ trial: true });
     await signInPricing();
     await addNote.tap();
     await phoneReview.getByText(/Access changed.*action was declined/).waitFor();

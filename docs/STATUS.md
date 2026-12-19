@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.50 verify service line evidence and link receipt lines to their LX segments · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.49 validate and explain identity evidence when opening a receipt directly in File intake |
-| Current item | B2.50 verify service line evidence and link receipt lines to their LX segments |
+| Previous item | B2.50 verify service line evidence and link receipt lines to their LX segments |
+| Current item | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / 59a5774 |
-| Scope / paths | RP-1724 · File intake, Pipeline and shared X12 viewer |
-| Next concrete step | Review line navigation on a multi-claim file and the Demo Pipeline drawer |
-| Next item in phase | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
-| Next queued package | B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines |
+| Branch / base | feat/remittance-field-evidence / 4f2fe80 |
+| Scope / paths | RP-1724 · ServiceEvidence, original 837 comparison and mobile review |
+| Next concrete step | Review the line differences and enforce verified source consistency before approval |
+| Next item in phase | B2.52 check the original receipt against stored services before local payment approval |
+| Next queued package | B2.52 check the original receipt against stored services before local payment approval |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.50 evidence below. |
+| Verification | See dated B2.51 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 68 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 435 commits through `59a5774`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 69 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 436 commits through `4f2fe80`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1830,3 +1830,7 @@ RP-1724 · File intake re-parses verified synthetic receipts, explains registry,
 ### December 18, 2026 — B2.50 verify service line evidence and link receipt lines to their LX segments — awaiting_review
 
 RP-1724 · File intake now opens each service at its exact LX position with claim and line checks, Return to LX01 and companion provenance. Demo Pipeline uses illustrative fields and keeps the drawer open after closing analysis. Web build, patient link browser, mixed receipt drill with --browser, cross-claim line tampering, 24 Demo cases and 320, 390 and 430 pixel touch walkthroughs passed. Local port 4311 refreshed. No live trading partner file read.
+
+### December 18, 2026 — B2.51 connect claim review service evidence to verified receipt positions and explain conflicting lines — awaiting_review
+
+RP-1724 · Service cards in Operations and Demo open at the original line. The comparison distinguishes original and recorded service fields. Web build, targeted changed line and restored line tests, all 24 Demo cases and all three touch walkthroughs passed. Isolated Operations reached the AI line checks, then a session-change test raced the drawer transition. Re-run after a trial tap in progress. A separate disposable test demonstrated that balancing a changed charge with its adjustment allowed approval. B2.52 tracks that gate.

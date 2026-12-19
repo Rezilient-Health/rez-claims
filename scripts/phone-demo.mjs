@@ -133,6 +133,12 @@ try {
           await evidence.getByText('Line 1 · Facility visit').waitFor();
           await evidence.getByText('$840.00 allowed').waitFor();
           await evidence.getByText('$220.00 allowed').waitFor();
+          await tap(evidence.getByText('View line 2 in 837'), 'Inspect second service');
+          const source = page.getByRole('dialog', { name: 'Demo 837' });
+          await source.getByText('4 · LX · Service line').waitFor();
+          await tap(source.getByText('Close analysis'), 'Return to investigation');
+          await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+          await evidence.getByText('Line 1 · Facility visit').waitFor();
           await evidence.getByText(/if all lines reconcile/).waitFor();
           assert.deepEqual(demo.list(), saved);
           await planStep('Hide evidence');
