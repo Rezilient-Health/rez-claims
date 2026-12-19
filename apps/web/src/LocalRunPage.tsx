@@ -885,11 +885,6 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
               <section key={c.id} className="panel run-detail flow-detail">
                 <div className="claim-summary">
                   <JourneyHeader claim={c} batch={batch} />
-                  <ClaimAudit
-                    local={c}
-                    batch={batch}
-                    role={session.isError ? undefined : session.data}
-                  />
                   {session.isError && (
                     <p role="alert">Role unavailable. Claim actions are paused.</p>
                   )}
@@ -1322,10 +1317,17 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                   <section className="claim-evidence" aria-label="Claim evidence">
                     <div className="evidence-heading">
                       <h3>Claim evidence</h3>
-                      {c.submission && !receiptOnHold(c) && (
-                        <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
-                          reference={c.submission.claimReference} />
-                      )}
+                      <div className="file-options">
+                        <ClaimAudit
+                          local={c}
+                          batch={batch}
+                          role={session.isError ? undefined : session.data}
+                        />
+                        {c.submission && !receiptOnHold(c) && (
+                          <ClaimAnalysis key={c.id} receipt={c.receipt} claimId={c.id}
+                            reference={c.submission.claimReference} />
+                        )}
+                      </div>
                     </div>
                     <LocalDuplicate claim={c} rows={rows} />
                     <EvidenceGrid>

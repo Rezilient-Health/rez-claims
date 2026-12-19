@@ -342,14 +342,13 @@ export function InvestigationPlan({
                 <p>{context.saved}</p>
               </section>
             )}
-            {context.resolution}
             {returned || context.saved || context.editing ? null : (
               <p role="status">
                 Confirm the responsible team before recording a finding. Use manual review to route
                 the claim.
               </p>
             )}
-            {fallback}
+            {context.resolution || fallback}
           </>
         ) : (
           <>

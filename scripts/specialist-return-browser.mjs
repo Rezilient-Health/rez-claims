@@ -13,6 +13,22 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const panel = page.getByRole('dialog', { name: 'AI investigation' });
     await page.setViewportSize({ width: 1440, height: 950 });
     await page.goto(origin + '/runs?batch=' + batch + '&claim=' + id);
+    const header = page.locator('.claim-evidence .evidence-heading');
+    const audit = header.getByRole('button', { name: 'Audit trail' });
+    await audit.waitFor();
+    for (const width of [320, 390, 430, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const a = await audit.boundingBox();
+      const b = await header.getByRole('button', { name: 'Analyze 837' }).boundingBox();
+      assert.equal(a.y, b.y);
+      assert.equal(a.height, b.height);
+      assert.ok(b.x + b.width <= width);
+    }
+    await audit.click();
+    const history = page.getByRole('dialog', { name: 'Claim audit trail' });
+    await history.waitFor();
+    await page.keyboard.press('Escape');
+    await history.waitFor({ state: 'hidden' });
     await button('Escalate with AI').click();
     await button('Approve suggestion').click();
     await button('Send escalation to Pricing').click();
@@ -48,19 +64,24 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await field.fill('');
     await button('Investigate with AI').click();
     await panel.getByText(finding, { exact: true }).waitFor();
-    const resolve = panel.getByRole('button', { name: 'Resolve and return to review' });
+    const resolve = panel.getByRole('button', { name: 'Resolve and save follow-up' });
     assert.ok(await resolve.isDisabled());
     for (const width of [1440, 430, 390, 320]) {
       await page.setViewportSize({ width, height: 760 });
       await checkLayout(panel);
       const action = await resolve.boundingBox();
       const next = await panel.getByRole('link', { name: 'Review exception' }).boundingBox();
+      assert.equal(next.height, action.height);
+      assert.equal(await panel.getByRole('button', { name: 'Write specialist follow-up' }).count(), 0);
+      assert.equal(await panel.getByRole('link', { name: 'Review exception' }).getAttribute('href'),
+        '/operations?tab=Exceptions&run=' + batch + '&claim=' + id);
       assert.ok(Math.abs(next.width - action.width) <= 1, 'Action widths match');
-      assert.ok(next.y >= action.y + action.height + 8, 'Return and exception actions are separated');
+      assert.ok(action.y >= next.y + next.height + 8, 'Return and exception actions are separated');
     }
     await panel.getByText('I verified the service and rate against the schedule.').click();
     assert.ok(await resolve.isEnabled());
     assert.deepEqual(await current(), saved);
+    const note = await panel.locator('.pricing-return p').innerText();
     await resolve.click();
     await panel.waitFor({ state: 'hidden' });
     await page.reload();
@@ -74,6 +95,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const result = await current();
     assert.deepEqual(result.updates.slice(-3).map(u => u.action), ['ESCALATE', 'NOTE', 'RETURN']);
     assert.equal(result.updates.at(-1).acting_role, 'PRICING');
+    assert.equal(result.updates.at(-1).note, note);
     assert.equal(result.owner, 'REVIEWER');
     assert.equal(result.escalated, false);
     assert.equal(result.claim, 'HELD');

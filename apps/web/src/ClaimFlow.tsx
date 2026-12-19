@@ -630,7 +630,6 @@ export function ClaimFlow({
               {stage}
             </span>
           </div>
-          <ClaimAudit key={c.id} demo={c} />
           <div aria-live="polite">
             <h2>
               {escalatedReceipt || c.stage === 'held'
@@ -658,6 +657,7 @@ export function ClaimFlow({
             <div className="evidence-heading">
               <h3>Claim evidence</h3>
               <div className="file-options">
+                <ClaimAudit key={c.id} demo={c} />
                 <DemoAnalysis claim={c} />
                 {docs.some(d => d.kind === '835') && <DemoRemittanceAnalysis claim={c} run={c.run} />}
               </div>

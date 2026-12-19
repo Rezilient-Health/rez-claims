@@ -6,6 +6,7 @@ import {
   type LocalRuns,
   type Operator,
 } from '@rez-claims/contracts';
+import { Link } from 'react-router-dom';
 import { investigationBlocker } from './InvestigationPlan.js';
 import { Investigation } from './Investigation.js';
 import { Escalation } from './Escalation.js';
@@ -59,7 +60,8 @@ export function LocalGuidance({
     saved === claim.updates.at(-1) && claim.reasons.length === 1 &&
     claim.reasons[0] === 'ZERO_PAY_REVIEW' && claim.review?.eligible &&
     claim.review.total === 0 && !investigationBlocker(claim) ? (
-      <PricingReturn disabled={disabled} onReturn={(note) => submit({
+      <PricingReturn exceptionUrl={'/operations?tab=Exceptions&run=' + batch + '&claim=' + claim.id}
+        disabled={disabled} onReturn={(note) => submit({
         action: 'review_update', operation: 'RETURN', owner: 'REVIEWER',
         id: claim.id, version: claim.version, note,
       })} />
@@ -119,7 +121,8 @@ export function LocalGuidance({
 
 
 // This is a separate specialist decision. The assisted NOTE remains unchanged.
-function PricingReturn({ disabled, onReturn }: {
+function PricingReturn({ disabled, onReturn, exceptionUrl }: {
+  exceptionUrl: string;
   disabled: boolean;
   onReturn: (note: string) => void;
 }) {
@@ -127,17 +130,18 @@ function PricingReturn({ disabled, onReturn }: {
   const note = 'Pricing checked the service and rate. The calculated payment is zero. Keep the claim on hold for policy review.';
   return (
     <section className="specialist-finding pricing-return" aria-label="Pricing resolution">
-      <strong>Return note for claims review</strong>
+      <strong>Follow-up for claims review</strong>
       <p>{note}</p>
       <label>
         <input type="checkbox" checked={verified} disabled={disabled}
           onChange={(event) => setVerified(event.currentTarget.checked)} />
         <span>I verified the service and rate against the schedule.</span>
       </label>
-      <div className="run-actions">
+      <div className="pricing-actions">
+        <Link className="claim-button" to={exceptionUrl}>Review exception</Link>
         <button type="button" className="run-button" disabled={disabled || !verified}
           onClick={() => onReturn(note)}>
-          Resolve and return to review
+          Resolve and save follow-up
         </button>
       </div>
     </section>

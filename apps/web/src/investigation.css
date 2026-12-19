@@ -270,17 +270,21 @@
   margin: 0;
 }
 
-.investigation .pricing-return .run-button,
-.investigation .pricing-return + .plan-actions > * {
+.pricing-return .pricing-actions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pricing-return .pricing-actions > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  box-sizing: border-box;
   width: 100%;
 }
 .investigation .pricing-return .run-button:disabled {
   opacity: 1;
   background: #e8eef5;
   color: #4b6278;
-}
-.investigation .pricing-return + .plan-actions button {
-  background: white;
-  color: #174bd1;
-  border: 1px solid #c9dcff;
 }

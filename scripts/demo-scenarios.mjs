@@ -155,6 +155,7 @@ try {
       await page.goto(root + c.id);
       await card.waitFor();
       if (c.id === 'WM-10482') {
+        await page.locator('.claim-evidence .evidence-heading').getByRole('button', { name: 'Audit trail' }).waitFor();
         await button('Analyze 837').click();
         const received = page.getByRole('dialog', { name: 'Demo 837' });
         for (const [query, expected] of [
