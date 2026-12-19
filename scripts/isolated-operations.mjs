@@ -36,6 +36,10 @@ await browserSandbox(async ({ url, root, db }) => {
       },
     });
     process.env.CLAIMS_DRILL_PORT = String(web.httpServer.address().port);
+    if (process.argv.includes('--recovery-only')) {
+      await import('./recovery-status-browser.mjs');
+      return;
+    }
     if (!process.argv.includes('--replay-only')) {
       const { verifyPriorClaims } = await import('./prior-browser.mjs');
       if (process.argv.includes('--prior-only')) {

@@ -26,7 +26,7 @@ test('local status serves only the closed synthetic summary and rejects changes'
   assert.deepEqual(await (await fetch(url)).json(), { state: 'empty' });
   assert.equal((await fetch(url, { method: 'POST' })).status, 405);
   const checkedAt = new Date().toISOString();
-  const valid = { state: 'verified', version: 6, checkedAt };
+  const valid = { state: 'verified', version: 7, checkedAt };
   await writeFile(file, JSON.stringify(valid));
   const result = await fetch(url);
   assert.equal(result.headers.get('cache-control'), 'no-store');
@@ -34,7 +34,7 @@ test('local status serves only the closed synthetic summary and rejects changes'
   assert.equal((await fetch(await endpoint('admin'))).status, 404);
   for (const bad of [
     { ...valid, path: 'private' },
-    { ...valid, version: 7 },
+    { ...valid, version: 8 },
     { state: 'failed', checkedAt, claim: 'SYN-ID' },
     'x'.repeat(600),
   ]) {

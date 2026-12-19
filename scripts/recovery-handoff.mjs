@@ -1,3 +1,4 @@
+import { stageComparison, comparisonDigest } from './comparison-backup.mjs';
 import { stageDispatch, dispatchDigest } from './dispatch-backup.mjs';
 import {
   stageReview,
@@ -99,6 +100,8 @@ async function resumeRemittance(target, store, manifest) {
     );
     assert.equal(files.find(([name]) => name === file)?.[2], settlement.content);
     await verifyEmployerDigest(target.db, manifest.members);
+    if (manifest.version >= 7)
+      assert.equal(await comparisonDigest(target.db, store, manifest.batch), manifest.comparison);
     if (manifest.version >= 6) await verifyFollowUp(target.db, store, manifest);
     if (manifest.version >= 5)
       assert.equal(await dispatchDigest(target.db, store, batch), manifest.dispatch);
@@ -118,7 +121,7 @@ async function prepare() {
   await mkdir(folder, { mode: 0o700 });
   try {
     const manifest = await sandbox(async (source) => {
-      const { batch, settlement, review, dispatch, followUp } = await stage(
+      const { batch, settlement, review, dispatch, followUp, comparison } = await stage(
         source,
         1,
         async ({ store, rows, ids }) => {
@@ -137,6 +140,7 @@ async function prepare() {
             },
             'finance',
           );
+          await stageComparison(store, ids[0]);
           await stageReview(store, ids[0]);
           await stageFollowUp(store, ids[0]);
           await stageDispatch(source, store, ids[0]);
@@ -144,6 +148,7 @@ async function prepare() {
           const review = await reviewDigest(source.db, store, ids[0]);
           return {
             batch: ids[0],
+            comparison: await comparisonDigest(source.db, store, ids[0]),
             followUp: await followUpDigest(source.db, store, ids[0]),
             dispatch,
             review,
@@ -168,7 +173,8 @@ async function prepare() {
       await cp(source.root, exchange, { recursive: true });
       assert.deepEqual(await inventory(exchange), files);
       return {
-        version: 6,
+        version: 7,
+        comparison,
         followUp,
         dispatch,
         review,
@@ -202,7 +208,9 @@ async function verify(fingerprint) {
   const bytes = await readFile(path);
   assert.equal(digest(bytes), fingerprint);
   const manifest = JSON.parse(bytes);
-  assert.ok([1, 2, 3, 4, 5, 6].includes(manifest.version));
+  assert.ok([1, 2, 3, 4, 5, 6, 7].includes(manifest.version));
+  assert.equal(Object.hasOwn(manifest, 'comparison'), manifest.version >= 7);
+  if (manifest.version >= 7) assert.match(manifest.comparison, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'followUp'), manifest.version >= 6);
   if (manifest.version >= 6) assert.match(manifest.followUp, /^[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(manifest, 'dispatch'), manifest.version >= 5);
@@ -247,6 +255,8 @@ async function verify(fingerprint) {
           run.claims.find((c) => c.scenario === 'professional').coverageLabel,
           'SYN-G2026',
         );
+        if (manifest.version >= 7)
+          assert.equal(await comparisonDigest(target.db, store, manifest.batch), manifest.comparison);
         if (manifest.version >= 6) await verifyFollowUp(target.db, store, manifest);
         if (manifest.version >= 5)
           assert.equal(await dispatchDigest(target.db, store, manifest.batch), manifest.dispatch);
@@ -267,6 +277,8 @@ async function verify(fingerprint) {
     { migrate: false },
   );
   await publish({ state: 'verified', version: manifest.version });
+  if (manifest.version >= 7)
+    console.log('Signed comparison verified from both claims after restart.');
   if (manifest.version >= 6)
     console.log(
       'Benefits follow-up, transfers and duplicate prevention verified across worker restart.',

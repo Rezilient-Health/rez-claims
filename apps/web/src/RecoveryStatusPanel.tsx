@@ -75,6 +75,13 @@ export function RecoveryStatusPanel() {
                   <span>Referral, specialist note, evidence and audit history matched</span>
                 </div>
               )}
+              {data.version >= 7 && (
+                <div className="op-line">
+                  <strong>Prior claim comparison verified</strong>
+                  <span>Both claims point to the same reviewer finding</span>
+                  <span>Duplicate review remains on hold after restart</span>
+                </div>
+              )}
               {data.version >= 6 && (
                 <div className="op-line">
                   <strong>Specialist follow-up verified</strong>

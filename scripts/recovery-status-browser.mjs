@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { createApiServer } from '@rez-claims/api';
 import { checkPhonePanel } from './phone-layout.mjs';
 
-const root = 'http://127.0.0.1:4311';
+const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311);
 const folder = await mkdtemp(join(tmpdir(), 'claims-recovery-ui-'));
 const server = createApiServer(undefined, undefined, undefined, 'sandbox', undefined, folder);
 const browser = await chromium.launch();
@@ -69,9 +69,17 @@ try {
   await panel.getByText(/duplicate finding blocked/).waitFor();
   await bank.waitFor();
   await checkPhonePanel(page, panel);
+  const comparison = panel.getByText('Prior claim comparison verified');
+  assert.equal(await comparison.count(), 0);
+  assert.equal(await set({ ...success, version: 7 }), 200);
+  await comparison.waitFor();
+  await panel.getByText(/Duplicate review remains on hold/).waitFor();
+  await transfers.waitFor();
+  await checkPhonePanel(page, panel);
   assert.equal(await set({ ...success, unexpected: 'SYN-HIDDEN' }), 503);
   await panel.getByText(/Result unavailable/).waitFor();
   assert.equal(await transfers.count(), 0);
+  assert.equal(await comparison.count(), 0);
   assert.equal(await bank.count(), 0);
   assert.equal(await family.count(), 0);
   assert.equal(await review.count(), 0);

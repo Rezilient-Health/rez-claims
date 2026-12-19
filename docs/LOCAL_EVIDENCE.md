@@ -206,7 +206,9 @@ Version 3 also records an independent family history digest. The synthetic sourc
 
 Version 4 fingerprints a confirmed assisted escalation and assigned specialist note, including review revisions, actor IDs, original UTC timestamps, verified evidence references and audit records. The verifier checks the open Pricing hold before and after the 835 restart exercise. `npm run test:handoff` restores five independent temporary copies to test a changed team, missing evidence, changed note, missing audit event and shifted audit time. It also checks a mismatched review digest and a version 3 manifest without the new check. No review text or actor identifiers appear in the status summary.
 
-The mobile recovery regression runs with `node scripts/recovery-status-browser.mjs` against the local preview. It substitutes an isolated summary directory for status reads, checks empty, failed, invalid and successful results, and verifies session boundaries without touching the retained backup.
+Version 7 checks the signed reviewer comparison on a possible duplicate before and after restarting the worker. The separate manifest contains a digest of the record. The drill changes the saved comparison, audit employee and finding in separate restored copies and checks a mismatched digest. It also verifies that manifests for versions 3 through 6 do not claim the new evidence.
+
+Run `node scripts/isolated-operations.mjs --recovery-only` to exercise the mobile recovery panel in a temporary preview. The mobile recovery regression also runs with `node scripts/recovery-status-browser.mjs` against the local preview. It substitutes an isolated summary directory for status reads, checks empty, failed, invalid and successful results, and verifies session boundaries without touching the retained backup.
 
 ## Download the local scenario handoff
 

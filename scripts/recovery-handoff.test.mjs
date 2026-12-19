@@ -1,3 +1,4 @@
+import { comparisonDigest } from './comparison-backup.mjs';
 import { dispatchDigest } from './dispatch-backup.mjs';
 import { createLocalClaims } from '@rez-claims/db';
 import { archiveDatabase, sandbox } from './recovery-lab.mjs';
@@ -29,7 +30,8 @@ try {
   const verify = () => {
     const verified = run('verify', key);
     assert.equal(verified.status, 0, verified.stderr);
-    assert.deepEqual(status(), { state: 'verified', version: 6, checkedAt: status().checkedAt });
+    assert.deepEqual(status(), { state: 'verified', version: 7, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Signed comparison verified from both claims/);
     assert.match(verified.stdout, /Four bank instructions and Finance review/);
     assert.match(verified.stdout, /Open Pricing escalation/);
     assert.match(verified.stdout, /Benefits follow-up, transfers and duplicate prevention/);
@@ -47,6 +49,7 @@ try {
   verify();
   const manifest = join(root, '.local', 'recovery-manifests', key + '.json');
   const record = JSON.parse(await readFile(manifest, 'utf8'));
+  assert.match(record.comparison, /^[a-f0-9]{64}$/);
   assert.match(record.dispatch, /^[a-f0-9]{64}$/);
   assert.match(record.followUp, /^[a-f0-9]{64}$/);
   assert.match(record.review, /^[a-f0-9]{64}$/);
@@ -65,6 +68,9 @@ try {
   ].map((sql) => ['unlisted', sql]);
   for (const [scenario, sql] of [
     ...reviewFaults,
+    ['possible-duplicate', "UPDATE local_review_actions SET comparison=NULL WHERE claim_id=$1"],
+    ['possible-duplicate', "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='REVIEW_ASSIGN'"],
+    ['possible-duplicate', "UPDATE local_review_actions SET note='Changed finding.' WHERE claim_id=$1"],
     ...[
       "DELETE FROM local_review_actions WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",
       "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='NOTE' AND investigation IS NOT NULL",
@@ -107,7 +113,9 @@ try {
         try {
           await target.db.query("SET TIME ZONE 'America/Denver'");
           const [digest, expected] =
-            scenario === 'unlisted'
+            scenario === 'possible-duplicate'
+              ? [comparisonDigest, record.comparison]
+              : scenario === 'unlisted'
               ? [reviewDigest, record.review]
               : scenario === 'unknown-provider'
                 ? [followUpDigest, record.followUp]
@@ -132,9 +140,10 @@ try {
     );
   }
   // Earlier manifests verify only their declared evidence.
-  for (const version of [3, 4, 5]) {
+  for (const version of [3, 4, 5, 6]) {
     const legacy = { ...record, version };
-    delete legacy.followUp;
+    delete legacy.comparison;
+    if (version < 6) delete legacy.followUp;
     if (version < 5) delete legacy.dispatch;
     if (version === 3) delete legacy.review;
     const legacyBytes = JSON.stringify(legacy);
@@ -147,7 +156,8 @@ try {
     assert.equal(status().version, version);
     assert.equal(previous.stdout.includes('Open Pricing escalation'), version >= 4);
     assert.equal(previous.stdout.includes('Four bank instructions'), version >= 5);
-    assert.doesNotMatch(previous.stdout, /Benefits follow-up/);
+    assert.equal(previous.stdout.includes('Benefits follow-up'), version >= 6);
+    assert.doesNotMatch(previous.stdout, /Signed comparison/);
   }
 
   const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
@@ -160,11 +170,13 @@ try {
     'review',
     'dispatch',
     'followUp',
+    'comparison',
     'version',
   ]) {
     const mismatch = structuredClone(record);
     if (field === 'version') mismatch.version = 5;
     else if (
+      field === 'comparison' ||
       field === 'followUp' ||
       field === 'dispatch' ||
       field === 'family' ||
