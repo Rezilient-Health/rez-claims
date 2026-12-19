@@ -113,6 +113,7 @@ function options(c: Row, funded: boolean, ledgerBlocked: boolean): [Step, string
   return steps;
 }
 const readable = (text: string) =>
+  text === 'COMPARISON_UNVERIFIED' ||
   text === 'DUPLICATE_EVIDENCE_MISMATCH' ||
   text === 'PATIENT_LINK_MISMATCH' ||
   text === 'BANK_CONFIRMATION_PENDING' ||
@@ -510,6 +511,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
               )}
               {work.kind === 'BANK_HISTORY_CONFLICT' && <p>{notes.BANK_HISTORY_CONFLICT![2]}</p>}
               {work.kind === 'REMITTANCE_MISMATCH' && <p>{notes.REMITTANCE_MISMATCH![2]}</p>}
+              {work.kind === 'COMPARISON_UNVERIFIED' && <p>{notes.COMPARISON_UNVERIFIED![2]}</p>}
               {work.kind === 'DUPLICATE_EVIDENCE_MISMATCH' && (
                 <p>{notes.DUPLICATE_EVIDENCE_MISMATCH![2]}</p>
               )}

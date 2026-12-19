@@ -118,7 +118,23 @@ export async function verifyPriorClaims(store, db) {
         source: after.submission.source.sha256, roster: after.review.roster, schedule: after.review.schedule,
       },
     };
+    const verifyRouting = async (disputed) => {
+      const ids = disputed ? [current.id] : [];
+      const work = await store.worklist({ kind: 'COMPARISON_UNVERIFIED', hours: '0', page: '0' });
+      assert.equal(work.total, ids.length);
+      assert.deepEqual(work.items.map((item) => item.claim), ids);
+      const alerts = async (team, batch) => (await store.alerts({ team, batch })).rows
+        .filter((a) => a.kind === 'Comparison unverified').map((a) => a.claim);
+      assert.deepEqual(await alerts('Operations', last.id), ids);
+      assert.deepEqual(await alerts('Operations', first.id), []);
+      assert.deepEqual(await alerts('Finance', last.id), []);
+      const rows = (await store.overview()).rows;
+      assert.deepEqual(rows.filter((r) => r.comparisonIssue).map((r) => r.id), ids);
+      assert.equal(!!zero((await store.list(undefined, last.id))[0]).comparisonIssue, disputed);
+    };
+    await verifyRouting(false);
     const blocked = async () => {
+      await verifyRouting(true);
       const update = zero((await store.list(undefined, last.id))[0]).updates.at(-1);
       assert.equal(update.comparisonStatus, 'UNVERIFIED');
       assert.equal(update.comparison, null);
@@ -131,6 +147,11 @@ export async function verifyPriorClaims(store, db) {
       /immutable/);
     await db.query("UPDATE audit_events SET actor='unexpected' WHERE id=$1", [event.id]);
     await blocked();
+    const followUp = await browser.newPage();
+    await followUp.goto(root + '/operations?tab=Exceptions&team=Operations&claim=' + current.id);
+    await followUp.getByRole('link', { name: 'Check comparison history' }).click();
+    await followUp.locator('.audit-history').getByText(/Comparison unverified/).first().waitFor();
+    await followUp.close();
     await page.reload();
     await inspect();
     await investigation.getByText(/Comparison unverified/).waitFor();
@@ -144,9 +165,27 @@ export async function verifyPriorClaims(store, db) {
     await db.query("UPDATE local_claims SET canonical=jsonb_set(canonical,'{billingNpi}', 'null') WHERE id=$1",
       [earlier.id]);
     await blocked();
+    const damaged = (await store.overview(true)).rows.find((r) => r.id === earlier.id);
+    assert.equal(damaged.submissionIssue, true);
+    assert.equal(damaged.member, '');
+    const isolated = zero((await store.list(undefined, first.id, true))[0]);
+    assert.equal(isolated.submissionIssue, true);
+    assert.equal(isolated.submission, null);
+    assert.equal(isolated.personId, null);
+    const queue = await browser.newPage();
+    for (const [team, id, title] of [
+      ['admin', earlier.id, 'Check original 837'],
+      ['admin', current.id, 'Verify prior comparison'],
+      ['reviewer', current.id, 'Verify prior comparison'],
+    ]) {
+      await queue.goto(root + '/?team=' + team + '&search=' + id);
+      await queue.locator('tbody').getByText(title, { exact: false }).first().waitFor();
+    }
+    await queue.close();
     await db.query("UPDATE local_claims SET canonical=jsonb_set(canonical,'{billingNpi}',to_jsonb($2::text)) WHERE id=$1",
       [earlier.id, event.comparison.prior.provider]);
     assert.deepEqual(await comparisonEvents(current.id), [event]);
+    await verifyRouting(false);
     await store.command(assisted, 'reviewer');
     assert.equal(zero((await store.list(undefined, last.id))[0]).escalated, true);
     await page.goto(root + '/runs?batch=' + last.id + '&claim=' + possible.id);
@@ -167,6 +206,7 @@ export async function verifyPriorClaims(store, db) {
     await store.command({ action: 'approve', id: original.id, version: original.version }, 'reviewer');
     const [historyEvent] = await comparisonEvents(original.id);
     assert.equal(historyEvent.comparisonStatus, 'HISTORICAL');
+    await verifyRouting(false);
     assert.equal(historyEvent.comparison.prior.state, 'REVIEW');
     const previous = first.claims.find((c) => c.scenario === 'possible-duplicate');
     await store.command({ action: 'resolve', id: previous.id, version: previous.version }, 'reviewer');

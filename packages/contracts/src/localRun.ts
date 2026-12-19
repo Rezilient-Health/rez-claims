@@ -385,6 +385,8 @@ export const LocalRuns = z.array(
             }),
           ])
           .optional(),
+        submissionIssue: z.boolean().optional(),
+        comparisonIssue: z.boolean().optional(),
         approvalAuditIssue: z.boolean().optional(),
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
@@ -451,6 +453,7 @@ export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
   ...ReferenceIssue.options,
+  'COMPARISON_UNVERIFIED',
   'ACKNOWLEDGMENT_MISMATCH',
   'APPROVAL_AUDIT_CONFLICT',
   'BANK_HISTORY_CONFLICT',

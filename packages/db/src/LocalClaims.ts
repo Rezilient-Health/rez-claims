@@ -1,4 +1,4 @@
-import { priorClaims, checkedComparisons, checkedUpdates } from './priorClaims.js';
+import { priorClaims, disputedComparisons, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
@@ -66,11 +66,11 @@ import {
   WorkPage,
   WorkFilter,
   LocalReview,
+  CanonicalClaim,
   parseCanonicalClaim,
   scenarios,
   LocalCommand,
   type Scenario,
-  type CanonicalClaim,
 } from '@rez-claims/contracts';
 import {
   previewLineProposal,
@@ -241,12 +241,14 @@ async function queueChecks(tx: Tx, batch?: string) {
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
   const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
+  const disputes = await disputedComparisons(tx, batch);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  LEFT JOIN inbound_files reply_file ON reply_file.receipt_id=(${JSON.stringify(receipts)}::jsonb ->> c.id::text)::uuid
  CROSS JOIN LATERAL (SELECT
  reply_file.received_at AS reply_received,
  c.id=ANY(${[...patients]}::uuid[]) AS bad_patient,
  c.id=ANY(${[...duplicates.issues]}::uuid[]) AS bad_duplicate,
+ c.id=ANY(${[...disputes]}::uuid[]) AS bad_comparison,
  c.id=ANY(${[...bank]}::uuid[]) AS bad_bank,
  c.id=ANY(${[...approvalAudit]}::uuid[]) AS bad_approval_audit,
  c.id=ANY(${[...affected.keys()]}::uuid[]) AS bad_ack,
@@ -1249,7 +1251,7 @@ export function createLocalClaims(
  now()-${Number(settings.response)}::int*interval '1 minute' AS response_due,
  now()-${Number(settings.worker)}::int*interval '1 minute' AS worker_due
  ), base AS (
- SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.reply_finding,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
+ SELECT c.*,issue.reply_received,issue.bad_patient,issue.bad_duplicate,issue.bad_comparison,issue.bad_bank,issue.bad_approval_audit,issue.bad_reply,issue.reply_finding,issue.bad_ack,issue.problem,issue.bad_schedule,issue.bad_roster,blocked.claim_id IS NOT NULL AS trace_issue,COALESCE(e.at,b.created_at) AS received,d.sent_at,d.responded_at,d.response_failed_at,
  j.status job_state,COALESCE(j.locked_at,j.next_attempt_at) AS job_time,dl.created_at dead_at,
  (SELECT min(failed_at) FROM local_documents WHERE claim_id=c.id) AS failed,
  b.trigger_at,
@@ -1303,6 +1305,7 @@ export function createLocalClaims(
  ('Pickup failed',failed),('Response failed',response_failed_at),
  ('Remittance mismatch',CASE WHEN bad_reply THEN COALESCE(sent_at,received) END),
  ('Acknowledgment mismatch',CASE WHEN bad_ack THEN received END),
+ ('Comparison unverified',CASE WHEN bad_comparison THEN received END),
  ('Duplicate evidence mismatch',CASE WHEN bad_duplicate THEN received END),
  ('Patient link mismatch',CASE WHEN bad_patient THEN received END),
  ('Reference mismatch',CASE WHEN problem IS NOT NULL THEN received END),
@@ -1425,6 +1428,7 @@ export function createLocalClaims(
         enrollment,
         patients,
         duplicates,
+        disputes,
         issues,
         ackIssues,
         replyIssues,
@@ -1548,6 +1552,7 @@ export function createLocalClaims(
             ...result,
             patients,
             await duplicateChecks(tx, patients, acks),
+            await disputedComparisons(tx),
             issues,
             acks,
             await responseIssues(tx, undefined, pending),
@@ -1634,7 +1639,8 @@ export function createLocalClaims(
             const unmatchedReference = history.find(
               (e) => e.action === 'BANK_AUTHORIZATION_MISSING',
             )?.evidence_ref;
-            const claim = c.canonical ? parseCanonicalClaim(c.canonical) : null;
+            const claim = c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data;
+            const invalid = claim === undefined;
             return {
               id: c.id,
               batch: b.id,
@@ -1645,7 +1651,8 @@ export function createLocalClaims(
               billed: claim?.billedCents ?? null,
               type: claim?.type ?? null,
               reference: claim?.claimReference ?? '',
-              ...(withCoverage && !patients.has(c.id)
+              ...(invalid ? { submissionIssue: true } : {}),
+              ...(withCoverage && !invalid && !patients.has(c.id)
                 ? { coverageLabel: label(b, c.person_id, claim?.lines) }
                 : {}),
               member: claim?.memberId ?? '',
@@ -1662,6 +1669,7 @@ export function createLocalClaims(
                 patients.has(c.id),
                 duplicates.issues.has(c.id),
               ),
+              ...(disputes.has(c.id) ? { comparisonIssue: true } : {}),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
               ...(ledgerWait && !history.some((e) => e.action === 'PAYMENT_RETURNED') ? { ledgerWait: true } : {}),
@@ -2252,6 +2260,7 @@ export function createLocalClaims(
  SELECT c.batch_id,c.id,c.scenario,COALESCE(first_event.at,b.created_at),
  array_remove(ARRAY[
  CASE WHEN issue.bad_approval_audit THEN 'APPROVAL_AUDIT_CONFLICT' WHEN issue.bad_bank THEN 'BANK_HISTORY_CONFLICT' END,
+ CASE WHEN issue.bad_comparison THEN 'COMPARISON_UNVERIFIED' END,
  CASE WHEN issue.bad_duplicate THEN 'DUPLICATE_EVIDENCE_MISMATCH' END,
  CASE WHEN issue.bad_patient THEN 'PATIENT_LINK_MISMATCH' END,
  CASE WHEN issue.bad_reply THEN 'REMITTANCE_MISMATCH' END,
@@ -2378,6 +2387,10 @@ export function createLocalClaims(
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
+                parsed: c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data,
+              }))
+              .map((c) => ({
+                ...c,
                 ...issues(
                   run.reference_version,
                   c.review,
@@ -2464,19 +2477,22 @@ export function createLocalClaims(
             receipt: c.receipt_id,
             owner: c.owner,
             escalated: c.escalated,
+            ...(c.updates.some((u) => 'comparisonStatus' in u && u.comparisonStatus === 'UNVERIFIED')
+              ? { comparisonIssue: true } : {}),
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
-            personId: c.patientIssue ? null : c.person_id,
-            ...(label && !c.patientIssue
+            ...(c.parsed === undefined ? { submissionIssue: true } : {}),
+            personId: c.patientIssue || c.parsed === undefined ? null : c.person_id,
+            ...(label && c.parsed !== undefined && !c.patientIssue
               ? {
                   coverageLabel: label(
                     b,
                     c.person_id,
-                    c.canonical ? parseCanonicalClaim(c.canonical).lines : undefined,
+                    c.parsed?.lines,
                   ),
                 }
               : {}),
             ...(c.duplicateOf ? { duplicateOf: c.duplicateOf } : {}),
-            submission: c.canonical,
+            submission: c.parsed ?? null,
             version: c.version,
             claim: c.claim_state,
             payment: c.payment_state,

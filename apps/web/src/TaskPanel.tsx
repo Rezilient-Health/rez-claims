@@ -18,7 +18,7 @@ export function TaskPanel({
       {tasks.map((t) => {
         const own = role === t.team;
         return (
-          <div key={t.stage} className={own ? 'your-task' : ''}>
+          <div key={t.stage + t.title} className={own ? 'your-task' : ''}>
             <span>
               {t.stage}
               {own ? ' · Your team' : ''}

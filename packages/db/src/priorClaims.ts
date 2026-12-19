@@ -139,12 +139,26 @@ export async function checkedComparisons(tx: Tx, where: Prisma.local_comparison_
   }));
 }
 
+export async function disputedComparisons(tx: Tx, batch?: string) {
+  const claim = { ...(batch ? { batch_id: batch } : {}), batch: { ready: true } };
+  const links = await checkedComparisons(tx, { review: { claim } });
+  // Older comparison notes lack the signed audit link. Never infer a match by time.
+  const unsigned = await tx.local_review_actions.findMany({
+    where: { claim, comparison_link: null, comparison: { not: Prisma.DbNull } },
+    select: { claim_id: true },
+  });
+  const ids = new Set(unsigned.map((row) => row.claim_id));
+  for (const link of links)
+    if (link.result.comparisonStatus === 'UNVERIFIED') ids.add(link.claim);
+  return ids;
+}
+
 export async function checkedUpdates(tx: Tx, claims: string[]) {
   const where = { claim_id: { in: claims } };
   const updates = await tx.local_review_actions.findMany({ where, orderBy: { revision: 'asc' } });
   const links = await checkedComparisons(tx, where);
   const byRevision = new Map(links.map((l) => [l.claim + '/' + l.revision, l.result]));
-  return updates.map((u) => {
+  return updates.map<(typeof updates)[number] & { comparisonStatus?: 'UNVERIFIED' | 'HISTORICAL' | 'VERIFIED' }>((u) => {
     const result = byRevision.get(u.claim_id + '/' + u.revision);
     if (!result && u.comparison === null) return u;
     if (!result || !('comparison' in result))

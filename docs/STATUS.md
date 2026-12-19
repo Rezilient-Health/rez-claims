@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.45 verify comparison history across backup and recovery drills · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.46 flag disputed prior comparisons for follow-up in Operations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.44 surface verified prior-claim findings in assisted investigation and the audit view |
-| Current item | E2.45 verify comparison history across backup and recovery drills |
+| Previous item | E2.45 verify comparison history across backup and recovery drills |
+| Current item | E2.46 flag disputed prior comparisons for follow-up in Operations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / a685921 |
-| Scope / paths | RP-1743 and RP-1755 · comparison history in recovery handoffs, API and status panel |
-| Next concrete step | Identify disputed comparisons in the Operations worklist and route them for evidence review |
-| Next item in phase | E2.46 flag disputed prior comparisons for follow-up in Operations |
-| Next queued package | E2.46 flag disputed prior comparisons for follow-up in Operations |
+| Branch / base | feat/patient-link-alerts / de61ff8 |
+| Scope / paths | RP-1743 · Worklist, exception routing and evidence disputes |
+| Next concrete step | Compare saved and current status for historical findings and offer an audited reviewer follow-up |
+| Next item in phase | E2.47 guide reviewers through follow-up on historical comparisons |
+| Next queued package | E2.47 guide reviewers through follow-up on historical comparisons |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.45 evidence below. |
+| Verification | See dated E2.46 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 32 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 396 commits through `a685921`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 33 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 397 commits through `de61ff8`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1688,3 +1688,7 @@ RP-1743 · Migration 20261218000400 ties each new reviewer comparison to its imm
 ### December 18, 2026 — E2.45 verify comparison history across backup and recovery drills — awaiting_review
 
 RP-1755 and RP-1743 · Recovery handoff v7 verifies a signed prior comparison, both audit searches, the unchanged duplicate hold and exclusion of the saved pair before and after both worker passes. Only a digest goes in the separate manifest. npm run build, 261 automated tests, 24 Demo claims, npm run test:handoff and the isolated recovery status browser passed. Two clean restores and prior manifest versions 3–6 passed. Altered reviewer, comparison, note and digest failed verification. Disposable PostgreSQL and generated claim files only. Shared deployment, retention and acceptance remain open.
+
+### December 18, 2026 — E2.46 flag disputed prior comparisons for follow-up in Operations — awaiting_review
+
+RP-1743 · Unverified comparisons appear in the Operations worklist, alerts, team filters and Exceptions with an audit button. Existing reviewer and finance work stays visible. Malformed saved submissions are isolated in queue and run views. Valid later decisions remain historical. No changes to claim disposition, authorization, pricing, payments or partner connections. Verified npm run build, npm test (261), scripts/isolated-operations.mjs (14 scenarios, reports, comparison and replay), focused --prior-only browser checks, investigation and duplicate review drills and 24 Demo scenarios with generated fixtures. Changed actor, missing finding and malformed provider checks cleared on restoration. Shared databases unchanged. Human review pending.

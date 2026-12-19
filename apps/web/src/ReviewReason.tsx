@@ -99,6 +99,16 @@ export const notes: Record<string, Note> = {
     'An intake response is missing or conflicts with the receipt, claim outcome or delivery history.',
     'Ask Operations to compare the 837 receipt with the TA1 or the 999 and 277CA pair. Confirm delivery before retrying.',
   ],
+  INVALID_SUBMISSION: [
+    'Check original 837',
+    'The saved claim could not be read. Its patient and service details are hidden.',
+    'Ask Operations to verify the archived 837 before continuing.',
+  ],
+  COMPARISON_UNVERIFIED: [
+    'Comparison unverified',
+    'The saved finding could not be verified against the claims and review history.',
+    'Ask Operations to compare both archived claims with the signed review before using this finding.',
+  ],
   DUPLICATE_EVIDENCE_MISMATCH: [
     'Check duplicate evidence',
     'The earlier claim, intake responses or separate encounter decision could not be verified.',
@@ -332,6 +342,8 @@ export function reasons(row: CaseRow) {
       ...(row.responseIssue ? ['REMITTANCE_MISMATCH'] : []),
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),
+      ...(row.submissionIssue ? ['INVALID_SUBMISSION'] : []),
+      ...(row.comparisonIssue ? ['COMPARISON_UNVERIFIED'] : []),
       ...(primary && primary !== row.reasons.join(', ') ? [primary] : []),
       ...(row.remit === 'REJECTED' ? ['Gateway rejected'] : []),
       ...row.reasons,
@@ -342,6 +354,8 @@ export function ReviewBadge({ row, open }: { row: CaseRow; open: () => void }) {
   const { origin } = useContext(QueueNavigation);
   if (
     row.escalated &&
+    !row.submissionIssue &&
+    !row.comparisonIssue &&
     !reservationHold(row) &&
     !row.approvalAuditIssue &&
     !row.bankIssue &&

@@ -208,6 +208,8 @@ export const Overview = z.object({
       reservationIssue: z.boolean().optional(),
       missingBatchApproval: z.literal(true).optional(),
       missingPaymentActor: z.literal(true).optional(),
+      submissionIssue: z.boolean().optional(),
+      comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),
       ledgerIssue: z.boolean().optional(),
       ledgerWait: z.boolean().optional(),

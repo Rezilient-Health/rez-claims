@@ -361,7 +361,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const sum = (list: CaseRow[]) => money(list.reduce((n, r) => n + (r.amount ?? 0), 0));
   const issues = rows.filter(
     (row) =>
-      reservationHold(row) || row.approvalAuditIssue ||
+      row.submissionIssue || row.comparisonIssue || reservationHold(row) || row.approvalAuditIssue ||
       row.bankIssue ||
       row.responseIssue ||
       row.acknowledgmentIssue ||
@@ -397,7 +397,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   : 'Reviewer';
   const exceptionTeams = (r: CaseRow) => {
     const lead = workstream(r);
-    return r.returned && lead !== 'Finance' ? [lead, 'Finance'] : [lead];
+    const teams = new Set([lead]);
+    if (r.returned) teams.add('Finance');
+    if (r.submissionIssue || r.comparisonIssue) teams.add('Operations');
+    return [...teams];
   };
   const inExceptions = tab === 'Exceptions';
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
@@ -725,7 +728,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   <p>
                     {focus.reference || focus.receipt} · {focus.member} ·{' '}
                     {focus.owner ?? 'Unassigned'} ·{' '}
-                    {reservationHold(focus) || focus.approvalAuditIssue || focus.bankIssue ||
+                    {focus.submissionIssue || focus.comparisonIssue || reservationHold(focus) || focus.approvalAuditIssue || focus.bankIssue ||
                     focus.responseIssue ||
                     focus.acknowledgmentIssue ||
                     focus.referenceIssues?.length ||
@@ -794,6 +797,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
                             : primary && primary !== 'REMITTANCE_MISMATCH' && notes[primary]?.[2]}
                         </p>
                       </div>
+                      {focus.comparisonIssue && mayAudit && (
+                        <Link className="claim-button" to={path('Audit', focus.batch, focus.id)}>
+                          Check comparison history
+                        </Link>
+                      )}
                       {needsPricingRecovery(focus) && mayAudit && (
                         <Link className="claim-button" to={path('Audit', focus.batch, focus.id)}>
                           Review pricing attempts
@@ -1115,7 +1123,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           <td data-field={tab === 'Files' ? 'Inbound / archive' : 'Claim'}>
                             {tab === 'Files' ? preview(r) : human(r.claim)}
                             {tab === 'Claims' &&
-                              claimTasks(r).map((t) => <small key={t.stage}>{taskLabel(t)}</small>)}
+                              claimTasks(r).map((t) => <small key={t.stage + t.title}>{taskLabel(t)}</small>)}
                           </td>
                           <td
                             data-field={

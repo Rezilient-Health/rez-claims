@@ -353,7 +353,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
                           ? 'Review paused'
                           : human(r.payment === 'NONE' ? r.claim : r.payment)}
                     {tasks.get(r.id)!.map((t) => (
-                      <small key={t.stage}>{taskLabel(t)}</small>
+                      <small key={t.stage + t.title}>{taskLabel(t)}</small>
                     ))}
                   </td>
                   <td>

@@ -66,6 +66,20 @@ export function claimTasks(
   blocked = false,
   localHold?: ReturnType<typeof localLedgerHold>,
 ): Task[] {
+  const tasks = workflowTasks(c, blocked, localHold);
+  if (c.submissionIssue) tasks.unshift(task('Intake', 'admin', 'Check original 837'));
+  if (!c.comparisonIssue && !c.submissionIssue) return tasks;
+  return [
+    ...(c.comparisonIssue ? [task('Review', 'admin', 'Verify prior comparison')] : []),
+    ...tasks.filter((t) => t.stage !== 'Complete'),
+  ];
+}
+
+function workflowTasks(
+  c: State & (CaseRow | LocalClaim),
+  blocked: boolean,
+  localHold?: ReturnType<typeof localLedgerHold>,
+): Task[] {
   const local = 'documents' in c;
   const docs = local
     ? c.documents.map((d) => ({
