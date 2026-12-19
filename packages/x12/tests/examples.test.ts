@@ -178,3 +178,55 @@ test('generated service examples reject unsupported units, invalid dates and bro
     if (format === '837I') assert.throws(() => change('SV2*0450','SV2*'), /service details/);
   }
 });
+
+test('generated direct payment checks require a unique reference and three matching identities', () => {
+  for (const kind of ['837P', '837I'] as const) {
+    const matched = compareGeneratedPair(generatedPair(kind));
+    assert.equal(matched.parties?.self, kind === '837P');
+    assert.deepEqual(matched.parties?.checks.map(c => c.submitted.value),
+      ['SYN-PROVIDER','SYN-SUB',kind === '837P' ? 'SYN-SUB' : 'SYN-DEPENDENT']);
+    for (const role of ['provider','subscriber','patient'] as const) {
+      const input = generatedPair(kind, role);
+      const result = compareGeneratedPair(input);
+      assert.equal(result.evidence, null);
+      assert.match(result.issues.join(), /Identity review/);
+      assert.deepEqual(result.parties?.checks.filter(c => !c.matches).map(c => c.role), [role]);
+    }
+    assert.equal(compareGeneratedPair(generatedPair(kind,'reference')).parties, null);
+  }
+});
+
+test('mixed remittance holds only conflicting identities and never chooses among duplicate references', () => {
+  for (const role of ['provider','subscriber','patient'] as const) {
+    const input = generatedBatch(role);
+    input.claims.reverse();
+    const result = compareGeneratedBatch(input);
+    assert.equal(result.balanced, false);
+    assert.equal(result.total, result.payment);
+    assert.deepEqual(result.rows.filter(r => !r.evidence).map(r => r.ref), ['SYN-I']);
+    for (const row of result.rows) {
+      assert.ok(row.parties);
+      for (const check of row.parties.checks) {
+        assert.equal(check.matches, row.ref !== 'SYN-I' || role !== check.role);
+        for (const point of [check.submitted, check.reported]) {
+          const raw = point.format === '835' ? input.remit : input.claims[point.document]!;
+          const segment = raw.split('~')[point.segment - 1]!.split('*');
+          assert.equal(segment[0], point.tag);
+          assert.equal(segment[point.element], point.value);
+        }
+      }
+    }
+  }
+  const duplicate = compareGeneratedBatch(generatedBatch('duplicate'));
+  assert.equal(duplicate.rows.find(r => r.ref === 'SYN-P')!.parties, null);
+});
+
+test('invalid party roles, missing IDs and ambiguous dependent context cannot produce a comparison', () => {
+  const input = generatedPair('837I');
+  for (const [before, after] of [['HL*3*2','HL*3*1'], ['SBR*P**','SBR*P*18*'],
+      ['SYN-DEPENDENT','SYN-SUB'], ['SYN-SUB~','~'], ['NM1*85','NM1*82'], ['MI*SYN-SUB','XX*SYN-SUB']] as const) {
+    assert.throws(() => compareGeneratedPair({ ...input, claim: input.claim.replace(before,after) }));
+  }
+  assert.throws(() => compareGeneratedPair({ ...input, remit: input.remit.replace('N1*PE','N1*PR') }));
+  assert.throws(() => compareGeneratedPair({ ...input, remit: input.remit.replace('NM1*QC','NM1*IL') }));
+});

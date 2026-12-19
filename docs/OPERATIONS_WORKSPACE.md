@@ -414,6 +414,12 @@ In Settings → EDI templates → Review template → Compare 835, choose **Mixe
 
 Switch to the repeated reference scenario. Both payment entries remain visible in the source document, and their amounts still contribute to the reported payment sum. The comparison withholds the ambiguous link while retaining independent evidence for the other unique claim. Review the missing submission separately. A balanced header cannot clear reference or service discrepancies. This exercise is read-only and has no connection to settlement.
 
+### Verify who the comparison belongs to
+
+In **Compare 835**, choose **Patient IDs differ** for a generated mixed batch. The dependent shares a subscriber with a second claim. The institutional example stays on hold even though the payer, claim number and dollars match. Use **Inspect identities** to see the submitted patient field first and select the next field to see the 835 patient. A self claim uses the submitted subscriber as the patient. A dependent has a separate patient identifier. Repeated claim references remain unresolved even when the identities appear to agree.
+
+The generated direct-payment scenario expects the billing provider and payee to use the same synthetic identifier. A mismatch calls for checking the authorized recipient. The placeholder is not a valid NPI. Partner-specific payee mapping, enrollment verification and MPI linkage remain separate decisions. The inspector never relinks a person, changes a claim or initiates a payment.
+
 ### Inspect a discrepancy
 
 In **Compare 835**, choose **Inspect payment totals** to open the payment header and switch to individual claim payments in **Source field**. **Inspect references** includes all matching occurrences and their segment positions, including repeated references. **Inspect line** opens the adjustments, original charge, reported charge and paid amount. The source selector uses one-based segment numbers in each generated document. Return to the selected position after exploring other fields, then use **Close evidence** or Escape to return to the same comparison. The viewer uses the actual generated transaction from that scenario. It does not save the document or create a claim link.

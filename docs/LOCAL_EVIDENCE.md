@@ -392,3 +392,7 @@ Run `npm run test:restore` for the PostgreSQL acknowledgment restore drill. A se
 ### B2.45 · Service fields in the template inspector
 
 Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.mjs` browser exercise. The professional and institutional examples cover submitted versus original units, different service dates and mismatched billed totals. The mixed batch isolates the affected claim even when the payment header balances. Tests check exact segment and element positions after file reordering, invalid dates, broken line sequencing, missing revenue codes and unsupported quantities. Paid quantity alone never supplies missing original units.
+
+### B2.46 · Identity context for generated remittances
+
+Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.mjs` browser exercise. The examples use one synthetic subscriber across self and dependent claims. Test payer and reference uniqueness before comparing party IDs. Conflicting provider, subscriber or patient evidence must suppress line comparisons and point to the corresponding fields on each side. Reorder a mixed batch and confirm only the conflicting claim requires review. Missing IDs, malformed hierarchy, party role substitution and ambiguous dependent identity must fail closed. No external registry or provider lookup runs.

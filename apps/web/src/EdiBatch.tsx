@@ -1,3 +1,4 @@
+import { EdiParties } from './EdiParties.js';
 import { EdiServices } from './EdiServices.js';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { EdiEvidence } from './EdiEvidence.js';
@@ -18,6 +19,9 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
         <option value="balanced">Two payments and one zero payment</option>
         <option value="duplicate">Repeated claim reference</option>
         <option value="missing">Unmatched claim reference</option>
+        <option value="provider">Billing provider and payee differ</option>
+        <option value="subscriber">Subscriber IDs differ</option>
+        <option value="patient">Patient IDs differ</option>
         <option value="units">Original units differ</option>
         <option value="date">Service dates differ</option>
         <option value="charge">Claim and line charges differ</option>
@@ -37,8 +41,8 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
       <strong>Difference · {money(payment - total)}</strong>
     </div>
     <EdiEvidence {...batch} profile={profile} fields={payments} title="Inspect payment totals" />
-    <p>Claims are compared by payer and claim reference. A zero payment can balance when adjustments or patient responsibility account for the full charge.</p>
-    {rows.map(({ ref, payer, references, submitted, reported, issues, evidence }) => (
+    <p>A unique payer and claim reference identifies a candidate. The provider, subscriber and patient checks must pass before comparing services. A zero payment can balance when adjustments or patient responsibility account for the full charge.</p>
+    {rows.map(({ ref, payer, references, submitted, reported, issues, parties, evidence }) => (
       <details key={JSON.stringify([scenario,payer,ref])} className="edi-result" open={!!issues.length}>
         <summary>
           <strong>{ref} · {payer}</strong>
@@ -49,6 +53,7 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
         <p>837 submissions · {submitted} &nbsp; 835 entries · {reported}</p>
         <EdiEvidence {...batch} profile={profile} fields={references} title={'Inspect references · ' + ref} />
         {issues.map(issue => <p key={issue}>{issue}</p>)}
+        {parties && <EdiParties {...batch} profile={profile} parties={parties} />}
         {evidence && <EdiServices {...batch} profile={profile} evidence={evidence} />}
       </details>
     ))}

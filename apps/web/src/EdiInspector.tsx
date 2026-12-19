@@ -7,24 +7,7 @@ const formats = ['837P','837I','835'] as const;
 type Format = typeof formats[number];
 function example(format: Format) {
   const pair = generatedPair(format === '837P' ? '837P' : '837I');
-  const file = tokenize(new TextEncoder().encode(format === '835' ? pair.remit : pair.claim));
-  const rows = file.segments;
-  function insert(before: string, ...lines: string[]) {
-    rows.splice(rows.findIndex(r => r[0] === before), 0, ...lines.map(s => s.split('*')));
-  }
-  if (format === '835') {
-    insert('SVC','NM1*QC*1*EXAMPLE*RILEY','NM1*IL*1*EXAMPLE*JORDAN****MI*SYN-SUB');
-  } else {
-    const dependent = format === '837I';
-    insert('NM1', 'BHT*0019*00*SYN-EXAMPLE*20261218*1200*CH',
-      'NM1*41*2*SAMPLE SUBMITTER*****46*SYN-SUBMIT','NM1*40*2*SAMPLE RECEIVER*****46*SYN-RECEIVE',
-      'HL*1**20*1','NM1*85*2*SAMPLE PROVIDER','HL*2*1*22*' + (dependent ? '1' : '0'),
-      dependent ? 'SBR*P**SYN-GROUP' : 'SBR*P*18*SYN-GROUP',
-      'NM1*IL*1*EXAMPLE*JORDAN****MI*SYN-SUB','DMG*D8*19800101*U');
-    if (dependent) insert('CLM','HL*3*2*23*0','PAT*19','NM1*QC*1*EXAMPLE*RILEY','DMG*D8*20150101*U');
-  }
-  rows.find(r => r[0] === 'SE')![1] = String(rows.length - 4);
-  return file;
+  return tokenize(new TextEncoder().encode(format === '835' ? pair.remit : pair.claim));
 }
 
 function readTest(bytes: Uint8Array) {

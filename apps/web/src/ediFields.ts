@@ -83,6 +83,7 @@ const codes: Record<string,Record<string,string>> = {
   GS01:{HC:'Health care claim',HP:'Health care payment or advice'},
   ST01:{'837':'Health care claim','835':'Payment and remittance advice'},
   NM101:roles,N101:roles,NM102:{'1':'Person','2':'Organization'},
+  N103:{XX:'National provider identifier'},
   NM108:{PI:'Payer identification',MI:'Member identification',XX:'National provider identifier'},
   PAT01:{'19':'Child'},SBR02:{'18':'Self'},HL03:{'20':'Billing provider','22':'Subscriber','23':'Dependent'},
   REF01:refs, DTP01:{'472':'Service date'},DTM01:{'472':'Service date'},

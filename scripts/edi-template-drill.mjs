@@ -133,6 +133,27 @@ await browserSandbox(async ({ url, root, db }) => {
       for (const format of ['837P','837I']) {
         await pair.getByLabel('Claim type').selectOption(format);
         const id = format === '837P' ? 'SYN-P' : 'SYN-I';
+        for (const [role, submitted, reported] of [
+          ['provider','Billing provider','Payee'],
+          ['subscriber','Subscriber','Subscriber'],
+          ['patient',format === '837I' ? 'Patient' : 'Subscriber','Patient'],
+        ]) {
+          await pair.getByLabel('Test scenario').selectOption(role);
+          await pair.getByText(/Identity review needed/).waitFor();
+          assert.equal(await pair.locator('.edi-service').count(), 0);
+          const parties = pair.getByRole('region', { name: 'Identity comparison · ' + id });
+          await parties.getByText(format === '837I' ? 'Dependent patient' : 'Patient is the subscriber').waitFor();
+          assert.equal(await parties.locator('[data-result=Mismatch]').count(), 1);
+          await checkPhonePanel(page, parties);
+          await click('Inspect identities · ' + id);
+          await evidence.locator('.x12-detail strong').filter({ hasText: 'NM109 · ' + submitted }).waitFor();
+          await evidence.getByLabel('Source field').selectOption('1');
+          await evidence.locator('.x12-detail strong').filter({ hasText: (role === 'provider' ? 'N104' : 'NM109') + ' · ' + reported }).waitFor();
+          await evidence.locator('.x12-detail').getByText(/^SYN-OTHER-/).waitFor();
+          await checkPhonePanel(page, evidence);
+          await page.keyboard.press('Escape');
+          await evidence.waitFor({ state: 'hidden' });
+        }
         for (const [scenario, title, first, second] of [
           ['units', 'Inspect line · ' + id + '-A', format === '837P' ? 'SV104' : 'SV205', 'SVC07'],
           ['date', 'Inspect line · ' + id + '-A', 'DTP03', 'DTM02'],
@@ -159,6 +180,15 @@ await browserSandbox(async ({ url, root, db }) => {
       await batch.getByText('Batch balances').waitFor();
       await batch.getByText('Zero payment', { exact: true }).click();
       await batch.getByText('Patient share · $100.00').waitFor();
+      await batch.getByLabel('Batch scenario').selectOption('patient');
+      await batch.getByText(/Shared coverage alone/).waitFor();
+      await batch.getByText('Claims needing review · 1').waitFor();
+      await click('Inspect identities · SYN-I');
+      await evidence.locator('.x12-detail').getByText('SYN-DEPENDENT', { exact: true }).waitFor();
+      await evidence.getByLabel('Source field').selectOption('1');
+      await evidence.locator('.x12-detail').getByText('SYN-OTHER-PATIENT', { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await evidence.waitFor({ state: 'hidden' });
       await batch.getByLabel('Batch scenario').selectOption('units');
       await batch.getByText(/Submitted and original units differ/).waitFor();
       await click('Inspect line · SYN-I-A');

@@ -54,9 +54,48 @@ function read(text: string, inbound: boolean, document = 0) {
   const payment = inbound ? undefined : cents(take('BPR')[2]);
   const paymentField = inbound ? undefined : point(cursor, 2);
   const trace = inbound ? undefined : take('TRN','1')[2];
+  function party(role: '85' | 'PE' | 'IL' | 'QC' | 'PR') {
+    const payee = role === 'PE';
+    const row = take(payee ? 'N1' : 'NM1', role);
+    const element = payee ? 4 : 9;
+    const person = role === 'IL' || role === 'QC';
+    const qualifier = person ? 'MI' : role === 'PR' ? 'PI' : 'XX';
+    if ((!payee && row[2] !== (person ? '1' : '2')) || row[element - 1] !== qualifier ||
+        !row[element]?.trim() || row[element] !== row[element]?.trim())
+      throw Error('Missing or unsupported test party identifier');
+    return point(cursor, element);
+  }
+  function submittedParties() {
+    take('BHT');
+    take('NM1','41');
+    take('NM1','40');
+    const billing = take('HL','1');
+    const provider = party('85');
+    const insured = take('HL','2');
+    const coverage = take('SBR','P');
+    const self = coverage[2] === '18';
+    if (billing[2] || billing[3] !== '20' || billing[4] !== '1' ||
+        insured[2] !== '1' || insured[3] !== '22' || insured[4] !== (self ? '0' : '1') ||
+        (!self && coverage[2] !== '')) throw Error('Unsupported test hierarchy');
+    const subscriber = party('IL');
+    take('DMG');
+    const payer = party('PR').value;
+    let patient = subscriber;
+    if (!self) {
+      const dependent = take('HL','3');
+      if (dependent[2] !== '2' || dependent[3] !== '23' || dependent[4] !== '0')
+        throw Error('Unsupported test hierarchy');
+      take('PAT','19');
+      patient = party('QC');
+      take('DMG');
+      if (patient.value === subscriber.value) throw Error('Ambiguous test dependent');
+    }
+    return { provider, subscriber, patient, self, payer };
+  }
+  const submitted = inbound ? submittedParties() : undefined;
   if (!inbound) take('N1','PR');
-  const payer = inbound ? take('NM1','PR')[9] : take('REF','2U')[2];
-  if (!inbound) take('N1','PE');
+  const payer = submitted?.payer ?? take('REF','2U')[2];
+  const provider = submitted?.provider ?? party('PE');
   if (!payer || (!inbound && !trace)) throw Error('Missing reference');
   const claims = [];
   do {
@@ -65,6 +104,8 @@ function read(text: string, inbound: boolean, document = 0) {
     const charge = point(cursor, inbound ? 2 : 3);
     const paidField = inbound ? undefined : point(cursor, 4);
     if (!claim[1]) throw Error('Missing reference');
+    const patient = submitted?.patient ?? party('QC');
+    const subscriber = submitted?.subscriber ?? party('IL');
     const lines = new Map<string, {
       units: number | undefined; paidUnits: number | undefined;
       serviceFields: ExamplePosition[];
@@ -111,7 +152,7 @@ function read(text: string, inbound: boolean, document = 0) {
         paid: inbound ? 0 : cents(line[3]), costShare, adjusted });
     }
     if (!lines.size) throw Error('Missing lines');
-    claims.push({ reference, charge, paidField, lines, payer, ref: claim[1], billed: cents(claim[inbound ? 2 : 3]),
+    claims.push({ reference, charge, paidField, lines, payer, provider, patient, subscriber, self: submitted?.self, ref: claim[1], billed: cents(claim[inbound ? 2 : 3]),
       paid: inbound ? 0 : cents(claim[4]), costShare: inbound ? 0 : cents(claim[5]) });
   } while (!inbound && segments[cursor]?.[0] === 'CLP');
   return { claims, payment, paymentField, trace };
@@ -122,9 +163,17 @@ type Claim = ReturnType<typeof read>['claims'][number];
 function compareClaim(source: Claim, result: Claim) {
   const issues: string[] = [];
   if (source.ref !== result.ref || source.payer !== result.payer)
-    return { issues: ['Claim or payer reference differs. Confirm the correct remittance before comparing lines.'], evidence: null };
+    return { issues: ['Claim or payer reference differs. Confirm the correct remittance before comparing lines.'], parties: null, evidence: null };
+  // Direct billing is a property of this generated example only. Never infer a
+  // provider/payee crosswalk or choose a dependent by subscriber ID alone.
+  const checks = (['provider', 'subscriber', 'patient'] as const).map(role => ({
+    role, submitted: source[role], reported: result[role], matches: source[role].value === result[role].value,
+  }));
+  const parties = { checks, self: source.self === true, claim: source.ref };
+  if (checks.some(check => !check.matches))
+    return { issues: ['Identity review needed. Service comparison is on hold.'], parties, evidence: null };
   if (source.lines.size !== result.lines.size || [...source.lines.keys()].some(k => !result.lines.has(k)))
-    return { issues: ['Service references differ. Check the original line identifiers.'], evidence: null };
+    return { issues: ['Service references differ. Check the original line identifiers.'], parties, evidence: null };
   const rows = [...source.lines].map(([id, line]) => {
     const r = result.lines.get(id)!;
     const focus = new Set<string>();
@@ -157,17 +206,17 @@ function compareClaim(source: Claim, result: Claim) {
   if (sum('costShare') !== result.costShare) issues.push('Patient responsibility differs from the line adjustments.');
   if (sum('paid') !== result.paid)
     issues.push('Check the reported payment against the claim and service lines.');
-  return { issues, evidence: { rows, charges, claim: source.ref, paid: result.paid } };
+  return { issues, parties, evidence: { rows, charges, claim: source.ref, paid: result.paid } };
 }
 
 export function compareGeneratedPair(pair: { claim: string; remit: string }) {
   const source = read(pair.claim, true);
   const result = read(pair.remit, false);
   if (result.claims.length !== 1) throw Error('Expected a single remittance claim');
-  const { issues, evidence } = compareClaim(source.claims[0]!, result.claims[0]!);
+  const { issues, parties, evidence } = compareClaim(source.claims[0]!, result.claims[0]!);
   if (evidence && result.payment !== evidence.paid)
     issues.push('Check the reported payment against the claim total.');
-  return { issues, references: [source.claims[0]!.reference, result.claims[0]!.reference],
+  return { issues, parties, references: [source.claims[0]!.reference, result.claims[0]!.reference],
     payments: [result.paymentField!, result.claims[0]!.paidField!],
     evidence: evidence && { ...evidence, trace: result.trace, payment: result.payment! } };
 }
@@ -195,7 +244,7 @@ export function compareGeneratedBatch(batch: { claims: string[]; remit: string }
       : { issues: [left.length > 1 || right.length > 1
         ? 'Repeated reference. Confirm which submission and response belong together.'
         : !left.length ? 'No matching 837. Locate the original submission.'
-        : 'Missing from this 835. Check for a separate remittance.'], evidence: null };
+        : 'Missing from this 835. Check for a separate remittance.'], parties: null, evidence: null };
     return { ref, payer, references: [...left, ...right].map(c => c.reference), submitted: left.length, reported: right.length, ...comparison };
   });
   const total = claims.reduce((sum,c) => sum + c.paid, 0);

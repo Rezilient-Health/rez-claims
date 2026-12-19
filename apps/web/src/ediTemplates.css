@@ -86,3 +86,7 @@
 .edi-charges p,.edi-service p {font-size:14px}
 .edi-service h4 {margin:10px 0}
 .edi-result>.edi-result {margin:12px 0}
+
+.edi-parties {padding:14px;overflow-wrap:anywhere}
+.edi-parties .edi-summary {background:none;padding:0 0 12px}
+.edi-parties .edi-fields {font-size:14px}

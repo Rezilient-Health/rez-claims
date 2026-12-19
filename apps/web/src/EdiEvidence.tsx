@@ -9,7 +9,7 @@ type Props = {
   profile: EdiProfile;
   claims: string[];
   remit: string;
-  fields: ExamplePosition[];
+  fields: (ExamplePosition & { label?: string })[];
 };
 
 export function EdiEvidence({ title, profile, claims, remit, fields }: Props) {
@@ -32,7 +32,7 @@ export function EdiEvidence({ title, profile, claims, remit, fields }: Props) {
       <label>Source field
         <select value={selected ?? 0} onChange={e => select(Number(e.target.value))}>
           {fields.map((f,i) => <option key={i} value={i}>
-            {f.format}{f.format !== '835' ? ' #' + (f.document + 1) : ''} · Segment {f.segment} · {position(f.tag,f.element)} · {f.value}
+            {f.format}{f.format !== '835' ? ' #' + (f.document + 1) : ''} · Segment {f.segment} · {position(f.tag,f.element)} · {f.label && f.label + ' · '}{f.value}
           </option>)}
         </select>
       </label>
