@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ReceivedFile, type Claim, type LocalRuns } from '@rez-claims/contracts';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { EdiInspector, readTest } from './EdiInspector.js';
-import { money } from './demoModel.js';
+import { money, paymentRoute, totals, trace } from './demoModel.js';
 import './ediTemplates.css';
 
 export function useReceivedFile(id: string, enabled: boolean) {
@@ -25,7 +25,11 @@ export function useReceivedFile(id: string, enabled: boolean) {
 
 type Selection = { line?: number | undefined };
 
-function Analysis({ title, children, line }: Selection & { title: string; children: ReactNode }) {
+function Analysis({ title, children, line, action }: Selection & {
+  title: string;
+  children: ReactNode;
+  action?: string;
+}) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -33,7 +37,7 @@ function Analysis({ title, children, line }: Selection & { title: string; childr
   }, [open]);
   return <>
     <button type="button" className="claim-button" onClick={() => setOpen(true)}>
-      {line ? 'View line ' + line + ' in 837' : 'Analyze 837'}
+      {action ?? (line ? 'View line ' + line + ' in 837' : 'Analyze 837')}
     </button>
     {open && <dialog ref={dialog} className="edi-evidence edi-library" aria-label={title}
       onKeyDown={event => event.stopPropagation()}
@@ -148,20 +152,64 @@ export function ClaimAnalysis(props: Link) {
   return <Analysis title="Received 837" line={props.recorded?.lineNo}><LinkedFile {...props} /></Analysis>;
 }
 
+// Illustrative projections only. Unknown codes, bank details, benefit rules and
+// patient responsibility stay blank. Never pass these fragments to transport.
+const decimal = (cents: number) => (cents / 100).toFixed(2);
+const demoFields = (segments: string[][]) => ({
+  segments, element: '*', component: ':', repetition: '^', terminator: '~',
+});
+
 export function DemoAnalysis({ claim, line }: Selection & { claim: Claim }) {
-  const cents = claim.lines.reduce((sum, line) => sum + line.billed, 0);
+  const cents = claim.lines.reduce((sum, l) => sum + l.billed, 0);
+  const professional = claim.type === 'Professional';
+  const [first, last] = claim.patient.name.split(' ');
   const segments = [
-    ['CLM', claim.id, (cents / 100).toFixed(2)],
-    ...claim.lines.flatMap((_, i) => [
+    ['ST', '837'],
+    ['NM1', '77', '2', claim.facility],
+    ['NM1', 'PR', '2', '', '', '', '', '', 'PI', claim.submittedPayerId],
+    ['NM1', 'QC', '1', last!, first!, '', '', '', 'MI', claim.member],
+    ['CLM', claim.id, decimal(cents)],
+    ...claim.lines.flatMap((l, i) => [
       ['LX', String(i + 1)],
+      professional ? ['SV1', '', decimal(l.billed)] : ['SV2', '', '', decimal(l.billed)],
       ['DTP', '472', 'D8', claim.serviceDate.replaceAll('-', '')],
     ]),
   ];
-  const segment = line === undefined ? 1 : segments.findIndex(r => r[0] === 'LX' && r[1] === String(line)) + 1;
+  const segment = segments.findIndex(r => line === undefined
+    ? r[0] === 'CLM' : r[0] === 'LX' && r[1] === String(line)) + 1;
   if (!segment) return null;
   return <Analysis title="Demo 837" line={line}>
-    <p>These fields illustrate the walkthrough. No original file was received.</p>
-    <Fields segment={segment} label={'Demo · ' + claim.id}
-      source={{ segments, element: '*', component: ':', repetition: '^', terminator: '~' }} />
+    <p>No original file was received. These Demo fields omit unknown codes and subscriber relationships.</p>
+    <Fields segment={segment} label={'Demo · ' + (professional ? '837P' : '837I') + ' · ' + claim.id}
+      source={demoFields(segments)} />
+  </Analysis>;
+}
+
+export function DemoRemittanceAnalysis({ claim, run }: { claim: Claim; run: number }) {
+  const route = paymentRoute(claim, run);
+  const amount = totals(claim);
+  const recorded = claim.history.some(event => event.payout?.run === run);
+  if (!route || route.run !== run || route.trace !== trace(claim, run) || route.amount !== amount.allowed ||
+    !claim.lines.length || claim.pricedLines.length !== claim.lines.length ||
+    claim.pricedLines.some((l, i) => l.billed !== claim.lines[i]?.billed ||
+      l.billed !== l.allowed + l.adjustment))
+    return <p role="alert">Verify the run, payee and service amounts before inspecting this 835.</p>;
+  const segments = [
+    ['ST', '835'],
+    ['BPR', '', decimal(route.amount)],
+    ['TRN', '1', route.trace],
+    ['N1', 'PE', route.payee],
+    ['CLP', claim.id, '', decimal(amount.billed), decimal(route.amount)],
+    ...claim.pricedLines.flatMap(l => [
+      ['SVC', '', decimal(l.billed), decimal(l.allowed)],
+      ...(l.adjustment ? [['CAS', '', '', decimal(l.adjustment)]] : []),
+      ['DTM', '472', claim.serviceDate.replaceAll('-', '')],
+    ]),
+  ];
+  return <Analysis title="Demo 835" action="Analyze 835">
+    <p>Demo payment advice for run {run}. Unknown codes and bank details are omitted.</p>
+    {!recorded && <p>This earlier run uses the sample payee mapping. No payee snapshot was saved.</p>}
+    <Fields segment={segments.findIndex(r => r[0] === 'CLP') + 1}
+      label={'Demo · 835 · ' + claim.id} source={demoFields(segments)} />
   </Analysis>;
 }

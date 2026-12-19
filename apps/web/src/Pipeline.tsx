@@ -1,4 +1,4 @@
-import { DemoAnalysis } from './ReceiptExplorer.js';
+import { DemoAnalysis, DemoRemittanceAnalysis } from './ReceiptExplorer.js';
 import { PartnerChecks } from './PartnerChecks.js';
 import { ClaimAudit } from './ClaimAudit.js';
 import { RejectionFacts } from './RejectionFacts.js';
@@ -164,6 +164,7 @@ function Detail({
         </>
       ) : remittance || payment ? (
         <>
+          {remittance && <DemoRemittanceAnalysis claim={claim} run={run} />}
           <h3>{remittance ? '835 line summary' : 'Payment calculation'}</h3>
           {claim.pricedLines.map((line, i) => (
             <div className="row line" key={i}>

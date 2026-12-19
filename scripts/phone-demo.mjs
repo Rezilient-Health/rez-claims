@@ -8,7 +8,7 @@ import { presentationActions } from './presentation-actions.mjs';
 import { checkEvidenceOrder, phoneWidths } from './phone-layout.mjs';
 
 const browser = await chromium.launch();
-const root = 'http://127.0.0.1:4311/demo';
+const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT ?? 4311) + '/demo';
 try {
   for (const width of phoneWidths) {
     const dir = await mkdtemp(join(tmpdir(), 'claims-phone-'));
@@ -135,7 +135,8 @@ try {
           await evidence.getByText('$220.00 allowed').waitFor();
           await tap(evidence.getByText('View line 2 in 837'), 'Inspect second service');
           const source = page.getByRole('dialog', { name: 'Demo 837' });
-          await source.getByText('4 · LX · Service line').waitFor();
+          await source.getByText(/· LX · Service line/).waitFor();
+          await source.locator('.x12-detail').getByText('2', { exact: true }).waitFor();
           await tap(source.getByText('Close analysis'), 'Return to investigation');
           await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
           await evidence.getByText('Line 1 · Facility visit').waitFor();
@@ -297,6 +298,11 @@ try {
           await command('Request corrected confirmation');
           await actions.waitFor({ state: 'detached' });
           await comparison.getByText('Corrected notice').waitFor();
+          await tap(page.getByRole('button', { name: 'Analyze 835' }), 'Open claim remittance');
+          const currentAdvice = page.getByRole('dialog', { name: 'Demo 835' });
+          await currentAdvice.locator('.x12-detail').getByText('WM-10481', { exact: true }).waitFor();
+          await tap(currentAdvice.getByText('Close analysis'), 'Close claim remittance');
+          await currentAdvice.waitFor({ state: 'detached' });
           assert.equal(await comparison.getByText('$1,060.00').count(), 2);
           assert.equal(await comparison.getByText('DEMO-WM-10481-1').count(), 2);
           await page
@@ -344,6 +350,22 @@ try {
       await dialog.getByText('Example Community Hospital', { exact: true }).first().waitFor();
       await dialog.getByText(/Unmatched 999 · 835-WM-10481-2/).waitFor();
       await dialog.getByText(/Verified replacement · 835-WM-10481-1/).waitFor();
+      const paidClaim = demo.list().find(c => c.id === 'WM-10481');
+      const inspectField = async (modal, query, value) => {
+        await modal.getByRole('searchbox').fill(query);
+        await modal.locator('.x12-list button').first().tap();
+        await modal.locator('.x12-detail').getByText(value, { exact: true }).waitFor();
+      };
+      await tap(dialog.getByRole('button', { name: 'Analyze 835' }), 'Open remittance fields');
+      const advice = page.getByRole('dialog', { name: 'Demo 835' });
+      await advice.locator('.x12-detail').getByText(paidClaim.id, { exact: true }).waitFor();
+      await inspectField(advice, 'TRN02', 'DEMO-WM-10481-1');
+      await inspectField(advice, 'N102', 'Example Community Hospital');
+      await inspectField(advice, 'BPR02', (paidClaim.pricedLines.reduce((sum,l) => sum + l.allowed, 0) / 100).toFixed(2));
+      await inspectField(advice, 'SVC03', (paidClaim.pricedLines[0].allowed / 100).toFixed(2));
+      await tap(advice.getByText('Close analysis'), 'Close remittance fields');
+      await advice.waitFor({ state: 'detached' });
+      assert.deepEqual(demo.list().find(c => c.id === paidClaim.id), paidClaim);
       await tap(dialog.getByRole('button', { name: 'Close' }), 'Close 835');
       await page.goto(root + '/pipeline');
       await tap(row.getByRole('button', { name: 'Review 837' }), 'Review 837');
@@ -354,8 +376,12 @@ try {
         .waitFor();
       await tap(dialog.getByRole('button', { name: 'View line 1 in 837' }), 'Open service line');
       const service = page.getByRole('dialog', { name: 'Demo 837' });
-      await service.getByText('2 · LX · Service line').waitFor();
+      await service.getByText(/· LX · Service line/).waitFor();
+      await service.locator('.x12-detail').getByText('1', { exact: true }).waitFor();
       await service.getByText('LX01 · Line number').waitFor();
+      await inspectField(service, 'SV203', (paidClaim.lines[0].billed / 100).toFixed(2));
+      await inspectField(service, paidClaim.member, paidClaim.member);
+      await inspectField(service, paidClaim.submittedPayerId, paidClaim.submittedPayerId);
       await tap(service.getByText('Close analysis'), 'Close service line');
       await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
       await tap(page.getByRole('dialog', { name: 'Incoming 837' }).getByRole('button', { name: 'Close', exact: true }), 'Close 837');
