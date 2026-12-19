@@ -252,3 +252,35 @@ test('same-size swaps preserve timestamps but invalidate the listed and cached r
   assert.deepEqual(records.map(row => row.sha256),
     ['OTHER', 'THIRD'].map(value => createHash('sha256').update(value).digest('hex')));
 });
+
+test('a fresh same-size replacement needs its own second observation even with the same mtime', async (t) => {
+  const { root, now, files, receipts, records, put, inbound } = await fixture(t);
+  const poller = new InboundReceiptPoller(files, receipts);
+  await put('FIRST');
+  await poller.poll(now);
+  for (const value of ['OTHER', 'FINAL']) {
+    const path = join(root, 'replacement');
+    await writeFile(path, value);
+    await utimes(path, new Date(now), new Date(now));
+    await rename(path, inbound);
+    assert.equal((await poller.poll(now)).recorded, 0);
+    assert.deepEqual(await readdir(join(root, 'archive')), []);
+  }
+  assert.equal((await poller.poll(now)).recorded, 1);
+  assert.deepEqual(records.map((r) => r.sha256), [createHash('sha256').update('FINAL').digest('hex')]);
+});
+
+test('an adapter without a revision must observe the same modification time twice for fresh files', async (t) => {
+  const { now, files, receipts, put } = await fixture(t);
+  await put('FIRST');
+  const list = files.listInbound.bind(files);
+  let time = now;
+  files.listInbound = async () => (await list()).map(({ key, size }) => ({
+    key, size, modifiedAt: new Date(time),
+  }));
+  const poller = new InboundReceiptPoller(files, receipts);
+  assert.equal((await poller.poll(now)).recorded, 0);
+  time++;
+  assert.equal((await poller.poll(time)).recorded, 0);
+  assert.equal((await poller.poll(time)).recorded, 1);
+});

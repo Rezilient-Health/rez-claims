@@ -272,3 +272,7 @@ The worker's read-only `preflight837` accepts a recorded receipt and an explicit
 A duplicate receipt must point to an original with the same archived bytes. It returns the original receipt ID without a second index. A mismatched group, invalid later transaction, corrupted archive or conflicting duplicate link stops the check. This drill verifies no jobs, claims or outbound files are created.
 
 The test route labels are local examples. A structural index cannot establish guide compliance, validate service content or approve a trading partner. The production route, supported versions and mapping require reviewed inputs. The separate outbound 835 unit test exercises only routing with an opaque synthetic body.
+
+### B2.21 · Interrupted pickup and same-size replacements
+
+Run `node scripts/claim-archive-drill.mjs` against the local test database after building. The drill interrupts the receipt write after sending the commit, retries pickup and replaces the source with a file of equal length. A fresh worker reads the archived original by receipt, verifies both transactions and rejects the replacement's invalid second route. The drill checks that no jobs, claims or outbound files were created. Fresh files need matching size, modification time and revision across observations. The existing age threshold still applies to older files.

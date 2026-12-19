@@ -38,18 +38,17 @@ export class InboundReceiptPoller {
       const sourceHash = digest(key);
       const prior = previous.get(sourceHash);
       const modified = modifiedAt.getTime();
-      if (
-        prior?.recorded &&
-        prior.size === size &&
-        prior.modified === modified &&
-        prior.revision === revision
-      ) {
+      // A same-size replacement starts a new observation sequence. Only an
+      // unchanged object can inherit either stability or a completed receipt.
+      const unchanged =
+        prior?.size === size && prior.modified === modified && prior.revision === revision;
+      if (unchanged && prior.recorded) {
         this.previous.set(sourceHash, prior);
         continue;
       }
       const current: Observation = { size, modified, revision, recorded: false };
       this.previous.set(sourceHash, current);
-      if (prior?.size !== size && now - modified <= 60_000) continue;
+      if (!unchanged && now - modified <= 60_000) continue;
 
       let stage: IntakeStage = 'READ_INPUT';
       try {

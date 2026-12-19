@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { writeFile, readdir, unlink } from 'node:fs/promises';
+import { once } from 'node:events';
+import { fork } from 'node:child_process';
+import { writeFile, readdir, rename, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createReceiptStore } from '@rez-claims/db';
 import { InboundReceiptPoller } from '@rez-claims/domain';
@@ -44,13 +46,49 @@ await browserSandbox(async ({ url, root, db }) => {
     return result.rows[0].receipt_id;
   }
   try {
-    const first = await drop('original.837', file);
+    const name = join(root, 'inbound', 'original.837');
+    const stamp = new Date();
+    const replace = async (content) => {
+      const path = join(root, 'replacement');
+      await writeFile(path, content, { flag: 'wx' });
+      await utimes(path, stamp, stamp);
+      await rename(path, name);
+    };
+    const changed = file.replace('837*01*FAC', '835*01*FAC');
+    const now = stamp.getTime();
+    await replace(changed);
+    const interrupted = new InboundReceiptPoller(exchange, {
+      async record(row) {
+        await receipts.record(row);
+        throw Error('Simulated disconnect after commit');
+      },
+    });
+    await interrupted.poll(now);
+    await replace(file);
+    assert.equal((await interrupted.poll(now)).failed, 0);
+    assert.deepEqual(await readdir(join(root, 'archive')), []);
+    assert.equal((await interrupted.poll(now)).firstFailure, 'SAVE_RECEIPT');
+    const [original] = await receipts.list();
+    const first = original.id;
+    const replay = new InboundReceiptPoller(exchange, receipts);
+    await replay.poll(now);
+    assert.equal((await replay.poll(now)).replayed, 1);
+    assert.equal((await receipts.list()).length, 1);
+    await replace(changed);
+    const child = fork(new URL('./claim-archive-restart.mjs', import.meta.url), [], { timeout: 30000 });
+    const ended = once(child, 'exit');
+    child.send({ url, root, receiptId: first, route, expectedDigest: createHash('sha256').update(file).digest('hex') });
+    assert.deepEqual(await ended, [0, null]);
+    await unlink(name);
+    const records = await receipts.list();
+    assert.equal(records.length, 2);
+    const broken = records.find((row) => row.id !== first).id;
+    console.log('Same-size replacement, interrupted receipt write, replay and fresh process archive routing passed.');
     const result = await check(first);
     assert.equal(result.status, 'indexed');
     assert.deepEqual(result.index.entries.map((e) => e.format), ['837P', '837I']);
     const repeat = await drop('repeat.837', file);
     assert.deepEqual(await check(repeat), { status: 'duplicate', receiptId: repeat, original: first });
-    const broken = await drop('mixed.837', file.replace('837*01*FAC', '835*01*FAC'));
     await assert.rejects(check(broken), /TRANSACTION_ROUTE_MISMATCH/);
     await assert.rejects(check(first, { ...route, usage: 'P' }), /TEST_INBOUND_ONLY/);
     await assert.rejects(check(first, { ...route, receiver: route.sender }), /INTERCHANGE_ROUTE_MISMATCH/);

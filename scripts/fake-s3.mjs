@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 export function fake(fault) {
   const keys = new Map();
+  const modified = new Map();
   const reads = [];
   return {
     keys,
@@ -25,7 +26,7 @@ export function fake(fault) {
             {
               Key: input.Prefix,
               Size: keys.get(input.Prefix).length,
-              LastModified: new Date(),
+              LastModified: modified.get(input.Prefix),
               ETag: this.fault === 'changed' ? 'other' : 'tag',
             },
           ],
@@ -38,6 +39,7 @@ export function fake(fault) {
         assert.ok(!keys.has(Key));
         if (this.fault === 'collision') throw Error('COLLISION');
         keys.set(Key, Buffer.from(input.Body));
+        modified.set(Key, new Date());
         return { VersionId: 'version', ETag: 'tag', ChecksumSHA256: input.ChecksumSHA256 };
       }
       assert.equal(constructor.name, 'GetObjectCommand');

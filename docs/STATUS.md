@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.20 verify archived 837 exchange routes and index transaction boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.21 verify archive routing across interrupted pickup and mixed files · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.49 surface changed prior submissions in the reviewer team queue |
-| Current item | B2.20 verify archived 837 exchange routes and index transaction boundaries |
+| Previous item | B2.20 verify archived 837 exchange routes and index transaction boundaries |
+| Current item | B2.21 verify archive routing across interrupted pickup and mixed files |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/edi-route-validation / 4878523 |
-| Scope / paths | RP-1724 · X12 structural routing, local archive and S3 transport rehearsal |
-| Next concrete step | Test interruption between archive verification and route inspection with a replacement of the same size |
-| Next item in phase | B2.21 verify archive routing across interrupted pickup and mixed files |
-| Next queued package | B2.21 verify archive routing across interrupted pickup and mixed files |
+| Branch / base | feat/edi-route-validation / 2078d9d |
+| Scope / paths | RP-1724 · Receipt stability and archive restart checks |
+| Next concrete step | Check for repeated interchange controls across independently archived receipts before mapping |
+| Next item in phase | B2.22 identify conflicting control numbers across distinct archived 837 receipts |
+| Next queued package | B2.22 identify conflicting control numbers across distinct archived 837 receipts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.20 evidence below. |
+| Verification | See dated B2.21 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 37 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 401 commits through `4878523`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 38 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 402 commits through `2078d9d`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1708,3 +1708,7 @@ RP-1743 · Reviewer queue filters now expose changed prior claims with direct na
 ### December 18, 2026 — B2.20 verify archived 837 exchange routes and index transaction boundaries — awaiting_review
 
 RP-1724 · §§6–8. Codex added a read-only archive index in packages/x12 and a test-only worker entry point. Explicit profiles check both parties and all transaction boundaries. The local and fake S3 rehearsals use generated transport profiles. The isolated PostgreSQL drill rejected damaged archives, mixed document types and incorrect duplicate links with zero downstream claims, jobs or sends. Workspace build, local smoke, 265 automated tests, mixed-receipt browser drill, four remittance cases at five widths and 24 independent Demo scenarios passed. CI step added. No live partner, cloud write, payment or policy change. Licensed mappings, approved controls, real 835 generation and human review remain pending.
+
+### December 18, 2026 — B2.21 verify archive routing across interrupted pickup and mixed files — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex implemented fresh-file stability checks across size, timestamp and revision. A new worker verified both original transactions after interrupted pickup and rejected a same-size replacement with a changed second route. No downstream writes. Build, 267 tests, 24 Demo scenarios, archive recovery, remittance review at five widths and six loopback HTTP/SFTP cases passed. The exchange worker rejected the alternate port, so exchange checks used disposable databases on the designated local test container. Synthetic only. Partner mappings and human review remain pending.
