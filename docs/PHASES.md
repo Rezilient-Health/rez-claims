@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.19 verify that a supplied synthetic exchange companion matches the generated source before indexing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.19** — Bind envelope-only intake to the trusted batch and scenario and test substitutions before claim creation.
 - [x] **E2.42** — Group exception evidence and validate searchable replay choices against available versions.
 - [x] **B2.18** — Verify generated ISA metadata, paired controls and scalar claim references across single and mixed receipts.
 - [x] **B2.17** — Reject lossy JSON number tokens and test single and mixed receipts through archive replay.

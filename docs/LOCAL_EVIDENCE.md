@@ -126,6 +126,8 @@ After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` agains
 
 The generated 837 decoder rejects duplicate JSON keys even when a key uses Unicode escapes. Only the envelope supplies the claim reference, billed total and source controls. Companion records supply the synthetic claim details and cannot override those fields. Extra group or trailer fields outside the generated FIXTURE layout stop the entire batch.
 
+Local JSON receipts include the companion in the archived bytes. For a simulated exchange that archives only the 837, the worker supplies the batch and scenario from its intake plan. The decoder compares the raw envelope with the archive and the complete JSON with a fresh copy of the generated fixture. The raw file digest remains the receipt identifier for content verification. The exchange test substitutes a different member twice, checks that the receipt has no patient, claim or job, then retries the original twice and verifies one of each. This check is specific to generated data.
+
 Generated cents and line or segment positions must be written as unsigned integer digits. The decoder checks the original JSON tokens so fractional or exponent values cannot round to an accepted position or amount. Service units remain decimal strings.
 
 The generated FIXTURE profile checks the fixed sender, receiver, clock, version and ISA flags. It requires numeric controls and rejects component or repetition separators within claim references. These restrictions apply only to the simulator.

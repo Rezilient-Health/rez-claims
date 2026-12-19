@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { parseCanonicalClaim } from '@rez-claims/contracts';
+import { fixture } from '@rez-claims/db';
+import { parseCanonicalClaim, scenarios, type Scenario } from '@rez-claims/contracts';
 import { inspectFixture837, inspectFixtureBatch } from '@rez-claims/x12';
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 // JSON.parse validates syntax but discards earlier occurrences of the same key.
@@ -41,11 +42,26 @@ function readFixture(bytes: Buffer) {
     throw Error('INVALID_FIXTURE_PAYLOAD');
   return payload;
 }
-export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
+export function decode(
+  bytes: Buffer,
+  receiptId: string,
+  raw = bytes,
+  exchange?: { batch: string; scenario: Scenario },
+) {
   const payload = readFixture(bytes);
   const envelope = Buffer.from(payload.envelope);
-  // Local JSON archives include the companion. Exchange archives hold only the envelope.
-  if (!raw.equals(bytes) && !raw.equals(envelope)) throw Error('FIXTURE_ARCHIVE_MISMATCH');
+  // A raw 837 does not authenticate the synthetic patient or service details.
+  // Bind both inputs to the worker's expected batch and scenario before mapping.
+  if (exchange) {
+    if (!raw.equals(envelope)) throw Error('FIXTURE_ARCHIVE_MISMATCH');
+    if (
+      !scenarios.includes(exchange.scenario) ||
+      !bytes.equals(Buffer.from(fixture(exchange.batch, exchange.scenario)))
+    )
+      throw Error('FIXTURE_SOURCE_MISMATCH');
+  } else if (!raw.equals(bytes)) {
+    throw Error('FIXTURE_ARCHIVE_MISMATCH');
+  }
   let parsed;
   try {
     parsed = inspectFixture837(envelope);

@@ -12,7 +12,7 @@ const encode = (envelope: string, companion = payload.companion) =>
 
 test('local and exchange receipts bind the complete 837 to the archived bytes', () => {
   for (const raw of [data, Buffer.from(payload.envelope)]) {
-    const claim = decode(data, id, raw)!;
+    const claim = decode(data, id, raw, raw === data ? undefined : { batch: id, scenario: 'multi-line' })!;
     assert.equal(claim.type, '837P');
     assert.equal(claim.source.sha256, createHash('sha256').update(raw).digest('hex'));
     assert.equal(claim.billedCents, 35000);
@@ -122,4 +122,22 @@ test('generated ISA metadata and numeric controls must match the fixture profile
   assert.equal(decode(encode(alternate), id)?.billedCents, 35000);
   for (const separator of ['%', '>'])
     assert.throws(() => decode(encode(alternate.replace('SYN-', 'SYN' + separator)), id), /UNSUPPORTED_FIXTURE_837/);
+});
+
+test('envelope-only exchange requires the exact generated companion and trusted source', () => {
+  const raw = Buffer.from(payload.envelope);
+  const source = { batch: id, scenario: 'multi-line' } as const;
+  assert.throws(() => decode(data, id, raw), /FIXTURE_ARCHIVE_MISMATCH/);
+  assert.throws(() => decode(data, id, data, source), /FIXTURE_ARCHIVE_MISMATCH/);
+  assert.throws(() => decode(data, id, raw, { ...source, batch: randomUUID() }), /FIXTURE_SOURCE_MISMATCH/);
+  assert.throws(() => decode(data, id, raw, { ...source, scenario: 'professional' }), /FIXTURE_SOURCE_MISMATCH/);
+  for (const patch of [
+    { memberId: 'SYN-OTHER' },
+    { billingNpi: '1234567893' },
+    { payerId: 'SYN-OTHER' },
+    { lines: payload.companion.lines.map((line: object) => ({ ...line, units: '2' })) },
+  ]) {
+    const changed = encode(payload.envelope, { ...payload.companion, ...patch });
+    assert.throws(() => decode(changed, id, raw, source), /^Error: FIXTURE_SOURCE_MISMATCH$/);
+  }
 });

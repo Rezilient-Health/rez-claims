@@ -158,12 +158,13 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     return found;
   }
   async function intake(scenario, source) {
-    const test = JSON.parse(fixture(id, scenario));
+    const generated = Buffer.from(fixture(id, scenario));
+    const test = JSON.parse(generated.toString());
     const { staged, receipt } = await drop(scenario + '.837', Buffer.from(test.envelope), source);
     await receipts.record(receipt);
     // Companion data comes only from the generated scenario. Controls and charges come from verified bytes.
     await store.receive(id, scenario, receipt.sha256, (receiptId) =>
-      decode(json(test), receiptId, staged),
+      decode(generated, receiptId, staged, { batch: id, scenario }),
     );
   }
   async function tick() {

@@ -1,10 +1,11 @@
 import '../packages/db/tests/guard.mjs';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browserSandbox } from './lab-db.mjs';
 import { readinessSummary } from '@rez-claims/domain/review-readiness';
-import { createLocalClaims } from '@rez-claims/db';
+import { decodeSynthetic837 } from '@rez-claims/worker';
+import { createLocalClaims, createReceiptStore, fixture } from '@rez-claims/db';
 
 import { exchangeWorker } from './exchange-worker.mjs';
 import { paymentRegister, registerCSV, exchangeReport } from '@rez-claims/contracts';
@@ -286,3 +287,40 @@ async function exerciseExchange({ url, db }, extended) {
       await store.close();
     }
 }
+
+test('exchange companion substitution cannot create a claim, patient or job', () =>
+  browserSandbox(async ({ url, db }) => {
+    const claims = createLocalClaims(url);
+    const receipts = createReceiptStore(url);
+    const batch = randomUUID();
+    const scenario = 'professional';
+    const bytes = Buffer.from(fixture(batch, scenario));
+    const data = JSON.parse(bytes.toString());
+    const raw = Buffer.from(data.envelope);
+    const sha256 = createHash('sha256').update(raw).digest('hex');
+    try {
+      await claims.command({ action: 'start', id: batch, trigger: 'SETTLEMENT' });
+      await receipts.record({
+        sourceHash: createHash('sha256').update(batch).digest('hex'),
+        sha256, size: raw.length, archiveRef: sha256 + '.bin',
+      });
+      const receive = (input) => claims.receive(batch, scenario, sha256, (receipt) =>
+        decodeSynthetic837(input, receipt, raw, { batch, scenario }));
+      data.companion.memberId = 'SYN-M999';
+      for (let i = 0; i < 2; i++)
+        await assert.rejects(receive(Buffer.from(JSON.stringify(data))), /FIXTURE_SOURCE_MISMATCH/);
+      const counts = async () => (await db.query(`
+        SELECT (SELECT count(*)::int FROM inbound_files) receipts,
+               (SELECT count(*)::int FROM local_claim_people) patients,
+               (SELECT count(*)::int FROM local_claims) claims,
+               (SELECT count(*)::int FROM claim_jobs) jobs`)).rows[0];
+      assert.deepEqual(await counts(), { receipts: 1, patients: 0, claims: 0, jobs: 0 });
+      await receive(bytes);
+      await receive(bytes);
+      assert.deepEqual(await counts(), { receipts: 1, patients: 1, claims: 1, jobs: 1 });
+      assert.equal((await db.query('SELECT person_token FROM local_claim_people')).rows[0].person_token,
+        'SYN-M0');
+    } finally {
+      await Promise.all([claims.close(), receipts.close()]);
+    }
+  }));
