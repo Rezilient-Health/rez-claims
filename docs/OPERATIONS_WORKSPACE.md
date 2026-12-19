@@ -10,6 +10,8 @@ An unverified source may indicate a missing replay link. Check the run history b
 
 Patient history keeps the receipt and claim links for a verified person. While the 837 is unverified, the history hides the service date, claim type and submitted payer. The queue withholds the employer label. Use **Open receipt** to inspect the source.
 
+In **Payments**, use **Review 837** on the batch warning to open the affected claim. Before reservation, one unverified source pauses the whole request. After reservation, **Reservation checks** retains the recorded amounts and marks the affected claim for Operations. Opening **View 837** leaves the original approval and reservation history intact.
+
 ## Compare incoming 837 files
 
 In the local sandbox, open **Operations → Files → View all receipts** and select **Run intake example**. The worker stages four generated files. After pickup, open **Compare test submissions**. If all four examples are already present, open the comparison directly. The exercise keeps one set of test receipts.

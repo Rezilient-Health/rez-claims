@@ -76,15 +76,29 @@ try {
     assert.equal(result.rowCount, 1);
     return archiveDatabase('pg_dump', target.name, ['-Fc', '--no-owner', '--no-acl']);
   }, { migrate: false });
-  const damaged = JSON.stringify({ ...record, dump: createHash('sha256').update(missing).digest('hex') });
-  const damagedKey = createHash('sha256').update(damaged).digest('hex');
-  await writeFile(join(root, '.local', 'recovery-manifests', damagedKey + '.json'), damaged, { flag: 'wx' });
-  try {
-    await writeFile(join(folder, 'claims.dump'), missing);
-    blocked(damagedKey);
-  } finally {
-    await writeFile(join(folder, 'claims.dump'), dump);
+  async function rejectReplacement(replacement) {
+    const damaged = JSON.stringify({ ...record, dump: createHash('sha256').update(replacement).digest('hex') });
+    const damagedKey = createHash('sha256').update(damaged).digest('hex');
+    await writeFile(join(root, '.local', 'recovery-manifests', damagedKey + '.json'), damaged, { flag: 'wx' });
+    try {
+      await writeFile(join(folder, 'claims.dump'), replacement);
+      blocked(damagedKey);
+    } finally {
+      await writeFile(join(folder, 'claims.dump'), dump);
+    }
   }
+  await rejectReplacement(missing);
+  // Retain the archive and receipt digest, but alter a service on an unpaid claim.
+  const wrongService = await sandbox(async target => {
+    archiveDatabase('pg_restore', target.name, ['--exit-on-error', '--no-owner', '--no-acl'], dump);
+    const changed = await target.db.query(
+      `UPDATE local_claims SET canonical=jsonb_set(canonical,'{lines,0,units}','"9"')
+       WHERE scenario='below-rate' AND claim_state='HELD' AND canonical #>> '{lines,0,units}' <> '9'`);
+    assert.equal(changed.rowCount, 1);
+    return archiveDatabase('pg_dump', target.name, ['-Fc', '--no-owner', '--no-acl']);
+  }, { migrate: false });
+  await rejectReplacement(wrongService);
+  console.log('Restore rejected an unpaid service change despite a matching dump checksum.');
   const reviewFaults = [
     "UPDATE local_claims SET owner='BENEFITS' WHERE id=$1",
     "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='ESCALATE'",

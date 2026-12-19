@@ -494,7 +494,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
   );
   const incompleteGroup = missingApproval || group.some(paymentBlocked);
   const invalidAcknowledgment = group.some((x) => x.acknowledgmentIssue);
-  const invalidReference = group.some((x) => x.referenceIssues?.length);
+  const sourceHolds = group.filter(x => x.referenceIssues?.includes('SUBMISSION_MISMATCH'));
+  const invalidReference = group.some(x => x.referenceIssues?.some(issue => issue !== 'SUBMISSION_MISMATCH'));
   const invalidResult = group.some(
     (x) => !reservationEvidence(x.payment, x.review?.total ?? null, x.events).valid,
   );
@@ -1353,6 +1354,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       !group.length ||
                       incompleteGroup ||
                       invalidAcknowledgment ||
+                      sourceHolds.length > 0 ||
                       invalidReference ||
                       invalidResult ||
                       batch.s3Demo ||
@@ -1399,10 +1401,22 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     Reservation paused. Check intake acknowledgments for the affected claims.
                   </p>
                 )}
+                {sourceHolds.length > 0 && (
+                  <div role="alert" className="payment-links">
+                    <p>
+                      Reservation paused. Operations needs to verify the original 837 for{' '}
+                      {sourceHolds.length} {sourceHolds.length === 1 ? 'claim' : 'claims'} before this batch can be reserved.
+                    </p>
+                    {sourceHolds.map(item => (
+                      <Link key={item.id} className="claim-button" to={'/runs?batch=' + batch.id + '&claim=' + item.id}>
+                        Review 837 · {short(item.id)}
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 {invalidReference && (
                   <p role="alert">
-                    Reservation paused. Verify the affected claims' patient links, schedule and
-                    eligibility records.
+                    Reservation paused. Check the flagged patient, duplicate or pricing evidence below.
                   </p>
                 )}
                 {invalidResult && (

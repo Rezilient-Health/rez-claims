@@ -569,7 +569,7 @@
   overflow-wrap: anywhere;
 }
 .claim-payment .payment-heading,
-.claim-payment .payment-links {
+.ops .payment-links {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -598,11 +598,12 @@
   margin-top: 5px;
 }
 .ops .claim-payment a.primary,
+.ops .payment-links a.claim-button:hover,
 .ops .claim-payment a.claim-button:hover {
   color: white;
 }
 @media (max-width: 480px) {
-  .claim-payment .payment-links > * {
+  .ops .payment-links > * {
     width: 100%;
   }
 }

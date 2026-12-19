@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.56 verify receipt provenance for duplicate resolution and linked original disclosures · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.57 review source verification across batch approval and recovery diagnostics · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.55 check source verification during historical reassessment and prior claim selection |
-| Current item | B2.56 verify receipt provenance for duplicate resolution and linked original disclosures |
+| Previous item | B2.56 verify receipt provenance for duplicate resolution and linked original disclosures |
+| Current item | B2.57 review source verification across batch approval and recovery diagnostics |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-source-holds / ab73d3b |
-| Scope / paths | RP-1724 · Duplicate links, reviewer resolution and payment checks |
-| Next concrete step | Review the source holds and verify batch approval and recovery diagnostics |
-| Next item in phase | B2.57 review source verification across batch approval and recovery diagnostics |
-| Next queued package | B2.57 review source verification across batch approval and recovery diagnostics |
+| Branch / base | feat/claims-source-holds / 96060b8 |
+| Scope / paths | RP-1724 · Group payment evidence, local restore, Operations and isolated drills |
+| Next concrete step | Check simulated dispatch and bank return actions against the original submission |
+| Next item in phase | B2.58 verify the source on simulated bank dispatch and return workflows |
+| Next queued package | B2.58 verify the source on simulated bank dispatch and return workflows |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.56 evidence below. |
+| Verification | See dated B2.57 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 75 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 442 commits through `ab73d3b`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 76 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 443 commits through `96060b8`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1854,3 +1854,7 @@ RP-1724 · Prior search, confirmation and historical reassessment now verify bot
 ### December 18, 2026 — B2.56 verify receipt provenance for duplicate resolution and linked original disclosures — awaiting_review
 
 RP-1724 · Both duplicate receipts now use the same size, replay, source and service checks as the claim viewer workflow. Damaging either receipt blocked resolution and removed the duplicate link. Restoring the originals allowed the simulated claim through reconciliation. TypeScript, 283 unit and API tests, six PostgreSQL tests, isolated duplicate, prior, mobile patient and both 835 timing drills passed. External acceptance remains open.
+
+### December 18, 2026 — B2.57 review source verification across batch approval and recovery diagnostics — awaiting_review
+
+RP-1724 · Payments identifies source holds before and after group reservation and links to the affected claim. The restore handoff checks every scenario before resuming the 835. Build, operations-drill, patient-link-browser at 320/390/430 px and recovery-handoff.test passed. A last-member source fault left both approvals unconsumed, no reservation and no manifest. A matching dump checksum did not mask altered units on an unpaid claim. No external transactions.

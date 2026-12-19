@@ -274,11 +274,38 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, rows: [original], ids:
     assert.match(paymentRegister(await run()).rows[0].issues, /Check original 837/);
     await assert.rejects(store.registeredReport(batch), /SUBMISSION_MISMATCH/);
     await assert.rejects(store.registeredComparison(batch, batch), /SUBMISSION_MISMATCH/);
+    const payments = '/operations?tab=Payments&run=' + batch;
+    await withControlBrowser(lab.root, receipts, async (page, origin) => {
+      await page.goto(origin + payments);
+      const warning = page.getByRole('alert').filter({ hasText: 'Operations needs to verify the original 837' });
+      await warning.waitFor();
+      assert.ok(await page.getByRole('button', { name: 'Approve and reserve batch' }).isDisabled());
+      await checkPhonePanel(page, warning);
+      await warning.getByRole('link', { name: /Review 837/ }).click();
+      await page.getByRole('button', { name: 'Analyze 837' }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('claim'), id);
+    }, store);
     await change(personId);
     assert.deepEqual(await get(), approved);
     assert.ok(await store.registeredReport(batch));
     assert.ok(dailyReport(await store.overview(), {}).csv);
     assert.equal((await sourceWork()).total, 0);
+    await store.operate({ action: 'group', batch, items: [{ id, version: approved.version }], total: approved.review.total });
+    const reserved = await get();
+    await change(personId, { ...canonical, lines: canonical.lines.map(l => ({ ...l, units: '9' })) });
+    await withControlBrowser(lab.root, receipts, async (page, origin) => {
+      await page.goto(origin + payments);
+      const checks = page.getByRole('region', { name: 'Reservation checks' });
+      await checks.getByRole('alert').waitFor();
+      assert.equal(await checks.getByText('Batch verified').count(), 0);
+      await checkPhonePanel(page, checks);
+      await checks.getByRole('button', { name: 'View 837' }).click();
+      await page.getByRole('dialog', { name: 'Received file' }).getByText('Analyze 837').waitFor();
+      await change(personId);
+      await page.reload();
+      await checks.getByText('Batch verified').waitFor();
+    }, store);
+    assert.deepEqual(await get(), reserved);
     console.log('Seven patient link faults, combined holds, manual and assisted guidance and verified recovery passed.');
   } finally {
     await receipts.close();
