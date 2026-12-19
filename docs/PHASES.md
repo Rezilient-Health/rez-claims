@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.58 verify the source on simulated bank dispatch and return workflows · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.61 expand the Demo 837 and 835 field explorer using recorded walkthrough values · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,9 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.61** — Use the same field explorer in Demo for billed and remitted amounts and trace links.
+- [x] **B2.60** — Check held claims through signed employee, staff audit and workspace switching paths after the CI failure.
+- [x] **B2.59** — Reproduce the overdue 835 failure and verify held bank confirmations without another submission.
 - [x] **B2.58** — Verify source checks for simulated bank authorization, initiation, returns and Finance review.
 - [x] **B2.57** — Check reservation groups for changed member evidence and test restore diagnostics.
 - [x] **B2.56** — Check both receipts before exposing a duplicate link or accepting a separate encounter.

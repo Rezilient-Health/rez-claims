@@ -72,6 +72,8 @@ function jobEvidence(job: NonNullable<Alerts['rows'][number]['job']>) {
 }
 
 function nextStep(row: Alerts['rows'][number]) {
+  if (row.sourceHold)
+    return 'Operations must verify the original 837 first. Keep the funds reserved and do not submit another payout.';
   if (row.missingAcceptance)
     return 'Locate the original 999. The recorded status lacks acceptance evidence.';
   if (row.responseProblem) return remittanceGuidance(row.responseProblem)[1];

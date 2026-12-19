@@ -154,6 +154,19 @@ try {
     try {
       await page.goto(root + c.id);
       await card.waitFor();
+      if (c.id === 'WM-10482') {
+        await button('Analyze 837').click();
+        const received = page.getByRole('dialog', { name: 'Demo 837' });
+        for (const [query, expected] of [
+          ['SV102', '185.00'], ['DTP03', '20261208'], ['CLM02', '267.50'], [c.member, c.member],
+        ]) {
+          await received.getByRole('searchbox').fill(query);
+          await received.locator('.x12-list button').first().click();
+          await received.locator('.x12-detail').getByText(expected, { exact: true }).waitFor();
+        }
+        await received.getByRole('button', { name: 'Close analysis' }).click();
+        assert.equal(await button('Analyze 835').count(), 0);
+      }
       if (c.stage === 'receipt') {
         const checks = page.locator('.review-checks');
         await checks.locator('summary').click();
@@ -200,6 +213,7 @@ try {
       if ((await toggle.getAttribute('aria-checked')) !== (index % 2 ? 'true' : 'false'))
         await toggle.click();
       if (c.id === 'WM-10472') {
+        assert.equal(await button('Analyze 835').count(), 0);
         await button('Analyze 837').click();
         const projection = page.getByRole('dialog', { name: 'Demo 837' });
         await projection.getByText(/No original file was received/).waitFor();
@@ -403,6 +417,13 @@ try {
           await results.getByRole('button', { name: 'Review 835' }).click();
           const drawer = page.getByRole('dialog', { name: '835' });
           await drawer.getByText('Demo · Run 2').waitFor();
+          await drawer.getByRole('button', { name: 'Analyze 835' }).click();
+          const advice = page.getByRole('dialog', { name: 'Demo 835' });
+          await advice.getByRole('searchbox').fill('TRN02');
+          await advice.locator('.x12-list button').click();
+          await advice.locator('.x12-detail').getByText('DEMO-WM-10481-2', { exact: true }).waitFor();
+          await advice.getByRole('button', { name: 'Close analysis' }).click();
+          await advice.waitFor({ state: 'detached' });
           await drawer.getByText(/Partner acceptance pending/).click();
           await drawer.getByText(/Verify dedicated S3 paths/).waitFor();
           assert.ok(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth));

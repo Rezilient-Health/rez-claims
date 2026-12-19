@@ -8,6 +8,12 @@ On a wide screen, the right sidebar shows the current step, acting role and avai
 
 ### Inspect and arrange claim evidence
 
+Select **Analyze 837** to inspect the synthetic patient, member ID, submitted payer, service location, charges and dates. Select **View line 2 in 837** on a multi-line claim to jump directly to the second service. Once the current run has sent its remittance, **Analyze 835** appears beside it. Search for **TRN02** to inspect the payment trace, **N102** for the payee, **BPR02** for the payment total or **SVC03** for a service payment.
+
+To inspect an earlier run, choose **Demo → Pipeline → Outbound**, find the run and select **Review 835 → Analyze 835**. Check the run number against the payment trace. An 835 shows the recorded advice. The bank history separately shows settlement or return.
+
+These are partial field examples built from walkthrough values. Empty positions represent information the walkthrough does not supply. They are unsuitable for partner submission. Use **File intake** to inspect an actual received synthetic file.
+
 Expand **Review checks** in the main column. Select an intake, pricing, exception or approval row to see its supporting records in a separate card below the AI or manual workflow. Closing that evidence card leaves the workflow open. On smaller screens the row opens the drawer. Close it to return to the expanded card. Inspecting a row never updates a claim.
 
 Drag a card header onto another card to move it to that position. On touchscreens, use the blue icon to drag without scrolling. With a keyboard, focus the card header and press an arrow key. An expanded card temporarily uses the full first row. Collapsing it restores the chosen order.

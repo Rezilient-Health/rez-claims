@@ -12,6 +12,8 @@ Patient history keeps the receipt and claim links for a verified person. While t
 
 In **Payments**, use **Review 837** on the batch warning to open the affected claim. Before reservation, one unverified source pauses the whole request. After reservation, **Reservation checks** retains the recorded amounts and marks the affected claim for Operations. Opening **View 837** leaves the original approval and reservation history intact.
 
+If the bank has a pending or rejected instruction when an 837 becomes unverified, Finance keeps the instruction and its reservation visible. Operations verifies the source first. Once verified, **Check bank confirmation** looks up the existing instruction. **Record payout review** records a rejection without releasing funds.
+
 ### QA walkthrough
 
 1. In [Settings](http://127.0.0.1:4311/operations?tab=Settings), switch between EDI templates, Environment & defaults and Integration routes. Only the selected section should appear. Reload and use Back to verify navigation.

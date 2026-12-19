@@ -104,11 +104,18 @@ await browserSandbox((lab) =>
       const transition = (type) => page.evaluate((name) => {
         window.dispatchEvent(new PageTransitionEvent(name, { persisted: true }));
       }, type);
-      const raw = page.locator('.received-file pre');
+      const raw = page.locator('.received-file pre').filter({ hasText: 'envelope' });
+      // A native modal renders in the browser top layer. Verify the inspector
+      // itself disappears while the employee workspace is being rechecked.
+      await button('Analyze 837').tap();
+      const inspector = page.getByRole('dialog', { name: 'Received 837' });
+      const field = inspector.locator('.x12-detail').getByText(/CLM01 · Claim reference/);
+      await field.waitFor();
       const pending = Promise.withResolvers();
       const release = Promise.withResolvers();
       await transition('pagehide');
       assert.equal(await raw.isVisible(), false);
+      assert.equal(await field.isVisible(), false);
       await page.route('**/api/session', async (route) => {
         pending.resolve();
         await release.promise;
@@ -117,7 +124,9 @@ await browserSandbox((lab) =>
       await transition('pageshow');
       await pending.promise;
       assert.equal(await raw.isVisible(), false);
+      assert.equal(await field.isVisible(), false);
       release.resolve();
+      await field.waitFor();
       await raw.waitFor();
       await transition('pagehide');
       await signIn('admin');
@@ -125,13 +134,14 @@ await browserSandbox((lab) =>
       await page.evaluate(() => {
         const observer = new MutationObserver(() => {
           if (document.body.hasAttribute('data-check-access')) return;
-          window.staleReceipt = !!document.querySelector('.received-file pre');
+          window.staleReceipt = !!document.querySelector('.received-file pre, dialog.edi-evidence');
           observer.disconnect();
         });
         observer.observe(document.body, { attributeFilter: ['data-check-access'] });
       });
       await transition('pageshow');
       await raw.waitFor({ state: 'detached' });
+      await inspector.waitFor({ state: 'detached' });
       assert.equal(await page.evaluate(() => window.staleReceipt), false);
       await page.getByText(claim.receipt, { exact: true }).waitFor();
 

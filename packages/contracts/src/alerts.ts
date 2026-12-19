@@ -113,6 +113,7 @@ export const Alerts = z.object({
             })
             .optional(),
           missingApproval: z.literal(true).optional(),
+          sourceHold: z.literal(true).optional(),
           missingActors: z
             .union([
               z.tuple([z.enum(['APPROVE', 'RESERVE'])]),
@@ -133,6 +134,9 @@ export const Alerts = z.object({
             ? !!claim && ['Reviewer', 'Benefits', 'Pricing', 'Operations'].includes(team)
             : team === alertTeams[kind];
         })
+        .refine(({ sourceHold, kind, claim }) =>
+          !sourceHold || (!!claim && ['Bank confirmation pending', 'Bank payout rejected', 'Rejected payout on hold'].includes(kind)),
+        )
         .refine(({ job, kind, claim }) => {
           if (!job) return kind !== 'Dead letter' && kind !== 'Job stalled';
           if (!claim || job.attempts > job.limit) return false;

@@ -37,7 +37,23 @@ for (const trigger of ['INITIATION', 'SETTLEMENT']) {
       assert.deepEqual(alerts[0].delivery, ['835']);
       assert.equal(alerts[0].claim, id);
       assert.equal(alerts[0].since, trigger === 'INITIATION' ? initiated : settled);
+      const pending = (await store.unsent()).filter(doc => doc.claim_id === id && doc.kind === '835');
+      assert.equal(pending.length, 1);
+      // Aging the journal creates a real discrepancy with the append-only
+      // ledger. The worker must hold this 835 until those timestamps agree.
+      await assert.rejects(store.verifyOutbound(pending[0]), /LEDGER_CONFLICT/);
       await worker.tick();
+      assert.ok((await store.unsent()).find(doc => doc.id === pending[0].id)?.failed_at);
+      assert.deepEqual(await late(), alerts);
+      const restored = await lab.db.query(
+        `UPDATE local_events e SET at=p.source_at FROM local_ledger_entries p
+         WHERE p.source_event=e.id AND e.claim_id=$1 AND e.action IN ('INITIATE','SETTLE')`, [id]);
+      assert.equal(restored.rowCount, 2);
+      await store.verifyOutbound(pending[0]);
+      await worker.tick();
+      assert.equal((await store.unsent()).some(doc => doc.id === pending[0].id), false);
+      // Even with an old trigger time the published file is no longer overdue.
+      await age(trigger === 'INITIATION' ? 'INITIATE' : 'SETTLE', 120);
       assert.deepEqual(await late(), []);
       console.log('835 delivery and recovery passed for', trigger);
     }, trigger),
