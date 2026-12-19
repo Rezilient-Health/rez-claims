@@ -1,3 +1,4 @@
+import { EdiServices } from './EdiServices.js';
 import { EdiEvidence } from './EdiEvidence.js';
 import { EdiBatch } from './EdiBatch.js';
 import { useState } from 'react';
@@ -32,6 +33,9 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
         {kind !== 'batch' && <label>Test scenario
           <select value={scenario} onChange={e => change(e.target.value as Scenario)}>
             <option value="balanced">Balanced remittance</option>
+            <option value="units">Original units differ</option>
+            <option value="date">Service dates differ</option>
+            <option value="charge">Claim and line charges differ</option>
             <option value="adjustment">One cent missing</option>
             <option value="reference">Different claim reference</option>
             <option value="payment">Payment total differs</option>
@@ -53,20 +57,7 @@ export function EdiPair({ profile }: { profile: EdiProfile }) {
           <strong>Claim paid · {money(evidence.paid)}</strong>
           <strong>835 payment · {money(evidence.payment)}</strong>
         </div>
-        {evidence.rows.map(({ id, line, r, difference }) => (
-          <div className="edi-result edi-service" key={id}>
-            <h4>{id} · {line.code} {line.revenue && '· Revenue ' + line.revenue}</h4>
-            <div className="edi-comparison">
-              <span>837 billed · {money(line.billed)}</span>
-              <span>835 billed · {money(r.billed)}</span>
-              <span>Contract adjustment · {money(r.adjusted)}</span>
-              <span>Patient share · {money(r.costShare)}</span>
-              <span>Paid · {money(r.paid)}</span>
-              <EdiEvidence {...sources} fields={[...r.fields.slice(2), ...line.fields, ...r.fields.slice(0, 2)]} title={'Inspect line · ' + id} />
-              <b data-result={difference ? 'Different' : 'Match'}>Difference · {money(difference)}</b>
-            </div>
-          </div>
-        ))}
+        <EdiServices {...sources} evidence={evidence} />
       </>}
       {([['837',pair.claim],['835',pair.remit]] as const).map(([name, text]) =>
         <details className="edi-result" key={name}>

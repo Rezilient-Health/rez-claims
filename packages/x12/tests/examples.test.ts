@@ -97,12 +97,13 @@ test('a line discrepancy blocks a balanced header and a header mismatch preserve
 });
 
 test('comparison positions identify each original field even for reordered files and equal references', () => {
-  for (const mode of ['balanced','adjustment','duplicate','missing','payment'] as const) {
+  for (const mode of ['balanced','adjustment','duplicate','missing','payment','units','date','charge'] as const) {
     const batch = generatedBatch(mode);
     batch.claims.reverse();
     const report = compareGeneratedBatch(batch);
     const positions = [...report.payments, ...report.rows.flatMap(r => r.references),
-      ...report.rows.flatMap(r => r.evidence?.rows.flatMap(l => [...l.line.fields, ...l.r.fields]) ?? [])];
+      ...report.rows.flatMap(r => r.evidence?.rows.flatMap(l => l.fields) ?? []),
+      ...report.rows.flatMap(r => r.evidence?.charges.fields ?? [])];
     assert.equal(report.payments.length,4);
     for (const p of positions) {
       const file = p.format === '835' ? batch.remit : batch.claims[p.document]!;
@@ -119,5 +120,61 @@ test('comparison positions identify each original field even for reordered files
       const line = report.rows.find(r => r.ref === 'SYN-I')!.evidence!.rows[0]!;
       assert.deepEqual(line.r.fields.filter(f => f.tag === 'CAS').map(f => f.value), ['24.99','10']);
     }
+  }
+});
+
+test('service identity checks flag original units and dates even with a balanced payment', () => {
+  for (const format of ['837P','837I'] as const) {
+    for (const scenario of ['units','date','charge'] as const) {
+      const pair = generatedPair(format, scenario);
+      const { issues, evidence } = compareGeneratedPair(pair);
+      assert.equal(issues.length, 1);
+      assert.ok(evidence);
+      const first = evidence.rows[0]!;
+      assert.equal(first.difference, 0);
+      assert.equal(first.line.units, 1);
+      assert.equal(first.line.date, '2026-12-08');
+      assert.equal(first.r.paidUnits, 1);
+      if (scenario === 'charge') {
+        assert.match(issues[0]!, /claim charge/);
+        assert.equal(evidence.charges.claim - evidence.charges.submitted, 100);
+        assert.equal(evidence.charges.reported, evidence.charges.services);
+      } else {
+        assert.match(issues[0]!, scenario === 'units' ? /original units/ : /service date/);
+        assert.deepEqual(first.fields.slice(0,2).map(f => f.tag + f.element), scenario === 'date'
+          ? ['DTP3','DTM2'] : [format === '837P' ? 'SV14' : 'SV25','SVC7']);
+      }
+      const batch = compareGeneratedBatch(generatedBatch(scenario));
+      assert.equal(batch.payment, batch.total);
+      assert.equal(batch.balanced, false);
+      assert.deepEqual(batch.rows.filter(row => row.issues.length).map(row => row.ref), ['SYN-I']);
+    }
+  }
+});
+
+test('submitted units compare with original units independently of paid quantity', () => {
+  const pair = generatedPair('837P');
+  const compare = (suffix: string) => compareGeneratedPair({
+    claim: pair.claim.replace('UN*1','UN*3'), remit: pair.remit.replace('*1**1~DTM', suffix + '~DTM'),
+  });
+  const partial = compare('*1**3');
+  assert.deepEqual(partial.issues, []);
+  assert.equal(partial.evidence?.rows[0]?.r.paidUnits, 1);
+  assert.match(compare('*3').issues.join(), /Original units missing/);
+  assert.throws(() => compare('*1**2.5'), /units/);
+  assert.throws(() => compare('*-1**3'), /units/);
+});
+
+test('generated service examples reject unsupported units, invalid dates and broken line sequence', () => {
+  for (const format of ['837P','837I'] as const) {
+    const pair = generatedPair(format);
+    const change = (a: string, b: string) => compareGeneratedPair({ ...pair, claim: pair.claim.replace(a,b) });
+    for (const value of ['0','-1','1.5','','1e1']) assert.throws(() => change('UN*1','UN*'+value), /units/);
+    assert.throws(() => change('UN*1','ZZ*1'), /unit type/);
+    assert.throws(() => change('LX*1','LX*2'), /sequence/);
+    assert.throws(() => change('472*D8','472*RD8'), /date format/);
+    assert.throws(() => change('D8*20261208','D8*20260229'), /service date/);
+    assert.throws(() => compareGeneratedPair({ ...pair, remit: pair.remit.replace('472*20261208','472*20261301') }), /service date/);
+    if (format === '837I') assert.throws(() => change('SV2*0450','SV2*'), /service details/);
   }
 });

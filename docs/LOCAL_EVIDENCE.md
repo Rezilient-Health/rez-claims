@@ -388,3 +388,7 @@ Run `npm run test:handoff` with the disposable PostgreSQL rehearsal. The version
 ### B2.44 · Interrupted acknowledgment recovery
 
 Run `npm run test:restore` for the PostgreSQL acknowledgment restore drill. A separate dump for each pending 999 and 277CA is restored with and without an existing outbound file. The test changes the other acknowledgment's publication actor after startup. Verification, confirmation and worker delivery must all stop, Operations must surface the discrepancy and a restart must fail until the audit is restored. With valid evidence, two worker passes must preserve existing file timestamps, restore the expected digests and leave one worker publication per document. Approval remains a separate reviewer action. These checks cover synthetic JSON acknowledgments and do not establish partner X12 conformance.
+
+### B2.45 · Service fields in the template inspector
+
+Run `npm test -w @rez-claims/x12` and the isolated `scripts/edi-template-drill.mjs` browser exercise. The professional and institutional examples cover submitted versus original units, different service dates and mismatched billed totals. The mixed batch isolates the affected claim even when the payment header balances. Tests check exact segment and element positions after file reordering, invalid dates, broken line sequencing, missing revenue codes and unsupported quantities. Paid quantity alone never supplies missing original units.

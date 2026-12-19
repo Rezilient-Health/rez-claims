@@ -1,6 +1,6 @@
 # Phase plan
 
-**B2.44 validate recovery of pending inbound acknowledgment evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.45 verify professional and institutional line mappings against synthetic 837 transactions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.45** — Validate 837P and 837I service units, dates and totals and link discrepancies to their source fields.
 - [x] **B2.44** — Restore interrupted 999 and 277CA deliveries and block contradictory publication evidence before retry.
 - [x] **B2.43** — Compare restored 835 reviews with separate backup evidence before and after worker restart.
 - [x] **B2.42** — Verify restored review links, audit attribution, held payments and worklist routing. Detect missing service review records.

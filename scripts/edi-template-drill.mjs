@@ -130,6 +130,25 @@ await browserSandbox(async ({ url, root, db }) => {
       await pair.getByText(/CAS[*]CO[*]45[*]24.99/).waitFor();
       await checkResizing(page, panel);
       await checkPhonePanel(page, panel);
+      for (const format of ['837P','837I']) {
+        await pair.getByLabel('Claim type').selectOption(format);
+        const id = format === '837P' ? 'SYN-P' : 'SYN-I';
+        for (const [scenario, title, first, second] of [
+          ['units', 'Inspect line · ' + id + '-A', format === '837P' ? 'SV104' : 'SV205', 'SVC07'],
+          ['date', 'Inspect line · ' + id + '-A', 'DTP03', 'DTM02'],
+          ['charge', 'Inspect charges · ' + id, 'CLM02', format === '837P' ? 'SV102' : 'SV203'],
+        ]) {
+          await pair.getByLabel('Test scenario').selectOption(scenario);
+          await pair.getByText('Review needed', { exact: true }).waitFor();
+          await click(title);
+          await evidence.locator('.x12-detail strong').filter({ hasText: first }).waitFor();
+          await evidence.getByLabel('Source field').selectOption('1');
+          await evidence.locator('.x12-detail strong').filter({ hasText: second }).waitFor();
+          await checkPhonePanel(page, evidence);
+          await page.keyboard.press('Escape');
+          await evidence.waitFor({ state: 'hidden' });
+        }
+      }
       await pair.getByLabel('Test scenario').selectOption('payment');
       await pair.getByText(/Check the reported payment/).waitFor();
       await pair.getByLabel('Test scenario').selectOption('reference');
@@ -140,6 +159,15 @@ await browserSandbox(async ({ url, root, db }) => {
       await batch.getByText('Batch balances').waitFor();
       await batch.getByText('Zero payment', { exact: true }).click();
       await batch.getByText('Patient share · $100.00').waitFor();
+      await batch.getByLabel('Batch scenario').selectOption('units');
+      await batch.getByText(/Submitted and original units differ/).waitFor();
+      await click('Inspect line · SYN-I-A');
+      await evidence.locator('.x12-detail strong').filter({ hasText: 'SV205' }).waitFor();
+      await evidence.getByLabel('Source field').selectOption('1');
+      await evidence.locator('.x12-detail strong').filter({ hasText: 'SVC07' }).waitFor();
+      await evidence.locator('.x12-detail').getByText('2', {exact:true}).waitFor();
+      await page.keyboard.press('Escape');
+      await evidence.waitFor({ state: 'hidden' });
       await batch.getByLabel('Batch scenario').selectOption('duplicate');
       await batch.getByText(/Repeated reference/).waitFor();
       await batch.getByText(/Missing from this 835/).waitFor();

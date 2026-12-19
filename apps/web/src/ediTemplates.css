@@ -81,3 +81,8 @@
 .edi-evidence>.edi-summary {position:sticky;top:0;z-index:1}
 .edi-evidence>label {margin:14px 0;grid-template-columns:minmax(0,1fr)}
 .edi-comparison .claim-button {min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+.edi-charges {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px}
+.edi-charges p,.edi-service p {font-size:14px}
+.edi-service h4 {margin:10px 0}
+.edi-result>.edi-result {margin:12px 0}

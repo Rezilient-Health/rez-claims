@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.44 validate recovery of pending inbound acknowledgment evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.45 verify professional and institutional line mappings against synthetic 837 transactions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.43 verify service review history against the independent recovery handoff |
-| Current item | B2.44 validate recovery of pending inbound acknowledgment evidence |
+| Previous item | B2.44 validate recovery of pending inbound acknowledgment evidence |
+| Current item | B2.45 verify professional and institutional line mappings against synthetic 837 transactions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/remittance-field-evidence / fc8afcc |
-| Scope / paths | RP-1724 · Interrupted intake recovery and acknowledgment verification |
-| Next concrete step | Check generated professional and institutional 837 line fields, units, dates and totals in the template inspector |
-| Next item in phase | B2.45 verify professional and institutional line mappings against synthetic 837 transactions |
-| Next queued package | B2.45 verify professional and institutional line mappings against synthetic 837 transactions |
+| Branch / base | feat/remittance-field-evidence / 96650ca |
+| Scope / paths | RP-1724 · Generated 837 service mapping and 835 comparison evidence |
+| Next concrete step | Add synthetic provider and subscriber evidence to the comparison and test conflicting party details |
+| Next item in phase | B2.46 compare synthetic billing provider and subscriber context before matching claim references |
+| Next queued package | B2.46 compare synthetic billing provider and subscriber context before matching claim references |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.44 evidence below. |
+| Verification | See dated B2.45 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 62 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 429 commits through `fc8afcc`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 63 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 430 commits through `96650ca`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1806,3 +1806,7 @@ RP-1724 · Version 9 binds the historical 835 review and audit to the independen
 ### December 18, 2026 — B2.44 validate recovery of pending inbound acknowledgment evidence — awaiting_review
 
 RP-1724 · Pending 999 and 277CA now verify the paired publication before transport and at confirmation. Both interruption points recovered with one publication per document. Build, 277 tests, 24 Demo claims, 42 acknowledgment faults, backlog, three fake S3 tests, full restore suite and desktop/mobile port 4311 checks passed. API and worker healthy with 1,128 claims. Synthetic JSON only. Partner conformance remains open.
+
+### December 18, 2026 — B2.45 verify professional and institutional line mappings against synthetic 837 transactions — awaiting_review
+
+RP-1724 · Generated 837P and 837I service checks distinguish original and paid quantities, verify single dates and expose claim and line charges. Matched references with conflicting evidence require review even with balanced payment totals. Build, 280 tests, isolated template browser drill, 24 Demo claims and desktop/mobile port 4311 checks passed with 1,128 local claims intact. Live partner mapping remains open.

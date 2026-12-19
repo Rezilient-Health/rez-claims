@@ -7,6 +7,22 @@ function cents(value?: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
+// This exercise only represents whole submitted units. Never infer a missing
+// original quantity from paid units or round an unsupported fractional value.
+function units(value?: string) {
+  if (!value || !/^[1-9]\d{0,8}$/.test(value)) throw Error('Unsupported test units');
+  return Number(value);
+}
+
+function serviceDate(value?: string) {
+  if (!value || !/^\d{8}$/.test(value)) throw Error('Invalid service date');
+  const iso = value.slice(0,4) + '-' + value.slice(4,6) + '-' + value.slice(6);
+  const date = new Date(iso + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== iso)
+    throw Error('Invalid service date');
+  return iso;
+}
+
 export type ExamplePosition = {
   format: '837P' | '837I' | '835';
   document: number;
@@ -46,20 +62,39 @@ function read(text: string, inbound: boolean, document = 0) {
   do {
     const claim = take(inbound ? 'CLM' : 'CLP');
     const reference = point(cursor, 1);
+    const charge = point(cursor, inbound ? 2 : 3);
     const paidField = inbound ? undefined : point(cursor, 4);
     if (!claim[1]) throw Error('Missing reference');
     const lines = new Map<string, {
+      units: number | undefined; paidUnits: number | undefined;
+      serviceFields: ExamplePosition[];
       fields: ExamplePosition[]; code: string; date: string; revenue: string; billed: number; paid: number; costShare: number; adjusted: number;
     }>();
     while (segments[cursor]?.[0] !== 'SE' && (inbound || segments[cursor]?.[0] !== 'CLP')) {
-      if (inbound) take('LX');
+      const serviceFields: ExamplePosition[] = [];
+      if (inbound) {
+        if (take('LX')[1] !== String(lines.size + 1)) throw Error('Invalid service sequence');
+        serviceFields.push(point(cursor, 1));
+      }
       const line = take(inbound ? (facility ? 'SV2' : 'SV1') : 'SVC');
       const fields = [point(cursor, facility ? 3 : 2)];
       if (!inbound) fields.push(point(cursor, 3));
       const code = line[facility ? 2 : 1];
-      const date = inbound ? take('DTP','472')[3] : take('DTM','472')[2];
       const revenue = inbound ? (facility ? line[1] : '') : (line[4] ?? '');
-      if (!code || !date || revenue === undefined) throw Error('Missing service details');
+      if (!code || !/^HC:[A-Z0-9]{5}(:[A-Z0-9]{2})*$/.test(code) || revenue === undefined ||
+          ((facility || revenue) && !/^\d{4}$/.test(revenue))) throw Error('Unsupported service details');
+      serviceFields.push(point(cursor, facility ? 2 : 1));
+      if (revenue) serviceFields.push(point(cursor, inbound ? 1 : 4));
+      const quantity = facility ? 5 : 4;
+      if (inbound && line[quantity - 1] !== 'UN') throw Error('Unsupported unit type');
+      if (inbound) serviceFields.push(point(cursor, quantity - 1), point(cursor, quantity));
+      else for (const element of [7,5]) if (line[element]) serviceFields.push(point(cursor, element));
+      const original = inbound ? units(line[quantity]) : line[7] ? units(line[7]) : undefined;
+      const paidUnits = !inbound && line[5] ? (line[5] === '0' ? 0 : units(line[5])) : undefined;
+      const when = take(inbound ? 'DTP' : 'DTM', '472');
+      if (inbound && when[2] !== 'D8') throw Error('Unsupported service date format');
+      const date = serviceDate(when[inbound ? 3 : 2]);
+      serviceFields.push(point(cursor, inbound ? 3 : 2));
       let adjusted = 0, costShare = 0;
       while (!inbound && segments[cursor]?.[0] === 'CAS') {
         const cas = take('CAS');
@@ -71,11 +106,12 @@ function read(text: string, inbound: boolean, document = 0) {
       }
       const id = take('REF','6R')[2];
       if (!id || lines.has(id)) throw Error('Missing or repeated service reference');
-      lines.set(id, { fields, code, date, revenue, billed: cents(line[facility ? 3 : 2]),
+      serviceFields.push(point(cursor, 2));
+      lines.set(id, { fields, serviceFields, units: original, paidUnits, code, date, revenue, billed: cents(line[facility ? 3 : 2]),
         paid: inbound ? 0 : cents(line[3]), costShare, adjusted });
     }
     if (!lines.size) throw Error('Missing lines');
-    claims.push({ reference, paidField, lines, payer, ref: claim[1], billed: cents(claim[inbound ? 2 : 3]),
+    claims.push({ reference, charge, paidField, lines, payer, ref: claim[1], billed: cents(claim[inbound ? 2 : 3]),
       paid: inbound ? 0 : cents(claim[4]), costShare: inbound ? 0 : cents(claim[5]) });
   } while (!inbound && segments[cursor]?.[0] === 'CLP');
   return { claims, payment, paymentField, trace };
@@ -91,21 +127,37 @@ function compareClaim(source: Claim, result: Claim) {
     return { issues: ['Service references differ. Check the original line identifiers.'], evidence: null };
   const rows = [...source.lines].map(([id, line]) => {
     const r = result.lines.get(id)!;
-    if (line.code !== r.code || line.date !== r.date || line.revenue !== r.revenue)
-      issues.push(id + ' · Check the procedure, revenue code and service date.');
+    const focus = new Set<string>();
+    if (line.units !== r.units) {
+      issues.push(id + (r.units === undefined ? ' · Original units missing on the 835.' : ' · Submitted and original units differ.'));
+      focus.add('SV1:4'); focus.add('SV2:5'); focus.add('SVC:7');
+    }
+    if (line.date !== r.date) {
+      issues.push(id + ' · Check the service date.');
+      focus.add('DTP:3'); focus.add('DTM:2');
+    }
+    if (line.code !== r.code || line.revenue !== r.revenue) {
+      issues.push(id + ' · Check the procedure and revenue code.');
+      focus.add('SV1:1'); focus.add('SV2:2'); focus.add('SV2:1'); focus.add('SVC:1'); focus.add('SVC:4');
+    }
     if (line.billed !== r.billed) issues.push(id + ' · Billed amounts differ.');
     const difference = r.billed - r.adjusted - r.costShare - r.paid;
     if (difference) issues.push(id + ' · Check the payment and adjustments.');
-    return { id, line, r, difference };
+    const fields = [...r.fields.slice(2), ...line.fields, ...r.fields.slice(0, 2), ...line.serviceFields, ...r.serviceFields];
+    const priority = (f: ExamplePosition) => Number(focus.has(f.tag + ':' + f.element));
+    fields.sort((a,b) => priority(b) - priority(a));
+    return { id, line, r, difference, fields };
   });
   const sum = (key: 'paid' | 'billed' | 'costShare') => rows.reduce((total, { r }) => total + r[key], 0);
-  if (source.billed !== result.billed || sum('billed') !== result.billed ||
-      rows.reduce((total, { line }) => total + line.billed, 0) !== source.billed)
+  const submitted = rows.reduce((total, { line }) => total + line.billed, 0);
+  const charges = { claim: source.billed, submitted, reported: result.billed, services: sum('billed'),
+    fields: [source.charge, ...rows.map(row => row.line.fields[0]!), result.charge, ...rows.map(row => row.r.fields[0]!)] };
+  if (source.billed !== result.billed || charges.services !== result.billed || submitted !== source.billed)
     issues.push('Check the claim charge against the line totals.');
   if (sum('costShare') !== result.costShare) issues.push('Patient responsibility differs from the line adjustments.');
   if (sum('paid') !== result.paid)
     issues.push('Check the reported payment against the claim and service lines.');
-  return { issues, evidence: { rows, claim: source.ref, paid: result.paid } };
+  return { issues, evidence: { rows, charges, claim: source.ref, paid: result.paid } };
 }
 
 export function compareGeneratedPair(pair: { claim: string; remit: string }) {

@@ -418,6 +418,10 @@ Switch to the repeated reference scenario. Both payment entries remain visible i
 
 In **Compare 835**, choose **Inspect payment totals** to open the payment header and switch to individual claim payments in **Source field**. **Inspect references** includes all matching occurrences and their segment positions, including repeated references. **Inspect line** opens the adjustments, original charge, reported charge and paid amount. The source selector uses one-based segment numbers in each generated document. Return to the selected position after exploring other fields, then use **Close evidence** or Escape to return to the same comparison. The viewer uses the actual generated transaction from that scenario. It does not save the document or create a claim link.
 
+For **Original units differ**, **Inspect line** opens the submitted quantity in SV104 or SV205. Choose the next source field to compare it with SVC07. SVC05 shows paid units separately. A missing original quantity in this exercise needs review even if the paid quantity happens to match. For **Service dates differ**, compare DTP03 and DTM02. For **Claim and line charges differ**, use **Inspect charges** to check CLM02 and CLP03 against each service charge. A zero payment difference alone cannot clear any of these discrepancies.
+
+These checks cover the generated examples with whole units and single service dates. They do not establish partner rules for fractional units, date ranges or optional fields. The uploaded test-file viewer remains read-only and separate.
+
 ### When the payment record changes
 
 The Operations overview and claim detail refresh separately. A missing, repeated or changed 835 document ID, conflicting delivery status, or conflicting response request makes the payment views disagree. Refresh Operations before using settlement or return controls. If the warning persists, inspect the receipt, remittance history and payment events before taking further action.

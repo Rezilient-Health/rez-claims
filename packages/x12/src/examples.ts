@@ -16,11 +16,13 @@ type Profile = Record<keyof typeof exampleIds, string> & {
 
 export { compareGeneratedPair, type ExamplePosition } from './pair.js';
 
-export function generatedPair(kind: '837P' | '837I', scenario: 'balanced' | 'adjustment' | 'reference' | 'payment' = 'balanced') {
+export function generatedPair(kind: '837P' | '837I', scenario: 'balanced' | 'adjustment' | 'reference' | 'payment' | 'units' | 'date' | 'charge' = 'balanced') {
   const remit = sample('835', kind === '837I');
   return {
-    claim: sample(kind),
+    claim: scenario === 'charge' ? sample(kind).replace(/(CLM[*][^*]+[*])\d+/, (_, prefix) => prefix + (kind === '837I' ? '171' : '101')) : sample(kind),
     remit: scenario === 'adjustment' ? remit.replace('CAS*CO*45*25~', 'CAS*CO*45*24.99~')
+      : scenario === 'units' ? remit.replace('*1**1~DTM', '*1**2~DTM')
+      : scenario === 'date' ? remit.replace('DTM*472*20261208', 'DTM*472*20261209')
       : scenario === 'payment' ? remit.replace(/BPR\*I\*[^*]+/, 'BPR*I*0')
       : scenario === 'reference' ? remit.replace('CLP*SYN-', 'CLP*OTHER-') : remit,
   };
@@ -35,10 +37,10 @@ function sample(format: Format, hospital = false) {
     ? ['BPR*I*' + (facility ? '120' : '75') + '*C*NON', 'TRN*1*TRACE-' + ref,
        'N1*PR*SAMPLE PLAN', 'REF*2U*SYN-PLAN', 'N1*PE*SAMPLE PROVIDER',
        facility ? 'CLP*SYN-I*1*170*120*10' : 'CLP*SYN-P*1*100*75*0',
-       facility ? 'SVC*HC:99283*100*65*0450' : 'SVC*HC:99213*100*75',
+       facility ? 'SVC*HC:99283*100*65*0450*1**1' : 'SVC*HC:99213*100*75**1**1',
        'DTM*472*20261208', 'CAS*CO*45*25',
        ...(facility ? ['CAS*PR*3*10'] : []), 'REF*6R*' + ref + '-A',
-       ...(facility ? ['SVC*HC:71046*70*55*0320', 'DTM*472*20261208', 'CAS*CO*45*15', 'REF*6R*SYN-I-B'] : [])]
+       ...(facility ? ['SVC*HC:71046*70*55*0320*1**1', 'DTM*472*20261208', 'CAS*CO*45*15', 'REF*6R*SYN-I-B'] : [])]
     : ['NM1*PR*2*SAMPLE PLAN*****PI*SYN-PLAN', facility ? 'CLM*SYN-I*170' : 'CLM*SYN-P*100',
        'LX*1', facility ? 'SV2*0450*HC:99283*100*UN*1' : 'SV1*HC:99213*100*UN*1',
        'DTP*472*D8*20261208', 'REF*6R*' + ref + '-A',
@@ -102,9 +104,9 @@ export { tokenize } from './envelope.js';
 
 export { compareGeneratedBatch } from './pair.js';
 
-export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 'payment' | 'adjustment') {
+export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 'payment' | 'adjustment' | 'units' | 'date' | 'charge') {
   const professional = generatedPair('837P');
-  const facility = generatedPair('837I', scenario === 'adjustment' ? 'adjustment' : 'balanced');
+  const facility = generatedPair('837I', scenario === 'duplicate' || scenario === 'missing' || scenario === 'payment' ? 'balanced' : scenario);
   const zero = professional.claim.replaceAll('SYN-P*100','SYN-Z*100').replace('SYN-P-A','SYN-Z-A')
     .replaceAll('000000101','000000105');
   const extract = (text: string) => text.slice(text.indexOf('CLP*'), text.indexOf('SE*')).split('~').slice(0,-1);
@@ -114,7 +116,7 @@ export function generatedBatch(scenario: 'balanced' | 'duplicate' | 'missing' | 
   header[4] = 'TRN*1*TRACE-SYN-BATCH';
   const segments = [...header, ...extract(facility.remit),
     'CLP*' + (scenario === 'duplicate' ? 'SYN-P' : scenario === 'missing' ? 'SYN-OTHER' : 'SYN-Z') + '*1*100*0*100',
-    'SVC*HC:99213*100*0','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
+    'SVC*HC:99213*100*0****1','DTM*472*20261208','CAS*PR*1*100','REF*6R*SYN-Z-A', ...extract(professional.remit)];
   return { claims: [professional.claim, facility.claim, zero],
     remit: [...segments, 'SE*' + (segments.length - 1) + '*0001', 'GE*1*1', 'IEA*1*000000106',''].join('~') };
 }

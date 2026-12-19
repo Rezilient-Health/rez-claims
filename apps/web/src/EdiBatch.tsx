@@ -1,3 +1,4 @@
+import { EdiServices } from './EdiServices.js';
 import type { EdiProfile } from '@rez-claims/contracts';
 import { EdiEvidence } from './EdiEvidence.js';
 import { useState } from 'react';
@@ -17,6 +18,9 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
         <option value="balanced">Two payments and one zero payment</option>
         <option value="duplicate">Repeated claim reference</option>
         <option value="missing">Unmatched claim reference</option>
+        <option value="units">Original units differ</option>
+        <option value="date">Service dates differ</option>
+        <option value="charge">Claim and line charges differ</option>
         <option value="adjustment">One cent missing from a line</option>
         <option value="payment">835 total differs</option>
       </select>
@@ -24,7 +28,7 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
     <div className="edi-summary" role="status">
       <strong>{balanced ? 'Batch balances' : 'Review needed'}</strong>
       <span>{count} claims on 835 · {trace}</span>
-      {exceptions.length > 0 && <p>Check {exceptions.length} claim references below before reconciling.</p>}
+      {exceptions.length > 0 && <p>Claims needing review · {exceptions.length}</p>}
       {total !== payment && <p>Finance · Compare the 835 payment header with the sum of claim payments.</p>}
     </div>
     <div className="edi-fields">
@@ -45,17 +49,7 @@ export function EdiBatch({ profile }: { profile: EdiProfile }) {
         <p>837 submissions · {submitted} &nbsp; 835 entries · {reported}</p>
         <EdiEvidence {...batch} profile={profile} fields={references} title={'Inspect references · ' + ref} />
         {issues.map(issue => <p key={issue}>{issue}</p>)}
-        {evidence?.rows.map(({ id, line, r, difference }) =>
-          <div key={id} className="edi-comparison">
-            <strong>{id} · {line.code}</strong>
-            <span>837 billed · {money(line.billed)}</span>
-            <span>835 billed · {money(r.billed)}</span>
-            <span>Contract adjustment · {money(r.adjusted)}</span>
-            <span>Patient share · {money(r.costShare)}</span>
-            <span>Paid · {money(r.paid)}</span>
-            <b data-result={difference ? 'Different' : 'Match'}>Difference · {money(difference)}</b>
-            <EdiEvidence {...batch} profile={profile} fields={[...r.fields.slice(2), ...line.fields, ...r.fields.slice(0, 2)]} title={'Inspect line · ' + id} />
-          </div>)}
+        {evidence && <EdiServices {...batch} profile={profile} evidence={evidence} />}
       </details>
     ))}
     <details className="edi-result"><summary>Inspect batch sources</summary>
