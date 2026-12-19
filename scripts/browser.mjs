@@ -131,10 +131,14 @@ try {
   await fit();
   await summary('Submissions');
   await p.locator('.run-list button').filter({ hasText: 'Possible duplicate' }).click();
+  await click('Claim actions');
   await visible('Confirm separate encounter');
+  await click('Close claim actions');
   await summary('Submissions');
   await p.locator('.run-list button').filter({ hasText: 'Exact duplicate' }).click();
+  await click('Claim actions');
   await visible('Stopped before the pricing queue');
+  await click('Close claim actions');
   assert.deepEqual(errors, []);
   assert.deepEqual(await demo(), snapshot);
   console.log('Synthetic draft, review, funding, alert, bank correction and CSV passed');

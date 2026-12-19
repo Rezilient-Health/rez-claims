@@ -1748,3 +1748,5 @@ RP-1724 · §§6–8 and I1. Codex added the receipt audit trail and withheld in
 ### December 18, 2026 — B2.30 manage partner exchange profiles and companion guide drafts — awaiting_review
 
 RP-1724 · Added admin and sandbox EDI templates, audited version history, export and a partner checklist. npm run check passed 268 tests. Chromium exercised 24 Demo scenarios, template permissions, mobile layout, conflicts, restoration, control pickup and archive recovery on isolated data. Three test examples were checked separately for structure and the professional pair balanced. No approval, production exchange or automatic use of settings is implied.
+
+The narrow-screen browser test opens Claim actions before checking possible and exact duplicates. The synthetic browser sequence passed through escalation, funding, reconciliation, CSV and both duplicate states on disposable PostgreSQL.
