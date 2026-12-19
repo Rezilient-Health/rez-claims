@@ -28,7 +28,7 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       const a = await audit.boundingBox();
       assert.ok(a.x >= 0 && a.x + a.width <= width);
       const checks = page.locator('.review-checks');
-      await checks.locator('summary').click();
+      await checks.locator(':scope > summary').click();
       const analyze = checks.getByRole('button', { name: 'Analyze 837' });
       const b = await analyze.boundingBox();
       assert.ok(b.x >= 0 && b.x + b.width <= width);
@@ -38,10 +38,10 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       const viewer = page.getByRole('dialog', {name:'Received 837'});
       await viewer.getByText(/Verified synthetic receipt/).waitFor();
       await page.keyboard.press('Escape');
-      await viewer.waitFor({state:'detached'});
+      await page.locator('dialog.edi-evidence').waitFor({state:'detached'});
       if (process.env.CLAIMS_ROLE_SHOTS) await page.locator('.claim-summary').screenshot({
         path: process.env.CLAIMS_ROLE_SHOTS + 'summary' + width + '.png'});
-      await checks.locator('summary').click();
+      await checks.locator(':scope > summary').click();
     }
     await audit.click();
     const history = page.getByRole('dialog', { name: 'Claim audit trail' });

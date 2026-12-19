@@ -501,3 +501,17 @@
 }
 .flow-detail .reply-options { width: 100%; min-width: 0; }
 .reply-evidence summary { color: #164dc9; cursor: pointer; padding-block: 10px; }
+
+.model-review {
+  margin-block: 14px;
+  padding: 14px;
+  background: white;
+  border: 1px solid #ccdcf4;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.model-review summary { cursor: pointer; color: #164dc9; padding-block: 10px; }
+.model-review p { margin: 6px 0 12px; }
+.model-review details div { display: grid; gap: 8px; }
+.model-review .claim-button { min-height: 44px; width: 100%; }

@@ -1,0 +1,33 @@
+{
+  "gap": {
+    "RATE": "A zero calculation needs independent rate verification.",
+    "POLICY": "The pricing finding alone cannot establish the plan rule.",
+    "MISSING_RATE": "A missing schedule entry leaves the amount unknown.",
+    "CONFLICT": "The schedule does not identify a unique rate.",
+    "COVERAGE": "Coverage on the service date is unverified.",
+    "PROVIDER": "The roster does not establish an active provider match.",
+    "LOW_CHARGE": "The lower-charge rule is unverified.",
+    "BALANCE": "Service adjustments and the claim summary disagree."
+  },
+  "check": {
+    "RATE_MATCH": "Compare the effective schedule entry with the service date and units.",
+    "MODIFIERS": "Compare the submitted code and modifiers with the schedule criteria.",
+    "PLAN_RULE": "Check the plan document for a rule supporting zero payment.",
+    "POLICY_DATE": "Check that the plan rule applied on the service date.",
+    "PRECEDENCE": "Check which effective rule takes precedence for this service.",
+    "ENROLLMENT": "Compare enrollment dates with the service date.",
+    "GROUP": "Check the employer group against the dated enrollment.",
+    "PROVIDER_MATCH": "Compare the billing provider with active entries on the service date.",
+    "FACILITY": "Check the facility affiliation on the effective provider roster.",
+    "LOWER_RULE": "Check the applicable contract provision for charges below the allowance.",
+    "LINE_TOTALS": "Compare recorded service totals with the claim summary.",
+    "ADJUSTMENTS": "Trace each adjustment to its submitted service line."
+  },
+  "process": {
+    "RATE_HISTORY": "Show the dated schedule version beside each match result.",
+    "RULE_SOURCE": "Capture the applicable policy reference with the finding.",
+    "HANDOFF": "Require a specific missing record in the specialist request.",
+    "ROSTER_VERSION": "Show the roster effective period during review.",
+    "BALANCE_TRACE": "Highlight unmatched adjustments before referral."
+  }
+}
