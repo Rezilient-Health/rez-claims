@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claimTasks, localLedgerHold } from '../apps/web/src/claimTasks.ts';
+import { claimTasks, exceptionTeams, exceptionAction, localLedgerHold } from '../apps/web/src/claimTasks.ts';
 
 const claim = {
   id: 'first', claim: 'APPROVED', payment: 'SETTLED', remit: 'READY',
@@ -32,4 +32,23 @@ test('a run hold preserves completed sibling claims and their original return wo
   assert.equal(localLedgerHold({ ...completed, id: 'other' }, batch), 'posting');
   batch.ledger.issues[0].claim = null;
   assert.equal(localLedgerHold(completed, batch), 'posting');
+});
+
+
+test('exception filters expose both handoffs and keep the selected team on its own task', () => {
+  const shared = { ...claim, returned: true, remit: 'SENT', pendingReply: true,
+    docs: [{ kind: '835', state: 'Sent' }] };
+  assert.deepEqual(exceptionTeams(shared), ['Operations', 'Finance']);
+  assert.equal(exceptionAction(shared, 'Finance').title, 'Follow up on return');
+  assert.equal(exceptionAction(shared, 'Operations').title, 'Confirm archived 835 reply');
+  assert.equal(exceptionAction({ ...shared, pendingReply: false }, null).team, 'finance');
+  assert.deepEqual(exceptionTeams({ ...shared, remit: 'ACKNOWLEDGED', pendingReply: false }), ['Finance']);
+});
+
+test('escalations change team after a transfer and a return, with evidence checks counted once', () => {
+  const held = { ...claim, claim: 'HELD', reasons: ['ZERO_PAY_REVIEW'], escalated: true, owner: 'PRICING', docs: [] };
+  assert.deepEqual(exceptionTeams(held), ['Pricing']);
+  assert.deepEqual(exceptionTeams({ ...held, owner: 'BENEFITS' }), ['Benefits']);
+  assert.deepEqual(exceptionTeams({ ...held, escalated: false, owner: 'REVIEWER' }), ['Reviewer']);
+  assert.deepEqual(exceptionTeams({ ...held, acknowledgmentIssue: true, referenceIssues: ['SUBMISSION_MISMATCH'] }), ['Operations']);
 });

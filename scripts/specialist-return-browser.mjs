@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { createReceiptStore } from '@rez-claims/db';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { withControlBrowser } from './control-browser.mjs';
+
+await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
+  const receipts = createReceiptStore(lab.url);
+  const current = async () => (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'zero-pay');
+  const { id } = await current();
+  await withControlBrowser(lab.root, receipts, async (page, origin) => {
+    const button = name => page.getByRole('button', { name, exact: true });
+    const panel = page.getByRole('dialog', { name: 'AI investigation' });
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await page.goto(origin + '/runs?batch=' + batch + '&claim=' + id);
+    const header = page.locator('.claim-evidence .evidence-heading');
+    const audit = header.getByRole('button', { name: 'Audit trail' });
+    await audit.waitFor();
+    for (const width of [320, 390, 430, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const a = await audit.boundingBox();
+      const b = await header.getByRole('button', { name: 'Analyze 837' }).boundingBox();
+      assert.equal(a.y, b.y);
+      assert.equal(a.height, b.height);
+      assert.ok(b.x + b.width <= width);
+    }
+    await audit.click();
+    const history = page.getByRole('dialog', { name: 'Claim audit trail' });
+    await history.waitFor();
+    await page.keyboard.press('Escape');
+    await history.waitFor({ state: 'hidden' });
+    await button('Escalate with AI').click();
+    await button('Approve suggestion').click();
+    await button('Send escalation to Pricing').click();
+    await button('Investigate with AI').click();
+    await button('Approve suggestion').click();
+    const finding = await panel.getByLabel('Specialist note draft').inputValue();
+    await panel.getByRole('button', { name: 'Save specialist note' }).click();
+    const checkLayout = async (scope) => {
+      const region = scope.getByRole('region', { name: 'Pricing resolution' });
+      const checkbox = region.getByRole('checkbox', { name: /I verified the service/ });
+      await checkbox.waitFor();
+      const box = await checkbox.boundingBox();
+      const text = await region.locator('label span').boundingBox();
+      assert.ok(Math.abs(box.y - text.y) <= 2, 'Checkbox aligns with the first text line');
+      assert.ok(text.x >= box.x + box.width + 8, 'Label sits beside the checkbox');
+      assert.ok(text.x + text.width <= page.viewportSize().width, 'Label fits the viewport');
+    };
+    await checkLayout(page);
+    await button('Write follow-up').click();
+    const field = page.getByLabel('Specialist note', { exact: true });
+    assert.equal(await field.inputValue(), '');
+    assert.equal(await page.getByText(/draft has been preserved/).count(), 0);
+    const saved = await current();
+    assert.equal(saved.updates.at(-1).note, finding);
+    assert.equal(saved.escalated, true);
+    await field.fill('Review still pending.');
+    await button('Investigate with AI').click();
+    await panel.getByText(/draft has been preserved/).waitFor();
+    assert.equal(await panel.getByLabel('Pricing resolution').count(), 0);
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    assert.equal(await field.inputValue(), 'Review still pending.');
+    await field.fill('');
+    await button('Investigate with AI').click();
+    await panel.getByText(finding, { exact: true }).waitFor();
+    const resolve = panel.getByRole('button', { name: 'Resolve and save follow-up' });
+    assert.ok(await resolve.isDisabled());
+    for (const width of [1440, 430, 390, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      await checkLayout(panel);
+      const action = await resolve.boundingBox();
+      const next = await panel.getByRole('link', { name: 'Review exception' }).boundingBox();
+      assert.equal(next.height, action.height);
+      assert.equal(await panel.getByRole('button', { name: 'Write specialist follow-up' }).count(), 0);
+      assert.equal(await panel.getByRole('link', { name: 'Review exception' }).getAttribute('href'),
+        '/operations?tab=Exceptions&run=' + batch + '&claim=' + id);
+      assert.ok(Math.abs(next.width - action.width) <= 1, 'Action widths match');
+      assert.ok(action.y >= next.y + next.height + 8, 'Return and exception actions are separated');
+    }
+    await panel.getByText('I verified the service and rate against the schedule.').click();
+    assert.ok(await resolve.isEnabled());
+    assert.deepEqual(await current(), saved);
+    const note = await panel.locator('.pricing-return p').innerText();
+    await resolve.click();
+    await panel.waitFor({ state: 'hidden' });
+    await page.reload();
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await page.getByText(/The escalation is closed/).waitFor();
+    await page.locator('.ai-next').getByText(/Review the Pricing finding/).waitFor();
+    assert.equal(await button('Escalate with AI').count(), 0);
+    await button('Investigate with AI').click();
+    await panel.getByRole('link', { name: 'Review exception' }).waitFor();
+    assert.equal(await panel.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
+    const result = await current();
+    assert.deepEqual(result.updates.slice(-3).map(u => u.action), ['ESCALATE', 'NOTE', 'RETURN']);
+    assert.equal(result.updates.at(-1).acting_role, 'PRICING');
+    assert.equal(result.updates.at(-1).note, note);
+    assert.equal(result.owner, 'REVIEWER');
+    assert.equal(result.escalated, false);
+    assert.equal(result.claim, 'HELD');
+    assert.equal(result.payment, 'NONE');
+    assert.equal(result.remit, 'NONE');
+    console.log('Zero-pay specialist note, protected manual draft, explicit Pricing return and hold verified.');
+  }, store);
+}));

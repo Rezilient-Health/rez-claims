@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**B2.61 expand the Demo 837 and 835 field explorer using recorded walkthrough values · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.52 order exception review before the confirmed specialist return · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.60 verify source holds across the remaining browser regression suite |
-| Current item | B2.61 expand the Demo 837 and 835 field explorer using recorded walkthrough values |
+| Previous item | E2.51 align the Pricing confirmation checkbox with its label |
+| Current item | E2.52 order exception review before the confirmed specialist return |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/claims-held-bank-review / 7836309 |
-| Scope / paths | RP-1724 · Demo pipeline and field inspection with generated records only |
-| Next concrete step | Review PR #22 and test which role receives each unresolved exception |
-| Next item in phase | E2.4 review the evidence and next action when a held claim crosses team boundaries |
-| Next queued package | E2.4 review the evidence and next action when a held claim crosses team boundaries |
+| Branch / base | fix/claims-team-handoff / 7e58574 |
+| Scope / paths | RP-1743 · Pricing resolution actions, audit and responsive browser tests |
+| Next concrete step | Verify specialist transfers from the mobile review queue |
+| Next item in phase | E2.53 verify team handoffs from the review queue across mobile layouts |
+| Next queued package | E2.53 verify team handoffs from the review queue across mobile layouts |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated B2.61 evidence below. |
+| Verification | See dated E2.52 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,8 +27,8 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 81 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 448 commits through `7836309`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) opened with `90c21c1`. RP-1724 still has the December 18 comment only. December 19 updates pending daily review.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 87 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 455 commits through `7e58574`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1875,3 +1875,15 @@ RP-1724 · Signed mobile workspace replacement, revocation, employee audit, stal
 ### December 19, 2026 — B2.61 expand the Demo 837 and 835 field explorer using recorded walkthrough values — awaiting_review
 
 RP-1724 · Demo claim evidence and Pipeline now inspect generated 837P and 837I party, service and charge fields and sent 835 trace, recipient, adjustment and line amounts. The explorer omits unknown fields and identifies earlier runs without saved payee snapshots. The local preview, web build, all 24 Demo cases, multi-run remittance tests, queue navigation and 320/390/430 px touch walkthroughs passed. Production mappings and independent confirmation remain open.
+
+### December 19, 2026 — E2.50 review the evidence and next action when a held claim crosses team boundaries — awaiting_review
+
+RP-1743 · Matched exception teams to queue tasks. Preserved Finance and Operations handoffs for a return with a pending 835 reply. Local zero-pay investigations now show the saved specialist finding and require explicit Pricing confirmation to return the escalation. A separate audit entry returns ownership to the reviewer and leaves payment on hold for policy review. No automatic disposition or live AI. Verified the existing QA record read-only. Web build, 285 unit tests, isolated Operations and Demo walkthrough, pricing recovery and six simulated HTTP and SFTP exchange cases passed. Earlier concurrent exchange runs timed out or saw incomplete intake. The full isolated rerun passed. Final zero-pay desktop and mobile test verified reload, manual drafts and no repeated referral. Human QA and partner rules remain open.
+
+### December 19, 2026 — E2.51 align the Pricing confirmation checkbox with its label — awaiting_review
+
+RP-1743 · Inspected the rendered Pricing sidebar and investigation drawer. Checkbox stays beside the first line, wrapped text stays aligned and the primary and secondary buttons have matching widths and an eight-pixel gap. Web build and isolated specialist-return-browser checks passed at 1440, 430, 390 and 320 pixels. Clicking the label enables the return action. Confirmed the separate audit entry, retained hold and reviewer ownership after reload. No payment or policy changes.
+
+### December 19, 2026 — E2.52 order exception review before the confirmed specialist return — awaiting_review
+
+RP-1743 · Zero-pay Pricing shows Review exception first and Resolve and save follow-up second. The specialist confirms the service and rate to save the displayed note on the return event. Separate manual follow-up remains available in the sidebar. Moved Audit trail beside Analyze 837 in Local Claims and Demo. Checked screenshots of both evidence headers at 320 and 1440 pixels and confirmed drawer navigation. The web build, all 24 Demo scenarios and isolated Pricing return passed. Browser regression covers the note, audit, action widths, order and alignment at 320, 390, 430 and 1440 pixels. Payment remains on hold for separate policy review.

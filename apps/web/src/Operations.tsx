@@ -7,10 +7,10 @@ import { LedgerSummary } from './LedgerSummary.js';
 import { ReplayComparison } from './ReplayComparison.js';
 import { SharedReference } from './BankLookup.js';
 import { ReservationReview } from './PaymentEvidence.js';
-import { ledgerMatches, paymentRecordsAgree, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { ledgerMatches, paymentRecordsAgree, payoutReview } from '@rez-claims/contracts';
 import { ServiceReview } from './ServiceReview.js';
 import { RejectionReview } from './RejectionReview.js';
-import { serviceLabels, claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
+import { exceptionAction, exceptionTeam, exceptionTeams, claimTasks, reservationHold, needsPricingRecovery, taskLabel } from './claimTasks.js';
 import type { ReactNode } from 'react';
 import { InvestigationHistory } from './InvestigationHistory.js';
 import { Patients } from './Patients.js';
@@ -374,7 +374,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
     (row) =>
       row.submissionIssue || row.comparisonIssue || reservationHold(row) || row.approvalAuditIssue ||
       row.bankIssue ||
-      row.responseIssue ||
+      row.pendingReply || row.serviceWork || row.responseIssue ||
       row.acknowledgmentIssue ||
       row.referenceIssues?.length ||
       exception(row),
@@ -384,35 +384,6 @@ export function Operations({ simulation }: { simulation: boolean }) {
     new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
   );
   const volumes = days.map((day) => rows.filter((r) => r.at.startsWith(day)).length);
-  const workstream = (r: CaseRow) =>
-    needsPricingRecovery(r) || r.referenceIssues?.some(
-      (i) => i === 'SUBMISSION_MISMATCH' || i === 'PATIENT_LINK_MISMATCH' || i === 'DUPLICATE_EVIDENCE_MISMATCH',
-    )
-      ? 'Operations'
-      : reservationHold(r) || r.approvalAuditIssue || r.bankIssue ||
-          (r.responseIssue && remittanceTeam(r.responseProblem, r.missingAcceptance) === 'Finance')
-        ? 'Finance'
-        : r.responseIssue || r.acknowledgmentIssue
-          ? 'Admin'
-          : r.remit === 'REJECTED' || r.pendingReply
-            ? 'Admin'
-            : r.returned ||
-                r.dispatchOutcome === 'PENDING' ||
-                r.dispatchOutcome === 'REJECTED' ||
-                ['INITIATED', 'AWAITING_FUNDS'].includes(r.payment)
-              ? 'Finance'
-              : r.escalated
-                ? human(r.owner ?? 'Reviewer')
-                : r.docs.some((d) => d.state === 'Failed') || r.claim === 'REJECTED'
-                  ? 'Admin'
-                  : 'Reviewer';
-  const exceptionTeams = (r: CaseRow) => {
-    const lead = workstream(r);
-    const teams = new Set([lead]);
-    if (r.returned) teams.add('Finance');
-    if (r.submissionIssue || r.comparisonIssue) teams.add('Operations');
-    return [...teams];
-  };
   const inExceptions = tab === 'Exceptions';
   const comparisonLink = inExceptions && params.get('evidence') === 'comparison';
   const changed = comparePrior && !!c?.reassessmentPending;
@@ -421,7 +392,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
   const fromQueue = inExceptions && location.state?.fromReviewQueue;
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
-  const owner = params.get('team');
+  const owner = params.get('team') === 'Admin' ? 'Operations' : params.get('team');
+  const action = inExceptions && focus ? exceptionAction(focus, owner) : undefined;
+  const financeAction = action?.team === 'finance';
   const list = (tab === 'Exceptions' ? issues : rows).filter(
     (r) =>
       (tab !== 'Exceptions' || !owner || exceptionTeams(r).includes(owner)) &&
@@ -678,7 +651,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
             <section className="panel exception-teams" aria-label="Filter exceptions by team">
               <h2>Review by team</h2>
               <div>
-                {['', 'Reviewer', 'Benefits', 'Pricing', 'Operations', 'Admin', 'Finance'].map(
+                {['', 'Reviewer', 'Benefits', 'Pricing', 'Operations', 'Finance', 'Automation'].map(
                   (team) => (
                     <button
                       key={team}
@@ -801,7 +774,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       submit={send}
                     />
                   )}
-                  {inExceptions && (c.remit === 'REJECTED' || c.pendingReply) && focus.returned && (
+                  {inExceptions && (c.remit === 'REJECTED' || (c.pendingReply && !financeAction)) && focus.returned && (
                     <Link className="claim-button" to={path('Payments', batch.id, c.id)}>
                       Review bank return
                     </Link>
@@ -809,7 +782,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   {tab === 'Exceptions' && !c.serviceReviewKey && !c.serviceReviewIssue && c.remit !== 'REJECTED' && (
                     <div className="next-step caution exception-step">
                       <div>
-                        <strong>What happens next · {exceptionTeams(focus).join(' · ')}</strong>
+                        <strong>What happens next · {action && exceptionTeam(action)}</strong>
+                        {action && <p>{action.title}</p>}
                         {findings.filter((code) => !c.responseIssue || code !== 'REMITTANCE_MISMATCH').map((code) => (
                           <p key={code}>
                             <b>{label(code)}</b>
@@ -817,7 +791,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                           </p>
                         ))}
                         <p>
-                          {c.pendingReply && !c.responseIssue
+                          {financeAction && focus.returned
+                            ? 'Review the returned payment and confirm the outstanding balance.'
+                            : c.pendingReply && !c.responseIssue
                             ? 'Operations must compare the archived reply with the sent 835 before confirming it.'
                             : c.escalated && c.updates.length
                             ? c.updates.at(-1)?.note
@@ -837,12 +813,10 @@ export function Operations({ simulation }: { simulation: boolean }) {
                       <Link
                         className="run-button"
                         to={
-                          workstream(focus) === 'Finance'
-                            ? path('Payments', focus.batch, focus.id)
-                            : review(focus)
+                          financeAction ? path('Payments', focus.batch, focus.id) : review(focus)
                         }
                       >
-                        {workstream(focus) === 'Finance'
+                        {financeAction
                           ? 'Review payment'
                           : 'Review claim and evidence'}
                       </Link>
@@ -1174,8 +1148,9 @@ export function Operations({ simulation }: { simulation: boolean }) {
                               </button>
                             ) : inExceptions ? (
                               <>
-                                {exceptionTeams(r).join(' · ')}
-                                {r.serviceWork && <small>{serviceLabels[r.serviceWork]}</small>}
+                                {claimTasks(r).map((task) => (
+                                  <small key={task.stage + task.title}>{taskLabel(task)}</small>
+                                ))}
                               </>
                             ) : r.returned ? (
                               'Returned'

@@ -182,5 +182,20 @@
   gap: 8px;
   margin-bottom: 12px;
 }
-.evidence-heading h3 { margin: 0; font-size: 16px }
+.claim-evidence .evidence-heading h3 { margin: 0; font-size: 16px }
 .file-options { display: flex; flex-wrap: wrap; gap: 6px }
+
+.evidence-heading .file-options > .claim-button {
+  min-height: 44px;
+  flex: 1 1 auto;
+  justify-content: center;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .evidence-heading .file-options > .claim-button {
+    flex-basis: 116px;
+  }
+  .evidence-heading .file-options {
+    width: 100%;
+  }
+}

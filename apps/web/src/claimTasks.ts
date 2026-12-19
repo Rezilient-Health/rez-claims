@@ -213,3 +213,18 @@ export function taskLabel(t: Task) {
 export function roleLabel(role: Operator) {
   return role === 'observer' ? 'Observer' : role === 'sandbox' ? 'Sandbox' : teamNames[role];
 }
+
+// Keep existing Reviewer links usable while sharing queue ownership and task order.
+export function exceptionTeam(t: Task) {
+  return t.team === 'reviewer' ? 'Reviewer' : t.team ? teamNames[t.team] : null;
+}
+
+export function exceptionTeams(row: CaseRow) {
+  return [...new Set(claimTasks(row).map(exceptionTeam).filter((team) => team !== null))];
+}
+
+export function exceptionAction(row: CaseRow, selected: string | null) {
+  const tasks = claimTasks(row);
+  const preferred = selected ?? (row.returned && !row.pendingReply ? 'Finance' : null);
+  return tasks.find((t) => exceptionTeam(t) === preferred) ?? tasks[0];
+}
