@@ -31,6 +31,7 @@ jobs:
       - run: node --test scripts/exchange.postgres.mjs
         env:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - run: node scripts/claim-archive-drill.mjs
       - run: node scripts/receipt-restart.mjs
       - run: node scripts/concurrent-workers.mjs
       - run: node scripts/queue-precision.mjs

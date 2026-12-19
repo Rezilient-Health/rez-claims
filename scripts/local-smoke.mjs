@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { InboundReceiptPoller } from '@rez-claims/domain';
-import { inspectEnvelope } from '@rez-claims/x12';
+import { indexClaimArchive } from '@rez-claims/x12';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +30,7 @@ try {
     ':',
   ].join('*');
   const bytes = Buffer.from(
-    isa + '~GS******9**FIXTURE~ST*837*01*FIXTURE~CLM*EXAMPLE~SE*3*01~GE*1*9~IEA*1*000000001~',
+    isa + '~GS*FIX*SYN*TEST***9**FIXTURE~ST*837*01*FIXTURE~CLM*EXAMPLE~SE*3*01~GE*1*9~IEA*1*000000001~',
   );
   const inbound = join(root, 'inbound', 'synthetic.txt');
   await writeFile(inbound, bytes);
@@ -50,7 +50,14 @@ try {
   const copy = await readFile(join(root, 'archive', receipt.archiveRef));
   assert.equal(copy.length, receipt.size);
   assert.equal(createHash('sha256').update(copy).digest('hex'), receipt.sha256);
-  assert.equal(inspectEnvelope(copy, { usage: 'T', versions: ['FIXTURE'] }).transactions, 1);
+  const index = indexClaimArchive(copy, receipt, {
+    usage: 'T', direction: 'inbound', interchangeVersion: '00501',
+    sender: { qualifier: 'ZZ', interchangeId: 'SYN', applicationId: 'SYN' },
+    receiver: { qualifier: 'ZZ', interchangeId: 'TEST', applicationId: 'TEST' },
+    guides: [{ group: 'FIX', version: 'FIXTURE', format: '837P' }],
+  });
+  assert.equal(index.entries.length, 1);
+  assert.equal(index.entries[0].format, '837P');
   const replay = await exchange.archive(receipt.archiveRef, copy);
   assert.equal(replay.sha256, receipt.sha256);
   assert.deepEqual(await readdir(join(root, 'outbound')), []);

@@ -8,7 +8,7 @@ import {
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { InboundReceiptPoller } from '@rez-claims/domain';
-import { inspectEnvelope } from '@rez-claims/x12';
+import { indexClaimArchive } from '@rez-claims/x12';
 
 const root = 'rez-claims-demo/';
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -39,7 +39,7 @@ function envelope(id) {
   return Buffer.from(
     [
       isa,
-      'GS******9**FIXTURE',
+      'GS*FIX*SYNTHETIC*DEMO***9**FIXTURE',
       'ST*837*01*FIXTURE',
       'CLM*SYN-' + id + '*300.00',
       'LX*1',
@@ -141,8 +141,14 @@ export async function exercise(client, scope) {
   const work = root + 'processing/' + id + '/';
   await put(work + name, copy);
   const staged = await read(work + name);
-  const { segments, transactions } = inspectEnvelope(staged, { usage: 'T', versions: ['FIXTURE'] });
-  if (segments[2]?.[1] !== '837' || transactions !== 1) throw Error('INVALID_TEST_ENVELOPE');
+  const index = indexClaimArchive(staged, receipt, {
+    usage: 'T', direction: 'inbound', interchangeVersion: '00501',
+    sender: { qualifier: 'ZZ', interchangeId: 'SYNTHETIC', applicationId: 'SYNTHETIC' },
+    receiver: { qualifier: 'ZZ', interchangeId: 'DEMO', applicationId: 'DEMO' },
+    guides: [{ group: 'FIX', version: 'FIXTURE', format: '837P' }],
+  });
+  const transactions = index.entries.length;
+  if (transactions !== 1) throw Error('INVALID_TEST_ENVELOPE');
   const manifest = work + 'receipt.json';
   await put(
     manifest,
@@ -150,6 +156,7 @@ export async function exercise(client, scope) {
       id,
       synthetic: true,
       source: inbound,
+      index,
       sourceVersion: created.get(inbound).VersionId,
       archive: root + 'archive/raw/' + receipt.archiveRef,
       archiveVersion: created.get(root + 'archive/raw/' + receipt.archiveRef).VersionId,

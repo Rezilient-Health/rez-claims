@@ -262,3 +262,13 @@ Migration `20261218000300_prior_comparison` adds a nullable comparison snapshot 
 Run `node scripts/isolated-operations.mjs --prior-only` with the disposable browser test database after building. The drill checks a verified same-run intake link, historical approved records, wrong-patient and self-link rejection, role and revision checks, altered source evidence, mobile layouts, confirmation after reload and concurrent signed updates. Confirmed evidence remains separate from intake links and replay lineage. This lab has one synthetic patient namespace. Production requires verified tenant boundaries and access grants.
 
 Migration `20261218000400_comparison_audit` stores the event ID, reviewer attribution and confirmed evidence in an append-only record. Older comparisons remain unverified. The prior-claim drill checks lookup from either claim, a changed reviewer, missing comparison details, a changed billing provider, rejection of assisted writes during the dispute and recovery of the original evidence. It also checks that a later approval leaves the original comparison visible as history.
+
+## Archived 837 route checks
+
+After the workspace build, run `npm run local:smoke` for a local transport check. With the local test PostgreSQL service running, run `node scripts/claim-archive-drill.mjs` for a disposable database exercise. Both use generated data. The second check removes the original test drop before the worker reads the archive.
+
+The worker's read-only `preflight837` accepts a recorded receipt and an explicit inbound test route. It checks archive provenance, byte count, digest, interchange and application addresses, usage, versions, group and transaction controls and trailer counts. Each transaction in the returned index has a configured format and inclusive, one-based segment positions. The result contains no service lines or member fields. Keep the control numbers and digest inside the processing boundary.
+
+A duplicate receipt must point to an original with the same archived bytes. It returns the original receipt ID without a second index. A mismatched group, invalid later transaction, corrupted archive or conflicting duplicate link stops the check. This drill verifies no jobs, claims or outbound files are created.
+
+The test route labels are local examples. A structural index cannot establish guide compliance, validate service content or approve a trading partner. The production route, supported versions and mapping require reviewed inputs. The separate outbound 835 unit test exercises only routing with an opaque synthetic body.

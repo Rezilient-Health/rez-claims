@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.49 surface changed prior submissions in the reviewer team queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.20 verify archived 837 exchange routes and index transaction boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.48 verify reassessments in recovery and restart drills |
-| Current item | E2.49 surface changed prior submissions in the reviewer team queue |
+| Previous item | E2.49 surface changed prior submissions in the reviewer team queue |
+| Current item | B2.20 verify archived 837 exchange routes and index transaction boundaries |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 1bac95e |
-| Scope / paths | RP-1743 · Reviewer queue, evidence links and role checks |
-| Next concrete step | Verify reassessment visibility after escalation, return to reviewer and a second change to the prior claim |
-| Next item in phase | E2.50 check reassessment eligibility across ownership changes and queue refreshes |
-| Next queued package | E2.50 check reassessment eligibility across ownership changes and queue refreshes |
+| Branch / base | feat/edi-route-validation / 4878523 |
+| Scope / paths | RP-1724 · X12 structural routing, local archive and S3 transport rehearsal |
+| Next concrete step | Test interruption between archive verification and route inspection with a replacement of the same size |
+| Next item in phase | B2.21 verify archive routing across interrupted pickup and mixed files |
+| Next queued package | B2.21 verify archive routing across interrupted pickup and mixed files |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.49 evidence below. |
+| Verification | See dated B2.20 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 36 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 400 commits through `1bac95e`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 37 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 401 commits through `4878523`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1704,3 +1704,7 @@ RP-1755 · Recovery version 8 verifies both reviewer events, the link between re
 ### December 18, 2026 — E2.49 surface changed prior submissions in the reviewer team queue — awaiting_review
 
 RP-1743 · Reviewer queue filters now expose changed prior claims with direct navigation to History. Tested reviewer grant revocation and restoration, stale links, mobile focus, saving, return with filters and absence of a second task. npm run build, npm test (261), 14 Operations scenarios with replay and reporting, focused prior-claim browser checks and 24 Demo scenarios passed on generated data. Verified the four-case synthetic remittance packet at five widths. All 20 external checks remain pending. See READINESS for the non-Demo delivery summary. GitHub main at 3b46b7d remains behind the local implementation. No shared database changes or deployment.
+
+### December 18, 2026 — B2.20 verify archived 837 exchange routes and index transaction boundaries — awaiting_review
+
+RP-1724 · §§6–8. Codex added a read-only archive index in packages/x12 and a test-only worker entry point. Explicit profiles check both parties and all transaction boundaries. The local and fake S3 rehearsals use generated transport profiles. The isolated PostgreSQL drill rejected damaged archives, mixed document types and incorrect duplicate links with zero downstream claims, jobs or sends. Workspace build, local smoke, 265 automated tests, mixed-receipt browser drill, four remittance cases at five widths and 24 independent Demo scenarios passed. CI step added. No live partner, cloud write, payment or policy change. Licensed mappings, approved controls, real 835 generation and human review remain pending.

@@ -24,7 +24,7 @@ This review includes updated local evidence for signed synthetic sessions, audit
 | A1 | Workspace build, Compose, CI workflow and browser scripts | Review deployment and CI evidence for latest commits |
 | A2 | Queue tests cover leases and retry. The restore drill consumed a pending facility approval once after recovery (D5.6) | Review production schema and grants |
 | B1 | packages/x12/src/index.ts and envelope tests | Validate implementation-guide versions and controls |
-| B2 | Canonical claim contract and generated companion data in fixture.ts | Real 837P/I mappings and golden samples require licensed guides and approved examples |
+| B2 | [Archive routing checks](LOCAL_EVIDENCE.md#archived-837-route-checks), canonical contract and generated companion fields | Real 837P/I mappings and golden samples require licensed guides and approved examples |
 | B3 | S3ExchangeAdapter, receipt tests and [isolated rehearsals](S3_READINESS.md) | Confirm partner folders, retention and immutable archive policy |
 | B4 | DeliveryStore and delivery.postgres.test correlate simulated controls | Guide-backed TA1 and 999 generation and partner outcomes |
 | B5 | intake.ts and the 14-case baseline distinguish exact and possible duplicates | Validate edits and 277CA against approved samples |

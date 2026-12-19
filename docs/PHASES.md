@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.49 surface changed prior submissions in the reviewer team queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.20 verify archived 837 exchange routes and index transaction boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.20** — Validate sender, receiver, direction and transaction controls against a supplied route before handing an archive to a mapper.
 - [x] **E2.49** — Route outstanding reassessments to the reviewer queue and open changed evidence directly.
 - [x] **E2.48** — Verify both signed findings and their link before and after restoring the synthetic backup.
 - [x] **E2.47** — Show status changes and record an audited reassessment of a historical comparison without clearing the hold.
