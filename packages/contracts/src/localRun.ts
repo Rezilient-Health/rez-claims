@@ -6,6 +6,15 @@ export const ResponseProblem = z.enum([
 ]);
 export type ResponseProblem = z.infer<typeof ResponseProblem>;
 
+// Only local source positions and known check names can cross the API boundary.
+export const ServiceFinding = z.strictObject({
+  position: z.int().positive(),
+  checks: z.array(z.enum([
+    'SERVICE', 'DATE', 'UNITS', 'MODIFIERS', 'BILLED', 'ADJUSTMENT', 'PAYMENT', 'PRICING', 'FORMAT',
+  ])).min(1).max(9),
+});
+export type ServiceFinding = z.infer<typeof ServiceFinding>;
+
 export function remittanceTeam(problem?: ResponseProblem, missingAcceptance = false) {
   return !missingAcceptance &&
     (problem === 'RESERVATION' || problem === 'PAYMENT' || problem === 'RECONCILIATION')
@@ -396,6 +405,7 @@ export const LocalRuns = z.array(
         bankIssue: z.boolean().optional(),
         responseIssue: z.boolean().optional(),
         responseProblem: ResponseProblem.optional(),
+        serviceFindings: z.array(ServiceFinding).optional(),
         missingAcceptance: z.literal(true).optional(),
         pendingReply: ArchivedReply.optional(),
         duplicateOf: z.uuid().optional(),

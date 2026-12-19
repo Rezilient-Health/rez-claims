@@ -435,3 +435,9 @@ From a matched bank reference, choose **Review payment and 835**. On the payment
 Under **Local claims → Files and history → Review 835**, use **Open original 837** to inspect the Operations receipt or **Compare service payments** to open the payment. For multiple services the comparison shows totals before the individual lines. Check the billed amount, adjustment and approved payment against each reported service. A payment can still be awaiting settlement when an initiation-triggered 835 is available.
 
 The generated local format uses consecutive 837 service numbers starting at one and the same line order in the 835. An equal claim total cannot verify a shifted payment between services. When verification fails, check the receipt and approved pricing before reconciling. If the server withholds the 835, follow the displayed verification instructions. Partner service identifiers and sequencing still require confirmation.
+
+### Investigate a disputed 835 service
+
+In the **835 response** card, **Services to check** identifies disputed service positions and the fields that need review. Select **Review source 837** to open that claim's original Operations receipt. Compare the reported positions with approved pricing and the archived file. Operations owns the content review. Finance should keep reconciliation on hold and avoid repeating the payment.
+
+The card lists check names only. If the document cannot be tied to the claim, the service counts differ, or the source positions are ambiguous, use the document-level guidance. A missing list does not verify a match. Resolving the source discrepancy requires separate evidence. Viewing the receipt never clears the hold.

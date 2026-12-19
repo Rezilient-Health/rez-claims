@@ -99,3 +99,13 @@
   .remit-checks { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .remit-checks dd:not(:last-child) { margin-bottom: 8px; }
 }
+
+.remit-discrepancies { margin-block: 16px; }
+.remit-discrepancies .remit-checks { grid-template-columns: minmax(0, 1fr); }
+.remit-discrepancies .remit-checks div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.remit-discrepancies dt { min-width: 5rem; }
+.remit-discrepancies .claim-button { margin-top: 8px; min-height: 44px; }

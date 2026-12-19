@@ -101,17 +101,52 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, worker, ids: [batch] }
       );
       const invalid = structuredClone(payload);
       alter(invalid);
+      for (const extra of [{ trace: randomUUID() }, { claim: 'OTHER' },
+        { documentId: randomUUID() }, { lines: invalid.lines.slice(1) }]) {
+        await replace({ ...invalid, ...extra });
+        const ambiguous = find(await read());
+        assert.equal(file(ambiguous).summary, null);
+        assert.deepEqual(ambiguous.serviceFindings, []);
+      }
+      const changed = structuredClone(payload);
+      Object.assign(changed.lines[1], {
+        code: 'UNTRUSTED-LABEL', units: '9', serviceDate: '2000-01-01',
+        modifiers: ['UNTRUSTED-MODIFIER'], billed: 6000, rate: 7500,
+      });
+      await replace(changed);
+      const disputed = find(await read());
+      assert.deepEqual(disputed.serviceFindings, [
+        { position: 2, checks: ['SERVICE', 'UNITS', 'DATE', 'MODIFIERS', 'BILLED', 'PRICING'] },
+      ]);
+      assert.ok(!JSON.stringify(disputed).includes('UNTRUSTED'));
+      changed.lines[1] = null;
+      await replace(changed);
+      assert.deepEqual(find(await read()).serviceFindings, [{ position: 2, checks: ['FORMAT'] }]);
       await replace(invalid);
       const held = find(await read());
       assert.equal(file(held).summary, null);
       assert.equal(held.responseProblem, 'CONTENTS');
+      assert.deepEqual(held.serviceFindings, [1, 2].map(position => ({
+        position, checks: ['ADJUSTMENT', 'PAYMENT'],
+      })));
       await page.goto(focus);
       await page.getByText('835 contents could not be verified', { exact: true }).waitFor();
       assert.equal(await comparison.count(), 0);
+      const panel = page.getByRole('region', { name: 'Service discrepancies' });
+      assert.deepEqual(await panel.locator('dt').allTextContents(), ['Line 1', 'Line 2']);
+      assert.deepEqual(await panel.locator('dd').allTextContents(),
+        ['Adjustment · Payment', 'Adjustment · Payment']);
+      assert.ok(!(await panel.innerText()).includes('$'));
+      await checkPhonePanel(page, panel);
+      await checkResizing(page, panel);
+      await panel.getByRole('link', { name: 'Review source 837' }).click();
+      assert.equal(new URL(page.url()).pathname, '/operations/intake');
+      await page.getByRole('dialog').getByText(id, { exact: true }).waitFor();
       await replace(payload);
-      await page.reload();
+      await page.goto(focus);
       await comparison.locator('summary').click();
       await comparison.getByText(/Bank settlement recorded/).waitFor();
+      assert.equal(await panel.count(), 0);
       assert.ok(remittanceLinesAgree(find(await read())));
     }, store);
     console.log('Multi-line totals, original receipt, browser mismatch, withheld 835 and recovery passed.');

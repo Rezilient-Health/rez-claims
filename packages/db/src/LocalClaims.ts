@@ -32,7 +32,7 @@ import {
   verifyGroup,
   reservationGroups,
 } from './reservationGroups.js';
-import { identityEvidence, verifyClaimIdentity, verifyRemittance } from './remittanceEvidence.js';
+import { identityEvidence, serviceFindings, verifyClaimIdentity, verifyRemittance } from './remittanceEvidence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, Prisma } from './generated/prisma/client.js';
@@ -2516,6 +2516,10 @@ export function createLocalClaims(
             ...(c.bankDispatch ? { bankDispatch: c.bankDispatch } : {}),
             ...(c.approvalAuditIssue ? { approvalAuditIssue: true } : {}),
             ...(c.bankIssue ? { bankIssue: true } : {}),
+            ...(c.responseProblem === 'CONTENTS' && c.parsed && !c.patientIssue &&
+                !c.acknowledgmentIssue && !c.approvalAuditIssue && !c.referenceIssues?.length
+              ? { serviceFindings: serviceFindings(c.id, c.parsed, c.review, c.documents) }
+              : {}),
             ...(c.responseIssue ? { responseIssue: true, responseProblem: c.responseProblem, missingAcceptance: c.missingAcceptance } :
               c.pendingReply ? { pendingReply: c.pendingReply } : {}),
             ...(c.acknowledgmentIssue

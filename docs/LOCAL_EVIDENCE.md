@@ -358,3 +358,7 @@ The isolated EDI drill checked section routing, reload, Back, editing and role r
 ### B2.38 · Multi-line comparison
 
 Run `node scripts/remittance-lines-browser.mjs` after building with a disposable PostgreSQL test service. The drill uses a generated two-service claim, reviewer approval, simulated Finance reservation and initiation, then settlement. It checks $350 billed, $200 adjusted and $150 reported, and verifies the original Operations receipt and payment links. It rejects missing, reversed, held or misnumbered lines and offsetting one-cent changes. Browser-only substitution and an altered disposable database document exercise separate safeguards. The server withholds suspect contents and the browser shows the recovery guidance. Restoring the fixture re-enables the comparison. No production X12 or bank interface is exercised.
+
+### B2.39 · Disputed service diagnostics
+
+The isolated multi-line browser drill changed both service payments and adjustments while preserving the total. Both positions were identified without exposing the disputed amounts. A separate change on line two checked code, units, date, modifiers, charge and pricing. Untrusted labels did not appear in the API output. A malformed service returned only a format finding. Changes to the document ID, trace, claim reference or line count suppressed positional findings. The original Operations receipt opened on the matching claim. Restoring the synthetic document removed the discrepancy panel. The drill changes only its disposable records.

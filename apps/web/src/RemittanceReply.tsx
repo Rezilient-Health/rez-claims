@@ -1,7 +1,14 @@
 import { remittanceGuidance } from './remittanceProblem.js';
 import { pendingRemittanceReply, rejectionReview } from '@rez-claims/contracts';
-import type { LocalRuns } from '@rez-claims/contracts';
+import { Link } from 'react-router-dom';
+import type { ServiceFinding, LocalRuns } from '@rez-claims/contracts';
 type Claim = LocalRuns[number]['claims'][number];
+const checkLabels: Record<ServiceFinding['checks'][number], string> = {
+  SERVICE: 'Service code', DATE: 'Service date', UNITS: 'Units', MODIFIERS: 'Modifiers',
+  BILLED: 'Billed charge', ADJUSTMENT: 'Adjustment', PAYMENT: 'Payment',
+  PRICING: 'Pricing basis', FORMAT: 'Line format',
+};
+
 export function RemittanceReply({ claim }: { claim: Claim }) {
   const file = claim.documents.find((d) => d.kind === '835');
   if (!file && !claim.responseIssue) return null;
@@ -87,6 +94,23 @@ export function RemittanceReply({ claim }: { claim: Claim }) {
             </>
           )}
         </dl>
+        {claim.responseProblem === 'CONTENTS' && !!claim.serviceFindings?.length && (
+          <section aria-label="Service discrepancies" className="remit-discrepancies">
+            <strong>Services to check</strong>
+            <dl className="remit-checks">
+              {claim.serviceFindings.map(({ position, checks }) => (
+                <div key={position}>
+                  <dt>Line {position}</dt>
+                  <dd>{checks.map(check => checkLabels[check]).join(' · ')}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>Compare these fields with the original 837 and approved pricing. Disputed 835 values are hidden.</p>
+            <Link className="claim-button" to={'/operations/intake?receipt=' + claim.receipt}>
+              Review source 837
+            </Link>
+          </section>
+        )}
         <p>{next}</p>
         {gap && (
           <p>Operations should locate the original 999 and compare it with the delivery history.</p>
