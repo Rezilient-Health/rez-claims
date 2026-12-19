@@ -1,54 +1,25 @@
 import '../packages/db/tests/guard.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, readdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { readdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Client } from 'pg';
+import { browserSandbox } from './lab-db.mjs';
 import { paymentRegister } from '@rez-claims/contracts';
 import { createLocalClaims } from '@rez-claims/db';
+import { claimsAdapter } from '../packages/db/dist/claimsAdapter.js';
+import { PrismaClient } from '../packages/db/dist/generated/prisma/client.js';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 
 for (const trigger of ['INITIATION', 'SETTLEMENT'])
-  test('14 synthetic claims through local worker, review and bank / ' + trigger, async (t) => {
-    const url = process.env.DATABASE_URL;
-    const db = new Client({ connectionString: url });
-    await db.connect();
-    const root = await mkdtemp(join(tmpdir(), 'local-runs-'));
-    const store = createLocalClaims(url);
-    let worker = await localRuns(url, root);
-    const id = randomUUID();
-    t.after(async () => {
-      await worker.close();
-      await store.close();
-      try {
-        await db.query('BEGIN');
-        await db.query(
-          'CREATE TEMP TABLE cleanup ON COMMIT DROP AS SELECT id,job_id,receipt_id FROM local_claims WHERE batch_id=$1',
-          [id],
-        );
-        await db.query(
-          'DELETE FROM audit_events WHERE entity_id IN (SELECT id FROM cleanup UNION SELECT job_id FROM cleanup UNION SELECT receipt_id FROM cleanup UNION SELECT id FROM local_documents WHERE claim_id IN (SELECT id FROM cleanup))',
-        );
-        for (const table of ['local_documents', 'local_events'])
-          await db.query('DELETE FROM ' + table + ' WHERE claim_id IN (SELECT id FROM cleanup)');
-        await db.query('DELETE FROM local_claims WHERE batch_id=$1', [id]);
-        await db.query("DELETE FROM audit_events WHERE entity='local_batch' AND entity_id=$1", [
-          id,
-        ]);
-        await db.query('DELETE FROM local_batches WHERE id=$1', [id]);
-        await db.query('DELETE FROM dead_letters WHERE job_id IN (SELECT job_id FROM cleanup)');
-        await db.query('DELETE FROM claim_jobs WHERE id IN (SELECT job_id FROM cleanup)');
-        await db.query(
-          'DELETE FROM inbound_files WHERE receipt_id IN (SELECT receipt_id FROM cleanup)',
-        );
-        await db.query('COMMIT');
-      } finally {
-        await db.end();
-        await rm(root, { recursive: true, force: true });
-      }
-    });
+  test('14 synthetic claims through local worker, review and bank / ' + trigger, () =>
+    browserSandbox((lab) => exerciseRun(lab, trigger)));
+
+async function exerciseRun({ url, db, root }, trigger) {
+  const store = createLocalClaims(url);
+  let worker = await localRuns(url, root);
+  const id = randomUUID();
+  try {
     const work = async (kind = 'ALL', hours = '0', page = '0') =>
       store.worklist({ kind, hours, page });
     const flagged = async (kind, claim = null) =>
@@ -63,14 +34,17 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     // Corrupt a generated input before the stable poll. No archive or claim can be accepted.
     await writeFile(source, 'unexpected fixture');
     await worker.tick();
+    const stopped = await get();
+    assert.equal(stopped.problem, 'ARCHIVE_FAILED');
+    assert.equal(stopped.failureStage, 'SOURCE_CHECK');
     assert.ok(await flagged('RUN_STOPPED'));
-    assert.equal((await get()).problem, 'ARCHIVE_FAILED');
     assert.equal((await get()).claims.length, 0);
     await writeFile(source, saved);
     await store.command({ action: 'retry', id });
     await worker.tick();
     await worker.tick();
     const batch = await get();
+    assert.equal(batch.failureStage, null);
     assert.ok(!(await flagged('RUN_STOPPED')));
     const first = await work(),
       second = await work('ALL', '0', '1');
@@ -114,7 +88,7 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     const newer = Array.from({ length: 10 }, () => randomUUID());
     try {
       await db.query(
-        "INSERT INTO local_batches(id,trigger_at,created_at,ready) SELECT unnest($1::uuid[]),'SETTLEMENT',now()+interval '1 day',true",
+        "INSERT INTO local_batches(id,trigger_at,created_at,ready,opening_cents) SELECT unnest($1::uuid[]),'SETTLEMENT',now()+interval '1 day',true,0",
         [newer],
       );
       const recent = await store.list();
@@ -233,8 +207,33 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     await assert.rejects(move('resolve', 'possible-duplicate'), /FORBIDDEN/);
     await assert.rejects(move('approve'), /FORBIDDEN/);
     await revoke('reviewer', false);
+    const priorClaim = await getCase('professional');
+    const heldClaim = await getCase('possible-duplicate');
+    assert.equal(heldClaim.duplicateOf, priorClaim.id);
+    assert.equal((await getCase('exact-duplicate')).duplicateOf, priorClaim.id);
+    assert.equal((await getCase('facility')).duplicateOf, undefined);
+    const replaceReference = (reference) =>
+      db.query(
+        "UPDATE local_claims SET canonical=jsonb_set(canonical,'{claimReference}',to_jsonb($1::text)) WHERE id=$2",
+        [reference, priorClaim.id],
+      );
+    await replaceReference('SYN-CHANGED');
+    assert.equal((await getCase('possible-duplicate')).duplicateOf, undefined);
+    await assert.rejects(move('resolve', 'possible-duplicate'), /DUPLICATE_EVIDENCE_MISMATCH/);
+    assert.equal((await getCase('possible-duplicate')).version, heldClaim.version);
+    await replaceReference(priorClaim.submission.claimReference);
     await move('resolve', 'possible-duplicate');
     const resolved = await getCase('possible-duplicate');
+    assert.equal(resolved.duplicateOf, priorClaim.id);
+    const changeEvidence = (receipt) =>
+      db.query("UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESOLVE'", [
+        receipt,
+        resolved.id,
+      ]);
+    await changeEvidence(priorClaim.receipt);
+    assert.equal((await getCase('possible-duplicate')).duplicateOf, undefined);
+    await assert.rejects(move('approve', 'possible-duplicate'), /DUPLICATE_EVIDENCE_MISMATCH/);
+    await changeEvidence(resolved.receipt);
     assert.equal(resolved.events.at(-1).evidence_ref, resolved.receipt);
     assert.equal(resolved.events.at(-1).resolution, 'DISTINCT_SYNTHETIC_ENCOUNTER');
     assert.equal((await getCase('possible-duplicate')).claim, 'REVIEW');
@@ -280,8 +279,12 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
       await assert.rejects(move('initiate'));
       await assert.rejects(move('reserve'));
       assert.equal((await result())[0].consumed_at, null);
+      const opening = async () => (await db.query(
+        'SELECT entries, funded, available FROM local_ledger_balances WHERE batch_id=$1', [id])).rows[0];
+      assert.deepEqual(await opening(), { entries: '0', funded: '0', available: '0' });
       await move('replenish');
       await assert.rejects(move('replenish'));
+      assert.deepEqual(await opening(), { entries: '1', funded: '500000', available: '500000' });
     }
     await move('reserve');
     assert.ok((await result())[0].consumed_at);
@@ -372,12 +375,80 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.ok(await flagged('RESPONSE_REJECTED', rejectedClaim.id));
     assert.equal((await getCase('multi-unit')).remit, 'REJECTED');
     await assert.rejects(move('reconcile', 'multi-unit'));
+    const declined = await getCase('multi-unit');
+    const investigation = {
+      ...reject,
+      action: 'review_rejection',
+      version: declined.version,
+      digest: declined.documents.find((d) => d.id === reject.documentId).sha256,
+    };
+    const admin = { role: 'admin', employeeId: randomUUID() };
+    await assert.rejects(store.operate(investigation, { ...admin, role: 'finance' }), /FORBIDDEN/);
+    for (const change of [
+      { digest: '0'.repeat(64) },
+      { documentId: randomUUID() },
+      { response: reject.response === 'TA1_REJECTED' ? '999_REJECTED' : 'TA1_REJECTED' },
+    ])
+      await assert.rejects(
+        store.operate({ ...investigation, ...change }, admin),
+        /RESPONSE_EVIDENCE_MISMATCH/,
+      );
+    const attempts = await Promise.allSettled([
+      store.operate(investigation, admin),
+      store.operate(investigation, admin),
+    ]);
+    assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
+    const investigated = await getCase('multi-unit');
+    assert.equal(investigated.version, declined.version + 1);
+    assert.equal(investigated.payment, 'SETTLED');
+    assert.equal(investigated.remit, 'REJECTED');
+    assert.ok(!investigated.responseIssue);
+    assert.deepEqual(investigated.documents, declined.documents);
+    assert.deepEqual(investigated.events.slice(0, -1), declined.events);
+    const investigationEvent = investigated.events.at(-1);
+    assert.equal(investigationEvent.action, reject.response.split('_')[0] + '_REJECTION_REVIEWED');
+    assert.equal(investigationEvent.evidence_ref, investigation.documentId);
+    await assert.rejects(
+      store.operate({ ...investigation, version: investigated.version }, admin),
+      /REJECTION_REVIEW_CONFLICT/,
+    );
+    await assert.rejects(move('reconcile', 'multi-unit'));
+    const auditKey = [declined.id, investigationEvent.action];
+    const audit = await db.query(
+      'SELECT employee_role,employee_id FROM audit_events WHERE entity_id=$1 AND action=$2',
+      auditKey,
+    );
+    assert.deepEqual(audit.rows, [{ employee_role: 'admin', employee_id: admin.employeeId }]);
+    await db.query('UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action=$2', [
+      ...auditKey,
+      randomUUID(),
+    ]);
+    assert.ok((await getCase('multi-unit')).responseIssue);
+    await db.query('UPDATE local_events SET evidence_ref=$3 WHERE claim_id=$1 AND action=$2', [
+      ...auditKey,
+      investigation.documentId,
+    ]);
+    await db.query(
+      "UPDATE audit_events SET employee_role='finance' WHERE entity_id=$1 AND action=$2",
+      auditKey,
+    );
+    assert.ok((await getCase('multi-unit')).responseIssue);
+    await db.query(
+      "UPDATE audit_events SET employee_role='admin' WHERE entity_id=$1 AND action=$2",
+      auditKey,
+    );
+    assert.ok(!(await getCase('multi-unit')).responseIssue);
     // Simulate losing a publication confirmation and finding different bytes at its destination.
     await db.query(
       "UPDATE local_documents SET sent_at=NULL,sha256=NULL WHERE kind='999' AND claim_id=$1",
       [c.id],
     );
     const otherDoc = done.documents.find((d) => d.kind === '999');
+    // Simulate loss of the entire atomic confirmation in this disposable fixture.
+    await db.query(
+      "DELETE FROM audit_events WHERE entity='local_document' AND entity_id=$1 AND action='LOCAL_PUBLICATION'",
+      [otherDoc.id],
+    );
     const conflict = join(out, otherDoc.id + '.json');
     await rename(conflict, join(root, 'original'));
     await writeFile(conflict, 'conflict');
@@ -410,4 +481,33 @@ for (const trigger of ['INITIATION', 'SETTLEMENT'])
     assert.equal((await get()).ready, true);
     assert.deepEqual((await getCase('facility')).reasons, ['JOB_EXHAUSTED']);
     await assert.rejects(move('approve', 'facility'));
-  });
+  } finally {
+    await worker.close();
+    await store.close();
+  }
+}
+
+test('overlapping transaction queries stay ordered and recover after rollback', async (t) => {
+  const db = new PrismaClient({ adapter: claimsAdapter(process.env.DATABASE_URL) });
+  t.after(() => db.$disconnect());
+  await assert.rejects(db.$transaction(async (tx) => {
+    await tx.$executeRaw`CREATE TEMP TABLE synthetic_order (seq int PRIMARY KEY) ON COMMIT DROP`;
+    const outcomes = await Promise.allSettled([
+      tx.$executeRaw`INSERT INTO synthetic_order VALUES (1)`,
+      tx.$queryRaw`SELECT seq FROM synthetic_order`,
+      tx.$executeRaw`INSERT INTO synthetic_order VALUES (1)`,
+    ]);
+    assert.deepEqual(outcomes.map((r) => r.status), ['fulfilled', 'fulfilled', 'rejected']);
+    assert.deepEqual(outcomes[1].value, [{ seq: 1 }]);
+    assert.match(outcomes[2].reason.message, /23505/);
+    await assert.rejects(tx.$executeRaw`INSERT INTO synthetic_order VALUES (2)`,
+      /25P02/);
+    throw Error('ROLLBACK_SYNTHETIC_ORDER');
+  }), /ROLLBACK_SYNTHETIC_ORDER/);
+  const recovered = await db.$transaction((tx) => Promise.all([
+    tx.$queryRaw`SELECT 1 AS seq`,
+    tx.$queryRaw`SELECT 2 AS seq`,
+    tx.$queryRaw`SELECT 3 AS seq`,
+  ]));
+  assert.deepEqual(recovered, [[{ seq: 1 }], [{ seq: 2 }], [{ seq: 3 }]]);
+});

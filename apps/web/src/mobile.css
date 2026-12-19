@@ -1,0 +1,502 @@
+.registered-payments .report-help {
+  margin: 0 20px 16px;
+  color: #52677a;
+  line-height: 1.5;
+}
+.registered-payments .report-help summary {
+  cursor: pointer;
+  color: var(--rez-action-blue);
+}
+.claim-list > small {
+  display: block;
+  padding: 0 14px 14px;
+  line-height: 1.45;
+}
+
+.operation-picker {
+  display: none;
+}
+@media (max-width: 740px) {
+  .ops .demo-tabs {
+    display: block;
+    height: auto;
+    margin: 0 0 12px;
+    border: 0;
+  }
+  .ops .demo-tabs a {
+    display: none;
+  }
+  .ops .operation-picker {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: 46px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--rez-action-blue);
+    padding-inline: 12px;
+  }
+  .claim-list .tools button,
+  .ops > .op-line button,
+  .runs .run-heading button {
+    min-height: 44px;
+  }
+  .bar .employee-trigger,
+  .demo-tabs a,
+  footer button,
+  .ops .review-badge,
+  .runs .run-button,
+  .ops .run-button {
+    min-height: 44px;
+  }
+  footer button {
+    min-width: 44px;
+  }
+  .ops .tools select,
+  .claim-list .tools select,
+  .runs .run-controls select,
+  .claim-list .tools label,
+  .claim-list .tools input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .claim-list .tools label input {
+    min-height: 38px;
+  }
+  .ops :is(.registered-payments, .audience-report) .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 8px;
+  }
+  :is(.registered-payments, .audience-report) .tools :is(a, button),
+  .payment-register .run-controls :is(a, button) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--rez-light-blue);
+    border-radius: 8px;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .ops .audience-report .op-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ops .audience-report .op-fields :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .registered-payments .report-help {
+    margin: 0 14px 8px;
+  }
+  .registered-payments .report-help summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  .ops :is(.registered-payments, .audience-report) .op-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    font-variant-numeric: tabular-nums;
+    gap: 6px;
+    line-height: 1.45;
+  }
+  :is(.registered-payments, .audience-report) .op-line > strong:first-child {
+    font-size: 16px;
+  }
+  .ops :is(.registered-payments, .audience-report) .op-line span {
+    color: #405a73;
+  }
+  .payment-register.lab {
+    padding: 14px;
+  }
+  .payment-register .run-states,
+  .runs .run-bank {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
+    gap: 14px 10px;
+  }
+  .payment-register .run-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .payment-register .run-controls label {
+    height: auto;
+    border: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 1080px) {
+  .rate-comparison .table-window,
+  .payment-register .table-window,
+  .claim-list .scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) :is(table, tbody) {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    border-top: 1px solid #d6e1ed;
+    padding: 14px;
+    align-items: start;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) tbody tr td {
+    display: block;
+    min-width: 0;
+    border: 0;
+    text-align: left;
+    padding: 0;
+    color: var(--rez-primary);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+@media (max-width: 740px) {
+  td[data-field]::before {
+    content: attr(data-field);
+  }
+}
+@media (max-width: 1080px) {
+  :is(.payment-register, .claim-list, .rate-comparison) td[data-field]::before {
+    content: attr(data-field);
+  }
+  td[data-field]::before {
+    display: block;
+    color: #52677a;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  :is(.payment-register, .claim-list, .rate-comparison) td :is(.link, button, a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .claim-list tbody tr td:last-child {
+    grid-column: 1/-1;
+  }
+  .demo-list td:nth-child(6) {
+    grid-area: 1 / 2;
+  }
+  .demo-list td:nth-child(4) {
+    grid-column: 1/-1;
+  }
+  .demo-list tbody tr td:last-child {
+    grid-area: 4 / 2;
+    justify-self: end;
+  }
+}
+@media (max-width: 740px) {
+  .payment-register tbody tr {
+    padding: 12px;
+    border: 1px solid #d6e1ed;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .payment-register td:is(:first-child, :nth-child(5), :nth-child(6), :last-child) {
+    grid-column: 1/-1;
+  }
+  .payment-register td:nth-child(5) {
+    grid-row: 2;
+    background: var(--rez-blue3);
+    padding: 10px;
+    border-radius: 8px;
+  }
+  .payment-register td:first-child .link {
+    font-size: 16px;
+    text-transform: capitalize;
+  }
+
+  .rate-comparison tbody tr th {
+    grid-column: 1/-1;
+    padding: 6px;
+    min-width: 0;
+  }
+  .lab label {
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+  .lab .run-controls :is(button, a),
+  .ops tbody:where(:not(.manual-remit *)) :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ops tbody:where(:not(.manual-remit *)) tr td {
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--rez-primary);
+  }
+  .ops tbody:where(:not(.manual-remit *)) tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops table:where(:not(.manual-remit *)),
+  .ops tbody:where(:not(.manual-remit *)) {
+    display: block;
+  }
+  .ops .tools input:not([type='checkbox']),
+  .ops .tools label {
+    min-height: 44px;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .ops .tools label {
+    height: auto;
+  }
+  .ops .tools input:not([type='checkbox']) {
+    width: 100%;
+  }
+}
+
+.ops .payment-rehearsal .op-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 8px;
+}
+.ops .payment-rehearsal .tools {
+  flex-wrap: wrap;
+}
+.ops .payment-rehearsal button {
+  min-height: 44px;
+}
+
+.site-comparison {
+  padding-block: 14px;
+  border-top: 1px solid #dae4ec;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.site-comparison > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 10px;
+}
+.site-comparison > div > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px;
+  background: #eff5fa;
+  border-radius: 8px;
+}
+@media (max-width: 480px) {
+  .site-comparison > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.registered-payments .service-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #dae4ec;
+  border-radius: 8px;
+  padding: 10px;
+}
+.service-period label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 145px;
+}
+.ops .registered-payments .service-period input {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.pilot-evidence > p {
+  margin: 8px 16px;
+}
+.pilot-evidence article {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  border-top: 1px solid #dae4ec;
+  padding: 14px 20px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.pilot-evidence article > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.pilot-evidence article a {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rez-action-blue);
+}
+@media (max-width: 740px) {
+  .pilot-evidence article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 12px 14px;
+  }
+  .pilot-evidence article a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 740px) {
+  .ops .op-fields :is(select, input:not([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+.ops .recovery-check button {
+  min-height: 44px;
+}
+
+.pilot-evidence .tools button {
+  min-height: 44px;
+  white-space: normal;
+  max-width: 100%;
+}
+
+.operational-alerts .work-item small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.operational-alerts :is(select, input, button, summary) {
+  min-height: 44px;
+}
+
+.operational-alerts summary {
+  padding-block: 12px;
+}
+
+.audit-employee {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.audit-history :is(input, button, summary, a) {
+  min-height: 44px;
+}
+
+.audit-history :is(summary, a) {
+  padding-block: 12px;
+}
+
+.audit-history .op-line > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.dispatch-status,
+.dispatch-return label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.dispatch-return input {
+  display: block;
+  min-height: 44px;
+  max-width: 100%;
+}
+.manual-remit {
+  margin-block: 16px;
+}
+.manual-remit h3 {
+  margin: 0 0 12px;
+}
+.manual-remit > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+.manual-remit section {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 16px;
+  background: #f3f7fc;
+  border-radius: 12px;
+}
+.manual-remit table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.manual-remit tr {
+  cursor: default;
+}
+.manual-remit :is(th, td) {
+  color: #30475c;
+  font-size: inherit;
+  border-bottom: 1px solid #d9e4ef;
+  padding: 8px 2px;
+  text-align: right;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.manual-remit th:first-child {
+  text-align: left;
+}
+.manual-remit td strong {
+  display: block;
+  color: #a52626;
+}
+.manual-remit span,
+.partner-checks li {
+  color: #435f7a;
+}
+.partner-checks summary {
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  color: #2056bc;
+}
+.partner-checks ul {
+  padding-left: 20px;
+}
+.partner-checks li {
+  margin-bottom: 8px;
+}

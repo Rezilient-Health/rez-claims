@@ -1,0 +1,243 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { firstServiceInPeriod, registeredReport, coverageLookup } from '@rez-claims/domain';
+import { EmployerChange, RegisteredReport } from '@rez-claims/contracts';
+
+const batch = crypto.randomUUID(),
+  personId = crypto.randomUUID();
+const approval = { action: 'APPROVE', amount: 6000 };
+const claim = {
+  personId,
+  dates: ['2026-01-01', '2026-07-01'],
+  billed: 10000,
+  approved: 6000,
+  payment: 'SETTLED',
+  events: [approval, { action: 'SETTLE', amount: 6000 }],
+};
+const ledger = { settled: 6000, returned: 0 };
+const term = EmployerChange.parse({
+  action: 'add_coverage',
+  revision: 2,
+  group: 'SYN-A',
+  plan: 'SYN-X',
+  personId,
+  eligibilityId: 'SYN-1',
+  individual: 'SYN-IND',
+  start: '2026-01-01',
+  end: '2026-12-31',
+});
+assert.equal(term.action, 'add_coverage');
+test('unresolved coverage remains in the run and out of group amounts', () => {
+  for (const [history, reason] of [
+    [[], 'No coverage'],
+    [[term, { ...term, group: 'SYN-B' }], 'Overlapping coverage'],
+    [
+      [
+        { ...term, end: '2026-06-30' },
+        { ...term, plan: 'SYN-Y', start: '2026-07-01' },
+      ],
+      'Group or plan changed',
+    ],
+  ] as const) {
+    const result = registeredReport(batch, [claim], [...history], ledger);
+    assert.equal(result.unresolved[0]!.reason, reason);
+    assert.equal(result.excluded, 1);
+    assert.equal(result.unresolved[0]!.totals.net, 6000);
+    assert.equal(result.groups.length, 0);
+    assert.equal(result.totals.net, result.ledgerNet);
+    assert.doesNotMatch(JSON.stringify(result), new RegExp(personId));
+  }
+});
+test('unambiguous renewals count once, repeated claims for one person count once per person', () => {
+  const history = [
+    EmployerChange.parse({ ...term, end: '2026-06-30' }),
+    EmployerChange.parse({ ...term, eligibilityId: 'SYN-2', start: '2026-07-01' }),
+  ];
+  const result = registeredReport(
+    batch,
+    [claim, { ...claim, events: [approval], payment: 'RESERVED' }],
+    history,
+    ledger,
+  );
+  assert.equal(result.groups[0]!.totals.people, 1);
+  assert.equal(result.groups[0]!.totals.claims, 2);
+  assert.equal(result.groups[0]!.totals.lines, 4);
+  assert.equal(result.groups[0]!.totals.outstanding, 6000);
+});
+test('stop when settlement, return or independent journal totals disagree', () => {
+  assert.throws(() => registeredReport(batch, [claim], [term], { ...ledger, settled: 5999 }));
+  assert.throws(() => registeredReport(batch, [{ ...claim, events: [] }], [term], ledger));
+  assert.throws(() =>
+    registeredReport(
+      batch,
+      [{ ...claim, events: [...claim.events, { action: 'PAYMENT_RETURNED', amount: 3000 }] }],
+      [term],
+      { ...ledger, returned: 3000 },
+    ),
+  );
+});
+
+test('coverage labels use every date and never infer a group from a person alone', () => {
+  const labels = coverageLookup([
+    term,
+    { ...term, group: 'SYN-B', start: '2026-06-01', end: '2026-06-30' },
+  ]);
+  assert.deepEqual(labels({ personId, dates: ['2026-01-01', '2026-12-31'] }), {
+    group: 'SYN-A',
+    plan: 'SYN-X',
+  });
+  assert.deepEqual(labels({ personId, dates: ['2026-04-01', '2026-06-30'] }), {
+    reason: 'Overlapping coverage',
+  });
+  assert.deepEqual(labels({ personId, dates: ['2025-12-31'] }), { reason: 'No coverage' });
+  assert.deepEqual(labels({ personId: null, dates: ['2026-01-01'] }), {
+    reason: 'Missing identity',
+  });
+  assert.deepEqual(labels({ personId, dates: [] }), { reason: 'No coverage' });
+});
+
+test('registered summaries distinguish billed differences from savings and require approval evidence', () => {
+  const r = registeredReport(batch, [claim], [term], ledger);
+  assert.equal(r.groups[0]!.totals.billedDifference, 4000);
+  assert.equal('savings' in r.totals, false);
+  for (const events of [
+    claim.events.slice(1),
+    [...claim.events, approval],
+    [{ ...approval, amount: 5999 }, claim.events[1]!],
+  ]) {
+    assert.throws(
+      () => registeredReport(batch, [{ ...claim, events }], [term], ledger),
+      /UNVERIFIED_APPROVAL/,
+    );
+  }
+  assert.throws(
+    () => registeredReport(batch, [{ ...claim, billed: 5999 }], [term], ledger),
+    /UNVERIFIED_APPROVAL/,
+  );
+});
+
+test('report contract reconciles every bucket without summing unique people across plans', () => {
+  const second = { ...term, plan: 'SYN-Y', start: '2027-01-01', end: '2027-12-31' };
+  const r = registeredReport(
+    batch,
+    [claim, { ...claim, dates: ['2027-01-01'] }, { ...claim, personId: null }],
+    [term, second],
+    { settled: 18000, returned: 0 },
+  );
+  assert.equal(r.totals.people, 1);
+  assert.equal(r.groups.length, 2);
+  assert.equal(r.employers.length, 1);
+  const employer = r.employers[0]!;
+  assert.equal(employer.totals.people, 1);
+  assert.equal(employer.totals.claims, 2);
+  assert.equal(employer.totals.net, 12000);
+  assert.equal(employer.totals.lines, 3);
+  const first = r.groups[0]!;
+  for (const change of [
+    { employers: [] },
+    { employers: [employer, employer] },
+    { employers: [{ ...employer, group: 'SYN-Z' }] },
+    { employers: [{ ...employer, totals: r.groups[0]!.totals }] },
+    { employers: [{ ...employer, totals: { ...employer.totals, people: 2 } }] },
+    { ledgerNet: 0 },
+    { excluded: 0 },
+    { unresolved: [] },
+    { groups: [first, first] },
+    { groups: [first] },
+    { unresolved: [...r.unresolved, ...r.unresolved] },
+    ...Object.keys(r.totals)
+      .map((k) => ({ totals: { ...r.totals, [k]: 0 } }))
+      .filter(({ totals }) => JSON.stringify(totals) !== JSON.stringify(r.totals)),
+    { groups: [{ ...first, totals: { ...first.totals, net: 0 } }, r.groups[1]] },
+    { totals: { ...r.totals, settled: 19000, returned: 1000 } },
+  ])
+    assert.equal(RegisteredReport.safeParse({ ...r, ...change }).success, false);
+  assert.equal(registeredReport(batch, [], [], { settled: 0, returned: 0 }).totals.claims, 0);
+});
+
+test('site amounts reconcile across systems, renewals and returns without double counting a member', () => {
+  const north = { system: 'SYN-X', location: 'SYN-NORTH' };
+  const south = { system: 'SYN-Y', location: 'SYN-SOUTH' };
+  const route = {
+    action: 'add_route' as const,
+    group: term.group,
+    plan: 'SYN-X',
+    revision: 1,
+    contract: 'SYN-C',
+    funding: 'SYN-F',
+    schedule: 'SYN-S',
+    start: '2026-01-01',
+    end: '2026-12-31',
+    ...north,
+  };
+  const returned = {
+    ...claim,
+    site: south,
+    events: [...claim.events, { action: 'PAYMENT_RETURNED', amount: 6000 }],
+  };
+  const r = registeredReport(
+    batch,
+    [{ ...claim, site: north }, returned, { ...claim, site: north, dates: ['2027-01-01'] }],
+    [
+      term,
+      route,
+      { ...route, ...south },
+      { ...term, plan: 'SYN-Y', start: '2027-01-01', end: '2027-12-31' },
+      { ...route, plan: 'SYN-Y', start: '2027-01-01', end: '2027-12-31' },
+    ],
+    { settled: 18000, returned: 6000 },
+  );
+  assert.equal(r.employers[0]!.totals.people, 1);
+  assert.equal(r.employers[0]!.totals.net, 12000);
+  assert.equal(r.groups.length, 2);
+  const [a, b] = r.groups;
+  assert.equal(a!.totals.people, 1);
+  assert.deepEqual(
+    a!.sites.map((s) => [s.site, s.totals.net, s.totals.returned]),
+    [
+      [north, 6000, 0],
+      [south, 0, 6000],
+    ],
+  );
+  assert.equal(b!.sites[0]!.totals.net, 6000);
+  for (const sites of [
+    [],
+    a!.sites.slice(1),
+    [a!.sites[0], a!.sites[0]],
+    a!.sites.map((row) => ({ ...row, site: north })),
+  ]) {
+    assert.equal(RegisteredReport.safeParse({ ...r, groups: [{ ...a, sites }, b] }).success, false);
+  }
+  for (const extra of [
+    [],
+    [route, route],
+    [{ ...route, end: '2026-06-30' }],
+    [{ ...route, group: 'SYN-B' }],
+    [{ ...route, location: 'SYN-OTHER' }],
+  ]) {
+    const report = registeredReport(batch, [{ ...claim, site: north }], [term, ...extra], ledger);
+    assert.deepEqual(report.groups[0]!.sites, [{ site: null, totals: report.totals }]);
+  }
+});
+
+test('first service cohorts keep a multi-line claim together across adjacent periods', () => {
+  const dates = ['2026-07-01', '2026-06-30', '2026-07-02'];
+  assert.equal(firstServiceInPeriod(dates, { from: '2026-06-30', through: '2026-06-30' }), true);
+  assert.equal(firstServiceInPeriod(dates, { from: '2026-07-01', through: '2026-12-31' }), false);
+  assert.equal(firstServiceInPeriod(dates, { from: '2026-01-01', through: '2026-06-29' }), false);
+  assert.throws(() => firstServiceInPeriod([], { from: '2026-01-01', through: '2026-12-31' }));
+});
+
+test('GR-02 late claims retain the prior employer and cross-transfer lines stay unresolved', () => {
+  const prior = { ...term, end: '2026-06-30' };
+  const next = { ...term, group: 'SYN-B', start: '2026-07-01' };
+  const lookup = coverageLookup([next, prior]);
+  assert.deepEqual(lookup({ personId, dates: ['2026-07-01'] }), { group: 'SYN-B', plan: 'SYN-X' });
+  assert.deepEqual(lookup({ personId, dates: ['2026-06-30'] }), { group: 'SYN-A', plan: 'SYN-X' });
+  const dates = ['2026-07-01', '2026-06-30'];
+  assert.deepEqual(lookup({ personId, dates }), { reason: 'Group or plan changed' });
+  const report = registeredReport(batch, [{ ...claim, dates }], [next, prior], ledger);
+  assert.equal(report.groups.length, 0);
+  assert.equal(report.unresolved[0]!.reason, 'Group or plan changed');
+  assert.equal(report.unresolved[0]!.totals.net, 6000);
+});

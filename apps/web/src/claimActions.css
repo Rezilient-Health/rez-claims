@@ -1,0 +1,62 @@
+/* Shared dimensions for claim decisions, including navigation styled as actions.
+   The switch, evidence disclosures and utility icons keep their own geometry. */
+:root {
+  --claim-action-width: 256px;
+  --claim-action-height: 44px;
+}
+
+.flow-detail .next-step {
+  container: decisions / inline-size;
+}
+.flow-detail .next-step :is(.actions, .run-actions) {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.flow-detail .next-step :is(.actions button, .run-actions button, .run-button, .claim-button),
+.ai-next button.ai-launch,
+.investigation .investigation-plan .plan-actions :is(button, .claim-button),
+.ops .rejection-review .run-button,
+.ops .exception-step .run-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: min(100%, var(--claim-action-width));
+  min-height: var(--claim-action-height);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.flow-detail .next-step .run-actions button.link {
+  border: 1px solid #b3c9ef;
+  background: white;
+}
+.flow-detail .next-step :is(.actions, .run-actions) button:disabled {
+  opacity: 1;
+  background: #e9eff6;
+  color: #52677a;
+  border: 1px solid #ccd8e6;
+  box-shadow: none;
+}
+
+@container decisions (width < 524px) {
+  .next-step :is(.actions button, .run-actions button, .run-button, .claim-button, .ai-launch) {
+    --claim-action-width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .flow-detail,
+  .ops .rejection-review,
+  .ops .exception-step {
+    --claim-action-width: 100%;
+  }
+}
+.investigation .plan-actions {
+  --claim-action-width: 100%;
+}

@@ -1,3 +1,4 @@
+import { percentageCents } from './percentage.js';
 import type { CanonicalClaim, LocalReview } from '@rez-claims/contracts';
 import { reviewGate } from './reviewGate.js';
 
@@ -29,9 +30,14 @@ function width(code: string, start: string, end: string) {
   return BigInt(b[2]!) - BigInt(a[2]!);
 }
 
-export function localLine(
+type Service = Pick<
+  CanonicalClaim['lines'][number],
+  'code' | 'codeSystem' | 'serviceDate' | 'units' | 'modifiers' | 'billedCents'
+>;
+
+export function localLine<T extends Service>(
   claim: Pick<CanonicalClaim, 'type' | 'billType'>,
-  line: CanonicalClaim['lines'][number],
+  line: T,
   schedule: Schedule,
 ) {
   const code = line.code ?? '';
@@ -74,7 +80,7 @@ export function localLine(
     if (match.basis === 'PER_UNIT' && match.rate_cents !== null)
       allowed = BigInt(match.rate_cents) * BigInt(line.units);
     if (match.basis === 'PERCENT_OF_CHARGES' && match.percent_bps !== null)
-      allowed = (BigInt(line.billedCents) * BigInt(match.percent_bps) + 5000n) / 10000n;
+      allowed = percentageCents(line.billedCents, match.percent_bps);
     if (allowed === null) hold = 'UNSUPPORTED_RATE_OR_UNITS';
     else if (allowed < 0n || allowed > BigInt(Number.MAX_SAFE_INTEGER)) hold = 'BALANCE_ERROR';
     else if (allowed > BigInt(line.billedCents)) hold = 'BILLED_LESS_THAN_ALLOWED';
@@ -95,11 +101,8 @@ export function localLine(
   };
 }
 
-// Only the generated SYN fixture schedule is eligible. No fallback to a real or unsigned partner rate.
-export function priceLocal(
-  claim: CanonicalClaim,
-  prior: CanonicalClaim[],
-  snapshot: Parameters<typeof reviewGate>[0]['snapshot'],
+export function priceLines(
+  claim: Pick<CanonicalClaim, 'type' | 'billType'> & { lines: Service[] },
   schedule: Schedule,
 ) {
   const holds = new Set<string>();
@@ -109,6 +112,18 @@ export function priceLocal(
     ? null
     : lines.reduce((sum, l) => sum + l.paid!, 0);
   if (total === 0) holds.add('ZERO_PAY_REVIEW');
+  if (total !== null && !Number.isSafeInteger(total)) throw Error('UNSAFE_TOTAL');
+  return { lines, total, holds };
+}
+
+// Only the generated SYN fixture schedule is eligible. No fallback to a real or unsigned partner rate.
+export function priceLocal(
+  claim: CanonicalClaim,
+  prior: CanonicalClaim[],
+  snapshot: Parameters<typeof reviewGate>[0]['snapshot'],
+  schedule: Schedule,
+) {
+  const { lines, total, holds } = priceLines(claim, schedule);
   const result = reviewGate({
     claim,
     prior,

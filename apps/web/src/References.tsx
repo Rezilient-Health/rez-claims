@@ -1,3 +1,4 @@
+import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, saveDirectoryChange } from './commandAccess.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Reference, referenceRows, referenceTemplate } from '@rez-claims/contracts';
@@ -5,24 +6,23 @@ const base = Reference.parse(referenceTemplate);
 const pretty = (r: Reference) => JSON.stringify(r, null, 2);
 const key = ['local-references'];
 export function References({ value, choose }: { value: string; choose: (value: string) => void }) {
+  const submitAction = useWorkspaceSubmit();
   const client = useQueryClient();
   const [text, set] = useState(pretty(base));
   const [compare, setCompare] = useState('');
+  const { read: readEvidence } = useWorkspaceEvidence();
   const versions = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const r = await fetch('/api/local-references');
+      const r = await readEvidence('/api/local-references');
       if (!r.ok) throw Error();
       return Reference.array().parse(await r.json());
     },
   });
   const save = useMutation({
+    ...immediateCommand,
     mutationFn: async (input: Reference) => {
-      const r = await fetch('/api/local-references', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
-        body: JSON.stringify(input),
-      });
+      const r = await saveDirectoryChange(submitAction, 'local-references', input);
       if (!r.ok)
         throw Error(
           r.status === 409 ? 'Use a new version for changed data.' : 'Unable to save the draft.',
@@ -56,7 +56,7 @@ export function References({ value, choose }: { value: string; choose: (value: s
     set(raw);
   }
   return (
-    <details className="panel lab">
+    <details className="panel lab rate-comparison">
       <summary>Reference data · {value || 'Built-in fixtures'}</summary>
       <p>
         Preview synthetic fee schedules in cents and dated roster CSVs together. Saving a version
@@ -128,8 +128,8 @@ export function References({ value, choose }: { value: string; choose: (value: s
                 {[...changes, ...keys.filter((k) => before[k] === after[k])].map((k) => (
                   <tr key={k} className={before[k] !== after[k] ? 'different' : ''}>
                     <th>{k}</th>
-                    <td>{before[k] ?? 'Added'}</td>
-                    <td>{after[k] ?? 'Removed'}</td>
+                    <td data-field="Before">{before[k] ?? 'Added'}</td>
+                    <td data-field="Draft">{after[k] ?? 'Removed'}</td>
                   </tr>
                 ))}
               </tbody>

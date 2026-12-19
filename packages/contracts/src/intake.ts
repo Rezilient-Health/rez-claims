@@ -11,13 +11,16 @@ export const IntakeResponse = z.object({
       receivedAt: z.iso.datetime(),
       size: z.int().nonnegative(),
       duplicateOf: z.uuid().nullable(),
+      testControl: z.object({ conflictWith: z.uuid().nullable() }).optional(),
     }),
   ),
 });
 export type IntakeResponse = z.infer<typeof IntakeResponse>;
 
 export const ReceiptId = z.uuid();
-export const ReceivedFile = z.object({
+const SingleFile = z.object({
+  claimId: z.uuid().optional(),
+  claimsPatientId: z.uuid().nullable().optional(),
   scenario: z.enum(scenarios),
   format: z.enum(['JSON', '837']),
   text: z.string().max(32768),
@@ -30,4 +33,38 @@ export const ReceivedFile = z.object({
     })
     .nullable(),
 });
+const MixedFile = z.object({
+  format: z.literal('MIXED_837'),
+  claims: z
+    .array(
+      z.object({
+        type: CanonicalClaim.shape.type,
+        claimReference: CanonicalClaim.shape.claimReference,
+        transaction: z.string().min(1),
+        segment: z.int().positive(),
+        claimId: z.uuid(),
+        claimsPatientId: z.uuid(),
+        syntheticParties: CanonicalClaim.shape.syntheticParties,
+        intake: z.object({
+          status: z.enum(['passed', 'held', 'rejected']),
+          reasons: z.array(
+            z.enum([
+              'INVALID_CLAIM',
+              'PAYER_MISMATCH',
+              'INVALID_FILING_INDICATOR',
+              'INVALID_NPI_CHECKSUM',
+              'CHARGE_MISMATCH',
+              'EXACT_DUPLICATE',
+              'POTENTIAL_DUPLICATE',
+            ]),
+          ),
+          matchedSegment: z.int().positive().nullable(),
+        }),
+        billedCents: CanonicalClaim.shape.billedCents,
+        lines: CanonicalClaim.shape.lines,
+      }),
+    )
+    .min(2),
+});
+export const ReceivedFile = z.union([SingleFile, MixedFile]);
 export type ReceivedFile = z.infer<typeof ReceivedFile>;

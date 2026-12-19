@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -24,10 +24,13 @@ test('lists and reads exact binary bytes without changing inbound', async (t) =>
   assert.deepEqual(await readFile(join(root, 'archive', 'receipt.dat')), bytes);
   assert.deepEqual(await readFile(join(root, 'inbound', 'synthetic.dat')), bytes);
 });
-test('archive and outbound replay are idempotent under concurrent writers and never overwrite', async (t) => {
+test('fixture, archive and outbound replay are idempotent under concurrent writers and never overwrite', async (t) => {
   const { root, adapter } = await fixture(t);
-  for (const area of ['archive', 'outbound'] as const) {
-    const publish = area === 'archive' ? adapter.archive.bind(adapter) : adapter.publishOutbound.bind(adapter);
+  for (const [area, publish] of [
+    ['inbound', adapter.publishFixture.bind(adapter)],
+    ['archive', adapter.archive.bind(adapter)],
+    ['outbound', adapter.publishOutbound.bind(adapter)],
+  ] as const) {
     const bytes = Buffer.from('SYNTHETIC');
     const results = await Promise.all(Array.from({ length: 8 }, () => publish('same.txt', bytes)));
     for (const result of results) assert.deepEqual(result, results[0]);
@@ -71,4 +74,52 @@ test('snapshots caller bytes before asynchronous publication', async (t) => {
   bytes.fill(0);
   await pending;
   assert.equal(await readFile(join(root, 'archive', 'snapshot.txt'), 'utf8'), 'ORIGINAL');
+});
+
+test('local rehearsal reads only its exact keys and fails closed on missing or unsafe inputs', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const inbound = join(root, 'inbound');
+  await writeFile(join(inbound, 'old batch.json'), 'old');
+  await writeFile(join(inbound, 'first.json'), 'one');
+  await writeFile(join(inbound, 'second.json'), 'two');
+  const found = await adapter.listExpectedInbound(['second.json', 'first.json', 'first.json']);
+  assert.deepEqual(found.map((f) => [f.key, f.size]), [['first.json', 3], ['second.json', 3]]);
+  await symlink(join(inbound, 'first.json'), join(inbound, 'link.json'));
+  for (const key of ['missing.json', '../input.json', 'link.json'])
+    await assert.rejects(adapter.listExpectedInbound(['first.json', key]), { message: 'LOCAL_LIST_FAILED' });
+  assert.equal(await readFile(join(inbound, 'old batch.json'), 'utf8'), 'old');
+});
+
+test('outbound verification reads a known key without writing or following links', async (t) => {
+  const { root, adapter } = await fixture(t);
+  assert.equal(await adapter.outboundDigest('missing.json'), null);
+  const stored = await adapter.publishOutbound('saved.json', Buffer.from('synthetic'));
+  assert.equal(await adapter.outboundDigest('saved.json'), stored.sha256);
+  await symlink(join(root, 'outbound', 'saved.json'), join(root, 'outbound', 'link.json'));
+  for (const key of ['link.json', '../saved.json']) {
+    await assert.rejects(adapter.outboundDigest(key), { message: 'LOCAL_OUTBOUND_READ_FAILED' });
+  }
+  assert.deepEqual((await readdir(join(root, 'outbound'))).sort(), ['link.json', 'saved.json']);
+});
+
+test('a replacement while the original descriptor is open invalidates its bytes', async (t) => {
+  const { root, adapter } = await fixture(t);
+  const key = 'synthetic.dat';
+  const path = join(root, 'inbound', key);
+  const temp = join(root, 'replacement');
+  await writeFile(path, 'FIRST');
+  await writeFile(temp, 'OTHER');
+  const [item] = await adapter.listExpectedInbound([key]);
+  const handle = await open(path);
+  await handle.close();
+  const prototype = Object.getPrototypeOf(handle);
+  const read = prototype.readFile;
+  t.mock.method(prototype, 'readFile', async function (this: typeof handle) {
+    const bytes = await read.call(this);
+    await rename(temp, path);
+    return bytes;
+  }, { times: 1 });
+  await assert.rejects(adapter.readInbound(key, item!.revision), /LOCAL_READ_FAILED/);
+  const [next] = await adapter.listInbound();
+  assert.deepEqual(await adapter.readInbound(key, next!.revision), Buffer.from('OTHER'));
 });

@@ -17,15 +17,15 @@
     "test:integration": "node tests/guard.mjs && npm run migrate && tsc -b tests && node --test tests/dist/*.postgres.test.js"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "7.10.0",
-    "@prisma/client": "7.10.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@rez-claims/contracts": "0.1.0",
     "@rez-claims/domain": "0.1.0",
-    "pg": "^8.16.3"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@rez-claims/integrations": "0.1.0",
-    "prisma": "7.10.0",
-    "@types/pg": "^8.15.5"
+    "prisma": "7.10.1",
+    "@types/pg": "^8.23.1"
   }
 }

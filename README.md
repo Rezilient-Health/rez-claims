@@ -1,6 +1,6 @@
 # rez-claims
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,21 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E1.4 synthetic authenticated sessions | E1.5 employee roles and partner boundaries · awaiting_review | Review the connector map and confirm employee group mappings, partner directories and pricing inputs | E1.6 employee sign-in and session UI pending identity configuration |
+| B2.22 identify conflicting control numbers across distinct archived 837 receipts | B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review | Verify control links and audit entries against restored archive bytes before any further processing | B2.24 verify registered archive evidence after database restore |
 
-[Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
+[Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
-The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
+[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** in that card, review the evidence, then approve or decline the suggestion. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
+
+Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
+
+On a phone, use the section picker under **Operations**. Queue and payment rows show labeled fields. In **Demo**, open **View steps** to see the full claim sequence.
+
+Start with the four status cards on the [Review queue](http://127.0.0.1:4311/). Use **Filter by Team** beside the employer filter to see each team’s queue. Each claim shows its current tasks and responsible teams. See [role handoffs](docs/OPERATIONS_WORKSPACE.md#role-handoffs) for simultaneous bank and remittance work. In Demo, the AI switch stays visible when restarting. Guidance follows the new run.
+
+The main **Review queue** opens the same submissions as **Operations → Claims**. Select a claim for its next action and payment progress. Expand **Claims identity** for the stable synthetic person ID. See [private schedule review](docs/OPERATIONS_WORKSPACE.md#proposed-schedule-review) for proposed workbook review. The [Demo queue](http://127.0.0.1:4311/demo/queue) keeps its separate presentation history.
+
+In **Operations**, open [Reference data](http://127.0.0.1:4311/operations?tab=Reference%20data), [Payments](http://127.0.0.1:4311/operations?tab=Payments), [Reports](http://127.0.0.1:4311/operations?tab=Reports) or [Audit](http://127.0.0.1:4311/operations?tab=Audit). The top bar role button starts a simulated employee session. Overview shows the worker heartbeat and optional intake schedule. Settings tests isolated routes with generated data.
 
 In **Local claims → Run tools**, preview synthetic rates and rosters, start a run, assign or escalate reviews, inspect alerts and export the payment register. The [verification guide](docs/LOCAL_EVIDENCE.md) covers browser testing, recovery and a local load exercise with 1,008 claims.
 
@@ -24,19 +34,26 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 
 [S3 demo worker and saved evidence](docs/S3_READINESS.md#integrated-test-worker) · In **Local claims**, choose an S3 demo run and expand **Exchange evidence** to download a report. The default stack operates locally. Only explicit host commands use the isolated test bucket.
 
+[Follow scenario evidence](docs/LOCAL_EVIDENCE.md#following-a-scenario-after-intake) · [Measure review readiness](docs/OPERATIONS_WORKSPACE.md#review-readiness) · [Check registered payments](docs/OPERATIONS_WORKSPACE.md#registered-group-payments) · [Preview scoped reports](docs/OPERATIONS_WORKSPACE.md#audience-preview) · [Compare fictional benefits](docs/OPERATIONS_WORKSPACE.md#fictional-benefit-comparison) · [Test proposed rates privately](docs/OPERATIONS_WORKSPACE.md#private-rate-simulator) · [Set up synthetic employers](docs/OPERATIONS_WORKSPACE.md#synthetic-employers) · [Compare synthetic routes](docs/OPERATIONS_WORKSPACE.md#compare-routing-without-changing-the-run) · [Employer groups, identity, benefits and reporting test plan](docs/EMPLOYER_SCENARIOS.md)
+
 ## Planned solution
+
+FinThrive drops the 837 in S3 for Rezilient. Rezilient prices the claim against the applicable fee schedule and manages payment on WakeMed’s behalf. WakeMed funds the account. The bank pays the verified provider or facility. Rezilient sends the 835 through S3 to FinThrive. The [Demo](http://127.0.0.1:4311/demo/flow?claim=WM-10472) illustrates both routes with fictional payees, sample amounts and simulated transfers.
+
+[How the fee schedule works and what can be automated](docs/CLAIMS_AUTOMATION.md)
 
 Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 
 ```mermaid
 flowchart TB
-    IN["837P / 837I inbound exchange"]
-    OUT["Outbound exchange: 999 / TA1 / 277CA / 835"]
+    IN["FinThrive → inbound S3<br/>837P / 837I"]
+    OUT["Outbound S3 → FinThrive<br/>999 / TA1 / 277CA / 835"]
     subgraph CLAIMS["rez-claims — planned launch flow"]
         subgraph WORKER["Worker — TypeScript pipeline and schedulers"]
             GATE["S1 · EDI gateway<br/>Poll, receipt, archive and verify SHA-256"]
             PARSE["X12 parse, validate and canonical mapping"]
             ACK["999 / TA1 technical acknowledgment"]
+            PERSON["Provisional claims identity<br/>Organization and MPI links pending"]
             INTAKE["S2 · Intake edits and duplicate checks"]
             CA["277CA claim acceptance / rejection"]
             QUEUE["Accepted claims · PostgreSQL job queue"]
@@ -53,15 +70,18 @@ flowchart TB
         RAW[("Immutable S3 raw archive")]
         DB[("One PostgreSQL database<br/>Claims, jobs, history, outbox and audit")]
         REF["S4 · Versioned reference data<br/>Roster, employers, providers and fee schedule"]
-        AI["Optional Claude advice and cross-check<br/>Never calculates money · default off"]
+        AI["Optional Codex advice and cross-check<br/>Never calculates money · default off"]
         WEB["S5 · React review and payment UI"]
         API["Node HTTP API<br/>Roles, reviewer decisions and audit"]
     end
     BANK["External payment / bank confirmation<br/>Manual process at launch"]
+    FUNDER["WakeMed · Employer"] -->|funds claims account| BANK
+    BANK -->|claim payment| PROVIDER["Verified provider or facility payee"]
     IN --> GATE
     GATE --> RAW
     RAW --> PARSE
     PARSE --> ACK --> OUT
+    PARSE -->|person token available| PERSON
     PARSE --> INTAKE
     INTAKE --> CA --> OUT
     INTAKE -->|accepted only| QUEUE
@@ -92,6 +112,8 @@ The exchange is the existing S3 SFTP boundary used by FinThrive. The raw archive
 Only accepted claims enter the pricing queue. Claim, payment and remittance states advance independently. Production release timing is still open. See [decisions](docs/DECISIONS.md).
 
 ## Delivery status
+
+See the [non-Demo build and remaining partner work](docs/READINESS.md#non-demo-build). Operations runs against generated claims. The isolated S3 rehearsal exchanged test files, including simulated JSON responses. FinThrive X12 acceptance remains open.
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |
@@ -149,7 +171,7 @@ Then run `npm run dev:api` and `npm run dev:web` in separate terminals; open **h
 
 Read [AGENTS.md](AGENTS.md) or [CLAUDE.md](CLAUDE.md) before work. Every session must update the previous item, current item/status, next concrete step, and next item in the phase in [STATUS.md](docs/STATUS.md), with matching phase checklists and this README summary. Completed items retain evidence and dated history so another conversation can resume reliably.
 
-Richard authorized implementation on December 16, 2026. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and Claude is advisory only.
+Richard authorized implementation on December 16, 2026. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and AI is advisory only.
 
 ## Source documents
 

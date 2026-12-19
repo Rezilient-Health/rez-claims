@@ -30,6 +30,7 @@ const entry = { Key: 'test/in/sub/test', Size: 6, LastModified: new Date(0), ETa
 
 test('poll all pages, pin reads and verify archive on replay and same-size replacement', async () => {
   let version = 'version1';
+  let modified = entry.LastModified;
   const copies = new Map<string, Buffer>();
   const stored = new Set<string>();
   let corrupt = false;
@@ -38,7 +39,7 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
     if (cmd instanceof ListObjectsV2Command) {
       assert.equal(cmd.input.Prefix, layout.inboundPrefix);
       return cmd.input.ContinuationToken === 'two'
-        ? { Contents: [{ ...entry, ETag: version }] }
+        ? { Contents: [{ ...entry, LastModified: modified, ETag: version }] }
         : {
             Contents: [{ Key: 'test/in/', Size: 0 }],
             IsTruncated: true,
@@ -67,7 +68,9 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
   const exchange = new S3ExchangeAdapter(s3, layout);
   const receipts = {
     async record(row: { sha256: string }) {
+      if (stored.has(row.sha256)) return 'replayed' as const;
       stored.add(row.sha256);
+      return 'recorded' as const;
     },
   };
   const poll = new InboundReceiptPoller(exchange, receipts);
@@ -77,10 +80,21 @@ test('poll all pages, pin reads and verify archive on replay and same-size repla
   corrupt = false;
   assert.equal((await poll.poll(Date.now())).recorded, 1);
   assert.equal((await poll.poll(Date.now())).recorded, 0);
+  // A replacement can share its timestamp and length with the prior object.
+  modified = new Date();
+  version = 'transient';
+  assert.equal((await poll.poll(modified.getTime())).recorded, 0);
   version = 'version2';
+  assert.equal((await poll.poll(modified.getTime())).recorded, 0);
+  assert.equal(copies.size, 1);
+  assert.equal(stored.size, 1);
+  await assert.rejects(exchange.readInbound('sub/test', 'version1'), /EXCHANGE_READ_FAILED/);
   assert.equal((await poll.poll(Date.now())).recorded, 1);
   const restart = new InboundReceiptPoller(new S3ExchangeAdapter(s3, layout), receipts);
-  assert.equal((await restart.poll(Date.now())).recorded, 1);
+  assert.equal((await restart.poll(modified.getTime())).replayed, 0);
+  const replay = await restart.poll(modified.getTime());
+  assert.equal(replay.recorded, 0);
+  assert.equal(replay.replayed, 1);
   assert.equal(stored.size, 2);
   assert.equal(copies.size, 2);
 });

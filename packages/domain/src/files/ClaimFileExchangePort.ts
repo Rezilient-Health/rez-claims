@@ -12,7 +12,8 @@ export interface StoredObject {
 /** Transport only. Receipt, stable-file, queue and parsing policy belongs to B3/B5. */
 export interface ClaimFileExchangePort {
   listInbound(): Promise<InboundObject[]>;
-  readInbound(key: string): Promise<Uint8Array>;
+  /** When listed, the revision identifies the exact input observed by this poll. */
+  readInbound(key: string, revision?: string): Promise<Uint8Array>;
   archive(key: string, bytes: Uint8Array): Promise<StoredObject>;
   publishOutbound(key: string, bytes: Uint8Array): Promise<StoredObject>;
 }

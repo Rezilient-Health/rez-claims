@@ -102,6 +102,7 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
       {
         async record(item) {
           receipt = item;
+          return 'recorded';
         },
       },
     );
@@ -157,12 +158,13 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
     return found;
   }
   async function intake(scenario, source) {
-    const test = JSON.parse(fixture(id, scenario));
+    const generated = Buffer.from(fixture(id, scenario));
+    const test = JSON.parse(generated.toString());
     const { staged, receipt } = await drop(scenario + '.837', Buffer.from(test.envelope), source);
     await receipts.record(receipt);
     // Companion data comes only from the generated scenario. Controls and charges come from verified bytes.
     await store.receive(id, scenario, receipt.sha256, (receiptId) =>
-      decode(json({ ...test, envelope: staged.toString() }), receiptId, staged),
+      decode(generated, receiptId, staged, { batch: id, scenario }),
     );
   }
   async function tick() {
@@ -189,12 +191,13 @@ export function exchangeWorker(url, id, client, scope, extended = false) {
         if (!existing.size) continue;
         await priceBatch(store, batch.id, rosters, schedules);
       } catch {
-        await store.block(id, 'ARCHIVE_FAILED');
+        await store.block(id, 'ARCHIVE_FAILED', 'EXCHANGE');
         throw Error('INTAKE_STOPPED');
       }
     }
     for (const d of await store.unsent()) {
       try {
+        await store.verifyOutbound(d);
         const data = json(d.payload);
         const key = root + 'exchange/outbound/' + id + '/' + d.kind + '-' + d.id + '.json';
         const pickup = await verify(await pin(key, data));

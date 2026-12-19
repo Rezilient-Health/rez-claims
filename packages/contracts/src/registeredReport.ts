@@ -1,0 +1,131 @@
+import { z } from 'zod';
+const cents = z.int().nonnegative();
+const totals = z
+  .strictObject({
+    claims: cents,
+    people: cents,
+    lines: cents,
+    billed: cents,
+    approved: cents,
+    billedDifference: cents,
+    settled: cents,
+    returned: cents,
+    net: cents,
+    outstanding: cents,
+  })
+  .refine(
+    (t) =>
+      t.lines >= t.claims &&
+      t.people <= t.claims &&
+      (t.claims ? t.approved >= t.claims : !t.lines && !t.billed) &&
+      t.billed - t.approved === t.billedDifference &&
+      t.settled <= t.approved &&
+      t.settled - t.returned === t.net &&
+      t.approved - t.net === t.outstanding,
+    'Unbalanced payment totals',
+  );
+const key = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
+
+export const ServicePeriod = z
+  .strictObject({ from: z.iso.date(), through: z.iso.date() })
+  .refine((p) => p.from <= p.through);
+export type ServicePeriod = z.infer<typeof ServicePeriod>;
+export const RegisteredQuery = z
+  .strictObject({
+    batch: z.uuid(),
+    baseline: z.uuid().optional(),
+    from: z.iso.date().optional(),
+    through: z.iso.date().optional(),
+  })
+  .refine((q) =>
+    q.from === undefined ? q.through === undefined : !!q.through && q.from <= q.through,
+  )
+  .refine((q) => q.batch.toLowerCase() !== q.baseline?.toLowerCase());
+export const RegisteredDownload = RegisteredQuery.safeExtend({
+  group: key.optional(),
+  detail: z.literal('sites').optional(),
+  version: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+}).refine((q) => (!q.baseline && !q.detail && !q.from) || !!q.version);
+const siteRow = z.strictObject({
+  site: z.strictObject({ system: key, location: key }).nullable(),
+  totals,
+});
+const planRow = z.strictObject({ group: key, plan: key, totals, sites: z.array(siteRow).min(1) });
+export const RegisteredReport = z
+  .strictObject({
+    batch: z.uuid(),
+    period: ServicePeriod.optional(),
+    totals,
+    excluded: cents,
+    ledgerNet: cents,
+    employers: z.array(z.strictObject({ group: key, totals })),
+    groups: z.array(planRow),
+    unresolved: z.array(
+      z.strictObject({
+        reason: z.enum([
+          'Missing identity',
+          'No coverage',
+          'Overlapping coverage',
+          'Group or plan changed',
+        ]),
+        totals,
+      }),
+    ),
+  })
+  .refine((r) => {
+    const additive = ['claims', 'lines', 'billed', 'approved', 'settled', 'returned'] as const;
+    for (const plan of r.groups) {
+      const { sites, totals: parent } = plan;
+      if (
+        new Set(sites.map((row) => JSON.stringify(row.site))).size !== sites.length ||
+        sites.some((row) => !row.totals.people || row.totals.people > parent.people) ||
+        sites.reduce((n, row) => n + row.totals.people, 0) < parent.people ||
+        additive.some((k) => sites.reduce((n, row) => n + row.totals[k], 0) !== parent[k])
+      )
+        return false;
+    }
+    const employers = new Map(r.employers.map((row) => [row.group, row.totals]));
+    if (
+      employers.size !== r.employers.length ||
+      employers.size !== new Set(r.groups.map((row) => row.group)).size
+    )
+      return false;
+    for (const [code, total] of employers) {
+      const plans = r.groups.filter((row) => row.group === code);
+      if (
+        !plans.length ||
+        plans.some((row) => row.totals.people > total.people) ||
+        plans.reduce((n, row) => n + row.totals.people, 0) < total.people ||
+        additive.some((k) => plans.reduce((n, row) => n + row.totals[k], 0) !== total[k])
+      )
+        return false;
+    }
+    const rows = [...r.employers, ...r.unresolved];
+    if (
+      r.ledgerNet !== r.totals.net ||
+      new Set(r.groups.map((g) => g.group + ' ' + g.plan)).size !== r.groups.length ||
+      new Set(r.unresolved.map((u) => u.reason)).size !== r.unresolved.length ||
+      r.unresolved.reduce((n, u) => n + u.totals.claims, 0) !== r.excluded ||
+      rows.some((row) => !row.totals.claims || row.totals.people > r.totals.people) ||
+      r.groups.some((row) => !row.totals.people) ||
+      r.unresolved.some((row) =>
+        row.reason === 'Missing identity' ? row.totals.people !== 0 : !row.totals.people,
+      )
+    )
+      return false;
+    // A person can appear in several plans. Only claim and financial metrics are additive.
+    return (
+      rows.reduce((n, row) => n + row.totals.people, 0) >= r.totals.people &&
+      additive.every((k) => rows.reduce((n, row) => n + row.totals[k], 0) === r.totals[k])
+    );
+  }, 'Unreconciled registered report');
+export type RegisteredReport = z.infer<typeof RegisteredReport>;
+
+export const RegisteredComparison = z.strictObject({
+  current: RegisteredReport,
+  baseline: RegisteredReport,
+});
+export type RegisteredComparison = z.infer<typeof RegisteredComparison>;

@@ -1,0 +1,186 @@
+import { ReportResult, ReportRequest, ReportLine } from '@rez-claims/contracts';
+type Source = Omit<ReportLine, 'gross' | 'returned' | 'net' | 'payment' | 'returnDate'> & {
+  group: string;
+  benchmark: number | null;
+};
+type Posting = {
+  id: string;
+  group: string;
+  claim: string;
+  kind: 'paid' | 'returned';
+  date: string;
+  cents: number;
+};
+function unique<T>(rows: T[], key: (r: T) => string) {
+  const map = new Map<string, T>();
+  for (const r of rows) {
+    const old = map.get(key(r));
+    if (old && JSON.stringify(old) !== JSON.stringify(r)) throw Error('CONFLICTING_REPORT_SOURCE');
+    map.set(key(r), r);
+  }
+  return [...map.values()];
+}
+export function projectReport(request: ReportRequest, claims: Source[], journal: Posting[]) {
+  const q = ReportRequest.parse(request);
+  const within = (date: string) => date >= q.from && date <= q.through;
+  const scoped = unique(
+    claims.filter((c) => c.group === q.group),
+    (c) => c.claim,
+  );
+  const postings = unique(
+    journal.filter((e) => e.group === q.group && e.date <= q.through),
+    (e) => e.id,
+  );
+  const benchmarks = new Map<string, number | null>();
+  const detail: ReportLine[] = [];
+  const selected = new Set<string>();
+  for (const e of postings) {
+    if (!scoped.some((c) => c.claim === e.claim) || !Number.isSafeInteger(e.cents) || e.cents <= 0)
+      throw Error('INVALID_POSTING');
+  }
+  for (const c of scoped) {
+    if (q.site !== 'all' && c.site !== 'SYN-' + q.site.toUpperCase()) continue;
+    const entries = postings.filter((e) => e.claim === c.claim);
+    const pay = entries.filter((e) => e.kind === 'paid');
+    const back = entries.filter((e) => e.kind === 'returned');
+    if (
+      pay.length > 1 ||
+      back.length > 1 ||
+      c.billed < c.allowed ||
+      c.allowed !== c.member + c.liability ||
+      (pay[0] && (pay[0].date < c.service || pay[0].cents !== c.liability)) ||
+      (back[0] && (!pay[0] || back[0].date < pay[0].date || back[0].cents !== pay[0].cents))
+    )
+      throw Error('UNBALANCED_REPORT');
+    const included = q.basis === 'service' ? within(c.service) : !!pay[0] && within(pay[0].date);
+    if (!included) continue;
+    const { group, benchmark, ...fields } = c;
+    if (benchmark !== null && (!Number.isSafeInteger(benchmark) || benchmark < 0))
+      throw Error('INVALID_BENCHMARK');
+    benchmarks.set(c.claim, benchmark);
+    selected.add(c.claim);
+    const gross = pay[0]?.cents ?? 0,
+      returned = back[0]?.cents ?? 0;
+    detail.push(
+      ReportLine.parse({
+        ...fields,
+        payment: pay[0]?.date ?? null,
+        returnDate: back[0]?.date ?? null,
+        gross,
+        returned,
+        net: gross - returned,
+      }),
+    );
+  }
+  function summarize(rows: ReportLine[]) {
+    const sum = (
+      k: 'lines' | 'billed' | 'allowed' | 'member' | 'liability' | 'gross' | 'returned' | 'net',
+    ) => rows.reduce((n, r) => n + r[k], 0);
+    const billed = sum('billed'),
+      allowed = sum('allowed');
+    const covered = rows.filter((r) => benchmarks.get(r.claim) != null);
+    const benchmarkCents =
+      covered.length && covered.length === rows.length
+        ? covered.reduce((n, r) => n + benchmarks.get(r.claim)!, 0)
+        : null;
+    return {
+      people: new Set(rows.map((r) => r.person)).size,
+      encounters: new Set(rows.map((r) => r.encounter)).size,
+      claims: rows.length,
+      lines: sum('lines'),
+      billed,
+      allowed,
+      member: sum('member'),
+      liability: sum('liability'),
+      gross: sum('gross'),
+      returned: sum('returned'),
+      net: sum('net'),
+      discount: billed - allowed,
+      benchmarkClaims: covered.length,
+      benchmarkCents,
+      savings: benchmarkCents === null ? null : benchmarkCents - allowed,
+    };
+  }
+  const totals = summarize(detail);
+  const ledgerNet = postings
+    .filter((e) => selected.has(e.claim))
+    .reduce((n, e) => n + (e.kind === 'paid' ? e.cents : -e.cents), 0);
+  if (totals.net !== ledgerNet) throw Error('LEDGER_MISMATCH');
+  const bySite = unique(
+    detail.map(({ site, system }) => ({ site, system })),
+    (r) => JSON.stringify(r),
+  ).map((pair) => ({
+    ...pair,
+    totals: summarize(detail.filter((d) => d.site === pair.site && d.system === pair.system)),
+  }));
+  const common = { ...q, benchmarkSource: 'SYN-REFERENCE-2026', totals, bySite, ledgerNet };
+  return ReportResult.parse(
+    q.audience === 'carrier'
+      ? { ...common, audience: 'carrier', detail }
+      : { ...common, audience: 'employer' },
+  );
+}
+
+export function sampleReport(q: ReportRequest) {
+  const first: Source = {
+    group: 'SYN-A',
+    claim: 'SYN-C1',
+    encounter: 'SYN-E1',
+    person: 'SYN-P1',
+    service: '2026-01-02',
+    site: 'SYN-NORTH',
+    system: 'SYN-X',
+    lines: 2,
+    billed: 20000,
+    allowed: 12000,
+    member: 2000,
+    liability: 10000,
+    benchmark: 15000,
+  };
+  const second = {
+    ...first,
+    claim: 'SYN-C2',
+    lines: 1,
+    billed: 5000,
+    allowed: 3000,
+    member: 0,
+    liability: 3000,
+    benchmark: 4500,
+  };
+  const third = {
+    ...first,
+    claim: 'SYN-C3',
+    encounter: 'SYN-E2',
+    person: 'SYN-P2',
+    site: 'SYN-SOUTH',
+    system: 'SYN-Y',
+    service: '2026-02-01',
+    benchmark: null,
+  };
+  const other = {
+    ...first,
+    group: 'SYN-B',
+    claim: 'SYN-C4',
+    person: 'SYN-P3',
+    encounter: 'SYN-E3',
+  };
+  const post: Posting = {
+    group: 'SYN-A',
+    id: 'SYN-T1',
+    claim: first.claim,
+    date: '2026-01-21',
+    kind: 'paid',
+    cents: 10000,
+  };
+  return projectReport(
+    q,
+    [first, first, second, third, other],
+    [
+      post,
+      post,
+      { ...post, id: 'SYN-T2', claim: second.claim, date: '2026-02-10', cents: 3000 },
+      { ...post, id: 'SYN-T3', date: '2026-02-15', kind: 'returned' },
+      { ...post, group: 'SYN-B', id: 'SYN-T4', claim: other.claim },
+    ],
+  );
+}

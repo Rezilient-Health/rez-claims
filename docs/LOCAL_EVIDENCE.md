@@ -45,6 +45,36 @@ These 14 cases are tracked against handoff §14. No row represents a completed p
 | Bad ISA | Width and separator failures | Guide-backed quarantine and TA1 |
 | Reused control | Byte replay distinguished from control reuse | Persistent correlation and agreed rejection response |
 
+## Following a scenario after intake
+
+Open [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests) and choose a baseline local run. **Run 14 scenarios** creates new synthetic submissions. Replays, S3 exercises and imported reference versions have different inputs and stay outside the baseline.
+
+The initial pass count checks the worker decision, fixture price or hold reason and expected intake documents. Approval at the expected price preserves the baseline. A possible duplicate can move to review when its hold and distinct-encounter resolution are recorded against the same receipt. The check reconstructs evidence from the current run. It cannot independently attest to a partner rate.
+
+| Filter | What to check | Remaining release evidence |
+| --- | --- | --- |
+| All scenarios | Compare the price or reason with the recorded result and the expected intake response. Select a scenario to open its claim in Operations. | Approved 837 samples, independent prices, denial decisions and partner response mappings |
+| Approved claims | Trace each approval through reservation, initiation and settlement. Confirm the 835 appears at the configured trigger. | Finance authorization, bank connectivity and a release timing decision |
+| Open payments | Follow the next action, including funding, receipt of the 835 response or reconciliation. Returned funds stay visible even after a previous reconciliation. | Approved bank statements, partner responses and operational ownership |
+| Evidence issues | Investigate incorrect acknowledgments, missing postings, returns, altered remittance evidence and disputed responses. Expected holds alone do not indicate a failed scenario. | Independent QA review and resolution of discrepancies |
+
+The two counters answer separate questions. A run can pass all 14 synthetic baseline checks with no approvals or payments. An 835 rejection can require follow-up even when the intake result was correct. The display does not authorize payment, certify a bank transaction or grant pilot acceptance.
+
+Run `node scripts/pilot-evidence.mjs` after building, with local PostgreSQL available. It creates a disposable database per release setting, uses generated claims and simulated actors, and checks the scenario results through reconciliation. Its fault tests change copies of the returned data. The browser walkthrough also checks disputed response evidence and returns in an isolated database. The [readiness inventory](READINESS.md) and [decision register](DECISIONS.md) track broader release requirements.
+
+### Release timing checks
+
+The pilot drill uses the same 14 cases twice. Each exercise approves and pays the professional test case for $125, reconciles it and then records a full return. The return restores $125 outstanding. A second copy of the return instruction leaves one posting.
+
+| Local setting | Professional payment | Facility payment |
+| --- | --- | --- |
+| Initiation | An 835 can be published before settlement. An accepted 999 leaves the payment awaiting settlement. Early reconciliation fails. | A TA1 rejection remains open for follow-up and blocks reconciliation. |
+| Settlement | A worker poll after initiation produces no 835. Settlement makes it available for publication. A matching 999 permits reconciliation. | A 999 rejection remains open for follow-up and blocks reconciliation. |
+
+The simulated administrator records the gateway response. Finance can reconcile but cannot author that response. A different document ID or a conflicting second response fails. Repeating a matching acknowledgment records one acceptance event. Both exercises use synthetic JSON. Neither selects a production release trigger.
+
+**Release dependencies** include WakeMed and Finance agreement on timing and returned payments, approved 837 and 835 examples, partner control and acknowledgment mappings, independent expected prices, a confirmed bank statement format and validated partner exchange folders. See [open decisions](DECISIONS.md) for owners.
+
 ## Additional regression evidence
 
 The isolated worker suite checks both 835 release settings. Each run exercises all 14 submissions. It also covers a corrupted input, conflicting output, an exhausted lease, concurrent approvals, revoked grants, a balanced pricing substitution, one-time reservation, bank discrepancies and duplicate references, and conflicting or rejected responses. The settlement case starts unfunded. The synthetic summaries cannot establish interchange compliance.
@@ -81,3 +111,180 @@ A separate AWS test used fresh generated keys for run `2c196edf-7c38-4328-94fa-2
 ## Inspect a receipt
 
 Open Demo → File intake. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.
+
+## Review a mixed 837 receipt
+
+In the local simulation, open [Operations → Files](http://127.0.0.1:4311/operations?tab=Files) and expand **Explore a mixed 837 file**. This is a replay of a generated archive drill, separate from the selected run. Claim B routes to its own employer and schedule. A and C share an employer but use different systems and locations.
+
+1. Expand A to see why a family eligibility ID cannot identify an individual. Choose **Expired enrollment** or **Overlapping enrollments**. Neither permits confirmation. Compare the service date with the end date and individual match count. Choose **One effective enrollment** and **Confirm individual match**. The amount on hold falls from $900 to $600.
+2. Expand C. The expired and overlapping contracts keep the claim with Pricing. Choose **One effective contract**, review the location and proposed route, then choose **Confirm location contract**. All three claims now have routes. The $1,250 total is billed charges. Nothing is priced or authorized for payment.
+3. Choose **Restore hold** on either claim to compare the two outcomes independently. Leaving Files resets the example.
+
+After building the workspaces, run `node scripts/mixed-receipt-drill.mjs` against the disposable local lab server. It creates its own database and folder, verifies archive bytes, exercises both holds together and independently, checks duplicate suppression and compares the generated projection with `apps/web/src/mixedReceipt.json`. Use `--write-example` only when intentionally refreshing the synthetic projection. The browser receives no raw archive, receipt identifier or member identifier from this drill.
+
+### Conflicting evidence in a generated receipt
+
+The generated 837 decoder rejects duplicate JSON keys even when a key uses Unicode escapes. Only the envelope supplies the claim reference, billed total and source controls. Companion records supply the synthetic claim details and cannot override those fields. Extra group or trailer fields outside the generated FIXTURE layout stop the entire batch.
+
+Local JSON receipts include the companion in the archived bytes. For a simulated exchange that archives only the 837, the worker supplies the batch and scenario from its intake plan. The decoder compares the raw envelope with the archive and the complete JSON with a fresh copy of the generated fixture. The raw file digest remains the receipt identifier for content verification. The exchange test substitutes a different member twice, checks that the receipt has no patient, claim or job, then retries the original twice and verifies one of each. This check is specific to generated data.
+
+Generated cents and line or segment positions must be written as unsigned integer digits. The decoder checks the original JSON tokens so fractional or exponent values cannot round to an accepted position or amount. Service units remain decimal strings.
+
+The generated FIXTURE profile checks the fixed sender, receiver, clock, version and ISA flags. It requires numeric controls and rejects component or repetition separators within claim references. These restrictions apply only to the simulator.
+
+The mixed receipt drill archives nine malformed examples in a disposable database. It previews each receipt and tries to index it twice, compares the retained bytes and metadata, then checks that the patient, mixed claim and job tables remain empty. A verified archive confirms what arrived. It does not establish that the contents can be processed. Partner-specific parsing and acknowledgment outcomes still require the approved examples and guides.
+
+### Persist the local example
+
+With a current build, both mixed migrations applied and the local Compose app running, use `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js`. It creates only two named synthetic inbound files under the rehearsal directory. It checks the actual bytes on replay and stops on conflicting content. The output provides the original and duplicate receipt IDs. Use either ID in Demo → File intake or open `/demo/intake?receipt=<receipt-id>`.
+
+The worker verifies the archive, stores the three canonical claims and links individual synthetic tokens to the local person registry in one database transaction after decoding. A duplicate references the original. Startup checks the archive, stored claims, person links and receipt audit before resuming. The dialog displays a limited projection of known fixture variants after checking the generated content against the receipt and index. It omits the internal person token, raw bytes and job keys. The household example includes a fictional subscriber number.
+
+Run `node scripts/mixed-receipt-drill.mjs --browser` with a built web app, Chromium and the lab server to verify both dialogs, replay, rollback, changed evidence and restart behavior. The example uses the internal FIXTURE format. Production parsing, ownership, MPI linkage, individual job release and partner acknowledgments remain open. The single-claim queue still rejects mixed input.
+
+### Look up a patient across claims
+
+Run `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js --family` in the local synthetic stack. This adds one original and a duplicate of a generated family file. The six submissions represent $2,100 in billed charges before edits. No payment or pricing jobs are created.
+
+Open [Operations → Patients](http://127.0.0.1:4311/operations?tab=Patients) as a sandbox or admin operator. Search for Riley Example, then Avery Example. Riley has five submissions and Avery has one. The two people share a subscriber ID. Open a receipt, filter by patient and expand a claim. Compare the second visit, the possible duplicate, the exact duplicate across transactions and the invalid NPI. Three claims pass the file-level intake checks, one needs review and two are rejected. Checks here compare claims within this original file only.
+
+| Identifier | Meaning |
+| --- | --- |
+| Claims patient ID | Stable internal person key shared by that patient's submissions. Only the generated individual token is authoritative in this lab. |
+| Claim ID | Internal key for one submitted claim, including a submission rejected at intake. Replaying the same file returns the same keys. |
+| Claim reference | Sender's reference. It can repeat in different transactions. |
+| Subscriber ID | Coverage identifier shared by this example family. It cannot identify a dependent by itself. |
+| Receipt ID | One file delivery. Duplicate deliveries reference the same original claims. |
+
+Names, birth dates, sex, addresses, relationship, payer and group are generated companion fields. These are not licensed X12 mappings. Other generated files without demographics retain their original bytes. The local registry shows dated enrollment only when recorded in verified employer history. It does not infer coverage, organization ownership or an MPI match. A direct history link resolves the exact opaque claim ID in a repeatable-read snapshot across individual and mixed submissions. The API returns one verified patient and that person's history, or an empty result for an unknown claim. Invalid filters, conflicting links and unrelated responses fail closed. Admin and sandbox users can still browse the synthetic directory separately. Operations uses `POST /api/patients/search` to keep search text out of URLs. An authorized search returns at most ten directory summaries, one selected profile with its enrollment history and ten claims. The previous admin and sandbox GET endpoint still returns the full synthetic directory for compatibility. Before production, confirm individual matching authority, data visibility, external identifier crosswalks, registry search scope and retirement of unbounded reads.
+
+The isolated mixed receipt drill tests 19 generated individuals and 11 claims for one person. It checks distinct pages, an older pinned claim, stale selection, literal wildcard input, a damaged receipt outside the displayed page and separate dependent and subscriber results. Each request reads a repeatable snapshot. Subsequent pages carry a revision of the ordered matching people and visit IDs. The server rejects a changed revision before returning records. The drill indexes a twelfth visit while the history is open, checks that stale directory and history requests are rejected, and verifies that an independent search is unaffected. The mobile browser refreshes the selected claim and sees both visits on the second page. This check protects page ordering. It does not freeze claim statuses or enrollment changes across requests.
+
+## December 17 operational rehearsal
+
+The seven local additions after E1.5 are tracked in [PHASES](PHASES.md). Use the [Operations guide](OPERATIONS_WORKSPACE.md) for the UI and [connector map](CONNECTOR_MAP.md) for external ownership.
+
+- `npm run check` passed 61 tests. The SFTP fixture now validates each generated key pair before starting the test server. A separate 150-probe loop succeeded after an intermittent key parsing failure.
+- `node scripts/schedule-drill.mjs` verified that two concurrent scheduler attempts dispatch one batch, unfinished intake defers the next batch, the count stops at zero and cancellation persists.
+- `node scripts/reference-drill.mjs` checked pinned rate versions, coverage holds and unchanged historical results. `node scripts/operations-drill.mjs` verified audit pagination and the effect of a returned payment on settlement totals. Prisma emitted a pg concurrent-query deprecation warning during the drill.
+- `npm run test:exchange` checked specialist ownership changes, the original escalation clock and audit restrictions over loopback HTTP and SFTP. `npm run test:browser`, `node scripts/operations-browser.mjs` and `node scripts/employee-browser.mjs` covered the independent Demo, staff role simulation and operational views.
+- Schedule creation is opt-in. Route checks use simulated recipients, statements are synthetic and reference inputs remain unsigned. No employee directory, real partner access, financial authorization or production acceptance is implied.
+
+### Bank posting recovery · December 17
+
+`npm run test:restore` restores a disposable PostgreSQL dump and verified local files for two reconciled synthetic claims. A $124.99 discrepancy was corrected to $125.00 with a separate reference. The $400.00 facility payment was returned after reconciliation. The restored register shows $525.00 approved, $125.00 paid, $400.00 outstanding and no unmatched settlement. The return is still in the worklist. Replaying the original postings and running the worker again preserves the CSV, event history, claim versions, two remittances and file hashes. Reused references from different postings are rejected. This exercise covers local recovery only.
+
+### Pilot evidence after recovery · December 17
+
+The local restore drill removes a settled claim's pending 835 and resets its status in a disposable copy. The queue, alerts, overview and pilot evidence must identify the problem. The worker must leave the document missing until the original evidence is restored. The drill also changes the recorded actor on each accepted 999 for a reconciled payment and a later return. Reports and reply replay must stop during the discrepancy. Restoring the original history must recover the pre-backup pilot results, register and files. This exercise uses generated claims and local archives only.
+
+### Restoring mixed 835 timing · December 17
+
+One disposable backup contains two generated runs. Each has a professional 835 awaiting a gateway reply and a rejected facility 835. The initiation run has a TA1 rejection and zero paid. The settlement run has a 999 rejection and $525 paid. After restore, the drill rejects cross-run matches, conflicting replies and premature reconciliation. Replaying each pending acceptance twice records one event without changing paid amounts or archived files.
+
+### Concurrent enrollment saves · December 17
+
+Run `node scripts/employer-history.mjs` with the built workspace and local PostgreSQL. Two distinct enrollment requests use the same employer revision while a third uses another group. One competing change and the independent change must succeed. A stale retry, overlapping member coverage and a term beyond the route must leave both history and audit records unchanged. Resubmitting the other enrollment with the current revision must produce a seventh linked audit event. This drill checks the simulated administrator role and does not validate real employee authentication.
+
+### Enrollment verification faults · December 17
+
+The disposable employer history drill changes an audit actor, removes a matching audit action, duplicates an audit entry, extends a term beyond its route and removes a final enrollment while leaving its audit record. Each fault must stop directory reads, setup changes, registered totals and CSV downloads. Claim review must remain available with the coverage warning. Restoring the original rows must recover the original labels, reports and seven audit links.
+
+### Restored membership and timestamps · December 17
+
+The first restore exercise registers a person with different employers in 2025 and 2026. It compares the source membership digest to the restored data and tests four changes inside transactions that roll back. Removing the last enrollment together with its audit record, changing the coverage start date, detaching the person from the claim and changing the audit timestamp each fail the comparison. The original six revisions, 2026 attribution and $125 net payment must survive. A non-UTC source database also checks that a restored missing 835 appears in the worklist on time.
+
+### Fresh-process recovery · December 17
+
+`npm run test:handoff` generates a synthetic handoff in a temporary directory, closes preparation, then starts a fresh verifier for each case. It verifies two clean restores and rejects an unknown or malformed fingerprint, altered manifest, changed dump, changed archive, unexpected file, missing file and symbolic link. Temporary test data is removed after the test. The standalone preparation command retains its own backup for later verification.
+
+### Settlement and remittance handoff · December 17
+
+The version 2 fresh-process drill records the register digest and pending 835 evidence separately from the database. It verifies payment event counts, the member and employer digest, the $125 register and ledger totals, the complete original file set plus one matching 835, and one publication audit record after each worker start. Three additional cases present an internally hashed manifest with mismatched register, pending document ID or content and require verification to fail.
+
+Version 3 also records an independent family history digest. The synthetic source includes one six-claim 837, its duplicate delivery and two more three-claim files. The drill checks subscribers and dependents, held and rejected outcomes, 12 distinct claim IDs, three receipt links, two history pages and zero matching adjudication jobs. A changed family digest or a manifest claiming an older version while carrying the new evidence prevents verification. The status displays family checks for successful restores from version 3 onward.
+
+Version 4 fingerprints a confirmed assisted escalation and assigned specialist note, including review revisions, actor IDs, original UTC timestamps, verified evidence references and audit records. The verifier checks the open Pricing hold before and after the 835 restart exercise. `npm run test:handoff` restores five independent temporary copies to test a changed team, missing evidence, changed note, missing audit event and shifted audit time. It also checks a mismatched review digest and a version 3 manifest without the new check. No review text or actor identifiers appear in the status summary.
+
+Version 7 checks the signed reviewer comparison on a possible duplicate before and after restarting the worker. The separate manifest contains a digest of the record. The drill changes the saved comparison, audit employee and finding in separate restored copies and checks a mismatched digest. It also verifies that manifests for versions 3 through 6 do not claim the new evidence.
+
+Version 8 verifies the historical comparison, its linked reassessment and the original hold after restoration and two worker passes. The drill alters each reviewer attribution separately and changes the original comparison and follow-up note in separate copies. Each change must fail verification. A version 7 backup generated with the previous writer also passed verification without claiming a reassessment.
+
+Run `node scripts/isolated-operations.mjs --recovery-only` to exercise the mobile recovery panel in a temporary preview. The mobile recovery regression also runs with `node scripts/recovery-status-browser.mjs` against the local preview. It substitutes an isolated summary directory for status reads, checks empty, failed, invalid and successful results, and verifies session boundaries without touching the retained backup.
+
+## Download the local scenario handoff
+
+In [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), select a baseline local run and choose **Download all scenarios (JSON)**. The report includes all 14 scenarios even when the view is filtered. Each row separates intake checks from current approval, payment, 835 and follow-up information. Amounts are integer cents. Pending and failed cases stay visible. The run UUID and export time identify the snapshot.
+
+The independent recovery result describes the last recorded synthetic drill. It can be empty, unavailable, failed or verified. Check its timestamp and version before citing it. A version 1 result covers archive recovery only. Version 2 also verifies simulated settlement and 835 continuity. Version 3 includes the family history checks. Version 4 adds the open escalation checks. The download is an unsigned reviewer aid. It grants no authority to release payments or accept a production gate.
+
+The isolated Operations browser test downloads a settled $125 scenario while its 835 response is outstanding. A browser-only 999 rejection checks that the panel and download direct Operations to confirm the archived reply without exposing the receipt ID. The test also injects bank and response errors, verifies both follow-up actions, then checks that reloading restores the original evidence.
+
+The pilot and manual review show an archived 999 acceptance, 999 rejection or TA1 rejection as pending confirmation. Finance still needs to confirm settlement when the 835 was released at initiation and settlement is outstanding. A disputed or mismatched reply requires verification. The exchange drill exercises archived synthetic replies over loopback HTTP and SFTP. No pilot action acknowledges the reply or releases funds.
+
+Run `node scripts/alert-browser.mjs` after building the web app, with disposable PostgreSQL available. The drill starts its own preview, creates two fresh runs and checks 44 mixed alerts, suggested-team filters, paging, small-screen controls and the specific claim opened. It removes a simulated reservation actor ID and tests a reservation linked to another run’s approval. Both cases must lead from the filtered report to the correct Finance evidence while the daily export stays paused. The API receives read requests only from this browser.
+
+## Synthetic ledger
+
+After building, run `node scripts/ledger-drill.mjs` with the local PostgreSQL service available. The drill creates disposable databases, exercises the worker and Finance commands, restores a dump and upgrades an older synthetic database. The local run and exchange integration suites also use disposable databases so cleanup never requires deleting ledger entries.
+
+Migration `20261218000200_local_ledger` captures funded openings and replenishment, reservation, initiation, settlement and return in the source transaction. The posting key combines the event kind with the claim ID, or with the run ID for funding. This matches the simulator’s single payment per claim and single funding per run. Existing source rows become reconstructed entries. They are useful for comparison but cannot independently substantiate an earlier balance. The migration leaves the original history intact. Updates, deletes and truncation of the posting table are rejected.
+
+The database view `local_ledger_balances` derives integer cents from postings. `local_ledger_discrepancies` identifies source differences including amounts, actor, reservation and bank references. When those records disagree, the balance view returns null amounts. These comparisons supplement the existing approval audit, reservation group and bank checks.
+
+| Synthetic checkpoint | Available | Reserved | In flight within reserved | Net paid | Returned |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Opening | $5,000 | $0 | $0 | $0 | $0 |
+| Reserve both claims | $4,475 | $525 | $0 | $0 | $0 |
+| Initiate both | $4,475 | $525 | $525 | $0 | $0 |
+| Settle professional | $4,475 | $400 | $400 | $125 | $0 |
+| Settle facility | $4,475 | $0 | $0 | $525 | $0 |
+| Return professional | $4,475 | $0 | $0 | $400 | $125 |
+
+The $125 return offsets the original settlement and remains separate from spendable funds in this simulator. A mismatched confirmation does not post a settlement. No new return disposition, general reversal rule, split payout or reissue is authorized. Finance must confirm the production posting model and provide independent acceptance examples.
+
+### Run ledger in Operations → Payments
+
+Select a run to compare synthetic postings with its approval and payment history. In-flight transfers are included in reserved funds. Returned funds remain separate from available funds. The posting count identifies entries reconstructed during migration.
+
+A disagreement pauses totals and the payment register download for that run. Open the affected claim from the posting warning and compare its events with the archived evidence. If the ledger is unavailable, check the local migration. Refresh after restoring the source evidence in an isolated test database. Do not rewrite postings to clear a warning.
+
+Payment commands recheck postings under the run lock. The 835 delivery check covers the claim, shared funding and its reservation group before transport and at publication. An unrelated claim with verified evidence can still deliver. Payment audit downloads require the published 835 and verified claim postings.
+
+Registered reports check the full run and both sides of a comparison before applying service dates. A daily report with disputed postings pauses downloads for its selected rows. Restore evidence in the disposable lab and refresh before retrying. A successful local drill does not establish Finance acceptance.
+
+When the ledger is disputed, an approved claim offers **Review run ledger** in Claim actions. For a reservation group conflict, choose **Review batch evidence**. Both open the selected run in Operations → Payments. Funding proposals and settlement totals pause during a ledger hold. If the overview and detail disagree, refresh Operations before reviewing the statement again. Refreshing does not submit a payment.
+
+### Prior claim comparisons
+
+Migration `20261218000300_prior_comparison` adds a nullable comparison snapshot and a unique index per ordered claim pair. Existing notes retain their original meaning. Apply the migration to the intended local database before starting the updated API. No shared database was upgraded during this exercise.
+
+Run `node scripts/isolated-operations.mjs --prior-only` with the disposable browser test database after building. The drill checks a verified same-run intake link, historical approved records, wrong-patient and self-link rejection, role and revision checks, altered source evidence, mobile layouts, confirmation after reload and concurrent signed updates. Confirmed evidence remains separate from intake links and replay lineage. This lab has one synthetic patient namespace. Production requires verified tenant boundaries and access grants.
+
+Migration `20261218000400_comparison_audit` stores the event ID, reviewer attribution and confirmed evidence in an append-only record. Older comparisons remain unverified. The prior-claim drill checks lookup from either claim, a changed reviewer, missing comparison details, a changed billing provider, rejection of assisted writes during the dispute and recovery of the original evidence. It also checks that a later approval leaves the original comparison visible as history.
+
+## Archived 837 route checks
+
+After the workspace build, run `npm run local:smoke` for a local transport check. With the local test PostgreSQL service running, run `node scripts/claim-archive-drill.mjs` for a disposable database exercise. Both use generated data. The second check removes the original test drop before the worker reads the archive.
+
+The worker's read-only `preflight837` accepts a recorded receipt and an explicit inbound test route. It checks archive provenance, byte count, digest, interchange and application addresses, usage, versions, group and transaction controls and trailer counts. Each transaction in the returned index has a configured format and inclusive, one-based segment positions. The result contains no service lines or member fields. Keep the control numbers and digest inside the processing boundary.
+
+A duplicate receipt must point to an original with the same archived bytes. It returns the original receipt ID without a second index. A mismatched group, invalid later transaction, corrupted archive or conflicting duplicate link stops the check. This drill verifies no jobs, claims or outbound files are created.
+
+The test route labels are local examples. A structural index cannot establish guide compliance, validate service content or approve a trading partner. The production route, supported versions and mapping require reviewed inputs. The separate outbound 835 unit test exercises only routing with an opaque synthetic body.
+
+### B2.21 · Interrupted pickup and same-size replacements
+
+Run `node scripts/claim-archive-drill.mjs` against the local test database after building. The drill interrupts the receipt write after sending the commit, retries pickup and replaces the source with a file of equal length. A fresh worker reads the archived original by receipt, verifies both transactions and rejects the replacement's invalid second route. The drill checks that no jobs, claims or outbound files were created. Fresh files need matching size, modification time and revision across observations. The existing age threshold still applies to older files.
+
+### B2.22 · Test interchange control registry
+
+After building, run `node scripts/claim-archive-drill.mjs` against disposable PostgreSQL. The explicit worker operation `register837` verifies the recorded archive and route before registering the control. The read-only `preflight837` remains available for inspection. Identical resends keep their duplicate receipt links. Concurrent different files with the same ISA13 and interchange parties yield one registered receipt and a conflict pointing to it. Each original receives one audit entry even after replay. The test confirms that another sender or a different ISA13 can proceed independently.
+
+The synthetic registry uses the first successful registration, regardless of arrival order. Its scope includes direction, test usage and both qualified interchange IDs. Partner ordering, control rollover, retention and rejection rules remain open. No live pickup, automatic TA1 rejection, claim mapping or payment runs here.
+
+### B2.23 · File intake comparison
+
+Run `node scripts/claim-archive-drill.mjs --browser` after the build and test browser installation. Operations → Files → View all receipts opens `/operations/intake`. Demo → File intake retains its own route and employee access check. Filter by Control conflicts, inspect the reason and original receipt metadata, then use Open original receipt. An identical resend instead appears under Duplicates. The test covers both routes at mobile and desktop widths and verifies that the comparison needs no raw file request. The list exposes only the related receipt ID for a conflict. It does not include the scope hash, control number or archive contents.
+
+Apply the test registry migration before starting this version of the receipt service. Only explicit test registrations produce comparison records. No approval, correction request or partner response is sent by the viewer.

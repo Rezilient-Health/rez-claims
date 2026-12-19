@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 
 type Tx = Prisma.TransactionClient;
@@ -41,7 +41,7 @@ export function createJobStore(url: string, policy: Policy) {
     maxDelayMs < backoffMs
   )
     throw new Error('INVALID_JOB_POLICY');
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   const unlock = { locked_at: null, locked_by: null, lease: null };
   async function retry(tx: Tx, job: Job, reason: 'LEASE_EXPIRED' | 'TRANSIENT') {
     const dead = job.attempts === job.max_attempts;
@@ -122,10 +122,11 @@ export function createJobStore(url: string, policy: Policy) {
 }
 
 export async function enqueueInTransaction(tx: Tx, key: string, maxAttempts: number) {
-  const [created] = await tx.claim_jobs.createManyAndReturn({
-    data: [{ idempotency_key: key, max_attempts: maxAttempts }],
-    skipDuplicates: true,
-  });
+  // TIMESTAMPTZ(3) rounds up. Only immediate jobs should floor the due time.
+  const [created] = await tx.$queryRaw<{ id: string }[]>`
+    INSERT INTO claim_jobs(idempotency_key,max_attempts,next_attempt_at)
+    VALUES (${key},${maxAttempts},date_trunc('milliseconds',transaction_timestamp()))
+    ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`;
   if (!created)
     return (await tx.claim_jobs.findUniqueOrThrow({ where: { idempotency_key: key } })).id;
   await audit(tx, created.id, 'JOB_QUEUED');

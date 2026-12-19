@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { createApiServer, createPreview } from '@rez-claims/api';
+import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
+
+export async function reviewControls(root, intake, winner, rejected, repeat, first) {
+  const server = createApiServer(createPreview(root), intake);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  let web, browser;
+  try {
+    web = await preview({
+      configFile: false,
+      root: 'apps/web',
+      preview: {
+        host: '127.0.0.1',
+        port: 0,
+        proxy: { '/api': 'http://127.0.0.1:' + server.address().port },
+      },
+    });
+    browser = await chromium.launch();
+    const page = await browser.newPage({ hasTouch: true });
+    page.setDefaultTimeout(6000);
+    const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    const dialog = page.getByRole('dialog');
+    const button = (name) => page.getByRole('button', { name });
+    const requests = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/intake/')) requests.push(r.url());
+    });
+    for (const path of ['/operations/intake', '/demo/intake']) {
+      await page.goto(origin + path);
+      await button(/Control conflicts/).tap();
+      await button(rejected).waitFor();
+      assert.equal(await page.locator('.receipt-id').count(), 1);
+      await checkResizing(page, page.locator('.intake'));
+      await checkPhonePanel(page, page.locator('.intake'));
+      await page.setViewportSize({ width: 320, height: 760 });
+      await button(rejected).tap();
+      await dialog.getByText('Content differs').waitFor();
+      await dialog.getByText(winner).waitFor();
+      await checkResizing(page, dialog);
+      await checkPhonePanel(page, dialog);
+      await button('Open original receipt').tap();
+      await dialog.getByText('Original interchange registered').waitFor();
+      await dialog.getByText(winner).waitFor();
+      assert.equal(new URL(page.url()).pathname, path);
+      await page.keyboard.press('Escape');
+      await button(/Duplicates/).tap();
+      await button(repeat).tap();
+      await button('Open original receipt').tap();
+      await dialog.locator('code').getByText(first).waitFor();
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+    assert.ok(requests.every((url) => url === origin + '/api/intake/' + repeat));
+    const data = await (await page.request.get(origin + '/api/intake')).json();
+    assert.deepEqual(data.receipts.find((r) => r.id === rejected).testControl, { conflictWith: winner });
+    assert.doesNotMatch(JSON.stringify(data), /sha256|scope_hash|archive_ref|000000001|CLM\*/);
+    console.log('Operations and Demo control comparison, duplicate links and mobile layout passed.');
+  } finally {
+    await browser?.close();
+    await web?.close();
+    server.close();
+    server.closeAllConnections();
+  }
+}

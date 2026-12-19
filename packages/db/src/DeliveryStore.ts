@@ -1,4 +1,4 @@
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { PrismaClient, type Prisma } from './generated/prisma/client.js';
 
 type Controls = { interchange: string; group: string; transaction: string };
@@ -15,7 +15,7 @@ function audit(tx: Prisma.TransactionClient, id: string, action: string) {
 
 // Local transport evidence only. Controls are opaque test correlations, not partner values.
 export function createDeliveryStore(url: string) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
     async prepare(i: Intent) {
       if (

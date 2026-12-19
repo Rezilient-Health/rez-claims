@@ -1,0 +1,206 @@
+import { claimLedgerIssue, ledgerMatches, payoutReview, remittanceTeam } from '@rez-claims/contracts';
+import { rejectionReview } from '@rez-claims/contracts';
+import type { CaseRow, LocalRuns, Operator } from '@rez-claims/contracts';
+
+export const teamNames = {
+  reviewer: 'Claims reviewer',
+  benefits: 'Benefits',
+  pricing: 'Pricing',
+  finance: 'Finance',
+  admin: 'Operations',
+  automation: 'Automation',
+};
+export const phases = [
+  'Intake',
+  'Review',
+  'Escalation',
+  'Payment',
+  'Remittance',
+  'Reconciliation',
+  'Complete',
+] as const;
+type Team = keyof typeof teamNames;
+type Task = { stage: (typeof phases)[number]; team: Team | null; title: string };
+type LocalClaim = LocalRuns[number]['claims'][number];
+type State = Pick<
+  CaseRow,
+  | 'claim'
+  | 'payment'
+  | 'remit'
+  | 'owner'
+  | 'escalated'
+  | 'referenceIssues'
+  | 'bankIssue'
+  | 'acknowledgmentIssue'
+  | 'responseIssue'
+>;
+const task = (stage: Task['stage'], team: Task['team'], title: string): Task => ({
+  stage,
+  team,
+  title,
+});
+
+export function needsPricingRecovery(c: Pick<CaseRow, 'claim' | 'reasons' | 'escalated'>) {
+  return c.claim === 'HELD' && !c.escalated && c.reasons.includes('JOB_EXHAUSTED');
+}
+
+export function reservationHold(row: CaseRow) {
+  return !!(row.reservationIssue || row.missingBatchApproval || row.missingPaymentActor);
+}
+
+// One claim can have independent bank and clearinghouse tasks. Routing is for
+// navigation only. Command permissions and evidence checks remain authoritative.
+export function ledgerHold(row: CaseRow) {
+  return row.claim === 'APPROVED' && !!(row.ledgerIssue || row.ledgerWait);
+}
+
+export function localLedgerHold(claim: LocalClaim, batch: LocalRuns[number]) {
+  if (claim.claim !== 'APPROVED') return;
+  if (claimLedgerIssue(batch.ledger, claim.id)) return 'posting';
+  if (claim.payment !== 'RECONCILED' && !claim.events.some((e) => e.action === 'PAYMENT_RETURNED') &&
+      !ledgerMatches(batch)) return 'run';
+}
+
+export function claimTasks(
+  c: State & (CaseRow | LocalClaim),
+  blocked = false,
+  localHold?: ReturnType<typeof localLedgerHold>,
+): Task[] {
+  const tasks = workflowTasks(c, blocked, localHold);
+  if (c.reassessmentPending) {
+    const reviewer = task('Review', 'reviewer', 'Reassess prior claim');
+    return [reviewer, ...tasks.filter((t) => t.team !== 'reviewer')];
+  }
+  if (c.submissionIssue) tasks.unshift(task('Intake', 'admin', 'Check original 837'));
+  if (!c.comparisonIssue && !c.submissionIssue) return tasks;
+  return [
+    ...(c.comparisonIssue ? [task('Review', 'admin', 'Verify prior comparison')] : []),
+    ...tasks.filter((t) => t.stage !== 'Complete'),
+  ];
+}
+
+function workflowTasks(
+  c: State & (CaseRow | LocalClaim),
+  blocked: boolean,
+  localHold?: ReturnType<typeof localLedgerHold>,
+): Task[] {
+  const local = 'documents' in c;
+  const docs = local
+    ? c.documents.map((d) => ({
+        kind: d.kind,
+        state: d.failed || d.responseFailed ? 'Failed' : d.sent ? 'Sent' : 'Queued',
+        requested: !!d.requested,
+      }))
+    : c.docs;
+  const returned = local ? c.events.some((e) => e.action === 'PAYMENT_RETURNED') : c.returned;
+  const checks: Task[] = [];
+  if (c.acknowledgmentIssue) checks.push(task('Intake', 'admin', 'Verify acknowledgment'));
+  if (c.referenceIssues?.length) checks.push(task('Review', 'admin', 'Verify claim evidence'));
+  const reservation = blocked || (!local && reservationHold(c));
+  const financeCheck = c.responseIssue && remittanceTeam(c.responseProblem, c.missingAcceptance) === 'Finance';
+  if (c.approvalAuditIssue || reservation || c.bankIssue || financeCheck) {
+    const title = c.approvalAuditIssue
+      ? 'Verify approval audit'
+      : reservation ? 'Verify reservation evidence' : 'Verify payment history';
+    checks.push(task('Payment', 'finance', title));
+  }
+  if (checks.length) {
+    if (c.responseIssue && !financeCheck)
+      checks.push(task('Remittance', 'admin', c.missingAcceptance ? 'Verify 999 acceptance' : 'Verify 835 history'));
+    return checks;
+  }
+  if (docs.some((d) => d.kind !== '835' && d.state === 'Failed'))
+    return [task('Intake', 'admin', 'Review failed delivery')];
+  if (c.claim === 'REJECTED') return [task('Intake', 'admin', 'Review rejection')];
+  if (docs.some((d) => d.kind !== '835' && d.state === 'Queued'))
+    return [task('Intake', 'automation', 'Publish acknowledgments')];
+  if (c.escalated)
+    return [
+      task(
+        'Escalation',
+        c.owner === 'PRICING' ? 'pricing' : c.owner === 'BENEFITS' ? 'benefits' : 'reviewer',
+        'Review escalation',
+      ),
+    ];
+  if (needsPricingRecovery(c)) return [task('Review', 'admin', 'Review failed pricing job')];
+  if (c.claim === 'HELD') return [task('Review', 'reviewer', 'Investigate hold')];
+  if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
+  if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];
+  const tasks: Task[] = [];
+  const postingDisputed = local ? localHold === 'posting' : !!c.ledgerIssue;
+  const waiting = local ? !!localHold : ledgerHold(c);
+  const reviewed = local ? !!rejectionReview(c) : c.rejectionReviewed;
+  const remit = docs.find((d) => d.kind === '835');
+  if (c.responseIssue || c.remit === 'REJECTED' || remit?.state === 'Failed')
+    tasks.push(
+      task(
+        'Remittance',
+        'admin',
+        c.responseIssue
+          ? 'Verify 835 history'
+          : c.remit === 'REJECTED'
+            ? reviewed
+              ? 'Await corrected 835 instructions'
+              : 'Investigate rejected 835'
+            : 'Verify 835 delivery',
+      ),
+    );
+  else if (c.remit === 'SENT')
+    tasks.push(
+      remit?.requested
+        ? task('Remittance', 'automation', 'Verify response')
+        : task('Remittance', 'admin', c.pendingReply ? 'Confirm archived 835 reply' : 'Match 835 response'),
+    );
+  else if (!postingDisputed &&
+    c.remit !== 'ACKNOWLEDGED' && (remit || c.payment === 'SETTLED'))
+    tasks.push(task('Remittance', 'automation', 'Publish 835'));
+  // A ledger hold interrupts payment, but Operations can still follow up
+  // on a sent or rejected 835. Do not advertise publication of a held file.
+  if (waiting) {
+    const finance = task('Payment', 'finance', 'Verify run ledger');
+    return [finance, ...tasks];
+  }
+  // Returning a bank transfer does not close the clearinghouse investigation.
+  if (returned) return [...tasks, task('Reconciliation', 'finance', 'Follow up on return')];
+  switch (c.payment) {
+    case 'NONE':
+      tasks.push(task('Payment', 'finance', 'Reserve funds'));
+      break;
+    case 'AWAITING_FUNDS':
+      tasks.push(task('Payment', 'finance', 'Check funding'));
+      break;
+    case 'RESERVED':
+      const instruction = local ? c.bankDispatch?.state : c.dispatchOutcome;
+      tasks.push(
+        task(
+          'Payment',
+          'finance',
+          instruction === 'PENDING'
+            ? 'Check bank confirmation'
+            : instruction === 'REJECTED'
+              ? (local ? payoutReview(c) : c.payoutReviewed)
+                ? 'Keep rejected payout on hold'
+                : 'Review rejected payout'
+              : 'Review payout',
+        ),
+      );
+      break;
+    case 'INITIATED':
+      tasks.push(task('Payment', 'finance', 'Verify settlement'));
+      break;
+    case 'SETTLED':
+      if (c.remit === 'ACKNOWLEDGED' && !tasks.length)
+        tasks.push(task('Reconciliation', 'finance', 'Reconcile payment'));
+      break;
+    case 'RECONCILED':
+      if (!tasks.length) tasks.push(task('Complete', null, 'Reconciled'));
+      break;
+  }
+  return tasks.length ? tasks : [task('Payment', 'finance', 'Check payment status')];
+}
+export function taskLabel(t: Task) {
+  return t.team ? teamNames[t.team] + ' · ' + t.title : t.title;
+}
+export function roleLabel(role: Operator) {
+  return role === 'observer' ? 'Observer' : role === 'sandbox' ? 'Sandbox' : teamNames[role];
+}

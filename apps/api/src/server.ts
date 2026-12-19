@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { stripeSandbox } from '@rez-claims/integrations';
+import { paymentRehearsal } from './paymentRehearsal.js';
 import { createPreview } from './preview.js';
 import { createReceiptStore, createLocalClaims } from '@rez-claims/db';
 import { Operator, parseLocalConfiguration, parseLocalDatabaseUrl } from '@rez-claims/contracts';
@@ -9,11 +12,23 @@ try {
   const preview = createPreview('.local/review');
   const intake = url ? createReceiptStore(url) : undefined;
   const local = url ? createLocalClaims(url) : undefined;
+  const enabled = process.env.CLAIMS_STRIPE_REHEARSAL;
+  if (
+    enabled &&
+    (enabled !== 'test' ||
+      config.environment !== 'local' ||
+      (process.env.CLAIMS_LOCAL_ROLE ?? 'sandbox') !== 'sandbox')
+  )
+    throw Error('INVALID_TEST_CONFIGURATION');
+  const provider = enabled
+    ? stripeSandbox(JSON.parse(readFileSync('/run/secrets/stripe_rehearsal', 'utf8')))
+    : undefined;
   const server = createApiServer(
     preview,
     intake,
     local,
     Operator.parse(process.env.CLAIMS_LOCAL_ROLE ?? 'sandbox'),
+    paymentRehearsal(provider, Date.now, '.local/review/stripe-attempts'),
   );
   server.once('close', () => {
     void local?.close().catch(() => {

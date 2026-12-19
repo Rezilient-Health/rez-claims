@@ -1,27 +1,43 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createLocalClaims } from '@rez-claims/db';
 import { localRuns } from '../apps/worker/dist/localRuns.js';
 import { sandbox } from './lab-db.mjs';
 
-export async function stage(lab, count, task) {
+export async function stage(lab, count, task, trigger = 'SETTLEMENT') {
   const { url, root } = lab;
   const store = createLocalClaims(url);
   const worker = await localRuns(url, root);
   const ids = Array.from({ length: count }, () => randomUUID());
   try {
-    for (const id of ids) await store.command({ action: 'start', id, trigger: 'SETTLEMENT' });
-    for (let i = 0; i < count * 4 && (await store.pending()).length; i++) await worker.tick();
-    assert.equal((await store.pending()).length, 0);
+    for (const id of ids) await store.command({ action: 'start', id, trigger });
+    // Give deferred pricing work time to become eligible between polls.
+    // A stopped run leaves pending() and fails the problem check below.
+    const deadlines = new Map(ids.map((id) => [id, 0]));
+    let [next] = await store.pending();
+    while (next) {
+      const id = next.id;
+      assert.ok(deadlines.has(id), 'Unexpected run in disposable database');
+      const deadline = deadlines.get(id) || Date.now() + 30000;
+      deadlines.set(id, deadline);
+      assert.ok(Date.now() < deadline, 'Synthetic run still pending after 30 seconds');
+      await worker.tick();
+      [next] = await store.pending();
+      if (next?.id === id) await delay(100);
+    }
     const rows = [];
     for (const id of ids) {
       const [batch] = await store.list(undefined, id);
+      assert.equal(batch.problem, null, 'Synthetic run failed: ' + batch.problem);
       assert.equal(batch.claims.length, 14);
       assert.equal(batch.claims.filter((c) => c.claim === 'HELD').length, 6);
       assert.equal(batch.claims.filter((c) => c.claim === 'REJECTED').length, 3);
       assert.ok(batch.claims.every((c) => c.documents.every((d) => d.sent)));
       rows.push(batch.claims.find((c) => c.scenario === 'professional'));
     }
+    assert.ok(rows[0].personId);
+    assert.equal(new Set(rows.map((row) => row.personId)).size, 1);
     return await task({ store, worker, rows, ids });
   } finally {
     await worker.close();

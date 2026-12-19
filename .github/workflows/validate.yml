@@ -31,11 +31,32 @@ jobs:
       - run: node --test scripts/exchange.postgres.mjs
         env:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - run: node scripts/receipt-restart.mjs
+      - run: node scripts/concurrent-workers.mjs
+      - run: node scripts/queue-precision.mjs
       - run: npm run test:load -- 3
       - run: node scripts/reference-drill.mjs
+      - run: npm run test:draft-pricing
+      - run: npm run test:schedule-integrity
+      - run: npm run test:roster-integrity
+      - run: node scripts/bank-reference-drill.mjs
+      - run: node scripts/bank-dispatch-drill.mjs
+      - run: node scripts/ledger-drill.mjs
       - run: node scripts/operations-drill.mjs
-      - run: npm run test:exchange
+      - run: node scripts/duplicate-review-drill.mjs
+      - run: node scripts/local-scenarios.mjs
+      - run: node scripts/return-review.mjs
+      - run: node scripts/employer-history.mjs
+      - run: node scripts/line-proposal-drill.mjs
+      - run: node scripts/schedule-drill.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:exchange -- --browser --restore
+      - run: npm run test:exchange -- --browser --return-first --restore
+      - run: npm run test:remittance -- --browser
       - run: npm run test:restore
+      - run: npm run test:handoff
+      - run: node --throw-deprecation scripts/acknowledgment-drill.mjs
+      - run: node --throw-deprecation scripts/delivery-backlog.mjs
       - run: docker compose --profile app up -d --build --wait
       - run: curl --fail http://127.0.0.1:4310/api/status
       - run: curl -fsS http://127.0.0.1:4311/ | grep -F 'Rezilient Claims'
@@ -43,9 +64,29 @@ jobs:
       - run: curl -fsS http://127.0.0.1:4311/demo/activity | grep -F 'Rezilient Claims'
       - run: node scripts/intake-smoke.mjs
       - run: npm run local:health
-      - run: npx playwright install --with-deps chromium
+      - run: node scripts/claim-archive-drill.mjs --browser
+      - run: node scripts/mixed-receipt-drill.mjs --browser
       - run: npm run test:browser
+      - run: node scripts/report-browser.mjs
+      - run: node scripts/pilot-evidence.mjs
+      - run: node scripts/registered-report-browser.mjs
+      - run: node scripts/alert-browser.mjs
+      - run: node scripts/pricing-job-browser.mjs
+      - run: node scripts/remittance-conflict-browser.mjs
+      - run: node scripts/phone-demo.mjs
+      - run: node scripts/demo-handoff.mjs
+      - run: node scripts/demo-scenarios.mjs
+      - run: node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs
       - run: node scripts/operations-browser.mjs
+      - run: node scripts/employee-browser.mjs
+      - run: node scripts/signed-employee-browser.mjs
+      - run: node scripts/employee-audit.mjs
+      - run: node scripts/workspace-action-browser.mjs
+      - run: node scripts/workspace-evidence-browser.mjs
+      - run: node scripts/investigation-drill.mjs
+      - run: node scripts/bank-review-browser.mjs
+      - run: node scripts/payment-rehearsal-browser.mjs
+      - run: node scripts/recovery-status-browser.mjs
       - run: test "$(docker compose exec -T api id -u)" != 0
       - if: always()
         run: docker compose --profile app down --volumes

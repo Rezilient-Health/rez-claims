@@ -1,9 +1,10 @@
+import type { IntakeStage } from '@rez-claims/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { writeFile } from 'node:fs/promises';
-import { referenceTemplate, parseCanonicalClaim, scenarios } from '@rez-claims/contracts';
+import { referenceTemplate, scenarios } from '@rez-claims/contracts';
 import {
   createLocalClaims,
+  localProposal,
   createReceiptStore,
   fixture,
   createScheduleStore,
@@ -11,49 +12,13 @@ import {
 } from '@rez-claims/db';
 import { InboundReceiptPoller, type ClaimFileExchangePort } from '@rez-claims/domain';
 import { LocalFolderExchangeAdapter, SyntheticApiExchange } from '@rez-claims/integrations';
-import { inspectEnvelope } from '@rez-claims/x12';
+import { decode } from './fixtureDecoder.js';
+import { verifyMixedArchives } from './mixedReceipt.js';
+export { decode } from './fixtureDecoder.js';
 
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const worker = randomUUID();
-const { roster: bundle, entries } = referenceTemplate;
-const proposal = {
-  version: 'SYN-LOCAL-V1',
-  status: 'PROPOSED',
-  signedBy: null,
-  sourceDocRef: 'SYN-FIXTURE',
-  sourceSha256: digest(JSON.stringify(entries)),
-  effectiveFrom: '2026-01-01',
-  effectiveThrough: '2026-12-31',
-  entries,
-};
-
 export { fixture };
-export function decode(bytes: Buffer, receiptId: string, raw = bytes) {
-  const { envelope, companion } = JSON.parse(bytes.toString());
-  let segments: string[][];
-  try {
-    segments = inspectEnvelope(Buffer.from(envelope), {
-      usage: 'T',
-      versions: ['FIXTURE'],
-    }).segments;
-  } catch {
-    return null;
-  }
-  return parseCanonicalClaim({
-    ...companion,
-    claimReference: segments[3]![1],
-    billedCents: Number(segments[3]![2]),
-    source: {
-      receiptId,
-      sha256: digest(raw),
-      interchange: segments[0]![13],
-      group: segments[1]![6],
-      transaction: segments[2]![2],
-      version: 'FIXTURE',
-      claimSegment: 4,
-    },
-  });
-}
 export async function priceBatch(
   claims: ReturnType<typeof createLocalClaims>,
   batch: string,
@@ -61,19 +26,9 @@ export async function priceBatch(
   schedules: ReturnType<typeof createScheduleStore>,
 ) {
   const input = await claims.reference(batch);
-  const draft = input
-    ? {
-        ...proposal,
-        version: input.version,
-        entries: input.entries,
-        effectiveFrom: input.effectiveFrom,
-        effectiveThrough: input.effectiveThrough,
-        sourceSha256: digest(JSON.stringify(input.entries)),
-      }
-    : proposal;
-  const snapshot = await rosters.read(await rosters.load(input?.roster ?? bundle));
-  if (!snapshot) throw new Error('MISSING_LOCAL_ROSTER');
-  await claims.process(batch, worker, snapshot, await schedules.importProposal(draft));
+  const draft = localProposal(input);
+  const rosterId = await rosters.load(input?.roster ?? referenceTemplate.roster);
+  await claims.process(batch, worker, rosterId, await schedules.importProposal(draft));
 }
 export async function localRuns(
   url: string,
@@ -95,6 +50,49 @@ export async function localRuns(
     throw Error('ISOLATED_DATABASE_REQUIRED');
   const directory = join(root, 'rehearsal');
   const archive = await LocalFolderExchangeAdapter.create(directory);
+  // Verify before scheduling, intake, or resuming any pending publication.
+  const receipts = createReceiptStore(url);
+  type Evidence = { sha256: string; size: bigint };
+  async function verifyArchive(evidence: Evidence | null | undefined, storage = archive) {
+    if (!evidence) throw Error('LOCAL_ARCHIVE_MISMATCH');
+    const bytes = await storage.readVerifiedArchive(evidence.sha256);
+    if (!bytes || BigInt(bytes.length) !== evidence.size) throw Error('LOCAL_ARCHIVE_MISMATCH');
+  }
+  let replies: LocalFolderExchangeAdapter | undefined;
+  try {
+    await verifyMixedArchives(receipts, archive);
+    for await (const { evidence } of receipts.localArchiveEvidence()) await verifyArchive(evidence);
+    if (lab) {
+      replies = await LocalFolderExchangeAdapter.create(join(root, 'responses'));
+      for await (const evidence of receipts.labResponseEvidence())
+        await verifyArchive(evidence, replies);
+      for await (const evidence of receipts.pendingLabReplies())
+        await verifyArchive(evidence, replies);
+    }
+    // Remote transports have independent pickup semantics and no retained local copy.
+    if (!lab) {
+      for await (const doc of receipts.localPublicationEvidence()) {
+        const actual = await archive.outboundDigest(doc.id + '.json');
+        if (actual === null ? doc.sent : actual !== doc.digest)
+          throw Error('LOCAL_PUBLICATION_MISMATCH');
+      }
+    }
+  } catch (error) {
+    await receipts.close();
+    if (
+      error instanceof Error &&
+      ['LOCAL_PUBLICATION_MISMATCH', 'LOCAL_OUTBOUND_READ_FAILED'].includes(error.message)
+    )
+      throw Error('LOCAL_PUBLICATION_PREFLIGHT_FAILED');
+    if (
+      error instanceof Error &&
+      ['ARCHIVE_READ_FAILED', 'INVALID_ARCHIVE_DIGEST', 'LOCAL_ARCHIVE_MISMATCH'].includes(
+        error.message,
+      )
+    )
+      throw Error('LOCAL_ARCHIVE_PREFLIGHT_FAILED');
+    throw error;
+  }
   const files =
     typeof lab === 'function'
       ? lab(archive)
@@ -102,62 +100,91 @@ export async function localRuns(
         ? new SyntheticApiExchange(lab.paths, lab.port, lab.token, archive)
         : archive;
   const claims = createLocalClaims(url),
-    receipts = createReceiptStore(url),
     schedules = createScheduleStore(url),
     rosters = createRosterStore(url);
   // Scope consecutive observations to the active batch, including after a restart.
   let current = '';
   const poller = new InboundReceiptPoller(
     {
-      listInbound: async () =>
-        (await files.listInbound()).filter((f) =>
-          scenarios.some((s) => f.key === current + '-' + s + '.json'),
-        ),
-      readInbound: (key) => files.readInbound(key),
+      listInbound: async () => {
+        const keys = scenarios.map((scenario) => current + '-' + scenario + '.json');
+        if (!lab) return archive.listExpectedInbound(keys);
+        const expected = new Set(keys);
+        return (await files.listInbound()).filter((file) => expected.has(file.key));
+      },
+      readInbound: (key, revision) => files.readInbound(key, revision),
       archive: (key, bytes) => files.archive(key, bytes),
     },
     receipts,
   );
-  async function prepare(batch: string, correction?: string) {
+  async function prepare(batch: string, progress: { stage: IntakeStage }, correction?: string) {
     current = batch;
-    if (!lab)
-      for (const scenario of scenarios) {
-        const key = batch + '-' + scenario + '.json';
-        const data = fixture(batch, scenario, correction);
-        try {
-          await writeFile(join(directory, 'inbound', key), data, { flag: 'wx', mode: 0o600 });
-        } catch (err) {
-          if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-          if (digest(await files.readInbound(key)) !== digest(data))
-            throw new Error('LOCAL_ARCHIVE_FAILED');
-        }
+    const expected = scenarios.map((scenario) => {
+      const key = batch + '-' + scenario + '.json';
+      const bytes = Buffer.from(fixture(batch, scenario, correction));
+      return { scenario, key, bytes, sha256: digest(bytes) };
+    });
+    if (!lab) {
+      try {
+        for (const { key, bytes } of expected) await archive.publishFixture(key, bytes);
+      } catch {
+        throw new Error('LOCAL_ARCHIVE_FAILED');
       }
+    }
+    progress.stage = 'LIST_INPUT';
     const status = await poller.poll(Date.now());
+    if (status.firstFailure) progress.stage = status.firstFailure;
     if (status.failed || status.verificationFailures) throw new Error('LOCAL_ARCHIVE_FAILED');
-    for (const scenario of scenarios) {
-      const sha = digest(fixture(batch, scenario, correction));
+    progress.stage = 'LINK_CLAIM';
+    const sources = expected.map(({ key, sha256 }) => ({ source_hash: digest(key), sha256 }));
+    if (!(await receipts.batchReceived(sources))) return;
+    for (const { scenario, sha256: sha } of expected) {
+      progress.stage = 'READ_ARCHIVE';
       const copy = await archive.readVerifiedArchive(sha);
-      if (!copy) return; // Wait for the normal stable-file check.
+      if (!copy) throw new Error('LOCAL_ARCHIVE_FAILED');
+      progress.stage = 'LINK_CLAIM';
       await claims.receive(batch, scenario, sha, (receipt) => decode(copy, receipt));
     }
+    progress.stage = 'PRICE_BATCH';
     await priceBatch(claims, batch, rosters, schedules);
   }
   return {
+    // Read-only proposal. Only a separate signed administrator action can record it.
+    async pendingReply(claimId: string) {
+      if (!replies || !claimId) return null;
+      for await (const evidence of receipts.pendingLabReplies(claimId)) {
+        await verifyArchive(evidence, replies);
+        return { receiptId: evidence.receiptId, command: evidence.command };
+      }
+      return null;
+    },
     async tick() {
+      if (!lab) await claims.scheduledTick();
       for (const b of await claims.pending()) {
+        const progress: { stage: IntakeStage } = { stage: 'REPLAY_CHECK' };
         try {
-          await prepare(b.id, b.replay_of ? await claims.replayScenario(b.replay_of) : undefined);
+          const correction = await claims.replayScenario(b.id, b.replay_of);
+          progress.stage = 'SOURCE_CHECK';
+          await prepare(b.id, progress, correction);
         } catch (error) {
           await claims.block(
             b.id,
             error instanceof Error && error.message === 'LOCAL_ARCHIVE_FAILED'
               ? 'ARCHIVE_FAILED'
               : 'WORKER_FAILED',
+            progress.stage,
           );
         }
       }
-      for (const d of await claims.unsent()) {
+      const page = await claims.localDeliveryPage();
+      const evidenceByClaim = new Map<string, Evidence | null>();
+      const ids = [...new Set(page.map((d) => d.claim_id))];
+      for await (const row of receipts.localArchiveEvidence(ids))
+        evidenceByClaim.set(row.id, row.evidence);
+      for (const d of page) {
         try {
+          await claims.verifyOutbound(d);
+          await verifyArchive(evidenceByClaim.get(d.claim_id));
           const bytes = Buffer.from(JSON.stringify(d.payload));
           const result = await files.publishOutbound(d.id + '.json', bytes, d.kind);
           if (result.sha256 !== digest(bytes) || result.size !== bytes.length)

@@ -1,0 +1,161 @@
+import { checkPhonePanel } from './phone-layout.mjs';
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const root = 'http://127.0.0.1:' + Number(process.env.CLAIMS_DRILL_PORT || '4311');
+const browser = await chromium.launch();
+try {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const p = await context.newPage();
+  await p.goto(root + '/operations?tab=Reports');
+  const lab = p.getByRole('region', { name: 'Audience preview' });
+  await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
+  await checkPhonePanel(p, lab);
+  let path;
+  const exportText = async (name) => {
+    const [download, request] = await Promise.all([
+      p.waitForEvent('download'),
+      p.waitForRequest((r) => r.url().includes('/api/sample-report.csv?')),
+      lab.getByRole('button', { name }).tap(),
+    ]);
+    path = request.url();
+    const q = new URL(path).searchParams;
+    assert.equal(
+      download.suggestedFilename(),
+      'synthetic-' +
+        ['group', 'audience', 'site', 'basis', 'from', 'through'].map((k) => q.get(k)).join('-') +
+        '.csv',
+    );
+    const csv = await readFile(await download.path(), 'utf8');
+    await download.delete();
+    return csv;
+  };
+  await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor();
+  await lab.getByText('Benchmark coverage · 0 of 1 claims').waitFor();
+  await lab.getByText('Benchmark $195.00 · Allowed $150.00').waitFor();
+  const employer = await exportText('Download employer sample CSV');
+  assert.doesNotMatch(employer, /SYN-P1|person,|encounter,/);
+  const [header, north, south] = employer.trim().split('\r\n').map((row) => row.split(','));
+  assert.deepEqual(header.slice(-3), ['benchmarkSource', 'benchmarkClaims', 'benchmarkCents']);
+  assert.deepEqual(north.slice(-3), ['SYN-REFERENCE-2026', '2', '19500']);
+  assert.equal(north[header.indexOf('savings')], '4500');
+  assert.deepEqual(south.slice(-3), ['SYN-REFERENCE-2026', '0', '']);
+  assert.equal(south[header.indexOf('savings')], '');
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor({ state: 'detached' });
+  await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
+  await lab.getByLabel('Preview audience').selectOption('carrier');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  await checkPhonePanel(p, lab);
+  const carrierFile = await exportText('Download carrier sample CSV');
+  assert.match(carrierFile, /SYN-P1/);
+  assert.doesNotMatch(carrierFile, /SYN-P2|SYN-P3/);
+  await lab.getByLabel('Report group').selectOption('SYN-B');
+  await lab.getByText('SYN-P3 · SYN-C4').waitFor();
+  assert.doesNotMatch(await exportText('Download carrier sample CSV'), /SYN-P1/);
+  await lab.getByLabel('Period start').fill('2027-01-01');
+  await lab.getByRole('alert').waitFor();
+  assert.equal(await lab.getByRole('button', { name: /Download/ }).count(), 0);
+
+  await lab.getByLabel('Period start').fill('2026-01-21');
+  await lab.getByLabel('Period end').fill('2026-01-21');
+  await lab.getByLabel('Date basis').selectOption('payment');
+  await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
+  const scoped = await exportText('Download carrier sample CSV');
+  assert.match(scoped, /SYN-B,payment,2026-01-21,2026-01-21,north/);
+  await p.route('**/api/sample-report?*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), basis: 'service' } });
+  }, { times: 1 });
+  await lab.getByLabel('Period end').fill('2026-01-22');
+  await lab.getByText('Report unavailable. Verify your access.').waitFor();
+  assert.equal(await lab.getByRole('button', { name: /Download/ }).count(), 0);
+  assert.doesNotMatch(await lab.innerText(), /SYN-P3/);
+  await lab.getByLabel('Period end').fill('2026-01-21');
+  await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
+  const second = await context.newPage();
+  await second.goto(root + '/demo/queue');
+  const signIn = async (role) => {
+    await second.getByRole('button', { name: 'Employee session' }).tap();
+    await second.getByLabel('Employee role').selectOption(role);
+    await second.getByRole('button', { name: 'Simulate sign-in' }).tap();
+    const caption = role[0].toUpperCase() + role.slice(1);
+    await second.locator('.employee-trigger').getByText(caption).waitFor();
+    await p.locator('.employee-trigger').getByText(caption).waitFor();
+  };
+  let unexpected = 0;
+  p.on('download', () => unexpected++);
+  async function holdExport(audience) {
+    const held = Promise.withResolvers();
+    await p.route(
+      '**/api/sample-report.csv?*',
+      async (route) => {
+        try {
+          const response = await route.fetch();
+          held.resolve({ response, route });
+        } catch (e) {
+          held.reject(e);
+        }
+      },
+      { times: 1 },
+    );
+    await lab.getByRole('button', { name: 'Download ' + audience + ' sample CSV' }).tap();
+    const { response, route } = await held.promise;
+    assert.equal(response.status(), 200);
+    return () => route.fulfill({ response });
+  }
+  await p.route(
+    '**/api/sample-report.csv?*',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/csv',
+        headers: { 'content-disposition': 'attachment; filename="wrong-group.csv"' },
+        body: 'synthetic,wrong-group',
+      }),
+    { times: 1 },
+  );
+  await lab.getByRole('button', { name: 'Download carrier sample CSV' }).tap();
+  await lab.getByText(/Download unavailable/).waitFor();
+  assert.equal(unexpected, 0);
+  const releaseCarrier = await holdExport('carrier');
+  await signIn('observer');
+  await lab.getByText('Net paid $30.00', { exact: true }).waitFor();
+  await releaseCarrier();
+  assert.equal(await lab.getByLabel('Preview audience').inputValue(), 'employer');
+  assert.equal(await lab.getByLabel('Report group').locator('option').count(), 1);
+  assert.doesNotMatch(await lab.innerText(), /SYN-P[0-9]/);
+  assert.equal((await p.request.get(path)).status(), 403);
+  const releaseEmployer = await holdExport('employer');
+  await lab.getByLabel('Report location').selectOption('north');
+  await lab.getByText('Benchmark coverage · 2 of 3 claims').waitFor({ state: 'detached' });
+  await lab.getByText('Sample benchmark less allowed $45.00').waitFor();
+  await releaseEmployer();
+  await signIn('finance');
+  await lab.getByText('SYN-P1 · SYN-C1').waitFor();
+  assert.equal(await lab.getByLabel('Preview audience').inputValue(), 'carrier');
+  assert.equal(await lab.getByLabel('Report group').locator('option').count(), 1);
+  await signIn('reviewer');
+  await p
+    .getByText(/· reviewer ·/)
+    .first()
+    .waitFor();
+  assert.equal(await lab.count(), 0);
+  assert.equal(unexpected, 0);
+  await second.close();
+  console.log('Mobile carrier and employer exports canceled on role and location changes.');
+  const logout = await p.request.post(root + '/api/session', {
+    headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': 'logout' },
+  });
+  assert.ok(logout.ok());
+  assert.equal((await p.request.get(path)).status(), 401);
+  console.log(
+    'Employer summary, carrier detail, date and group filters, browser downloads and signed-out link denial passed.',
+  );
+} finally {
+  await browser.close();
+}

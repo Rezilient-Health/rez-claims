@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { Schedule } from '@rez-claims/contracts';
 import { PrismaClient } from './generated/prisma/client.js';
 
 export function createScheduleStore(url: string) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
     async importProposal(input: unknown) {
       const parsed = Schedule.safeParse(input);

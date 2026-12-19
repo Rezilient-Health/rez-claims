@@ -1,0 +1,30 @@
+.flow-detail .next-step:has(.demo-resolution.assisted) {
+  background: #f3f7ff;
+  border: 1px solid #c9dcff;
+}
+.demo-resolution.assisted > strong {
+  color: #174bd1;
+}
+.resolution-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.resolution-records > div {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  background: white;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #d6e2f1;
+  overflow-wrap: anywhere;
+}
+.resolution-records span,
+.demo-resolution small {
+  color: #506680;
+}
+.demo-resolution .actions button {
+  min-height: 44px;
+}

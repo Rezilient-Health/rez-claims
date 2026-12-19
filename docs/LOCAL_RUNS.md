@@ -2,9 +2,27 @@
 
 Open the [Review queue](http://127.0.0.1:4311/). The queue and Operations → Claims use the same synthetic submissions. Select a claim ID to open its guided view. Select a review badge to see the reason and suggested next step. Activity shows the latest 100 local claim events and team updates. [Demo → Review queue](http://127.0.0.1:4311/demo/queue) retains the presentation samples.
 
+After opening a claim from the main queue, use **Review queue** on the claim or in the main navigation to return to the same search, status, review reason, employer, escalation team, wait filter and page. The link survives a refresh in the same tab and employee workspace. Opening a copied claim link starts with the default queue. The queue uses current records, so a resolved escalation leaves the Escalated list. The underlying hold can still be active. If the last page is empty, the queue shows the last available page. Choose **Clear filters** to see all claims.
+
+Turn off **AI assistance** and choose **Review manually** on a held claim. Select the responsible team and enter a synthetic note. Assignment and escalation require separate, explicit actions. A rejected submission shows correction guidance. Reprocessing remains available in Operations → Exceptions.
+
+On a claim, the AI recommendation or manual action appears immediately below the switch. **Claim evidence** follows it. Open **Review checks** for the recorded outcome, **Patient and coverage** for the registry link and simulated employer enrollment, or **Eligibility and rates** for the 837 comparison and dated roster checks. The comparison is available with AI off. On a wider screen the selected card spans the row above the other two. On phones the cards stack. Select the open card again to collapse it.
+
 The claim flow shows completed checks and the current step. Bank settlement and the 835 response can arrive in different orders. What happens next shows the available actions. Use Review team for assignment, notes and escalation. Expand Files and history for the original identifiers, acknowledgments, remittance and audit trail. The submissions picker includes the run filters. Run tools contains alerts, reference data, run setup, register and bank totals.
 
 For S3 demo runs, follow the [host worker instructions](S3_READINESS.md#integrated-test-worker). The local start button creates a separate local run. Only the dedicated test command creates or resumes an S3 exchange.
+
+## Compare two 837 submissions
+
+Select **Possible duplicate** in a ready run. **Compare submissions** shows the two billed amounts, claim references, dated services, modifiers and units. Open either 837 to inspect its receipt. A different claim reference alone does not establish a separate encounter. If uncertain, leave the hold in place and escalate. To exercise the generated separate visit, check the confirmation and choose **Confirm separate encounter**. Approval is a separate reviewer action. **Exact duplicate** stays rejected at intake.
+
+The synthetic workers admit the professional example before its duplicate scenarios. The server checks that earlier accepted claim within the same run against the generated controls, source digest, service details, patient links and intake acknowledgments. Resolution records the current receipt and reviewer. Subsequent approval, payment, reconciliation and 835 publication recheck the comparison and decision. A discrepancy requires investigation. No live cross-batch duplicate policy or denial reason is inferred. File redeliveries retain their separate receipt-level handling.
+
+### When a comparison cannot be verified
+
+Look for **Check duplicate evidence** on the claim and **Duplicate evidence mismatch** in Operations alerts. A pending first delivery on a newly held claim does not by itself indicate evidence loss. After a separate encounter decision, the original and current intake responses must both be verified.
+
+The register retains the existing amounts with a verification warning. The worklist withholds the next payment or reconciliation action. An affected approved claim blocks registered employer totals, comparisons and CSV exports for the run until the decision can be verified. A separate run can still be reviewed. No one should edit records manually to clear an alert. The fault injection in `node scripts/duplicate-review-drill.mjs` is limited to a disposable synthetic database.
 
 ## Walkthrough
 
@@ -60,4 +78,50 @@ Open **Review team** on a pending or held claim. Choose Reviewer, Benefits or Pr
 
 From the main **Review queue**, select **Escalated**, then **Review escalation** for the assigned team. Read the request and any follow-up notes. Check the service lines and evidence, then enter a synthetic **Specialist note**. Choose **Add note and keep escalated** if you need more information. Choose **Resolve and return to review** to send the finding to the reviewer. The reviewer sees the response on the claim and must handle any remaining hold before approval.
 
-**Payment register** shows approved claims in the selected run. Outstanding is the approved amount awaiting settlement, including reserved funds. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. The export contains the full run's approved rows, regardless of filters, in integer cents. This is a synthetic operational report. Finance must still supply posting and reversal rules.
+Open **Run tools → Payment register** to see approved claims in the selected run. Choose **Returned** or search **Find payment** by case, claim trace, settlement reference or return reference. The bank reference column shows the settlement date followed by any return amount, reference and date. A return with inconsistent evidence also appears under **Needs verification**. Open the case to inspect its history.
+
+Outstanding includes reserved funds and returned payments that need Finance follow-up. Net paid excludes full returns. A return does not authorize another payout. Unmatched is the settled amount still awaiting verified reconciliation. The register flags missing evidence, failed replies, discrepancies and negative responses. Choose a case to investigate. Totals and the CSV cover all approved rows in the run regardless of filters. The export uses integer cents and appends `returnReference` and `returnedAt`. Recovery manifest checks retain their original column set. This is a synthetic operational report. Finance must still supply posting and reversal rules.
+
+A bank history conflict, an approval audit conflict or an unverified reservation group pauses the bank totals and full register CSV for that run. The register retains the recorded rows for investigation. Clear **Find payment**, choose **Needs verification** and compare the affected postings with the original statement and audit trail. The CSV endpoint checks the full run again even when the register search shows no rows.
+
+When a settlement and a return on separate claims share a reference, both runs require review. Each affected claim’s payment audit download also stays unavailable. The claim audit trail remains readable. An 835 response dispute by itself still appears in the register as **Needs verification**, and prevents exporting that claim as a verified payment audit.
+
+## Investigate a held claim
+
+Open **Unlisted** in a generated run. Turn on **AI assistance**. The **What happens next** card changes to **AI recommendation**. Choose **Escalate with AI** there. Choose **Show evidence**. Compare the submitted charge and code against the missing rate, then check the dated roster results and **Source references**. Read **How to decide**, the Pricing assignment and the exact draft note. **Decline suggestion** leaves the record unchanged. **Approve suggestion** prepares the referral. **Send escalation to Pricing** submits it under the current reviewer role. On the escalated claim, the assigned specialist can choose **Investigate with AI** and approve a suggested note. **Save specialist note** records the check to perform and leaves the case open. Expand **Review team** and open **Evidence at confirmation** for the recorded referral or note to see the 837 fingerprint and reference versions. Independently verify the schedule and record the finding before returning the case. An unresolved rate still blocks approval.
+
+The local assistant combines prepared Codex guidance with checks of this synthetic claim only. No live inference or external action occurs. See [the decision boundaries](CLAIMS_AUTOMATION.md#work-through-an-escalation).
+
+## Simulate employee access
+
+In the unrestricted local workspace, open **Sandbox** in the top bar. Choose one employee role and **Simulate sign-in**. The API holds a 30-minute session in memory. Switching roles and signing out invalidate the previous session. Expired or unknown session cookies require a new selection. **Return to sandbox** explicitly restores the unrestricted local view. Demo presentations remain available when signed out. File intake requires workspace access.
+
+This control is for synthetic training only. A fresh browser starts unrestricted. A fixed server role or an injected identity verifier disables role switching. Production sign-in still needs an approved issuer, employee group mapping, MFA, provisioning, session policy and identity audit.
+
+## Scheduled test intake
+
+Open **Operations → Overview → Scheduled test intake**. An admin can schedule one to ten synthetic batches with the first due after the chosen interval. Each run uses the saved funding and remittance defaults at dispatch. Stopping cancels future runs only. Scheduling starts disabled and does not approve claims or initiate payments.
+
+A successful worker heartbeat is recorded at most every 15 seconds. Check the worker after 60 seconds without an update. A pending or stopped local batch defers the schedule. Address stopped runs with **Retry run** after fixing the underlying cause. A database lock protects dispatch and a missed interval resumes with one run. There is no burst of missed runs.
+
+## Claim audit trail
+
+Choose **Audit trail** on any selected Local Claims submission. Search the recorded actions and roles, then inspect the timestamps, review notes, ownership changes, evidence references and delivery outcomes. AI-assisted notes and referrals retain the evidence recorded at confirmation. Missing actors are left unattributed. Reprocessing creates a separate batch. Follow the link to the submission that initiated it. The original submission remains intact.
+
+The timeline uses the claim events, review updates and document timestamps visible in the current workspace. Authorized sandbox, administrator and observer sessions can open the separate Operations audit search prefilled with the claim ID for signed and service records. Signed identity comes only from recorded employee evidence. The timeline cannot reconstruct historical delivery attempts that were never persisted or determine who used an anonymous Demo session.
+
+## Escalation handoff
+
+Select **Escalated** in the main queue. Choose **Total escalation time** for the full open request or **Current team wait** for the latest assignment. The chosen clock controls ordering and the hours filter. Missing times sort last and can be isolated with **Time unavailable**. Receipt dates never substitute for referrals. Notes leave both times unchanged. Returning to review closes both clocks. Pricing and Benefits sessions also have a shortcut to their role queue. Only the current specialist role can enter a reason and transfer the escalation to the other role. A transfer preserves the original request time and hold, updates ownership and adds a history entry. The new owner returns the claim to review.
+
+## Reference data
+
+In **Operations → Reference data**, choose a base version. Inspect rates or search the member, employer and provider rosters for a service date. Download the selected CSV to see the exact synthetic headers. Administrators can import replacement CSVs, inspect changes, choose effective dates and save a new SYN-LAB- version. Use **Run saved version** to generate 14 cases with the pinned version.
+
+Rates use integer cents for per-unit amounts or basis points for percentages. The importer accepts simple unquoted synthetic CSV only. New source formats, contract interpretation, real identifiers and signed rates remain outside this local workflow.
+
+## Synthetic settlement review
+
+Open **Operations → Payments** and select a local batch. Initiate an approved and reserved test payment in the claim view. Generate a sample statement or upload a synthetic CSV using the exact header `trace,bankReference,amountCents`. Both references must be UUIDs. The trace is the claim ID. Enter positive integer cents. The preview rejects repeated, unknown, mismatched and previously posted instructions. Confirm an exact match to record settlement. Reconcile only after the 835 acknowledgment and settlement are present.
+
+Use **Operations → Exceptions** to filter by responsible team, inspect the evidence or open linked replay runs. Returned funds require review. No reissue is automated.

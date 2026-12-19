@@ -1,0 +1,45 @@
+.claim-cost {
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+.claim-cost > summary {
+  cursor: pointer;
+  color: var(--rez-action-blue);
+  font-weight: 600;
+  padding: 14px 10px;
+  min-height: 44px;
+}
+.claim-cost .cost-options,
+.claim-cost .cost-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 10px;
+}
+.claim-cost .cost-options label {
+  display: grid;
+  height: auto;
+  padding: 0;
+  border: none;
+  gap: 6px;
+  min-width: 0;
+}
+.claim-cost .cost-options input,
+.claim-cost .cost-options select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  font-size: 16px;
+}
+.claim-cost section {
+  background: #eef5ff;
+  border-radius: 10px;
+  padding: 14px;
+  margin-block: 12px;
+}
+.claim-cost .cost-line {
+  border-top: 1px solid #cedeed;
+  margin-top: 12px;
+  padding-top: 10px;
+  line-height: 1.6;
+}

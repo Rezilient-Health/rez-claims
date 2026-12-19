@@ -89,9 +89,6 @@
 .flow-detail .actions {
   flex-wrap: wrap;
 }
-.flow-detail .actions button {
-  padding: 11px 15px;
-}
 .flow-detail .actions button:not(:first-child) {
   background: white;
 }
@@ -162,13 +159,59 @@
   font-size: 19px;
   margin-top: 5px;
 }
+.flow-toggle {
+  display: none;
+}
 @media (max-width: 760px) {
   .flow-layout {
     display: block;
   }
   .flow-steps {
+    margin-bottom: 12px;
+  }
+  .flow-steps h2,
+  .flow-toggle[aria-expanded='false'] + ol {
     display: none;
   }
+  .flow-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .flow-toggle span:last-child {
+    color: var(--rez-action-blue);
+  }
+  .flow-picker :is(a, button, select),
+  .flow-detail :is(button, a) {
+    min-height: 44px;
+  }
+  .flow-picker select {
+    font-size: 16px;
+  }
+  .flow-detail :is(.link, .actions button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flow-detail .actions > * {
+    width: 100%;
+  }
+  .flow-detail {
+    overflow-wrap: anywhere;
+  }
+  .flow-detail .bank-balances {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .flow-detail .bank-balances > :last-child {
+    grid-column: 1/-1;
+  }
+
   .flow-picker select {
     max-width: 100%;
     width: 100%;
@@ -208,4 +251,174 @@
   .demo-tabs svg {
     display: none;
   }
+}
+
+.next-step .link-comparison {
+  margin-block: 12px;
+  background: white;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.reply-comparison {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reply-comparison select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.manual-review {
+  margin-top: 16px;
+}
+.manual-review > button,
+.ops .exception-step .run-button {
+  background: var(--rez-action-blue);
+  min-height: 44px;
+  text-align: center;
+}
+.manual-review > button:hover,
+.ops .exception-step .run-button:hover {
+  background: var(--rez-primary);
+}
+.manual-review > div {
+  padding: 16px;
+  margin-top: 14px;
+  border: 1px solid #d5e2f3;
+  background: white;
+  border-radius: 10px;
+}
+.manual-review .run-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+}
+.runs .manual-review label {
+  display: grid;
+  min-width: 0;
+}
+.manual-review :is(input,select) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 8px;
+  border: 1px solid #bfd1ec;
+  border-radius: 8px;
+  background: white;
+}
+@media(max-width: 600px) {
+  .manual-review button {width: 100%;}
+  .manual-review > div {padding: 12px;}
+}
+
+.manual-review .run-actions button {
+  min-height: 44px;
+}
+.manual-review .run-actions .link {
+  border: 1px solid #bfd1ec;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.bank .demo-transfer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  margin: 16px 0;
+  background: #12365b;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.bank .demo-transfer div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.demo-transfer div span,
+.bank .demo-exchange span {
+  font-size: 13px;
+  color: #cee1f3;
+}
+.bank .transfer-arrow {
+  color: #a7caff;
+  font-size: 24px;
+}
+.bank .schedule-total {
+  border-top: 1px solid #436080;
+  padding: 14px 0;
+}
+.bank .demo-exchange {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #436080;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.demo-exchange div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.bank {
+  container-type: inline-size;
+}
+@container (max-width: 470px) {
+  .bank .demo-transfer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .bank .transfer-arrow {
+    transform: rotate(90deg);
+    justify-self: start;
+    line-height: 1;
+  }
+  .bank .demo-exchange div {
+    flex-direction: column;
+  }
+}
+
+.flow-role,
+.flow-role strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.flow-role {
+  color: #516981;
+  font-size: 13px;
+}
+.flow-role strong {
+  flex-wrap: nowrap;
+  background: var(--rez-blue3);
+  color: var(--rez-primary);
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.flow-steps li > span {
+  flex-shrink: 0;
+}
+#flow-stages li small {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+  color: #526980;
+  font-weight: 400;
+}
+
+.guide-source {
+  font-size: 12px;
+  color: #506680;
+  overflow-wrap: anywhere;
 }

@@ -227,19 +227,31 @@ em {
   margin-left: 6px;
   color: #506680;
 }
-label,
+label:where(:has(> svg)),
+label:where(:not(:has(> svg))) > input:where(:not([type=checkbox], [type=radio])),
 select,
 footer button {
   border: 1px solid #d6dfe7;
   background: white;
   border-radius: 7px;
-  height: 38px;
+  min-height: 38px;
   padding: 0 12px;
   font-size: 13px;
 }
 label {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  flex-wrap: wrap;
   gap: 9px;
   color: #617287;
+}
+label:where(:has(> svg)) {
+  flex-wrap: nowrap;
+}
+label > :where(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
 }
 input {
   border: 0;
@@ -497,7 +509,7 @@ h3 {
     margin: 0;
   }
   select {
-    max-width: 49%;
+    max-width: 100%;
     padding: 0 5px;
   }
   th,
@@ -507,20 +519,6 @@ h3 {
   td:first-child,
   th:first-child {
     padding-left: 12px;
-  }
-  th:nth-child(2),
-  td:nth-child(2),
-  th:nth-child(3),
-  td:nth-child(3),
-  th:nth-child(4),
-  td:nth-child(4),
-  th:last-child,
-  td:last-child {
-    display: none;
-  }
-  td:nth-child(5),
-  th:nth-child(5) {
-    padding-right: 6px;
   }
   td {
     font-size: 13px;
@@ -549,7 +547,15 @@ h3 {
   margin-bottom: 25px;
 }
 .intake .cards {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 680px) {
+  .intake .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .intake td:nth-child(2) {white-space:normal}
+}
+.receipt-original {
+  background:var(--rez-primary);color:white;min-height:44px;border:0;
+  padding:10px 16px;font-weight:600;border-radius:8px;cursor:pointer;
 }
 .intake .card {
   --fg: var(--rez-action-blue);
@@ -580,7 +586,7 @@ h3 {
 .intake [role='alert'] {
   margin-bottom: 20px;
 }
-@media (max-width: 700px) {
+@media (max-width: 1080px) {
   .intake .card {
     padding: 12px 5px;
     justify-content: center;
@@ -589,6 +595,10 @@ h3 {
   }
   .intake .card .tile {
     display: none;
+  }
+  .intake :is(table, tbody) {
+    display: block;
+    width: 100%;
   }
   .intake :is(td, th) {
     display: table-cell;
@@ -640,3 +650,143 @@ h3 {
 .file-options button {padding:10px 14px;border:0;color:#144999;background:#eff5ff;cursor:pointer}
 .file-options [aria-pressed=true] {background:#1755bf;color:white}
 .received-file pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#10223c;color:#fff;padding:16px;border-radius:10px}
+
+.employee-trigger { background: transparent; cursor: pointer; }
+.employee-session { width: min(460px, 92vw); color: var(--rez-primary); background:white; padding:26px; border:0; border-radius:16px; line-height:1.5; }
+.employee-session::backdrop { background:rgba(0,23,52,.46); }
+.employee-session select { padding:8px; margin: 8px; border:1px solid #b6cadd; border-radius:6px; }
+.employee-session .run-actions { margin-top:14px; }
+
+.command-alert[role='alert'] {
+  background: #fff6ef;
+  color: #802e1d;
+  padding: 16px;
+  margin-block: 12px;
+}
+.command-alert p { margin: 6px 0 0; color: inherit; }
+.received-file .indexed-claims summary {
+  cursor: pointer;
+  color: var(--rez-action-blue);
+  font-weight: 650;
+  min-height: 44px;
+  padding: 14px 0;
+  border-top: 1px solid #dce6ef;
+}
+.received-file .indexed-claims details[open] { background: #f5f9ff; }
+.received-file .indexed-claims details p { padding-inline: 8px; }
+.received-file > button.link,
+.received-file .file-options button,
+.received-file p button.link {
+  min-height: 44px;
+  min-width: 44px;
+}
+.indexed-claims .intake-result {display:block; color:#176449; font-size:14px; margin-top:4px}
+.indexed-claims .intake-result.held {color:#854408}
+.indexed-claims .intake-result.rejected {color:#b21c36}
+.receipt-patient {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:16px 0;font-size:14px;font-weight:600}
+.receipt-patient select {width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #b6c9dd;border-radius:8px;color:inherit;background:white;font-size:16px}
+.indexed-claims .receipt-name {display:block;color:#465e7c;font-weight:500;margin-top:6px}
+.indexed-claims h4 {margin:12px 8px 4px}
+.received-file .receipt-ids {grid-template-columns:1fr;font-size:14px}
+
+.demo-identity {
+  margin-block: 16px;
+  padding: 14px;
+  background: #eef5ff;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.demo-identity dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.demo-identity dd {
+  margin: 4px 0 0;
+}
+.demo-identity small {
+  color: #465e7c;
+  line-height: 1.5;
+}
+
+.patient-history-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rez-action-blue);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.demo-identity summary {
+  padding-block: 14px;
+  cursor: pointer;
+  color: var(--rez-action-blue);
+  font-weight: 600;
+}
+
+a.claim-button,
+button.claim-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #b3c9ef;
+  border-radius: 8px;
+  color: var(--rez-action-blue);
+  background: white;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.claim-button.primary {
+  background: var(--rez-primary);
+  border-color: var(--rez-primary);
+  color: white;
+}
+.claim-button:hover {
+  background: var(--rez-action-blue);
+  border-color: var(--rez-action-blue);
+  color: white;
+  text-decoration: none;
+}
+.claim-button:focus-visible {
+  outline: 3px solid var(--rez-action-blue);
+  outline-offset: 3px;
+}
+.claim-trail .claim-button {
+  margin-bottom: 8px;
+}
+.flow-steps .closed {
+  font-weight: 600;
+  color: #922e25;
+}
+
+.session-interrupted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px max(16px, calc((100% - 1200px) / 2));
+  background: #fff9eb;
+  color: #001d3d;
+}
+
+body[data-check-access] > *,
+body[data-check-access] dialog {
+  display: none !important;
+}
+
+body[data-check-access]::before {
+  display: block;
+  padding: 2rem;
+  text-align: center;
+  content: 'Checking employee access…';
+}
+
+.intake button, .received-file > button {min-height:44px}

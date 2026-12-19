@@ -1,3 +1,4 @@
+import { useWorkspaceSubmit } from './commandAccess.js';
 import { useState } from 'react';
 import {
   available,
@@ -27,12 +28,46 @@ const routeAccess: Record<Flow, string> = {
 type Profiles = Overview['settings']['connections'];
 export function ConnectionsEditor({
   profiles,
+  disabled,
   update,
 }: {
   profiles: Profiles;
+  disabled: boolean;
   update: (profiles: Profiles) => void;
 }) {
+  const submitAction = useWorkspaceSubmit();
   const [flow, select] = useState<Flow>('inbound');
+  const [busy, checking] = useState(false);
+  const [result, report] = useState<{
+    key: string;
+    error?: string;
+    steps?: string[];
+    at?: string;
+  }>();
+  const key = JSON.stringify({ flow, profiles });
+  async function check() {
+    checking(true);
+    report(undefined);
+    try {
+      const response = await submitAction('/api/route-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: key,
+      });
+      if (!response.ok)
+        throw Error(
+          response.status === 409
+            ? 'Another check is running. Try again shortly.'
+            : 'Test failed. Verify the profile and your admin role.',
+        );
+      const { steps, at } = await response.json();
+      report({ key, steps, at });
+    } catch (error) {
+      report({ key, error: error instanceof Error ? error.message : 'Check failed.' });
+    } finally {
+      checking(false);
+    }
+  }
   const c = profiles[flow];
   const validation = Connections.safeParse(profiles);
   const errors = validation.success ? [] : validation.error.issues;
@@ -67,6 +102,28 @@ export function ConnectionsEditor({
         <div>
           <h3>{flows[flow]}</h3>
           <p>{routeAccess[flow]}</p>
+          <button
+            type="button"
+            className="run-button"
+            disabled={disabled || busy || !validation.success}
+            onClick={check}
+          >
+            {busy ? 'Testing…' : 'Test synthetic route'}
+          </button>
+          <p>Uses generated data. The configured host and credentials are never contacted.</p>
+          {result?.key === key &&
+            (result.error ? (
+              <p role="alert">{result.error}</p>
+            ) : (
+              <div role="status">
+                <strong>Simulation passed · {new Date(result.at!).toLocaleTimeString()}</strong>
+                <ul>
+                  {result.steps?.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           <div className="op-fields">
             <label>
               Connection type

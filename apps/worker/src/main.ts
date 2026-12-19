@@ -19,11 +19,15 @@ try {
     const receipts = createReceiptStore(url);
     try {
       console.info('{"event":"worker_started","mode":"synthetic","intakeEnabled":true}');
-      await runIntake(new InboundReceiptPoller(files, receipts), shutdown.signal, async () => {
-        await laboratory.tick();
-        if (config.root === '/app/.local/exchange')
-          await writeFile('/app/.local/poll-ok', '', { mode: 0o600 });
-      });
+      await runIntake(
+        new InboundReceiptPoller(files, receipts),
+        shutdown.signal,
+        () => laboratory.tick(),
+        async () => {
+          if (config.root === '/app/.local/exchange')
+            await writeFile('/app/.local/poll-ok', '', { mode: 0o600 });
+        },
+      );
     } finally {
       await Promise.all([receipts.close(), laboratory.close()]);
     }
@@ -32,7 +36,13 @@ try {
     const timer = setInterval(() => undefined, 60_000);
     shutdown.signal.addEventListener('abort', () => clearInterval(timer), { once: true });
   }
-} catch {
-  console.error('{"event":"worker_startup_or_shutdown_failed"}');
+} catch (error) {
+  console.error(
+    error instanceof Error && error.message === 'LOCAL_ARCHIVE_PREFLIGHT_FAILED'
+      ? '{"event":"local_archive_preflight_failed"}'
+      : error instanceof Error && error.message === 'LOCAL_PUBLICATION_PREFLIGHT_FAILED'
+        ? '{"event":"local_publication_preflight_failed"}'
+        : '{"event":"worker_startup_or_shutdown_failed"}',
+  );
   process.exitCode = 1;
 }

@@ -1,11 +1,52 @@
+import { verifiedRead } from './verifiedRead.js';
+import { refreshReads } from './refreshReads.js';
+import { readRecoveryStatus } from './recoveryStatus.js';
+import { paymentRehearsal } from './paymentRehearsal.js';
+import { createHash } from 'node:crypto';
+import { registeredCsv, reportCsv } from './reportCsv.js';
+import { sampleReport, runHoldChecks } from '@rez-claims/domain';
+import { routeProbe } from '@rez-claims/integrations';
+import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
+  ScheduleBatch,
+  PaymentAuditQuery,
+  localPaymentAuditCsv,
+  mayExportPaymentAudit,
+  ScheduleLines,
+  ScheduleCoverage,
+  type ServicePeriod,
+  DailyQuery,
+  paymentRegister,
+  registerCSV,
+  registerOnHold,
+  dailyReport,
+  RegisteredDownload,
+  RegisteredQuery,
+  RegisteredComparison,
+  RegisteredReport,
+  ReportRequest,
+  mayPreviewReport,
   createFrameworkStatus,
   IntakeResponse,
   Operator,
+  VerifiedEmployee,
+  type EmployeeAudit,
+  AuditFilter,
+  AuditPage,
+  Connections,
+  routes,
   OpsCommand,
+  EmployerDirectory,
+  ClaimsPatients,
+  RegistryClaimId,
+  RegistryQuery,
+  PriorSearch, PriorResults,
+  type RegistryPage,
+  checkedRegistryPage,
   Overview,
   allowed,
+  commandWorkspace,
   ReceiptId,
   ReceivedFile,
   LocalCommand,
@@ -19,6 +60,55 @@ import {
 } from '@rez-claims/contracts';
 import type { createPreview } from './preview.js';
 
+// Keep the existing conflict codes for clients. Only disclose known, actionable
+// failure categories, never record contents or underlying database errors.
+function conflict(error: unknown, code: string) {
+  if (error instanceof Error) {
+    switch (error.message) {
+      case 'EMPLOYEE_EVIDENCE_REQUIRED':
+        return { error: code, reason: 'employee_evidence' };
+      case 'INDEPENDENT_FINANCE_REQUIRED':
+        return { error: code, reason: 'independent_finance' };
+      case 'EMPLOYER_EVIDENCE_MISMATCH':
+        return { error: code, reason: 'employer_history' };
+      case 'BANK_AUTHORIZATION_MISSING':
+        return { error: code, reason: 'bank_authorization_missing' };
+      case 'BANK_REJECTED':
+        return { error: code, reason: 'bank_rejected' };
+      case 'AWAITING_FUNDS':
+        return { error: code, reason: 'bank_funding' };
+      case 'BANK_MISMATCH':
+      case 'BANK_OUTCOME_UNKNOWN':
+        return { error: code, reason: 'bank_verification' };
+      case 'REJECTION_REVIEW_CONFLICT':
+        return { error: code, reason: 'rejection_review' };
+      case 'RETURN_REVIEW_CONFLICT':
+        return { error: code, reason: 'return_review' };
+      case 'LEDGER_CONFLICT':
+        return { error: code, reason: 'ledger_conflict' };
+      case 'BANK_EVIDENCE_MISMATCH':
+        return { error: code, reason: 'bank_history' };
+      case 'REFERENCE_CONFLICT':
+        return { error: code, reason: 'bank_reference' };
+      case 'SCHEDULE_CHANGED':
+        return { error: code, reason: 'schedule' };
+      case 'ROSTER_CHANGED':
+        return { error: code, reason: 'roster' };
+      case 'REFERENCE_CHANGED':
+        return { error: code, reason: 'reference' };
+      case 'RESPONSE_EVIDENCE_MISMATCH':
+      case 'INVALID_REMITTANCE':
+      case 'INVALID_REMITTANCE_LINE':
+        return { error: code, reason: 'remittance' };
+      case 'INVALID_ACKNOWLEDGMENT':
+        return { error: code, reason: 'acknowledgment' };
+      case 'REPRICE_REQUIRED':
+        return { error: code, reason: 'reprice' };
+    }
+  }
+  return { error: code };
+}
+
 export function createApiServer(
   preview?: ReturnType<typeof createPreview>,
   intake?: {
@@ -26,18 +116,61 @@ export function createApiServer(
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
-    overview?(): Promise<Overview>;
-    operate?(input: OpsCommand): Promise<void>;
+    audit?(input: AuditFilter): Promise<AuditPage>;
+    scheduleLines?(batch: string): Promise<ScheduleLines | null>;
+    scheduleCoverage?(batch: string): Promise<ScheduleCoverage | null>;
+    registeredComparison?(
+      batch: string,
+      baseline: string,
+      period?: ServicePeriod,
+    ): Promise<RegisteredComparison | null>;
+    registeredReport?(batch: string, period?: ServicePeriod): Promise<RegisteredReport | null>;
+    priorClaims?(input: PriorSearch): Promise<PriorResults>;
+    registryPage?(input: RegistryQuery): Promise<RegistryPage>;
+    patients?(claimId?: string): Promise<ClaimsPatients>;
+    employers?(): Promise<EmployerDirectory>;
+    overview?(withCoverage?: boolean): Promise<Overview>;
+    operate?(input: OpsCommand, employee?: EmployeeAudit): Promise<void>;
     alerts?(input: AlertSettings): Promise<Alerts>;
+    alertPages?(input: AlertSettings, teams: AlertSettings['team'][]): Promise<Map<string, Alerts>>;
     references?(): Promise<Reference[]>;
-    importReference?(input: unknown): Promise<void>;
+    importReference?(input: unknown, employee?: EmployeeAudit): Promise<void>;
     worklist(filter: WorkFilter): Promise<WorkPage>;
-    list(before?: string, batchId?: string): Promise<LocalRuns>;
-    command(command: LocalCommand, role: Operator): Promise<void>;
+    list(before?: string, batchId?: string, withCoverage?: boolean): Promise<LocalRuns>;
+    command(command: LocalCommand, role: Operator, employee?: EmployeeAudit): Promise<void>;
   },
-  access: Operator | ((authorization: string | undefined) => Promise<Operator | null>) = 'sandbox',
+  access:
+    | Operator
+    | ((authorization: string | undefined) => Promise<VerifiedEmployee | null>) = 'sandbox',
+  rehearsal = paymentRehearsal(),
+  recoveryFolder?: string,
 ) {
-  return createServer(async (request, response) => {
+  const overviews = refreshReads<Overview>();
+  const registers = refreshReads<LocalRuns>();
+  const alerts = refreshReads<Alerts>();
+  const pages = refreshReads<Map<string, Alerts>>();
+  const filters = new Map<string, Set<AlertSettings['team']>>();
+  async function readAlerts(scope: string, settings: AlertSettings) {
+    if (!local?.alertPages)
+      return alerts(scope + JSON.stringify(settings), async () =>
+        Alerts.parse(await local!.alerts!(settings)),
+      );
+    // Group only simultaneous team selections within the same authorized scope,
+    // batch, thresholds and page. Never reuse an in-flight or completed snapshot.
+    const { team, ...common } = settings;
+    const key = JSON.stringify([scope, common]);
+    const teams = filters.get(key) ?? new Set<AlertSettings['team']>();
+    teams.add(team);
+    filters.set(key, teams);
+    const result = await pages(key, () => {
+      filters.delete(key);
+      return local.alertPages!(common, [...teams]);
+    });
+    return Alerts.parse(result.get(team ?? ''));
+  }
+  let testing = false;
+  const lab = access === 'sandbox' ? localSessions() : null;
+  const api = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -49,20 +182,457 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/healthz')
         return send(200, { status: 'ok' });
       let role: Operator;
-      if (typeof access === 'function') {
-        const resolved = Operator.safeParse(
+      let simulationKey: string | undefined;
+      let employee: VerifiedEmployee | undefined;
+      if (lab) {
+        const session = lab(request, response);
+        if (session && 'changed' in session) return send(200, { ok: true });
+        simulationKey = session?.workspaceKey;
+        if (request.url === '/api/session') {
+          if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
+          return send(200, {
+            mode: 'simulation',
+            workspaceKey: simulationKey,
+            role: session?.role ?? null,
+            expiresAt: session?.expiresAt ?? null,
+          });
+        }
+        if (!session && request.url !== '/api/preview' && request.url !== '/api/status')
+          return send(401, { error: 'signed_out' });
+        role = session?.role ?? 'observer';
+      } else if (typeof access === 'function') {
+        const resolved = VerifiedEmployee.safeParse(
           await access(request.headers.authorization).catch(() => null),
         );
-        if (!resolved.success || resolved.data === 'sandbox') {
+        if (!resolved.success || resolved.data.expiresAt <= Date.now()) {
           response.setHeader('WWW-Authenticate', 'Bearer');
           return send(401, { error: 'unauthorized' });
         }
-        role = resolved.data;
+        employee = resolved.data;
+        role = employee.role;
       } else role = access;
+      // Bind browser evidence and decisions to the same employee workspace.
+      // Direct API clients still authenticate independently without a UI workspace.
+      const displayed = request.headers['x-claims-workspace'];
+      if (
+        displayed !== undefined &&
+        displayed !== commandWorkspace(role, employee?.workspaceKey ?? simulationKey)
+      ) return send(401, { error: 'workspace_changed' });
+      // Authenticate every request before grouping reads. Keep role, managed
+      // workspace and synthetic session boundaries separate without retaining tokens.
+      const scope = () => JSON.stringify([
+        role, employee?.employeeId, employee?.workspaceKey,
+        lab && request.headers.cookie
+          ? createHash('sha256').update(request.headers.cookie).digest('hex')
+          : null,
+      ]);
+      const attribution = employee
+        ? { employeeId: employee.employeeId, role: employee.role }
+        : undefined;
+      if (request.url === '/api/recovery-status') {
+        if (!lab) return send(404, { error: 'unavailable' });
+        if (request.method !== 'GET') return send(405, { error: 'read_only' });
+        try {
+          return send(200, await readRecoveryStatus(recoveryFolder));
+        } catch {
+          return send(503, { error: 'unavailable' });
+        }
+      }
+      if (request.url === '/api/payment-rehearsal' && lab) {
+        if (role !== 'finance' && role !== 'sandbox')
+          return send(403, { error: 'permission_denied' });
+        let action = 'status';
+        if (request.method === 'POST' && request.headers['x-synthetic-run'] === '1') {
+          const next = request.headers['x-rehearsal-action'];
+          if (typeof next !== 'string' || !['check', 'confirm', 'reset', 'cancel'].includes(next))
+            return send(400, { error: 'invalid_action' });
+          action = next;
+        } else if (request.method !== 'GET') return send(403, { error: 'permission_denied' });
+        const proof = request.headers['x-rehearsal-confirmation'];
+        const result = await rehearsal.run(
+          role,
+          action,
+          typeof proof === 'string' ? proof : undefined,
+        );
+        return result ? send(200, result) : send(409, { error: 'rehearsal_unavailable' });
+      }
+      if (request.method === 'GET' && request.url === '/api/session')
+        return send(200, {
+          mode: 'managed',
+          role,
+          expiresAt: employee?.expiresAt ?? null,
+          workspaceKey: employee?.workspaceKey,
+        });
+      if (local && request.method === 'GET' && request.url === '/api/hold-checks') {
+        response.setHeader('Cache-Control', 'no-store');
+        return send(200, await runHoldChecks());
+      }
+      const currentAccess = async () => {
+        if (response.destroyed) return false;
+        if (lab) {
+          const session = lab(request, response);
+          return !!session && 'role' in session && session.role === role;
+        }
+        if (typeof access !== 'function') return true;
+        const next = VerifiedEmployee.safeParse(
+          await access(request.headers.authorization).catch(() => null),
+        );
+        return (
+          !response.destroyed &&
+          !!employee &&
+          employee.expiresAt > Date.now() &&
+          next.success &&
+          next.data.expiresAt > Date.now() &&
+          next.data.role === role &&
+          next.data.employeeId === employee.employeeId &&
+          next.data.workspaceKey === employee.workspaceKey
+        );
+      };
+      // An upload can outlive its original authorization. Check once after parsing,
+      // before dispatch. Never retry a write or report it as canceled after dispatch.
+      const maySubmit = async () => {
+        if (await currentAccess()) return true;
+        if (!response.destroyed) send(401, { error: 'unauthorized' });
+        return false;
+      };
+      // Revalidate before revealing even a missing batch or an evidence conflict.
+      // Keep the endpoint's existing error mapping and never repeat the read.
+      const readForSession = async <T>(read: T) => {
+        const result = await Promise.resolve(read).then(
+          (data) => ({ data }),
+          (error: unknown) => ({ error }),
+        );
+        if (!(await currentAccess())) {
+          if (!response.destroyed) send(401, { error: 'unauthorized' });
+          return;
+        }
+        if ('error' in result) throw result.error;
+        return result;
+      };
+      const withCoverage = ['sandbox', 'admin', 'reviewer', 'benefits'].includes(role);
       if (request.method === 'GET' && request.url === '/api/operator') return send(200, { role });
+      const path = request.url?.split('?', 1)[0];
+      if (
+        local &&
+        request.method === 'GET' &&
+        (path === '/api/schedule-coverage' || path === '/api/schedule-lines')
+      ) {
+        response.setHeader('Cache-Control', 'no-store');
+        if (!allowed(role, 'reference')) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const parsed = ScheduleBatch.safeParse(Object.fromEntries(params));
+        if (params.size !== 1 || !parsed.success) return send(400, { error: 'invalid_batch' });
+        try {
+          const lines = path === '/api/schedule-lines';
+          const result = await readForSession(
+            lines ? local.scheduleLines?.(parsed.data.batch) : local.scheduleCoverage?.(parsed.data.batch),
+          );
+          if (!result) return;
+          const report = result.data;
+          if (!report) return send(404, { error: 'batch_unavailable' });
+          if (report.batch !== parsed.data.batch) throw Error('BATCH_MISMATCH');
+          return send(200, lines ? ScheduleLines.parse(report) : ScheduleCoverage.parse(report));
+        } catch {
+          return send(409, { error: 'coverage_unavailable' });
+        }
+      }
+      const csv = (name: string, contents: string) => {
+        response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        response.setHeader('Content-Disposition', 'attachment; filename="' + name + '.csv"');
+        response.end(contents);
+      };
+      if (
+        local &&
+        request.method === 'GET' &&
+        (path === '/api/payment-audit.csv' || path === '/api/payment-register.csv')
+      ) {
+        const audit = path === '/api/payment-audit.csv';
+        if (audit && !mayExportPaymentAudit(role)) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const parsed = (audit ? PaymentAuditQuery : ScheduleBatch).safeParse(
+          Object.fromEntries(params),
+        );
+        if (params.size !== (audit ? 2 : 1) || !parsed.success)
+          return send(400, { error: audit ? 'invalid_scope' : 'invalid_batch' });
+        const { batch } = parsed.data;
+        // Both projections use the payment history without enrollment enrichment.
+        // Share the evidence read only. Recheck access and render each export independently.
+        const result = await verifiedRead(
+          'payment_export',
+          () => registers(JSON.stringify([scope(), batch]), async () =>
+            LocalRuns.parse(await local.list(undefined, batch, false)),
+          ),
+          currentAccess,
+        );
+        if (response.destroyed) return;
+        if (result.state === 'expired') return send(401, { error: 'unauthorized' });
+        if (result.state === 'unavailable') return send(503, { error: 'payment_read_unavailable' });
+        const conflictCode = audit ? 'unverified_payment' : 'unverified_totals';
+        if (result.state === 'invalid') return send(409, { error: conflictCode });
+        const runs = result.data;
+        const run = runs[0];
+        if (!run || runs.length !== 1 || run.id !== batch)
+          return send(404, { error: audit ? 'claim_unavailable' : 'batch_unavailable' });
+        try {
+          if (audit) {
+            const claim = params.get('claim')!;
+            if (!run.claims.some((c) => c.id === claim))
+              return send(404, { error: 'claim_unavailable' });
+            const contents = localPaymentAuditCsv(run, claim);
+            if (!contents) return send(409, { error: conflictCode });
+            return csv('synthetic-payment-audit-' + claim, contents);
+          }
+          if (!run.ready) return send(404, { error: 'batch_unavailable' });
+          if (registerOnHold(run)) return send(409, { error: conflictCode });
+          const report = paymentRegister(run);
+          if (!report.rows.length) return send(404, { error: 'empty_register' });
+          return csv('synthetic-payments-' + batch, registerCSV(report));
+        } catch {
+          return send(409, { error: conflictCode });
+        }
+      }
+      // Same internal session boundary as the Operations overview. The CSV
+      // contains only the selected daily aggregates, never individual rows.
+      if (
+        local?.overview &&
+        local.operate &&
+        request.method === 'GET' &&
+        path === '/api/daily-report.csv'
+      ) {
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const input = DailyQuery.safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_report' });
+        try {
+          const result = await readForSession(local.overview(false));
+          if (!result) return;
+          const current = Overview.parse({ ...result.data, role });
+          const report = dailyReport(current, input.data);
+          if (report.conflicts) return send(409, { error: 'unverified_totals' });
+          if (!report.csv) return send(404, { error: 'empty_report' });
+          return csv('synthetic-claims-report', report.csv);
+        } catch {
+          return send(409, { error: 'unverified_totals' });
+        }
+      }
+      if (
+        local?.registeredReport &&
+        request.method === 'GET' &&
+        (path === '/api/registered-report' || path === '/api/registered-report.csv')
+      ) {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const input = (
+          path === '/api/registered-report' ? RegisteredQuery : RegisteredDownload
+        ).safeParse(Object.fromEntries(params));
+        if (!input.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_batch' });
+        const { batch } = input.data;
+        const group = 'group' in input.data ? input.data.group : undefined;
+        try {
+          const { baseline, from, through } = input.data;
+          const period = from && through ? { from, through } : undefined;
+          const matchesPeriod = (r: RegisteredReport) =>
+            r.period?.from === from && r.period?.through === through;
+          const result = await readForSession(
+            baseline
+              ? local.registeredComparison?.(batch, baseline, period)
+              : local.registeredReport(batch, period),
+          );
+          if (!result) return;
+          const value = result.data;
+          if (!value) return send(404, { error: 'batch_unavailable' });
+          const snapshot = baseline
+            ? RegisteredComparison.parse(value)
+            : RegisteredReport.parse(value);
+          const report = 'current' in snapshot ? snapshot.current : snapshot;
+          if (
+            report.batch !== batch ||
+            !matchesPeriod(report) ||
+            ('baseline' in snapshot && !matchesPeriod(snapshot.baseline)) ||
+            ('baseline' in snapshot && snapshot.baseline.batch !== baseline)
+          )
+            throw Error('BATCH_MISMATCH');
+          // The digest identifies aggregate figures only. Access is checked on every request.
+          const version = createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+          if (path === '/api/registered-report') {
+            response.setHeader('X-Report-Version', version);
+            return send(200, snapshot);
+          }
+          if ('version' in input.data && input.data.version && input.data.version !== version)
+            return send(412, { error: 'report_changed' });
+          const matched = report.groups.filter((row) => !group || row.group === group);
+          if (!matched.length) return send(404, { error: 'empty_report' });
+          const sites = 'detail' in input.data && input.data.detail === 'sites';
+          const prefix = sites ? 'registered-sites-' : 'registered-';
+          return csv(
+            prefix + (group ?? 'groups') + '-' + batch + (period ? '-' + from + '-' + through : ''),
+            registeredCsv(matched, sites),
+          );
+        } catch {
+          return send(409, { error: 'unverified_totals' });
+        }
+      }
+      if (
+        request.method === 'GET' &&
+        (path === '/api/sample-report' || path === '/api/sample-report.csv')
+      ) {
+        const params = new URLSearchParams(request.url?.slice(path.length));
+        const parsed = ReportRequest.safeParse(Object.fromEntries(params));
+        if (!parsed.success || params.size !== new Set(params.keys()).size)
+          return send(400, { error: 'invalid_report' });
+        if (!mayPreviewReport(role, parsed.data)) return send(403, { error: 'permission_denied' });
+        const q = parsed.data;
+        const report = sampleReport(q);
+        if (path === '/api/sample-report.csv') {
+          if (!report.totals.claims) return send(404, { error: 'empty_report' });
+          const name = ['synthetic', q.group, q.audience, q.site, q.basis, q.from, q.through].join(
+            '-',
+          );
+          return csv(name, reportCsv(report));
+        }
+        return send(200, report);
+      }
+      if (local?.audit && request.method === 'GET' && request.url?.split('?')[0] === '/api/audit') {
+        if (!['admin', 'observer', 'sandbox'].includes(role))
+          return send(403, { error: 'permission_denied' });
+        const filter = AuditFilter.safeParse(
+          Object.fromEntries(new URLSearchParams(request.url.split('?')[1])),
+        );
+        if (!filter.success) return send(400, { error: 'invalid_filter' });
+        const result = await readForSession(local.audit(filter.data));
+        if (!result) return;
+        return send(200, AuditPage.parse(result.data));
+      }
+      if (request.method === 'POST' && request.url === '/api/route-check') {
+        if (
+          !allowed(role, 'configure') ||
+          request.headers['x-synthetic-run'] !== '1' ||
+          request.headers['content-type'] !== 'application/json'
+        )
+          return send(403, { error: 'permission_denied' });
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 16384) return send(413, { error: 'too_large' });
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          return send(400, { error: 'invalid_profile' });
+        }
+        const flow = routes.find((r) => r === parsed?.flow);
+        const profile = Connections.safeParse(parsed?.profiles);
+        if (!flow || !profile.success) return send(400, { error: 'invalid_profile' });
+        if (!(await maySubmit())) return;
+        if (testing) return send(409, { error: 'busy' });
+        testing = true;
+        try {
+          const steps = await routeProbe(flow, profile.data[flow]);
+          return send(200, { steps, at: new Date().toISOString() });
+        } catch {
+          return send(503, { error: 'probe_failed' });
+        } finally {
+          testing = false;
+        }
+      }
+      if (request.url === '/api/prior-claims') {
+        if (role !== 'reviewer' && role !== 'sandbox') return send(403, { error: 'permission_denied' });
+        if (request.method !== 'POST') return send(405, { error: 'search_only' });
+        if (request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403, { error: 'synthetic_only' });
+        if (!local?.priorClaims) return send(503, { error: 'unavailable' });
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 512) return send(413, { error: 'too_large' });
+        }
+        try {
+          const query = PriorSearch.parse(JSON.parse(body));
+          const result = await readForSession(local.priorClaims(query));
+          if (!result) return;
+          return send(200, PriorResults.parse(result.data));
+        } catch {
+          return send(409, { error: 'comparison_unavailable' });
+        }
+      }
+      if (request.url === '/api/patients/search') {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        if (request.method !== 'POST') return send(405, { error: 'search_only' });
+        if (request.headers['content-type'] !== 'application/json' ||
+            request.headers['x-synthetic-run'] !== '1') return send(403, { error: 'synthetic_only' });
+        let body = '';
+        request.setEncoding('utf8');
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 2048) return send(413, { error: 'too_large' });
+        }
+        let query;
+        try {
+          query = RegistryQuery.parse(JSON.parse(body));
+        } catch {
+          return send(400, { error: 'invalid_filter' });
+        }
+        if (!local?.registryPage) return send(503, { error: 'unavailable' });
+        try {
+          const result = await readForSession(local.registryPage(query));
+          if (!result) return;
+          return send(200, checkedRegistryPage(query, result.data));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'REGISTRY_CHANGED')
+            return send(409, { error: 'registry_changed' });
+          return send(409, { error: 'registry_unavailable' });
+        }
+      }
+      if (request.url === '/api/patients' || request.url?.startsWith('/api/patients?')) {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        if (request.method !== 'GET') return send(405, { error: 'read_only' });
+        const claimId = request.url === '/api/patients'
+          ? undefined
+          : request.url.match(/^\/api\/patients\?claim=([^&]+)$/)?.[1] ?? '';
+        if (claimId !== undefined && !RegistryClaimId.safeParse(claimId).success)
+          return send(400, { error: 'invalid_claim' });
+        if (!local?.patients) return send(503, { error: 'unavailable' });
+        try {
+          const result = await readForSession(local.patients(claimId));
+          if (!result) return;
+          const people = ClaimsPatients.parse(result.data);
+          if (claimId !== undefined && people.length > 0 &&
+              (people.length !== 1 || people[0]!.claims.filter((c) => c.id === claimId).length !== 1))
+            return send(409, { error: 'registry_unavailable' });
+          return send(200, people);
+        } catch {
+          return send(409, { error: 'registry_unavailable' });
+        }
+      }
+      if (local?.employers && request.method === 'GET' && request.url === '/api/employers') {
+        if (!allowed(role, 'register_employer')) return send(403, { error: 'permission_denied' });
+        try {
+          const result = await readForSession(local.employers());
+          if (!result) return;
+          return send(200, EmployerDirectory.parse(result.data));
+        } catch (error) {
+          if (error instanceof Error && error.message === 'EMPLOYER_EVIDENCE_MISMATCH')
+            return send(409, { error: 'employer_history' });
+          throw error;
+        }
+      }
       if (local?.overview && local.operate && request.url === '/api/operations') {
-        if (request.method === 'GET')
-          return send(200, Overview.parse({ ...(await local.overview()), role }));
+        if (request.method === 'GET') {
+          const result = await verifiedRead(
+            'review_queue',
+            () => overviews(scope(), async () =>
+              Overview.parse({ ...(await local.overview!(withCoverage)), role }),
+            ),
+            currentAccess,
+          );
+          if (response.destroyed) return;
+          if (result.state === 'expired') return send(401, { error: 'unauthorized' });
+          if (result.state === 'invalid') return send(409, { error: 'unverified_queue' });
+          if (result.state === 'unavailable') return send(503, { error: 'queue_read_unavailable' });
+          return send(200, result.data);
+        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
@@ -81,10 +651,13 @@ export function createApiServer(
             return send(400, { error: 'invalid_request' });
           }
           if (!allowed(role, command.action)) return send(403, { error: 'permission_denied' });
+          if (!(await maySubmit())) return;
           try {
-            await local.operate(command);
-          } catch {
-            return send(409, { error: 'operation_conflict' });
+            await local.operate(command, attribution);
+          } catch (error) {
+            if (error instanceof Error && error.message === 'FORBIDDEN')
+              return send(403, { error: 'permission_denied' });
+            return send(409, conflict(error, 'operation_conflict'));
           }
           return send(200, { ok: true });
         }
@@ -96,7 +669,9 @@ export function createApiServer(
         if (!id.success) return send(404, { error: 'unknown_receipt' });
         if (!intake?.detail) return send(503, { error: 'intake_unavailable' });
         try {
-          const detail = await intake.detail(id.data);
+          const result = await readForSession(intake.detail(id.data));
+          if (!result) return;
+          const detail = result.data;
           return send(200, detail ? ReceivedFile.parse(detail) : null);
         } catch {
           return send(503, { error: 'verification_unavailable' });
@@ -105,7 +680,9 @@ export function createApiServer(
       if (request.method === 'GET' && request.url === '/api/intake') {
         if (!intake) return send(503, { error: 'intake_unavailable' });
         try {
-          return send(200, IntakeResponse.parse({ receipts: await intake.list() }));
+          const result = await readForSession(intake.list());
+          if (!result) return;
+          return send(200, IntakeResponse.parse({ receipts: result.data }));
         } catch {
           return send(503, { error: 'intake_unavailable' });
         }
@@ -119,10 +696,16 @@ export function createApiServer(
         const input = AlertSettings.safeParse(Object.fromEntries(params));
         if (!input.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_thresholds' });
-        return send(200, Alerts.parse(await local.alerts(input.data)));
+        const result = await readForSession(readAlerts(scope(), input.data));
+        if (!result) return;
+        return send(200, result.data);
       }
       if (local?.references && local.importReference && request.url === '/api/local-references') {
-        if (request.method === 'GET') return send(200, await local.references());
+        if (request.method === 'GET') {
+          const result = await readForSession(local.references());
+          if (!result) return;
+          return send(200, result.data);
+        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
@@ -143,8 +726,9 @@ export function createApiServer(
           } catch {
             return send(400, { error: 'invalid_reference' });
           }
+          if (!(await maySubmit())) return;
           try {
-            await local.importReference(value);
+            await local.importReference(value, attribution);
           } catch {
             return send(409, { error: 'reference_unavailable' });
           }
@@ -156,7 +740,9 @@ export function createApiServer(
         const filter = WorkFilter.safeParse(Object.fromEntries(params));
         if (!filter.success || params.size !== new Set(params.keys()).size)
           return send(400, { error: 'invalid_filter' });
-        return send(200, WorkPage.parse(await local.worklist(filter.data)));
+        const result = await readForSession(local.worklist(filter.data));
+        if (!result) return;
+        return send(200, WorkPage.parse(result.data));
       }
       if (local && request.method === 'GET' && request.url?.startsWith('/api/local-runs?')) {
         const cursor =
@@ -164,18 +750,22 @@ export function createApiServer(
             request.url,
           );
         if (!cursor) return send(400, { error: 'invalid_cursor' });
-        return send(
-          200,
-          LocalRuns.parse(
-            await local.list(
-              cursor[1] === 'before' ? cursor[2] : undefined,
-              cursor[1] === 'batch' ? cursor[2] : undefined,
-            ),
+        const result = await readForSession(
+          local.list(
+            cursor[1] === 'before' ? cursor[2] : undefined,
+            cursor[1] === 'batch' ? cursor[2] : undefined,
+            withCoverage,
           ),
         );
+        if (!result) return;
+        return send(200, LocalRuns.parse(result.data));
       }
       if (local && request.url === '/api/local-runs') {
-        if (request.method === 'GET') return send(200, LocalRuns.parse(await local.list()));
+        if (request.method === 'GET') {
+          const result = await readForSession(local.list(undefined, undefined, withCoverage));
+          if (!result) return;
+          return send(200, LocalRuns.parse(result.data));
+        }
         if (request.method === 'POST') {
           if (
             request.headers['content-type'] !== 'application/json' ||
@@ -195,13 +785,14 @@ export function createApiServer(
           }
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
+          if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
+          if (!(await maySubmit())) return;
           try {
-            if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
-            await local.command(input.data, role);
+            await local.command(input.data, role, attribution);
           } catch (error) {
-            if (error instanceof Error && error.message === 'ROLE_DENIED')
+            if (error instanceof Error && ['ROLE_DENIED', 'FORBIDDEN'].includes(error.message))
               return send(403, { error: 'permission_denied' });
-            return send(409, { error: 'command_conflict' });
+            return send(409, conflict(error, 'command_conflict'));
           }
           return send(200, { ok: true });
         }
@@ -236,4 +827,6 @@ export function createApiServer(
       send(500, { error: 'preview_unavailable' });
     }
   });
+  api.once('close', rehearsal.close);
+  return api;
 }

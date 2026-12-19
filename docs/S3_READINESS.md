@@ -16,6 +16,8 @@ The first exercise completed with run ID `f59e8910-5b4e-43ff-9513-6c8556536394`.
 
 The default Compose worker and API have no AWS credentials. This one-shot test uses one test identity to play both sides. It does not ingest arbitrary files or route claims to pricing. The 837 uses ISA15 T and FIXTURE version markers. It is unsuitable for partner exchange. No 999, 277CA, 835 or payment is issued by this command.
 
+The December 18 transport rehearsal code now checks the generated test route and stores transaction positions in the internal processing manifest. The outbound receipt still contains only transport metadata. The updated path has been exercised with the fake S3 adapter. The December 16 remote results above apply to the earlier version.
+
 ### Repeat with new objects
 
 After the workspace build, an authorized operator signed into the test account can run the following command. It creates five new objects per invocation. Normal builds and CI run offline simulations only.

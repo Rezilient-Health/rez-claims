@@ -8,10 +8,33 @@ export { InboundReceiptPoller } from './files/InboundReceiptPoller.js';
 export { checkEligibility } from './eligibility.js';
 export { publishSyntheticProbe } from './files/localDelivery.js';
 export { assertBalanced } from './balance.js';
-export { intakeChecks, validNpiChecksum } from './intake.js';
+export { mixedIntake, intakeChecks, validNpiChecksum } from './intake.js';
 export { syntheticAdvisor, samplePilot, type Audit } from './advice.js';
 export { reviewGate } from './reviewGate.js';
 export { requireGrant, reviewPreflight } from './reviewPolicy.js';
 export { checkFunding } from './funding.js';
 export { priceLocal, localLine } from './localPricing.js';
-export { submitReserved, type BankPort, type Payout, type BankRecord } from './bank.js';
+export {
+  dispatchReserved,
+  type BankStep,
+  type PreparedPayout,
+  type SyntheticClaimBank,
+  submitReserved,
+  type BankPort,
+  type Payout,
+  type BankRecord,
+} from './bank.js';
+export { routingOwner, syntheticRouter, syntheticSetupGaps } from './syntheticRouting.js';
+export { checkEmployerChange } from './employerHistory.js';
+export { sampleReport, projectReport } from './reportLab.js';
+export { registeredReport, firstServiceInPeriod, coverageLookup } from './registeredReport.js';
+export {
+  reservationEvidence,
+  syntheticPreparer,
+  syntheticApprover,
+} from './reservationEvidence.js';
+export { previewLineProposal } from './lineProposal.js';
+export * from './holdChecks.js';
+export * from './scheduleReadiness.js';
+export { recordedPricing } from './draftPricing.js';
+export { fixtureSite } from './routingPreview.js';

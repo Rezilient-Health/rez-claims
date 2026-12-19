@@ -35,7 +35,15 @@ Use approved identity groups to grant application roles. Keep external organizat
 | Admin | Configure integrations, maintain test inputs, run batches and handle delivery exceptions | Cannot approve claims, return specialist work or release funds |
 | Observer | Inspect records | No operational changes |
 
-A role owns the escalation. Any authorized member of that role can work it. Record the request, assigned role, finding and return in history. Returning an escalation leaves other holds in place. The reviewer must approve separately. Individual employee attribution is still pending. Synthetic batch review grants remain a prerequisite for both reviewer and specialist work.
+A role owns the escalation. Any authorized member of that role can work it. Record the request, assigned role, finding and return in history. Returning an escalation leaves other holds in place. The reviewer must approve separately. The [signed employee rehearsal](INTEGRATIONS.md) records a synthetic employee ID and acting role for each attributed event. Production directory mapping remains open. Synthetic batch review grants remain a prerequisite for both reviewer and specialist work.
+
+### Signed payment separation
+
+A reviewer prepares the payment by approving the priced claim. A different Finance employee must reserve and initiate payment. The synthetic verifier compares the directory fixture’s employee ID across sessions. Switching from Reviewer to Finance cannot authorize payment for a claim the same employee approved. A signed command needs a signed approval. An unsigned simulation cannot take over a signed approval. The independent Demo and role-only sandbox still use simulated actors.
+
+The check runs under the batch lock. A conflict anywhere in a group rolls back the entire reservation, including its audit events. On **A different Finance employee must handle payment**, route the run to another Finance employee. On a missing signed record, verify the original approval and reservation history before taking further action. Do not substitute a new approval or generate a second payout.
+
+Run `node scripts/employee-audit.mjs` against the local preview with disposable PostgreSQL to exercise same-person role changes, conflicting batches, rollback and independent reservation. The test does not authorize a bank transfer.
 
 ## Connector inventory
 
@@ -59,3 +67,9 @@ Use distinct keys and isolated roots per partner and environment. Allow inbound 
 `npm run test:exchange` uses distinct partner and worker keys on an in-memory loopback SFTP server. It tests new uploads, duplicate refusal, restricted directories, 835 pickup and a response upload. It also tests an internal HTTP simulator. Settings remain offline. No partner HTTP access is planned. A deployed SFTP service still needs per-organization isolation tests with multiple provisioned accounts, key rotation, monitoring and partner acceptance.
 
 When the schedule and transcript arrive, map each scenario to source rows, dates, units, modifiers, expected allowed amounts, escalation role and expected resolution. Record ambiguous rules for review before activating pricing. Keep source documents and sensitive data outside Git.
+
+### Test an employee mapping
+
+Open Operations → Access → Preview employee access. Each example uses a fictional claims group. A partner example carries an administrator group to show that a group alone cannot grant employee access. The preview leaves the active session unchanged.
+
+The disposable API drill signs employee type and group membership with an ephemeral key. It checks the mapped role against the session record after validating the token. Unknown groups, missing membership, conflicting roles, revoked sessions and mismatched subjects are denied. This strict single-role example applies only to simulated claims groups. The live directory contract and its handling of unrelated groups remain open.

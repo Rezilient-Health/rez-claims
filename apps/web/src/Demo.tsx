@@ -1,10 +1,25 @@
+import { receiptAge, ReceiptAge } from './ReceiptAge.js';
+import { holdAreas, paymentHold } from './paymentHold.js';
+import { eventRole, responsibility } from './demoRoles.js';
+import { EscalationWait, useReviewTime, waitOrder, WaitFilters } from './EscalationWait.js';
+import { demoTiming } from './demoTiming.js';
+import { demoFilters, emptyDemoFilters } from './queueNavigation.js';
+import { DemoIdentity } from './DemoIdentity.js';
+import { InvestigationPreview } from './Investigation.js';
 import { useEffect, useState } from 'react';
 import { Drawer, Snackbar } from '@mui/material';
 import { useQueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { NavLink, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
-import { PreviewQueue, ReviewStatus, type Claim, type Command } from '@rez-claims/contracts';
+import { NavLink, useLocation, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
+import {
+  demoRemainingChecks,
+  demoResolution,
+  PreviewQueue,
+  ReviewStatus,
+  type Claim,
+  type Command,
+} from '@rez-claims/contracts';
 import { Pipeline } from './Pipeline.js';
-import { stageLabel } from './demoModel.js';
+import { stageLabel, outstanding835s } from './demoModel.js';
 import { ClaimFlow } from './ClaimFlow.js';
 import { Icon } from './Icon.js';
 
@@ -23,6 +38,28 @@ const date = (s: string) =>
   });
 const stamp = (s: string) =>
   new Date(s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+function nextReview(c: Claim) {
+  const hold = paymentHold(c);
+  if (hold) return hold.team + ' · ' + hold.task;
+  const issue = demoResolution(c);
+  if (issue) return issue.team + ' · ' + (issue.received ? 'Review response' : issue.request);
+  switch (c.stage) {
+    case 'rejected':
+      return 'Operations · Verify duplicate';
+    case 'quarantine':
+      return 'Operations · Request corrected file';
+    case 'receipt':
+      return 'Review escalation';
+    case 'held':
+      if (c.reason === 'Check patient link') return 'Operations · Verify original 837';
+      if (c.reason === 'Check duplicate evidence') return 'Operations · Restore earlier 837';
+      if (c.reason === 'Potential duplicate') return 'Compare visits';
+      return 'Resolve hold';
+    default:
+      return 'Review correction';
+  }
+}
+
 function Badge({ claim }: { claim: Claim }) {
   return (
     <span className={'badge tone' + statuses.indexOf(claim.status)}>
@@ -32,7 +69,8 @@ function Badge({ claim }: { claim: Claim }) {
   );
 }
 
-async function load(command?: Command) {
+const demoKey = ['demo', 'claims'] as const;
+async function load(command?: Command, signal?: AbortSignal) {
   const response = await fetch(
     '/api/preview',
     command
@@ -41,13 +79,23 @@ async function load(command?: Command) {
           headers: { 'Content-Type': 'application/json', 'X-Claims-Preview': '1' },
           body: JSON.stringify(command),
         }
-      : {},
-  );
+      : { signal, cache: 'no-store' },
+  ).catch(() => {
+    throw new Error(
+      'The review service did not confirm this action. Check the latest audit trail before retrying.',
+    );
+  });
+  if (response.status === 400)
+    throw new Error(
+      'The review service did not recognize this action. Refresh to check for an updated Demo.',
+    );
+  if (response.status === 409)
+    throw new Error('This action no longer applies. Check the latest claim status.');
   if (!response.ok)
     throw new Error(
-      response.status === 409
-        ? 'This claim changed. Check its latest status.'
-        : 'Could not connect to the review service.',
+      'The review service returned an error (' +
+        response.status +
+        '). Check the claim history before retrying.',
     );
   return PreviewQueue.parse(await response.json());
 }
@@ -62,51 +110,106 @@ export function Demo() {
   const homeActivity = useMatch('/activity');
   const activity = !!(demoActivity || homeActivity);
   useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity]);
-  const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [reason, setReason] = useState('');
-  const [employer, setEmployer] = useState('');
-  const [page, setPage] = useState(0);
+  const { state } = useLocation();
+  const filters = demoFilters(state);
+  const { status, search, reason, employer, page, clock, wait, holdArea } = filters;
+  const now = useReviewTime();
+  const order = waitOrder(clock, wait, now);
+  const change = (patch: Partial<typeof filters>) =>
+    setParams(params, { replace: true, state: { demoFilters: { ...filters, page: 0, ...patch } } });
   const [selected, select] = useState('');
   const [notice, notify] = useState('');
-  const query = useQuery({ queryKey: ['demo', 'claims'], queryFn: () => load(), retry: 1 });
+  const query = useQuery({
+    queryKey: demoKey,
+    queryFn: ({ signal }) => load(undefined, signal),
+    retry: 1,
+    networkMode: 'always',
+  });
   const claims = query.data ?? [];
+  const correctionCount = outstanding835s(claims).size;
   const claim = claims.find((c) => c.id === selected);
+  const selectedHold = claim && paymentHold(claim);
   const mutation = useMutation({
-    mutationFn: (command: Command) => load(command),
+    // Never queue a reviewer decision for automatic submission on reconnect.
+    networkMode: 'always',
+    retry: false,
+    onMutate: () => client.cancelQueries({ queryKey: demoKey }),
+    mutationFn: async (command: Command) => {
+      const selected = claims.find((c) => c.id === command.id);
+      const pending = selected && demoRemainingChecks(selected);
+      if (!pending?.length || command.action !== pending[0]) return load(command);
+      let result = claims;
+      for (const action of pending) {
+        const current = result.find((c) => c.id === command.id);
+        if (!current || !current.flowActions.includes(action))
+          throw Error('Check the current claim before continuing.');
+        result = await load({ id: command.id, revision: current.history.length, action });
+      }
+      return result;
+    },
     onSuccess: (data, cmd) => {
-      client.setQueryData(['demo', 'claims'], data);
+      client.setQueryData(demoKey, data);
       if (!flow) notify(cmd.id + ' · ' + data.find((c) => c.id === cmd.id)!.status);
     },
-    onError: () => {
-      void query.refetch();
+    onError: async () => {
+      await query.refetch();
     },
   });
+  const busy = mutation.isPending || query.isFetching || query.isError;
+  function updateNotice(id: string) {
+    if (query.isError)
+      return (
+        <div className="command-alert" role="alert">
+          <strong>Claim status unavailable</strong>
+          <p>
+            This view may be out of date. Decisions are paused until the latest status is loaded.
+          </p>
+          <button
+            className="run-button"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Refresh claim
+          </button>
+        </div>
+      );
+    if (!mutation.isError || mutation.variables.id !== id) return null;
+    const latest = claims.find((c) => c.id === id)?.history.at(-1);
+    return (
+      <div className="command-alert" role="alert">
+        <strong>{mutation.error.message}</strong>
+        {latest && (
+          <p>
+            Last recorded action · {latest.action} · {stamp(latest.at)}
+          </p>
+        )}
+      </div>
+    );
+  }
   const open = (id: string) => {
-    mutation.reset();
+    if (!mutation.isPending) mutation.reset();
     select(id);
   };
-  const rows = claims.filter(
+  const { age, matches } = receiptAge(filters.age, now);
+  const cohort = claims.filter((c) => matches(c.received));
+  const rows = cohort.filter(
     (c) =>
       (!status || c.status === status) &&
+      (status !== 'Escalated' || order.matches(demoTiming(c))) &&
+      (!holdArea || paymentHold(c)?.area === holdArea) &&
       (!reason || c.reason === reason) &&
       (!employer || c.employer === employer) &&
-      [c.id, c.member, c.facility, c.employer]
+      [c.id, c.patient.name, c.patient.id, c.member, c.facility, c.employer]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
+  if (status === 'Escalated') rows.sort((a, b) => order.compare(demoTiming(a), demoTiming(b)));
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1));
   const events = claims
     .flatMap((c) => c.history.map((event) => ({ ...event, claim: c })))
     .sort((a, b) => b.at.localeCompare(a.at));
-  const reset = () => {
-    setStatus('');
-    setReason('');
-    setEmployer('');
-    setSearch('');
-    setPage(0);
-  };
+  const reset = () => change(emptyDemoFilters);
   return (
     <>
       {query.isPending ? (
@@ -120,14 +223,15 @@ export function Demo() {
       ) : flow && claims.length ? (
         <ClaimFlow
           claims={claims}
+          now={now}
           id={params.get('claim')}
           choose={(id) => {
             mutation.reset();
-            setParams({ claim: id });
+            setParams({ claim: id }, { state });
           }}
-          run={(command) => mutation.mutate(command)}
-          busy={mutation.isPending}
-          error={mutation.error?.message}
+          run={(command, onSuccess) => mutation.mutate(command, { onSuccess })}
+          busy={busy}
+          notice={updateNotice}
         />
       ) : activity ? (
         <section className="panel">
@@ -137,7 +241,9 @@ export function Demo() {
             <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>
               <Icon name="history" />
               <strong>{e.id}</strong>
-              {e.action}
+              <span>
+                {e.action} · {eventRole(e)}
+              </span>
               <small>{stamp(e.at)}</small>
               <Icon name="next" />
             </button>
@@ -152,8 +258,7 @@ export function Demo() {
                 aria-pressed={s === status}
                 className={'card tone' + i}
                 onClick={() => {
-                  setStatus(status === s ? '' : s);
-                  setPage(0);
+                  change({ status: status === s ? '' : s, clock: '', wait: '', holdArea: '' });
                 }}
               >
                 <span className="tile">
@@ -161,12 +266,44 @@ export function Demo() {
                 </span>
                 <span>
                   {s}
-                  <b>{claims.filter((c) => c.status === s).length}</b>
+                  <b>{cohort.filter((c) => c.status === s).length}</b>
                 </span>
               </button>
             ))}
           </div>
-          <section className="panel">
+          {correctionCount > 0 && (
+            <div className="panel correction-summary">
+              <div>
+                <strong>835 corrections · {correctionCount}</strong>
+                <p>
+                  FinThrive rejections across all Demo runs, including reviewed replies still
+                  awaiting correction.
+                </p>
+              </div>
+              <NavLink className="claim-button" to="/demo/pipeline?view=outbound&corrections=open">
+                View open corrections
+              </NavLink>
+            </div>
+          )}
+          <section className="panel claim-list demo-list">
+            {status === 'Escalated' && (
+              <div className="tools">
+                <strong>Longest waiting first</strong>
+                <select
+                  aria-label="Payment hold"
+                  value={holdArea}
+                  onChange={(e) => change({ holdArea: e.target.value })}
+                >
+                  <option value="">All escalations</option>
+                  {holdAreas.map((area) => (
+                    <option key={area} value={area}>
+                      {area} · {cohort.filter((c) => paymentHold(c)?.area === area).length}
+                    </option>
+                  ))}
+                </select>
+                <WaitFilters clock={clock} wait={wait} change={change} />
+              </div>
+            )}
             <div className="tools">
               <h2>
                 {status || 'All claims'} <em>{rows.length}</em>
@@ -176,11 +313,10 @@ export function Demo() {
                 <input
                   type="search"
                   aria-label="Search claims"
-                  placeholder="Claim, member or facility"
+                  placeholder="Patient, claim or member"
                   value={search}
                   onChange={(e) => {
-                    setPage(0);
-                    setSearch(e.target.value);
+                    change({ search: e.target.value });
                   }}
                 />
               </label>
@@ -188,8 +324,7 @@ export function Demo() {
                 aria-label="Employer"
                 value={employer}
                 onChange={(e) => {
-                  setEmployer(e.target.value);
-                  setPage(0);
+                  change({ employer: e.target.value });
                 }}
               >
                 <option value="">All employers</option>
@@ -201,8 +336,7 @@ export function Demo() {
                 aria-label="Review reason"
                 value={reason}
                 onChange={(e) => {
-                  setReason(e.target.value);
-                  setPage(0);
+                  change({ reason: e.target.value });
                 }}
               >
                 <option value="">All reasons</option>
@@ -210,7 +344,8 @@ export function Demo() {
                   <option key={s}>{s}</option>
                 ))}
               </select>
-              {(status || reason || employer || search) && (
+              <ReceiptAge age={age} change={change} />
+              {(status || reason || employer || search || age) && (
                 <button className="link" onClick={reset}>
                   Reset
                 </button>
@@ -239,42 +374,38 @@ export function Demo() {
                       key={c.id}
                       onClick={(event) => {
                         if (!(event.target as HTMLElement).closest('button,a'))
-                          navigate('/demo/flow?claim=' + c.id);
+                          navigate('/demo/flow?claim=' + c.id, { state });
                       }}
                     >
                       <td>
-                        <NavLink className="link" to={'/demo/flow?claim=' + c.id}>
+                        <NavLink className="link" state={state} to={'/demo/flow?claim=' + c.id}>
                           {c.id}
                         </NavLink>
-                        <small>{c.member}</small>
+                        <small>{c.patient.name}</small>
                         {c.status === 'Escalated' && (
-                          <small className="demo-mobile-reason">Escalated · {c.reason}</small>
+                          <EscalationWait timing={demoTiming(c)} now={now} />
                         )}
                       </td>
-                      <td>{date(c.received)}</td>
-                      <td>
+                      <td data-field="Received">{date(c.received)}</td>
+                      <td data-field="Facility">
                         {c.facility}
                         <small>{c.type}</small>
                       </td>
-                      <td>
+                      <td data-field="Review reason">
                         {c.stage === 'quarantine'
                           ? 'Interchange rejected'
                           : c.stage === 'rejected'
                             ? 'Duplicate'
                             : c.reason}
-                        {c.status === 'Escalated' && (
-                          <small>
-                            {c.stage === 'receipt'
-                              ? 'Review escalation'
-                              : c.stage === 'held'
-                                ? 'Resolve hold'
-                                : 'Review correction'}
-                          </small>
-                        )}
+                        {c.status === 'Escalated' && <small>{nextReview(c)}</small>}
                       </td>
-                      <td>{total(c)}</td>
+                      <td data-field="Billed">{total(c)}</td>
                       <td>
                         <Badge claim={c} />
+                        <small>
+                          {responsibility(c).closed ? 'Completed by' : 'Next'} ·{' '}
+                          {responsibility(c).role}
+                        </small>
                         {c.stage !== 'receipt' && <small>{stageLabel(c.stage)}</small>}
                       </td>
                       <td>
@@ -305,14 +436,14 @@ export function Demo() {
                 <button
                   aria-label="Previous page"
                   disabled={!current}
-                  onClick={() => setPage(current - 1)}
+                  onClick={() => change({ page: current - 1 })}
                 >
                   <Icon name="back" />
                 </button>
                 <button
                   aria-label="Next page"
                   disabled={(current + 1) * 10 >= rows.length}
-                  onClick={() => setPage(current + 1)}
+                  onClick={() => change({ page: current + 1 })}
                 >
                   <Icon name="next" />
                 </button>
@@ -337,23 +468,46 @@ export function Demo() {
               </button>
             </div>
             <h1>{claim.id}</h1>
+            <InvestigationPreview
+              claim={claim}
+              key={claim.id}
+              reasons={
+                !claim.resolved && ['receipt', 'held', 'review'].includes(claim.stage)
+                  ? [claim.reason]
+                  : []
+              }
+            />
             <p>
-              WakeMed · {claim.facility} · {claim.type}
+              WakeMed employer plan · {claim.facility} · {claim.type}
             </p>
-            <aside>
-              <strong>
-                {claim.reason}
-                {claim.resolved && ' · Resolved'}
-              </strong>
-              <p>
-                {claim.resolved
-                  ? 'The specialist cleared the original hold. See claim history for the decision.'
-                  : claim.evidence}
-              </p>
-            </aside>
+            {selectedHold ? (
+              <aside aria-label="Payment hold details">
+                <strong>
+                  {selectedHold.area} · {claim.reason}
+                </strong>
+                <p>
+                  {selectedHold.team} · {selectedHold.task}
+                </p>
+                <p>{selectedHold.impact}</p>
+                {selectedHold.parallel && <p>{selectedHold.parallel}</p>}
+              </aside>
+            ) : (
+              <aside>
+                <strong>
+                  {claim.reason}
+                  {claim.resolved && claim.stage !== 'held' && ' · Resolved'}
+                </strong>
+                <p>
+                  {claim.resolved &&
+                  !['returnResolved', 'duplicateClosed', 'held'].includes(claim.stage)
+                    ? 'The specialist cleared the original hold. See claim history for the decision.'
+                    : claim.evidence}
+                </p>
+              </aside>
+            )}
+            <DemoIdentity claim={claim} claims={claims} onNavigate={() => open('')} />
             <dl>
               {Object.entries({
-                'Member ID': claim.member,
                 Employer: claim.employer,
                 'Service date': date(claim.serviceDate),
                 Received: date(claim.received),
@@ -377,6 +531,7 @@ export function Demo() {
             <NavLink
               className="flow-link"
               onClick={() => open('')}
+              state={state}
               to={'/demo/flow?claim=' + claim.id}
             >
               <Icon name="file" />{' '}
@@ -386,30 +541,33 @@ export function Demo() {
             <p>Flow step · {stageLabel(claim.stage)}</p>
             <h3>Claim history</h3>
             <div className="row line">
-              Sample received<small>{date(claim.received)}</small>
+              837 received · FinThrive<small>{date(claim.received)}</small>
             </div>
             {claim.history.map((h) => (
               <div className="row line" key={h.revision}>
-                {h.action}
+                <span>
+                  {h.action} · {eventRole(h)}
+                </span>
                 <small>{stamp(h.at)}</small>
               </div>
             ))}
             <p className="hint">
               Actions update this synthetic workspace only. No payments or remittances are sent.
             </p>
-            {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+            {updateNotice(claim.id)}
             <div className="actions">
-              {claim.actions.map((action) => (
-                <button
-                  disabled={mutation.isPending}
-                  key={action}
-                  onClick={() =>
-                    mutation.mutate({ id: claim.id, revision: claim.history.length, action })
-                  }
-                >
-                  {action}
-                </button>
-              ))}
+              {!demoRemainingChecks(claim).length &&
+                claim.actions.map((action) => (
+                  <button
+                    disabled={busy}
+                    key={action}
+                    onClick={() =>
+                      mutation.mutate({ id: claim.id, revision: claim.history.length, action })
+                    }
+                  >
+                    {action}
+                  </button>
+                ))}
             </div>
           </article>
         )}

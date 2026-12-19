@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { investigationDraft } from '@rez-claims/contracts';
+import { browserSandbox } from './lab-db.mjs';
+import { stage } from './contention.mjs';
+import { operatorLab } from './operator-lab.mjs';
+
+await browserSandbox((lab) =>
+  stage(lab, 1, async ({ store, ids: [batch] }) => {
+    const api = await operatorLab(store);
+    const find = async (scenario) =>
+      (await store.list(undefined, batch))[0].claims.find((c) => c.scenario === scenario);
+    function plan(c) {
+      const draft = investigationDraft(c.reasons, c.escalated, c.owner);
+      assert.ok(draft);
+      return {
+        action: 'review_update',
+        id: c.id,
+        version: c.version,
+        ...draft,
+        investigation: {
+          source: c.submission.source.sha256,
+          roster: c.review.roster,
+          schedule: c.review.schedule,
+        },
+      };
+    }
+    try {
+      const c = await find('unlisted');
+      const cmd = plan(c);
+      assert.equal(cmd.owner, 'PRICING');
+      await api.staleSession('reviewer', cmd);
+      await api.denied('finance', cmd);
+      for (const patch of [
+        { owner: 'BENEFITS' },
+        { operation: 'ASSIGN' },
+        { note: 'Please check pricing.' },
+        { investigation: undefined },
+        { investigation: { ...cmd.investigation, source: '0'.repeat(64) } },
+        { investigation: { ...cmd.investigation, roster: randomUUID() } },
+        { investigation: { ...cmd.investigation, schedule: randomUUID() } },
+      ])
+        await assert.rejects(api.run('reviewer', { ...cmd, ...patch }), /command_conflict/);
+      const altered = structuredClone(c.review);
+      altered.evidence = [];
+      const change = (review) =>
+        lab.db.query('UPDATE local_claims SET review=$1 WHERE id=$2', [review, c.id]);
+      await change(altered);
+      await assert.rejects(api.run('reviewer', cmd), /command_conflict/);
+      await change(c.review);
+      assert.deepEqual(await find('unlisted'), c);
+      const attempts = await Promise.allSettled([
+        api.run('reviewer', cmd),
+        api.run('reviewer', cmd),
+      ]);
+      assert.equal(attempts.filter((a) => a.status === 'fulfilled').length, 1);
+      const pending = await find('unlisted');
+      const note = plan(pending);
+      assert.equal(note.operation, 'NOTE');
+      assert.notEqual(note.note, cmd.note);
+      assert.match(note.note, /No applicable rate was found/);
+      assert.match(note.note, /Keep the claim on hold/);
+      await assert.rejects(api.run('pricing', { ...note, note: cmd.note }), /command_conflict/);
+      await api.denied('benefits', note);
+      await api.denied('reviewer', note);
+      await assert.rejects(
+        api.run('pricing', { ...note, operation: 'RETURN', owner: 'REVIEWER' }),
+        /command_conflict/,
+      );
+      await api.run('pricing', note);
+      await assert.rejects(api.run('pricing', note), /command_conflict/);
+      const after = await find('unlisted');
+      assert.deepEqual(
+        after.updates.map((u) => u.investigation),
+        [cmd.investigation, note.investigation],
+      );
+      for (const bad of [
+        { ...cmd.investigation, extra: 'untrusted' },
+        { ...cmd.investigation, source: null },
+      ]) {
+        await assert.rejects(
+          lab.db.query('UPDATE local_review_actions SET investigation=$1 WHERE claim_id=$2', [
+            bad,
+            c.id,
+          ]),
+          { code: '23514' },
+        );
+      }
+      await api.run('pricing', {
+        action: 'review_update',
+        id: c.id,
+        version: after.version,
+        operation: 'NOTE',
+        owner: 'PRICING',
+        note: 'Manual pricing check.',
+      });
+      const manual = await find('unlisted');
+      assert.equal(manual.updates.at(-1).investigation, null);
+      assert.deepEqual(manual.updates.slice(0, 2), after.updates);
+      assert.equal(after.escalated, true);
+      assert.equal(after.claim, 'HELD');
+      assert.deepEqual(
+        after.updates.map((u) => u.acting_role),
+        ['REVIEWER', 'PRICING'],
+      );
+      assert.deepEqual(after.events, c.events);
+      assert.deepEqual(after.review, c.review);
+      assert.deepEqual(after.documents, c.documents);
+      // Even a fresh version cannot repeat the same evidence within the open escalation.
+      async function rejectRepeat(current) {
+        await assert.rejects(api.run('pricing', plan(current)), /command_conflict/);
+        assert.deepEqual(await find('unlisted'), current);
+      }
+      await rejectRepeat(manual);
+      async function handoff(role, operation, owner) {
+        const current = await find('unlisted');
+        await api.run(role, {
+          action: 'review_update',
+          id: current.id,
+          version: current.version,
+          operation,
+          owner,
+          note: 'Check the applicable schedule.',
+        });
+      }
+      await handoff('pricing', 'ASSIGN', 'BENEFITS');
+      await handoff('benefits', 'ASSIGN', 'PRICING');
+      await rejectRepeat(await find('unlisted'));
+      await handoff('pricing', 'RETURN', 'REVIEWER');
+      const returned = await find('unlisted');
+      assert.equal(returned.claim, 'HELD');
+      await api.run('reviewer', plan(returned));
+      await api.run('pricing', plan(await find('unlisted')));
+      const reopened = await find('unlisted');
+      assert.equal(reopened.updates.filter((u) => u.action === 'NOTE' && u.investigation).length, 2);
+      assert.equal(reopened.payment, 'NONE');
+      await rejectRepeat(reopened);
+      const other = await find('unknown-provider');
+      const benefits = plan(other);
+      assert.equal(benefits.owner, 'BENEFITS');
+      await api.run('reviewer', benefits);
+      const followUp = plan(await find('unknown-provider'));
+      assert.match(followUp.note, /updated provider roster/);
+      await api.run('benefits', followUp);
+      assert.equal((await find('unknown-provider')).payment, 'NONE');
+      assert.equal(
+        investigationDraft(['NOT_ELIGIBLE_ON_DOS', 'CODE_NOT_ON_SCHEDULE'], false, null),
+        undefined,
+      );
+      console.log(
+        'Assisted review gates passed for Pricing and Benefits, changed evidence, permissions and competing confirmations.',
+      );
+    } finally {
+      api.close();
+    }
+  }),
+);

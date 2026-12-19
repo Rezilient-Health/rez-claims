@@ -5,10 +5,72 @@ This runbook covers synthetic local development. Pilot operators, retention, thr
 ## Local readiness
 
 1. Start Compose and build the workspace per [local development](LOCAL_DEVELOPMENT.md).
-2. Run `npm run local:health`. The check reads Compose health, synthetic-only API configuration, intake totals and database counts. It prints no file keys, claim data, URLs or identifiers.
+2. Run `npm run local:health`. The check reads Compose health, synthetic-only API configuration, review queue schema and response time, intake totals and database counts. It prints no file keys, claim data, URLs or identifiers.
 3. Exit 0 means checks passed. Exit 1 names an unavailable check. Exit 2 flags blocked batches, failed publications, unconfirmed outbound files, rejected responses, unrecovered bank mismatches, funding waits or dead letters. Counts for running jobs and pending responses have no approved aging threshold yet. A healthy result does not establish external connectivity or prove every response is timely.
 4. Inspect `docker compose --profile app ps` for an unhealthy service. The local worker writes an empty heartbeat after successful polls. Compose checks its age every five seconds against a 30-second local threshold with three retries. If a poll fails, investigate before restarting. The API and web checks test availability separately.
 5. To stop polling during local investigation, run `docker compose --profile app stop worker`. Preserve volumes. After resolving a local cause, run `docker compose --profile app up -d --wait worker` and repeat the health check. Replaying unchanged bytes should preserve the original receipt. Use the [isolated test suite](LOCAL_EVIDENCE.md) to reproduce a failure without modifying the workspace history.
+
+### Investigate payment evidence flags
+
+The health check counts affected claims. A single claim can appear under several checks. Do not add the counts together. Open **Operations → Reports → Payment evidence** to find affected claims. Choose **Missing batch approval** or **Missing actor ID** to narrow the list. Counts reflect the selected source and receipt dates. Filtering evidence cannot change the totals or unlock a download.
+
+Use **Check payment** for the exact claim and run. In **Finance review**, compare the approval and reservation timestamps, recorded amounts and actor ID availability with **Audit trail**. A recorded actor ID alone does not verify the approval. **View payment batch** opens the run for comparison with the original approval list. If the claim and run cannot be verified together, refresh before proceeding. Review stays required while approval, reservation or remittance evidence is disputed.
+
+- **Batch approval list missing** means the reservation refers to a group with no matching approval list in its own run. Compare the original run, trace and group approval audit. An approval from a different run cannot substitute for that list.
+- **Approval or reservation actor ID missing** means a posting lacks the recorded identity needed to verify who performed that step. Check the original approval and reservation history. Do not assign the current operator to an earlier posting.
+- **Shared bank reference** means multiple claims use one bank reference. Select **Check payment** and compare the listed claim histories with the bank statement. Verify dispatch, settlement and return references before continuing. The daily report checks for overlaps across runs before applying receipt date and source filters. A filter can hide the other claim but cannot clear the hold. An accepted dispatch and settlement on the same claim may share a reference.
+- **835 history** can reflect a failure to verify the underlying reservation even when an acknowledgment is recorded. Check the payment evidence before attempting another delivery.
+
+In **Operations → Overview → Operational alerts**, select **Finance**. An approval audit conflict with missing posting identities names the affected step. A single alert covers both steps if both IDs are missing. Select the alert to open the payment for that claim and run. **Back to alerts** returns to the same team and page. Alerts opened from **Run tools** return to the run instead.
+
+The alert carries only the names of the affected actions. The payment view reads current evidence. If the missing ID warning has cleared, review the updated status and audit history before proceeding. Other discrepancies can still block payment.
+
+Keep the original history intact. Recover only from verified matching records. If they are unavailable, leave the hold in place.
+
+Run `node scripts/local-review-smoke.mjs` after refreshing the local web app. Chromium allows only same-origin GET requests. For each missing approval or actor category present in the Finance report, the check compares every payment link with the current overview and opens one affected claim. It checks the evidence and page width at 320, 660 and 1440 pixels. For missing actor IDs it also checks every Finance alert against the report, opens the flagged postings and verifies return to the same team and page. It also requests the full payment register for each ready run flagged for missing batch approval, approval audit or bank history issues. Each request must return HTTP 409 without an attachment. The browser checks representative held registers for visible ledger rows and unavailable totals and exports. A count of zero skips navigation for that category. Use the [isolated alert drill](LOCAL_EVIDENCE.md) to exercise both cases on demand.
+
+## Check the main review queue
+
+For a held claim with an earlier comparison, choose **Claims reviewer** under **Filter by Team** and **Prior claim changed** under **Review reason**. Select **Review changes** to open History at the previous and current status. Choose **Reassess comparison**, inspect both submissions, select a finding and save. **Back to review queue** preserves the filters. The task clears after all changed comparisons are reassessed. The claim stays on hold until a separate resolution. If verification fails, Operations must review the original evidence.
+
+Run `node scripts/local-refresh-smoke.mjs` against the local synthetic app to compare one queue and alert request pair, three simultaneous pairs and a final single pair. The script checks response status, schema and cache policy and prints elapsed milliseconds and counts. Aging alerts can change during this test. If the workspace includes disputed registers, it also requests two queue reads, one Finance alert page and four copies of the same blocked register concurrently for up to three runs. Every download must return HTTP 409 with no attachment.
+
+The local API groups matching requests received within 20 milliseconds before opening a database snapshot. The role, employee, workspace and simulation session must match. Alert filters can share evidence as described below. A register and its claim audit can share the underlying batch read. The API verifies each request independently, checks access again after the read and builds each download separately. Once a read starts, later requests take a new snapshot. No response is cached.
+
+For a queue or payment export read, a lost connection within the first five seconds permits one fresh read after rechecking access. An invalid result, a transaction timeout or a pool timeout never triggers this retry. The API logs the failure category and elapsed milliseconds without claim identifiers. Look for `review_queue_read_failed` or `payment_export_read_failed`. HTTP 503 indicates that the service could not complete the read. HTTP 409 means verification failed. If a payment export fails, keep the hold and inspect the evidence before proceeding. No write, payment or acknowledgment is retried by this path.
+
+The home page reads the Operations overview at `/api/operations`. A successful `/healthz` response alone does not verify the queue. Check `queueClaims`, `queueRuns` and `queueMs` in the local health report. A failure at `review_queue_api_version` means the API is missing claim revisions. Verify migrations and Demo history before updating local services. Preserve the existing database and volumes.
+
+A temporary connection or server failure shows the last recent queue with its refresh time. The queue retries automatically. Access errors, a changed role and invalid responses hide the records and dismiss the review reason. On return from a claim, the queue reads a new snapshot using the saved filters. An open review reason follows the current evidence for its claim. Run `node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs` to rehearse cancellation, changed evidence and denied access in isolated browser fixtures. Claim actions still require fresh claim data and server-side checks. Demo has its own walkthrough records.
+
+## Verify Demo history before a handoff
+
+After building the current checkout, run `npm run demo:verify` with the local Compose app running. The command reads the synthetic API volume, replays the journal in memory and compares the full queue with the local web preview. It rereads the journal to detect concurrent updates. It does not create a missing journal, restart services or modify the volume.
+
+A successful check reports claim and action counts, generated step counts and a SHA-256 fingerprint. Retain the fingerprint separately. Before resuming an unchanged session, run `npm run demo:verify -- <saved-sha256>` with the previous value. A fingerprint change can also reflect legitimate new actions. Check the audit trail before accepting a new baseline. The check cannot independently prove authorship or detect matching rollbacks without a trusted earlier fingerprint.
+
+A failure exits 1 and names the failed check. For `journal_changed`, finish in-flight work and check again. For `journal_read`, check Docker access and whether a walkthrough action has ever been saved. For replay, fixture or queue mismatches, preserve the volume, confirm the running build and inspect the discrepancy before restarting. Do not replace a missing journal with an empty file.
+
+### Rehearse Demo recovery
+
+1. Run `npm run demo:verify` after the last walkthrough action. Keep the reported journal fingerprint.
+2. Run `npm run demo:backup -- <journal-sha256>` with that fingerprint. The command verifies the running preview again and creates a private, unencrypted synthetic snapshot in the ignored `.local/demo-backups/` folder. It refuses to overwrite an existing snapshot. Store the returned **snapshot** fingerprint separately. This second fingerprint covers the journal, snapshot version and expected queue digest.
+3. Run `npm run demo:restore-test -- <snapshot-sha256>` from a built checkout. This works offline. The command verifies the file, restores into a new temporary directory, compares the resulting claim histories and available decisions, and retries the last command for each claim with history to verify stale revisions are rejected. It checks that the journal stayed unchanged and removes the temporary copy. The retained snapshot stays in place.
+4. If verification fails, preserve both the snapshot and its independent fingerprint. Confirm which build produced the snapshot. Changed fixtures or workflow projections can also cause a mismatch. The rehearsal never replaces the running API volume and does not restore Operations data.
+
+Use `node --test scripts/demo-recovery.test.mjs` to exercise recovery and continuation through reviewer, Finance and 835 decisions. Use `node scripts/demo-handoff.mjs` for the desktop and phone scenario with a lost provider request response. Both use disposable synthetic data.
+
+## Local archive verification on restart
+
+Keep the worker stopped and pause operator actions while restoring a matching database and file snapshot. On startup the worker reads each linked local rehearsal archive, including intake rejections and partially linked runs. It checks the receipt, any parsed claim's source identifiers, the stored size and the SHA-256 of the actual bytes. The worker derives each filename from the digest. It never follows a database path. Unlinked inbox files and S3 runs are outside this check.
+
+The event `local_archive_preflight_failed` means the worker stopped before polling, pricing or publishing. Keep the affected snapshot intact. Recover the matching originals from a verified backup, then restart the worker and check its heartbeat and pending publications. Never regenerate evidence from the claim preview or change a recorded digest to fit a file. The API runs separately and this startup check does not lock it. Confirm the receipt, payment and remittance audit history before resuming manual actions.
+
+### Retained local outbound files
+
+The local folder rehearsal retains published files. Startup compares each journaled document's payload digest with the recorded hash and the retained bytes. A pending document may have no file yet or an identical file from an interrupted delivery. A sent document must have a matching file and exactly one worker publication event. A pending document must have no success event. A prior success on a pending document blocks the retry before transport and again when committing the confirmation. Preserve conflicting audit history for investigation. The event `local_publication_preflight_failed` means processing stopped. Preserve the database and folders, compare their backup timestamps and restore a consistent snapshot. Do not reset the sent flag or generate a replacement payment. Run `node scripts/delivery-backlog.mjs` to reproduce the check with disposable fixtures.
+
+This check only reads known document keys. It does not enumerate unrelated files or assume remote HTTP, SFTP or S3 destinations retain files after pickup.
 
 ## Alert routing for review
 
@@ -19,11 +81,13 @@ These are proposed responsibilities. No on-call assignment, notification deliver
 | Poll failed, archive mismatch or missing 999 for receipt | Engineering and exchange operator | Pause affected processing. Preserve original bytes and receipt evidence. Confirm source revision, archive checksum and prior acknowledgment history. Verify access and queue state before any replay. Live 999 aging requires the agreed partner deadline. |
 | Stale lease or dead letter | Engineering | Check age, attempts, audit actions and prior effects. Use the tested lease recovery policy only after expiry. Never reset attempts, assign a fresh identity to bypass deduplication or repeat an uncertain external effect. Escalate exhausted jobs for explicit disposition. |
 | Unconfirmed outbound or missing, rejected or mismatched response | Exchange operator and partner contact | Compare recorded controls and delivery status with authorized partner evidence. Do not resend on a timeout alone. A write-only bucket cannot confirm an existing object's contents. Resolve mismatches before clearing alerts. |
-| Aging claim or unresolved eligibility | Claims reviewer | Review dated roster evidence, source version, duplicates and holds. Escalate missing inputs to the roster or contract owner. Disposition requires an authorized reviewer. |
+| Duplicate evidence mismatch | Operations | Compare both archived 837 submissions and intake acknowledgments with the recorded separate encounter decision. Pause release and investigate any missing or changed evidence. Refresh the claim, register and affected report after authorized recovery. A missing comparison cannot be cleared by approving the payment. |
+| Patient link mismatch | Operations | Compare the original 837 receipt, individual token, submitted payer and patient registry entry. Keep approval and payment paused. Never infer a patient from shared subscriber coverage. Escalate source discrepancies for authorized correction. Refresh and confirm the warning clears before resuming. |
+| Aging claim or unresolved eligibility | Claims reviewer or current specialist | Review dated roster evidence, source version, duplicates and holds. Escalate missing inputs to the roster or contract owner. Disposition requires an authorized reviewer. |
 | Funding shortfall or repeated payment request | Finance | Hold the whole run. Verify employer and payee scope, existing reservations and the authorized balance. Recheck after replenishment with a distinct approver. Do not partially release. |
 | Reconciliation break or return | Finance and engineering | Compare bank confirmation, unique payment trace, settled amount and 835 total. Preserve ledger history. A technical acknowledgment cannot establish bank settlement. Escalate discrepancies for approved correction. |
 
-Only local worker poll failures, service readiness and journal counts are observable here. Live alert thresholds, scheduler, notification routing, authenticated corrections and runbook drills remain pending. Record times, opaque incident references and resolution evidence in approved systems. Keep patient and claim data out of logs and chat.
+Local health checks cover worker polls, readiness and journal counts. Operations also displays claim, exchange and payment alerts from synthetic runs. Live alert thresholds, scheduler, notification routing, authenticated corrections and runbook drills remain pending. Record times, opaque incident references and resolution evidence in approved systems. Keep patient and claim data out of logs and chat.
 
 ## Before partner testing
 
@@ -45,20 +109,177 @@ Choose **Open worklist · All runs** in Local claims to find stopped batches, pu
 
 ## Test thresholds and alert ownership
 
-Expand **Operational alerts** under Local claims to change the three limits for the current browser. The feed refreshes every 15 seconds. The CLI accepts the same limits through environment variables. Values are whole minutes from 1 through 999999. The synthetic defaults are 1440 minutes for reviews, 60 for delivery, reply and reconciliation, and 5 for overdue jobs and S3 demo inactivity. These are test settings only.
+Expand **Operational alerts** on the [Operations overview](http://127.0.0.1:4311/operations) or under Local claims to change the three limits for the current browser. The feed refreshes every 15 seconds. The CLI accepts the same limits through environment variables. Values are whole minutes from 1 through 999999. The synthetic defaults are 1440 minutes for reviews, 60 for delivery, reply and reconciliation, and 5 for overdue jobs and S3 demo inactivity. These are test settings only.
 
 ```sh
 CLAIMS_REVIEW_MINUTES=30 CLAIMS_RESPONSE_MINUTES=15 CLAIMS_WORKER_MINUTES=2 npm run local:health
 ```
 
-Review age is measured from receipt. Response age starts at publication. Reconciliation age starts at the later of acceptance and settlement. A stopped S3 worker alerts only when work is waiting. Deliberate idle runs remain readable. A stopped run, failed publication or reply, negative response, bank mismatch, dead letter or funding wait triggers review immediately. CLI exit 2 includes overdue items. No external notification is sent.
+**Delivery overdue** lists the pending document types together for each claim. For TA1 or the 999 and 277CA, aging begins at claim receipt. Check each listed response against the original file and publication history. A missing or conflicting required acknowledgment can trigger **Acknowledgment mismatch** even without a pending document. For an 835, aging begins at the configured initiation or settlement event. Later settlement cannot restart an initiation clock. The time displayed is the oldest overdue trigger. Verify the existing document and destination, then confirm the alert clears after the worker records publication. Never create a second document to clear the alert.
+
+Review age is measured from receipt. For a sent 835 without a matched reply, **Response overdue** measures time since publication. When the synthetic HTTP or SFTP exchange archives a verified reply, the worklist switches from **Response pending** to **Confirm 835 reply**. The missing-response alert clears. **835 confirmation overdue** uses the same configured response limit with a new clock starting at receipt. Operations compares the archived result to the sent document, then a signed administrator records the response. Missing or disputed evidence routes to **Remittance mismatch**. No repeat delivery or payout is needed for a pending confirmation. The worklist age filter continues to measure time since claim intake. Reconciliation age starts at the later of acceptance and settlement. A stopped S3 worker alerts only when work is waiting. Deliberate idle runs remain readable. A stopped run, failed publication or reply, negative response, bank mismatch, dead letter or funding wait triggers review immediately. CLI exit 2 includes overdue items. No external notification is sent.
+
+Choose **Suggested team** to filter all matching alerts before pagination. Reviewer handles overdue reviews until escalation. An open escalation follows the responsible Benefits or Pricing team through transfers. A note leaves the alert with that team. Returning the claim to review restores the Reviewer alert. The original receipt clock continues throughout. Benefits also handles roster checks and Pricing handles rate checks. An exhausted pricing job keeps its immediate Engineering alert. When the resulting technical hold ages, Operations gets the overdue review and can inspect the [linked recovery workflow](OPERATIONS_WORKSPACE.md). Finance reviews reservations, funding, settlement, returns and reconciliation. Engineering investigates stalled jobs and runs. Operations checks exchange documents and import versions. Each row suggests the next check. The timestamp is the supporting event time, which can precede discovery of a mismatch. Open the row for claim or run evidence. In Local claims, use **Alert scope** to narrow the list to a single run. These suggestions do not assign cases, grant access or send notifications.
+
+Simultaneous team requests can share one database snapshot when the session, workspace, thresholds, run and page match. Each request still checks access. Later refreshes read new evidence. On a quiet local workspace, `node scripts/local-review-smoke.mjs` compares three rounds of concurrent team totals with the full count using a one-minute review threshold for those requests only. If totals change, check for new activity or a threshold crossing before investigating routing.
+
+### Reprocessing paused
+
+A new local replay saves the original claim, batch, receipt and SHA-256, scenario, both reference versions, audit event, timestamp and operator ID when available. PostgreSQL records this evidence in the start transaction and rejects changes or deletion. The worker compares it with the current records before intake. Operations suppresses claim links when those records disagree. The run ID still opens its audit history.
+
+For a completed run, open **Operational alerts** and filter by **Operations**. **Replay evidence conflict** appears once per affected run and shows when the replay started. Check the listed differences in the source, receipt, reference versions, start event or operator. Authorized users can open **Review run audit**. The alert clears when the original evidence agrees again. Earlier runs without independent evidence stay unverified.
+
+Older replay runs retain their claims and audit entries. They have no independent snapshot of the source at the time of the request, so their comparisons are unavailable. Do not backfill historical evidence from the current link. The database migration must precede the updated API and worker. This check protects local consistency and cannot authenticate an externally supplied backup.
+
+In **Replay comparison**, choose **Inspect stopped run**. If the replay check failed, use **Review run audit** to search by run ID even when intake has not created any replacement receipts. Compare the original exception, the replay start and the intended reference version with the retained records. Confirm there is exactly one start from the local operator. An individually attributed start must belong to an administrator. Legacy sandbox starts can have no individual attribution.
+
+Keep the run paused when records conflict or the original no longer qualifies. Preserve the original and recover the matching evidence in isolation. Do not construct a missing event or launch another replay as a workaround. Once the evidence is verified, an administrator can retry the same run. The worker checks it again before preparing any files. Repeating an identical start with the same run ID is idempotent. A new run ID requests a separate rehearsal.
 
 ## Isolated drills
 
 With the local Compose database running, build the current workspace before using these commands. The scripts connect to the local test stack on loopback port 54329, create UUID-named drill databases and temporary file trees, and remove just those resources in cleanup. They do not restore over the working database. On interruption inspect the generated drill databases before cleanup.
 
+- `node scripts/alert-browser.mjs` checks both 835 triggers, delayed intake acknowledgments, publication recovery, specialist transfers, mobile navigation and Finance evidence holds.
+- `node scripts/pricing-job-browser.mjs` checks stale worker recovery, an exhausted job after restart, separate Engineering and Operations alerts, and a linked local replay.
+
 - `npm run test:load -- 15` exercises 210 submissions. The argument selects 1–100 batches of 14. Each batch includes four competing commands for each of approval, reservation, initiation and settlement. Look for zero dead letters and one remittance per batch.
-- `npm run test:restore` stops its generated workload after settlement, dumps PostgreSQL to memory and restores into a second database. It compares the corresponding file hashes, replays the confirmation and confirms that exactly one 835 publishes. It does not create a retained backup of the shared environment.
+- `npm run test:restore` stops its generated workload after settlement, dumps PostgreSQL to memory and restores into a second database. It compares the corresponding file hashes and deliberately changes one fee entry, then one roster hash in the disposable restore. Each fault must flag 11 claims and prevent reservation and 835 publication without consuming an approval. The test restores each original value, verifies cleared alerts and unchanged claim records, then replays the confirmation and confirms exactly one 835 publishes. It does not create a retained backup of the shared environment.
+- The restore suite includes `node scripts/replay-restore.mjs`. It restores a corrected envelope and a pending pricing exception. It checks that original records and archived bytes survive, that the same audit event links only the corresponding claims, and that missing or duplicate starts, wrong employee IDs or roles, changed receipt hashes, detached or substituted source claims and changed reference versions stop file preparation. The test changes only the disposable restore.
+- The restore suite also runs `node scripts/dispatch-restore.mjs`. A separate loopback bank accepts a simulated $125 instruction while the claims service loses its reply. After restore, the reviewer cannot trigger a bank lookup. Finance can check the existing authorization. A missing result keeps funds reserved. Two simultaneous checks must produce one initiation, and settlement requires a confirmed bank record. The drill verifies one bank submission, one published 835 with a matching file hash and one reconciliation under each timing option.
 - `node scripts/reference-drill.mjs` tests isolated proposal import, conflict handling and repricing with a new version.
 
 Production retention, encryption, backup scheduling, alert routing, recovery time and recovery point targets require operational sign-off.
+
+### Approval and reservation checks
+
+In Operations → Payments select the run. **Ready for reservation** means a reviewer approved the claim and Finance has yet to reserve funds. **Waiting for funds** leaves the same approval pending. **Reservation matched** means one reservation agrees with the reviewed total and the approval was consumed. Check settlement and return status separately.
+
+From [Finance alerts](http://127.0.0.1:4311/operations?alerts=0&alertTeam=Finance), open the claim and select **Review reservation details**. **Batch approval missing** means at least one reservation trace has no original approval list for that run. A missing list can occur on older runs or when an unrelated trace was recorded. **Reservation mismatch** flags a conflict involving a saved approval, the payment events or the audit record. In either case, keep the payment paused. Do not recreate the original approval from current claim totals. Ask Finance for the original evidence.
+
+If the page flags approval or reservation evidence for review, open the claim history and compare approval, reservation and pricing evidence. Escalate discrepancies to Finance and engineering. Preserve the audit trail. Retrying with a different amount or generating a new payment can duplicate the obligation.
+
+The local result outbox uses the unique APPROVE event and its consumed_at timestamp. The reservation transaction checks the pinned price, the approval and available funds before consuming that event. Rejected batches roll back together. No background worker initiates payment. Legacy local approvals may have a null recorded amount and still require fresh pricing validation.
+
+### Find where a run stopped
+
+Open the stopped run from the worklist. The detail page shows the number of linked submissions, the last failed step and a suggested check. The stage describes where processing stopped. It does not establish the root cause. Historical failures may have only the general message.
+
+| Step | Check before retry |
+| --- | --- |
+| Input preparation, listing or reading | Confirm the generated fixture is unchanged and the worker can read its folder. |
+| Archive write, verification or read | Check storage capacity, access and copy integrity. Preserve both copies if they differ. |
+| Receipt storage | Check database availability after the archive was verified. |
+| Claim linking | Check worker and database health. Partial runs retain committed receipt IDs. |
+| Pricing | Check the pinned proposal, eligibility snapshot and pricing jobs. |
+| Test exchange | Review transfer evidence and verified object versions. |
+
+An administrator can retry the same run once the issue is corrected. The synthetic sandbox also permits retries. The active warning clears on retry. The STOPPED_AT_ event remains in the audit history. Only fixed stage names are stored. Check for another failure and confirm the expected count before continuing review.
+
+Run `npm run test:restore` to rehearse both database restore and a worker interruption after two submissions. The second exercise introduces a temporary database constraint inside a new disposable database. It checks that a reviewer cannot retry, then verifies the administrator retry and unchanged original links.
+
+### Restore with a payment exception
+
+The third restore exercise captures a two-claim reservation with one deliberately detached trace, plus an independent settled claim. The restored worker must leave both affected 835s unpublished, report both claims under **Reservation mismatch** and continue the independent delivery. A restart must preserve the failure and avoid duplicate audit records. The test then reverses its own injected fault in the temporary database and checks all three original document IDs, file hashes and payment postings.
+
+Outside this drill, preserve the approval, trace, bank records and original bytes. Ask Finance and engineering to investigate. Do not rewrite event history or issue a replacement payment. Preflight checks run before publishing, and the database verifies the 835 again before recording delivery. If evidence changes between those steps, a file may already exist. Compare its digest and partner receipt before retrying.
+
+### Local outbound backlog
+
+Each local worker poll reads up to 100 new documents and eight retries from one database snapshot. New files go first. Repeated failures move to the back of the retry queue, including across restarts. The first failure timestamp and its audit event remain stable until delivery succeeds. These page sizes are local tuning choices. S3 demo failures still require an explicit retry.
+
+Run `node --throw-deprecation scripts/delivery-backlog.mjs` with the built workspace and local PostgreSQL. A simulated outage checks rotation and fresh work during recovery. A separate disposable run checks that a database snapshot behind the filesystem catches up across multiple pages without replacing existing files.
+
+### Archive failures after startup
+
+Immediately before each local acknowledgment or 835 publication, the worker verifies the original archived input again. If the linked file is missing, altered or inconsistent with the receipt, the response stays pending. Other claims can continue. **Pickup failed** can indicate an archive problem as well as an unavailable delivery destination. Check the receipt and backup before investigating the destination. The worker retries the existing document ID after recovery. Do not manually resend a second copy.
+
+### Synthetic intake acknowledgments
+
+A bad interchange or reused interchange control produces a TA1. Other synthetic submissions receive a 999 for syntax and a 277CA for the claim outcome. For example, an exact duplicate passes the syntax check and receives a rejected claim acknowledgment. A possible duplicate enters review. Neither response authorizes payment.
+
+The worker checks the receipt, initial intake event and complete response set before delivery and again before confirming publication. A mismatch holds the affected pending responses. Check the original receipt and intake history, preserve conflicting records and recover matching evidence before retrying. Run `node scripts/acknowledgment-drill.mjs` to test these cases locally. These files are synthetic JSON. Licensed transaction maps and partner acceptance are still required.
+
+A published acknowledgment also needs a matching payload digest, a sent timestamp and a single worker success event for that exchange. The service verifies this evidence before approval, simulated payment actions and 835 publication. Even if every visible response says sent, a missing member of the required pair blocks the decision. When the reviewer sees **The intake acknowledgments could not be verified**, ask Operations to compare the original 837 receipt, both responses and the publication history. Recovery does not approve or pay the claim.
+
+### Missing 835 after recovery
+
+If Operations shows **835 response · Verification required**, preserve the original files and journal. Compare the payment event with the run's 835 timing. An initiated transfer requires a document when timing is initiation. Settlement requires one under either setting. A missing document can trigger this warning even when the remittance status and publication history are also absent. Verify the archive and restore the corresponding records together before resuming. Do not create a replacement payout or infer gateway acceptance from settlement.
+
+Open **Review 835 evidence** on the claim. Finance compares missing approval and reservation identities with the original posting audit. Operations checks any missing 999 acceptance against the archived reply, timestamp and acceptance event. A claim can appear under both teams in the Review queue. Clearing one finding can expose another. A recorded event alone does not verify the full reply. Keep the original payment and 835 intact.
+
+Run `node scripts/remittance-conflict-browser.mjs` against the isolated browser test database to exercise separate and simultaneous gaps, team filters, mobile review and restoration of the generated evidence.
+
+A reconciled claim with disputed response history blocks the registered report for the run, even outside the selected period or after a bank return. A pending or rejected reply still needs follow-up and does not erase a recorded settlement.
+
+### Employer history needs verification
+
+When a local group revision, membership link or corresponding audit record fails verification, the employer directory and setup writes stop. Registered reports and their CSV downloads also stop, even for filtered periods. The whole directory is checked because a missing or reassigned member can affect attribution across employers. Claim review remains available. Roles that normally receive coverage labels see **Coverage needs verification** until the evidence is recovered.
+
+Preserve the database and compare the original group history, revisions, dated route coverage and audit events with the retained backup. Restore the matching evidence together. Recheck the directory, coverage labels and report before using an export. Do not infer ineligibility or create replacement enrollments to clear the warning.
+
+The local check validates structure and audit linkage. The current audit record does not contain a signed copy of the payload. A coordinated rewrite that leaves valid relationships, or loss of both a final revision and all its audit evidence, requires an independent backup or manifest to detect.
+
+### Recovery across database time zones
+
+Application PostgreSQL sessions use UTC, including on a host with a regional default time zone. This affects new sessions only. If work is missing from an age-filtered queue after a restore, compare database time with original event timestamps and the retained evidence before retrying. Do not adjust stored timestamps by a fixed offset. Earlier records require separate verification.
+
+The default `npm run test:restore` uses the Compose PostgreSQL service. With local PostgreSQL 16 tools on the path, `CLAIMS_RESTORE_LOCAL_PORT` can point the drill at a disposable loopback cluster with the same synthetic test credentials. The drill creates randomly named databases, sets the first source database to the America/Denver time zone and verifies event visibility after restore. It never changes the cluster default.
+
+The drill retains a separate SHA-256 digest of the quiescent synthetic membership directory, claim-to-person links, dated revisions and audit metadata in memory. It compares this evidence before starting the restored worker. A real deployment would need an independently protected manifest and an approved recovery procedure. No production backup service or automatic validation of arbitrary restores is enabled.
+
+### Verify a synthetic recovery handoff
+
+Start local PostgreSQL and build the workspace. Run `npm run recovery:prepare` from the repository root. It generates a fresh 14-submission drill, a two-year enrollment transfer and three additional synthetic family files in a disposable database. It never copies the running preview. The command retains a PostgreSQL dump and exchange files under `.local/recovery/<id>/` and a separate manifest under `.local/recovery-manifests/`. Both locations are ignored by Git.
+
+Keep the printed `npm run recovery:verify -- <fingerprint>` command separately from those files. Run it from the same checkout in a fresh shell using the same PostgreSQL major version. The verifier checks the manifest against the retained SHA-256 fingerprint, validates the dump and every archived file, then restores a temporary copy. It verifies enrollment links and the original worker archive checks before closing the copy. Repeating verification leaves the saved backup intact.
+
+Only verify locally generated synthetic handoffs whose original fingerprint you retained. A fingerprint supplied alongside an unknown dump cannot establish its origin. This is a local consistency exercise with no signing authority, retention service or production restore permissions. For a failed check preserve both directories, check the local PostgreSQL service and compare with the original retained command. Never generate a replacement fingerprint to bypass a mismatch.
+
+Version 2 handoffs also stage one simulated $125 settlement with the 835 waiting for publication. Verification checks the original register, pending document ID and payload digest before starting work in the temporary copy. It runs the worker, closes it, starts a new worker and checks again. Both passes must show one settlement, one 835 file and one publication audit entry. No claim, ledger or payment in the running preview is changed. Version 1 handoffs retain their original archive and membership checks only.
+
+Version 3 adds 12 indexed claims in three mixed files plus a duplicate delivery of the first file. The subscriber has one claim. The dependent has eleven claims across two history pages. Both share subscriber coverage. The backup records a digest of their original and duplicate receipt views and their separate histories. The verifier compares those views before resuming the pending 835 and after each worker pass. It checks all 12 identity links and confirms that the indexed encounters have no adjudication jobs. No family details appear in the status summary.
+
+Version 4 adds an open Pricing escalation on a separate held claim. A synthetic reviewer confirms the referral and a specialist confirms a note. The verifier checks the team, hold, unpaid state, source 837 digest, roster, schedule and review history before resuming work and after both worker passes. It compares the persisted actions and audit records with the separately retained fingerprint. Version 4 and later show **Open escalation verified**. This result covers the generated example only.
+
+Version 5 adds four simulated bank instructions. One awaits confirmation, one awaits settlement and two were rejected. Finance has reviewed one of the rejections. The verifier checks each claim before starting the restored worker and after both passes. It compares the original reservations, references, authorization times, claim events and employee audit records against a separate digest. All four claims must remain unpaid and have no 835. **Bank instructions verified** applies only to these synthetic records. If the check fails, retain the original handoff and compare its evidence in isolation before any further action. Do not resubmit a payout to recover a missing response.
+
+Version 6 adds a provider mismatch assigned to Benefits. A specialist records an assisted finding and a manual follow-up. The claim moves to Pricing and back to Benefits. The verifier checks all five actions, the original 837, roster and schedule references, the audit records and the unpaid hold. In the disposable restore it tries to repeat the finding at the current claim version. Pricing must be denied because Benefits owns the escalation. Benefits must be blocked from repeating the existing finding. The verifier compares history before and after both attempts, then repeats the checks after each worker pass. **Specialist follow-up verified** appears for successful drills from version 6 onward.
+
+Version 7 adds a signed comparison between a held possible duplicate and its earlier submission. The verifier looks up both claim IDs, checks that they return the same audit event and compares the reviewer finding, employee attribution, original evidence and saved claim pair against the retained fingerprint. It checks that the pair stays out of the picker and the duplicate remains unpaid and on hold before resuming the 835 and after each worker pass. **Prior claim comparison verified** appears only after these checks pass. Earlier versions make no claim about this evidence.
+
+Version 8 records a reviewer finding before the earlier claim is paid and a linked reassessment after simulated settlement. The verifier checks both signed events from each claim, their employee attribution and the link between revisions before and after each worker pass. The held duplicate must remain unpaid. The recovery panel shows **Original finding and reassessment verified from both claims** only for a successful version 8 drill.
+
+If review evidence differs, preserve both copies and inspect the original hold, referral, specialist notes and transfer history in the isolated database. Keep the claim on hold. Never recreate a note, reassign the claim or release a payment to make the check pass.
+
+If the check fails, keep the original handoff intact. Verify the retained fingerprint and matching application version, including the generated fixture definitions. Review the family index and archive in an isolated copy. Never repair a restore by creating replacement patients or assigning a subscriber's identity to a dependent.
+
+### Recovery status in Operations
+
+In the local sandbox, **Operations → Tests → Recovery drill** shows the last recorded verification time and outcome independently of the selected scenario run. **Refresh result** reads the summary again. It cannot start a restore. A failure replaces the previous success. A missing record shows an empty state, and an unreadable record shows a warning. The time matters if a process was interrupted before it could save a new result.
+
+The verification command atomically replaces `.local/recovery-status/latest.json` containing only the outcome, completion time and successful drill version. The local API gets a read-only mount of that status directory. It has no mount for the retained backup or manifest. This summary is an unsigned local observation and does not constitute partner acceptance, independent verification of an external backup or funding approval.
+
+On the Operations overview, **Back to alerts** restores the team filter and page after claim review. Refreshing the overview keeps both values. The same page can show different claims as alerts resolve. Close the panel to clear the alert parameters from the URL.
+
+### Verify a bank reference across runs
+
+In **Operations → Payments**, search by the full reference. An accepted bank instruction can appear before settlement. A rejected instruction also retains its reference. If the search shows **Missing local authorization**, use **Open original claim and history** to inspect the hold. This bank reference is investigation evidence and carries no settlement credit. Only the owning claim can post a settlement against an accepted instruction, after Finance verifies the bank confirmation. A return must use a separate reference.
+
+An imported statement row marked **Authorization on hold** cannot be posted. Select **Inspect bank hold** to find the affected claim across runs. Other statement rows are checked independently.
+
+If the same reference appears on multiple claims, pause both and compare the original bank records. An uncertain instruction stays reserved. Use **Check bank confirmation** to look up that instruction without submitting it again. Reusing a reference for a different settlement, mismatch or return is blocked even across runs.
+
+Run `node scripts/dispatch-references.mjs` with the local lab database available to test these cases in an isolated database. The drill checks both sides of a restored conflict and waits for two transactions to contend for the same reference before releasing them.
+
+### Test bank confirmation and rejection
+
+In the signed loopback rehearsal, open **Finance** alerts and review the affected claim.
+
+- **Bank instruction found without local authorization** means the test bank returned a matching claim and amount during the preflight check, but the local record has no authorization. This can happen when a restore predates the bank instruction. The claim stays reserved and is listed under **Bank history conflict** for Finance. Compare the bank reference in the claim audit with the original authorization and statement. No new instruction or 835 is created. A retry cannot clear the hold. Resolution requires independent evidence and an approved recovery procedure.
+- **Bank confirmation pending** means authorization was recorded but the result is uncertain. Keep the funds reserved. **Check bank confirmation** requests a lookup only. It cannot create a new bank instruction. If the lookup stays empty, preserve the reference and escalate to Finance.
+- **Bank payout rejected** keeps the reservation open for investigation. Compare the bank reference, rejection time and reserved amount with the original instruction in the audit trail. In **Claim actions**, a signed Finance reviewer can select **Record payout review** and confirm the comparison. The task changes to **Keep rejected payout on hold**. The review is recorded once against the rejected reference. The reservation stays in place pending an approved disposition. This step cannot retry a payout, release funds or generate an 835.
+- After acceptance, use **Verify and record settlement**. This checks the original reference and amount with the bank. Acknowledgment of an 835 does not settle the payment. For a bank return, enter the bank’s return ID in Operations → Payments and verify the result.
+
+In **Review queue → Payment**, filter by Finance. **Check bank confirmation** opens the existing instruction for lookup. **Review rejected payout** keeps the reservation visible. The same two filters are available in the Local Claims worklist. Neither case belongs in the new payout queue. Open **Audit trail** to compare the recorded authorization and rejection. Missing, duplicate or incorrectly attributed evidence routes the claim to bank history verification.
+
+These statuses also appear as exceptions in the payment register while unresolved. The role-only sandbox continues to offer simulated settlements for claims without a connected bank instruction.

@@ -2,13 +2,43 @@
 
 Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
 
+## Exception review
+
+Filter **Exceptions** by team and select a claim. The next step shows the reason and routes finance cases to payment review. Expand History for notes or Archive and outbound files for receipts and responses. For held and rejected claims, expand **Reprocess in a fresh local run** to review replay options. Opening the panel does not start a run. **Back to exceptions** retains the team filter.
+
+## Phone workflow
+
+Use the **Operations section** picker to reach Claims, Payments, Reports and other sections available to your role. The claim queues and register stack fields under each record. Tap a claim ID for its next action, or tap a review badge to read why the claim needs attention. In **Demo**, tap **View steps** to see all 14 stages without leaving the current claim. **Hide steps** returns to the compact view.
+
+After building the web preview, run `node scripts/phone-demo.mjs` for an isolated touchscreen walkthrough at 320, 390 and 430 CSS pixels. It uses a temporary Demo fixture and checks all 18 actions including escalation, funding shortfall, payment, reconciliation and access to both documents. The Operations and registered report browser drills check the queues, navigation, rate comparisons, payment register and employer reporting. These tests emulate phones in Chromium. Physical iOS and Android review remains open.
+
+## Find a patient or claim
+
+Open [Patients](http://127.0.0.1:4311/operations?tab=Patients) as an administrator or sandbox user. Search by synthetic name, individual token, patient ID or claim ID. **Next patients** changes the list of matching people. Select a record to open its history. **Next** below the claim list moves through that person's visits. A claim ID search narrows the displayed visits. Clear the search to browse again.
+
+Opening **View patient history across runs** from a receipt, claim or remittance pins the selected claim first. This view shows one person's visits even when a subscriber and dependent share coverage. Choose **Browse all patients** to leave the focused view. If a new submission changes page ordering, the registry pauses navigation. Choose **Refresh records** to restart at the first page. A link from a claim keeps that claim selected. A directory search keeps the search text and returns to the first matching person. Verify the patient ID before continuing.
+
 ## First rehearsal
 
-1. Open Tests and run 14 scenarios. Wait for the local worker to archive, price and publish the synthetic acknowledgments. The checks use fixed baseline prices in cents and expected rejection and hold reasons. Results are a live comparison at intake. Later approvals change those results. Custom reference runs, replays and S3 runs are outside this baseline.
+1. Open Tests and run 14 scenarios. Wait for the local worker to archive, price and publish the synthetic acknowledgments. The checks use fixed baseline prices in cents and expected rejection and hold reasons. The [scenario evidence panel](LOCAL_EVIDENCE.md#following-a-scenario-after-intake) retains the baseline check after a matching approval and tracks payment separately. Select **Open payments** to follow outstanding approvals or **Evidence issues** to investigate discrepancies. Custom reference runs, replays and S3 runs are outside this baseline.
 2. Select professional. Inspect the 837, then open the claim in Local claims and approve it as priced. Repeat for facility. Each case has an immutable receipt link.
 3. Select the same run under Payments. Approve and reserve the group. The service checks every pending approved item and the expected total under a run lock. Any stale selection, revoked grant or shortfall cancels the entire transaction. For an empty account, use the bank controls to request funds and replenish before retrying the group.
 4. Open a reserved claim, initiate the simulated payout, confirm its settlement and match the 999 when the synthetic 835 is visible. Reconcile the matched payment. For a return exercise, select Record bank return on a locally settled or reconciled claim. The original events remain visible. A return reduces net settled, increases outstanding and flags finance review. Funds stay unavailable pending a human reversal policy. There is no automatic reissue.
-5. In Exceptions, select a bad ISA or reused control and choose Correct envelope and replay. A new local run regenerates the scenario with a corrected envelope. Compare the original and replay links. For roster and pricing experiments, import a new synthetic version under Local claims and select it when replaying a held case. Duplicate holds still require review. Stopped runs and failed S3 demo documents use explicit retry controls. A separate synthetic exchange worker must be running for S3 pickup.
+5. In Exceptions, select a bad ISA or reused control and expand **Reprocess in a fresh local run**. Choose Correct envelope and replay. A new local run regenerates the scenario with a corrected envelope. Wait for **Replay comparison** to show the original and the matching result. **Open replayed claim** leads to the new claim for review. **Review remaining exception** opens the new hold or rejection. The comparison checks for one matching scenario and a different receipt. An ambiguous result has no action button. For roster and pricing experiments, import a new synthetic version under Local claims and select it when replaying a held case. Duplicate holds still require review. Stopped runs and failed S3 demo documents use explicit retry controls. A separate synthetic exchange worker must be running for S3 pickup.
+
+A conflict warning replaces the comparison when the start evidence and current records disagree. Earlier runs without separately recorded start evidence keep their individual claim views. Open **Audit** with the run ID to inspect what was recorded. The link to the original claim is withheld in both cases.
+
+For a completed run, open **Operational alerts** and filter by **Operations**. **Replay evidence conflict** appears once per affected run and shows when the replay started. Check the listed differences in the source, receipt, reference versions, start event or operator. Authorized users can open **Review run audit**. The alert clears when the original evidence agrees again. Earlier runs without independent evidence stay unverified.
+
+For a stopped replay, choose **Inspect stopped run** and **Review run audit**. Operations can check the run history before any replacement receipt exists. See [reprocessing recovery](OPERATIONS.md#reprocessing-paused) before retrying. Demo stays in its independent walkthrough.
+
+From the original claim or exception, **Compare replay** returns to a specific replay. A matching replay links back with **Compare with original**. The other scenarios in that run share its run history only. A replay never changes the original submission, grants approval or transfers money. Exact duplicates cannot start replays. To verify corrected envelopes, persistent pricing holds, conflicting receipts and duplicate protection in a disposable database, run `node scripts/isolated-operations.mjs --replay-only` after building the workspaces.
+
+## Follow one payment
+
+Open **View payment** from a payment batch, **Review payment** from a Finance exception or **View payments** from a returned local claim. The focused view keeps the claim and run together. Check the approved amount, net paid, outstanding balance, bank references, 835 response and audit trail. **Open claim** returns to the same submission. **View payment batch** exposes the separate run-level controls.
+
+If the selected claim cannot be verified against the run, refresh the records. A stale link, competing payment state or inconsistent bank reference hides the decision until matching records are available. Finance can record a verified full return without releasing funds. The unpaid balance remains open.
 
 ## Finding evidence
 
@@ -16,13 +46,13 @@ Overview aggregates linked synthetic submissions across runs. UTC days use recei
 
 ## Permissions and settings
 
-The API reads `CLAIMS_LOCAL_ROLE` at startup. The default `sandbox` enables all synthetic actions. `reviewer` allows decisions and notes. `finance` allows reservations, payout, bank returns and reconciliation. `admin` controls runs, references, settings, simulated responses and grants. `observer` is read-only for operations. Access can revoke and restore the synthetic reviewer or payment approver on each run. Backend grants apply to Local claims and Operations. The independent presentation Demo is unaffected. This models role enforcement with fixed test identities. Authenticated staff sessions, production provisioning and actual payment approval require separate review.
+The API reads `CLAIMS_LOCAL_ROLE` at startup. The default `sandbox` enables all synthetic actions. Open the top bar role button to simulate a 30-minute employee session. `pricing` and `benefits` can act only on escalations owned by their specialist role. `reviewer` allows decisions and notes. `finance` allows reservations, payout, bank returns and reconciliation. `admin` controls runs, references, settings, simulated responses and grants. `observer` is read-only for operations. Access can revoke and restore the synthetic reviewer or payment approver on each run. Backend grants apply to Local claims and Operations. The independent presentation Demo is unaffected. This models role enforcement with fixed test identities. Authenticated staff sessions, production provisioning and actual payment approval require separate review.
 
 Settings saves a version-checked profile in PostgreSQL. Refresh frequency controls the global index. Funding and remittance defaults apply to newly launched console and replay runs. Partner identifiers and test paths are planning fields only. They cannot turn on an exchange or redirect the S3 worker. No production mode, credentials, PHI or live bank connections are supported.
 
 ## Verification
 
-After the standard build, run `node scripts/operations-drill.mjs` against local Docker PostgreSQL. It creates a disposable database using migration 19. Run `node scripts/operations-browser.mjs` against the rebuilt stack with Chromium installed. It adds a generated local run, approves and reserves one simulated payment and checks all eight tabs. The Demo journey uses a temporary preview store, including escalation, resolution, funding recovery, payout and reconciliation. Both scripts run in CI.
+After the standard build, run `node scripts/operations-drill.mjs` against local Docker PostgreSQL. It creates a disposable database using the current migrations. Run `node scripts/operations-browser.mjs` against the rebuilt stack with Chromium installed. It adds a generated local run, approves and reserves one simulated payment and checks all Operations tabs. The Demo journey uses a temporary preview store, including escalation, resolution, funding recovery, payout and reconciliation. Both scripts run in CI.
 
 These tests do not grant partner, pricing, security or finance acceptance. See [current dependencies](STATUS.md#external-inputs).
 
@@ -31,3 +61,311 @@ These tests do not grant partner, pricing, security or finance acceptance. See [
 In Claims, select the colored review badge to see what happened, the next step and the internal code. Red marks an exact duplicate or another blocking issue. Amber marks a possible duplicate or a review hold. A count indicates additional reasons. Search by the display label or the original code. Tests retains technical expectations. These notes explain recorded checks and do not change the claim decision.
 
 In Settings, use Integration routes to preview inbound and outbound connection profiles. See the [connection and bank roadmap](INTEGRATIONS.md) for the ten routes, credential boundaries and activation checklist.
+
+
+## Processing and reporting
+
+- **Overview** shows the intake worker heartbeat and bounded schedule. Scheduling is off until an admin chooses an interval and run count.
+- **Reference data** shows the versioned schedule and roster library. **Payments** previews test bank statements and reconciles matched settlements. See the [local run guide](LOCAL_RUNS.md) for templates and controls.
+- **Reports** groups current outcomes by UTC receipt day and source. Every generated submission and replay is counted. Returned payments reduce net settled and restore outstanding amounts. Approval time uses claims with an approval event. Billed less approved covers approved claims with known amounts and is not an estimate of realized savings.
+- **Audit** lets admins, observers and sandbox users search 50 events per page by action, simulated actor, entity or complete record ID. Identifiers open separately from the claim history. Events identify test roles and services. Employee attribution and production retention are pending.
+
+### Trace a replay in Audit
+
+In **Operations → Audit**, search by the full original or replayed claim ID. Both searches include the same **Replay started** event. It retains the time, run ID and actor recorded when the run began. Signed actions show the employee ID and role. A simulated action without an employee ID stays attributed to its recorded actor.
+
+The event shows the reference versions selected for the two runs. **Baseline** means that the run had no selected reference version. Expand **Identifiers** to compare the complete claim IDs. **Compare replay** opens the current outcomes. Only the matching scenario with a different receipt links back to the original. The replayed ID is unavailable until that receipt exists. A missing replay event is never reconstructed from a claim or written during a search.
+
+
+### Proposed schedule review
+
+With Python 3 and openpyxl 3.1.5, run `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx` on the two trusted local exports in that order. The command replaces the private file `.local/proposed.schedule-review.json` (mode 0600). It contains confidential text, source hashes and unrounded values. Keep it outside Git, tickets and logs. Run `python3 scripts/test-stage-schedules.py` for synthetic regression checks.
+
+In Operations → Reference data, open **Proposed fee schedules** with reference access. Select the private file locally (Cmd+Shift+G in the macOS picker to enter the path). Filter by section or issue. Clear the schedule when finished. This viewer has no upload, activation or pricing connection. Verify notes and overlaps against the original sheets. Header dates are not coverage dates. See DECISIONS.md.
+
+### Claims identity
+
+Open a submission in Operations → Claims, then expand **Claim evidence → Patient and coverage** in the claim review. Intake links a decoded local fixture to one UUID in the same transaction as claim creation. The generated SYN-P fixture set assigns individual SYN-M tokens that remain stable across runs. A repeat, hold or duplicate does not create a new person. Existing matching synthetic rows are backfilled. A malformed envelope without a decoded person stays unlinked. A receipt alone never creates a person.
+
+The UUID identifies a provisional claims record only. Do not reuse the synthetic rule for family or subscriber IDs. Organization ownership, membership history and MPI crosswalks remain open in C2.5. There are no external lookups, organization defaults, identity editing permissions or changes to eligibility and payments.
+
+### Compare routing without changing the run
+
+Open [Operations → Tests](http://127.0.0.1:4311/operations?tab=Tests), run the 14 baseline cases and scroll to **Routing comparison**. Expand a submission to compare its recorded schedule with the proposed contract, funding and per-line evidence. Change the scenario to **Missing individual ID** and select **Benefits holds**. Professional should show two family roster candidates and no verified individual. With **Overlapping contracts**, select **Pricing holds** to see a contract conflict. Switch back to **Mixed employers** to restore the comparison. No changes are submitted.
+
+| Input | Current source | Evidence still needed before activation |
+| --- | --- | --- |
+| Submission and dates | Local run claim status, decoded service lines and provisional claims ID | Confirm partner field mappings and resubmission rules |
+| Person and eligibility | Separate fictional issuer, family and individual identifiers mapped by scenario | Verify issuer, dependent identifier, renewal crosswalk and conflict handling |
+| Employer and plan | Synthetic dated enrollment | Confirm group boundaries and authoritative roster, including effective dates |
+| System and location | Fictional test profile | Confirm provider directory and service location mapping. Do not use transport partner as owner |
+| Pricing | Recorded review schedule ID compared with proposed test versions | Confirm contract scope, location precedence and signed effective versions |
+| Funding | Synthetic routing directory | Confirm group accounts and authorization before using a route for payment |
+
+The browser compares a baseline local run only. Rejected, queued, unlinked and undecoded rows are skipped. The proposed role is a suggestion. Only the existing review workflow can change assignments. A matched route does not imply a verified provider or a payable claim. No rate recalculation, MPI lookup, new membership, or account movement occurs.
+
+### Synthetic employers
+
+Open [Operations → Employers](http://127.0.0.1:4311/operations?tab=Employers) as a simulated administrator or in the sandbox. Other roles cannot retrieve or change the directory. Use only generated SYN- codes. The roster, contract, schedule and funding labels are synthetic references. Saving them does not activate pricing or connect a bank.
+
+1. Register a unique group code, issuer and roster version.
+2. Add a plan route with the health system, location, contract, schedule, funding reference and effective dates. Separate locations can use distinct routes. Overlapping routes with the same plan, system and location are rejected.
+3. Choose an existing synthetic claims person and record coverage. If the directory has no people, run the 14 local cases first. Two dependents can share an eligibility ID with distinct individual IDs. Each term must fit within one dated route for the selected plan. For this experiment only, overlapping terms for one person within a group are blocked.
+4. Add a subsequent period to record renewal. Group history retains each entry. Search Operations → Audit using the history entry UUID to verify the corresponding action.
+
+The history and audit entry commit together. Stale revisions, invalid dates and unknown person IDs cannot add records. The simulated actor is role-level. No entry assigns identity ownership, links an MPI record, modifies the original claim, or updates the baseline routing comparison.
+
+### Check a saved route
+
+In Employers, after adding a route and enrollment, choose the group and use **Check a recorded claim**. Select a local run, a submission and a system/location pair. The location is a test input because the synthetic 837 does not establish it. The comparison uses the existing person UUID, each line's service date and the selected group's history. It shows the recorded schedule alongside proposed plan, contract, schedule and funding references.
+
+A service date outside coverage goes to Benefits review in the comparison. Missing routes go to Pricing. Changes of funding account within one claim go to Finance. The whole proposal is withheld on any conflict. Rejected and queued claims are skipped. A missing identity without a recorded conflict also skips the comparison. When a recorded identity, duplicate, acknowledgment or reference check fails, the simulation identifies the responsible team even if the directory would otherwise match. Benefits checks roster conflicts, Pricing verifies the fee schedule, and Operations checks the remaining source conflicts. Check the original claim before repeating the comparison. This does not prove member matching accuracy or activate any financial or review action.
+
+### Private rate simulator
+
+Under **Reference data → Proposed fee schedules**, open a staged review file. Select **Test row** on a professional service or enter a five-character code and an exact modifier. Select the facility or non-facility column explicitly. Enter fictional charges and whole units. For instance, a synthetic source value of 10.005 and three units produces 30.03 rounded per unit and 30.02 rounded on the whole line. Both use half-up rounding for comparison. Neither is an approved pricing rule.
+
+The simulator uses exact integer ratios and integer cents. Results include the workbook hash prefix, sheet, row, method and exception evidence. No automatic modifier fallback is allowed. For outpatient fixed amounts, select one visit or one case manually. The simulator cannot classify service bundles, establish effective dates, resolve inpatient or drug terms, or select a benchmark or percentage basis. It flags unsupported methods, ambiguous matches, missing fields, zero amounts and charges below the example allowance.
+
+The selected row and inputs stay in browser memory. **Clear schedule** removes the source and its example. Do not supply real claims. The simulation has no pricing, payment, model or database write path.
+
+### Private proposal comparison
+
+Stage each trusted pair with a different label, for example `python3 scripts/stage-schedules.py professional.xlsx facility.xlsx earlier`. The optional third argument selects `.local/earlier.schedule-review.json`. Reusing a label replaces that local copy. The default is still `proposed`. Keep the resulting files private.
+
+Open the proposed version first, then expand **Compare with an earlier proposal** and select the other staged file. Matching uses professional code and modifier, ASP code, facility section and service name, or note sheet and row. A renamed service appears as a removal and addition. Moved notes and formatting differences may need manual review. Duplicate keys are marked ambiguous. Hash prefixes identify source workbooks as reported by the staging file. They do not certify the JSON or contract.
+
+Use **Test proposed row** for an individual example. Enter an independently calculated **Expected allowance** to compare unit and line rounding. An agreement cannot clear a contract exception or approve a rate. **Clear comparison** removes the earlier file. **Clear schedule** removes both and resets the simulator.
+
+### Fictional benefit comparison
+
+Open [Operations → Benefits](http://127.0.0.1:4311/operations?tab=Benefits). Both examples use the same two people, opening balances, service history and member coinsurance. Only the illustrative limits differ. The HSA indicator alone changes no amount. These examples are independent of active claims, pricing, coverage, bank and 835 records.
+
+Add a fictional service in 2026 or 2027. The comparison applies the smaller remaining individual or family deductible, then computes member coinsurance on the remainder in integer cents using half-up rounding. The plan takes the residual. There is no modeled out-of-pocket maximum, copay or benefit exclusion. The dates, embedded family rule and amounts are test assumptions only.
+
+- Enter an earlier service date to see later allocations change. Same-day events use entry order.
+- Replay an event to verify that balances do not move twice. Reverse a service to remove it and recompute the active history.
+- Choose missing opening balances to verify that the panel withholds all splits. Reset examples restores the two original services. Leaving the tab discards the experiment.
+
+The lab tests deterministic event ordering in memory. It cannot establish results for concurrent writes at an external accumulator. D2.4 requires approved plan examples, a designated authority and independent validation before any live integration or patient responsibility adjustment.
+
+### Audience preview
+
+Open [Operations → Reports](http://127.0.0.1:4311/operations?tab=Reports). **Audience preview** uses an independent fictional ledger and two sample groups. The existing daily report above it uses local runs. The preview is an internal design test for employer and carrier outputs. It is not a Yuzu integration, a real grant or external delivery.
+
+| Simulated employee | Allowed sample outputs |
+| --- | --- |
+| Administrator or sandbox | Both audiences for A and B |
+| Observer | A employer summary only |
+| Finance | A carrier detail only |
+| Reviewer, benefits or pricing | No sample report access |
+
+The server checks role, group, audience and request parameters. The employer response contains aggregate totals and site/system subtotals only. The carrier response includes synthetic person, encounter and claim tokens. The CSV is built only from the scoped response. All export amounts are integer cents. No external organization receives console access.
+
+- Service date selects incurred claims, including unpaid items. Original payment date selects paid claims by their first payment, excluding unpaid items. Both include only postings through the selected end date. Returns follow the selected claim cohort. This is not a cash-flow report of returns by bank posting date.
+- Sample contractual discount equals billed less allowed. The fictional benchmark comparison is benchmark less allowed and is suppressed if any included claim lacks a benchmark. It is not a validated savings claim.
+- People and encounters are distinct within each scope. A person can appear at more than one site. Do not sum distinct counts across sites. Repeated identical records are deduplicated by key. Conflicting source records and unbalanced payments stop generation.
+- For all of 2026, group A has three claims across two encounters, five lines and two people. One payment returns and a third claim is unpaid. Net paid is $30. Group B is a separate person and claim.
+
+Real outputs still require authoritative group assignment, definition of encounters, carrier policy and paid-date rules, approved benchmarks, recipient grants, disclosure controls and validated delivery paths.
+
+### Registered group payments
+
+In **Operations → Reports**, an administrator or sandbox user can select a completed local run under **Registered group payments**. This uses the selected run's approved claims, recorded settlement and return events, and current synthetic enrollment history. It is independent of the fictional audience preview and the receipt-date filters. Custom reference runs are supported. S3 and correction replays are excluded.
+
+Use **First service date** to filter whole claims by their earliest service date. Dates include both endpoints. The same dates apply to both runs and their later payments and returns. Expand **Break down by system and location** for site totals and a separate CSV. **Compare systems and locations** shows the changes against a baseline. See [registered payment checks](EMPLOYER_SCENARIOS.md#registered-group-payment-checks) for location and period assumptions.
+
+- Each service date must have exactly one enrollment for the recorded person. All lines must agree on group and plan. A renewal within the same group and plan is acceptable. Missing identity or coverage, overlapping coverage, and changes of group or plan place the entire claim in an unresolved bucket. Later changes in enrollment history can change the attribution.
+- Net is settled minus returned. Outstanding is approved minus net. Reserved and initiated amounts are outstanding. A full return restores the outstanding amount. The read transaction checks claim states and amounts against a separate aggregate query over the same run's local payment events. It stops on mismatch. This is an internal consistency check, not independent bank confirmation.
+- Select an employer to see its total across plans and compare that employer across two runs. The employer total counts each person once across plans. Clear the filter to restore the full run and unresolved amounts. Both runs refresh together. If coverage becomes ambiguous, the selected group stays selected and its download disappears when no claims qualify. Check enrollment history, refresh the report and choose another group or clear the filter to investigate unresolved claims.
+- The run total includes unresolved claims. Only uniquely attributed group and plan aggregates appear in the matched CSV. The file contains integer cents and no individual IDs. People counts are distinct within a row and should not be summed across rows.
+
+### Review readiness
+
+In **Operations → Tests**, choose a completed local run. The comparison separates claims with recorded acceptance from intake exclusions. A rule candidate needs a linked synthetic person, accepted sent acknowledgments, evidence of eligibility and provider verification for all service dates, complete rate evidence, matching line arithmetic and balanced amounts. A recorded hold, duplicate resolution or escalation keeps the submission in the manual group. No record is finalized by this comparison.
+
+In the standard 14-case set, three are excluded at intake and five of the eleven accepted examples pass. These are deliberately selected fixtures. Do not use this fraction to forecast production automation. A reviewer approval is counted separately when its recorded amount matches the priced total. A missing or inconsistent approval is flagged for inspection. The check uses recorded rates and does not independently verify the contract or perform an AI cross-check. D5 production requirements remain open.
+
+Use **Evidence conflicts** to inspect source verification warnings for a patient link, duplicate comparison, intake response, fee schedule, roster or reference version. **Candidates awaiting review** shows the subset that passes the recorded rules and has no decision yet. **Manual exceptions** includes prior holds and escalations even when a reviewer later approves the price. Open a claim and expand **Review checks** for its reasons and recorded outcome.
+
+The comparison requires a complete synthetic set with distinct submissions and receipts. It checks every service line against its eligibility evidence, including multiple lines on one date. A recorded approval must be unique, follow review or duplicate resolution, carry the simulated preparer's identifier and match the positive priced total. **Decision mismatch** flags inconsistent decisions independently of the rule checks. Passing the rules does not validate an inconsistent approval.
+
+**Download all scenarios (JSON)** includes the run's readiness counts and a limited list of scenario outcomes and reasons. The readiness section omits claim and patient identifiers, submitted services and notes. An incomplete or inconsistent set exports only an incomplete status in that section.
+
+## Propose a line change
+
+Open an unapproved, priced **Local claims** submission in review. Under the service lines choose **Propose a line change**, select the service and enter the proposed payable amount and a short synthetic reason. The preview shows how the line adjustment and claim total would change. The billed amount stays fixed. The preview requires integer cents and a balanced claim before and after the change.
+
+**Send to Pricing** adds the original and proposed amounts to review history and pauses approval. Open the escalated claim as Pricing to see the reason and impact, record findings and return it to review. The reviewer can then approve the original price or keep investigating. A specialist response never replaces the pinned rate. Do not approve a price known to be incorrect. Active overrides still require reviewed rules under Q4.
+
+The proposal is local to synthetic runs. Reviewers need the batch grant. Held, rejected, already escalated and approved claims are excluded. The API checks the revision, rebuilds the pinned price, calculates the preview again and stores the proposal, escalation and audit event together. There is no financial posting or new payment instruction when a proposal is sent.
+
+Run `node scripts/line-proposal-drill.mjs` after a build with local PostgreSQL running. The isolated drill checks competing submissions, stale edits, missing reasons, revoked permissions, wrong roles, the Pricing response and preservation of the original 835 amount.
+
+## Review hold reasons
+
+Open **Operations → Tests → Hold reasons** and choose a run. **In this run** lists documented reasons on claims currently held, with a link to each claim and the role currently assigned. **Not in this run** identifies scenarios still worth exercising. Expand a reason to see what it means, the evidence to check and its internal code. Local cases such as zero payment appear separately when they have no documented reason.
+
+The unmodified 14-case run demonstrates five of the 13 reasons in the handoff. A reason disappearing when a claim is resolved changes the current count. The guide does not activate a policy, price a claim, or establish acceptance.
+
+Choose **Run hold checks** to test all 13 reasons independently. Expand a reason to see whether the rule detected it and whether that reason alone prevented approval. A clean claim must pass the same approval preflight. The local endpoint uses generated inputs, simulated reviewer permissions and fixed advisory responses. It reads no stored claims and records no decisions. The unsigned schedule check evaluates a proposal in isolation. Live AI and contract pricing remain off.
+
+### Who investigates a hold
+
+The hold guide suggests Benefits for eligibility and roster questions and Pricing for rate, setting or balance questions. These are local hints. They do not change the owner. If issues span teams, choose the first team to investigate and explain the question in the escalation note.
+
+**Review team** shows the destination and the simulated role that recorded each new action. A transfer keeps the escalation open until the receiving specialist returns it. A return closes the investigation and preserves any original hold. Earlier entries without recorded roles remain unattributed. The simulation shares a local reviewer grant across these review roles. Production employee identity and permissions still require confirmation.
+
+In **Local claims → Run tools → Operational alerts**, choose **Selected run** to check the current run without paging through older alerts. The count and pages use the same scope. Switching runs returns to **All runs**. The choice is temporary and does not acknowledge or remove alerts.
+
+### Investigate a stalled pricing job
+
+In **Operational alerts**, select **Engineering**. A stalled job shows whether it is waiting for a worker or a worker has already started it. The attempt count includes any active attempt. The last failure describes a previous attempt when one is recorded. An expired lease can be recovered automatically. A dead letter means the attempts are exhausted and pricing has stopped. The time comes from the dead-letter record. When that record is missing, the alert explicitly labels the fallback as the claim receipt time.
+
+Open the dead-letter alert from the Operations overview to review the exception. Once the worker records the hold, **Review queue → Filter by Team → Operations** also lists it under **Review failed pricing job**. Both assisted and manual review lead to **Review exception**. A failed pricing job provides no result for a Benefits or Pricing specialist to verify. Existing escalations retain their assigned team.
+
+Use **Review pricing attempts** with audit access to see the original job history. Check prior effects and linked runs with Engineering. After worker recovery, an authorized operator can select **Replay with references** to generate a separate local run of all 14 scenarios. Compare the matching claim, then open it for review or follow its remaining exception. The original claim stays on hold. Viewing or replaying the exception leaves its dead-letter alert intact and never restarts the failed job or authorizes a payment.
+
+Run `node scripts/pricing-job-browser.mjs` against the disposable lab after a workspace build to exercise waiting, lost leases, retry exhaustion, restart, mobile navigation and claim history.
+
+
+## Check service dates against schedules
+
+In **Operations → Reference data → Schedule dates**, administrators and sandbox users can select a completed local run. Expand a claim for each distinct service date, its line count and the signed schedule references. **Open claim** returns to the original review. Use **Refresh dates** after the catalog changes.
+
+- **Unsigned only** means proposals cover the date. **Coverage gap** means no current version covers it.
+- **Missing signer** flags a signed record with an empty signer. **Overlapping versions** means several signed versions cover a date. **Spans versions** means different dates have different single matches.
+- **One signed version** means the same signed record covers every service date. The check includes both endpoints, skips superseded schedules and excludes intake rejections from the accepted count.
+
+The report compares dates across the local catalog. It cannot establish which employer, provider system, location or plan a contract covers. It does not validate rate entries, record a signature or change claim pricing. The synthetic worker still uses the run's fixture proposal. Contract sign-off and routing evidence remain open.
+
+For a browser rehearsal with a disposable database, build the workspace, start the local web preview on port 4311 and local PostgreSQL on port 54329, then run `node scripts/isolated-operations.mjs`. It runs the Demo and Operations browser checks with a temporary API, worker and synthetic files. Use `node scripts/registered-report-browser.mjs` for the separate mobile schedule and access checks.
+
+### Preview a draft period
+
+Select a completed local run under **Schedule dates**. In **Reference library**, choose a source version. Under **Prepare a version**, change the effective dates to see **Draft date impact** before saving. The comparison uses the source period you chose, which can differ from the schedule used to price the run. It counts a claim once even when dates move in both directions. Expand a claim to inspect the dates and service line counts. Units do not multiply the line count. Invalid drafts hide the comparison. Editing the dates does not update stored claims or approve a schedule.
+
+### Compare draft pricing
+
+In **Prepare a version**, import generated fee schedule rows, then choose **Compare line pricing**. The selected source and unsaved draft run through the same service-line calculator as the local worker. Expand a claim to compare billed units, matched rows, amounts and hold guidance. Filter to changed lines or new, cleared and remaining draft holds.
+
+The change in dollars includes an entire claim only when both schedules price all of its lines without a pricing hold. A missing rate, ambiguous match or zero-pay review excludes the claim from both sums. With no comparable claims the totals stay hidden. This measures a rate change on the selected synthetic services. Eligibility, duplicate review, contract selection, payment authorization and savings reporting remain separate. The comparison reads only a completed local batch, omits intake rejections and sends no draft to the server.
+
+### Reconcile a preview with saved versions
+
+Run `npm run test:draft-pricing` after building the workspace and starting local PostgreSQL. This creates a disposable database, generates a 14-case baseline and runs three saved versions through the local worker. It verifies independently specified cents, hold reasons and unchanged original claims. The revised version changes the visit rate, adds a missing service and prices a lab line at a synthetic percentage. The other versions create tied matches and an out-of-period schedule. No contract or bank is involved.
+
+**Recheck recorded pricing** compares the worker review with the original synthetic schedule version attached to the selected run. The draft comparison pauses if a review is missing, refers to a different schedule, or differs in a service line or total. Inspect the affected claims and the saved reference before retrying. This check does not repair records, verify eligibility or authorize an adjustment.
+
+**Schedule mismatch** can also mean the imported version has changed. The worker checks the complete synthetic schedule against the run’s saved reference, including dates, source and import hashes, entry identifiers, modifiers and rates. Pricing, approval, simulated payout and 835 publication stop on a mismatch even when the altered entry belongs to another service. Verify the source with the reference owner before retrying. Keep the existing pending document and check publication history before recovery. A matching import does not establish contract approval.
+
+After a build with local PostgreSQL running, use `npm run test:schedule-integrity` for an isolated rehearsal of changed metadata, inconsistent rates, altered reviews and publication recovery.
+
+**Eligibility evidence** uses the roster attached to the synthetic run. Before pricing, claim decisions, simulated payment and 835 publication, the system verifies the roster input hash and the full parsed snapshot. A substituted snapshot, changed member record or invalid source pauses processing even if the selected member still appears eligible. The outbound check also rebuilds the original decision and compares its evidence. Preserve the original snapshot and review the discrepancy with Benefits.
+
+Use `npm run test:roster-integrity` after building with local PostgreSQL available. The rehearsal creates a disposable database, changes the roster and eligibility evidence, checks blocked actions and restores the original records to verify recovery.
+
+### When verification stops an action
+
+The claim and payment screens show the next step when a decision fails verification. Pricing reviews changed schedules, Benefits reviews roster discrepancies, and an administrator reviews the saved reference version. If the decision cannot be reproduced, compare both the eligibility evidence and service line amounts. The warning does not transfer ownership. Use the review team controls for a handoff where permitted.
+
+A failed batch reservation leaves the entire requested batch unreserved. Check the refreshed run before retrying. Access denials and unrelated conflicts retain their separate messages.
+
+In **Local claims → Run tools → Open worklist**, use **Needs attention** to find a reference, schedule or roster mismatch across completed runs. A changed schedule or roster can affect multiple claims. A wrong snapshot link affects the individual claim. A bad saved version is isolated to runs using that version. Reservation, initiation, settlement and reconciliation prompts disappear from the worklist for affected records. Unrelated review and delivery issues remain visible. The worklist rechecks the stored inputs on refresh and clears these warnings when the evidence matches again.
+
+## When eligibility or pricing needs verification
+
+Open the red warning in Review queue for a plain-language explanation, then follow **Open claim history**. Compare the recorded 837, service dates and evidence with the original import. Benefits checks the eligibility roster. Pricing checks the fee schedule. If the original reference itself cannot be verified, check both with the import owner. Review team remains available for notes and escalation on claims under review.
+
+The displayed amounts are historical. The warning is calculated on read and leaves the original intake reasons unchanged. Affected claims pause approval, price proposals and settlement. A single affected pending claim pauses reservation of the entire selected payment group. If evidence changes after the page loads, the server checks it again before committing the decision.
+
+Use **Run tools → Open worklist** to find other affected claims. After verified recovery, refresh and check that the warning has cleared before retrying. A new import applies to new runs. It cannot replace the evidence on an existing claim. Recovery never approves a claim or releases funds automatically.
+
+**Operational alerts** checks the same evidence as the worklist. Select **All runs** to find shared failures or **Selected run** to investigate one batch. Roster, schedule and saved reference mismatches appear without waiting for an age threshold. Each row links to the affected claim. The timestamp is the receipt time because the exact time the evidence changed may be unknown. A claim with separate schedule and roster issues contributes two alerts. When the original import cannot be verified, investigate that single alert first. Refresh after recovery and confirm the affected claims are clear before resuming work.
+
+## Intake acknowledgment discrepancies
+
+In **Review queue**, select **Check acknowledgments** to see why Operations needs to investigate. Follow **Open claim history** for the original 837 receipt and intake decision. A TA1 covers an interchange rejection. Otherwise check the 999 for syntax and the 277CA for the claim outcome. A claim can pass syntax checks and still be rejected as a duplicate.
+
+Use **Run tools → Open worklist → Needs attention → Check acknowledgments** to see affected claims across runs. Operational alerts also show a mismatch immediately. Ordinary pending deliveries do not trigger this warning. A missing member of the response set, inconsistent outcome, altered digest or conflicting publication history does. The recorded hold, escalation and payment history stay intact.
+
+Approval, settlement, 835 actions and reservations involving an affected claim pause while the evidence is inconsistent. Review team remains available for notes and escalation. Compare against verified originals and the publication journal with Operations before retrying. Refresh after recovery. Clearing the warning never releases funds.
+
+### Reading the response history
+
+Open **Files and history → Intake responses** on a claim or **Archive and outbound files** in Operations. Each row separates the decision from the delivery state. For example, a published 277CA can report a rejected claim. Expand a response to see the reason, recorded time, identifiers and file digest. A 999 about file syntax does not confirm payment or the resolution of a claim review.
+
+If a warning identifies an affected response, use the following checks before retrying.
+
+| Warning | What to compare |
+| --- | --- |
+| Intake records disagree | Match the original receipt to the first claim event. |
+| Missing or unexpected response | Check the response set for the saved interchange outcome. |
+| Receipt mismatch | Confirm the response refers to this specific 837 receipt. |
+| Outcome mismatch | Compare the acknowledgment with the intake decision, including rejection reasons. |
+| File verification failed | Compare the original published bytes with the recorded digest. |
+| Delivery history mismatch | Confirm one worker publication, the right exchange and the recorded delivery state. |
+
+Intake responses are synthetic. Partner X12 validation and acceptance remain open.
+
+### Matching a gateway reply to an 835
+
+**835 response** shows the recorded delivery and reply times. This reply is separate from the 999 sent during intake. A matching 999 records gateway acceptance of the remittance. Bank settlement still requires its own evidence. A rejected 999 or TA1 goes to Operations for investigation. Do not reissue payment in response to a file rejection.
+
+**Verification required** pauses response matching and reconciliation. Compare the remittance document, receipt, payment trace, publication record, order of events and gateway reply. A reply timestamp before the recorded publication is inconsistent. In the S3 simulation, verify the original request and the recorded size, digest and verification state of each inbound, processing and archive copy. These checks use local evidence and do not contact the bucket.
+
+Once the evidence is restored, refresh the claim. Confirm bank settlement separately and reconcile only when both records agree. Test both publication timings with `npm run test:remittance`. Use the isolated exchange integration suite for missing archive evidence.
+
+### Finding disputed remittances
+
+Use **Check 835 response** in Review queue or **Run tools → Open worklist** to locate conflicting evidence. The matching operational alert is **Remittance mismatch**. The queue suppresses the normal reply and reconciliation prompts until the records agree. This is separate from a verified rejection or a reply that is still pending. A disputed response does not reverse an existing bank settlement or authorize another payout.
+
+### Checking disputed payments
+
+Open **Run tools → Payment register** and select **Needs verification**. Review the exception and open the case to compare the recorded payment, intake responses, reservation and 835 history. A previously reconciled payment can still need verification. A disputed settlement stays in both **Paid** and **Paid, unmatched** until the evidence agrees. A recorded return removes the payment from both totals.
+
+**Export full register** includes every approved claim in the run, regardless of the filter. The API checks the selected run again when you download. The browser discards the file if its contents differ from the open register. Review the refreshed amounts before trying again. Closing the register or switching runs cancels an unfinished download.
+
+If **Payment records could not be loaded** appears, wait briefly and retry the export. No file was downloaded. The register and payment audit use fresh payment history without loading employer enrollments. A lost connection can trigger one fresh read with a session check. The API checks the session again before returning data. A failed read returns HTTP 503. The `payment_export_read_failed` event identifies a connection, pool timeout, transaction or other read failure without including claim data. Payment commands never run during export.
+
+An approval audit conflict or an unverified reservation group pauses the full register export and bank totals, including when a filter hides the claim. Clear the search and choose **Needs verification**. Ask Finance to compare the recorded amounts with the original approval and reservation. Bank reference lookup links back to the affected claim while verification is pending.
+
+Use the verification column for the current assessment and the payment column for recorded history. Amounts are in cents. Restoring evidence does not create a payment or record a new reconciliation.
+
+### Claim payment history
+
+Open the claim’s **Audit trail**. Admin, observer and sandbox sessions can select **Export payment audit** after settlement and 835 publication. The CSV follows the recorded payment events for one claim, including any return. The final payment and 835 status columns reflect the current snapshot on every row. A pending 835 response can appear here. Check for an acknowledgment and reconciliation before treating the payment as reconciled.
+
+The file includes simulated roles, event timestamps, amounts in cents, bank references and the 835 identifier and digest. It excludes patient details, employee identifiers and reviewer notes. The API checks access, run membership and evidence again before download. Disputed evidence pauses the export. Signed employee records remain in **Operations → Audit** for authorized roles.
+
+**Settlement review** compares the run and Operations overview. If they disagree, refresh and inspect the affected claim before posting. An approval audit conflict pauses settlement for that claim. A matching bank statement alone cannot clear it.
+
+### Duplicate bank references
+
+In **Operations → Payments**, import a synthetic statement for the selected run. A repeated reference within the file blocks every affected row. **Reference in use** means a prior posting already uses that identifier. Choose **Inspect prior posting** or enter the full reference under **Find a bank reference across runs**. Compare the recorded event, claim, 835 and any return against the statement. The lookup leaves the selected run unchanged. **Already posted** means that settlement matches the recorded trace, reference and amount.
+
+The local simulator treats a settlement, an amount discrepancy and a return as distinct bank postings. Each needs a unique reference across all runs. An unchanged retry of the same posting has no additional effect. The server checks again when recording a payment, including when two runs submit the same reference concurrently. A corrected settlement needs fresh bank evidence. Confirm the production bank’s identifier rules before connecting a live account.
+
+### Verifying bank history
+
+**Check bank history** flags a conflict between recorded payment stages, amounts, actors or references. Use the original bank statement to verify the initiation, any corrected confirmation, settlement and any return. A matching 835 reply alone cannot clear this warning.
+
+Recorded ledger values remain visible for investigation. Affected settlements cannot be confirmed or reconciled and new returns are paused. A run with inconsistent bank records cannot produce a registered employer report, its CSV or the full payment register CSV. Bank totals are paused, and the affected claim’s payment audit export requires verification. An 835 still awaiting publication stays pending while the bank evidence is inconsistent. After Finance verifies the original records, refresh and review any pending actions. Do not create another payout to resolve a history warning.
+
+The isolated recovery drill checks missing confirmation and return references, a return reference reused from a settlement, an incorrect return actor, an incorrect reconciliation actor and an inconsistent discrepancy amount. Only disposable restored fixtures are changed by the drill.
+
+Use **Check bank history** in the main review queue or **Run tools → Open worklist**. Operations lists the issue under **Exceptions → Finance**. The **Bank history conflict** alert opens the affected claim. **Files and history** shows the confirmation and return references separately. A valid amount discrepancy with an intact record still follows the ordinary correction workflow. A conflicting history suppresses the correction and reconciliation prompts until Finance verifies the original postings.
+
+## Role handoffs
+
+The main review queue opens with four status cards. Choose **Filter by Team** beside **All employer groups** to filter by responsibility. Counts reflect other active filters. Each claim counts once per responsible role and once in the unfiltered queue, which also includes completed claims. Team and stage links still narrow the claim list. Choose **Clear filters** to return to all claims. Open a claim to see the current work and return through **Review queue** to restore your filters. **Operations → Claims** shows the same responsibilities. Changing a filter never changes permissions, assignments or claim status.
+
+| Work | Responsible team |
+| --- | --- |
+| Publish queued files and verify queued responses | Automation |
+| Check failed deliveries, intake rejections and 835 responses | Operations (admin session) |
+| Review pricing, investigate holds and request specialist review | Claims reviewer |
+| Review assigned escalations | Benefits or Pricing |
+| Reserve funds, review the payout, check settlement, reconcile and follow up on returns | Finance |
+
+A single claim can appear under both Payment and Remittance. For example, Finance can verify settlement while Operations matches the 835 response. A link with both a team and a stage matches claims where the same task satisfies both filters. Completed claims have no pending team. Observers can inspect work. Server permissions and run checks govern each action.

@@ -1,9 +1,11 @@
 import '../packages/db/tests/guard.mjs';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Client } from 'pg';
-import { createLocalClaims } from '@rez-claims/db';
+import { browserSandbox } from './lab-db.mjs';
+import { readinessSummary } from '@rez-claims/domain/review-readiness';
+import { decodeSynthetic837 } from '@rez-claims/worker';
+import { createLocalClaims, createReceiptStore, fixture } from '@rez-claims/db';
 
 import { exchangeWorker } from './exchange-worker.mjs';
 import { paymentRegister, registerCSV, exchangeReport } from '@rez-claims/contracts';
@@ -12,49 +14,16 @@ for (const extended of [false, true])
   test(
     'versioned pickup, interruption recovery and replies / ' +
       (extended ? '14 initiation' : '4 settlement'),
-    async (t) => {
-      const url = process.env.DATABASE_URL;
-      const target = new URL(url);
-      assert.equal(target.pathname, '/claims_integration_test');
-      assert.ok(['127.0.0.1', 'localhost', 'postgres'].includes(target.hostname));
-      assert.equal(target.search, '');
-      const db = new Client({ connectionString: url });
-      await db.connect();
-      const store = createLocalClaims(url);
-      const id = randomUUID();
-      const client = fake('archive');
-      const service = () => exchangeWorker(url, id, client, {}, extended);
-      let worker = service();
-      t.after(async () => {
-        await worker.close();
-        await store.close();
-        try {
-          await db.query('BEGIN');
-          await db.query(
-            'CREATE TEMP TABLE cleanup ON COMMIT DROP AS SELECT id,job_id,receipt_id FROM local_claims WHERE batch_id=$1',
-            [id],
-          );
-          await db.query(
-            'DELETE FROM audit_events WHERE entity_id IN (SELECT id FROM cleanup UNION SELECT job_id FROM cleanup UNION SELECT receipt_id FROM cleanup UNION SELECT id FROM local_documents WHERE claim_id IN (SELECT id FROM cleanup))',
-          );
-          for (const table of ['local_documents', 'local_events'])
-            await db.query('DELETE FROM ' + table + ' WHERE claim_id IN (SELECT id FROM cleanup)');
-          await db.query('DELETE FROM local_claims WHERE batch_id=$1', [id]);
-          await db.query("DELETE FROM audit_events WHERE entity='local_batch' AND entity_id=$1", [
-            id,
-          ]);
-          await db.query('DELETE FROM local_batches WHERE id=$1', [id]);
-          await db.query('DELETE FROM dead_letters WHERE job_id IN (SELECT job_id FROM cleanup)');
-          await db.query('DELETE FROM claim_jobs WHERE id IN (SELECT job_id FROM cleanup)');
-          await db.query(
-            'DELETE FROM inbound_files WHERE receipt_id IN (SELECT receipt_id FROM cleanup)',
-          );
-          await db.query('COMMIT');
-        } finally {
-          await db.end();
-        }
-      });
+    () => browserSandbox((lab) => exerciseExchange(lab, extended)),
+  );
 
+async function exerciseExchange({ url, db }, extended) {
+    const store = createLocalClaims(url);
+    const id = randomUUID();
+    const client = fake('archive');
+    const service = () => exchangeWorker(url, id, client, {}, extended);
+    let worker = service();
+    try {
       const current = async () => (await store.list(undefined, id))[0];
       await worker.start(extended ? 'INITIATION' : 'SETTLEMENT', true);
       assert.ok(!(await store.pending()).some((b) => b.id === id));
@@ -74,6 +43,7 @@ for (const extended of [false, true])
         await sender.close();
       }
       await assert.rejects(worker.tick(), /INTAKE_STOPPED/);
+      assert.equal((await current()).failureStage, 'EXCHANGE');
       assert.equal((await current()).claims.length, 0);
       assert.equal(client.keys.size, 3);
       await worker.close();
@@ -83,6 +53,7 @@ for (const extended of [false, true])
       await worker.tick();
       assert.equal((await current()).claims.length, 2);
       assert.equal((await current()).ready, false);
+      assert.deepEqual(readinessSummary(await current()), { complete: false });
       const secondSender = service();
       try {
         await secondSender.send();
@@ -97,6 +68,11 @@ for (const extended of [false, true])
       const baseline = extended ? 82 : 24;
       assert.equal(batch.expectedClaims, extended ? 14 : 4);
       assert.equal(batch.claims.length, batch.expectedClaims);
+      const rules = readinessSummary(batch);
+      assert.equal(rules.complete, true);
+      assert.equal(rules.candidates, extended ? 5 : 2);
+      assert.equal(rules.pending, rules.candidates);
+      assert.equal(rules.evidenceConflicts, 0);
       if (extended) {
         assert.equal(batch.claims.filter((c) => c.claim === 'REJECTED').length, 3);
         assert.equal(batch.claims.filter((c) => c.claim === 'REVIEW').length, 5);
@@ -223,9 +199,22 @@ for (const extended of [false, true])
         await assert.rejects(move('reconcile'));
         await move('settle', { confirmedCents: 12500, bankReference: randomUUID() });
       }
+      const key = 'rez-claims-demo/processing/' + id + '/response-' + doc.id + '.json';
+      const priorObject = (
+        await db.query('SELECT verified_at FROM demo_objects WHERE object_key=$1', [key])
+      ).rows[0];
+      const setVerified = (at) =>
+        db.query('UPDATE demo_objects SET verified_at=$1 WHERE object_key=$2', [at, key]);
+      assert.ok(priorObject.verified_at);
+      await setVerified(null);
+      assert.equal((await claim()).responseIssue, true);
+      await assert.rejects(move('reconcile'), /RESPONSE_EVIDENCE_MISMATCH/);
+      await setVerified(priorObject.verified_at);
+      assert.equal((await claim()).responseIssue, undefined);
       await move('reconcile');
       assert.equal((await claim()).payment, 'RECONCILED');
       const clean = await current();
+      assert.equal(readinessSummary(clean).matched, 1);
       const report = exchangeReport(clean);
       assert.deepEqual(report.issues, []);
       assert.equal(report.reconciledCents, 12500);
@@ -257,6 +246,27 @@ for (const extended of [false, true])
           bankReference: randomUUID(),
           confirmedCents: scenario === 'facility' ? 40000 : 12500,
         });
+        if (scenario === 'possible-duplicate') {
+          const exchange = createLocalClaims(url, id, extended);
+          try {
+            const flagged = (await current()).claims.find((c) => c.scenario === scenario);
+            const doc = (await exchange.unsent()).find(
+              (d) => d.kind === '835' && d.claim_id === flagged.id,
+            );
+            assert.ok(doc);
+            const setEvidence = (ref) =>
+              db.query(
+                "UPDATE local_events SET evidence_ref=$1 WHERE claim_id=$2 AND action='RESOLVE'",
+                [ref, flagged.id],
+              );
+            await setEvidence(randomUUID());
+            await assert.rejects(exchange.verifyOutbound(doc), /DUPLICATE_EVIDENCE_MISMATCH/);
+            await setEvidence(flagged.receipt);
+            await exchange.verifyOutbound(doc);
+          } finally {
+            await exchange.close();
+          }
+        }
         await worker.tick();
         const before = (await current()).claims.find((c) => c.scenario === scenario);
         await act('acknowledge', {
@@ -272,5 +282,45 @@ for (const extended of [false, true])
         assert.ok(exchangeReport(await current()).issues.includes('NEGATIVE_RESPONSE'));
         await assert.rejects(act('reconcile'));
       }
-    },
-  );
+    } finally {
+      await worker.close();
+      await store.close();
+    }
+}
+
+test('exchange companion substitution cannot create a claim, patient or job', () =>
+  browserSandbox(async ({ url, db }) => {
+    const claims = createLocalClaims(url);
+    const receipts = createReceiptStore(url);
+    const batch = randomUUID();
+    const scenario = 'professional';
+    const bytes = Buffer.from(fixture(batch, scenario));
+    const data = JSON.parse(bytes.toString());
+    const raw = Buffer.from(data.envelope);
+    const sha256 = createHash('sha256').update(raw).digest('hex');
+    try {
+      await claims.command({ action: 'start', id: batch, trigger: 'SETTLEMENT' });
+      await receipts.record({
+        sourceHash: createHash('sha256').update(batch).digest('hex'),
+        sha256, size: raw.length, archiveRef: sha256 + '.bin',
+      });
+      const receive = (input) => claims.receive(batch, scenario, sha256, (receipt) =>
+        decodeSynthetic837(input, receipt, raw, { batch, scenario }));
+      data.companion.memberId = 'SYN-M999';
+      for (let i = 0; i < 2; i++)
+        await assert.rejects(receive(Buffer.from(JSON.stringify(data))), /FIXTURE_SOURCE_MISMATCH/);
+      const counts = async () => (await db.query(`
+        SELECT (SELECT count(*)::int FROM inbound_files) receipts,
+               (SELECT count(*)::int FROM local_claim_people) patients,
+               (SELECT count(*)::int FROM local_claims) claims,
+               (SELECT count(*)::int FROM claim_jobs) jobs`)).rows[0];
+      assert.deepEqual(await counts(), { receipts: 1, patients: 0, claims: 0, jobs: 0 });
+      await receive(bytes);
+      await receive(bytes);
+      assert.deepEqual(await counts(), { receipts: 1, patients: 1, claims: 1, jobs: 1 });
+      assert.equal((await db.query('SELECT person_token FROM local_claim_people')).rows[0].person_token,
+        'SYN-M0');
+    } finally {
+      await Promise.all([claims.close(), receipts.close()]);
+    }
+  }));

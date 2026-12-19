@@ -85,9 +85,10 @@ export class SyntheticApiExchange implements ClaimFileExchangePort {
     this.listed = next;
     return Array.from(next.values(), (row) => ({ ...row }));
   }
-  async readInbound(key: string) {
+  async readInbound(key: string, revision?: string) {
     const item = this.listed.get(key);
     if (!item) throw Error('API_UNLISTED');
+    if (revision !== undefined && item.revision !== revision) throw Error('API_SOURCE_CHANGED');
     const bytes = await read(
       await this.request(this.paths.inbound + key, {
         headers: { 'If-Match': '"' + item.revision + '"' },

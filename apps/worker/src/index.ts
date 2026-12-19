@@ -4,21 +4,44 @@ import type { InboundReceiptPoller } from '@rez-claims/domain';
 export async function runIntake(
   poller: InboundReceiptPoller,
   signal: AbortSignal,
-  healthy?: () => Promise<void>,
+  processRuns?: () => Promise<void>,
+  heartbeat?: () => Promise<void>,
 ) {
+  let degraded = false;
   while (!signal.aborted) {
+    let failure = 'inbound_poll_failed';
     try {
       const result = await poller.poll(Date.now());
       if (result.verificationFailures) console.error('{"event":"archive_verification_failed"}');
-      if (result.failed) console.error('{"event":"receipt_write_or_transport_failed"}');
-      if (!result.failed && !result.verificationFailures) await healthy?.();
+      if (result.failed)
+        console.error(
+          JSON.stringify({
+            event: 'receipt_write_or_transport_failed',
+            firstFailure: result.firstFailure,
+          }),
+        );
+      if (result.replayed)
+        console.info(
+          JSON.stringify({ event: 'receipt_replay_verified', replayed: result.replayed }),
+        );
       if (result.recorded) {
         console.info(
           JSON.stringify({ event: 'receipt_poll_completed', recorded: result.recorded }),
         );
       }
+      if (result.failed || result.verificationFailures) {
+        degraded = true;
+      } else {
+        failure = 'local_processing_failed';
+        await processRuns?.();
+        failure = 'worker_heartbeat_failed';
+        await heartbeat?.();
+        if (degraded) console.info('{"event":"worker_poll_recovered"}');
+        degraded = false;
+      }
     } catch {
-      console.error('{"event":"inbound_poll_failed"}');
+      degraded = true;
+      console.error(JSON.stringify({ event: failure }));
     }
     try {
       await setTimeout(5000, undefined, { signal });
@@ -27,3 +50,7 @@ export async function runIntake(
     }
   }
 }
+export { decode as decodeSynthetic837, decodeSyntheticBatch } from './fixtureDecoder.js';
+export { indexMixedReceipt, previewMixedReceipt } from './mixedReceipt.js';
+export { verifyLabResponse } from './labResponse.js';
+export { preflight837, register837 } from './claimArchive.js';

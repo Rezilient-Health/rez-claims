@@ -7,5 +7,5 @@ export interface ArchivedReceipt {
 
 export interface ReceiptStorePort {
   /** Replaying the same source and content must leave one receipt. */
-  record(input: ArchivedReceipt): Promise<void>;
+  record(input: ArchivedReceipt): Promise<'recorded' | 'replayed'>;
 }

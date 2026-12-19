@@ -1,3 +1,4 @@
+import type { IntakeStage } from '@rez-claims/contracts';
 import { createHash } from 'node:crypto';
 import type { ClaimFileExchangePort } from './ClaimFileExchangePort.js';
 import type { ReceiptStorePort } from './ReceiptStorePort.js';
@@ -26,42 +27,53 @@ export class InboundReceiptPoller {
     const previous = this.previous;
     // A missing object or failed listing breaks a sequence of consecutive observations.
     this.previous = new Map();
-    const result = { recorded: 0, failed: 0, verificationFailures: 0 };
+    const result = {
+      recorded: 0,
+      replayed: 0,
+      failed: 0,
+      verificationFailures: 0,
+      firstFailure: null as IntakeStage | null,
+    };
     for (const { key, size, modifiedAt, revision } of await this.files.listInbound()) {
       const sourceHash = digest(key);
       const prior = previous.get(sourceHash);
       const modified = modifiedAt.getTime();
-      if (
-        prior?.recorded &&
-        prior.size === size &&
-        prior.modified === modified &&
-        prior.revision === revision
-      ) {
+      // A same-size replacement starts a new observation sequence. Only an
+      // unchanged object can inherit either stability or a completed receipt.
+      const unchanged =
+        prior?.size === size && prior.modified === modified && prior.revision === revision;
+      if (unchanged && prior.recorded) {
         this.previous.set(sourceHash, prior);
         continue;
       }
       const current: Observation = { size, modified, revision, recorded: false };
       this.previous.set(sourceHash, current);
-      if (prior?.size !== size && now - modified <= 60_000) continue;
+      if (!unchanged && now - modified <= 60_000) continue;
 
+      let stage: IntakeStage = 'READ_INPUT';
       try {
-        const bytes = await this.files.readInbound(key);
+        const bytes = await this.files.readInbound(key, revision);
         if (bytes.byteLength !== size) {
           this.previous.delete(sourceHash);
           continue;
         }
         const sha256 = digest(bytes);
         const archiveRef = sha256 + '.bin';
+        stage = 'WRITE_ARCHIVE';
         const stored = await this.files.archive(archiveRef, bytes);
         if (stored.sha256 !== sha256 || stored.size !== size || stored.key !== archiveRef) {
+          result.firstFailure ??= 'VERIFY_ARCHIVE';
           result.verificationFailures++;
           continue;
         }
-        await this.receipts.record({ sourceHash, sha256, size, archiveRef });
+        stage = 'SAVE_RECEIPT';
+        const outcome = await this.receipts.record({ sourceHash, sha256, size, archiveRef });
+        if (outcome !== 'recorded' && outcome !== 'replayed') throw Error('INVALID_RECEIPT_RESULT');
         current.recorded = true;
-        result.recorded++;
+        result[outcome]++;
       } catch {
         // The next poll retries failed files without blocking unrelated receipts.
+        result.firstFailure ??= stage;
         result.failed++;
       }
     }

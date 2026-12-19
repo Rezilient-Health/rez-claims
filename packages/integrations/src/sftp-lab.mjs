@@ -91,6 +91,18 @@ function serve(s, dirs, onPublish) {
     s.status(id, code.OK);
   });
 }
+// Validate generated fixture material before starting a server. Never replace a supplied identity.
+function temporaryKey() {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pair = ssh.utils.generateKeyPairSync('ed25519');
+    const priv = ssh.utils.parseKey(pair.private);
+    const pub = ssh.utils.parseKey(pair.public);
+    if (priv instanceof Error || pub instanceof Error) continue;
+    if (priv.getPublicSSH().equals(pub.getPublicSSH())) return pair;
+  }
+  throw Error('SYNTHETIC_KEY_GENERATION_FAILED');
+}
+
 export async function sftpLab(paths, sources, responses, onPublish) {
   const time = Math.floor(Date.now() / 1000);
   const dirs = Object.entries(paths).map(([flow, path]) => ({
@@ -99,9 +111,12 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     write: ['outbound', 'remit'].includes(flow),
     rows: flow === 'response' ? responses : new Map(),
   }));
-  const host = ssh.utils.generateKeyPairSync('ed25519');
-  const user = ssh.utils.generateKeyPairSync('ed25519');
-  const partner = ssh.utils.generateKeyPairSync('ed25519');
+  // Lab-only manifest captured at atomic publication. SFTP metadata alone
+  // cannot distinguish equal-length replacements in the same second.
+  const published = new Map();
+  const host = temporaryKey();
+  const user = temporaryKey();
+  const partner = temporaryKey();
   const keys = new Map([
     ['synthetic', ssh.utils.parseKey(user.public)],
     ['partner', ssh.utils.parseKey(partner.public)],
@@ -127,7 +142,10 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     client.on('ready', () =>
       client.on('session', (accept) =>
         accept().on('sftp', (start) =>
-          serve(start(), externalSession ? external : dirs, externalSession ? () => {} : onPublish),
+          serve(start(), externalSession ? external : dirs, (path, bytes) => {
+            published.set(path, hash(bytes));
+            if (!externalSession) onPublish(path, bytes);
+          }),
         ),
       ),
     );
@@ -158,10 +176,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
   let outside, inside;
   try {
     await assert.rejects(connect('0'.repeat(64), user.private), /Host denied|verification failed/i);
-    await assert.rejects(
-      connect(pin, ssh.utils.generateKeyPairSync('ed25519').private),
-      /authentication methods failed/i,
-    );
+    await assert.rejects(connect(pin, temporaryKey().private), /authentication methods failed/i);
     await assert.rejects(
       connect(pin, partner.private, 'synthetic'),
       /authentication methods failed/i,
@@ -191,22 +206,34 @@ export async function sftpLab(paths, sources, responses, onPublish) {
     for (const dir of ['rez-claims-demo/archive/', 'rez-claims-demo/other/outbound/'])
       await assert.rejects(call('readdir', dir));
     return {
-      async pickup(documentId) {
+      async pickup(documentId, response = '999_ACCEPTED') {
+        if (!['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'].includes(response))
+          throw Error('INVALID_LAB_RESPONSE');
         const key = documentId + '.json';
-        const read = exchange(outside.s, paths, null, paths.remit);
+        const read = exchange(outside.s, paths, null, paths.remit, published);
         const rows = await read.listInbound();
         assert.ok(rows.some((row) => row.key === key));
-        const remit = JSON.parse(await read.readInbound(key));
+        const bytes = await read.readInbound(key);
+        const remit = JSON.parse(bytes);
         assert.equal(remit.documentId, documentId);
         await drop(
           paths.response,
           key,
-          Buffer.from(JSON.stringify({ documentId, response: '999_ACCEPTED' })),
+          Buffer.from(
+            JSON.stringify({
+              synthetic: true,
+              documentId,
+              trace: remit.trace,
+              sha256: hash(bytes),
+              response,
+            }),
+          ),
         );
         await assert.rejects(call('open', paths.response + key, 'r'));
         return remit;
       },
-      exchange: (archive, inbound = paths.inbound) => exchange(s, paths, archive, inbound),
+      exchange: (archive, inbound = paths.inbound) =>
+        exchange(s, paths, archive, inbound, published),
       close() {
         outside.client.end();
         client.end();
@@ -221,7 +248,7 @@ export async function sftpLab(paths, sources, responses, onPublish) {
   }
 }
 
-function exchange(s, paths, archive, inbound) {
+function exchange(s, paths, archive, inbound, published) {
   const call = (method, ...args) => promisify(s[method].bind(s))(...args);
   const read = async (path) => {
     const handle = await call('open', path, 'r');
@@ -245,17 +272,34 @@ function exchange(s, paths, archive, inbound) {
     async listInbound() {
       listed.clear();
       const rows = await call('readdir', inbound);
-      return rows.map(({ filename: key, attrs }) => {
-        if (!name.test(key) || listed.has(key) || !attrs.isFile() || attrs.size > limit)
+      const next = new Map();
+      const items = rows.map(({ filename: key, attrs }) => {
+        const revision = published.get(inbound + key);
+        if (
+          !name.test(key) ||
+          next.has(key) ||
+          !revision ||
+          !attrs.isFile() ||
+          !Number.isSafeInteger(attrs.size) ||
+          attrs.size < 0 ||
+          attrs.size > limit ||
+          !Number.isSafeInteger(attrs.mtime) ||
+          attrs.mtime < 0
+        )
           throw Error('SFTP_INVALID_ITEM');
-        listed.set(key, attrs.size);
-        return { key, size: attrs.size, modifiedAt: new Date(attrs.mtime * 1000) };
+        next.set(key, { size: attrs.size, revision });
+        return { key, size: attrs.size, modifiedAt: new Date(attrs.mtime * 1000), revision };
       });
+      for (const [key, item] of next) listed.set(key, item);
+      return items;
     },
-    async readInbound(key) {
-      if (!listed.has(key)) throw Error('SFTP_UNLISTED');
+    async readInbound(key, revision) {
+      const item = listed.get(key);
+      if (!item) throw Error('SFTP_UNLISTED');
+      if (revision !== undefined && revision !== item.revision) throw Error('SFTP_SOURCE_CHANGED');
       const bytes = await read(inbound + key);
-      if (bytes.length !== listed.get(key)) throw Error('SFTP_SIZE_CHANGED');
+      if (bytes.length !== item.size) throw Error('SFTP_SIZE_CHANGED');
+      if (hash(bytes) !== item.revision) throw Error('SFTP_SOURCE_CHANGED');
       return bytes;
     },
     archive: (key, bytes) => archive.archive(key, bytes),

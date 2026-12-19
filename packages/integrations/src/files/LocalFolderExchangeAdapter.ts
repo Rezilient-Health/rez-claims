@@ -1,4 +1,4 @@
-import { constants } from 'node:fs';
+import { constants, type BigIntStats } from 'node:fs';
 import { link, lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -8,6 +8,20 @@ type Area = 'inbound' | 'archive' | 'outbound';
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const isCode = (error: unknown, code: string) =>
   error instanceof Error && 'code' in error && error.code === code;
+
+// Exclude access time because a read may change it. The opaque revision
+// distinguishes atomic replacements even with the same size and mtime.
+function revisionOf(stat: BigIntStats) {
+  return createHash('sha256')
+    .update([stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join('/'))
+    .digest('hex');
+}
+
+function observation(key: string, stat: BigIntStats): InboundObject {
+  const size = Number(stat.size);
+  if (!Number.isSafeInteger(size) || size < 0) throw Error('INVALID_FILE_SIZE');
+  return { key, size, modifiedAt: stat.mtime, revision: revisionOf(stat) };
+}
 
 /** Synthetic, single-host adapter. Directory ownership must be exclusive to the developer.
  * Atomic hard-link publication provides no-overwrite behavior; this is not S3 Object Lock.
@@ -55,6 +69,20 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     } finally { await file.close(); }
   }
 
+  // The rehearsal writer knows its entire batch. Require every expected object
+  // and never enumerate or stat unrelated files in the shared fixture folder.
+  async listExpectedInbound(keys: readonly string[]): Promise<InboundObject[]> {
+    try {
+      const objects: InboundObject[] = [];
+      for (const key of new Set(keys)) {
+        const info = await lstat(await this.path('inbound', key), { bigint: true });
+        if (!info.isFile() || info.isSymbolicLink()) throw new Error();
+        objects.push(observation(key, info));
+      }
+      return objects.sort((a, b) => a.key.localeCompare(b.key));
+    } catch { throw new Error('LOCAL_LIST_FAILED'); }
+  }
+
   async listInbound(): Promise<InboundObject[]> {
     try {
       const directory = join(this.root, 'inbound');
@@ -65,17 +93,32 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
         // No raw file names are logged or included in errors.
         if (!entry.isFile()) continue;
         const path = await this.path('inbound', entry.name);
-        const stat = await lstat(path);
+        const stat = await lstat(path, { bigint: true });
         if (!stat.isFile() || stat.isSymbolicLink()) continue;
-        objects.push({ key: entry.name, size: stat.size, modifiedAt: stat.mtime });
+        objects.push(observation(entry.name, stat));
       }
       return objects.sort((a, b) => a.key.localeCompare(b.key));
     } catch { throw new Error('LOCAL_LIST_FAILED'); }
   }
 
-  async readInbound(key: string): Promise<Uint8Array> {
-    try { return await this.readFile(await this.path('inbound', key)); }
-    catch { throw new Error('LOCAL_READ_FAILED'); }
+  async readInbound(key: string, revision?: string): Promise<Uint8Array> {
+    try {
+      const path = await this.path('inbound', key);
+      const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const before = await file.stat({ bigint: true });
+        const expected = revision ?? revisionOf(before);
+        if (!before.isFile() || revisionOf(before) !== expected) throw Error('INPUT_CHANGED');
+        const bytes = await file.readFile();
+        // A writer may modify the descriptor or replace the directory entry.
+        if (
+          BigInt(bytes.length) !== before.size ||
+          revisionOf(await file.stat({ bigint: true })) !== expected ||
+          revisionOf(await lstat(path, { bigint: true })) !== expected
+        ) throw Error('INPUT_CHANGED');
+        return bytes;
+      } finally { await file.close(); }
+    } catch { throw new Error('LOCAL_READ_FAILED'); }
   }
 
   async readVerifiedArchive(digest:string):Promise<Buffer|null>{
@@ -94,17 +137,44 @@ export class LocalFolderExchangeAdapter implements ClaimFileExchangePort {
     return this.store('archive', key, bytes);
   }
 
+  // Only query a journaled key. A missing file is valid before the first delivery.
+  async outboundDigest(key: string): Promise<string | null> {
+    try {
+      const path = await this.path('outbound', key);
+      return hash(await this.readFile(path));
+    } catch (error) {
+      if (isCode(error, 'ENOENT')) return null;
+      throw new Error('LOCAL_OUTBOUND_READ_FAILED');
+    }
+  }
+
   publishOutbound(key: string, bytes: Uint8Array): Promise<StoredObject> {
     return this.store('outbound', key, bytes);
   }
 
-  private async store(area: 'archive' | 'outbound', key: string, input: Uint8Array): Promise<StoredObject> {
+  // Only for the generator in an isolated local rehearsal. The poller must
+  // never see a partial fixture, even when two workers generate the same batch.
+  publishFixture(key: string, input: Uint8Array): Promise<StoredObject> {
+    return this.store('inbound', key, input);
+  }
+
+  private async store(area: Area, key: string, input: Uint8Array): Promise<StoredObject> {
     // Snapshot before the first await so a caller cannot mutate in-flight bytes.
     const bytes = Buffer.from(input);
     let temporary: string | undefined;
     try {
       const target = await this.path(area, key);
-      temporary = await this.path(area, `pending-${randomUUID()}.tmp`);
+      if (area === 'inbound') {
+        try {
+          const existing = await this.readFile(target);
+          if (!existing.equals(bytes)) throw new Error('OBJECT_CONTENT_CONFLICT');
+          return { key, sha256: hash(existing), size: existing.length };
+        } catch (error) {
+          if (!isCode(error, 'ENOENT')) throw error;
+        }
+      }
+      const stage = `pending-${randomUUID()}.tmp`;
+      temporary = area === 'inbound' ? join(this.root, stage) : await this.path(area, stage);
       const file = await open(temporary, 'wx', 0o600);
       try { await file.writeFile(bytes); await file.sync(); }
       finally { await file.close(); }

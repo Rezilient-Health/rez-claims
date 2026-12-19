@@ -1,4 +1,23 @@
 import { z } from 'zod';
+// First failed verification step. No raw errors, document bodies or actor IDs.
+export const ResponseProblem = z.enum([
+  'DOCUMENT', 'REJECTION_REVIEW', 'IDENTITY', 'RESERVATION', 'PAYMENT', 'CONTENTS',
+  'PUBLICATION', 'REQUEST', 'ARCHIVE', 'REPLY', 'REPLY_AUDIT', 'RECONCILIATION',
+]);
+export type ResponseProblem = z.infer<typeof ResponseProblem>;
+
+export function remittanceTeam(problem?: ResponseProblem, missingAcceptance = false) {
+  return !missingAcceptance &&
+    (problem === 'RESERVATION' || problem === 'PAYMENT' || problem === 'RECONCILIATION')
+    ? 'Finance' : 'Operations';
+}
+
+export const ArchivedReply = z.strictObject({
+  receiptId: z.uuid(),
+  documentId: z.uuid(),
+  response: z.enum(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED']),
+});
+
 export const scenarios = [
   'professional',
   'facility',
@@ -23,9 +42,96 @@ export const exchangeScenarios = [
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 export const reviewTeams = ['REVIEWER', 'BENEFITS', 'PRICING'] as const;
+export const LineProposal = z.strictObject({
+  lineNo: z.int().positive(),
+  code: z.string(),
+  billed: z.int().positive(),
+  original: z.int().nonnegative(),
+  proposed: z.int().nonnegative(),
+  adjustment: z.int().nonnegative(),
+  originalTotal: z.int().positive(),
+  proposedTotal: z.int().nonnegative(),
+});
+export type LineProposal = z.infer<typeof LineProposal>;
+export const InvestigationEvidence = z.strictObject({
+  source: z.string().regex(/^[a-f0-9]{64}$/),
+  roster: z.uuid(),
+  schedule: z.uuid(),
+});
+// A transfer changes responsibility but does not start another escalation.
+// Both callers supply the selected claim's history in ascending revision order.
+export function savedSpecialistFinding<T extends {
+  action: string;
+  owner: string;
+  investigation?: unknown;
+}>(
+  updates: readonly T[],
+  owner: string,
+  evidence: z.infer<typeof InvestigationEvidence>,
+): T | undefined {
+  for (let i = updates.length - 1; i >= 0; i--) {
+    const entry = updates[i]!;
+    if (entry.action === 'RETURN' || entry.action === 'ESCALATE') break;
+    if (entry.action !== 'NOTE' || entry.owner !== owner || !entry.investigation) continue;
+    const prior = InvestigationEvidence.safeParse(entry.investigation);
+    if (
+      prior.success &&
+      prior.data.source === evidence.source &&
+      prior.data.roster === evidence.roster &&
+      prior.data.schedule === evidence.schedule
+    ) return entry;
+  }
+}
+
+export const PriorSearch = z.strictObject({
+  id: z.uuid(),
+  search: z.string().trim().max(80).regex(/^[a-zA-Z0-9-]*$/),
+});
+export type PriorSearch = z.infer<typeof PriorSearch>;
+const PriorSnapshot = z.strictObject({
+  id: z.uuid(), batch: z.uuid(), receipt: z.uuid(),
+  version: z.int().nonnegative(), received: z.iso.datetime(),
+  reference: z.string(), provider: z.string(), payer: z.string(),
+  billed: z.int().nonnegative(), state: z.string(), payment: z.string(),
+  source: z.string().regex(/^[a-f0-9]{64}$/),
+  services: z.array(z.string()).min(1),
+});
+export const PriorResults = z.strictObject({
+  current: PriorSnapshot,
+  candidates: z.array(PriorSnapshot).max(10),
+  more: z.boolean(),
+});
+export type PriorResults = z.infer<typeof PriorResults>;
+const finding = z.enum(['RELATED', 'DISTINCT', 'UNCERTAIN']);
+export const PriorComparison = z.strictObject({ current: PriorSnapshot, prior: PriorSnapshot, finding,
+  reassesses: z.int().positive().optional(),
+});
+export const ComparisonStatus = z.enum(['VERIFIED', 'HISTORICAL', 'UNVERIFIED']);
+export const priorNotes = {
+  RELATED: 'Prior submission appears related. Verify the encounter before resolution.',
+  DISTINCT: 'Prior submission appears distinct. Separate review is required to clear the hold.',
+  UNCERTAIN: 'Prior submission needs further investigation. Keep the hold pending verification.',
+};
+
 export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('propose_line'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    lineNo: z.int().positive(),
+    amountCents: z.int().nonnegative(),
+    reason: z
+      .string()
+      .trim()
+      .min(3)
+      .max(240)
+      .regex(/^[a-zA-Z .,!?'-]+$/)
+      .regex(/[a-zA-Z]/),
+  }),
+  z.strictObject({
     action: z.literal('review_update'),
+    prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
+    investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
     version: z.int().nonnegative(),
     operation: z.enum(['ASSIGN', 'NOTE', 'ESCALATE', 'RETURN']),
@@ -45,6 +151,13 @@ export const LocalCommand = z.discriminatedUnion('action', [
     failedAt: z.iso.datetime(),
   }),
   z.strictObject({
+    action: z.literal('review_payout'),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+    bankReference: z.uuid(),
+    amount: z.int().positive(),
+  }),
+  z.strictObject({
     action: z.literal('settle'),
     id: z.uuid(),
     version: z.int().nonnegative(),
@@ -56,6 +169,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
     id: z.uuid(),
     version: z.int().nonnegative(),
     documentId: z.uuid(),
+    receiptId: z.uuid().optional(),
     response: z.enum(['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED']),
   }),
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
@@ -71,7 +185,13 @@ export const LocalCommand = z.discriminatedUnion('action', [
     trigger: z.enum(['INITIATION', 'SETTLEMENT']),
   }),
   z.strictObject({
-    action: z.enum(['resolve', 'approve', 'reserve', 'replenish', 'initiate', 'reconcile']),
+    action: z.literal('initiate'),
+    lookupOnly: z.literal(true).optional(),
+    id: z.uuid(),
+    version: z.int().nonnegative(),
+  }),
+  z.strictObject({
+    action: z.enum(['resolve', 'approve', 'reserve', 'replenish', 'reconcile']),
     id: z.uuid(),
     version: z.int().nonnegative(),
   }),
@@ -111,10 +231,88 @@ export const LocalReview = z.object({
   total: z.int().nonnegative().nullable(),
 });
 export type LocalReview = z.infer<typeof LocalReview>;
+export const IntakeStage = z.enum([
+  'REPLAY_CHECK',
+  'SOURCE_CHECK',
+  'LIST_INPUT',
+  'READ_INPUT',
+  'WRITE_ARCHIVE',
+  'VERIFY_ARCHIVE',
+  'SAVE_RECEIPT',
+  'READ_ARCHIVE',
+  'LINK_CLAIM',
+  'PRICE_BATCH',
+  'EXCHANGE',
+]);
+export type IntakeStage = z.infer<typeof IntakeStage>;
+export const CoverageLabel = z.union([
+  z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/),
+  z.enum([
+    'Missing identity',
+    'No coverage',
+    'Overlapping coverage',
+    'Group or plan changed',
+    'Outside local comparison',
+    'Coverage needs verification',
+  ]),
+]);
+const ReservationGroup = z.strictObject({
+  trace: z.uuid(),
+  total: z.int().positive().nullable(),
+  verified: z.boolean(),
+  items: z.array(
+    z.strictObject({ id: z.uuid(), amount: z.int().positive(), version: z.int().nonnegative() }),
+  ),
+  observed: z.array(z.uuid()),
+});
+export const ReferenceIssue = z.enum([
+  'PATIENT_LINK_MISMATCH',
+  'DUPLICATE_EVIDENCE_MISMATCH',
+  'REFERENCE_MISMATCH',
+  'SCHEDULE_MISMATCH',
+  'ROSTER_MISMATCH',
+]);
+export type ReferenceIssue = z.infer<typeof ReferenceIssue>;
+
+export const AcknowledgmentProblem = z.strictObject({
+  kind: z.enum(['Intake', 'TA1', '999', '277CA']),
+  reason: z.enum(['INTAKE', 'MISSING', 'UNEXPECTED', 'RECEIPT', 'CONTENT', 'DIGEST', 'DELIVERY']),
+});
+export type AcknowledgmentProblem = z.infer<typeof AcknowledgmentProblem>;
+
+export const ReplayIssue = z.enum(['UNVERIFIED', 'CONFLICT']);
+const cents = z.int().nonnegative();
+export const LocalLedger = z.strictObject({
+  entries: z.int().nonnegative(),
+  reconstructed: z.int().nonnegative(),
+  balances: z.strictObject({
+    funded: cents, available: cents, reserved: cents,
+    inFlight: cents, netPaid: cents, returned: cents,
+  }).nullable(),
+  issues: z.array(z.strictObject({
+    kind: z.enum(['FUNDING_RECEIVED', 'PAYMENT_RESERVED', 'PAYMENT_INITIATED',
+      'PAYMENT_SETTLED', 'PAYMENT_RETURNED']),
+    claim: z.uuid().nullable(),
+  })),
+});
+export type LocalLedger = z.infer<typeof LocalLedger>;
+
+// Funding and unscoped discrepancies affect all claims. An identified posting
+// dispute should not hide independent evidence for another claim.
+export function claimLedgerIssue(ledger: LocalLedger | null | undefined, id: string) {
+  return !ledger || ledger.reconstructed > ledger.entries ||
+    (!ledger.balances && !ledger.issues.length) ||
+    ledger.issues.some((issue) => !issue.claim || issue.claim === id);
+}
+
 export const LocalRuns = z.array(
   z.object({
     id: z.uuid(),
+    ledger: LocalLedger.nullish(),
+    reservationGroups: z.array(ReservationGroup).optional(),
     createdAt: z.string(),
+    replayOf: z.uuid().nullable().optional(),
+    replayIssue: ReplayIssue.optional(),
     s3Demo: z.boolean(),
     referenceVersion: z.string().nullable(),
     expectedClaims: z.int().positive(),
@@ -124,6 +322,7 @@ export const LocalRuns = z.array(
     ready: z.boolean(),
     funded: z.boolean(),
     problem: z.string().nullable(),
+    failureStage: IntakeStage.nullable().optional(),
     claims: z.array(
       z.object({
         id: z.uuid(),
@@ -136,10 +335,19 @@ export const LocalRuns = z.array(
             revision: z.int(),
             action: z.string(),
             owner: z.enum(reviewTeams),
+            acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
+            comparisonStatus: ComparisonStatus.optional(),
+            reassessedBy: z.int().positive().optional(),
+            latestPrior: PriorSnapshot.pick({ state: true, payment: true, version: true }).optional(),
+            comparison: PriorComparison.nullable().optional(),
+            investigation: InvestigationEvidence.nullable().optional(),
+            proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),
           }),
         ),
+        personId: z.uuid().nullable(),
+        coverageLabel: CoverageLabel.optional(),
         submission: z
           .object({
             type: z.enum(['837P', '837I']),
@@ -169,6 +377,30 @@ export const LocalRuns = z.array(
         claim: z.string(),
         payment: z.string(),
         remit: z.string(),
+        referenceIssues: z.array(ReferenceIssue).optional(),
+        bankDispatch: z
+          .discriminatedUnion('state', [
+            z.object({ state: z.literal('PENDING'), authorizedAt: z.iso.datetime() }),
+            z.object({
+              state: z.enum(['ACCEPTED', 'REJECTED']),
+              rejectedAt: z.iso.datetime().optional(),
+              authorizedAt: z.iso.datetime(),
+              reference: z.uuid(),
+            }),
+          ])
+          .optional(),
+        submissionIssue: z.boolean().optional(),
+        reassessmentPending: z.boolean().optional(),
+        comparisonIssue: z.boolean().optional(),
+        approvalAuditIssue: z.boolean().optional(),
+        bankIssue: z.boolean().optional(),
+        responseIssue: z.boolean().optional(),
+        responseProblem: ResponseProblem.optional(),
+        missingAcceptance: z.literal(true).optional(),
+        pendingReply: ArchivedReply.optional(),
+        duplicateOf: z.uuid().optional(),
+        acknowledgmentIssue: z.boolean().optional(),
+        acknowledgmentProblems: z.array(AcknowledgmentProblem).optional(),
         reasons: z.array(z.string()),
         review: LocalReview.nullable(),
         documents: z.array(
@@ -198,6 +430,7 @@ export const LocalRuns = z.array(
             responseFailed: z.boolean(),
             failedAt: z.iso.datetime().nullable(),
             sentAt: z.string().nullable(),
+            respondedAt: z.iso.datetime().nullable().optional(),
             sent: z.boolean(),
             failed: z.boolean(),
             id: z.uuid(),
@@ -207,6 +440,8 @@ export const LocalRuns = z.array(
           z.object({
             action: z.string(),
             actor: z.string(),
+            revision: z.int().optional(),
+            consumedAt: z.iso.datetime().nullable(),
             bank_reference: z.uuid().nullable(),
             actor_id: z.uuid().nullable(),
             resolution: z.string().nullable(),
@@ -222,6 +457,16 @@ export const LocalRuns = z.array(
 export type LocalRuns = z.infer<typeof LocalRuns>;
 
 export const workKinds = [
+  ...ReferenceIssue.options,
+  'COMPARISON_UNVERIFIED',
+  'ACKNOWLEDGMENT_MISMATCH',
+  'APPROVAL_AUDIT_CONFLICT',
+  'BANK_HISTORY_CONFLICT',
+  'BANK_CONFIRMATION_PENDING',
+  'BANK_PAYOUT_REJECTED',
+  'BANK_PAYOUT_REVIEWED',
+  'REMITTANCE_MISMATCH',
+  'RESERVATION_MISMATCH',
   'ESCALATED',
   'UNASSIGNED',
   'RESPONSE_FAILED',
@@ -232,6 +477,7 @@ export const workKinds = [
   'BANK_MISMATCH',
   'AWAITING_FUNDS',
   'RESPONSE_PENDING',
+  'CONFIRM_835_REPLY',
   'RECONCILE',
   'BANK_RETURN',
   'HELD',

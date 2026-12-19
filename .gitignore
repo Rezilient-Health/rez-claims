@@ -18,3 +18,6 @@ raw-archive/
 postgres-data/
 *.pem
 *.key
+
+*.xlsx
+*.schedule-review.json

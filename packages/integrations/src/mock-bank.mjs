@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { SyntheticBank } from '@rez-claims/integrations';
+import { SyntheticBank } from './SyntheticBank.js';
 
 export async function mockBank() {
   const token = randomBytes(32).toString('hex');

@@ -2,13 +2,32 @@
 
 Richard confirmed the local integration direction on December 16, 2026. The production decisions below remain open unless explicitly resolved. Source defaults are provisional requirements, not recorded approvals. Named people below come from the source; proposed technical owners are marked as such. Record the decision date, actual approver, evidence link, affected packages and changed requirements when resolving an entry.
 
+## Prior claims and zero-payment review · proposal for review · December 18, 2026
+
+The Operations replay picker selects a reusable fee schedule and roster. It does not decide whether two claims represent the same visit. E2.43 implements reviewer-confirmed comparisons for synthetic zero-payment and possible-duplicate holds. An earlier approved claim remains searchable. Each pair drops out of the comparison picker after confirmation and remains visible in History. A finding is evidence only. The separate resolution, production identity and AI policies below still need review.
+
+- Keep active work separate from historical search. Close only the reviewed exception after an authorized decision and retain the reason, actor, timestamp, evidence versions and any outstanding work. A zero payable amount alone cannot close a claim. Confirm who may record a final zero-payment disposition and what response is required.
+- Receive a repeat submission under its own receipt. Within authorized organization boundaries, look up prior claims including resolved ones. Compare verified patient identity, provider, service dates, service lines, amounts and original control references. A shared subscriber ID or a matching amount alone is insufficient. Distinguish a duplicate, a correction and a separate encounter.
+- Show eligible actions for the current submission and keep prior outcomes available as evidence. Recheck permissions, current status and link consistency on the server before saving. Prevent self-links and repeated actions. Preserve both histories and prevent a second payment for a confirmed duplicate.
+- AI may summarize matches, contradictions and missing evidence. Require a reviewer to confirm the relationship or route uncertain evidence to the responsible team. Record the suggestion and the human decision separately. Linking alone cannot reopen a claim, authorize payment or send an 835.
+
+## Employer and clearinghouse roles · December 17, 2026
+
+Richard clarified the WakeMed walkthrough in conversation for G1.17. WakeMed is the employer and funds the claims account. Rezilient administers payment on WakeMed’s behalf. FinThrive drops the 837 in inbound S3 and picks up Rezilient’s 835 from outbound S3. This supersedes the earlier demo labels showing WakeMed as the recipient.
+
+The demo associates each synthetic billing provider and claim type with an illustrative payee. New payment runs record that selection. Older runs use the fixture for display and retain their original history. Production requires a verified pay-to directory and authorized banking instructions. Account structure, actual payees, file paths, 835 release timing and identity ownership remain open.
+
+## Synthetic investigation guidance · December 17, 2026
+
+Richard selected Codex CLI for the synthetic investigation demo. Display pre-generated, synthetic Codex CLI guides with a per-browser off switch. This leaves live AI, privacy approvals, automatic finalization and monetary authority unchanged.
+
 ## Local integration decisions · December 16, 2026
 
 Richard agreed to archive and validate before queueing, with one pricing job only for each accepted claim (Q1). Claim lifecycle, payment and remittance are independent dimensions (Q3). Use an initiation trigger for synthetic remittance by default, keep the trigger configurable and leave the production selection open (Q2). Use explicitly synthetic schedules and keep AI off. Q4 still gates FLAT, fractional units and contract rules. The local rehearsal uses whole-unit synthetic examples only. No partner codes, live S3 credentials, real approvals or go-live authorization were provided.
 
 ## Employee and partner boundaries · December 17, 2026
 
-Richard specified role-based escalation ownership and Rezilient-hosted SFTP drop and pickup as the only external organization access. Okta is the likely employee identity provider pending configuration and security review. See the [connector map](CONNECTOR_MAP.md). Partner access excludes the employee UI, APIs and S3. The fee schedule and scenario transcript are pending. These decisions leave the production storage, pricing and release gates open.
+Richard specified role-based escalation ownership and Rezilient-hosted SFTP drop and pickup as the only external organization access. Okta is the likely employee identity provider pending configuration and security review. See the [connector map](CONNECTOR_MAP.md). Partner access excludes the employee UI, APIs and S3. Proposed workbooks are staged privately. Signed terms and the scenario transcript are pending. These decisions leave the production storage, pricing and release gates open.
 
 ## Source decisions
 
@@ -71,3 +90,21 @@ Evidence link (no sensitive data):
 Affected work items and acceptance changes:
 Source conflict resolved / remaining constraints:
 ```
+
+## Open decisions · December 17, 2026
+
+- **Future MPI and payer resolution (C2.21, C2.9)**. MPI is a candidate authority for both identities. Keep the local claims patient ID stable across visits. Preserve the claim ID and submitted 837 payer on each encounter. A future person link needs an issuing namespace, external ID and matching evidence. Resolve payer separately for the relevant coverage and service date, allowing more than one payer over time. Keep the submitted value when a proposed match conflicts. Confirm identifier ownership, correction history, ambiguous-match review and authority for coverage before enabling any automatic match or routing. No MPI connection or payer verification is active.
+- **Claims identity and organization ownership (C2.4)**. Richard explicitly deferred choosing between client/employer, treating system, payer or another owner. Confirm the authority for assigning membership, effective dates, onboarding roles, multi-organization history, dependent identifiers and MPI match, merge and correction policy. Neither the transport account nor the submitting facility establishes ownership. Keep organization and MPI unset. Restrict person reuse to the existing synthetic person identifier namespace. No production matching or registration until resolved.
+- **Schedule interpretation (C1.5)**. Confirm versions and effective dates, rounding, anesthesia and ASP handling, missing methodologies, per-visit percentage formatting, overlapping DRG ranges and service ranking with the contract owner. Review only, no price activation.
+
+## Employer and plan scenarios · December 17, 2026
+
+[Jamie’s synthetic test matrix](EMPLOYER_SCENARIOS.md) records open decisions on identity sources, group and system routing, plan responsibility, accumulator ownership and report audiences. These are planning inputs. Existing ownership, pricing, access and data boundaries remain unchanged.
+
+## Rate precision experiment · December 17, 2026
+
+All numeric professional rate pairs in the staged proposals have sub-cent precision. C1.6 displays half-up comparisons at the unit and line level. The contract owner must determine precision, rounding order, units, service grouping, signed versions and effective dates before activation. Q4 remains open.
+
+## Benefit scenarios · December 17, 2026
+
+D2.5 provides isolated fictional PL-01 and PL-02 examples to explore the internal meeting scenarios. The launch exclusion for active benefit adjudication and accumulators remains in force. No contract, plan design, patient liability, HSA treatment or external balance authority is inferred. D2.4 remains open.

@@ -125,3 +125,36 @@ test('intake errors stop early, typed evidence holds survive and clean claims st
     assert.deepEqual(reviewGate({ ...base, amounts: invalid }).holds, ['BALANCE_ERROR']);
   }
 });
+
+import { mixedIntake } from '@rez-claims/domain';
+test('mixed intake isolates rejected claims and checks prior accepted references in archive order', () => {
+  const at = (claimSegment: number, claimReference: string) => ({
+    ...sample,
+    claimReference,
+    source: { ...sample.source, claimSegment, transaction: String(claimSegment) },
+    lines: sample.lines.map((line) => ({ ...line, sourceSegment: claimSegment + line.lineNo })),
+  });
+  const claims = [
+    { ...at(4, 'A'), filingIndicator: 'TEST' },
+    at(10, 'A'),
+    at(16, 'B'),
+    at(22, 'B'),
+    { ...at(28, 'C'), memberId: 'SYN-OTHER' },
+  ];
+  assert.deepEqual(mixedIntake(claims, 'SYN-P'), [
+    { status: 'rejected', reasons: ['INVALID_FILING_INDICATOR'], matchedSegment: null },
+    { status: 'passed', reasons: [], matchedSegment: null },
+    { status: 'held', reasons: ['POTENTIAL_DUPLICATE'], matchedSegment: 10 },
+    { status: 'rejected', reasons: ['EXACT_DUPLICATE'], matchedSegment: 16 },
+    { status: 'passed', reasons: [], matchedSegment: null },
+  ]);
+  assert.throws(() => mixedIntake([...claims].reverse(), 'SYN-P'), /INVALID_MIXED_SEQUENCE/);
+  assert.throws(
+    () =>
+      mixedIntake(
+        [at(4, 'A'), { ...at(10, 'B'), source: { ...at(10, 'B').source, sha256: 'b'.repeat(64) } }],
+        'SYN-P',
+      ),
+    /INVALID_MIXED_SEQUENCE/,
+  );
+});

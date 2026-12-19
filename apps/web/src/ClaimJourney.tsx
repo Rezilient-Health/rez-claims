@@ -1,3 +1,7 @@
+import { localLedgerHold } from './claimTasks.js';
+import { payoutReview, pendingRemittanceReply } from '@rez-claims/contracts';
+import { rejectionReview } from '@rez-claims/contracts';
+import { traceBlocked } from './ReservationGroups.js';
 import { type LocalRuns } from '@rez-claims/contracts';
 import { label, notes, human } from './ReviewReason.js';
 import { money } from './demoModel.js';
@@ -8,12 +12,48 @@ export function journey(c: Claim, b: Batch) {
     approved = c.claim === 'APPROVED',
     held = c.claim === 'HELD';
   const returned = c.events.some((e) => e.action === 'PAYMENT_RETURNED');
+  const ledgerHold = !!localLedgerHold(c, b);
   const settled = ['SETTLED', 'RECONCILED'].includes(c.payment);
-  const finished = c.payment === 'RECONCILED' && !returned;
+  const blocked = traceBlocked(b, c.id);
+  const missingComparison =
+    c.referenceIssues?.includes('DUPLICATE_EVIDENCE_MISMATCH') ||
+    (c.scenario === 'possible-duplicate' && !c.duplicateOf);
+  const issues = c.referenceIssues ?? [];
+  const eligibilityIssue =
+    issues.includes('PATIENT_LINK_MISMATCH') ||
+    issues.includes('ROSTER_MISMATCH') ||
+    issues.includes('REFERENCE_MISMATCH');
+  const rateIssue = issues.includes('SCHEDULE_MISMATCH') || issues.includes('REFERENCE_MISMATCH');
+  const finished =
+    !ledgerHold &&
+    !missingComparison &&
+    !c.bankIssue &&
+    !c.responseIssue &&
+    !c.acknowledgmentIssue &&
+    !issues.length &&
+    !blocked &&
+    c.payment === 'RECONCILED' &&
+    !returned;
   const reserved = settled || ['INITIATED', 'RESERVED'].includes(c.payment);
   const sent = ['SENT', 'ACKNOWLEDGED', 'REJECTED'].includes(c.remit);
   const failed = c.documents.find((d) => d.failed || d.responseFailed);
+  const bankHold =
+    c.bankDispatch?.state === 'REJECTED'
+      ? payoutReview(c)
+        ? 'BANK_PAYOUT_REVIEWED'
+        : 'BANK_PAYOUT_REJECTED'
+      : c.bankDispatch?.state === 'PENDING'
+        ? 'BANK_CONFIRMATION_PENDING'
+        : undefined;
   const paused =
+    ledgerHold ||
+    !!bankHold ||
+    c.bankIssue ||
+    missingComparison ||
+    c.responseIssue ||
+    c.acknowledgmentIssue ||
+    issues.length > 0 ||
+    blocked ||
     c.escalated ||
     held ||
     rejected ||
@@ -25,26 +65,74 @@ export function journey(c: Claim, b: Batch) {
   const settle = ['Settle funds', settled] as const;
   const steps: (readonly [string, boolean])[] = [
     ['Receive 837', true],
-    ['Validate file', !badFile],
+    ['Validate file', !badFile && !c.acknowledgmentIssue],
     ['Accept claim', !rejected],
-    ['Verify eligibility', !!c.review?.eligible],
-    ['Price services', c.review?.total != null],
-    ['Review claim', approved],
+    ['Verify eligibility', !eligibilityIssue && !!c.review?.eligible],
+    ['Price services', !rateIssue && c.review?.total != null],
+    ['Review claim', approved && !missingComparison],
     ['Reserve funds', reserved],
-    ['Initiate payout', settled || c.payment === 'INITIATED'],
+    [bankHold ? notes[bankHold]![0] : 'Initiate payout', settled || c.payment === 'INITIATED'],
     ...(b.trigger === 'SETTLEMENT' ? [settle] : []),
     ['Send 835', sent],
-    ['Match response', c.remit === 'ACKNOWLEDGED'],
+    ['Match response', !c.responseIssue && c.remit === 'ACKNOWLEDGED'],
     ...(b.trigger === 'SETTLEMENT' ? [] : [settle]),
     ['Reconcile', finished],
   ];
   const current = steps.findIndex((x) => !x[1]);
   const reason = c.reasons[0] ?? '';
   function guide(): [string, string] {
+    if (issues.includes('PATIENT_LINK_MISMATCH')) {
+      const [title, , step] = notes.PATIENT_LINK_MISMATCH!;
+      return [title, step];
+    }
+    if (c.acknowledgmentIssue) {
+      const [title, , step] = notes.ACKNOWLEDGMENT_MISMATCH!;
+      return [title, [step, ...issues.map((reason) => notes[reason]?.[2])].join(' ')];
+    }
+    if (missingComparison)
+      return ['Check duplicate evidence', notes.DUPLICATE_EVIDENCE_MISMATCH![2]];
+    if (c.approvalAuditIssue) {
+      const [title, , next] = notes.APPROVAL_AUDIT_CONFLICT!;
+      return [title, next];
+    }
+    if (c.bankIssue) return [notes.BANK_HISTORY_CONFLICT![0], notes.BANK_HISTORY_CONFLICT![2]];
+    if (bankHold) return [notes[bankHold]![0], notes[bankHold]![2]];
+    if (c.responseIssue)
+      return [
+        'Check 835 response',
+        'Ask Operations to compare the original 835 with the delivery journal and gateway reply. Reconciliation is paused.',
+      ];
+    if (issues.length)
+      return [
+        issues.length > 1 ? 'Reference data needs verification' : label(issues[0]!),
+        issues.map((reason) => notes[reason]?.[2]).join(' '),
+      ];
+    if (blocked)
+      return [
+        'Finance review required',
+        'Payment actions are paused. Ask Finance to verify this batch against the original approval.',
+      ];
+    if (returned && pendingRemittanceReply(c))
+      return [
+        'Payment returned · 835 reply pending',
+        'Operations must confirm the archived reply against the sent 835. Finance follows up on the unpaid claim separately.',
+      ];
+    if (returned && c.remit === 'REJECTED')
+      return [
+        'Payment returned · 835 rejected',
+        (c.events.some((event) => event.action === 'RETURN_REVIEWED')
+          ? 'Finance verified the return. The claim remains unpaid. '
+          : 'Finance must verify the return. ') +
+          (rejectionReview(c)
+            ? 'Operations is awaiting correction instructions from FinThrive.'
+            : 'Operations must review the rejected 835 separately.'),
+      ];
     if (returned)
       return [
         'Payment returned',
-        'Review the settlement and return with finance before considering another payment.',
+        c.events.some((e) => e.action === 'RETURN_REVIEWED') && !c.bankIssue
+          ? 'Finance matched the full return. The claim is unpaid. No replacement payment has been authorized.'
+          : 'Review the settlement and return with Finance before considering another payment.',
       ];
     if (failed)
       return [
@@ -73,6 +161,11 @@ export function journey(c: Claim, b: Batch) {
         'Confirm pricing',
         'Verify eligibility and the service amounts below. Approve the price or use Review team to escalate.',
       ];
+    if (ledgerHold)
+      return [
+        'Payment on hold',
+        'Ask Finance to verify the run ledger before continuing. The original claim and payment history are available below.',
+      ];
     if (finished)
       return ['Reconciled', 'The payment and remittance match. No further action is needed.'];
     if (c.payment === 'NONE')
@@ -88,11 +181,16 @@ export function journey(c: Claim, b: Batch) {
           : 'Replenish the simulated account before reserving funds.',
       ];
     if (c.payment === 'RESERVED')
-      return ['Initiate payout', 'Funds are reserved. Start the simulated transfer to WakeMed.'];
+      return [
+        'Initiate payout',
+        'Funds are reserved. Start the simulated transfer to the approved payee on the employer’s behalf.',
+      ];
     if (c.remit === 'REJECTED')
       return [
         'Remittance rejected',
-        'Review the response with the exchange team. Reconciliation is blocked.',
+        rejectionReview(c)
+          ? 'Operations reviewed the rejection. Await correction instructions. Reconciliation remains blocked.'
+          : 'Review the response with the exchange team. Reconciliation is blocked.',
       ];
     if (c.payment === 'INITIATED' && c.events.some((e) => e.action === 'BANK_MISMATCH'))
       return ['Check settlement', 'Verify the bank reference and confirm the corrected amount.'];
@@ -188,11 +286,20 @@ export function JourneyHeader({ claim: c, batch }: { claim: Claim; batch: Batch 
           Billed<b>{c.submission ? money(c.submission.billedCents) : '—'}</b>
         </div>
         <div>
-          Payable<b>{amount == null ? 'Pending' : money(amount)}</b>
+          {c.referenceIssues?.length ? 'Recorded payable' : 'Payable'}
+          <b>{amount == null ? 'Pending' : money(amount)}</b>
         </div>
         <div>
           Eligibility
-          <b>{!c.review ? 'Not verified' : c.review.eligible ? 'Verified' : 'Check required'}</b>
+          <b>
+            {c.referenceIssues?.some((issue) => issue !== 'SCHEDULE_MISMATCH')
+              ? 'Check required'
+              : !c.review
+                ? 'Not verified'
+                : c.review.eligible
+                  ? 'Verified'
+                  : 'Check required'}
+          </b>
         </div>
         <div>
           Assigned to<b>{human(c.owner ?? 'UNASSIGNED')}</b>

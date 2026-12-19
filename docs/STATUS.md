@@ -1,25 +1,36 @@
 # Current work and conversation handoff
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 17, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Richard authorized starting the app/framework in this conversation on December 16, 2026. Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E1.4 synthetic authenticated sessions |
-| Current item | E1.5 employee roles and partner boundaries |
+| Previous item | B2.22 identify conflicting control numbers across distinct archived 837 receipts |
+| Current item | B2.23 surface archive control conflicts and duplicate links in File intake |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/role-routing / 6d3956b |
-| Scope / paths | Contracts, API, database policy, Operations, SFTP rehearsal and connector map. Okta provisional, generated files only. |
-| Next concrete step | Review the connector map and confirm employee group mappings, partner directories and pricing inputs |
-| Next item in phase | E1.6 employee sign-in and session UI pending identity configuration |
-| Next queued package | E1.6 employee sign-in and session UI pending identity configuration |
+| Branch / base | feat/archived-interchange-controls / f472ec1 |
+| Scope / paths | RP-1724 · Receipt metadata, intake comparison and mobile verification |
+| Next concrete step | Verify control links and audit entries against restored archive bytes before any further processing |
+| Next item in phase | B2.24 verify registered archive evidence after database restore |
+| Next queued package | B2.24 verify registered archive evidence after database restore |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E1.5 evidence below. |
+| Verification | See dated B2.23 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## Jira tracking
+
+[RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 31 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
+
+### Publication checkpoints
+
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 40 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 404 commits through `f472ec1`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
+
+Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
 
 ## External inputs
 
@@ -339,3 +350,1373 @@ Codex added optional per-request authentication to the API for E1 and a disposab
 ### December 17, 2026 — E1.5 employee roles and partner boundaries — awaiting_review
 
 Codex implemented Richard’s employee and SFTP direction under E1/E2 and B3/F2. See [connector map](CONNECTOR_MAP.md). Role checks use the stored owner under the batch lock. The mock partner uses a separate key and can drop new claims, collect remittances and upload responses. npm run check passed 56 tests. npm run test:exchange and both browser suites passed, including role restrictions, specialist returns and independent Demo. Local API preview uses a read-only compiled mount. Okta is provisional. No live account, partner route or rate activated. Await the fee schedule and scenario transcript before pricing changes.
+
+### December 17, 2026 — E1.6 simulated employee sign-in — awaiting_review
+
+Codex implemented E1.6 simulated employee sign-in for the local synthetic workspace. API tests and mobile employee browser test passed with sign-out, revoked cookies, restricted role, Demo access and sandbox reset. No Okta credentials or persistent identity. No live access or approvals granted.
+
+### December 17, 2026 — E2.9 connector checks — awaiting_review
+
+Codex implemented E2.9 connector checks for the local synthetic workspace. All 11 API tests passed, including every supported flow and transport combination. Operations browser and both isolated exchange rehearsals passed. S3 and HTTP receivers are in memory. SFTP and bank servers bind only loopback. No live access or approvals granted.
+
+### December 17, 2026 — H2.4 processing controls — awaiting_review
+
+Codex implemented H2.4 processing controls for the local synthetic workspace. Disposable PostgreSQL schedule drill passed for concurrent workers, backlog, limit and cancellation. Additive migration deployed only on local Postgres. API and worker healthy with scheduling off. The worker uses a read-only preview mount. No live access or approvals granted.
+
+### December 17, 2026 — E2.10 escalation operations — awaiting_review
+
+Codex implemented E2.10 escalation operations for the local synthetic workspace. Browser and dual transport tests passed. Pricing transferred a case to Benefits, the original request time remained intact, and unauthorized returns and premature approval were denied. No live access or approvals granted.
+
+### December 17, 2026 — C1.4 reference administration — awaiting_review
+
+Codex implemented C1.4 reference administration for the local synthetic workspace. Eight contract tests, reference database rehearsal and desktop/mobile browser checks passed. Historical prices remained pinned. Fee schedule, transcript and independent expected payments remain pending. No live access or approvals granted.
+
+### December 17, 2026 — G3.4 payment and exception operations — awaiting_review
+
+Codex implemented G3.4 payment and exception operations for the local synthetic workspace. Nine contract tests and Operations browser suite passed. Verified repeated, mismatched and unknown rows, confirmed a synthetic settlement and saw the prior posting after refresh. No real bank input supported. No live access or approvals granted.
+
+### December 17, 2026 — H1.4 reporting and audit — awaiting_review
+
+Codex implemented H1.4 reporting and audit for the local synthetic workspace. All 61 workspace tests, browser flows, HTTP/SFTP exchange, operations drill, smoke and local health passed. Verified returned and outstanding totals, audit pagination and role restrictions. After reproducing a generated-key parsing issue, 150 SFTP probes passed with fixture validation. See LOCAL_EVIDENCE.md for the pg deprecation warning and test limits. Next inputs include the schedule and scenario transcript, employee identity policy, partner guides, SFTP provisioning and bank sandbox. No live access or approvals granted.
+
+### December 17, 2026 — C1.5 private workbook staging — awaiting_review
+
+Codex implemented local staging and browser review only. Python synthetic test and web typecheck passed. Two private workbooks staged with 4,317 professional, 886 ASP, 73 facility and 46 note rows. No activation. See DECISIONS.md for human review.
+
+### December 17, 2026 — C2.4 provisional claims identity — awaiting_review
+
+Codex updated synthetic intake, local PostgreSQL migration, contracts, Operations detail and tests. No new role permissions, MPI calls or external data. Backfill linked 490 decoded submissions to 12 synthetic people, leaving 36 undecoded submissions unlinked. npm run check (61 tests), operations drill, repeated 210-claim load, exchange, schedule, desktop/mobile browser and offline workbook review passed. A load run during Docker build stopped at 2/14 in one batch. Two subsequent full runs passed. Cause unconfirmed. Local health shows reconciliation overdue on a simulated run. Follow up on the load interruption under resource contention. Richard deferred ownership and onboarding. See DECISIONS.md.
+
+### December 17, 2026 — D5.4 claims automation map — awaiting_review
+
+Codex mapped handoff §§9–12 to localPricing, reviewGate and LocalClaims in docs/CLAIMS_AUTOMATION.md. Verified document paths and git diff --check. Documentation only. No changes to pricing, role permissions, AI mode or live integrations. Contract, ownership and automation sign-off remain open.
+
+### December 17, 2026 — D4.4 synthetic investigation assistant — awaiting_review
+
+Codex integrated nine synthetic Claude CLI guides under D4, handoff §10. Fixed fictional topics only. Browser switch defaults on. No live model, permissions, pricing or workflow change. Web build, npm test (62), git diff --check and operations-browser.mjs passed including off-switch reload, review, payment and reconciliation. Verified WM-10479 and WM-10470 on mobile. CLI generation is offline from the app and repeated scenarios share guidance. Live inference and automatic finalization remain off.
+
+### December 17, 2026 — D4.5 Codex CLI investigation guides — awaiting_review
+
+Codex CLI regenerated all nine fictional D4 guides. Reviewed generated text, ran web build, npm test (63 passed), git diff --check and desktop/mobile operations-browser.mjs including attribution, switch and complete synthetic claim flow. No live inference, claim uploads, permission or financial changes.
+
+### December 17, 2026 — H1.5 employer group and reporting test plan — awaiting_review
+
+Codex mapped the internal meeting to 13 synthetic acceptance cases in docs/EMPLOYER_SCENARIOS.md. Reviewed local pricing, synthetic identity and current reporting scope. Verified unique scenario IDs, phase entries and git diff --check. Documentation only. These cases are planned, not executed. No changes to privacy, ownership, benefits or payment policy.
+
+### December 17, 2026 — C2.6 eligibility matching and mixed-group synthetic fixtures — awaiting_review
+
+Codex added synthetic contracts, an isolated routing function and six domain tests for ID-01–04 and GR-01–03. npm run check passed all 69 tests. git diff --check passed. No app routing, permissions, MPI, persistent onboarding, financial or demo changes. See EMPLOYER_SCENARIOS.md for evidence and remaining checks.
+
+### December 17, 2026 — C2.7 review routing evidence and roster requirements before intake integration — awaiting_review
+
+Codex added a read-only Operations comparison for the selected synthetic baseline run. The dry run models groups, plans, identities, contracts and funding. No access, active routing, financial or identity ownership changes. npm run check passed 71 tests. operations-browser.mjs passed including mobile layout, Benefits and Pricing filters, unchanged selected run and end-to-end Demo. Web preview uses a read-only dist mount. Confirm external identifiers separately under C2.9.
+
+### December 17, 2026 — C2.8 synthetic group onboarding and enrollment history — awaiting_review
+
+Codex added synthetic employer setup and dated coverage in Operations, contracts, API and PostgreSQL. Admin and sandbox only. Append-only history with transactional audit and unique revisions. npm run check (71), disposable operations-drill.mjs, operations-browser.mjs and employee-browser.mjs passed. Verified overlapping and concurrent edits, permissions, renewals and baseline isolation. The local preview uses /private/tmp/rez-employers-preview.yaml to mount matching builds. No MPI, ownership decision, active pricing or bank assignment. Synthetic reference codes and role-level simulated audit only.
+
+### December 17, 2026 — C2.10 compare registered group routes against selected synthetic claims — awaiting_review
+
+Codex linked dated synthetic enrollment history to a read-only comparison in Operations → Employers. Verified plan changes across service dates, funding conflicts, rejected claims and group isolation. npm run check passed 72 tests. operations-browser.mjs confirmed matched and missing coverage, unchanged run and full Demo. No changes to permissions, payment, pricing, identity or escalation state. System and location remain explicit simulated inputs.
+
+### December 17, 2026 — C1.6 private proposed schedule simulation and exceptions — awaiting_review
+
+Codex added private proposal simulation (handoff §9, Q4). npm run check passed 76 tests. operations-browser.mjs passed after waiting for asynchronous 835 publication before comparing unchanged claims. Full workbook offline mobile test passed. Independent Python decimal check of 8,634 professional cells at three test units matched both half-up calculations including 20 nonnumeric holds. No committed source rates, pricing approval, role or payment changes.
+
+### December 17, 2026 — C1.7 compare private schedule versions using independent synthetic expectations — awaiting_review
+
+Codex added browser-only proposal comparison, staging labels and independent allowance checks. npm run check passed 78 tests. Operations browser, standalone Python staging regression and label traversal checks passed. Offline mobile same-file comparison showed zero differences and zero ambiguous keys. Only one private workbook pair is available. Changed-version behavior tested on fictional data. No real terms, new roles, approvals or financial writes.
+
+### December 17, 2026 — D2.5 synthetic benefit scenarios — awaiting_review
+
+Codex implemented fictional PL-01 and PL-02 comparisons in Operations → Benefits. npm run check passed 83 tests and operations-browser.mjs passed on desktop and mobile including the demo. No changes to financial processing, access or active coverage. In-memory deterministic ordering only. D2.4 retains external accumulator concurrency and approved business examples.
+
+### December 17, 2026 — H1.6 scoped employer and carrier reporting simulations — awaiting_review
+
+Codex added isolated RP-01–03 and YZ-01 sample report projections, employee role checks and CSV previews. npm run check passed all 88 tests including direct requests. operations-browser.mjs verified audience and group isolation, sample exports, desktop/mobile and the presentation workflow. Employee test grants apply only to fictional outputs. External recipients, Yuzu integration, contract baselines and policy fields remain open.
+
+### December 17, 2026 — H1.7 report attribution for registered groups and recorded synthetic payments — awaiting_review
+
+Codex added a synthetic admin-only registered group report using a consistent PostgreSQL snapshot and separate payment event totals. npm run check (91), disposable operations-drill.mjs and desktop/mobile operations-browser.mjs passed. Tested settlement, return replay, ambiguity, denied access, unmatched and held-out totals. Current enrollment attribution is provisional. No bank, reporting delivery or identity changes.
+
+### December 17, 2026 — D5.5 measure automation eligibility against actual synthetic review outcomes — awaiting_review
+
+Codex added a read-only preflight comparison in Operations → Tests. npm run check passed 91 tests. operations-browser.mjs and disposable operations-drill.mjs verified five candidates among eleven accepted fixtures, invalid evidence, mismatched approval and persisted duplicate resolution history. No write paths, access changes, independent model checks, pricing approvals or automatic finalization.
+
+### December 17, 2026 — E1.7 employee identity readiness and mapped-role validation — awaiting_review
+
+Codex added a fictional employee group check to the signed issuer drill and Operations Access preview (§11). npm run check passed 93 tests. npm run test:exchange passed HTTP and SFTP with disposable databases and synthetic bank, 835 and return. node scripts/employee-browser.mjs passed mobile mapping, unchanged permissions, sign-out and Demo isolation. The exchange emitted a pg concurrency deprecation warning. Okta, production groups and human acceptance remain open.
+
+### December 17, 2026 — E1.8 verify role changes and revocation on pending review actions — awaiting_review
+
+Codex tested pending approval, reserve and return after session changes, revocation and batch disablement (§11). API now reports denied grants as 403. The user sees an access explanation. npm run check passed 93 tests. HTTP and SFTP exchange drills passed including unchanged claim snapshots after denial. Web build and operations-browser.mjs passed with an actual mid-review revocation, restored approval, desktop and mobile Operations and full independent payment Demo. Synthetic only. Live identity, release and deployment remain unapproved.
+
+### December 17, 2026 — H2.6 investigate exchange database concurrency warnings and test recovery — awaiting_review
+
+Codex separated related overview reads inside one repeatable-read transaction. Exchange assertions now verify revoked roles, approval, bank reference, return and sent document status. npm run check passed 93 tests. Both exchange transports and operations-drill passed with --throw-deprecation. Restore passed with matching bytes, 14 receipts, 11 jobs, one settlement and one resumed 835. Load passed with 210 synthetic claims, 240 contention attempts and zero dead letters. Operations and employee browser checks passed including full independent Demo after the API restart. Local synthetic evidence only. Production volume, recovery objectives and human approval remain open.
+
+### December 17, 2026 — H2.7 verify local readiness and document remaining acceptance dependencies — awaiting_review
+
+Codex reviewed the 24 packages and mapped implementation evidence and remaining decisions in [READINESS.md](READINESS.md). Compared headings and checked links. The review identified missing durable result dispatch, manual test evidence and line overrides. No gate accepted.
+
+### December 17, 2026 — D5.6 durable synthetic review result outbox and replay checks — awaiting_review
+
+Codex corrected the H2.7 assessment after inspecting migration 20261216001100_local_result. The existing unique APPROVE event is the outbox. Payments now displays its state and backend validation blocks mismatched approvals or reservations through payout. No migration or autonomous consumption. npm run check passed 95 tests. Operations drill proved one-cent corruption rolls back a batch and prevents initiation. Restore consumed a pending facility approval once after recovery. Exchange passed both transports. Operations and browser scripts passed including the independent Demo, shortfall, settlement correction and CSV. One 3-run load attempt stopped with ARCHIVE_FAILED. Fresh rerun passed 42 claims and 48 contention attempts. One browser run stopped with WORKER_FAILED after four receipts. Retry restored all 14 with the same first four IDs and the full browser rerun passed. Underlying causes remain unconfirmed. Track safe diagnostics in H2.8. Finance and human release gates remain open.
+
+### December 17, 2026 — F3.4 synthetic manual remittance review packet for professional and facility claims — awaiting_review
+
+Codex added npm run test:remittance and [review instructions](REMITTANCE_REVIEW.md) covering 837P and 837I under both triggers. Each run balanced 90000 billed, 37500 adjusted and 52500 paid cents. Tampering blocked before publication and reconciliation. Local synthetic JSON only. npm run check passed 95 tests, HTTP/SFTP, restore and Operations desktop/mobile with full independent Demo passed. Concurrent mock exchange hit a 5-second transaction expiry and a separate pinned browser run stopped after two receipts. Matched local claim transactions to the 15-second group limit, recovered all 14 preserving those receipts, then both mock exchange cases and npm run test:browser passed sequentially. Intake root cause unconfirmed. Actual X12 and partner acceptance remain gated.
+
+### December 17, 2026 — H2.8 safe archive and worker failure diagnostics and recovery — awaiting_review
+
+Codex added fixed intake stage names to the failure audit and run detail with retry guidance. No raw errors or identifiers in stage labels. npm run check passed 96 tests. npm run test:restore covered the database restore and a forced stop after two claims, preserving receipt IDs, 14 total receipts, 11 jobs and one stop stage after administrator retry. Both local trigger tests and both mock exchange tests passed together on rerun. One earlier worklist assertion intermittently missed a stopped batch. Original intake interruptions remain unexplained. Operations browser passed including a mocked stopped-run view on mobile and the full independent Demo. No live partner connections.
+
+### December 17, 2026 — E1.9 reasoned synthetic line override and balance checks — awaiting_review
+
+Codex added a nullable proposal to synthetic escalation history and applied migration 20261217000400 to local preview. Only a reviewer can request a change, with a reason, balanced preview and pinned repricing. Automatic overrides remain disabled under Q4. npm run check passed 99 tests. Signed line-proposal and operations drills passed including revocation, concurrency and the original 15000-cent 835. Operations browser passed mobile preview, specialist return and full Demo. Separate npm run test:browser timed out during intake. The new run subsequently completed all 14 claims. The fixture folder has 854 files and each local poll scans all entries. H2.9 will target that cost and repeat verification.
+
+### December 17, 2026 — H2.9 scope local fixture polling to the current batch — awaiting_review
+
+Codex scoped local generated intake to exact expected keys with directory, traversal, symlink and existence checks. Ordinary inbound, S3 and partner test listings remain unchanged. On fresh generated data the same 14 keys took 1 ms versus 41 ms across 854 entries in one local comparison. npm run check passed 100 tests. Both browser suites passed including mobile, independent Demo, Pricing return and remittance. Earlier timeout root cause remains unconfirmed.
+
+### December 17, 2026 — E2.11 filter the review queue using verified employer coverage and surface ambiguous matches — awaiting_review
+
+Codex reused registered report coverage matching on the landing queue and claim view. Group selection is a read-only simulation for admin, reviewer, benefits and sandbox. No plan, coverage IDs or enrollment rows added to queue results. Other roles receive no label. Confirm live permissions and ownership separately. npm run check passed 101 tests. Operations drill verified the two API views, missing identity, registered groups, role exclusions and unchanged baseline. Operations browser passed filtered mobile queue reload, claim navigation, independent Demo and desktop checks.
+
+### December 17, 2026 — H1.8 check reporting exports against employer and carrier scope boundaries — awaiting_review
+
+Codex moved the synthetic audience CSV to the API and rechecks report role and scope for each download. npm run check passed 103 tests, including direct access after logout, duplicate filters, role changes, inclusive dates, group, site and reversal checks. scripts/report-browser.mjs verified real mobile downloads and signed-out denial. Operations initially timed out reloading employer setup. Separate rerun passed desktop, mobile and full Demo. Synthetic grants only. No partner release.
+
+### December 17, 2026 — H1.9 registered employer performance and savings report readiness — awaiting_review
+
+Codex implemented internal synthetic employer CSV filtering, approval reconciliation and mobile downloads under H1. No external delivery or savings baseline. npm run check passed 104 tests. Isolated operations-drill, registered-report-browser and report-browser passed, including overlapping coverage, reversal, mismatched approvals and role denial. operations-browser passed Demo and desktop/mobile Operations on rerun after an 18-second Specialist note timeout. Human review remains open.
+
+### December 17, 2026 — H1.10 reconcile multi-group and unresolved reporting across synthetic runs — awaiting_review
+
+Codex added an internal comparison across separate synthetic runs under Operations → Reports. npm run build -w @rez-claims/web and node scripts/registered-report-browser.mjs passed after synchronizing the browser drill with the baseline refresh. Mobile checks cover both delta directions, unresolved claims, missing group rows and reset on run change. The two reads are independent snapshots. The CSV remains single-run and excludes unresolved claims.
+
+### December 17, 2026 — H1.11 verify reconciliation against inconsistent report totals — awaiting_review
+
+Codex added shared contract validation for H1. Report reads and CSV generation reject duplicate group/plan rows, inconsistent counts, excluded claims, unbalanced cents and journal discrepancies. People can appear under multiple plans. npm run check passed all 105 tests with local loopback enabled after sandbox EPERM. Both registered-report-browser and report-browser passed against the refreshed local preview, including isolated PostgreSQL. No changes to authorization, active funding or external delivery. Finance review and production reporting approval remain open.
+
+### December 17, 2026 — G1.5 review funding boundaries for mixed employer batches — awaiting_review
+
+Codex implemented a read-only funding comparison in Operations → Payments under handoff §12. A single local run supplies pending approvals, synthetic mappings supply group, account and payee. npm run check passed 107 tests and node scripts/registered-report-browser.mjs verified mobile mixed groups, missing routes and payees, and unchanged PostgreSQL run data. No new payment authority. Production grouping and TRNs await Finance.
+
+### December 17, 2026 — G1.6 simulate independent balances and shortfalls by funding source — awaiting_review
+
+Codex implemented account-level funding simulation under §12 with dollar inputs, cents validation and no cross-employer transfers. npm run check passed 108 tests. node scripts/registered-report-browser.mjs verified the one-cent gap, surplus isolation, invalid precision, exact coverage, exception handling, clearing and no database writes to claims. These values are hypothetical only.
+
+### December 17, 2026 — G1.7 verify separation of preparer and payment approver for simulated reservations — awaiting_review
+
+Codex implemented §12 checks on synthetic reviewer and finance IDs in approval, reservation, payment, report, return and 835 paths. npm run check passed 109 tests. operations-drill and test:remittance rejected altered actors with rollback and verified both triggers for 837P and 837I. registered-report-browser passed. operations-browser timed out waiting for Already posted once, then passed Demo and Operations with an added HTTP settlement assertion. No live identity verification. Older runs without actor evidence require review.
+
+### December 17, 2026 — G1.8 verify mixed-claim reservations against their shared batch trace — awaiting_review
+
+Codex implemented an append-only approval snapshot for local grouped reservations under §12. Every claim and amount is compared before payout, remittance, return and registered reports. Applied the additive migration to the local preview after 109 workspace and six PostgreSQL tests passed. operations-drill verified sibling amount changes, detached and foreign traces, missing approvals and concurrent reservations. test:remittance passed both triggers. test:restore restored a grouped reservation, verified ledger net and published one 835. Legacy grouped runs without a snapshot require review. This is internal evidence only.
+
+### December 17, 2026 — G1.9 expose batch reconciliation and receipt links in Operations Payments — awaiting_review
+
+Codex implemented Operations payment evidence and 837 access with a repeatable snapshot. The server checks all claims in the group. A one-cent sibling discrepancy disabled initiation during the mobile registered-report-browser drill. Serial reads cleared a driver warning. operations-drill, recovery and registered-report-browser passed under --throw-deprecation. npm run check passed 109 tests. operations-browser initially saw a settlement conflict while the worker published the 835. It passed Demo and desktop/mobile Operations after waiting for the publication revision. Stale updates remain blocked. No live payment approval.
+
+### December 17, 2026 — G1.10 surface group trace exceptions in the operational worklist — awaiting_review
+
+Codex reused the G1.8 reservation check in local alerts and worklist filtering. The queue shows each affected claim once and suppresses payment prompts. npm run check passed 109 tests. An initial disposable run remained pending after four rapid polls. Updated the harness to poll the actual pending queue with a per-run deadline. Strict operations-drill, registered-report-browser and contention tests passed. The mobile test navigated to batch evidence through the filtered worklist. The 15-run test processed 210 submissions, 165 pricing jobs and 15 remittances. It rejected 180 of 240 competing commands as stale with zero dead letters. No historical records were repaired.
+
+### December 17, 2026 — G1.11 rehearse payment exception recovery across restored synthetic batches — awaiting_review
+
+Codex added a second 835 evidence check at commit under §12 and a restore drill for two held claims plus a separate delivery. npm run check passed 109 tests. Strict recovery and remittance-packet drills, plus test:exchange over loopback HTTP and SFTP passed. Verified no premature send, duplicate settlement or repeated failure audit. The injected trace was restored only inside the drill. External file delivery and a database commit cannot be atomic. A real partner receipt still needs verification.
+
+### December 17, 2026 — H2.10 verify delivery backlog fairness and retry after repeated failures — awaiting_review
+
+Codex added separate local pages of 100 new documents and eight retries per poll with durable rotation. Migration applied locally after six integration and two fake S3 tests passed. npm run check passed 109 tests. The new strict delivery-backlog drill verified 52 unique deliveries after outage and 104 existing files recovered without replacement. Recovery, loopback HTTP and SFTP exchange and desktop/mobile Operations with independent Demo passed. These limits are local choices. Real partner throughput and retry policy remain open.
+
+### December 17, 2026 — D4.6 enforce bounded synthetic Codex investigation and safe failure logging — awaiting_review
+
+Codex tightened offline synthetic guide authoring under §10. One attempt, timeout, bounded file acceptance, strict wording and hash-only content metadata. node --test scripts/demo-investigation.test.mjs passed all five tests, including an isolated failing CLI shim and unchanged existing notes. No live model invoked. These controls do not cap provider token billing or enable runtime auto-finalization.
+
+### December 17, 2026 — D3.4 cross-check reviewer holds against the documented exception inventory — awaiting_review
+
+Codex mapped the 13 §8 holds to explanations and actions in Operations → Tests and reviewer detail. The 14-case baseline currently exhibits five documented reasons plus separate local holds. npm run check passed 112 tests. The strict mobile registered-report-browser drill verified observed and absent reasons, zero payment, receipt linkage and unavailable approval on a held claim. operations-browser passed independent Demo and desktop/mobile Operations. No pricing, sign-off, disposition or release rule changed.
+
+### December 17, 2026 — D3.5 test exception routing suggestions against reviewer roles and escalation ownership — awaiting_review
+
+Codex added advisory Benefits and Pricing suggestions, stored the simulated acting role on new review actions and separated it from the destination in history. The optional column remains empty on legacy rows. Six integration tests, 112 workspace tests, API and SFTP exchange and strict mobile handoff checks passed. The broad reviewer flow initially could not find a new funding alert among historical traces. Added a selected-run filter before alert pagination, verified isolation across batches in operations-drill and passed employee-browser and test:browser at 1280 and 390 pixels. Migration applied to local preview. Suggestions do not assign cases and specialist returns do not clear holds. Actual employee identity authorization is still external.
+
+### December 17, 2026 — D3.6 verify all documented hold paths with independent synthetic scenarios — awaiting_review
+
+Codex implemented the §8 synthetic hold checks in contracts, domain, local API and Operations Tests. npm run check passed 113 tests. scripts/registered-report-browser.mjs passed on mobile with isolated PostgreSQL and scripts/operations-browser.mjs passed desktop, mobile and independent Demo through reconciliation. All 13 reasons individually blocked preflight and the clean control passed. Simulated grants and advisory responses only. No external calls, decision writes or human approvals in this check. C1.3 sign-off remains open.
+
+### December 17, 2026 — C1.8 check effective signed schedules against claim dates without activating rates — awaiting_review
+
+Codex added date-only schedule review under Operations Reference data. Admin and sandbox only. Contracts, domain, db, API, web, operations guide and browser scripts updated. npm run check passed 115 tests. scripts/registered-report-browser.mjs verified 11 accepted and 3 rejected, proposal, one signed fixture, overlapping fixtures, role denial and unchanged claim snapshots in disposable PostgreSQL. Shared operations-browser initially timed out at settlement and later the synthetic SFTP display. Subsequent initiation and settlement passed and direct shared SFTP and bank checks returned 200. Cause unconfirmed. scripts/isolated-operations.mjs passed the full Demo and desktop/mobile Operations. No contract scope inferred. Human approval C1.3 remains open.
+
+### December 17, 2026 — C1.9 compare proposed schedule dates with selected claim batches before sign-off — awaiting_review
+
+Codex added date impact to the admin and sandbox reference editor, domain period comparison, operations guide and tests. npm run check passed 116 tests. scripts/registered-report-browser.mjs showed 11 claims and 12 lines leaving the period, recovery at the inclusive boundary and invalid date suppression. scripts/isolated-operations.mjs passed desktop, mobile and Demo. Fixed an in-flight request teardown race, removed the verified abandoned disposable run database and verified a clean rerun. Comparison uses source and draft dates only. No pricing changes, writes or approvals from the comparison.
+
+### December 17, 2026 — C1.10 simulate pricing changes from a synthetic schedule draft on selected service lines — awaiting_review
+
+Codex added admin and sandbox line comparison using the worker calculator, restricted local service projection, hold filters and comparable cents totals. Updated contracts, domain, db, API, web, guide and browser checks. npm run check passed 119 tests. scripts/registered-report-browser.mjs verified 8 comparable claims, +$35 change, out-of-period exclusion, role denial and unchanged stored claims in disposable PostgreSQL. scripts/isolated-operations.mjs passed Demo and all Operations tabs on desktop and mobile. No schedule sign-off, payment authorization or eligibility change.
+
+### December 17, 2026 — C1.11 reconcile synthetic draft pricing predictions with a saved-version worker run — awaiting_review
+
+Codex added scripts/draft-reconciliation.mjs, the npm command, CI step and guide. npm run test:draft-pricing passed on disposable PostgreSQL for changed rates, a tie and future dates. Each run verified 11 accepted claims, 12 service lines, three rejections, unchanged original claims and no payment activity. The revised version changed comparable allowances by $26.67 including the synthetic percentage example. Hosted CI and human contract approval remain open.
+
+### December 17, 2026 — C1.12 show reviewers whether saved-version results match the schedule used for a run — awaiting_review
+
+Codex added recorded pricing evidence to the local reference comparison and linked RP-1718 in this handoff. Missing reviews, wrong schedules, line changes and total mismatches pause comparisons. Contracts, domain, db, web, scripts and guide updated. npm run check passed 119 tests and npm run test:draft-pricing passed three versions with injected faults in disposable PostgreSQL. scripts/registered-report-browser.mjs verified mismatch suppression and restoration. scripts/isolated-operations.mjs passed Demo and desktop/mobile checks. Contract authority remains open.
+
+### December 17, 2026 — C1.13 verify stored schedule content against import provenance before approval and release — awaiting_review
+
+Codex implemented full synthetic schedule comparison across the worker, database, draft comparison and outbound checks. npm run check passed 119 tests. npm run test:schedule-integrity verified edited metadata, unrelated and jointly altered rates, failed intake pricing, approval and payment stops, 835 rollback and recovery. npm run test:draft-pricing, scripts/registered-report-browser.mjs and scripts/isolated-operations.mjs passed including Demo and mobile. CI step added. Local integrity evidence only. Contract approval and partner acceptance remain open. RP-1730 and RP-1736 are the relevant Jira items. No external updates posted.
+
+### December 17, 2026 — C2.11 verify eligibility snapshot provenance before pricing and review decisions — awaiting_review
+
+Codex added roster source verification for local processing, decisions, simulated funds and 835 publication. npm run check passed 119 tests. npm run test:roster-integrity, test:schedule-integrity, test:draft-pricing, test:exchange, test:restore, scripts/reference-drill.mjs, scripts/registered-report-browser.mjs and scripts/isolated-operations.mjs passed. Verified substituted snapshot, changed hash, unrelated member edit, false eligibility, no publication and recovery in disposable data. CI step added. RP-1731 and RP-1735. No real eligibility or identity decisions.
+
+### December 17, 2026 — E2.12 show reviewers why a pinned schedule or eligibility snapshot blocks a decision — awaiting_review
+
+Codex added fixed API conflict reasons and focused reviewer guidance to Local claims and Operations. npm run check passed 120 tests including both API paths, role denial and unknown error masking. scripts/registered-report-browser.mjs exercised altered schedule and roster warnings, focus and unchanged claims after a stopped reservation. scripts/isolated-operations.mjs passed desktop, mobile and Demo. The controls do not assign a specialist or alter the original claim. RP-1742 and RP-1743.
+
+### December 17, 2026 — E2.13 identify and filter verification exceptions in the local reviewer worklist — awaiting_review
+
+Codex updated the local worklist query, contract, filters, guide and fault drills. npm run check passed 120 tests. npm run test:roster-integrity, test:schedule-integrity, test:draft-pricing and scripts/reference-drill.mjs verified isolated version failures, 11 affected claims across two pages and suppressed payment prompts. scripts/registered-report-browser.mjs verified 22 affected claims across two runs on mobile. scripts/isolated-operations.mjs passed desktop, mobile and full Demo. The query checks pinned inputs and links, not complete line recalculation. RP-1743. Human gates remain open.
+
+### December 17, 2026 — E2.14 surface reference exceptions on the landing queue and claim detail before attempted actions — awaiting_review
+
+Codex added live reference warnings to Review queue, claim history and payment controls for RP-1743. Original reasons remain intact. Stabilized synthetic claim order after a baseline comparison exposed database ordering drift. npm run check passed 120 tests. test:roster-integrity, test:schedule-integrity, test:draft-pricing and reference-drill passed. registered-report-browser verified warnings, review team access, disabled reservation, stale submissions and recovery on mobile. isolated-operations passed desktop, mobile and the separate Demo. Synthetic evidence only. Human gates remain open. Jira note pending approval.
+
+### December 17, 2026 — H2.11 include reference integrity exceptions in operational alerts and recovery guidance — awaiting_review
+
+Codex added reference alerts and recovery instructions to the local alert panel. RP-1755. npm run check passed 120 tests. test:roster-integrity, test:schedule-integrity, reference-drill, test:draft-pricing and operations-drill passed. registered-report-browser confirmed 22 alerts across two runs, 11 for one run, pagination and clearance. isolated-operations passed desktop, mobile and full Demo. Alert time reflects receipt, not fault onset. Synthetic tests only. Jira draft pending.
+
+### December 17, 2026 — H2.12 verify reference integrity after synthetic backup restoration — awaiting_review
+
+Codex extended scripts/recovery.mjs and docs/OPERATIONS.md for RP-1755. npm run test:restore verified that rate and roster damage each alerted 11 claims and blocked reservation and 835 publication before and at commit. The original values restored an identical claim snapshot, 14 receipts and 11 jobs. Retrying produced one settlement and one resumed 835. Interrupted intake and broken reservation recovery passed. npm run test:exchange passed on loopback. No production backup, partner acceptance or human approval implied. Jira work notes remain unpublished pending review.
+
+### December 17, 2026 — H2.13 check backup archive hashes before restarting local processing — awaiting_review
+
+Codex added startup checks for linked local rehearsal receipts, canonical sources, byte counts and archive hashes. RP-1755. npm run check passed 120 tests. npm run test:restore stopped before publication on missing, altered and size-mismatched archives for approved and rejected claims. Recovery verified 14 receipts, 11 jobs and one resumed 835. npm run test:exchange passed HTTP and SFTP. operations-drill and isolated-operations passed including independent Demo and desktop/mobile Operations. No S3 reads. API remains separate. Local evidence only, Jira note pending.
+
+### December 17, 2026 — H2.14 recheck original local 837 evidence before outbound publication — awaiting_review
+
+Codex added claim-scoped archive verification before every local publication. RP-1755. npm run check passed 120 tests. delivery-backlog held two responses without contacting transport, recovered all 52 once and verified 104 prior files across two pages. test:restore withheld a pending 835 after runtime archive loss then sent once. test:exchange verified HTTP and SFTP. operations-drill and isolated-operations passed including the independent Demo. No live activity. API remains separate. Jira note pending.
+
+### December 17, 2026 — H2.15 reconcile local outbound artifacts against the publication journal on restore — awaiting_review
+
+Codex added retained local outbound file verification at worker startup. RP-1755. npm run check passed 121 tests including unsafe paths. delivery-backlog caught missing, swapped and mismatched outputs, then the restarted worker recovered 104 matching files over two pages without replacing them. test:restore, test:remittance, test:exchange, operations-drill and isolated-operations passed with the independent Demo and desktop/mobile views. Local retained files only. No remote retention assumption. Jira note pending.
+
+### December 17, 2026 — H2.16 verify restored publication audit entries against local document state — awaiting_review
+
+Codex added publication audit checks on local restart, verification and commit. RP-1755. npm run check passed 121 tests. A temporary PostgreSQL instance passed six integration tests, two local-runs cases and two exchange cases. delivery-backlog exercised missing, repeated, wrong actor and pending audit conflicts then confirmed 104 distinct successes on 104 documents. test:restore, test:exchange, operations-drill and isolated-operations passed including desktop/mobile and independent Demo. Only disposable fixtures modified for fault injection. Live acceptance and Jira publication pending.
+
+### December 17, 2026 — F2.4 validate local acknowledgment payloads and receipt correlation before release — awaiting_review
+
+Codex added synthetic TA1, 999 and 277CA validation for RP-1726 and RP-1727 at verification and confirmation. npm run check passed 121 tests, plus 10 isolated PostgreSQL integration cases. acknowledgment-drill rejected 42 faults, held a conflicting pair while 24 other documents continued, and verified 26 confirmations after recovery. delivery-backlog, test:restore, test:exchange, operations-drill and isolated-operations passed, including the independent Demo. JSON rehearsal only, no partner validation. Jira note pending.
+
+### December 17, 2026 — F2.5 verify published local acknowledgment evidence before claim approval and payment — awaiting_review
+
+Codex verified acknowledgment hashes, complete pairs and worker success history before review, simulated finance actions and 835 publication. RP-1726, RP-1727 and RP-1742. npm run check passed 121 tests. Ten PostgreSQL integration cases passed. acknowledgment-drill rejected altered receipts, actors and digests through settlement, a missing pair member and a grouped reservation. Recovery sent one 835. delivery-backlog, test:restore, test:exchange, test:remittance, operations-drill, registered-report-browser and isolated-operations passed, including the mobile message and full independent Demo. Local preview preflight passed and all four services healthy after API and worker restart. Synthetic JSON only. No approvals or live effects. Jira drafts pending review.
+
+### December 17, 2026 — F2.6 surface inconsistent acknowledgment records in the reviewer worklist and recovery guidance — awaiting_review
+
+Codex added acknowledgment warnings on Review queue, claim detail, worklist, alerts and payment controls for RP-1743. Ordinary pending responses and original intake reasons remain separate. Malformed summaries are withheld so a mislabeled file cannot prevent the run from loading. npm run check passed 121 tests and temporary PostgreSQL passed 10 integration cases. acknowledgment-drill, operations-drill, registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed. Mobile checks exercised the worklist, landing queue, blocked group reservation and recovery. Independent Demo passed. Synthetic JSON only. No live effect, Jira note pending.
+
+### December 17, 2026 — F2.7 show acknowledgment delivery evidence and recovery steps per document in claim history — awaiting_review
+
+Codex added reviewer-facing TA1, 999 and 277CA rows and document-level discrepancy guidance in Local claims and Operations for RP-1743. No raw response content is shown on mismatch. npm run check passed 121 tests and temporary PostgreSQL passed 10 integration cases. acknowledgment-drill, operations-drill, registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed. Browser tests verified duplicate and envelope outcomes, warning recovery and expanded evidence on mobile plus desktop Operations and independent Demo. Technical fields are available on expansion. No production acceptance. Jira draft pending.
+
+### December 17, 2026 — F2.8 verify response correlation and expose follow-up for pending or disputed 835 replies — awaiting_review
+
+Codex added 835 receipt, publication, gateway actor, event order, timing and simulated object checks for RP-1747. Reply and remittance status now appear together in both claim views. Separate queries removed an overlapping PostgreSQL connection warning. npm run check passed 121 tests and temporary PostgreSQL passed 10 integration cases including lost exchange evidence. remittance-packet, operations-drill and acknowledgment-drill passed with deprecations treated as errors. registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed. Synthetic professional and facility cases covered both triggers. The independent Demo passed. Live acceptance and Jira note pending.
+
+### December 17, 2026 — F2.9 include inconsistent remittance responses in operational alerts and the reviewer worklist — awaiting_review
+
+Codex added remittance warnings and queue filters for RP-1747. Worklist and alerts suppress ordinary reconciliation prompts for conflicting replies. npm run check passed 121 tests. First temporary PostgreSQL run missed an immediate job lease. A second clean run passed 10 integration cases and five repeated queue runs. The next item addresses a verified 0.5 ms rounding exposure. remittance-packet, operations-drill, acknowledgment-drill, registered-report-browser, isolated-operations, test:restore, test:exchange, delivery-backlog and test:load -- 3 passed with synthetic data. Independent Demo passed. Jira note pending.
+
+### December 17, 2026 — A2.4 ensure newly queued claims are immediately eligible at database timestamp precision — awaiting_review
+
+Codex floored initial due times to milliseconds in JobStore for RP-1721. Retry scheduling and existing rows remain unchanged. npm run check passed 121 tests with loopback access. scripts/queue-precision.mjs verified 1,000 offsets and 20 immediate enqueues. Temporary PostgreSQL passed 10 integration tests and five repeated queue runs including delays, fencing and contention. npm run test:load -- 3 passed 42 synthetic claims with no dead letters. The earlier missed lease could not be reproduced. Jira draft pending.
+
+### December 17, 2026 — G3.5 distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export — awaiting_review
+
+Codex separated register verification from payment history for RP-1752. npm run check passed 121 tests. Temporary PostgreSQL passed 10 integration tests and five additional queue runs. scripts/remittance-packet.mjs verified a disputed post-reconciliation reply, unchanged paid amounts, unmatched cents and full recovery for both timings and claim types. scripts/registered-report-browser.mjs verified mobile filtering and CSV. scripts/isolated-operations.mjs passed Operations and independent Demo. Simulated money only. Jira notes remain drafts pending approval.
+
+### December 17, 2026 — G3.6 verify duplicate bank reference handling across payments and statement imports — awaiting_review
+
+Codex serialized synthetic bank references across runs for RP-1752. Settlement and return references remain distinct in the API and share search and statement matching. npm run check passed 121 tests. scripts/bank-reference-drill.mjs verified concurrent returns and competing settlement and return commands across three runs. The initial exchange check caught a combined reference list, corrected with a separate returnReference field. Both loopback exchange protocols, isolated Operations browser including duplicate CSV and Demo, operations-drill, delivery-backlog, restore and 42-claim load passed. Temporary PostgreSQL passed ten integration cases and five extra queue runs. Live bank reference policy remains open. Jira draft pending.
+
+### December 17, 2026 — G3.7 verify settlement, return and reconciliation history after recovery — awaiting_review
+
+Codex extended scripts/recovery.mjs for RP-1752. npm run test:restore passed including a real isolated PostgreSQL dump and restore, $124.99 discrepancy corrected to $125, two reconciliations, one $400 return and unchanged $125 net after replay. Existing file, reservation and job recovery cases passed. No production recovery or partner acceptance. Jira draft pending.
+
+### December 17, 2026 — G3.8 flag incomplete bank evidence in payment review and financial reporting — awaiting_review
+
+Codex added local bank event checks for RP-1752. npm run check passed 121 tests and temporary PostgreSQL passed ten integration tests plus five queue repetitions. npm run test:restore verified six injected faults and recovery. Mobile browser verified blocked reconciliation and employer CSV on missing settlement reference. Bank reference, operations, remittance packet, synthetic HTTP and SFTP, 42-claim load, isolated desktop and mobile Operations and independent Demo passed. Recorded payments stay visible and human review remains required. Jira draft pending.
+
+### December 17, 2026 — G3.9 surface bank history conflicts in alerts and the reviewer worklist — awaiting_review
+
+Codex routed local bank history conflicts to Finance for RP-1752 and RP-1743. npm run check passed 121 tests. Disposable PostgreSQL passed ten integration tests and five repeat queue tests. npm run test:restore checked alerts and worklist filters for six faults. scripts/registered-report-browser.mjs passed mobile navigation from queue to claim and worklist. Isolated Operations, independent Demo, remittance, Operations and three-run bank drills passed. No live writes. Jira draft pending.
+
+### December 17, 2026 — G3.10 reconcile scoped funding reports and bank evidence for employer groups — awaiting_review
+
+Codex added employer totals across plans for RP-1756. npm run check passed 121 tests, including distinct people across plans and rejection of inconsistent summaries. scripts/registered-report-browser.mjs confirmed mobile group filtering and CSV, a $125 decrease in outstanding for SYN-A, a $400 increase for SYN-B and a $425 increase across the full run including $150 unresolved. Operations, independent Demo, recovery, bank drill and both loopback exchange protocols passed. Local archive preflight, services, read-only report contract and Chromium preview passed. Internal synthetic report only. Jira drafts for RP-1743, RP-1752 and RP-1756 pending approval.
+
+### December 17, 2026 — G3.11 verify employer report exceptions and recovery across historical plan changes — awaiting_review
+
+Codex changed both report reads to a single repeatable-read snapshot for RP-1756. npm run check passed 121 tests. scripts/registered-report-browser.mjs verified overlap, return, denied access, baseline failure and recovery on mobile. Isolated Operations, desktop and mobile Demo, operations-drill and test:restore passed. Richard requires mobile-friendly design across the platform. Next verify narrow phone layouts before download version checks. Jira draft pending.
+
+### December 17, 2026 — G3.12 make employer reports and payment review usable on narrow phones — awaiting_review
+
+Codex updated the mobile reviewer and Demo layouts for RP-1743 and RP-1756. AGENTS.md now requires narrow screen checks. npm run check passed 121 tests. scripts/phone-demo.mjs passed the full 18-action touch path, stage list and both document drawers at 320, 390 and 430 CSS pixels. scripts/registered-report-browser.mjs passed rate, payment, CSV and enrollment checks. During testing the shared local PostgreSQL server restarted twice with backend exit code 2 and recovered. Cause unconfirmed. The Operations suite passed on dedicated temporary PostgreSQL with all 13 sections at desktop and three phone widths. Browser tests emulate phones in Chromium. Physical device validation is open. Jira notes pending.
+
+### December 17, 2026 — G3.13 prevent stale CSV downloads when payment or enrollment totals change — awaiting_review
+
+Codex added version checks for RP-1756. npm run check passed before the additional API regression and npm test passed 122 tests including baseline-only changes and denied employee access. The first dedicated fixture setup stopped with ARCHIVE_FAILED before browser checks. scripts/registered-report-browser.mjs passed on fresh temporary memory-backed PostgreSQL, including payment and enrollment changes during a phone download. Both stale requests returned 412 without saving files and refreshed totals exported successfully. Local services and 320px phone preview checks passed. Jira draft pending. External permissions and real device tests remain open.
+
+### December 17, 2026 — G3.14 verify registered payment report scope across employee role changes — awaiting_review
+
+RP-1756. npm run check passed 122 tests with loopback access. scripts/phone-demo.mjs passed 18 actions and both documents at 320, 390 and 430px. scripts/registered-report-browser.mjs passed using disposable PostgreSQL and a shared Chromium context after explicitly selecting the populated batch on recovery. Changing role removed the report and canceled an authorized CSV still in transit. Sign-out left Demo available. Restored access started with a clean filter. Synthetic roles only. Jira draft pending.
+
+### December 17, 2026 — G3.15 verify employee session expiry and recovery on mobile — awaiting_review
+
+RP-1744. npm run check passed 122 tests including the exact synthetic 30-minute API cutoff. scripts/employee-browser.mjs passed twice, including 320px offline expiry, a delayed expired response, sign-out, and clean sandbox recovery. Initial attempts timed out loading Operations. Health checks showed four healthy services and a subsequent Operations read took 0.37s. Cause of intermittent delays remains open. scripts/phone-demo.mjs passed 18 actions and both documents at all three widths. Emulated Chromium only. Okta integration remains external. Jira draft pending.
+
+### December 17, 2026 — G3.16 test employer and carrier report permissions across mobile session changes — awaiting_review
+
+RP-1756. Shared CSV download control validates filename and media type and cancels pending responses on scope changes. npm run check passed 122 tests. scripts/report-browser.mjs passed at 320px including wrong filename, interrupted carrier and employer responses, role restrictions and signed-out denial. scripts/registered-report-browser.mjs passed with a disposable database. scripts/phone-demo.mjs passed all three widths. Synthetic reports only. Jira draft pending.
+
+### December 17, 2026 — G3.17 verify narrow phone layouts for detailed carrier and employer reports — awaiting_review
+
+RP-1756. Pre-build phone measurements found a 17px download control and 38px dropdowns. Raised audience report controls to 44px minimum and stacked the fields. npm run check passed 122 tests. scripts/report-browser.mjs verified the rebuilt employer and carrier panels at 320, 390 and 430px, including visible fields, touch height and overflow. scripts/phone-demo.mjs passed all 18 actions and both documents at those widths. Physical phone testing remains open. Jira draft pending.
+
+### December 17, 2026 — G1.12 rehearse payment authorization and Stripe Connect test transfers — awaiting_review
+
+RP-1750. Codex built a single-use two-minute payment confirmation with a default local fake bank and optional Finance-only Stripe Connect sandbox. npm run check passed 126 tests. scripts/payment-rehearsal-browser.mjs passed local and mocked Stripe modes including lost responses, shortfall, cancellation, role restrictions and secret redaction. scripts/phone-demo.mjs passed 18 actions and both documents at 320/390/430px. Compose configuration validated and preview verified local. No real provider access, external mail, transfers, 835 or claim changes. See docs/PAYMENT_REHEARSAL.md. Actual sandbox credentials, test account and human verification remain external. G3.18 resumes next. Jira draft pending.
+
+### December 17, 2026 — G3.18 verify employer report attribution for multiple plan and system combinations — awaiting_review
+
+RP-1756. Added a synthetic system and site breakdown to registered plan totals. npm run check passed 127 tests. scripts/registered-report-browser.mjs passed against isolated PostgreSQL with $400 and $150 outstanding across two systems and plans, plus invalidation on route-only changes. The initial container restart failed because the image lacked a package subpath export. Used the public domain entry point, verified 320px report preview and four healthy services, then reran checks including scripts/payment-rehearsal-browser.mjs and scripts/phone-demo.mjs. No real location authority or payment changes. Jira draft pending.
+
+### December 17, 2026 — G3.19 add scoped site CSVs and side-by-side site comparisons to registered payments — awaiting_review
+
+RP-1756. Implemented versioned employer-scoped site CSVs and mobile run comparisons. npm run check passed 127 tests. Disposable PostgreSQL scripts/registered-report-browser.mjs verified unmatched site rows, the $550 two-plan total, empty baseline sites, lost role, and stale version handling after tightening an exact text selector. Updated local API and passed scripts/report-browser.mjs and scripts/phone-demo.mjs at all three phone widths for the Demo. Fixture locations only. Jira draft pending.
+
+### December 17, 2026 — G3.20 verify service-period filters and ledger reconciliation for registered employer payments — awaiting_review
+
+RP-1756. First-service-date filter covers complete claims and subsequent returns across both runs. A separate journal sum verifies selected settlements and returns after the complete run passes. npm run check passed 128 tests. scripts/registered-report-browser.mjs with isolated PostgreSQL verified one-day scope, exclusions, empty and incomplete dates, invalidation, later returns and blocked mismatches outside the scope. Updated API, verified preview response and passed scripts/report-browser.mjs and scripts/phone-demo.mjs. This local period convention remains subject to business review. Jira draft pending.
+
+### December 17, 2026 — H1.12 verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps — awaiting_review
+
+RP-1754. Added baseline and lifecycle evidence to Operations Tests. npm run check passed 128 tests. scripts/pilot-evidence.mjs verified 14 baselines, a distinct encounter resolution, human roles, payment through reconciliation and 11 injected faults. Admin records the synthetic gateway reply. Browser drills verified pending publication before the worker tick, disputed responses, returns and a 320px card width fix. Replaced the isolated Operations request interception after a navigation race with an isolated local Vite proxy. scripts/isolated-operations.mjs passed the full independent presentation and all Operations sections on desktop and mobile. External acceptance, physical phone checks, approved expected prices and partner guides remain open. Jira draft pending.
+
+### December 17, 2026 — H1.13 run synthetic regression checks against the pilot evidence and record release dependencies — awaiting_review
+
+RP-1754. scripts/pilot-evidence.mjs passed against independent disposable databases at initiation and settlement, including 14 baselines per run, 11 altered evidence checks, duplicate resolution, reply idempotency, denied early reconciliation, a full return and rejected facility remittance. Documented outstanding release decisions in LOCAL_EVIDENCE.md. npm run check passed 128 tests. scripts/phone-demo.mjs passed 18 actions and two documents at three widths. scripts/payment-rehearsal-browser.mjs passed local and mocked Stripe tests. Four services healthy. No real payments, signed pricing or partner acceptance. Jira draft pending.
+
+### December 17, 2026 — H2.17 verify pilot evidence after restoration of a reconciled or returned payment — awaiting_review
+
+RP-1755. Codex extended the local restore drill and database checks. Payment timing now exposes missing 835 evidence in the worklist and alerts. A disputed reconciliation blocks the registered report before period filtering, including after a bank return. All 128 workspace tests, both 14-case pilot exercises and the PostgreSQL restore drill passed, including missing 835, two altered gateway actors and six bank history faults. No permission changes, real funds, partner data or production restore. Jira draft pending review.
+
+### December 17, 2026 — H2.18 verify restoration of pending and rejected remittance evidence under both timing settings — awaiting_review
+
+RP-1755. Codex tested one PostgreSQL dump containing both release settings, one pending and one rejected reply in each. The new recovery case passed with unchanged files and register, blocked cross-run and conflicting responses and single accepted events. The mobile registered report browser suite passed against isolated PostgreSQL. Synthetic data only. Gateway acceptance remains external. No role changes. Jira draft pending review.
+
+### December 17, 2026 — H2.19 protect uncertain sandbox transfer attempts across API restarts — awaiting_review
+
+RP-1750. Codex added an exclusive per-reference attempt marker on the API review volume before the optional test bank submits. Two simulated Finance sessions sharing the directory submitted once. A restarted rehearsal held an uncertain outcome until a delayed receipt matched. All 129 workspace tests passed. The generated professional and facility remittance packet also passed both triggers. Preserve the volume. No Stripe account, real funds or live data used. Jira draft pending review.
+
+### December 17, 2026 — H2.20 verify payment authorization recovery on mobile after a lost response — awaiting_review
+
+RP-1750. Codex exercised local cancel, confirm and reset, a Finance-only simulated provider, insufficient funds, lost transfer reply, API restart, delayed receipt and redaction in Chromium. Payment panel checks passed at 320, 390 and 430 CSS pixels. One simulated transfer only. No physical device or connected account validation. Jira draft pending review.
+
+### December 17, 2026 — H2.21 verify sandbox volume and recipient failure handling before confirmation — awaiting_review
+
+RP-1750. Codex added storage identity and access checks for the local Stripe rehearsal and verified replacement during confirmation sends nothing. Adapter checks rejected inactive transfers, wrong account, missing or mismatched email, live balance and shortfall. All 130 workspace tests and mobile payment browser tests passed. The independent Demo passed 18 actions and both files at 320, 390 and 430 CSS pixels. The optional provider exercise requires an authorized test connected account, test credentials and a funded sandbox. No real transfer, partner call or role change. Jira draft pending review.
+
+### December 17, 2026 — D2.6 show the impact of late services and reversals on synthetic benefit splits — awaiting_review
+
+PL-01 and PL-02. Codex added before and after allocations in Operations → Benefits for newly entered, reversed and recalculated services, including a replay explanation. No change to access, pricing, billing or claim records. All 131 workspace tests passed. The first concurrent browser checks timed out loading Operations and staging claims. Separate reruns passed mobile touch actions at 320, 390 and 430 pixels and the full isolated Operations and Demo workflow. Approved plan examples, accumulator responsibility and G1.13 provider access remain open.
+
+### December 17, 2026 — D2.7 compare simultaneous service ordering in the synthetic benefit lab — awaiting_review
+
+PL-02. Codex added a same-day sample and opposite-order comparison to Operations → Benefits. Input validation, reversal handling and the main split retain original entry order. All 132 workspace tests and the isolated Operations and Demo workflow passed. Chromium touch checks verified the same-day split, replay, missing evidence and reversal at 320, 390 and 430 CSS pixels. No production ordering policy, pricing changes, new access or actual billing. Approval and G1.13 provider credentials remain external.
+
+### December 17, 2026 — D2.8 rehearse missing opening balances for a single benefit year — awaiting_review
+
+PL-02. Codex added a two-year rollover example, selectable missing evidence and a per-year list of active services. Combined totals stay hidden until the opening evidence is restored or all affected services are reversed. All 133 workspace tests passed. The isolated Operations and Demo browser workflow passed, plus rollover touch tests at 320, 390 and 430 CSS pixels. Synthetic lab only. No new access, billing or production accumulator policy. G1.13 and D2.4 remain external.
+
+### December 17, 2026 — D2.9 show how correcting a synthetic opening balance changes deductible allocation — awaiting_review
+
+PL-01 and PL-02. Codex added editable opening credits per person and year with a comparison based on identical service histories. Each fictional plan checks its own limits. All 134 workspace tests and the isolated Operations and Demo workflows passed. Touch checks covered corrections, invalid credits, rollover and reset at 320, 390 and 430 CSS pixels. No real accumulator, billing, access or pricing changes. D2.4 and G1.13 still require external inputs.
+
+### December 17, 2026 — C2.12 verify enrollment changes across group transfers without asserting identity ownership — awaiting_review
+
+GR-02 and ID-02. Codex added an admin and sandbox enrollment timeline across registered groups using existing reporting attribution. All 135 workspace tests passed. Docker timed out during synthetic intake. Disposable local PostgreSQL 16 reproduced a 38px mobile selector, fixed in mobile.css. Rebuilt web and passed the full isolated Operations and Demo flow. Separate synthetic phone checks at 320, 390 and 430 pixels verified group transfers, gaps, overlaps and three 44px controls. No ownership decision, MPI link or change in access or funding. D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.13 flag discrepancies between an explicitly selected route and whole-claim coverage — awaiting_review
+
+GR-02 and ID-02. Codex extended the read-only route comparison to check registered coverage across all groups, retain selected-group location choices and hide funding for conflicts. All 135 workspace tests passed. The isolated PostgreSQL and Chromium drill passed both employer selections, overlap and different-employer warnings at 320, 390 and 430 pixels, the full Demo and all Operations tabs. A second enrollment updates only the derived coverage label for that person. Claims, payment evidence and documents remained unchanged. C2.5, D2.4 and G1.13 are open.
+
+### December 17, 2026 — C2.14 check employer onboarding prerequisites for missing route and coverage dates — awaiting_review
+
+GR-03. Codex added dated employer setup checks for route references, roster, enrollment, overlap and reporting group. Proposed scope is temporary and never grants access. All 136 workspace tests and the isolated PostgreSQL 16 Operations and Demo browser tests passed, including mobile panel checks at 320, 390 and 430 pixels, scope reset and conflicts. Administration and sandbox roles only. Production reporting scope, funding and schedule approval remain external. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.15 identify enrollment and route gaps across a selected onboarding period — awaiting_review
+
+GR-02 and GR-03. Codex added inclusive service-period checks, dated change points and an optional required plan and site. Tests verified a one-day site gap alongside a valid route, a short cross-group overlap and absent coverage. All 138 workspace tests and the isolated PostgreSQL 16 Operations and Demo workflow passed including the setup panel at 320, 390 and 430 CSS pixels. No permission, production or active pricing changes. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.16 allow continuous member coverage across adjacent compatible plan routes — awaiting_review
+
+GR-02. Codex enabled enrollment across contiguous synthetic routes for one employer, plan, system and site. A gap shows the first unsupported date. All 139 workspace tests and the disposable PostgreSQL Operations and Demo regression passed. Both browser and direct API rejected an uncovered July 1 before one term was accepted after the gap was filled. Local API refreshed with healthy services and verified preview report. No production policy change. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.17 verify concurrent group onboarding and rejected enrollment changes leave audited history intact — awaiting_review
+
+GR-03. Codex added a disposable PostgreSQL API race drill to validate.yml. It passed two competing writes, independent group progress, stale, duplicate and invalid submissions, a current revision retry, seven exact audit links and unchanged recorded claims. The hosted workflow was not run. No role or production change. C2.5, D2.4 and G1.13 remain external.
+
+### December 17, 2026 — C2.18 verify stored employer history and audit evidence before using registered enrollment — awaiting_review
+
+GR-03. Codex added revision, dated membership, key and audit verification before emitting employer data. Five isolated database faults blocked registered reports, CSVs and setup while claim review retained a warning. All 139 workspace tests and isolated Operations and Demo checks passed. The local preview verified 78 rows, refreshed the API and loaded reports. A simulated directory fault and recovery passed mobile checks. This structural check cannot establish original content after coordinated changes or paired record loss. No production approvals. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — C2.19 verify employer evidence after backup and restore including dates and transfer links — awaiting_review
+
+GR-02 and GR-03. Codex added a source membership digest, paired record loss, shifted date, detached identity and altered audit time checks in the synthetic restore drill. A Denver-default database exposed new timestamps seven hours ahead of database time, hiding work. The shared Prisma adapter now uses UTC sessions. No historical data was rewritten. PostgreSQL 16 restore passed including $125 attribution and remittance alerts. All 139 workspace tests, six database cases, two 14-claim runs, Operations and Demo passed. The preview refreshed successfully and all 18 actions and both documents passed at 320, 390 and 430 pixels. Digest retained in memory for this drill only. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.22 verify locally archived member and employer evidence during handoff recovery — awaiting_review
+
+RP-1755. Codex added recovery:prepare, recovery:verify and test:handoff. A retained fingerprint checks the manifest, dump, complete archive and membership evidence across processes. Temporary PostgreSQL 16 passed test:handoff including two clean restores and eight blocked inputs, and the full test:restore drill. CI configuration updated but hosted CI not run. No live records, authorization changes or production recovery. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.23 verify payment and 835 continuity across a persisted recovery handoff — awaiting_review
+
+RP-1755. Codex extended the retained synthetic handoff with one simulated $125 settlement, its register and a pending 835. npm run test:handoff passed two fresh restores and eleven negative cases including altered payment and document evidence. A separate synthetic example was prepared and verified in disposable local PostgreSQL 16, preserving one publication across worker restart. No actual payment, email, claim, partner or production access. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.24 surface recovery drill status for reviewers in Operations — awaiting_review
+
+RP-1755. Codex added a read-only recovery result in the local sandbox Tests tab. Only the state, timestamp and drill version reach the API. All 140 workspace tests passed with the handoff test, a fresh verification of the retained synthetic example, and local Chromium checks at 320, 390 and 430 pixels including touch refresh. Local API recreated with a read-only status mount. All four preview services healthy. This unsigned result applies to the separate synthetic drill only. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H2.25 verify recovery status refresh, failed checks and access boundaries on mobile — awaiting_review
+
+RP-1755. Codex ran node scripts/recovery-status-browser.mjs successfully in Chromium with isolated status reads, touch refresh, failed and invalid results, archive-only and settlement evidence, logout and re-entry. CI step added. Hosted CI and physical phones untested. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H1.14 include recovery checks in the pilot evidence handoff — awaiting_review
+
+RP-1754. Codex added a local JSON snapshot in Operations Tests with all 14 baseline cases, follow-up and the independent recovery result. npm run check passed 140 tests. Isolated PostgreSQL and Chromium verified a filtered download, mobile layouts, full Demo and Operations. The first mobile check caught a small control. Rerun passed with a 44px minimum. Unsigned simulation only. C2.5, D2.4 and G1.13 remain open.
+
+### December 17, 2026 — H1.15 verify payment exceptions in the exported handoff — awaiting_review
+
+RP-1754. Codex ran scripts/isolated-operations.mjs with disposable PostgreSQL and Chromium. The download showed $125 settled and the 835 awaiting response. Browser-only bank and response errors preserved the passing intake result and both issues. Reload restored the original evidence. Full Demo and Operations passed. Mobile payment and recovery scripts passed on a separate rerun after an initial preview timeout. Stripe responses were mocked. No external transfer or acceptance. C2.5, D2.4, G1.13 and partner validation remain open.
+
+### December 17, 2026 — H2.26 route operational alerts by review team — awaiting_review
+
+RP-1755. Codex added team filtering before pagination for 21 alert types and next actions in Operations and Local claims. npm run check passed 140 tests. Disposable PostgreSQL verified 22 aged claims, per-run paging, no Finance matches and invalid team rejection. Full Demo and Operations passed in isolated Chromium. Proposed team routing only. G1.13 and approved operating ownership remain open.
+
+### December 17, 2026 — H2.27 verify filtered alerts across runs and mobile claim navigation — awaiting_review
+
+RP-1755. Codex verified scripts/alert-browser.mjs against disposable PostgreSQL with 44 alerts split between Benefits and Reviewer. Fixed mobile controls and the incorrect search-parameter navigation revealed by the drill. Verified invalid and duplicate team rejection, the final page, empty Finance selection, 320/390/430 layouts and the exact claim and batch. Hosted CI and physical devices untested. G1.13 remains open.
+
+### December 17, 2026 — H2.28 preserve the alert queue when returning from claim review — awaiting_review
+
+RP-1755. Codex verified returning to Reviewer page 2 and reloading the filtered overview with 44 mixed synthetic alerts. npm run check passed 140 tests. Full Demo and isolated Operations passed. Reopened the local API with updated contracts and confirmed all six team queries and four healthy services. Preview contains 42 reservations without original group approval snapshots. No records changed. G1.13 and pilot approvals remain open.
+
+### December 17, 2026 — G1.14 explain missing approval evidence on reservation alerts — awaiting_review
+
+RP-1750. Codex verified npm run check (140 tests), scripts/operations-drill.mjs, scripts/alert-browser.mjs and scripts/isolated-operations.mjs with temporary databases. Missing batch approvals and conflicting evidence both blocked initiation. Mobile navigation reached the affected run. Full Demo, desktop and mobile Operations passed. All four local services healthy. Preview showed 42 missing batch approval records, with no synthetic approvals reconstructed. No external calls or payments. G1.13, C2.5 and partner sign-off remain open.
+
+### December 17, 2026 — E1.10 bind signed employee sessions to a distinct workspace and expiry — awaiting_review
+
+RP-1742. Codex moved the synthetic signed employee verifier into the API and scoped browser caches to an independent workspace key. npm run check passed 141 tests, including managed expiry and malformed session rejection. Line proposal, loopback HTTP and SFTP drills passed with temporary keys and databases. No live issuer or partner access. G1.13 and employee policy remain open.
+
+### December 17, 2026 — E1.11 exercise employee replacement and revocation on mobile with signed sessions — awaiting_review
+
+RP-1742. Codex verified signed session replacement with the same role and expiry on a simulated phone. scripts/signed-employee-browser.mjs and scripts/employee-browser.mjs passed, including role restriction, cache removal, revocation, offline expiry and retry. Added a CI step. Hosted CI and Okta untested. G1.13 open.
+
+### December 17, 2026 — E1.12 attribute synthetic employee review and payment actions to individual operators — awaiting_review
+
+RP-1742. Codex added server-derived employee attribution to the existing transactional audit events. Applied the additive migration to the synthetic preview and confirmed 8,778 historical events remained unattributed. npm run check passed 141 tests. Employee audit and signed mobile drills, proposal, HTTP and SFTP exchange, test:handoff and the retained pre-migration backup passed. Verified mobile search and expanded identifiers at 320, 390 and 430px after correcting pagination touch height. No Okta connection or historical attribution inferred. G1.13 remains open.
+
+### December 17, 2026 — E1.13 prevent one signed employee from both preparing and reserving the same payment — awaiting_review
+
+RP-1742 / RP-1750. Codex checked the original employee identity inside reservation and initiation transactions. scripts/employee-audit.mjs proved same-person denial across sessions, mixed batch rollback, independent reservation, mobile guidance and audit search. npm run check passed 141 tests. Line proposals, HTTP and SFTP exchange, signed mobile sessions, isolated Operations and all 18 Demo actions plus both documents at 320/390/430px passed. Preview services healthy and five API reads passed. Synthetic employee identities only. G1.13, directory policy, production Finance approvals and partner testing remain open.
+
+### December 17, 2026 — G1.15 authorize signed claim payouts before contacting the test bank — awaiting_review
+
+RP-1750. Codex moved mock bank dispatch inside the signed initiation workflow with a durable pre-submission authorization and reference check. Applied the additive migration to the synthetic preview and confirmed zero initial dispatch records. npm run check passed 141 tests. Line proposal and both HTTP and SFTP exchanges passed with revoked Finance attempts producing zero submissions, one accepted payout despite a lost reply, one 835, reconciliation and return. No live connector. G1.13 open.
+
+### December 17, 2026 — G1.16 verify uncertain bank outcomes across process restarts and concurrent attempts — awaiting_review
+
+RP-1750. Codex ran scripts/bank-dispatch-drill.mjs with fresh PostgreSQL and a loopback bank. An unsigned retry stopped at employee verification. A signed request without the connector stopped at the pending dispatch. Recovered from process loss, unavailable and mismatched replies, concurrent calls and low funds. Three payouts had three submissions and three 835s. CI step added. No hosted run or live bank. G1.13 remains open.
+
+### December 17, 2026 — G3.21 verify settlement and returns against the test bank before changing the register — awaiting_review
+
+RP-1752. Codex verified connected settlement, reconciliation and returns against the original bank instruction. npm run check passed 141 tests. Signed proposal and both exchange drills passed with early and incorrect confirmations rejected, exact repeats idempotent and the original bank return preserved. The dispatch interruption drill passed. Loopback only. G1.13 and production sign-off remain open.
+
+### December 17, 2026 — G3.22 expose unresolved test-bank dispatches in Finance review and the register — awaiting_review
+
+RP-1752. Codex projected pending and rejected dispatches into Finance alerts, claim review, pilot checks and the register. Added an explicit lookup-only command and retained original settlement references. npm run check passed 141 tests. Exchange drills, interruption and lookup-only assertions and isolated Operations with the full Demo passed. Bank error heading adjusted for uncertain results. Signed mobile checks follow in G3.23. G1.13 remains open.
+
+### December 17, 2026 — G3.23 rehearse signed bank status recovery and manual settlement on mobile — awaiting_review
+
+RP-1752. Signed mobile Finance review passed for rejection, pending lookup, blocked early settlement, confirmed settlement and return. Standalone authorization and mock Stripe recovery passed. Independent Demo passed all 18 actions at 320, 390 and 430px. Restore verified one simulated settlement and one resumed 835. Hosted CI and physical phones untested. Stripe sandbox, production Finance approvals and partner validation remain open.
+
+### December 17, 2026 — G3.24 verify dispatch authority and settlement evidence together — awaiting_review
+
+RP-1752. Codex implemented G3 payment reconciliation checks in bankEvidence.ts and LocalClaims.ts. One matching Finance authorization, reservation amount, posting revision and settlement reference are required for dispatched payments. An extra authorization in the disposable bank-dispatch drill flagged the affected register entry and left the adjacent claim clear. npm run check passed 141 tests. Line proposal, both 14-case test:exchange transports and mobile bank review passed. Local API and worker refreshed, all four services healthy. No external payments, partner certification or human sign-off.
+
+### December 17, 2026 — B2.4 verify every synthetic 837 claim and service line against its archive — awaiting_review
+
+RP-1724 · §§6–8. Codex added inspectFixture837, worker validation and archive comparison in scripts/exchange-worker.mjs. Generated single-claim FIXTURE only. The worker verifies CLM cents against companion totals and every LX position before pricing. Extra transactions, changed lines and mismatched archived bytes fail closed. No role changes. npm run check passed 143 tests. Both 14-case local HTTP and SFTP simulations, four and 14-case fake S3 PostgreSQL exchange tests, line proposal and isolated Operations desktop/mobile presentation passed. Local preview worker refreshed with read-only X12 build. All services healthy. No cloud or partner access. Party, code and date mappings still depend on companion data. B2.2 and B2.3 require approved examples and licensed guides.
+
+### December 17, 2026 — B2.5 decode multiple synthetic claims from one archived 837 in shadow mode — awaiting_review
+
+RP-1724 · §§6–8 and I8. Codex added a pure FIXTURE batch parser and a read-only worker decoder. Four claims in three transactions and two groups preserve absolute segment positions, one receipt hash and four distinct job keys. Verified reordered companions, replay, alternate separators, collision rejection, malformed trailing evidence and refusal by the single-claim posting path. npm run check passed 145 tests. Local HTTP and SFTP exchange drills, line proposals and isolated desktop/mobile Operations including the full presentation passed. No entitlement or posting changes. Licensed examples and partner mapping remain open.
+
+### December 17, 2026 — B2.6 exercise mixed receipt routing and hold isolation against verified archive bytes — awaiting_review
+
+RP-1724 · §§6–8. Codex added previewMixedReceipt and archive metadata lookup. Isolated PostgreSQL drill verified stable pickup, duplicate suppression, archived digest, three independent routes, two employers, shared family eligibility, Benefits and Pricing holds and no claim, job, document or dispatch writes. Same owner function as the existing routing panel. npm run check passed 145 tests. Desktop and mobile Operations including the independent Demo passed. CI step added, hosted run unverified. No new permission, live source or identity ownership decision.
+
+### December 17, 2026 — B2.7 present a read-only multi-claim receipt and routing evidence in Operations — awaiting_review
+
+RP-1724 · §§6–8. Codex added the Operations Files rehearsal and a generated, sanitized projection checked against the PostgreSQL mixed-receipt drill. Both missing evidence cases can be resolved independently and restored. Browser checks passed for three phone widths, unchanged recorded run, desktop Operations and the full Demo. A separate 320px touch check passed in the local preview, four services healthy. No external files, identity ownership or production approval changes. Vite still reports a large bundle. Physical devices and hosted CI unverified. Single-claim posting remains guarded. X1 and G1.13 still require external inputs.
+
+### December 17, 2026 — B2.8 persist a synthetic multi-claim receipt index with idempotent replay — awaiting_review
+
+RP-1724 · §§6–8 and I8. Codex added a local shadow index with unique receipt segment and job key, immutable canonical JSON and one receipt audit. Isolated PostgreSQL verified audit-write rollback, concurrent imports, fresh process replay with identical claim IDs, archive corruption, duplicate suppression and rejection of changed canonical evidence. All six database tests and both mock S3 pickup drills passed. No posting jobs, documents, payment or access changes. Migration tested only in disposable databases. Partner use requires X1.
+
+### December 17, 2026 — B2.9 link indexed synthetic claims to stable claims identities without MPI or organization ownership — awaiting_review
+
+RP-1724 · §§6–8. Codex added immutable person links to mixed claims. Only generated individual tokens in synthetic-v1 qualify. Disposable PostgreSQL verified backfill with two prior records, reuse of a pre-existing identity, six claims across two original receipts with three identities, transaction rollback on link failure, concurrent replay and no employer registration. Worker build passed. No organization ownership, production identity or MPI mapping. Migration not yet applied to local preview.
+
+### December 17, 2026 — B2.10 verify mixed receipt index integrity during worker recovery — awaiting_review
+
+RP-1724 · §§6–8. Codex added startup verification of archived bytes, index rows, audit and individual links. No implicit repair. The isolated drill rejected missing archives, conflicting registry records and an orphaned audit. npm run check passed 145 tests. Both local HTTP and SFTP drills, line proposal and desktop/mobile Operations with the independent presentation passed. test:handoff and retained backup restore passed with 14 submissions and six employer revisions. Applied the two additive migrations to the synthetic preview, preserving counts of 1,128 local claims and 1,130 receipts. No mixed rows added to the preview. Refreshed worker, all four services healthy. No live traffic, decisions or permission changes.
+
+### December 17, 2026 — B2.11 expose stored mixed claim summaries from receipt detail — awaiting_review
+
+RP-1724 and RP-1725. Codex added a verified projection of both generated mixed examples. The detail response excludes raw files, identifiers for people and providers, hashes and job keys. Original and duplicate dialogs, individual lines, the full $1,250 billed total and phone layout passed in the isolated browser. Corrected a 17px Close target and verified 44px controls. npm run check passed 145 tests. Browser CI added, hosted execution unverified. Arbitrary partner inputs remain unsupported. No new permissions.
+
+### December 17, 2026 — B2.12 prepare an isolated mixed-claim import rehearsal connected to the local preview — awaiting_review
+
+RP-1724 and RP-1725 · §§6–8. Codex added a fixed local worker sample loader and direct receipt links. Verified two imports return the same IDs and conflicting input stays untouched. Isolated desktop/mobile Operations and full Demo passed. Preview now has 1,132 receipts, 1,128 unchanged single claims and three shadow claims. API and worker refreshed, four services healthy. Both links opened with touch and passed 320, 390 and 430px layout checks. Only fixed generated fixture variants are supported. No live access or job release. See LOCAL_EVIDENCE.md for commands.
+
+### December 17, 2026 — B2.13 review per-claim intake checks before mixed shadow routing — awaiting_review
+
+RP-1724 · S2. Codex applied the same intake edits to each decoded mixed claim before routing. Earlier accepted claims within the receipt supply duplicate evidence. Held or rejected claims cannot receive a route. File detail shows plain-language intake results. npm run check passed 146 tests. Isolated mixed archive and mobile browser tests passed for original and duplicate receipts. No cross-file policy or payment release. Licensed guides and partner examples remain open.
+
+### December 17, 2026 — B2.14 rehearse mixed intake exceptions with a generated file and mobile review — awaiting_review
+
+RP-1724 · S2. Codex built an opt-in synthetic subscriber and dependent receipt with names, birth dates, addresses, sex, subscriber ID, relationship, plan and group. These fields come from generated companion data. All six submissions have unique IDs, two patient identities share one subscriber ID and a repeated file returns the same IDs. Three pass, one holds and two reject. npm run check passed 146 tests. Isolated database, routing, browser and phone tests passed. Local preview refreshed, 1,134 receipts, nine shadow claims, 1,128 single claims. No real enrollment, partner loop mapping, live MPI or funds.
+
+### December 17, 2026 — C2.20 add a searchable claims patient registry with separate claim IDs and enrollment history — awaiting_review
+
+RP-1731 · C2. Codex added read-only Operations Patients for the existing sandbox/admin directory roles. Search by name, individual token, patient ID or claim ID. Verified enrollment history and distinct receipt links. Synthetic names appear only for the known generated family file. npm run check passed 147 tests. Isolated browser verified registry search, enrolled claim navigation, mixed receipts, desktop and phone Operations and independent Demo. Local preview confirmed two patients, six claim IDs and one subscriber with identical replay IDs. 320/390/430px passed after a row width fix. No physical phone or hosted CI check. Client-side directory loading is for the local lab only. No external MPI, real processing or ownership inference.
+
+### December 17, 2026 — B2.15 compare synthetic claim and remittance identity fields for the same encounter — awaiting_review
+
+RP-1724. Codex added registry member and receipt checks at payment and 835 boundaries, original 837 navigation and a field comparison. Both remittance triggers and both claim types passed npm run test:remittance including a swapped patient link. The driver emitted a concurrent-query deprecation warning. Browser verification pending in E2.15. No new payload or external MPI mapping.
+
+### December 17, 2026 — E2.15 fix responsive form sizing across Operations and receipt views — awaiting_review
+
+RP-1743. Shared label sizing, patient fields, receipt selector, header and narrower table layouts in apps/web/src. Mixed-receipt and isolated Operations Chromium tests passed, including the complete simulated Demo and original 837 navigation from 835. At 659px the profile clears the controls by 20px. Manual Chromium measurements on Demo queue, pipeline and intake found no table or header overflow at 320, 659, 741, 850, 1024, 1081 and 1280px after adjustment. Recheck the final CSS and scripts/phone-layout.mjs assertions with C2.21. Physical device review pending.
+
+### December 17, 2026 — C2.21 distinguish future MPI person and payer links from submitted coverage evidence — awaiting_review
+
+RP-1743. Synthetic implementation following the patient registry, Demo parity and scaling requests. Updated contracts, DB patient read model, preview samples, web screens, browser suites, AGENTS.md and walkthrough. The 24 Demo claims now share 12 fictional identities across paired visits. Member numbers on the second visits follow the first visits. Existing claim IDs and saved actions are retained. File intake uses the Operations registry. Payer evidence stays on each encounter. MPI, payer verification and identity ownership remain open in DECISIONS.md. No role, payment or external integration changes. npm run check passed 147 tests with loopback enabled. Isolated mixed-receipt-drill --browser and isolated-operations passed, including resize checks from 320 to 1280px, shared patient search, simulated hold to reconciliation, 837 and 835, and receipt navigation. Local preview healthy after idle restart. Physical device review remains open. Existing pg concurrent-query deprecation warning observed.
+
+### December 17, 2026 — C2.22 open the correct patient history from a claim and compare repeat visits in Demo — awaiting_review
+
+RP-1743. Updated local claim, remittance, receipt, registry and Demo components, walkthrough and browser checks. Web build and isolated mixed receipt and Operations drills passed at phone, intermediate and desktop widths. Verified pinned exact claim, rejected partial link, family separation (five dependent and one subscriber encounter), restricted reviewer UI, 837 dialog dismissal, 835 link and complete simulated payment flow. Existing admin/sandbox directory authorization unchanged. Focused views currently load the directory, addressed next. Existing Prisma/pg deprecation warning remains.
+
+### December 17, 2026 — C2.23 scope patient history reads to a single verified claim identity — awaiting_review
+
+RP-1743. Updated patient contract, repeatable-read DB lookup, API, web registry, LOCAL_EVIDENCE and browser and API tests. npm run check passed all 148 tests. Isolated mixed receipt and Operations Chromium drills passed with the complete Demo, review, payment, 835 and phone coverage. Verified admin and sandbox permissions, no-store, invalid query and ambiguous response rejection, isolated corrupted patient link and unrelated subscriber access. The local preview returned one profile per request with five and one encounters respectively. Existing pg adapter deprecation warning remains. No live links or new roles. C2.9 still awaits approved mappings.
+
+### December 17, 2026 — C2.24 limit registry browsing and history pages to the requested results — awaiting_review
+
+RP-1743. Added a typed paged search to contracts, DB, API and Operations, with separate directory and visit controls, scoped claim navigation, and role and response validation. See LOCAL_EVIDENCE and OPERATIONS_WORKSPACE. npm run check passed 149 tests. Mixed receipt and Operations Chromium suites passed, including 19 patients, 11 visits, an off-page receipt mismatch in an isolated DB, shared subscriber coverage, 837 to 835 and payment reconciliation. The phone Demo passed all 18 actions and both documents at 320, 390 and 430px. Refreshed local preview returned ten summaries for 14 people and only ten visits on page two of 81. Legacy privileged GET remains available for synthetic compatibility. Pages use separate repeatable reads. Concurrent arrivals may shift offsets. Existing pg adapter warning and physical device review remain open. C2.9 still requires approved partner input.
+
+### December 17, 2026 — C2.25 guard patient history pagination against concurrent claims — awaiting_review
+
+RP-1743. Added ordered membership checks across pages in the registry contract, DB, API and UI. Documented refresh behavior in OPERATIONS_WORKSPACE and LOCAL_EVIDENCE. npm run check passed 149 tests. Isolated PostgreSQL and Chromium mixed receipt and Operations drills passed. A twelfth visit arrived after the first page, stale history and directory requests were rejected, an unrelated filtered query stayed valid, and a 320px refresh kept the linked claim selected. The independent Demo completed through reconciliation. Refreshed local preview returned ten claims on page two of 81. Membership validation requires aggregating matching IDs per request, with production volume testing still open. Existing pg deprecation warning remains. No identity authority, access or financial policy changes.
+
+### December 17, 2026 — H2.29 recover family identities and paged claim histories alongside the pending remittance — awaiting_review
+
+H2.29. Added synthetic family staging and verification in scripts/registry-backup.mjs and recovery handoff, status contract and Operations panel plus API, mobile and negative tests. See OPERATIONS and LOCAL_EVIDENCE. npm run check passed 149 tests. npm run test:handoff verified two fresh restores, rejected a changed family digest, inconsistent version and financial or file evidence. Retained v2 and new v3 handoffs both verified on disposable PostgreSQL. The v3 result verified 12 claims, two separate family identities, three additional files, a duplicate delivery, two history pages and zero mixed adjudication jobs before and after worker restarts alongside one simulated settlement and 835. Recovery panel and live local summary checked in Chromium at 320, 390 and 430px. The independent Demo workflow is unchanged. Synthetic only, no partner or live payment approval. Existing pg deprecation warning remains.
+
+### December 17, 2026 — H2.30 flag broken synthetic patient links before claim approval — awaiting_review
+
+Added a synthetic patient link warning across local review, Operations, alerts and payment evidence. The registry checks the generated patient and submitted payer. Affected approved claims block registered employer snapshots and comparisons. File details withhold the suspect registry ID. The independent Demo explains verification in the identity panel. Operations is a suggested contact only. No identity ownership, correction rights or MPI link are implied.
+
+`npm run check` passed 149 tests. `npm run test:remittance` verified missing and swapped links, wrong payer, approval and reservation blocks, report protection and recovery for 837P and 837I at both 835 triggers. `scripts/mixed-receipt-drill.mjs --browser`, `scripts/isolated-operations.mjs` and `scripts/phone-demo.mjs` passed with disposable synthetic data. Browser responses simulated the warning separately from database fault injection. All 18 touch actions and both documents passed at 320, 390 and 430 CSS pixels. Local preview returned 1,128 rows with zero patient alerts after restart. The pg client concurrency deprecation remains. Physical device and employee review are pending.
+
+### December 17, 2026 — C2.26 rehearse a patient link escalation in Demo — awaiting_review
+
+Added three recorded Demo actions in the preview contract and API, a queue warning, comparison and return to review in ClaimFlow, and updated the walkthrough in REVIEW_PREVIEW. Only an approval-ready sample with a unique matching second visit can enter the exercise. The hold survives replay, prevents generic resolution and payment, and leaves both generated patient records unchanged. The second encounter illustrates a scripted match only. No real identity, eligibility or payer decision is made.
+
+`npm run check` passed 151 tests including replay, bypass and ambiguous visit checks. `node scripts/phone-demo.mjs` passed the original 18 actions plus the optional hold, queue return, comparison with WM-10469, separate approval and both documents at 320, 390 and 430 CSS pixels. `node scripts/isolated-operations.mjs` passed the original presentation and desktop and mobile Operations checks using a disposable database. The local API was refreshed and WM-10481 was at review with the exercise available. Existing history was preserved. The prior pg warning remains. Physical device testing and human review are pending.
+
+### December 17, 2026 — D2.10 compare synthetic cost sharing on priced claim lines — awaiting_review
+
+Codex added a shared read-only comparison to Local Claims and Demo using the Benefits lab fixtures and the selected claim’s priced lines. See EMPLOYER_SCENARIOS and REVIEW_PREVIEW for assumptions and expected amounts. Member role and opening credit are illustrative, independent of registry and enrollment data. No permissions, payment amounts or 835 rules changed. D2.4 remains open.
+
+`npm run check` passed 153 tests, including rollover, same-day rounding, missing inputs and totals. `node scripts/isolated-operations.mjs` passed with disposable PostgreSQL and Chromium, checking both comparison panels, saved state, the presentation through reconciliation and resizing from 320 to 1280 CSS pixels including 659. `node scripts/phone-demo.mjs` verified touch interaction, suppression during the patient hold and the complete Demo including 837 and 835 at 320, 390 and 430 pixels. Physical devices and approved case review remain pending. The existing pg deprecation warning persists.
+
+### December 17, 2026 — E2.16 compare original and duplicate submissions before resolution — awaiting_review
+
+Codex added submission comparison for generated exact and possible duplicates in Local Claims and Demo. See LOCAL_RUNS and REVIEW_PREVIEW. Under the existing run lock the database verifies the generated source pair and prior acceptance, patient linkage and acknowledgments. The existing role checks and resolution event remain in place. Approval, payment, reconciliation and the worker’s 835 preflight and publication checks verify the distinct encounter decision. The checkbox is a reviewer prompt. The server independently checks the records. Demo uses an illustrative prior submission only. No production matching scope, human sign-off or partner acceptance is assumed.
+
+`npm run check` passed 153 tests. Four isolated PostgreSQL cases passed via `node --test --test-concurrency=1 scripts/local-runs.postgres.mjs scripts/exchange.postgres.mjs` including altered reference and resolution evidence, both release triggers and four- and fourteen-case fake exchanges. The final web build, `node scripts/isolated-operations.mjs` and `node scripts/phone-demo.mjs` passed. The touch test now waits for escalation before confirming the visit. Verified original presentation, exact rejection, separate approval, missing evidence, receipt links and layouts from 320 through 1280 CSS pixels. The refreshed preview retained 1,128 submissions. All ten comparisons sampled from five recent runs pointed to the earlier professional submission. Physical device verification and employee review remain pending. The pg concurrency deprecation persists.
+
+### December 17, 2026 — E2.17 flag inconsistent duplicate decisions across review and financial workflows — awaiting_review
+
+Codex extended the duplicate checks from E2.16 across local runs, Operations, worklists, the payment register and registered employer reports. See LOCAL_RUNS, OPERATIONS and REVIEW_PREVIEW. The same snapshot checks the original submission, patient and acknowledgment evidence and the recorded decision. The Operations alert is a routing suggestion. No new access, correction mechanism or payment authority was granted. Demo can simulate and restore an unavailable earlier 837 without changing the registry or files. Live procedures and physical device review remain open.
+
+`npm run check` passed 154 tests. Four isolated local and fake exchange PostgreSQL tests passed. `node scripts/duplicate-review-drill.mjs` verified worklist and alert isolation, register and employer report handling, recovery, reconciliation and rollback of a two-claim reservation. The drill was added to CI. `node scripts/alert-browser.mjs` verified alert navigation and blocked JSON and CSV responses. `node scripts/isolated-operations.mjs` and `node scripts/phone-demo.mjs` passed through the full original presentation and the optional missing 837 flow at 320, 390 and 430 CSS pixels. The refreshed local preview showed 1,128 submissions with no duplicate evidence alerts. The existing pg client concurrency deprecation remains.
+
+### December 17, 2026 — D5.7 verify rule candidates against current evidence and recorded approval — awaiting_review
+
+Codex added current evidence checks, separate approval verification, incomplete run suppression and a limited readiness summary in the synthetic pilot export. See CLAIMS_AUTOMATION, OPERATIONS_WORKSPACE and REVIEW_PREVIEW. Local Claims shows the reasons behind the rule result. Demo shows its own current run history. No access grants, claim actions, model calls or payment behavior changed. Review remains mandatory. An independently approved contract, high-confidence cross-check and human pilot acceptance are still outstanding.
+
+`npm run check` passed 154 tests. `node scripts/pilot-evidence.mjs` passed for both 835 timings, including malformed, incomplete and repeated evidence. Four disposable PostgreSQL tests passed in local-runs.postgres.mjs and exchange.postgres.mjs with fake S3. The four-case set had two candidates. `node scripts/alert-browser.mjs` verified an altered roster suppressed all five fresh candidates until restoration. `node scripts/isolated-operations.mjs` verified drill-down, export, desktop and phone layouts and the original walkthrough. `node scripts/phone-demo.mjs` passed before and after approval at 320, 390 and 430 CSS pixels. The local preview also passed a 659-pixel check. The latest saved run had four candidates because a professional claim had escalation history. Existing data was unchanged. Physical device review remains pending. The existing pg client concurrency deprecation persists.
+
+### December 17, 2026 — D2.11 preview percentage pricing and cost sharing on one claim — awaiting_review
+
+Codex added a read-only percentage preview to ClaimCostShare in Local Claims and Demo, documented in docs/REVIEW_PREVIEW.md. The domain benefit lab shares per-service rounding with localPricing. No role changes, writes, active pricing changes or payment effects. A single illustrative percentage covers all lines. Contract and benefit decisions remain open. npm run check passed 156 tests. scripts/isolated-operations.mjs passed with disposable PostgreSQL, both claim views, resize checks including 659px and the full presentation. The existing pg client concurrency deprecation warning remains. scripts/phone-demo.mjs passed all 18 actions plus patient recovery and duplicate review at 320, 390 and 430px.
+
+### December 17, 2026 — G3.25 rehearse a payment mismatch and Finance recovery in Demo — awaiting_review
+
+Codex added two persisted Demo stages in contracts and API, Finance escalation in the queue and payment pipeline, and a corrected notice comparison in Demo Bank and ClaimFlow. See docs/REVIEW_PREVIEW.md. The $10 discrepancy and Finance role are simulated. No Operations access, ledger or connector changes. npm run check passed 157 tests. Reran all 29 API tests after correcting the resolved flag for claims with earlier holds. Replay, duplicate payout prevention and separate reconciliation verified. scripts/isolated-operations.mjs passed with disposable PostgreSQL and standard settlement, with the existing pg deprecation warning. scripts/phone-demo.mjs passed the correction flow at 320, 390 and 430px. Refreshed the idle local preview and verified healthy services and 1,128 existing Operations rows. Finance acceptance remains open.
+
+### December 17, 2026 — F2.10 recover an unmatched 999 in the independent Demo — awaiting_review
+
+Codex added an Operations hold for an unmatched 999 to the independent Demo. The preview API replays both disputed and corrected delivery keys, and requires the exact current claim and run for recovery. ClaimFlow, queue and Pipeline retain the reservation and display searchable reply evidence. See docs/REVIEW_PREVIEW.md. No real X12 controls, ledger changes or partner calls. npm run check passed 158 tests including prior-run rejection and replay. scripts/isolated-operations.mjs passed standard settlement and Operations on disposable PostgreSQL with the existing pg warning. Rebuilt web and reran scripts/phone-demo.mjs at 320, 390 and 430px with reference lookup, wrong reply, recovery, Finance correction, both documents and duplicate review. Local services healthy. Partner validation remains open.
+
+### December 17, 2026 — G3.26 rehearse a full bank return before or after reconciliation — awaiting_review
+
+Codex added full simulated returns before and after reconciliation to the Demo contracts, API and claim flow. Finance review keeps the hold. Demo Bank and Pipeline preserve the original 835, settlement, optional reconciliation and return history across restarts. Both bank references are searchable. See docs/REVIEW_PREVIEW.md. No live transfers, ledger or role changes. Finance decisions remain open. npm run check passed 160 tests including both return paths and replay. scripts/isolated-operations.mjs passed standard presentation and Operations with disposable PostgreSQL and the existing pg warning. Local preview refreshed and healthy. After a transient queue navigation timeout on rebuild, HTTP 200 and a full scripts/phone-demo.mjs rerun verified lookup, returned balances and prior-run evidence at 320, 390 and 430px.
+
+### December 17, 2026 — G3.27 trace settlement and return evidence in the local payment register — awaiting_review
+
+Codex added trace, case and bank reference lookup, a Returned filter, return evidence checks and full-run CSV columns in packages/contracts/src/register.ts and the Local Claims register. See docs/LOCAL_RUNS.md. Existing recovery manifest CSV bytes matched the prior code for synthetic settlement and return examples. No access or posting changes. npm run check passed 160 tests. scripts/bank-review-browser.mjs verified lookup, missing results, full CSV, disputed evidence and resize checks including 659px on disposable PostgreSQL and a simulated bank. scripts/isolated-operations.mjs passed Operations and the full standard Demo. Existing pg deprecation warning remains. Finance acceptance is pending.
+
+### December 17, 2026 — G3.28 investigate bank references across payment runs — awaiting_review
+
+Codex added BankLookup in SettlementReview with cross-run reference checks, a link to the claim and 835 status. Existing authorized synthetic read endpoints only. npm run check passed 160 tests. scripts/bank-review-browser.mjs passed on isolated PostgreSQL and mock bank, including reference reuse with no command, original claim navigation and resizing from 320 to 1280px after correcting article width. Finance sign-off remains open.
+
+### December 17, 2026 — D4.7 guide escalation investigation through human approval or denial — awaiting_review
+
+Codex added the AI assistance header switch and investigation plan to Demo and Local Claims. AGENTS.md, docs/CLAIMS_AUTOMATION.md, docs/LOCAL_RUNS.md and docs/REVIEW_PREVIEW.md document the boundaries. Prepared Codex CLI guides and deterministic checks only. Suggestion decisions are temporary. Confirmed local referrals and owner notes use existing versioned review actions. No claim disposition, payment, live model or new permissions. npm run check passed 160 tests and five guide checks passed separately. scripts/isolated-operations.mjs verified declining, clearing the draft, versioned referral and note persistence, a different role in read-only mode and the standard Demo. Existing pg warning remains. scripts/phone-demo.mjs passed all three widths through reconciliation and return after waiting for the review stage before toggling. Read-only header checks passed from 320 to 1280px. Live governance and audit decisions remain open.
+
+### December 17, 2026 — D4.8 verify assisted referrals and specialist notes against pinned evidence — awaiting_review
+
+Codex added shared deterministic review templates in packages/contracts/src/investigation.ts, locked validation in LocalClaims and draft invalidation in the web reviewer. AGENTS.md and docs/CLAIMS_AUTOMATION.md explain the separation from Demo and offline Codex guides. No new permissions, production model, disposition or release. npm run check passed 160 tests. scripts/investigation-drill.mjs verified role and session changes, altered input and evidence, and one successful competing referral in disposable PostgreSQL. The CI workflow includes this drill. scripts/isolated-operations.mjs passed refresh invalidation, confirmation, role and full presentation checks. The existing pg warning remains. Local services healthy after refresh and scripts/phone-demo.mjs passed at 320, 390 and 430px. Live governance remains open.
+
+### December 17, 2026 — D4.9 keep claim cards stable and surface the AI investigation action — awaiting_review
+
+Codex updated Investigation, InvestigationPlan, investigation.css, both browser scripts, agent instructions and workflow guides. The switch only enables a separate action. Opening the investigation panel leaves the record unchanged. Closing it clears drafts. npm run check passed 160 tests. The final web build, node scripts/phone-demo.mjs at 320, 390 and 430 px and node scripts/isolated-operations.mjs with disposable PostgreSQL passed. Tests cover stable switch geometry, drawer resizing after animation, evidence changes, roles and confirmation. The existing pg concurrency deprecation warning remains. Guidance uses synthetic examples only. Live inference and governance remain pending review.
+
+### December 17, 2026 — D4.10 preserve evidence for confirmed assisted reviews — awaiting_review
+
+Codex added investigation references to local_review_actions, local contracts, LocalClaims, LocalRunPage and Operations. Demo marks only confirmed scripted referrals in preview history. Updated instructions, guides and tests. npm run check passed before the new replay case. npm test passed 161 tests with loopback access including replay. scripts/investigation-drill.mjs and scripts/isolated-operations.mjs passed on disposable PostgreSQL, including malformed references, competing confirmations, manual notes, role checks, reload and responsive evidence display. scripts/phone-demo.mjs passed at 320, 390 and 430 px. Applied migration 20261217001200 to the local synthetic preview and restarted its API. Health, preview and local-runs passed. All 1,128 claims remained and no old action was backfilled. Existing pg deprecation warning remains. No live model, external system or payment activated. Human acceptance pending.
+
+### December 17, 2026 — H2.31 verify assisted escalation history after restore — awaiting_review
+
+Codex updated recovery scripts, contract, API test, Operations panel and guides. npm run check passed 161 tests. npm run test:handoff verified two restores, five corrupted copies and version 3 compatibility. Mobile recovery and phone-demo scripts passed. Generated a separate local synthetic version 4 recovery result and verified Operations at phone through desktop widths. The existing pg deprecation warning remains. This exercise does not establish production recovery approval.
+
+### December 17, 2026 — D4.11 show the assisted workflow in the claim next step — awaiting_review
+
+Codex updated ClaimFlow, LocalRunPage, Demo, investigation components and styles, browser drills, instructions and guides. On supported reviews and holds the switch immediately replaces manual guidance with the suggested next action in the same card. Off restores the manual next step. Evidence and submission remain separate and role-gated. npm run check passed 161 tests. Isolated Operations confirmed the card swap, pricing referral and note. The final phone-demo drill passed at 320, 390 and 430 px including the specialist finding. Verified the running local preview in Chromium with an unassigned synthetic rate hold in both states. No live model or real payment enabled. Human acceptance pending.
+
+### December 17, 2026 — E2.18 preserve reviewer queue context through claim work — awaiting_review
+
+Codex updated queueNavigation, main, Queue, ReviewReason, LocalRunPage, Demo, ClaimFlow, DemoIdentity and walkthroughs. The claim return link keeps supported filters and page in browser history for the same workspace. Direct claim links open with a default return link. A manual keyboard check found dropped characters during deferred navigation. Synchronous routing fixed both search fields. npm run check passed 161 tests. Final web build, isolated-operations, signed-employee-browser and phone-demo passed on disposable fixtures, including rapid typing, page two, employer scope, refresh, same-role employee replacement and a resolved Pricing escalation leaving the queue with its original hold and no payment. Verified rapid typing in both running queues. Existing pg warning remains. Human acceptance pending.
+
+### December 17, 2026 — D4.12 compare claim evidence before assisted decisions — awaiting_review
+
+Codex updated InvestigationEvidence, Investigation, InvestigationPlan, Demo, LocalRunPage, styles, instructions and guides. Show evidence compares 837 services with dated checks and pricing, preserves missing amounts, includes source references and explains when to accept or decline. Missing or mismatched lines pause assisted writes. Demo comparisons are scripted. npm run check passed 161 tests. Isolated Operations verified missing rate, below rate, zero pay, provider failure, multi-line, missing dated evidence, role restrictions and unchanged records before confirmation. phone-demo passed at 320, 390 and 430 px through settlement and recovery. Checked the running preview at 390 px. No live model or partner lookup was used. Existing pg deprecation warning remains. Human acceptance pending.
+
+### December 17, 2026 — E2.20 put claim actions first and group supporting evidence — awaiting_review
+
+Codex moved both action modes above Claim evidence in LocalRunPage and ClaimFlow. Shared EvidenceCard and ReviewChecks show review, identity and service summaries. One expanded card occupies the first full row. The others divide the remaining row evenly, stacking on narrow screens. Manual reviewers can open the same recorded service comparison as the assisted flow. Updated browser checks, styles and guides. Web build and 161 workspace tests passed. Isolated Operations verified card geometry in both flows at 1440, 820 and 390 px, including switching and closing cards. Phone Demo passed at 320, 390 and 430 px through reconciliation and recovery. Inspected the running preview with desktop and mobile layouts. Existing pg warning remains. No decision or payment permissions changed. Human review pending.
+
+### December 17, 2026 — E2.21 keep manual review in the claim flow and redesign Exceptions — awaiting_review
+
+Manual review stays on the selected Demo or local claim. Operations Exceptions separates the next action from history, documents and replay. Removed side accents on escalation reasons, proposal impact, alerts and responses. npm run check passed 161 tests. Isolated Operations and Demo browser checks passed, including manual duplicate resolution at 320, 390 and 430 pixels. The Docker preview showed intermittent latency and a 500, then the local API returned 200. Human review pending.
+
+### December 17, 2026 — E2.22 show one direct recommendation for reopening intake — awaiting_review
+
+Escalated Demo receipts show a single Reopen for review action with AI on or off. Read-only claim details offer evidence. Holds and review decisions retain investigation and human gates. Exceptions separates escalation status from the underlying reason. Updated AGENTS.md and Demo guidance. npm run check passed 161 tests. Final web build, isolated PostgreSQL Operations browser checks and Demo touch workflows at 320, 390 and 430 pixels passed. Verified the action takes WM-10479 to Archive file and that the Pricing exception retains its Rate missing heading. Synthetic preview only. Human review pending.
+
+### December 17, 2026 — E2.19 distinguish escalation age from current team wait — awaiting_review
+
+The Operations projection derives open request and team assignment times from review revisions. Queue filters, claim detail and Demo show both waits. Missing times remain unknown. npm run check passed 164 tests. Isolated browser checks passed for filters and return navigation. npm run test:exchange verified transfers, notes and closure in disposable PostgreSQL databases over synthetic loopback HTTP and SFTP. Review pending.
+
+### December 17, 2026 — E2.23 resolve Demo exceptions at the failed check — awaiting_review
+
+Untouched Demo escalations use generated intake and referral events. Saved histories resume from the recorded checkpoint. Benefits and Pricing cases require a request and explicit decision, with rejection retaining the hold. Duplicate review compares sample encounter times. npm run check passed 166 tests. Isolated Operations and three mobile Demo checks passed including provider rejection, subsequent verification and separate pricing. All corrections use sample data, no partner requests. Human review pending.
+
+### December 17, 2026 — E2.24 review the audit trail from each claim — awaiting_review
+
+Added searchable claim timelines, Demo run and transition history, local review notes, evidence references, document events and an authorized link to the claim-specific Operations audit search. The stale running API offered only Resolve hold. Verified all 117 stored Demo actions by read-only replay, restarted the synthetic API and confirmed the actual WM-10479 timeline showed both reopens, roster request, confirmation and pricing. Added command mismatch feedback. npm run check passed 166 tests including HTTP request, stale revision and history restoration checks. Isolated Operations browser and Demo phone workflows passed at 320, 390 and 430 pixels. Demo has no authenticated actor or tamper-proof retention. The timeline cannot recreate missing past evidence. Role-restricted Operations audit remains separate. Human review pending.
+
+### December 17, 2026 — E2.25 retain the exact Demo evidence used for remediation — awaiting_review
+
+Added server-recorded Demo provider, coverage and fee schedule snapshots with the request revision, original finding, submitted fields and effective response. Older decisions show when evidence is unavailable. Missing or inconsistent responses cannot unlock pricing. npm run check passed 168 tests and the browser compared restored reject and confirm evidence to the live provider panel. The independent Demo passed at 320, 390 and 430 pixels. Verified 137 saved actions before restarting the local synthetic API. Only simulated records are used. Human review remains pending.
+
+### December 17, 2026 — E2.26 prevent stale Demo decisions during reviewer handoffs — awaiting_review
+
+Updated Demo and ClaimFlow, review preview guide and CI. The web build, node scripts/demo-handoff.mjs, phone Demo at 320/390/430 and isolated Operations browser suite passed. Two synthetic reviewers competed on a provider request. A failed refresh paused decisions, and a lost response recovered without a second request. Pilot review remains open.
+
+### December 17, 2026 — E2.27 prevent offline or stale local claim and payment submissions — awaiting_review
+
+LocalRunPage, Operations and command alerts now avoid deferred submissions and distinguish unknown results. npm run check passed 168 tests. Isolated Operations browser passed offline approval, stale batch and lost reservation response tests. Human pilot remains pending.
+
+### December 17, 2026 — E2.28 resolve reviewed bank returns in Demo — awaiting_review
+
+Demo contract, API, claim flow, audit, queue, pipeline, bank history and walkthrough now allow Finance to resolve a fully returned payment after review. The original acknowledged 835 and return remain visible with zero net paid. Replacement and correction policy remains open. npm run check passed 168 tests, isolated Operations passed, and phone Demo passed at 320, 390 and 430 px. Verified read-only replay of 143 actions on 24 claims before local API reload. Confirmed the enabled action on WM-10479 without submitting it.
+
+### December 17, 2026 — E2.29 verify scenario paths and make claim actions visible — awaiting_review
+
+Updated the Demo contract and API, claim screens, exception actions, review checks, walkthrough and CI. npm run check passed 170 tests. scripts/demo-scenarios.mjs drove all 24 fixtures through browser reconciliation. scripts/local-scenarios.mjs exercised 14 cases for each 835 trigger with six reconciled, five held after specialist review and three rejected in each run. Isolated Operations browser exercised all 14 action cards and exception routes. Phone Demo passed at 320, 390 and 430 px. Demo handoff, local-runs.postgres and operations drills passed, including corrected envelope replays and payment failures. Read-only replay verified 143 saved actions across 24 claims before local reload. No live access changes. Pilot acceptance, partner correction terms and Finance reissue policy remain open.
+
+### December 17, 2026 — E2.30 record Finance review of local bank returns — awaiting_review
+
+Updated Operations, local claim history, register and Finance permission checks. The new review matches the settlement and return under a run lock and writes the local event and actor audit together. Finance follow-up stays open. No replacement payment or correction is authorized. npm run check passed 170 tests and the expanded API suite passed 40 tests including the new role test. scripts/return-review.mjs verified role revocation, concurrency, amount and reference checks, missing journal and audit evidence. Isolated Operations browser tests passed after scoping the status assertion to the visible claim. Demo scenarios, handoff and phone checks at 320, 390 and 430 px passed. Before local reload, verified 147 existing actions on 24 claims. After reload, verified stage-specific AI actions on WM-10472 and WM-10481 and the Finance button on WM-10479 read-only.
+
+### December 17, 2026 — E2.31 keep Finance handoffs on the selected payment — awaiting_review
+
+Operations and Local claims now open a single verified payment with bank evidence, 835 status, role-checked Finance review and claim audit. No new posting permissions. npm run check passed 171 tests. Isolated Operations browser verified both entry paths, mismatched and repeated IDs, stale bank references, reload and return to the same claim. Demo scenarios, competing reviewers and 320/390/430 px touch workflows passed. Reissue and partner policy remain open.
+
+### December 17, 2026 — G1.17 correct WakeMed funding, provider payment and FinThrive exchange roles — awaiting_review
+
+Demo now separates WakeMed funding, Rezilient administration, simulated provider payments and both FinThrive S3 directions. New runs capture the payee, amount and trace at preparation. Historical runs retain their original events. Updated the claim view, audit, pipeline, README diagram and walkthrough. Production payees and banking instructions remain unverified.
+
+Verification included npm run check (171 passing), isolated Operations browser tests across 14 scenarios, demo-scenarios across 24 claims, demo-handoff and phone-demo at 320, 390 and 430 px. Read-only replay preserved 157 actions before the local API reload. Confirmed WM-10472 shows $897.50 to Example Regional Hospital at 1280 and 320 px. No live transfers or partner file exchange.
+
+### December 17, 2026 — G1.18 show responsibility for Demo claim actions — awaiting_review
+
+Added simulated responsibility in the claim, steps, queue, activity and searchable audit. The role follows the action and preserves generated and assisted markers. Verified the web build, all 24 Demo claims, demo-handoff and phone-demo at 320, 390 and 430 px. No employee identities inferred or permissions changed.
+
+### December 17, 2026 — E2.32 organize the Operations queue and claim workflow by responsible role — awaiting_review
+
+Added a shared task view for Operations claims, the main queue and local claim details. Team and stage filters preserve queue navigation. Parallel settlement and remittance work is visible, including queued response processing. Existing server-side permissions remain authoritative. Demo keeps the AI switch at intake on restart and shows scripted, stage-specific guidance without inheriting a decision from the previous run.
+
+Verification included npm run check (171 tests), isolated PostgreSQL and Operations browser checks for 14 scenarios, 24 Demo claim walkthroughs, demo-handoff and phone-demo at 320, 390 and 430 px. Read-only checks confirmed the queue fit at 320 and 1280 px and the preview replayed 166 saved actions over 24 claims before the API reload. No live AI or external transfers. Production roles and employee authentication still need approval.
+
+### December 17, 2026 — G1.19 standardize claim action buttons — awaiting_review
+
+Shared claim actions use 256 × 44 px on desktop, full width on narrow cards and extra height for wrapped text. Confirmation and escalation share a row when space permits. Web build, demo-scenarios, demo-handoff and phone-demo passed. Compared the three duplicate actions before and after confirmation and checked widths on 320, 390 and 430 px phones. Operations browser suite follows with F2.11.
+
+### December 17, 2026 — F2.11 guide Operations through rejected 835 responses — awaiting_review
+
+Implemented an Operations investigation for TA1 and 999 rejections. The service matches version, document, digest, reply and bank records under lock. A single audited review keeps reconciliation blocked and creates no delivery or payment. See docs/REMITTANCE_REVIEW.md. Verified web and workspace builds, 171 tests, both PostgreSQL triggers with concurrent attempts and tampered audit and evidence, all 14 isolated Operations cases including a 320 px rejection and reload, all 24 independent Demo scenarios, handoffs and all three phone widths. Real correction rules are pending.
+
+### December 17, 2026 — F2.12 surface reviewed rejections in recovery and handoff evidence — awaiting_review
+
+Added a shared check for the rejected delivery, matching response and later Operations review. Claim guidance, payment register and pilot follow-up show outstanding correction instructions. The payment remains unreconciled. Verified npm run check (171 tests), isolated Operations browser suite including the 320 px review and reload, both synthetic pilot modes, and PostgreSQL backup and restore in scripts/recovery.mjs. Restored history rejected duplicate review and cross-run replies. CSV, files and settlement totals matched. Local preview reload preserved 175 Demo actions. No real funds, partner traffic or approved correction rules.
+
+### December 18, 2026 — G1.20 walk through a rejected 835 in the independent Demo — awaiting_review
+
+Moved AI and manual actions into a right sidebar on desktop. Narrow Demo screens use Claim actions. Local forms remain inline on narrow screens. Demo Bank follows the switch. TA1 and 999 rejection reviews are tied to delivery and keep reconciliation on hold independently of settlement. Prior runs retain their evidence. npm run check passed 173 tests. Isolated browser checks passed all 24 Demo and 14 local scenarios, Operations, reviewer conflicts and phone workflows at 320, 390 and 430 px. Verified read-only replay of 182 saved actions before reloading the preview API. Simulated only. Correction and resend rules require FinThrive confirmation.
+
+### December 18, 2026 — G1.21 filter the Demo pipeline to outstanding 835 corrections across runs — awaiting_review
+
+The queue and Pipeline show unresolved rejections by delivery. Payment and remittance evidence open the audit on the original run. npm run check passed 173 tests. All 24 desktop scenarios, conflict recovery and touch checks at 320, 390 and 430 px passed. The cross-run test covered two rejections for one claim, separate review and settlement states, reload and unchanged history. Correction rules remain external.
+
+### December 18, 2026 — G1.23 collapse claim actions and return to the updated claim after confirmation — awaiting_review
+
+Demo and Local Claims keep the expanded card in place and show selected check details below the recommendation or manual actions. Compact drawers close on confirmed writes. The evidence layout remembers three card names per browser profile. Per-user storage is deferred until authentication is available. Verified npm run check (173 tests), isolated PostgreSQL Operations (14 scenarios and draft preservation across resizes), all 24 Demo claims, two-reviewer conflict and lost-response recovery, pointer and keyboard reordering with reload, and Chromium touch gestures at 320, 390 and 430 px. Verified the local preview serves the tested bundle. Browser tests used disposable synthetic data. Richard’s acceptance remains pending.
+
+### December 18, 2026 — G1.22 distinguish funding holds and remittance holds in Demo handoffs — awaiting_review
+
+The Escalated queue filters current funding, 835 response, settlement and bank return holds. Details and Demo Bank explain who acts next, which funds are affected and which steps remain blocked. The audit derives payment reasons from the transition, preserving the original events. Funding shortfalls no longer inherit an earlier resolution. npm run check passed 173 tests. All 24 Demo claims, two-reviewer conflict recovery, a synthetic 30-hour escalation with 2 hours in Operations, and touch workflows at 320, 390 and 430 px passed. Verified read-only replay of 195 saved actions before refreshing the local API. Simulated data only. Correction and payment release rules remain subject to external approval.
+
+### December 18, 2026 — E2.33 confirm Demo review actions inside AI investigation — awaiting_review
+
+ClaimFlow and InvestigationPlan now share allowed human controls in the drawer. Reconsider resets the attestation. Approval of a suggestion alone is temporary. Updated AGENTS, walkthrough and automation instructions. npm run check passed 173 tests. Demo scenarios passed all 24 claims with one audit event per WM-10472 confirmation. Demo handoff and isolated 320, 390 and 430 px phone walkthroughs passed. Human verification remains open. G1.24 was scoped before this priority fix and resumes next.
+
+### December 18, 2026 — G1.24 verify payment authority and run-specific evidence in Demo audit exports — awaiting_review
+
+Shared payment transitions between preview and the audit check. Added a single-run JSON export with a fresh preview comparison, recorded payee, amounts in cents and simulated roles. No raw claim files or patient fields. npm run check passed 174 tests. All 24 browser scenarios passed, including download checks at 320, 390, 820 and 1280 px, a changed payment and selection of run 2 during run 3. Legacy payments without a recorded payee remain visible without export. Human verification and live authority remain open.
+
+### December 18, 2026 — G1.25 verify saved simulation history against the active preview before handoff — awaiting_review
+
+Extracted in-memory replay from the API. Added npm run demo:verify, synthetic mismatch and rollback tests and an operations runbook. Verified the running preview twice against 24 claims, 196 submitted actions and 12 generated steps with the same fingerprint. npm run check passed 177 tests, then the targeted suite passed all four cases including the added generated-provenance guard. Both browser handoff and all 24 scenarios passed. No preview writes. Independent human verification remains open.
+
+### December 18, 2026 — G1.26 rehearse isolated recovery of a Demo journal and continuation from the saved approval gate — awaiting_review
+
+Added fingerprinted, exclusive Demo snapshots and disposable recovery checks in scripts/demo-recovery.mjs, plus operator instructions. Verified a temporary copy of the running journal for 24 claims and rejected stale revisions on all eight with history. No retained backup or running volume changes. npm run check passed 180 tests, including nine independent decision checkpoints, damaged snapshot and changed fixture checks. Two-reviewer Chromium recovery resumed a lost provider response with exactly one confirmation. All 24 Demo scenarios passed. Human verification remains open.
+
+### December 18, 2026 — F2.13 check for missing, conflicting or late settlement evidence across simulated payment attempts — awaiting_review
+
+Local bank checks now require one audit per financial event with matching actor, valid employee attribution and a bounded event revision. Identical timestamps were unreliable in the drill, so event order uses revisions. Added guidance for late, missing and returned statement rows. Build and 12 contract tests passed. Disposable PostgreSQL passed repeated fault and return checks and bank dispatch recovery. Desktop and mobile Operations passed for all 14 scenarios. Repeat the browser test with the final revision check during E2.34. Active services have not been redeployed.
+
+### December 18, 2026 — E2.34 offer explicit decline and escalation alternatives inside Demo investigation — awaiting_review
+
+Declining a Demo suggestion leaves it unrecorded and exposes the available independent human decision or a return to the queue on hold. Confirmed AI escalations stay in the panel until the claim advances. Local Claims can return to manual controls. Updated AGENTS, automation and walkthrough instructions. Web build, npm test (180 tests), 24 Demo scenarios including WM-10472 and WM-10473, isolated phone runs at 320, 390 and 430 px and all 14 Local Claims scenarios in desktop and mobile Operations passed. F2.13 rerun passed with the final revision-based audit checks. No live services changed. Human review remains open.
+
+### December 18, 2026 — F2.14 protect bank references across dispatch, settlement and return records in separate runs — awaiting_review
+
+Bank dispatch results, settlement, amount discrepancies and returns now share a reference lock. Only the accepted owning instruction can proceed to settlement. Added cross-run lookup and conflicting-history flags. npm run check passed 181 tests. Six disposable PostgreSQL runs verified competing lock waiters, stale references, no repeat submission and both sides of a restored conflict. Dispatch recovery and return drills, phone Finance lookup and settlement, 24 Demo scenarios and reviewer handoff passed. Synthetic only, no running services changed.
+
+### December 18, 2026 — F2.15 verify bank rejection evidence and present the next Finance action without automatically resubmitting — awaiting_review
+
+Separated pending and rejected instructions in the queue, worklist, claim journey and Operations exceptions. Claim audit now displays dispatch authorization and verified rejection. PostgreSQL verifies signed rejection evidence. The isolated mobile Finance browser drill confirmed both routes, audit history and missing and duplicate rejection holds. npm run check passed 181 tests. All 24 Demo claims and the two-reviewer handoff passed. No real bank or employee access enabled.
+
+### December 18, 2026 — F2.16 record a Finance review of a rejected simulated instruction while preserving the reservation and blocking duplicate payouts — awaiting_review
+
+Signed local Finance can confirm the rejected reference and reserved amount once. The review keeps the claim reserved without a payout or 835. Disposition, reissue and release remain unavailable. npm run check passed 181 tests. demo-scenarios and demo-handoff passed 24 walkthroughs and two-reviewer recovery. Isolated PostgreSQL runs passed bank-review-browser at 320px, dispatch-references including concurrent decisions and altered evidence, bank-dispatch-drill and return-review. No live services or funds were used.
+
+### December 18, 2026 — F2.17 preserve bank instruction evidence and review outcomes through isolated backup and restore — awaiting_review
+
+Version 5 verifies four bank instructions, their reservations and Finance review before and after worker restart. npm run test:handoff passed with temporary PostgreSQL, separate restores for timestamp, identity and audit changes, immutable dispatch checks and legacy v3/v4 manifest projections. npm run check passed 181 tests. recovery-status-browser passed at 320px. demo-scenarios and demo-handoff passed 24 cases and two-reviewer recovery. No existing backup or service state was changed.
+
+### December 18, 2026 — F2.18 reconcile recovered pending instructions by lookup against the synthetic bank without duplicate submission — awaiting_review
+
+npm run test:restore passed on disposable PostgreSQL. Both 835 timing options recovered an accepted payment after response loss, denied reviewer lookup and premature settlement, allowed only one competing Finance lookup to advance, and verified one $125 submission, one published 835 with matching hash and one reconciliation. All bank and acknowledgment data were synthetic. Production connector behavior remains unverified.
+
+### December 18, 2026 — F2.19 compare a restored reservation with newer bank evidence and flag instructions missing local authorization for Finance investigation — awaiting_review
+
+A matching synthetic bank instruction without local authorization now records a Finance hold at preflight. The restored reservation remains unpaid and cannot be retried. dispatch-restore passed for both timing settings including a missing local event and a surviving signed audit. dispatch-references, bank-dispatch-drill, return-review and bank-review-browser passed in isolated PostgreSQL. npm run check passed 181 tests and demo-scenarios plus demo-handoff passed. This check requires a visible bank record. Resolution and reissue policy remain open.
+
+### December 18, 2026 — F2.20 surface unmatched bank evidence in the cross-run Finance reference search and verify the investigation on mobile — awaiting_review
+
+The full reference search now distinguishes unmatched bank evidence from posted settlements and links to the original claim. npm run build and bank-review-browser passed on disposable PostgreSQL with a signed synthetic Finance session. Tested 320px, 390px and 430px, uppercase lookup across runs, original claim navigation, no retry button and no extra submission. No real bank access.
+
+### December 18, 2026 — F2.21 detect bank statement references that overlap unresolved holds before a reviewer can attempt settlement — awaiting_review
+
+Settlement preview marks held references across runs and links to the evidence before any posting. The server also blocks reuse for settlement, mismatch, dispatch and return. npm run check passed 182 tests. Seven isolated PostgreSQL runs passed dispatch-references. Signed bank-review-browser checked the CSV hold and navigation at 320, 390 and 430px without a new payment request. All 24 Demo scenarios and the two-reviewer handoff passed. No changes to live bank or partner services.
+
+### December 18, 2026 — F2.22 surface unresolved bank authorizations in financial reporting and validate employer and carrier visibility boundaries — awaiting_review
+
+The internal hold list distinguishes pending, rejected, reviewed and conflicting bank evidence. Receipt filters apply before calculating the subtotal. Disputed records withhold payment totals and the daily CSV. Signed dispatch-restore verified scoped employer and carrier JSON and CSV permissions and rejected registered downloads outside the affected period. bank-review-browser checked Finance and observer views on mobile. npm run check passed 184 tests, demo-scenarios passed 24 cases, demo-handoff passed independent review and isolated-operations passed desktop and mobile. Yuzu and external access remain simulations.
+
+### December 18, 2026 — F2.23 protect registered report previews and comparisons from stale bank evidence while a report is open — awaiting_review
+
+Registered comparisons now pause and cancel active CSV responses when Operations detects a dispute in either run. Refresh rechecks Operations before retrieving a new snapshot. npm run build passed. registered-report-browser passed with temporary PostgreSQL and Chromium, including both conflict directions, delayed CSV, sign-out, changed roles and service cohorts. Updated the walkthrough to open Claim actions for mobile checks. A change is detected on refresh, not through a live bank feed.
+
+### December 18, 2026 — F2.24 verify the latest payment position at daily CSV download and reject stale receipt-filtered exports — awaiting_review
+
+The daily CSV now rechecks the internal Operations session and date/source selection with a fresh snapshot. Changed rows trigger refresh instead of saving an outdated file. npm run build and npm test passed 186 tests, bank-review-browser passed changed totals, revoked sessions, source change in transit, disputed totals, invalid filters and mobile download. isolated-operations passed desktop and mobile, demo-scenarios passed 24 claims and demo-handoff passed independent decisions. New endpoints tested against isolated API processes. Existing services were not restarted.
+
+### December 18, 2026 — F2.25 verify report and export handling across approved claims with unresolved acknowledgment, reservation and remittance evidence — awaiting_review
+
+Daily and registered reports check reservation history, intake acknowledgments and 835 evidence. Affected comparisons and downloads pause until verification. npm run check passed 187 tests. Disposable PostgreSQL recovery and mobile registered-report browser tests passed, including changed 999, 277CA, 835 and shared reservation records. All 24 Demo claims and the two-reviewer handoff passed, including WM-10472 decline and escalation. Synthetic only. Employee attribution review remains queued.
+
+### December 18, 2026 — F2.26 audit approval and reservation attribution in payment reporting and prevent invalid records from authorizing a payout — awaiting_review
+
+The shared database check ties approval and reservation events to audit actors, employee roles and group attribution. Signed bank authorization requires a separate reviewer. Existing sandbox histories require matching role-only audit entries. Missing approvals stopped reservations. Missing approval or reservation audit entries blocked simulated bank requests and reports. Signed employee mobile checks, dispatch recovery under both release settings, restore, handoff and registered report browser drills passed on disposable PostgreSQL. npm run check passed 187 tests. All 24 Demo claims and the two-reviewer handoff passed. Production identity and funding remain external.
+
+### December 18, 2026 — F2.27 verify 835 publication and recovery against employee approval evidence after a reservation — awaiting_review
+
+scripts/dispatch-restore.mjs passed on disposable PostgreSQL for initiation and settlement. After a clean preflight, replacing the Finance employee with the reviewer blocked the sent flag. Two fresh worker runs left the same 835 on hold with one failure audit and no outbound file. Restoring the original fixture audit released the original document ID and digest once. Each scenario finished with one simulated bank submission and one reconciliation. This tests local delivery. It cannot recall a file already transmitted to a partner.
+
+### December 18, 2026 — F2.28 surface approval and reservation audit conflicts with reviewer-specific actions on the Operations claim and Finance screens — awaiting_review
+
+The queue, claim, payment register, settlement preview and report distinguish unverifiable approval records from statement conflicts. The API exposes a flag without employee identifiers. npm run build and the signed bank-review-browser drill passed using disposable PostgreSQL and synthetic users. Checked Finance hold guidance at 320, 390 and 430 pixels, observer access to claim-filtered signed history, no Finance link to signed records, no payout command and recovery after restoring the fixture. No live services changed.
+
+### December 18, 2026 — F2.29 distinguish approval audit conflicts in worklist filters and operational alerts — awaiting_review
+
+Approval audit conflicts now have a Finance alert and a dedicated worklist filter. The signed browser drill verified that an audit hold replaces the rejection task, opens the affected claim and clears after fixture restoration, returning the original bank rejection. Worklist and alert buttons use the 44 px control after the mobile drill caught undersized controls. Web build and browser checks passed at 320, 390 and 430 px. npm run check passed 187 tests. All 24 Demo scenarios, two-reviewer handoff, PostgreSQL restore and recovery handoff passed. Synthetic data only.
+
+### December 18, 2026 — F2.30 verify approval audit visibility and suspended actions across the payment register, exports and bank lookups — awaiting_review
+
+The full payment register checks its entire run again through a no-store CSV endpoint. Approval audit conflicts and invalid shared reservations pause totals and downloads. Ledger rows stay available for investigation. Bank lookup withdraws disputed approval amounts. Signed mobile and registered report browser drills passed using disposable PostgreSQL, including a hidden claim, changed CSV, canceled download, restored claim, invalid query and revoked session. npm run check passed 187 tests. All 24 independent Demo scenarios and two-reviewer recovery passed. The standalone browser script was updated to use the button but was not run against the persistent development environment. Synthetic testing only.
+
+### December 18, 2026 — F2.31 verify consistent payment evidence in claim audit exports and Finance statement review — awaiting_review
+
+Local audit roles can export one verified synthetic claim payment history after settlement and 835 publication. The API checks access, run membership and evidence before supplying a CSV. The statement preview pauses conflicting approvals. Signed mobile testing verified the blocked action, denied Finance export, wrong claim scope, changed evidence, restored download and return references. The independent Demo retains its JSON workflow. Evidence cards in df95b1a use the blue icon for touch dragging and the header for keyboard movement. Build and 187 tests passed. Isolated Operations checks, 24 Demo scenarios and touch checks at 320, 390 and 430 px passed. Synthetic data only. External identity and partner gates remain open.
+
+### December 18, 2026 — F2.32 verify individual payment and return actions on Operations when the run and overview disagree — awaiting_review
+
+Demo and Local claims now open Review checks in a separate sidebar card or phone drawer. Intake shows the source and response sequence. Pricing compares submitted services with recorded results. Exception history keeps the current run’s comparison and decision events. See docs/REVIEW_PREVIEW.md. Operations compares overview and run revisions, references and holds before enabling payment and return actions. Older snapshots without revisions need a refreshed API before Finance actions can resume. npm run typecheck and npm run check passed (187 tests). scripts/demo-scenarios.mjs passed all 24 claims and scripts/demo-handoff.mjs passed. scripts/phone-demo.mjs passed at 320, 390 and 430 pixels. scripts/isolated-operations.mjs covered 14 local scenarios and scripts/bank-review-browser.mjs verified stale revision blocking and recovery in disposable PostgreSQL. Synthetic only. Awaiting human review.
+
+### December 18, 2026 — F2.33 verify automatic recovery and safe bank lookup when a payment reference changes between reads — awaiting_review
+
+Finance lookup shares the selected run with settlement review and verifies the complete payment record for other runs. Failed refreshes and changed references withhold results. scripts/bank-review-browser.mjs passed in disposable PostgreSQL, including a changed return reference at the same version, automatic recovery with the search intact and no new command, stale versions, unavailable overview and narrow phone widths. npm run check passed 187 tests. All 24 Demo scenarios and demo-handoff passed. No changes to bank authorization or independent Demo actions. See docs/REVIEW_PREVIEW.md. Human review pending.
+
+### December 18, 2026 — F2.34 verify bank statement matching across disputed references and multiple claims — awaiting_review
+
+Operations identifies references shared across claims and shows links to the affected histories. Settlement, reconciliation and return actions pause for conflicting claims. A dispatch and settlement for the same claim remain valid. npm run check passed 188 tests, all 24 Demo claims and demo-handoff passed. scripts/bank-review-browser.mjs passed in isolated PostgreSQL with direct and linked conflicts, mobile resizing, hidden posting controls, and recovery without automatic writes. Synthetic overview faults only. Human review pending.
+
+### December 18, 2026 — F2.35 verify reconciliation and recovery after conflicting bank records at the service boundary — awaiting_review
+
+Extended scripts/bank-reference-drill.mjs in the existing CI path. Three disposable PostgreSQL runs passed. A conflicting return after 999 acknowledgment put both affected claims in Finance review. The service rejected reconciliation without changing the version, events or documents. Restoring the reference allowed one explicit reconciliation with the original settlement and 835. The third claim remained unaffected. No production data. Human review pending.
+
+### December 18, 2026 — F2.36 verify recovery when outbound 835 delivery and bank evidence disagree across runs — awaiting_review
+
+scripts/bank-reference-drill.mjs passed in disposable PostgreSQL. A conflicting return in a separate run blocked 835 preflight and two delivery attempts. No file was created, only one failure was audited, and an unaffected claim published. After correction the worker published the original bytes and ID once. Acknowledgment, subsequent reconciliation and return races passed. Synthetic local files only. Human review pending.
+
+### December 18, 2026 — F2.37 verify 835 recovery when the publication journal and original outbound bytes disagree — awaiting_review
+
+scripts/bank-reference-drill.mjs passed against disposable PostgreSQL. Substituting another claim’s valid 835 or changing the publication actor prevented worker startup. The first test expected the same summary during the actor dispute. Inspection showed the service correctly suppressed the summary and flagged a response issue. The corrected test verifies that behavior and the unchanged stored document separately. Restoring both records allowed startup without file rewrite or duplicate events, followed by acknowledgment and reconciliation. Human review pending.
+
+### December 18, 2026 — F3.5 audit manual professional and facility 835 test artifacts against synthetic source and independent expected amounts — awaiting_review
+
+Added scripts/verify-remittance.mjs and instructions in docs/REMITTANCE_REVIEW.md. npm run test:remittance passed for four synthetic cases in two temporary databases. Altered service units, adjustments, trace and reused references failed even after recomputing file hashes. The offline CLI passed with and without a saved digest and rejected a wrong digest. No real rates or trading partner data used. Human acceptance pending.
+
+### December 18, 2026 — F3.6 expose per-case source and response comparisons in the generated manual review packet — awaiting_review
+
+Generated review.html alongside the synthetic JSON examples. The page uses the Rezilient logo, separate release settings, source and response links, expandable payment evidence and a manifest digest check. npm run test:remittance -- --browser passed with temporary PostgreSQL and offline Chromium at 320, 390, 430, 820 and 1440 pixels. Verified current and previous packet formats using saved manifest digests. The check is in the validation workflow. CI itself has not run here. PostgreSQL emitted a driver deprecation warning about overlapping queries. Synthetic amounts only. Partner acceptance, real release timing and independent human evidence remain open.
+
+### December 18, 2026 — H2.32 restore main review queue availability and verify refresh recovery — awaiting_review
+
+The older Compose API omitted claim revisions. Reads varied from 173 ms to 12.7 s. The exact original failure was not captured. Updated the read-only queue query, bounded transient fallback and access checks in Queue.tsx, extended the overview read window only, and added a real overview probe to local-health. npm run build, npm test (188 tests) and scripts/isolated-operations.mjs passed. Corrected the browser test to require access denial to persist across a following transport error. Rebuilt and replaced only local API and web with Compose, preserving worker and volumes. Demo backup and fingerprint verification passed for 197 saved actions and 12 generated steps. Chromium verified HTTP 200 on load and refresh, 10 rows at 1440/320/390/430 px and opened a claim. First cold page render took 9.8 s. Local health reported 1128 claims, 82 runs, 863 ms overview and review status for synthetic alerts and one funding wait. No live deployment or partner activity. Human review pending.
+
+### December 18, 2026 — H2.33 show role counts below the main review queue status cards — awaiting_review
+
+Replaced the separate team and stage panel with role counts below the four status cards. Each role counts each matching claim once, including independent Finance and Operations tasks. Preserved team and stage links and command permissions. Updated Queue.tsx, journey.css, operations-browser.mjs and workspace documentation. The web build and isolated Operations browser suite passed on desktop and mobile across 14 scenarios. Rebuilt only the local web service. Chromium verified all six role counts against filtered lists, combined Pricing and Escalated filters, automatic refresh and claim navigation across 1,128 synthetic claims in 82 runs. Checked widths from 320 to 1440 pixels. Human review pending.
+
+### December 18, 2026 — F3.7 verify manual test readiness and identify missing partner acceptance evidence for professional and facility cases — awaiting_review
+
+Added manual 835 checks, pilot export, Operations and Demo views and an offline checklist. Build, pilot checks, both remittance settings at five widths, 24 Demo scenarios and handoff passed. Updated the sidebar test to measure both cards in one frame. Operations browser encountered the deliberate Pricing escalation and correctly flagged the case for review. Updated that test expectation for the combined rerun. External acceptance and human review remain open.
+
+### December 18, 2026 — H2.34 move team counts into the main queue filter menu — awaiting_review
+
+Replaced the role row with Filter by Team beside employer groups in Queue.tsx, removed unused styles and updated browser tests and Operations docs. The web build and isolated Operations browser passed, including F3.7 escalation history and all 14 local scenarios. A temporary preview reload timed out once during the build. The retry and running Docker web checks passed at 320–1440 px with 1,128 saved synthetic claims, all six counts, combined filtering, refresh, clearing team only and claim navigation. A transient worker health warning cleared without intervention. All four running services were healthy at final check. Human acceptance pending.
+
+### December 18, 2026 — F3.8 verify source controls, line counts and cross-document links for each manual test case — awaiting_review
+
+F3 / Gate F synthetic tooling. The packet drill cross-checks stored controls against parsed 837s. The independent Node verifier checks headers, trailers, counts, claim and service links against the fixed expectations. Offline review displays controls. npm run test:remittance -- --browser passed both cases at both release settings, mutation tests and five widths. CLI verified both the previous unversioned packet and v2. No app permission, pricing or delivery changes. Actual X12 output and test acceptance require partner inputs and human review.
+
+### December 18, 2026 — F3.9 verify the archived 999 and 277CA intake acknowledgments against each manual 837 receipt — awaiting_review
+
+F3 / Gate F synthetic drill. Copied the actual local worker 999 and 277CA bytes, verified receipt, digest, content and document uniqueness and separated intake from the later simulated response on the review page. npm run test:remittance -- --browser passed four cases at five widths, including altered acknowledgment tests. Node verified v2 and v3. No app, permission or external transport changes. Human review and partner approval pending.
+
+### December 18, 2026 — F3.10 verify the sequence of payment, 835 publication, response and reconciliation in saved packets — awaiting_review
+
+F3 / Gate F local tooling. Captured seven recorded claim events, revisions, synthetic roles, approval identities, posting amounts, bank reference and delivery times. A first run demonstrated that the document update can precede its audit event. Verified both writes within surrounding workflow steps. npm run test:remittance -- --browser passed four cases, both triggers, altered evidence checks and five widths. Node verified v3 and v4. No application, role or release policy change. Human and partner review remain pending.
+
+### December 18, 2026 — F3.11 add a reusable offline review worksheet for independent 835 comparisons and outstanding partner signoff — awaiting_review
+
+F3 / Gate F local tooling. Added a blank CSV per verified packet and a Node comparison command that checks a separately saved digest, integer balances and both release settings. npm run test:remittance -- --browser passed including worksheet download and all four examples at five widths. Direct CLI tests accepted synthetic matching amounts, flagged a balanced one-cent difference for both 837P runs and rejected a blank worksheet. No real reviewer evidence or partner signoff inferred. Continue to B3.6 while F3 awaits external inputs.
+
+### December 18, 2026 — B3.6 distinguish inbound polling, processing and heartbeat failures in the synthetic worker — awaiting_review
+
+B3 local synthetic worker. Distinguished polling, processing and heartbeat failures, retained the receipt stage and emitted a single recovery event. No raw exceptions or claim details. Worker build, 11 tests and local:smoke passed, including a real five-second archive retry and failure isolation. The earlier warning predates these events and its cause is unknown. Source updated, running container unchanged. No partner access. Human review open.
+
+### December 18, 2026 — B3.7 verify saved receipt behavior after worker restarts and archive integrity failures — awaiting_review
+
+B3 local synthetic intake. Receipt store reports replay or new receipt. Worker logs each separately. Fresh-process PostgreSQL test verifies racing first reads, archive corruption, recovery, duplicates, restart and same-size replacement, added to CI. Build, 190 tests, local smoke, restart and mixed receipt drills passed in isolation. Loopback-restricted API tests passed on authorized rerun. No remote exchange, migration or live data changes. Human review pending.
+
+### December 18, 2026 — E2.35 connect investigation findings to specialist notes and unresolved follow-up — awaiting_review
+
+E2 / assisted review. Connected approved fixed-template drafts to Specialist note, kept manual text separate, surfaced unresolved evidence and the related exception, and retained the confirmed note with follow-up controls. Updated agent guidance and both walkthroughs. The server rechecks the template, assignment, evidence and revision. npm build and 190 tests, isolated PostgreSQL investigation checks, desktop/mobile Operations, 24 Demo scenarios and two-reviewer handoff passed. Deployed matching local web, API and worker images without migrations. Read-only Chromium check found 1,128 claims in 82 runs and two escalations. Confirmed a draft match and a follow-up path with zero API writes. No live AI, partner contact, resolution or payment. Human review pending.
+
+### December 18, 2026 — B3.8 verify stable-file polling across interrupted listings and files changed during read — awaiting_review
+
+Domain poller, worker, registry backup and local, API and S3 adapters carry listed revisions through reads. Tests cover interrupted observations, the age boundary, descriptor replacement and stale ETags. npm run build, npm test (193), local:smoke, receipt-restart, mixed-receipt-drill --browser, isolated-operations (desktop and mobile), demo-scenarios (24) and demo-handoff passed on synthetic data. PostgreSQL client concurrent-query deprecation warning remains. No partner access or live worker rollout. Human review pending.
+
+### December 18, 2026 — B3.9 verify SFTP listing and read consistency in the isolated exchange — awaiting_review
+
+Synthetic SFTP lab and API exchange drill now check stale revisions, unpublished entries, partial listing failure and equal-length corruption. Integration build and 17 tests passed. npm run test:exchange passed both loopback transports, 14 cases each through return. The in-memory publication manifest is a lab assumption only. Partner integrity mechanism and human review remain open. PostgreSQL client deprecation warning observed.
+
+### December 18, 2026 — B3.10 verify exchange recovery when an acknowledgment is missing or corrupted — awaiting_review
+
+node --trace-deprecation scripts/api-exchange-drill.mjs passed 14 generated cases per loopback transport. Missing and damaged 999 inputs left the claim unchanged. No corrupt archive, duplicate payment or additional 835. Valid retry recorded once, restart identified a replay, reconciliation and return passed. The trace points to Prisma PgTransaction. Lab evidence only, partner acknowledgment contract pending.
+
+### December 18, 2026 — B3.11 address PostgreSQL concurrent-query warnings in synthetic exchange verification — awaiting_review
+
+Prisma submitted overlapping queries within one transaction. Enabled native ordered pipelining and aligned pg and types minimums to the locked 8.23.1. Database build, six store tests, both local payment timings, both simulated S3 runs, receipt-restart, HTTP and SFTP drills and desktop/mobile isolated Operations passed without the warning. The new local-runs.postgres transaction check passed separately with a unique violation, a subsequent write rejected as transaction aborted and successful reads after rollback. Prisma can skip batched operations following an error, so issue dependent writes sequentially and propagate failures. Synthetic local PostgreSQL only. Human review pending.
+
+### December 18, 2026 — B3.12 verify integration retries and rollback under concurrent worker activity — awaiting_review
+
+Local worker stages complete fixtures outside inbound and waits for the receipt set before linking claims. The new CI drill scripts/concurrent-workers.mjs passed twice with 14 receipts, 11 completed jobs, one simulated payment initiation, one verified 835 after forced rollback and restart, plus an isolated duplicate-source stop. Worker build, 17 integration tests, six database tests, three local run tests, two simulated S3 runs, receipt restart, lab HTTP and SFTP, and desktop and mobile Operations passed. Duplicate-source guard tested in the final concurrent drill. No production files, funds or deployment. Human review pending.
+
+### December 18, 2026 — B3.13 verify concurrent recovery across mixed 837 batches and patient identities — awaiting_review
+
+Mixed sample writer now publishes complete fixtures atomically. Two independent stores failed during family link creation, retained one receipt and rolled back partial people, claims, links and index audits. Concurrent recovery indexed once and subsequent replays preserved all six claim IDs, two patient IDs and shared subscriber coverage. Worker build, mixed-receipt-drill with browser and without, and concurrent-workers passed. Synthetic identity only. Ownership and MPI matching remain open for human review.
+
+### December 18, 2026 — F2.38 verify synthetic API and SFTP replies against the exact 835 and claim before acknowledgment — awaiting_review
+
+Loopback HTTP and SFTP acknowledgments now identify the exact 835 document, claim trace and digest. Worker verifies the original receipt, archived bytes and canonical lab envelope before returning only the document ID and disposition. Worker tests (16) and both 14-case exchange rehearsals passed including damaged, stale, misdirected and delayed responses. No change to partner X12, S3 or production actions. Human review pending.
+
+### December 18, 2026 — F2.39 verify rejected and conflicting 835 responses through both isolated transports — awaiting_review
+
+All six lab combinations passed in scripts/api-exchange-drill.mjs. Generated 999 acceptance, 999 rejection and TA1 rejection each ran via HTTP loopback and SFTP. Repeated replies were idempotent, conflicting replies failed, and only the admin recorded review. Rejected remittances stayed unreconciled after restart with one simulated settlement. npm run check (196 tests), local:smoke, 24 Demo scenarios and demo-handoff passed. Human review, live exchange formats and resubmission policy remain open.
+
+### December 18, 2026 — F2.40 retain synthetic acknowledgment receipt links for audit after restart — awaiting_review
+
+Database and worker bind the original loopback reply receipt to the acknowledgment event. Missing or substituted references flag response disputes. Lab startup verifies archive bytes. Six HTTP and SFTP rehearsals passed wrong-result rejection, missing links, incorrect links, missing archived bytes, restoration and restart. Database integration, local timings, simulated S3, concurrent-workers, receipt restart and desktop and mobile Operations passed. Manual acknowledgments and S3 retain their own evidence models. No live connection or deployment. Human review pending.
+
+### December 18, 2026 — F2.41 surface verified 835 reply receipt details in the claim audit view — awaiting_review
+
+Claim audit now combines the 835 response and verified reply references and suppresses disputed links. Browser verification ran against an actual isolated loopback rejection, including 320, 390 and 430 pixel widths and a removed receipt reference. All six exchange runs, 196 workspace tests, desktop/mobile Operations, 24 Demo cases and Demo handoff passed. The image build reported five high-severity npm dependency findings. Application rollout pending patch verification. Human review open.
+
+### December 18, 2026 — A1.4 verify the Prisma patch against dependency findings and local claims workflows — awaiting_review
+
+Updated Prisma CLI, PostgreSQL adapter and client to 7.10.1 with a scoped Effect 3.22.6 override under @prisma/config. npm audit and clean container install and prune reported zero findings. Workspace build and 196 tests, database migrations and integration tests, concurrent-workers, mixed family drill, receipt restart, both simulated S3 suites, test:restore, isolated Operations browser, 24 Demo scenarios and handoff passed. One parallel exchange test timed out during image build. The six-case test:exchange -- --browser rerun passed unchanged in isolation. Rebuilt and applied only local web, API and worker services. Healthy containers retained 1,128 claims, 82 runs and 1,134 receipts. Read-only Chromium verified queue, specialist workflow and acknowledgment audit on desktop and phone. local:health returned review with one funding wait, no publication failures or blocked runs. Three historical reconciled synthetic claims lacked recorded actor IDs at approval and reservation. Kept their existing integrity warnings and did not alter history. Human review and the next restore drill remain open.
+
+### December 18, 2026 — F2.42 add response evidence integrity checks to restore rehearsals for the synthetic exchange — awaiting_review
+
+Database and lab worker now cross-check the receipt audit, administrator attribution, response event and 835 before resuming. Worker build and npm run test:exchange -- --restore --browser passed six loopback restores including missing events, missing audits, altered bytes and mobile details. npm run test:restore and concurrent-workers passed in temporary PostgreSQL. No permanent databases or partner materials changed. Partner evidence and human review remain open.
+
+### December 18, 2026 — F2.43 recover an archived synthetic reply interrupted before acknowledgment without a second transfer — awaiting_review
+
+Worker build and npm run test:exchange -- --restore --browser passed for HTTP and SFTP, with 999 acceptance, 999 rejection and TA1 rejection. ReceiptStore and localRuns verified the archived reply offline. Missing audits and changed bytes blocked startup. Finance was denied, administrator replay recorded one event and payment remained initiated. Only disposable synthetic databases were used. Human review pending.
+
+### December 18, 2026 — F2.44 expose pending response evidence and next actions in the Operations remittance review — awaiting_review
+
+Updated LocalRuns, response evidence, administrator controls and mobile review. Worker and web builds, npm test (196 passed), npm run test:exchange -- --restore --browser passed. In Chromium on HTTP and SFTP, Finance inspected evidence and a signed administrator recorded the matching 999 rejection. A mismatched receipt was refused. All six restores passed. Only synthetic lab connections exercised. Human review pending.
+
+### December 18, 2026 — F2.45 verify role handoff and stale evidence during pending reply review — awaiting_review
+
+npm run test:exchange -- --restore --browser passed all six combinations. Both transports exercised the signed administrator POST after losing the receipt audit in the isolated copy. HTTP 409 refreshed the screen to verification required, hid simulated choices and preserved the original payment and history. Restoring the audit allowed one confirmation. No live exchange. Human review pending.
+
+### December 18, 2026 — F2.46 distinguish replies awaiting administrator confirmation in the payment register — awaiting_review
+
+Payment register and filter now distinguish receipt review from settlement. Contracts and web builds, 196 npm tests and all six npm run test:exchange -- --restore --browser cases passed. Finance found the pending row in both Chromium handoffs. Acceptance left settlement pending and rejection required verification. Neither changed outstanding or paid cents. Synthetic builds only, no live exchange or deployment. Human review pending.
+
+### December 18, 2026 — F2.47 check remittance handoff across shared payment and reporting views — awaiting_review
+
+Added shared archived reply evidence to Operations, payment consistency checks, role tasks and daily reporting. The internal daily CSV adds a trailing repliesToConfirm count. TypeScript and web builds, 197 npm tests and all six HTTP/SFTP restore drills passed. Signed Finance Chromium checks exercised payment and reporting views including phone widths and CSV. Stale receipt, document, disposition and missing evidence fail the payment comparison. Only generated fixtures used. Human review pending.
+
+### December 18, 2026 — F2.48 verify the combined Operations payment and remittance changes in the local stack — awaiting_review
+
+Rebuilt and refreshed only web, API and worker with Docker Compose. Counts stayed at 1128 claims, 82 runs and 1134 receipts. All 24 isolated Demo scenarios passed. Read-only specialist draft, follow-up, 835 audit, queue, report and Demo checks passed including 320, 660 and 1440 pixels. A first report check timed out and an alert request returned 500. Sequential retry and three paired queue and alert requests passed (580–2238 ms). No persistent cause proven. Local health remains review with one funding wait and age-sensitive alerts (611 before, 642 later). Overview flagged 45 reservations including three with approval, bank and reply flags. No history repairs or migrations. Human review pending.
+
+### December 18, 2026 — F2.49 diagnose reservation and remittance evidence flags in the existing synthetic queue — awaiting_review
+
+Overview, daily reports and local health now distinguish missing batch lists from missing actor IDs. Read-only PostgreSQL counts matched the refreshed local app and Chromium report (42 missing batch approvals, three missing actor records with overlapping approval and 835 flags). Totals and export stayed withheld. No records repaired. Docker web, API and worker healthy. Health exit 2 for review, 1128 claims, 82 runs, 1134 receipts and one funding wait. TypeScript/web builds, 198 npm tests, isolated 44-alert mobile test and read-only smoke passed. Phone Demo passed at 320, 390 and 430 pixels using temporary fixtures. Original approval evidence and human review remain outstanding.
+
+### December 18, 2026 — F2.50 distinguish an archived reply from a missing reply in remittance aging alerts — awaiting_review
+
+Separate missing and archived response states in the Operations alerts and local worklist. The existing response limit now measures pending confirmation from the verified inbound receipt. TypeScript and web builds, npm test (198 tests) and all six test:exchange -- --restore --browser drills passed including a late publication, fresh receipt, overdue review, Finance exclusion and threshold adjustment. No live partner exchange. Human review pending.
+
+### December 18, 2026 — F2.51 verify stale response alerts and the signed administrator handoff on mobile — awaiting_review
+
+Extended the disposable reply restore drill with aged evidence, signed administrator navigation from Operations and a Finance worklist check. npm run test:exchange -- --restore --browser passed all six cases. HTTP desktop and SFTP touch sessions opened the intended claim, rejected the stale submission with HTTP 409, recovered the verified audit, then recorded one rejection. The overdue alert cleared and the rejection alert appeared. No real exchange or payment. Human review pending.
+
+### December 18, 2026 — H2.35 investigate intermittent review queue and alert latency under simultaneous refreshes — awaiting_review
+
+Three paired local reads peaked at 12.45 s versus 635 ms for one pair. Added a 20 ms grouping window before the Operations overview and alert reads start, scoped by role, workspace, session and normalized filters. Every request still authenticates. No completed or in-flight snapshot is reused. API build and 199 npm tests passed including concurrent reads, denial, filter separation, retry after failure and a fresh read while a previous snapshot is open. No claim actions changed. Local deployment measurement pending.
+
+### December 18, 2026 — H2.36 verify local queue and alert availability after the application refresh — awaiting_review
+
+Updated local web, API and worker via Compose without recreating PostgreSQL. Health remains review with 1128 claims, 82 runs, 1134 receipts, 45 reservation flags, one funding wait and zero pending archived confirmations. The new local-refresh-smoke script and original paired read probe returned HTTP 200. Three simultaneous request pairs peaked at 860 ms then 536 ms compared with 12448 ms before. Single pairs still varied between 517 and 7587 ms. No production latency claim. Read-only browser checks passed at 320, 660 and 1440 pixels. Isolated mobile alert drill passed 44 alerts. All 24 Demo scenarios passed, and demo:verify replayed 204 saved actions and 12 generated steps. Human review pending.
+
+### December 18, 2026 — H2.37 verify queue refresh recovery during interrupted browser navigation — awaiting_review
+
+Queue now reloads after navigation, verifies the active role, limits stale data to 60 seconds and renders the current review reason from the latest row. Web build and node --test --test-timeout=45000 scripts/queue-navigation-browser.mjs passed at 390 and 1440 pixels. Both sessions canceled an interrupted poll, kept team and stage filters, rejected mismatched role and delayed evidence, and dismissed the note on access loss. The test is in CI. No existing claims changed. Human review pending.
+
+### December 18, 2026 — H2.38 validate the combined role and review workflows against isolated Operations and Demo fixtures — awaiting_review
+
+Isolated operations-browser passed all tabs, 14 scenario routes, hold resolution, 835 rejection and return persistence with temporary PostgreSQL. All 24 Demo workflows passed independently. Refreshed only the Compose web container. Read-only queue and evidence checks passed at 320/660/1440 pixels for 1128 claims in 82 runs. demo:verify verified 214 saved actions and 12 generated steps, up from 204 saved actions in the earlier check. No journal reset or attribution inferred. Human review pending.
+
+### December 18, 2026 — H2.39 review readiness against the remaining pilot acceptance criteria and identify untested synthetic scenarios — awaiting_review
+
+Pilot and manual review now distinguish missing, disputed and archived 835 replies. Operations confirms the reply and Finance sees any outstanding settlement. TypeScript and web build, 199 workspace tests, both pilot timing drills, isolated Operations desktop and mobile including JSON export, and all six loopback HTTP/SFTP exchange and restore cases passed. Browser injection covers the rejection display. The exchange tests use archived synthetic receipts. No live acknowledgment, funds or partner acceptance. Local web refresh verification follows in H2.40.
+
+### December 18, 2026 — H2.40 review pilot coverage for the remaining partner and human acceptance gates — awaiting_review
+
+Matched all 24 readiness rows to the phase plan and verified linked files. Corrected approval recovery and replay evidence and documented pending partner, pricing, Finance, employee and launch decisions. All 24 isolated Demo scenarios passed. Refreshed only the local web container. Read-only queue, remittance and Demo smoke passed at 320, 660 and 1440 pixels across 1,128 claims in 82 runs. Demo replay verified 214 saved actions and 12 generated steps. Left 42 missing batch approval lists and three missing actor IDs flagged. No invented historical evidence or live access. Human acceptance remains open.
+
+### December 18, 2026 — G2.4 guide reviewers through disputed payment evidence — awaiting_review
+
+Added issue counts and claim-specific payment navigation in Reports. Finance review compares approval and reservation events, missing actor IDs and batch traces without editing history. TypeScript and web builds, 199 tests, temporary PostgreSQL alert and Operations browser drills and all 24 Demo scenarios passed. Verified two distinct evidence faults, mobile fit, exact claim and run links, held exports and 44 mixed alerts. Web refresh under way. H2.41 and financial approval remain human-owned.
+
+### December 18, 2026 — G2.5 verify reservation evidence navigation against existing synthetic history — awaiting_review
+
+Refreshed only the synthetic web container. Read-only smoke passed on the preview and deployed app at 320, 660 and 1440 pixels. Verified all affected payment URLs and one example per category across 1,128 claims and 82 runs. Preserved 42 missing approval lists and three missing actor IDs. Demo replay verified 24 claims, 214 saved actions and 12 generated steps. Temporary PostgreSQL registered report browser drill passed including stale downloads, role checks, approval mismatches, returns and scoped exports. H2.41 and historical record recovery require external evidence.
+
+### December 18, 2026 — G2.6 check the Finance alert handoff for missing posting identities — awaiting_review
+
+The approval audit alert now identifies missing approval and reservation posting IDs without disclosing actor values or duplicating the alert. Both alert panels open the affected payment. Returning to the Operations alert list preserves team and page. Updated the runbook. TypeScript and web builds, 200 workspace tests, isolated PostgreSQL alerts and Operations at mobile and desktop widths, and all 24 Demo scenarios passed. Tested approval only, reservation only, both and stale alert after fixture recovery. No historical changes, live service calls or release decisions. Deployment verification follows in G2.7.
+
+### December 18, 2026 — G2.7 verify deployed alert navigation and report consistency against preserved synthetic history — awaiting_review
+
+Refreshed only local web and API services without migrations. Read-only verification matched all three missing actor alerts with their exact claim, run and posting, including return navigation. Checked 320, 660 and 1440 pixels, 1,128 claims, 82 runs, 42 missing batch approvals and all 214 saved Demo actions. Signed test employee browser drill passed rejected and pending instructions, lookup-only recovery, blocked early settlement, bank confirmation and returns against isolated PostgreSQL. No historical data changes. H2.41 and live acceptance remain open.
+
+### December 18, 2026 — G3.29 review reconciliation reporting against bank, payment and 835 evidence for disputed transfers — awaiting_review
+
+Reproduced a filtered CSV counting a disputed settlement in a synthetic overview. Daily reports now check for shared references across the overview, withhold affected daily totals, exclude disputed reserves and block CSV through the API. Finance can compare linked claims. A prior approval test also reused a reference, so it now verifies both reasons with one count per claim. TypeScript and web builds, 203 workspace tests including API 409 and clean recovery, isolated signed bank review, Operations and all 24 Demo scenarios passed. Refreshed local API and web only. Saved history replay and read-only navigation passed at 320, 660 and 1440 pixels. Saved overview had no shared references and 45 existing disputes. Final local refresh sample returned 1,128 claims in 432–479 ms. Prior overview took about 15 seconds during a concurrent build. No throughput guarantee, live bank interaction or historical repairs. H2.41 and human Finance approval remain open.
+
+### December 18, 2026 — G3.30 check cross-run bank reference safeguards in other financial views — awaiting_review
+
+The registered report now checks for a shared bank reference across the complete overview before showing current or comparison totals. Verified the existing API protection using three generated runs and temporary PostgreSQL. A collision between a settlement and an outside return blocked both owners, either comparison order, another employer, site CSV and an empty period with HTTP 409. An independent run remained available. Verified mobile display before API dispute flags arrived and recovery after restoring only the temporary fixture. The browser script now serves its own build. TypeScript, web build, 203 tests and the full registered report browser drill passed. Local refresh follows G3.31. No live data or acceptance decisions.
+
+### December 18, 2026 — G3.31 verify payment register and audit exports against cross-run bank evidence — awaiting_review
+
+The payment register and local bank totals now pause for a bank evidence conflict anywhere in a run. The register retains recorded postings for review. The payment audit already rejects disputed claims. Build, 203 workspace tests and isolated PostgreSQL registered-report and signed bank browser tests passed. Confirmed both affected register and audit endpoints returned 409 without attachments, mobile search did not clear the hold, independent exports stayed available and the original temporary fixtures produced valid downloads after restoration. No historical edits or bank actions on the shared app. Operations, Demo and deployment checks follow in G3.32. H2.41 requires external inputs.
+
+### December 18, 2026 — G3.32 verify deployed reconciliation and approval holds against saved history — awaiting_review
+
+Operations desktop and mobile plus 24 independent Demo scenarios passed. Refreshed only the local web and API services. Read-only smoke verified HTTP 409 and no attachment for all 45 disputed full-register requests across 82 runs, visible rows with paused bank totals and exports on representative claims, and all three missing actor alert paths. Checked 320, 660 and 1440 pixels. Demo replay verified 214 saved actions and 12 generated steps. All 1,128 synthetic claims preserved. No manual edits to historical records, external contact or financial release. H2.41 remains open for human acceptance and partner inputs.
+
+### December 18, 2026 — H2.42 surface outstanding pilot decisions in Operations and the evidence export — awaiting_review
+
+Operations Tests and the scenario JSON now share six pending pilot reviews covering decisions 1–11 and H2.3. Updated docs/READINESS.md and scripts/operations-browser.mjs. TypeScript build, web build, both pilot triggers, isolated PostgreSQL desktop and mobile Operations including specialist notes and unresolved follow-up, and all 24 Demo scenarios passed. Refreshed only the local web container. Read-only checks passed at 320, 660 and 1440 pixels with 1,128 claims in 82 runs, 214 saved Demo actions and 12 generated steps. All 45 incomplete historical registers remain held. H2.41 awaits external decisions. No acceptance granted or partner contact.
+
+### December 18, 2026 — G3.33 explain savings coverage by employer site and period — awaiting_review
+
+Updated report lab contracts, calculation, API, web preview, browser drills and docs/EMPLOYER_SCENARIOS.md. Employer sample CSV records the fictional source, coverage count and comparable total per site. Incomplete cohorts suppress savings. TypeScript and web build, 204 tests, isolated PostgreSQL Operations, report and registered employer browser drills, and all 24 Demo claims passed. Verified mismatched basis suppression, mobile role and site changes, partial coverage, negative differences and overflow. Refreshed local API and web only. Demo history verification, report browser and read-only smoke passed with 1,128 claims in 82 runs at 320, 660 and 1440 pixels. All 45 historical disputed registers remain held. Registered savings require business approval. H2.41 remains open.
+
+### December 18, 2026 — B2.16 reject conflicting synthetic 837 evidence before indexing — awaiting_review
+
+Updated FIXTURE parsing, worker evidence binding, single and mixed tests, mixed receipt drill and docs/LOCAL_EVIDENCE.md. TypeScript build, 206 workspace tests, isolated mixed PostgreSQL/browser verification, all 24 Demo scenarios and six loopback exchange restore cases passed. Repeated malformed inputs preserved exact bytes and receipt metadata without creating patients, claims or jobs. Initial exchange migration failed during Docker load. Alternate port correctly refused. Kept the original safety checks and reran on 54329 after build. Refreshed worker only. Demo history verified. One initial held register response was register_unavailable without an attachment. Unchanged read-only retry verified all 45 holds and 3 posting alerts, 1,128 claims in 82 runs at 320, 660 and 1440 pixels. Investigate intermittent availability separately. H2.41 and licensed guide validation remain open.
+
+### December 18, 2026 — G3.34 distinguish transient register read failures from evidence holds — awaiting_review
+
+Updated payment export API, CSV feedback, API and bank tests and Operations guide. Removed unused enrollment reads. One fresh read on recognized disconnection, with session revalidation and safe failure categories. The earlier cause remains unconfirmed. Workspace build and 207 tests passed. Isolated Operations, reports, bank, registered groups and all 24 Demo scenarios passed. One parallel bank rerun timed out waiting for restored reservation evidence. The unchanged standalone test passed and verified interrupted exports against both disputed and restored records. Refreshed API and web only. Demo history verified. Two consecutive read-only checks passed at 320, 660 and 1440 pixels for 1,128 claims in 82 runs. All 45 disputed registers stayed blocked both times. No payment read failure events on the refreshed API. Original records and external approvals unchanged.
+
+### December 18, 2026 — E2.36 compare a replay with its originating claim and route the next action — awaiting_review
+
+Operations, ReplayComparison, claim audit labels, styles and LocalClaims now distinguish the matching replay from other scenarios and reject exact duplicate replay requests. Updated Operations guide and isolated replay browser drill. TypeScript and web build, 207 tests, all 24 Demo cases and isolated PostgreSQL Operations including mobile comparison passed. Corrected envelope went to review, missing rate stayed held, duplicate API request created no run, conflicting receipt and ambiguous matches hid the action. Original records remained unchanged. Refreshed local API and web only. Read-only smoke verified 1,128 claims in 82 runs, 45 held registers, 214 saved Demo actions and 12 generated steps. Replays remain generated full runs, with no changes to original approvals or external systems.
+
+### December 18, 2026 — E2.37 trace a replay from either claim in the signed audit history — awaiting_review
+
+Updated LocalClaims, AuditPage, Operations audit history, styles, replay browser tests and guide. Both claims find the same recorded replay event in one repeatable-read snapshot. Reference versions, initiating actor and matching IDs are shown without adding history. Build, 207 workspace tests, isolated PostgreSQL Operations and report browser, signed role and replay tests, desktop/mobile audit and all 24 Demo scenarios passed. Duplicate request, sibling exclusion, cursor and observer versus reviewer permissions verified. Refreshed local API and web only. Both saved replays matched from both sides. Read-only smoke verified 1,128 claims in 82 runs, all 45 disputed registers stayed blocked and Demo history was unchanged. No migration or external action. H2.41 remains open.
+
+### December 18, 2026 — H2.43 show pricing retry evidence and link job history to the claim — awaiting_review
+
+Engineering alerts show pricing attempts, retry limits and safe failure categories. Exhausted jobs use the recorded failure time and label fallback timing. Full claim ID searches include job events. Added scripts/pricing-job-browser.mjs to CI. TypeScript and web builds, 207 tests, isolated PostgreSQL pricing recovery, alerts and desktop/mobile Operations including specialist note follow-up, and 24 Demo scenarios passed. Refreshed local API and web only. Demo verification and read-only smoke passed at 320, 660 and 1440 pixels with 1,128 claims across 82 runs. All 45 incomplete payment registers remain held. No live connections, job redrive or financial release. Human review pending.
+
+### December 18, 2026 — H2.44 route exhausted pricing jobs to Operations for recovery — awaiting_review
+
+Web queue and exception filters route unassigned exhausted pricing holds to Operations. Engineering alerts open the matching exception with role-aware audit navigation. The claim keeps its AI toggle and directs both modes to technical recovery. No referral or automatic retry. Updated docs/OPERATIONS_WORKSPACE.md and scripts/pricing-job-browser.mjs. Web typecheck and build, 207 tests with local loopback, isolated PostgreSQL pricing, alerts and Operations drills, and 24 Demo scenarios passed. Fixed 17px exception navigation controls found in phone testing. A new linked local replay reached review with a distinct receipt. The held original, pending alert and unpaid status remained intact. Refreshed web only. Demo verification and read-only checks passed at 320, 660 and 1440 pixels for 1,128 claims in 82 runs. No live traffic or acceptance granted.
+
+### December 18, 2026 — H2.45 identify overdue documents and route aging alerts by responsible team — awaiting_review
+
+Updated Operations alerts, contracts, database, API, runbook and browser drills. Overdue documents name the outstanding response and age from the configured trigger. Overdue review follows current escalations and routes exhausted pricing holds to Operations. Concurrent team reads now share a scoped repeatable snapshot. Build, 209 tests, 24 Demo scenarios, isolated PostgreSQL alert, pricing and Operations checks passed. Refreshed API and web. Before grouping, simultaneous reads failed on the saved workspace. After grouping, nine rounds of six team filters matched the full count of 895 with review=1. One browser run timed out opening the queue and another saw a temporary 503 on a held register. The unchanged full check then passed at 320, 660 and 1440 pixels with 1,128 claims in 82 runs and 45 register conflicts returning 409. Saved Demo verification passed with 214 actions and 12 generated steps. Local latency remains under investigation. No live notification, partner threshold or sign-off.
+
+### December 18, 2026 — H2.46 harden concurrent review queue and register reads — awaiting_review
+
+Queue and payment CSV reads share only matching pre-read work, verify current access on release and distinguish invalid records from temporary outages. Added bounded read-only transaction windows, timing categories and concurrent checks. Updated API, database, Queue, scripts and docs/OPERATIONS.md. Build, 211 tests, phone and desktop queue recovery, isolated Operations and alert drills and all 24 Demo scenarios passed. The local Docker engine stopped during verification. Restarted Docker Desktop without resetting volumes. All four services recovered. Three mixed bursts returned queue responses in 735–1022 ms and 12 expected register conflicts. Read-only checks passed at 320, 660 and 1440 pixels. All 45 disputed registers remain blocked. Demo history retained 214 actions and 12 generated steps. Local health returned review (exit 2), 1128 claims in 82 runs, 895 alerts and 3 remittance conflicts. Underlying engine failure cause is unknown. No claim repairs, approvals or external traffic.
+
+### December 18, 2026 — H2.47 show the evidence behind 835 verification holds — awaiting_review
+
+Updated the response contract, database checks, team routing, Operations and read-only smoke coverage. Build and 211 tests passed. Isolated synthetic remittance conflict, remittance packet and alert browser tests passed. Two of three saved authorization conflicts also lack 999 evidence. No historical changes, retransmissions or release. Combined local deployment and saved workspace verification follow in E2.38.
+
+### December 18, 2026 — E2.38 show specialist drafts in the investigation and guide unresolved checks — awaiting_review
+
+Updated Local Claims investigation, guidance and Operations tests. A read-only draft precedes approval. Manual edits and saved findings stay separate. Missing evidence leads to a specific check with the responsible team. Demo stays scripted. Build, isolated PostgreSQL investigation gates, Operations including phone layouts, report and replay drills, all 24 Demo scenarios and registered-report tests passed. An initial browser timeout and a drawer measurement during animation were superseded by a full passing run after waiting for the transition. Refreshed API and web locally. Verified saved Demo history and 1,128 claims across 82 runs read-only. The saved escalation with a draft matched on approval at desktop after checking 320, 390 and 430 px. The other had a saved note. H2.47 verified three authorization conflicts including two missing acceptances. All 45 register holds preserved. No live AI, partner action, historical update or release. Human review pending.
+
+### December 18, 2026 — E2.39 prevent repeat assisted findings across specialist follow-up — awaiting_review
+
+Updated contracts, database, Local Claims, investigation guidance and tests. The assigned team can record one assisted finding per open escalation and evidence set. Manual notes and transfers preserve it. A new referral after return permits another finding. Build, 213 tests, isolated PostgreSQL investigation and Operations browser drills, reports, replay and all 24 Demo scenarios passed. Refreshed local API and web. Verified 1,128 claims in 82 runs at 320, 660 and 1440 pixels, both saved escalations and Demo history with 214 actions and 12 generated steps read-only. All 45 disputed registers remain held. No new permissions, external connections, historical repairs or financial releases. Demo remains isolated. Human review pending.
+
+### December 18, 2026 — H2.48 verify restored specialist follow-up and duplicate protection — awaiting_review
+
+Extended synthetic recovery to version 6 with an independent Benefits case. The restored claim keeps the manual finding, original evidence and both transfers. Pricing cannot act after transfer back. Benefits cannot repeat the assisted finding. The verifier checks history before and after both attempts and after two worker passes. Updated recovery scripts, status contract, Operations panel and runbook. Build, 213 tests, 24 Demo scenarios, isolated handoff checks including five new evidence faults and version 3–5 compatibility passed. Prepared a new ignored synthetic backup and verified it separately. Local API and web refreshed. Verified the version 6 panel at 320, 390, 430, 660, 1024 and 1440 pixels. Saved Demo history and read-only 1,128-claim smoke passed. All 45 register holds preserved. No saved claims changed, live integrations or launch approval.
+
+### December 18, 2026 — H2.49 verify linked claim reprocessing across backup and restart — awaiting_review
+
+Added replay checks to the local worker and a run-specific Audit button to stopped runs. Corrected Inspect stopped run navigation. Added scripts/replay-restore.mjs to test:restore and extended the isolated browser drill. Build, 213 tests, 24 Demo cases, all three restore scripts and isolated Operations passed. Restored a corrected envelope and pending rate exception. Missing and duplicate starts, wrong role and missing link stopped processing before files changed. The same run resumed after evidence restoration and repeated commands retained one matching receipt and audit start. Current audit links use the stored batch pointer, so swapping it to another eligible original still needs independent detection. Refreshed local API, web and worker after checking no pending runs. Read-only checks passed on 1,128 claims in 82 runs at 320, 660 and 1440 pixels. All 45 disputed registers remain held. Saved Demo history verified. No historical edits, partner activity or live payout. Human review pending.
+
+### December 18, 2026 — H2.50 protect replay source and reference history — awaiting_review
+
+Added the local_replay_starts snapshot and local_replay_checks view in migration 20261218000100, updated replay creation and worker validation, audit and claim comparisons, runbook and recovery tests. The migration leaves earlier replays unverified. New starts record the original receipt and hash, versions, actor and audit event in one transaction. Isolated restores stopped nine faults before intake, including another eligible source and changed receipt hash. Verified immutable evidence, matching retries, scoped audit links and desktop/mobile Operations. Build, 213 tests, 24 Demo scenarios, handoff and all restore scripts passed. Tested migration first on an isolated local copy and then applied it locally with unchanged batch, claim and audit digests. Refreshed API, worker and web. Both earlier replay screens retained direct access without unverified links at 320, 390, 430 and 1440 pixels. Saved Demo and read-only smoke passed with 1,128 claims in 82 runs and 45 register holds preserved. No historical backfill, live integration or financial action. Human review pending.
+
+### December 18, 2026 — H2.51 route replay evidence conflicts to Operations — awaiting_review
+
+Added one Operations alert per completed replay conflict with scoped audit navigation and check-specific guidance. Verified npm run build (existing bundle size warning), 214 tests, nine isolated restore faults, replay browser navigation, recovery and 44 mixed alert scenarios including phone layouts. Local preview refresh and independent Demo verification pending. No historical evidence backfill.
+
+### December 18, 2026 — H2.52 guide unresolved investigations into specialist follow-up — awaiting_review
+
+Updated the Local Claims investigation drawer and specialist form. An authorized specialist can resume manual text, open review after decline or start a separate follow-up after a saved finding. Opening the form never submits a command. Updated automation and preview guides. Web build passed with existing chunk size warning. Disposable PostgreSQL and Playwright passed via scripts/isolated-operations.mjs, including mobile focus and draft preservation, approval and decline, permission checks, all 14 local scenarios, reports and replay recovery. All 24 Demo scenarios passed. Refreshed local API and web only. npm run demo:verify confirmed 214 saved actions and 12 generated steps. scripts/local-review-smoke.mjs passed at 320, 660 and 1440 pixels on 82 runs and 1,128 claims. Both previous replays remain unverified without conflict alerts. The 45 historical payment evidence holds remain intact. Human review and external inputs remain outstanding. No live inference, partner calls or money movement.
+
+### December 18, 2026 — E2.40 filter both review queues by receipt age — awaiting_review
+
+Added shared calendar-day receipt filtering in both queues, separate from team and escalation clocks. Web build passed with existing bundle warning. scripts/queue-navigation-browser.mjs passed at 390 and 1440 pixels including the spring clock change, future timestamps, filter recovery and independent Demo calendar dates. Local refresh follows E2.41.
+
+### December 18, 2026 — E2.41 verify role-specific queue counts and claim navigation across unresolved evidence holds — awaiting_review
+
+Queue, claim responsibilities and Operations now direct reservation conflicts to Finance and preserve independent evidence checks. Browser checks passed for queue navigation, alerts, concurrent 835 conflicts, bank recovery, all 14 local cases, reports, replays and 24 Demo scenarios. Web build passed with existing bundle warning. Refreshed web only. Local read-only checks matched 42 missing batch approvals and three missing posting identities by full ID across Finance pages at 320, 660 and 1440 pixels. Saved workspace retained 82 runs, 1,128 claims and 214 Demo actions. No changes to ledger or access.
+
+### December 18, 2026 — H2.53 reconcile claims delivery history with Jira and Confluence — awaiting_review
+
+Published and read back Integration page 251363329 version 1 under Integrations with 22 commit references, next steps and dated milestones. Updated README and AGENTS with the claims-only tracking cadence. Checked the RP-1718 hierarchy, eight phase tasks and 31 subtasks. All assigned to Richard Fong with integrations label. No existing comments found. Verified 77 Git references across 40 dry-run notes and checked both rendered tables per note. Jira posting awaits content approval. No Jira field changes, production access or financial actions.
+
+### December 18, 2026 — C2.27 compare specialist evidence before routing mixed claims — awaiting_review
+
+RP-1733 · Generated dated enrollment and contract evidence from isolated archived 837 checks. Expired or overlapping evidence keeps each claim held. A unique match requires explicit specialist confirmation in the Files rehearsal. No change to active intake, identity or payment. Web build passed with existing size warning. Mixed receipt database and browser drill, Operations phone and desktop flow and all 24 Demo scenarios passed. H2.53 baseline Jira notes published and verified as Richard Fong after approval. C2.27 follows the approved baseline and is pending the next RP-1733 note revision.
+
+### December 18, 2026 — H2.54 maintain a daily Integration log beneath the Claims home — awaiting_review
+
+Created rezilient-claims under Integrations with links to all 40 verified work notes. Reparented and renamed the existing timeline as rezilient-claims-integrations, preserving the link in RP-1718. Confirmed page 251363329 has parent 251428865 and all 367 commits through a49d216. Documented the Denver daily cadence. After refreshing web only, saved Demo verification and read-only checks passed for 82 runs and 1,128 claims. No ticket status or assignment changes.
+
+### December 18, 2026 — G1.27 exclude disputed claim evidence from routing and funding previews — awaiting_review
+
+RP-1750 and RP-1733 · Disputed claim evidence now prevents the synthetic routing, registered employer and funding previews from presenting an affected proposal. Repaired a small touch target on the funding form. No financial command changes. Web build passed with existing size warning and npm test passed 216 checks. Isolated registered-report browser checks withheld one claim after 999 damage, both after roster damage and restored the original totals on evidence recovery. Operations and Demo passed all 14 and 24 cases respectively. Web refresh retained 82 runs, 1,128 claims and 214 saved Demo actions. RP-1733 comment 38827 and RP-1750 comment 38844 await approval for new text. Partner mappings, sandbox access and Finance approvals remain external.
+
+### December 18, 2026 — H2.55 verify approved claim references before reporting — awaiting_review
+
+RP-1756 · The daily report now flags disputed identity, duplicate review, reference version, roster and fee schedule evidence on approved claims. Registered reports verify saved references before filtering either run. npm run build passed with the existing chunk warning. npm test passed 217 checks. Disposable PostgreSQL registered-report-browser and isolated-operations verified mobile holds, direct CSV denial, independent run access, recovery after restoring references, 14 scenarios and replay history. demo-scenarios passed all 24 claims. Refreshed local web and API only. local-review-smoke and demo:verify confirmed 82 runs, 1,128 claims, 45 existing disputed holds and 214 saved Demo actions. Employer measures and carrier permissions still need approval. G1.13 still requires test account access.
+
+### December 18, 2026 — H2.56 recheck employee scope before delivering reports and claim records — awaiting_review
+
+RP-1744 and RP-1756 · Reused session verification after delayed daily, registered, schedule, audit, registry, employer, intake, worklist, alert, reference and local claim reads. Source failures and missing results are withheld on access loss. This covers verified employee sessions and named simulations. The default cookie-free sandbox is still unrestricted and simulated. No change to role grants or write paths. Local API build and npm test passed 240 checks, including 23 delayed request cases. Disposable PostgreSQL registered-report-browser, isolated-operations and demo-scenarios passed mobile exports, all 14 Operations cases, audit replay and all 24 Demo claims. Local API refresh, local-review-smoke and demo:verify preserved 82 runs, 1,128 claims, 45 disputed holds and 214 saved Demo actions. Live Okta mapping, G1.13 sandbox credentials and report audience approval remain open.
+
+### December 18, 2026 — H2.57 verify employee authorization at submission after request data arrives — awaiting_review
+
+RP-1744 · Claim commands, Operations, reference imports and route checks now revalidate access after parsing and before dispatch. Offline employer and reference saves require a fresh click. This covers signed employee sessions and named synthetic sessions. The cookie-free sandbox remains unrestricted. Work already dispatched is not canceled or automatically retried. Live Okta policy and G1.13 sandbox credentials remain external. npm run build passed with the existing bundle warning. npm test passed 252 tests including 12 interrupted uploads. Disposable PostgreSQL employee-audit verified revoked approval, grouped reservation and initiation left the original claim, ledger and completion audit unchanged. signed-employee-browser passed twice after waiting for pending gateway reads at teardown. isolated-operations and demo-scenarios passed 14 Operations scenarios, reconnect checks and 24 Demo claims. Rebuilt local API and web. local-review-smoke and demo:verify confirmed 82 runs, 1,128 claims, 45 existing disputed holds and 214 saved Demo actions.
+
+### December 18, 2026 — H2.58 verify cancellation and recovery in the browser after session changes — awaiting_review
+
+RP-1744 · A browser action carries the role and workspace that displayed its evidence. A mismatch stops submission, refreshes employee access and requires a new decision. The API still verifies credentials and role independently. The default sandbox and fixed-role previews have no individual key. Direct API callers may omit this UI guard. The independent Demo is unchanged. Live Okta and G1.13 test access remain external. npm run build passed with the existing bundle warning. npm test passed 253 checks. Added workspace-action-browser to CI. Two isolated 320px runs verified same-role replacement, Finance handoff, a late denial and a single attributed fresh approval. Employee audit, signed mobile sessions, isolated Operations with 14 cases, all 24 Demo claims and replay passed locally. Rebuilt web and API only. Employee sign-out, local-review-smoke and demo:verify preserved 1,128 claims, 82 runs, 45 disputed holds and 214 Demo actions.
+
+### December 18, 2026 — H2.59 verify role changes during file and payment evidence review — awaiting_review
+
+RP-1744 · Protected evidence requests carry the displayed role and workspace. File details and CSV downloads recheck access after receiving bytes. Stale sessions and unavailable verification withhold the file until a fresh request. Already downloaded files remain on the device. The default sandbox and fixed-role previews lack individual keys. Live Okta and G1.13 remain external. npm run build passed with the existing bundle warning. npm test passed 254 checks. Added workspace-evidence-browser to CI and ran the 320px session replacement and failed verification cases twice. Disposable PostgreSQL workspace-action-browser, mixed-receipt-drill --browser, registered-report-browser, isolated-operations and demo-scenarios passed, including 14 Operations scenarios and 24 Demo claims. Rebuilt local API and web. employee-browser, local-review-smoke and demo:verify preserved 1,128 claims, 82 runs, 45 disputed holds and 214 saved Demo actions.
+
+### December 18, 2026 — H2.60 verify reviewer evidence access on restored and background tabs — awaiting_review
+
+RP-1744 · Protected views hide on page hide or backgrounding. A fresh access check precedes display. A matching session retained an open 837 and unsaved specialist note without submitting it. The first reveal after a same-role session replacement excluded the old receipt. Offline recovery cleared the register and the independent Demo stayed accessible.
+
+Build, 254 tests, mobile session and audit checks, 14 Operations scenarios and all 24 Demo claims passed locally. The refreshed preview retained 1,128 claims across 82 runs and 214 saved Demo actions. Browser lifecycle events were simulated in Chromium. Device suspension and live Okta remain unverified.
+
+### December 18, 2026 — H2.61 verify draft recovery across interrupted claim reviews — awaiting_review
+
+RP-1744 · An unconfirmed save retains the AI-assisted specialist finding in the current review and points to review history before a manual retry. No automatic retry or browser persistence was added. A replacement Pricing session lost access to the draft on resume. A switch before submission declined the stale note and left the run unchanged.
+
+Build, 254 automated tests, 14 Operations scenarios, mobile workspace handoffs and 24 Demo claims passed on isolated synthetic data. Chromium simulated the handoff and a 503 followed by an explicit save. Live employee and physical device tests remain open.
+
+### December 18, 2026 — F3.12 reconcile manual remittance evidence with the pilot readiness checklist — awaiting_review
+
+RP-1748 · Manual 835 review compares the original 837 charge, adjustment, payable total, original settlement and remittance amount against the fixed synthetic examples. Missing amounts, zero, multiple records and mismatches remain distinct. A return identifies the reversal without overwriting the original settlement. The pilot export includes the same evidence.
+
+Build and 254 tests passed. Both release settings, four offline cases at five widths, 14 Operations scenarios and 24 Demo claims passed. Confirmed mobile column alignment at 320, 390 and 430 pixels and inspected the saved 320-pixel preview. The local preview retained 1,128 claims, 82 runs and 214 Demo actions. Partner sample approval, independent amounts and real exchange validation remain open.
+
+### December 18, 2026 — F3.13 verify pilot review evidence after corrected remittance and bank returns — awaiting_review
+
+RP-1748 · A bank return and rejected 835 now remain visible under both team filters. The claim, rejection investigation, return review, pilot cards and export distinguish the unpaid claim from the original settlement. Tested both review orders, unchanged delivery, zero net paid, a single transfer and denied reconciliation. Demo verified the replacement 999 for an unmatched delivery and a later bank return. A rejected delivery remains on hold for approved FinThrive correction instructions.
+
+Local build and 254 tests passed, as did isolated Finance review, both 835 triggers, 14 Operations scenarios, all 24 Demo claims and phone interactions at 320, 390 and 430 pixels. Saved preview retained 1,128 claims across 82 runs, 214 Demo actions and 12 generated steps. Synthetic only. No partner submission or money movement.
+
+### December 18, 2026 — F3.14 verify archived replies received after a bank return across queue and pilot evidence — awaiting_review
+
+RP-1748 · The payment register, team filters, claim guidance and pilot evidence preserve both a returned payment and an archived 999 or TA1 pending confirmation. The sandbox JSON distinguishes recorded settlement from return and includes the pending response without receipt details. A signed administrator can confirm the reply. Finance cannot confirm it. No automatic payout or reconciliation.
+
+All six local HTTP and SFTP reply combinations passed the browser drill, including the sandbox export and signed desktop or phone handoff. Standard exchange backup and restore passed. Build, 254 tests, 14 Operations scenarios and 24 Demo claims passed. The refreshed local preview retained 1,128 claims in 82 runs and 214 Demo actions. Synthetic fixtures only. Partner configuration and corrected delivery rules remain open.
+
+### December 18, 2026 — F3.15 verify post-return reply recovery across service restart and audit replay — awaiting_review
+
+RP-1748 · Extended the offline recovery drill and CI to restore synthetic post-return backups before and after Operations confirms an archived reply. Repeating confirmation leaves one decision, the original return reference and the full unpaid balance. Finance cannot reconcile the returned payment. Removing the return audit puts the register on hold. Missing receipt evidence and altered archive bytes block startup.
+
+Verified 254 workspace tests and both browser exchange drills with --restore. All six return-first combinations of loopback HTTP or simulated SFTP and accepted 999, rejected 999 or rejected TA1 passed at both checkpoints. No external exchange access during offline replay. No live bank, partner or deployment changes.
+
+### December 18, 2026 — F3.16 validate pilot evidence for group payments and multi-claim remittance exceptions — awaiting_review
+
+RP-1748 · Operations → Tests now filters batch reservations and shows each claim’s recorded 835 reply separately from the approved group total. The sandbox JSON uses a report-local number and withholds disputed membership and totals. Each synthetic claim has its own payment and 835. This does not establish partner rules for combined remittances.
+
+Verified npm run build and all 254 npm tests. In temporary PostgreSQL, scripts/pilot-evidence.mjs checked both release settings, cross-claim reply refusal and independent reconciliation. scripts/registered-report-browser.mjs checked mobile layout and disputed and restored JSON. scripts/recovery.mjs verified two paused publications alongside an independent delivery and one publication each after repair. scripts/isolated-operations.mjs and scripts/demo-scenarios.mjs passed all 14 local scenarios and 24 Demo claims. No live exchange, funds or partner approval.
+
+### December 18, 2026 — F3.17 route pilot exceptions to the matching 835 investigation or Finance evidence — awaiting_review
+
+RP-1748 · Added claim-specific buttons in Operations → Tests for archived replies, rejected 835s, disputed payment records, reservations and returns. An operator can inspect both a bank return and an outstanding clearinghouse issue. Back restores the filter. A late response can no longer dismiss a newer claim drawer. Existing action permissions still apply.
+
+Verified npm run build, 254 npm tests, 24 Demo claims and all 14 local scenarios. scripts/registered-report-browser.mjs passed delayed escalation and mobile reservation navigation using a disposable API. scripts/isolated-operations.mjs passed both review destinations, history checks and replay recovery on the final build after a timeout during a rebuild. scripts/api-exchange-drill.mjs --return-first --browser passed all six simulated exchange cases with signed sessions and the earlier --restore run passed. Opening a handoff did not change the original claim. No live partner or payment activity.
+
+### December 18, 2026 — F3.18 check outstanding manual 835 acceptance criteria against the generated comparison packet — awaiting_review
+
+RP-1748 · F3.18 includes the offline feedback validation originally queued separately. The manual 835 guide maps F3.1–F3.3 to the generated artifacts and open decisions. A packet-specific CSV repeats five review checks across the two fixture types and both release settings. The offline command verifies a saved manifest digest, groups open feedback by reviewer and checks optional amount differences. It cannot grant partner acceptance.
+
+Verified npm run test:remittance -- --browser in disposable PostgreSQL. Four synthetic cases passed at 320, 390, 430, 820 and 1440 pixels. Checked duplicate, missing, mismatched and malformed rows, a wrong digest, a reordered facility follow-up and independent professional differences under both triggers. Original generated sheet has 20 pending rows. No partner files or transfers. F3 still requires approved samples, licensed guides, agreed amounts, timing, actual delivery checks and human feedback. Move to synthetic G2 evidence while those inputs remain open.
+
+### December 18, 2026 — G2.8 compare synthetic ledger postings with independent balances across replay and reversal — awaiting_review
+
+RP-1751 · Added the synthetic append-only ledger migration, source comparisons and derived balance view. Verified that a failed second reservation rolls the entire group back, competing submissions post once, a mismatched confirmation cannot settle, and a return leaves the settlement intact. The $525 group ended at $400 net paid and $125 returned. Restored rows matched exactly. The prior-schema drill marked five reconstructed postings and preserved source events. The shared preview database has not been migrated. Production Finance policy, independent examples and any general reversal or reissue remain open.
+
+Verified npm run build, 254 workspace tests, six PostgreSQL integration tests, five local run and exchange tests, scripts/ledger-drill.mjs, operations-drill.mjs, recovery.mjs, registered-report-browser.mjs and all 24 Demo scenarios. Local run and exchange tests now discard entire isolated databases to preserve append-only constraints. Adjusted the retry timing test to compare PostgreSQL timestamps at the stored millisecond precision. Corrected an outdated return test to expect the earlier bank evidence rejection on a mismatched actor and verified balances are withheld.
+
+### December 18, 2026 — G2.9 surface posting discrepancies and independent balance checks in the Finance workspace — awaiting_review
+
+RP-1751 · Added scoped ledger snapshots and a responsive Finance comparison with links to disputed postings. The affected register export pauses until evidence matches. Command checks follow in G2.10.
+
+Verified npm run build, 254 tests, all 24 Demo claims, ledger-drill, recovery, isolated-operations and registered-report-browser in disposable local environments. A one-second settlement shift held totals and the register at mobile widths while an independent run remained exportable. Restoring the evidence cleared the hold. No shared migration or live payments.
+
+### December 18, 2026 — G2.10 enforce ledger verification at the payment command boundary and on Finance exports — awaiting_review
+
+RP-1751 · Financial commands check ledger availability and source consistency under the batch lock. Reservations compare available funds with prior commitments. Bank-specific failures retain their existing message. The register export retains its G2.9 hold.
+
+Verified build, 254 tests, ledger-drill, recovery, registered-report-browser and bank-reference-drill in isolated environments. A changed funding time prevented group reservation, initiation, settlement, reconciliation and return with unchanged postings and claims. Restoring the time allowed each action. Updated a stale restart assertion to expect the explicit publication failure reason. No real disbursement or partner traffic.
+
+### December 18, 2026 — G2.11 verify ledger consistency before 835 publication and during recovery — awaiting_review
+
+RP-1751 · Check funding and claim posting evidence at 835 preflight and again under the run lock before recording delivery. A shared funding issue pauses the run. A claim-specific mismatch preserves independent file delivery. Existing group checks still hold every member of a broken reservation.
+
+Verified DB build, ledger-drill, bank-reference-drill and recovery on disposable fixtures. A changed settlement time rolled back publication after successful preflight. No file was written on a blocked retry. The original ID published once after recovery. The restart test exposed an overbroad initial hold, corrected and verified with an unrelated settlement in the same run. No partner exchange.
+
+### December 18, 2026 — G2.12 compare Finance reporting snapshots against the run ledger — awaiting_review
+
+RP-1751 · Registered reports compare net and returned balances with the full ledger before grouping or filtering either run. Daily reports flag affected rows. Claim audit downloads check the same scoped postings as 835 delivery.
+
+Verified build, 254 automated tests, 24 Demo and 14 Operations scenarios, recovery, bank-reference-drill, ledger-drill and registered-report-browser using disposable fixtures. A disputed settlement withheld daily and registered reports, filtered comparisons in both directions and the affected published audit. An independent audit stayed available. Restoring evidence reopened downloads. The audit check runs after the 835 publishes. Independent Finance approval and shared migration remain outstanding.
+
+### December 18, 2026 — G2.13 align Finance actions and funding previews with ledger holds — awaiting_review
+
+RP-1751 · Suppress payment commands, funding proposals and settlement totals during disputed postings. Claim actions link to the selected ledger or reservation group. Imported statements remain available when the overview changes during reconciliation.
+
+Verified npm run build, 254 tests, 24 Demo scenarios, 14 local scenarios, registered-report-browser and bank-review-browser in isolated labs. Phone checks covered a held claim, correct ledger navigation and restored reservation. A disputed overview suppressed settlement without submitting a command. Restoring the overview rechecked the existing statement. Finance rules and independent approval remain open.
+
+### December 18, 2026 — G2.14 surface disputed ledger postings in the Finance review queue — awaiting_review
+
+RP-1751 · Review queue and claim responsibilities distinguish a disputed posting from an approved payment waiting on a sibling. Finance can reach the run ledger and return to the filtered queue. Unrelated 835 delivery and separate Operations reply tasks remain visible.
+
+Verified npm run build, 257 automated tests, registered-report-browser, phone and desktop queue navigation, 14 Operations and 24 Demo scenarios with isolated fixtures. No shared database changes or live payment actions.
+
+RP-1718 · Consolidate new Jira notes, commits, PRs and verification once daily in Denver time. The six December 18 comment revisions remain pending. GitHub returned no PRs updated today at the time of review. Recheck before publishing, including late changes. Confluence continues to record every commit.
+
+### December 18, 2026 — B2.17 validate original 837 fixture amounts and positions before numeric conversion — awaiting_review
+
+RP-1724 · Original numeric tokens in generated 837 JSON must contain unsigned integer digits. The worker rejects fractional or exponent syntax for amounts and positions, including fractions that JSON parsing would round to the expected integer. Decimal units remain strings. No production mapping or signed pricing rule changed.
+
+Worker build, 258 tests, mixed-receipt-drill --browser and 24 Demo scenarios passed. Five malformed variants retained exact receipts and archived bytes across two indexing attempts with no patients, claims or jobs created. Licensed guides and independently reviewed samples remain open.
+
+RP-1718 · The shared Jira format and posting skills now start work updates from the dated Confluence record. Consolidate the summary and PR evidence before daily Jira approval. Use page IDs to preserve title changes.
+
+### December 18, 2026 — E2.42 searchable replay references and exception evidence cards — awaiting_review
+
+RP-1743 · Operations now groups history, files and eligible replay actions in responsive evidence cards. Replay searches reusable reference versions and checks known service dates in the picker. npm run build, 258 unit tests, 24 Demo claims and isolated Operations passed. Chromium checked 14 scenarios, single-card expansion, 320/390/430 px layouts, invalid searches, expired schedules and a linked zero-payment replay that preserved the original and remained held. Prior-claim matching, AI review of links and final zero-payment policy remain proposals in DECISIONS.md. B2.18 is queued.
+
+### December 18, 2026 — B2.18 verify generated 837 interchange metadata and reject unsupported controls before indexing — awaiting_review
+
+RP-1724 · Generated 837 intake validates fixed ISA fields, numeric controls and scalar claim references with delimiter-aware checks. All three X12 and 21 worker tests passed. The isolated mixed-receipt browser drill retained all nine malformed archives across preview and two indexing attempts each, with no people, claims or jobs. Valid multi-group and alternate delimiter cases passed. No new partner rules.
+
+### December 18, 2026 — B2.19 verify that a supplied synthetic exchange companion matches the generated source before indexing — awaiting_review
+
+RP-1724 · Reproduced a substituted synthetic member in envelope-only decoding. The decoder now requires the trusted batch and scenario, exact generated JSON and matching archive bytes. npm test passed 261 tests. Three isolated PostgreSQL exchange tests passed including four and 14 simulated S3 cases, two rejected substitutions with no new identities or work, and two successful retries creating only one patient, claim and job. The transport drill initially refused an alternate database port. npm run test:exchange passed all six local HTTP and SFTP cases using disposable databases on the configured test port. All 24 independent Demo claims passed. No real partner transport or funds.
+
+### December 18, 2026 — E2.43 compare historical claims during zero-payment and duplicate investigations with reviewer confirmation — awaiting_review
+
+RP-1743 · Reviewers can search earlier verified patient submissions in Operations History and Local Claims patient evidence for zero-payment and possible-duplicate holds. Each comparison saves both snapshots and one finding without altering disposition or payment. Migration 20261218000300 applied only to disposable databases. npm run build, npm test (261), 24 Demo scenarios, isolated Operations (14 scenarios and replay), prior-only, duplicate-review and investigation drills passed. Verified approved history, signed concurrent confirmations, rejected wrong-patient, stale and damaged records, and mobile use at 320/390/430 px. Production tenant scope, MPI ownership and zero-payment disposition require decisions. No AI conclusion is derived from comparison notes yet.
+
+### December 18, 2026 — E2.44 surface verified prior-claim findings in assisted investigation and the audit view — awaiting_review
+
+RP-1743 · Migration 20261218000400 ties each new reviewer comparison to its immutable confirmation and exact audit event. Search either claim, see matched fields and findings in assisted review, and retain historical status snapshots. Missing and altered evidence pauses assisted writes. Legacy comparisons without an event link remain unverified. The full build, 261 automated tests, 24 Demo claims, 14 Operations scenarios, desktop and mobile audit, duplicate review and assisted investigation drills passed. Compared signed and sandbox events and tested altered actors, patient evidence, deleted comparison fields and later approval. Disposable databases only. No shared migration or live model request.
+
+### December 18, 2026 — E2.45 verify comparison history across backup and recovery drills — awaiting_review
+
+RP-1755 and RP-1743 · Recovery handoff v7 verifies a signed prior comparison, both audit searches, the unchanged duplicate hold and exclusion of the saved pair before and after both worker passes. Only a digest goes in the separate manifest. npm run build, 261 automated tests, 24 Demo claims, npm run test:handoff and the isolated recovery status browser passed. Two clean restores and prior manifest versions 3–6 passed. Altered reviewer, comparison, note and digest failed verification. Disposable PostgreSQL and generated claim files only. Shared deployment, retention and acceptance remain open.
+
+### December 18, 2026 — E2.46 flag disputed prior comparisons for follow-up in Operations — awaiting_review
+
+RP-1743 · Unverified comparisons appear in the Operations worklist, alerts, team filters and Exceptions with an audit button. Existing reviewer and finance work stays visible. Malformed saved submissions are isolated in queue and run views. Valid later decisions remain historical. No changes to claim disposition, authorization, pricing, payments or partner connections. Verified npm run build, npm test (261), scripts/isolated-operations.mjs (14 scenarios, reports, comparison and replay), focused --prior-only browser checks, investigation and duplicate review drills and 24 Demo scenarios with generated fixtures. Changed actor, missing finding and malformed provider checks cleared on restoration. Shared databases unchanged. Human review pending.
+
+### December 18, 2026 — E2.47 guide reviewers through follow-up on historical comparisons — awaiting_review
+
+RP-1743 · Eligible held claims show prior and current status in the History and patient evidence cards. A reviewer can record a new finding against a historical revision. Both findings remain auditable and only the current one informs assistance. The original intake link, payment and hold stay unchanged. Migration 20261218000500 limits each finding to one successor. Tested in disposable PostgreSQL only. npm run build, npm test (261), scripts/isolated-operations.mjs (14 scenarios, reporting and replay), --prior-only (mobile reassessment, stale selection, incorrect pair, role denial, assisted guidance and original audit damage) and 24 Demo scenarios passed. Human review pending.
+
+### December 18, 2026 — E2.48 verify reassessments in recovery and restart drills — awaiting_review
+
+RP-1755 · Recovery version 8 verifies both reviewer events, the link between revisions, original hold and absence of a duplicate payment through restoration and two worker passes. npm run build, npm test (261), npm run test:handoff and scripts/isolated-operations.mjs --recovery-only passed. The b8cc9d4 version 7 writer and version 8 verifier also passed in a temporary laboratory using the current synthetic schema. No shared backup or production environment changed. Human review pending.
+
+### December 18, 2026 — E2.49 surface changed prior submissions in the reviewer team queue — awaiting_review
+
+RP-1743 · Reviewer queue filters now expose changed prior claims with direct navigation to History. Tested reviewer grant revocation and restoration, stale links, mobile focus, saving, return with filters and absence of a second task. npm run build, npm test (261), 14 Operations scenarios with replay and reporting, focused prior-claim browser checks and 24 Demo scenarios passed on generated data. Verified the four-case synthetic remittance packet at five widths. All 20 external checks remain pending. See READINESS for the non-Demo delivery summary. GitHub main at 3b46b7d remains behind the local implementation. No shared database changes or deployment.
+
+### December 18, 2026 — B2.20 verify archived 837 exchange routes and index transaction boundaries — awaiting_review
+
+RP-1724 · §§6–8. Codex added a read-only archive index in packages/x12 and a test-only worker entry point. Explicit profiles check both parties and all transaction boundaries. The local and fake S3 rehearsals use generated transport profiles. The isolated PostgreSQL drill rejected damaged archives, mixed document types and incorrect duplicate links with zero downstream claims, jobs or sends. Workspace build, local smoke, 265 automated tests, mixed-receipt browser drill, four remittance cases at five widths and 24 independent Demo scenarios passed. CI step added. No live partner, cloud write, payment or policy change. Licensed mappings, approved controls, real 835 generation and human review remain pending.
+
+### December 18, 2026 — B2.21 verify archive routing across interrupted pickup and mixed files — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex implemented fresh-file stability checks across size, timestamp and revision. A new worker verified both original transactions after interrupted pickup and rejected a same-size replacement with a changed second route. No downstream writes. Build, 267 tests, 24 Demo scenarios, archive recovery, remittance review at five widths and six loopback HTTP/SFTP cases passed. The exchange worker rejected the alternate port, so exchange checks used disposable databases on the designated local test container. Synthetic only. Partner mappings and human review remain pending.
+
+### December 18, 2026 — B2.22 identify conflicting control numbers across distinct archived 837 receipts — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex added the explicit register837 test worker operation and PostgreSQL migration on a follow-up branch after PR #17. Only verified originals register. Concurrent reuse links to the first successful registration with a separate audit event. Build passed. Loopback tests initially failed with EPERM in the sandbox, then all 267 tests and 24 Demo scenarios passed with local listeners enabled. Two isolated archive drills verified retries, concurrency, distinct senders and zero claims, jobs or sends. No shared migrations or partner responses. Confirm control scope and rollover with FinThrive before activation. Human review pending.
+
+### December 18, 2026 — B2.23 surface archive control conflicts and duplicate links in File intake — awaiting_review
+
+RP-1724 · §§6–8 and I1. Codex added a protected Operations receipt viewer, retained Demo intake and exposed test control conflicts with a linked receipt comparison on both routes. First mobile run caught small touch targets, corrected and verified at 320–1280 px. Build, 267 automated tests, 24 Demo scenarios, isolated control browser and mixed receipt browser drills passed. Test registry migration required before use. No shared database modified. Registration is explicit, partner rules and human review pending.

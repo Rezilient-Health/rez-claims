@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { claimsAdapter } from './claimsAdapter.js';
 import { CsvBundle, parseRoster, Roster } from '@rez-claims/contracts';
 import { PrismaClient } from './generated/prisma/client.js';
 
 export function createRosterStore(url: string) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
     async load(input: unknown) {
       const files = CsvBundle.safeParse(input);

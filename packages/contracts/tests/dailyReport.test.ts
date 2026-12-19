@@ -1,0 +1,199 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { dailyReport, DailyQuery, type CaseRow, type Overview } from '@rez-claims/contracts';
+
+const run = (s3: boolean): Overview['runs'][number] => ({
+  id: randomUUID(),
+  at: '2026-04-09T00:00:00.000Z',
+  s3,
+  ready: true,
+  problem: null,
+  replay: null,
+  revoked: [],
+});
+const local = run(false),
+  s3 = run(true);
+const row = (batch: string, at: string): CaseRow => ({
+  id: randomUUID(),
+  batch,
+  receipt: randomUUID(),
+  version: 1,
+  scenario: 'professional',
+  at,
+  reference: 'SYN-REF',
+  billed: 30000,
+  type: '837P',
+  member: 'SYN-MEMBER',
+  owner: null,
+  escalated: false,
+  claim: 'APPROVED',
+  payment: 'SETTLED',
+  remit: 'SENT',
+  reasons: [],
+  amount: 12500,
+  bank: [randomUUID()],
+  returned: false,
+  docs: [],
+});
+const current = row(local.id, '2026-04-10T23:59:59.999Z');
+const disputed = { ...row(s3.id, '2026-04-11T00:00:00.000Z'), bankIssue: true };
+const data = { runs: [local, s3], rows: [current, disputed] };
+
+test('daily CSV applies inclusive UTC and source filters before checking bank disputes', () => {
+  const all = dailyReport(data, {});
+  assert.equal(all.csv, null);
+  assert.equal(all.conflicts, 1);
+  assert.deepEqual(
+    all.daily.map((d) => [d.day, d.disputed]),
+    [
+      ['2026-04-11', true],
+      ['2026-04-10', false],
+    ],
+  );
+  const scoped = dailyReport(data, { from: '2026-04-10', to: '2026-04-10' });
+  assert.equal(scoped.csv, dailyReport(data, { source: 'local' }).csv);
+  assert.equal(scoped.csv?.split('\r\n')[1], '2026-04-10,1,1,0,0,30000,12500,12500,0,0,17500,,0,0');
+  assert.doesNotMatch(scoped.csv!, /SYN-|[a-f0-9]{8}-/);
+  assert.equal(dailyReport(data, { from: '2026-04-12' }).csv, null);
+  assert.equal(dailyReport(data, { source: 's3' }).csv, null);
+});
+
+test('daily CSV subtracts returns and rejects unsupported date and scope parameters', () => {
+  const report = dailyReport({ runs: [local], rows: [{ ...current, returned: true }] }, {});
+  assert.equal(report.totals.paid, 0);
+  assert.equal(report.totals.returned, 12500);
+  assert.equal(report.totals.outstanding, 12500);
+  for (const bad of [
+    { from: '2026-04-11', to: '2026-04-10' },
+    { to: '2026-02-29' },
+    { source: 'partner' },
+    { group: 'SYN-A' },
+  ])
+    assert.equal(DailyQuery.safeParse(bad).success, false);
+});
+
+test('payment disputes count once and only affect reports containing the claim', () => {
+  const invalid = {
+    ...disputed,
+    reservationIssue: true,
+    acknowledgmentIssue: true,
+    responseIssue: true,
+  };
+  const input = { ...data, rows: [current, invalid] };
+  const report = dailyReport(input, {});
+  assert.equal(report.conflicts, 1);
+  assert.deepEqual(report.evidence[0]?.reasons, [
+    'Approval and reservation',
+    '837 acknowledgments',
+    '835 history',
+  ]);
+  assert.equal(report.csv, null);
+  assert.ok(dailyReport(input, { source: 'local' }).csv);
+  for (const remit of ['SENT', 'REJECTED'] as const) {
+    assert.ok(dailyReport({ ...data, rows: [{ ...current, remit }] }, {}).csv);
+  }
+  const reserved = { ...current, payment: 'RESERVED' as const, reservationIssue: true };
+  const blocked = dailyReport({ ...data, rows: [reserved] }, {});
+  assert.equal(blocked.reserved, 0);
+  assert.equal(blocked.csv, null);
+});
+
+test('pending 835 replies are separate from acceptance and do not disclose receipt details', () => {
+  const pendingReply = {
+    receiptId: randomUUID(), documentId: randomUUID(), response: '999_ACCEPTED' as const,
+  };
+  const pending = { ...current, pendingReply };
+  const report = dailyReport({ runs: [local], rows: [pending] }, {});
+  assert.equal(report.totals.repliesToConfirm, 1);
+  assert.equal(report.totals.acknowledged, 0);
+  assert.equal(report.totals.paid, current.amount);
+  assert.match(report.csv!, /,acknowledged,repliesToConfirm\r\n/);
+  assert.match(report.csv!, /,0,1$/);
+  assert.doesNotMatch(report.csv!, /999_ACCEPTED|[a-f0-9]{8}-/);
+  const damaged = dailyReport({ runs: [local], rows: [{ ...pending, responseIssue: true }] }, {});
+  assert.equal(damaged.csv, null);
+  assert.equal(damaged.totals.repliesToConfirm, 0);
+});
+
+test('missing approval records and a shared bank reference count each disputed claim once', () => {
+  const rows = [
+    { ...current, reservationIssue: true, missingBatchApproval: true as const },
+    { ...current, id: randomUUID(), reservationIssue: true, missingPaymentActor: true as const,
+      approvalAuditIssue: true, responseIssue: true },
+  ];
+  const report = dailyReport({ runs: [local], rows }, {});
+  assert.equal(report.conflicts, 2);
+  assert.equal(report.csv, null);
+  assert.deepEqual(report.evidence.map((item) => item.reasons), [
+    ['Approval and reservation', 'Batch approval list missing', 'Shared bank reference'],
+    ['Approval audit', 'Approval or reservation actor ID missing', '835 history', 'Shared bank reference'],
+  ]);
+});
+
+test('one reference shared across dates and sources blocks both claims and preserves unrelated days', () => {
+  const shared = current.bank[0]!;
+  const sameClaim = { ...current, dispatchReference: shared };
+  const clean = row(local.id, '2026-04-12T12:00:00.000Z');
+  for (const extra of [
+    { bank: [shared.toUpperCase()] },
+    { dispatchReference: shared },
+    { returnReference: shared },
+    { unmatchedReference: shared },
+  ]) {
+    const other = { ...disputed, bankIssue: false, ...extra };
+    const input = { runs: [local, s3], rows: [sameClaim, other, clean] };
+    const all = dailyReport(input, {});
+    assert.equal(all.conflicts, 2);
+    assert.equal(all.csv, null);
+    assert.deepEqual(all.daily.map((d) => d.disputed), [false, true, true]);
+    for (const source of ['local', 's3'] as const) {
+      const filtered = dailyReport(input, { source });
+      assert.equal(filtered.csv, null);
+      assert.equal(filtered.conflicts, 1);
+      assert.deepEqual(filtered.evidence.map((e) => e.row.id), [source === 'local' ? current.id : other.id]);
+      assert.ok(filtered.evidence[0]?.reasons.includes('Shared bank reference'));
+    }
+    assert.equal(dailyReport(input, { to: '2026-04-10' }).csv, null);
+    assert.ok(dailyReport(input, { from: '2026-04-12' }).csv);
+    assert.ok(dailyReport({ ...input, rows: [sameClaim] }, {}).csv);
+  }
+});
+
+test('a shared reference excludes an otherwise valid pending reserve from verified funds', () => {
+  const pending = { ...disputed, payment: 'RESERVED', dispatchOutcome: 'PENDING' as const,
+    bankIssue: false, bank: [current.bank[0]!] };
+  const report = dailyReport({ runs: [local, s3], rows: [current, pending] }, { source: 's3' });
+  assert.equal(report.conflicts, 1);
+  assert.equal(report.reserved, 0);
+  assert.equal(report.holds[0]?.disputed, true);
+  assert.equal(pending.bankIssue, false);
+});
+
+test('approved reference disputes pause only the affected daily selection', () => {
+  const affected: CaseRow = {
+    ...current,
+    referenceIssues: [
+      'PATIENT_LINK_MISMATCH',
+      'DUPLICATE_EVIDENCE_MISMATCH',
+      'REFERENCE_MISMATCH',
+      'SCHEDULE_MISMATCH',
+      'ROSTER_MISMATCH',
+    ],
+  };
+  const other = row(s3.id, disputed.at);
+  const selection = { runs: data.runs, rows: [affected, other] };
+  const report = dailyReport(selection, {});
+  assert.equal(report.conflicts, 1);
+  assert.equal(report.csv, null);
+  assert.deepEqual(report.evidence[0]?.reasons, [
+    'Patient identity',
+    'Duplicate review',
+    'Reference version',
+    'Fee schedule',
+    'Eligibility roster',
+  ]);
+  assert.ok(dailyReport(selection, { source: 's3' }).csv);
+  assert.ok(dailyReport(selection, { from: '2026-04-11' }).csv);
+  assert.ok(dailyReport({ ...selection, rows: [current, other] }, {}).csv);
+});

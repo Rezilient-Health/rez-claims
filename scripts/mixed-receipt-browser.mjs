@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { createApiServer, createPreview } from '@rez-claims/api';
+import { checkResizing, checkPhonePanel } from './phone-layout.mjs';
+
+export async function reviewMixedFiles(root, intake, original, duplicate, familyId, local, paging) {
+  const server = createApiServer(createPreview(root), intake, local);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  let web, browser;
+  try {
+    web = await preview({
+      configFile: false,
+      root: 'apps/web',
+      preview: {
+        host: '127.0.0.1',
+        port: 0,
+        proxy: { '/api': 'http://127.0.0.1:' + server.address().port },
+      },
+    });
+    browser = await chromium.launch();
+    const page = await browser.newPage({ hasTouch: true });
+    page.setDefaultTimeout(6000);
+    const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    if (paging) {
+      const registry = page.getByRole('region', { name: 'Claims patient registry' });
+      const find = registry.getByLabel('Find a patient or claim');
+      const button = (name) => registry.getByRole('button', { name, exact: true });
+      const requests = [];
+      page.on('request', (r) => {
+        if (r.url().includes('/api/patients')) requests.push(r.url());
+      });
+      await page.goto(origin + '/operations?tab=Patients');
+      await registry.getByText('1–10 of 19 patients').waitFor();
+      await checkResizing(page, registry);
+      await checkPhonePanel(page, registry);
+      await page.setViewportSize({ width: 320, height: 760 });
+      await button('Next patients').tap();
+      await registry.getByText('11–19 of 19 patients').waitFor();
+      await button('Previous patients').tap();
+      await registry.getByText('1–10 of 19 patients').waitFor();
+      await find.fill(paging.token.toLowerCase());
+      await registry.getByText('Claim history · 11').waitFor();
+      await button('Next').tap();
+      await registry.getByText('11–11 of 11').waitFor();
+      assert.equal(await registry.locator('article').count(), 1);
+      await find.fill('%');
+      await registry.getByText('No matching patient records.').waitFor();
+      await page.goto(origin + '/operations?tab=Patients&fromClaim=' + paging.claim);
+      await registry.getByText('Selected claim').waitFor();
+      await button('Next').tap();
+      await registry.getByText('11–11 of 11').waitFor();
+      await button('Previous').tap();
+      await registry.getByText('Selected claim').waitFor();
+      await paging.receive();
+      await button('Next').tap();
+      await registry.getByText(/claim history changed/).waitFor();
+      assert.equal(await registry.locator('article').count(), 0);
+      await checkPhonePanel(page, registry);
+      await button('Refresh records').tap();
+      await registry.getByText('Claim history · 12').waitFor();
+      await registry.getByText('Selected claim').waitFor();
+      await button('Next').tap();
+      await registry.getByText('11–12 of 12').waitFor();
+      assert.ok(
+        requests.length >= 7 && requests.every((url) => url === origin + '/api/patients/search'),
+      );
+      return;
+    }
+    if (familyId) {
+      await page.goto(origin + '/operations?tab=Patients');
+      const registry = page.getByRole('region', { name: 'Claims patient registry' });
+      const find = registry.getByLabel('Find a patient or claim');
+      await find.fill('Riley Example');
+      await registry.getByText('Claim history · 5').waitFor();
+      const patients = await (await page.request.get(origin + '/api/patients')).json();
+      const person = patients.find((p) => p.name === 'Riley Example');
+      await checkPhonePanel(page, registry);
+      await find.fill(person.claims[1].id);
+      await registry.getByText('Claim history · 1').waitFor();
+      await registry.getByText(person.id).waitFor();
+      await find.fill('Avery Example');
+      await registry.getByText('Claim history · 1').waitFor();
+      await registry.getByText('Submitted payer (837) · SYN-P · Unverified').waitFor();
+      await checkResizing(page, registry);
+      await registry.getByRole('link', { name: 'Open receipt' }).click();
+      await page
+        .getByRole('dialog')
+        .getByText(/6 claims/)
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      const dialog = page.getByRole('dialog');
+      const filter = dialog.getByLabel('Claims for');
+      await checkResizing(page, dialog);
+      await filter.selectOption({ label: 'Riley Example (5)' });
+      assert.equal(await dialog.locator('summary').count(), 5);
+      await dialog.locator('summary').first().tap();
+      await dialog.locator('details[open]').getByText('Patient · Dependent child').waitFor();
+      await dialog
+        .locator('details[open]')
+        .getByText(/Subscriber · Avery Example/)
+        .waitFor();
+      await dialog.getByText('Reviewer hold · Possible duplicate').waitFor();
+      await dialog.getByText('Rejected at intake · Duplicate').waitFor();
+      await dialog.getByText('Rejected at intake · Invalid NPI').waitFor();
+      await checkPhonePanel(page, dialog);
+      const focused = page.waitForResponse((response) =>
+        response.url().endsWith('/api/patients/search'),
+      );
+      await dialog.getByRole('link', { name: 'View patient history across runs' }).tap();
+      const result = await (await focused).json();
+      assert.equal(result.total, 1);
+      assert.deepEqual(result.profile, person);
+      await registry.getByText(person.id, { exact: true }).waitFor();
+      await registry.getByText('Claim history · 5').waitFor();
+      assert.equal(await registry.locator('article').count(), 5);
+      assert.equal(await registry.getByText('Avery Example').count(), 0);
+      await checkPhonePanel(page, registry);
+      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      await filter.selectOption({ label: 'Avery Example (1)' });
+      await dialog.locator('summary').tap();
+      await dialog.getByText('Patient · Subscriber').waitFor();
+      await checkPhonePanel(page, dialog);
+      const history = dialog.getByRole('link', { name: 'View patient history across runs' });
+      const target = await history.getAttribute('href');
+      await history.tap();
+      await registry.getByText('Avery Example', { exact: true }).waitFor();
+      await registry.getByText('Claim history · 1').waitFor();
+      let reads = 0;
+      await page.route('**/api/patients**', (route) => {
+        reads++;
+        return route.abort();
+      });
+      const signIn = await page.request.post(origin + '/api/session', {
+        headers: { 'x-synthetic-operator': 'reviewer', 'x-synthetic-run': '1' },
+      });
+      assert.equal(signIn.status(), 200);
+      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      await filter.selectOption({ label: 'Avery Example (1)' });
+      await dialog.locator('summary').tap();
+      await dialog.getByText('Patient · Subscriber').waitFor();
+      assert.equal(await history.count(), 0);
+      await page.goto(origin + target);
+      await page.getByText('Patient history requires registry access.').waitFor();
+      assert.equal(reads, 0);
+      return;
+    }
+    await page.goto(origin + '/demo/intake?receipt=' + original.id);
+    await page.getByRole('dialog').getByText('3 claims · $1,250.00 billed').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    for (const receipt of [original, duplicate]) {
+      await page.getByLabel('Search receipt ID').fill(receipt.id);
+      await page.getByRole('button', { name: receipt.id, exact: true }).tap();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByText('3 claims · $1,250.00 billed').waitFor();
+      if (receipt.duplicateOf) await dialog.getByText(/Showing the original receipt/).waitFor();
+      for (const claim of ['Claim A · 837P', 'Claim B · 837P', 'Claim C · 837I']) {
+        await dialog.locator('summary').filter({ hasText: claim }).tap();
+      }
+      assert.equal(await dialog.getByText('Intake passed').count(), 3);
+      await dialog.getByText('Line 2 · LAB').waitFor();
+      await dialog.getByText('Transaction 02 · Claim segment 11').waitFor();
+      assert.equal(await dialog.locator('pre').count(), 0);
+      await checkPhonePanel(page, dialog);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      await page.setViewportSize({ width: 320, height: 760 });
+    }
+    console.log(
+      'Original and duplicate mixed detail, all claims, service lines and mobile dialog passed.',
+    );
+  } finally {
+    await browser?.close();
+    await web?.close();
+    server.close();
+    server.closeAllConnections();
+  }
+}

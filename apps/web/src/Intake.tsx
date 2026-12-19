@@ -1,35 +1,58 @@
+import { useWorkspaceEvidence } from './commandAccess.js';
+import { PatientHistoryLink } from './Patients.js';
+import { label as reasonLabel, human, notes } from './ReviewReason.js';
 import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { IntakeResponse, ReceivedFile } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
-async function readReceipts() {
-  const response = await fetch('/api/intake');
-  if (!response.ok) throw new Error('Intake unavailable');
-  return IntakeResponse.parse(await response.json()).receipts;
-}
+const filters = ['All receipts', 'Unique files', 'Duplicates', 'Control conflicts'] as const;
 
-const filters = ['All receipts', 'Unique files', 'Duplicates'] as const;
-
-export function Intake() {
+export function Intake({ canBrowse }: { canBrowse: boolean }) {
+  const { read } = useWorkspaceEvidence();
   const query = useQuery({
     queryKey: ['intake', 'receipts'],
-    queryFn: readReceipts,
+    queryFn: async ({ signal }) => {
+      const response = await read('/api/intake', { signal });
+      if (!response.ok) throw new Error('Intake unavailable');
+      return IntakeResponse.parse(await response.json()).receipts;
+    },
     refetchInterval: 10000,
     retry: 1,
   });
   const [filter, setFilter] = useState<number>(0);
+  const [params, setParams] = useSearchParams();
+  const linked = params.get('receipt');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [selected, select] = useState<Receipt>();
   const rows = query.data ?? [];
+  useEffect(() => {
+    if (!linked || !query.data) return;
+    const match = query.data.find((r) => r.id === linked);
+    if (match) {
+      setSearch(match.id);
+      select(match);
+    }
+    setParams(
+      (current) => {
+        current.delete('receipt');
+        return current;
+      },
+      { replace: true },
+    );
+  }, [linked, query.data, setParams]);
+  const current = rows.find((r) => r.id === selected?.id);
+  const reference = current?.testControl?.conflictWith ?? current?.duplicateOf;
+  const original = reference ? rows.find((r) => r.id === reference) : undefined;
+  const conflicts = rows.filter((r) => r.testControl?.conflictWith).length;
   const duplicates = rows.filter((r) => r.duplicateOf).length;
-  const counts = [rows.length, rows.length - duplicates, duplicates];
+  const counts = [rows.length, rows.length - duplicates - conflicts, duplicates, conflicts];
   const visible = rows.filter(
     (r) =>
-      (filter === 0 || (filter === 2) === !!r.duplicateOf) &&
+      (filter === 0 || filter === (r.duplicateOf ? 2 : r.testControl?.conflictWith ? 3 : 1)) &&
       r.id.includes(search.trim().toLowerCase()),
   );
   const offset = Math.min(page, Math.max(0, Math.ceil(visible.length / 10) - 1)) * 10;
@@ -41,8 +64,11 @@ export function Intake() {
   return (
     <section className="intake">
       <h2>File intake</h2>
-      {selected && <FileDetail row={selected} dismiss={() => select(undefined)} />}
-      <p>Select a receipt to inspect its synthetic claim and verified file text.</p>
+      {current && (
+        <FileDetail key={current.id} canBrowse={canBrowse} row={current} original={original}
+          openOriginal={() => select(original)} dismiss={() => select(undefined)} />
+      )}
+      <p>Select a receipt to inspect its synthetic claims and available file details.</p>
       {query.isError && (
         <div role="alert" className="panel empty">
           {query.data ? 'Showing the last available receipts.' : 'Receipts are unavailable.'} Check
@@ -60,7 +86,7 @@ export function Intake() {
               <button
                 key={label}
                 aria-pressed={filter === index}
-                className={'card tone' + [1, 3, 0][index]}
+                className={'card tone' + [1, 3, 0, 2][index]}
                 onClick={() => show(index, search)}
               >
                 <span className="tile">
@@ -146,9 +172,9 @@ export function Intake() {
                           </td>
                           <td>{row.size.toLocaleString('en-US')} bytes</td>
                           <td>
-                            <span className={'badge ' + (row.duplicateOf ? 'tone0' : 'tone3')}>
+                            <span className={'badge ' + (row.duplicateOf ? 'tone0' : row.testControl?.conflictWith ? 'tone2' : 'tone3')}>
                               <i />
-                              {row.duplicateOf ? 'Duplicate' : 'Archived'}
+                              {row.duplicateOf ? 'Duplicate' : row.testControl?.conflictWith ? 'Control reused' : 'Archived'}
                             </span>
                             {row.duplicateOf && (
                               <button
@@ -195,24 +221,50 @@ export function Intake() {
 
 type Receipt = IntakeResponse['receipts'][number];
 
-export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void }) {
+export function FileDetail({
+  canBrowse,
+  row,
+  original,
+  openOriginal,
+  dismiss,
+}: {
+  canBrowse: boolean;
+  row: Receipt | Pick<Receipt, 'id'>;
+  original?: Receipt | undefined;
+  openOriginal?: () => void;
+  dismiss: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const { read, confirm } = useWorkspaceEvidence();
+  const control = 'testControl' in row ? row.testControl : undefined;
   const [raw, setRaw] = useState(false);
   const query = useQuery({
     queryKey: ['received-file', row.id],
-    queryFn: async () => {
-      const res = await fetch('/api/intake/' + row.id);
+    enabled: !control,
+    queryFn: async ({ signal }) => {
+      const res = await read('/api/intake/' + row.id, { signal });
       if (!res.ok) throw Error('Unavailable');
-      return ReceivedFile.nullable().parse(await res.json());
+      const detail = ReceivedFile.nullable().parse(await res.json());
+      await confirm(signal);
+      return detail;
     },
     retry: false,
     gcTime: 0,
   });
-  const file = query.data;
+  const verified = control || query.isError ? undefined : query.data;
+  const mixed = verified?.format === 'MIXED_837' ? verified : null;
+  const file = verified?.format === 'MIXED_837' ? undefined : verified;
   const c = file?.claim;
+  const [patient, choosePatient] = useState('');
+  const people = new Map(
+    mixed?.claims.map((item) => [
+      item.claimsPatientId,
+      item.syntheticParties?.patient.name ?? item.claimsPatientId.slice(0, 8),
+    ]),
+  );
   return (
     <dialog ref={ref} className="received-file" aria-labelledby="file-heading" onCancel={dismiss}>
       <button
@@ -227,12 +279,35 @@ export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void
       </button>
       <h2 id="file-heading">Received file</h2>
       <code>{row.id}</code>
-      <p>
-        {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
-      </p>
-      {row.duplicateOf && <p>Duplicate of {row.duplicateOf} · Showing the original claim.</p>}
-      {query.isPending && <p role="status">Checking receipt…</p>}
-      {(query.isError || file === null) && (
+      {'receivedAt' in row && (
+        <p>
+          {new Date(row.receivedAt).toLocaleString()} · {row.size} bytes
+        </p>
+      )}
+      {'duplicateOf' in row && row.duplicateOf && (
+        <p>Duplicate of {row.duplicateOf} · Showing the original receipt.</p>
+      )}
+      {control && (
+        <section aria-label="Interchange check">
+          <h3>{control.conflictWith ? 'Control number reused' : 'Original interchange registered'}</h3>
+          {control.conflictWith ? (
+            <>
+              <p>Two different 837 files used the same control number for the same sender and receiver.</p>
+              <dl>
+                <div><dt>File comparison</dt><dd>Content differs</dd></div>
+                <div><dt>Original receipt</dt><dd>{control.conflictWith}</dd></div>
+                {original && <div><dt>Original received</dt><dd>{new Date(original.receivedAt).toLocaleString()} · {original.size} bytes</dd></div>}
+              </dl>
+              <p>Review the original with the intake team before requesting a corrected file. This test check stopped before claim creation. No response was sent.</p>
+            </>
+          ) : (
+            <p>This receipt registered the control number for this sender and receiver. Claim details have not been mapped.</p>
+          )}
+        </section>
+      )}
+      {original && openOriginal && <button className="receipt-original" onClick={openOriginal}>Open original receipt</button>}
+      {!control && query.isPending && <p role="status">Checking receipt…</p>}
+      {!control && (query.isError || file === null) && (
         <p>
           {query.isError
             ? 'Could not verify this file. File text is hidden.'
@@ -242,11 +317,115 @@ export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void
           </button>
         </p>
       )}
+      {mixed && (
+        <section className="indexed-claims" aria-label="Indexed claims">
+          <h3>
+            {mixed.claims.length} claims ·{' '}
+            {money(mixed.claims.reduce((sum, c) => sum + c.billedCents, 0))} billed
+          </h3>
+          <p>
+            Mixed synthetic 837 · Archived for review only. These claims have not entered pricing or
+            payment.
+          </p>
+          <label className="receipt-patient">
+            Claims for
+            <select value={patient} onChange={(event) => choosePatient(event.target.value)}>
+              <option value="">All patients ({people.size})</option>
+              {[...people].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name} ({mixed.claims.filter((c) => c.claimsPatientId === id).length})
+                </option>
+              ))}
+            </select>
+          </label>
+          {mixed.claims
+            .filter((c) => !patient || c.claimsPatientId === patient)
+            .map((claim) => (
+              <details key={claim.segment}>
+                <summary>
+                  Claim {claim.claimReference} · {claim.type} · {money(claim.billedCents)}
+                  {claim.syntheticParties && (
+                    <span className="receipt-name">
+                      {claim.syntheticParties.patient.name} · {claim.lines[0].serviceDate}
+                    </span>
+                  )}
+                  <span className={'intake-result ' + claim.intake.status}>
+                    {claim.intake.status === 'passed'
+                      ? 'Intake passed'
+                      : claim.intake.status === 'held'
+                        ? 'Reviewer hold'
+                        : 'Rejected at intake'}
+                    {claim.intake.reasons.length > 0 &&
+                      ' · ' + reasonLabel(claim.intake.reasons[0])}
+                  </span>
+                </summary>
+                <p>
+                  Transaction {claim.transaction} · Claim segment {claim.segment}
+                </p>
+                {claim.syntheticParties && (
+                  <>
+                    <h4>
+                      Patient ·{' '}
+                      {claim.syntheticParties.relationship === 'Self'
+                        ? 'Subscriber'
+                        : 'Dependent child'}
+                    </h4>
+                    <p>
+                      {claim.syntheticParties.patient.name} · Born{' '}
+                      {claim.syntheticParties.patient.birthDate} ·{' '}
+                      {claim.syntheticParties.patient.sex}
+                      <br />
+                      {claim.syntheticParties.patient.address}
+                    </p>
+                    <h4>Coverage</h4>
+                    <p>
+                      Subscriber · {claim.syntheticParties.subscriber.name}
+                      <br />
+                      Subscriber ID · {claim.syntheticParties.subscriberId}
+                      <br />
+                      Group · {claim.syntheticParties.groupNumber}
+                      <br />
+                      Submitted payer · {claim.syntheticParties.payer} · Unverified
+                    </p>
+                  </>
+                )}
+                <dl className="receipt-ids">
+                  <div>
+                    <dt>Claims patient ID</dt>
+                    <dd>{claim.claimsPatientId}</dd>
+                  </div>
+                  <div>
+                    <dt>Claim ID</dt>
+                    <dd>{claim.claimId}</dd>
+                  </div>
+                </dl>
+                {canBrowse && <PatientHistoryLink onNavigate={dismiss} claimId={claim.claimId} />}
+                {claim.intake.reasons.map((reason) => (
+                  <p key={reason}>
+                    {notes[reason]?.[1] ?? reasonLabel(reason)} <strong>Next step</strong> ·{' '}
+                    {notes[reason]?.[2] ?? 'Review the original claim.'}
+                  </p>
+                ))}
+                {claim.intake.matchedSegment !== null && (
+                  <p>Earlier match · Claim segment {claim.intake.matchedSegment} in this file</p>
+                )}
+                {claim.lines.map((line) => (
+                  <p key={line.lineNo}>
+                    <strong>
+                      Line {line.lineNo} · {line.code}
+                    </strong>{' '}
+                    · {line.serviceDate} · {line.units} units · {money(line.billedCents)}
+                  </p>
+                ))}
+              </details>
+            ))}
+        </section>
+      )}
       {file && (
         <>
           <p>
             <strong>{file.format === '837' ? 'S3 demo · 837' : 'Local run · JSON with 837'}</strong>{' '}
-            · {file.scenario} · {file.state} {file.reasons.join(', ')}
+            · {file.scenario} · {human(file.state)} {file.reasons.map(reasonLabel).join(', ')}
           </p>
           <div className="file-options">
             {['Parsed claim', 'File text'].map((label, i) => (
@@ -270,8 +449,10 @@ export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void
               <code>{c.claimReference}</code>
               <dl>
                 {Object.entries({
+                  'Claims patient ID': file.claimsPatientId,
+                  'Claim ID': file.claimId,
                   Member: c.memberId,
-                  Payer: c.payerId,
+                  'Submitted payer (837)': c.payerId,
                   'Billing NPI': c.billingNpi,
                   'Bill type': c.billType,
                   ISA13: c.source.interchange,
@@ -287,6 +468,9 @@ export function FileDetail({ row, dismiss }: { row: Receipt; dismiss: () => void
                     ),
                 )}
               </dl>
+              {canBrowse && file.claimId && file.claimsPatientId && (
+                <PatientHistoryLink onNavigate={dismiss} claimId={file.claimId} />
+              )}
               <h3>Service lines</h3>
               {c.lines.map((l) => (
                 <p key={l.lineNo}>

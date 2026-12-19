@@ -4,11 +4,12 @@ import {
   Alerts,
   FrameworkStatusSchema,
   IntakeResponse,
+  Overview,
 } from '@rez-claims/contracts';
 
-async function read(path, schema) {
+async function read(path, schema, timeout = 5000) {
   const response = await fetch('http://127.0.0.1:4311/api/' + path, {
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(timeout),
     redirect: 'error',
   });
   if (!response.ok) throw new Error();
@@ -35,6 +36,14 @@ try {
   }
   step = 'synthetic_configuration';
   await read('status', FrameworkStatusSchema);
+  step = 'review_queue';
+  const started = Date.now();
+  const queue = await read('operations', Overview, 35000);
+  const queueMs = Date.now() - started;
+  if (queue.rows.some((row) => row.version === undefined)) {
+    step = 'review_queue_api_version';
+    throw new Error();
+  }
   step = 'intake';
   const { receipts } = await read('intake', IntakeResponse);
   step = 'alerts';
@@ -81,7 +90,16 @@ try {
     ]),
   );
   if (Object.values(counts).some((n) => !Number.isSafeInteger(n) || n < 0)) throw new Error();
+  // Counts can overlap. A missing approval can also invalidate the 835 history.
+  const evidence = {
+    reservationConflicts: queue.rows.filter((r) => r.reservationIssue).length,
+    missingBatchApprovals: queue.rows.filter((r) => r.missingBatchApproval).length,
+    missingPaymentActors: queue.rows.filter((r) => r.missingPaymentActor).length,
+    remittanceConflicts: queue.rows.filter((r) => r.responseIssue).length,
+    approvalAuditConflicts: queue.rows.filter((r) => r.approvalAuditIssue).length,
+  };
   const review =
+    Object.values(evidence).some((count) => count > 0) ||
     alerts.total > 0 ||
     counts.responseVerificationFailures > 0 ||
     counts.bankMismatches > 0 ||
@@ -96,8 +114,13 @@ try {
     JSON.stringify({
       status: review ? 'review' : 'healthy',
       mode: 'synthetic',
+      queueClaims: queue.rows.length,
+      queueRuns: queue.runs.length,
+      queueMs,
       receipts: receipts.length,
       activeAlerts: alerts.total,
+      archivedRepliesToConfirm: queue.rows.filter((r) => r.pendingReply && !r.responseIssue).length,
+      ...evidence,
       duplicates: receipts.filter((r) => r.duplicateOf).length,
       ...counts,
     }),

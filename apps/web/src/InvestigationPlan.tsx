@@ -1,0 +1,419 @@
+import { comparisonAdvice, comparisonWarning } from './ComparisonEvidence.js';
+import { InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
+import { useState, type ReactNode } from 'react';
+import {
+  allowed,
+  investigationDraft,
+  investigationPrefix,
+  ownsEscalation,
+  type Claim,
+  type LocalRuns,
+  type LocalCommand,
+  type Operator,
+} from '@rez-claims/contracts';
+import { Link } from 'react-router-dom';
+import { remittanceGuidance } from './remittanceProblem.js';
+import { human, notes, suggestedRoles } from './ReviewReason.js';
+
+type Local = LocalRuns[number]['claims'][number];
+
+type Update = Extract<LocalCommand, { action: 'review_update' }>;
+export type InvestigationContext =
+  | {
+      kind: 'demo';
+      claim: Claim;
+      disabled: boolean;
+      escalate: () => void;
+      notice: ReactNode;
+      manualEscalation: ReactNode;
+      leaveOnHold: ReactNode;
+      review?: { proposal: string; comparison: ReactNode; control: ReactNode };
+    }
+  | {
+      kind: 'local';
+      batch: string;
+      editing: boolean;
+      saved: boolean;
+      openSpecialist: () => void;
+      acceptNote: (command?: Update) => void;
+      claim: Local;
+      earlier: Local | undefined;
+      role: Operator;
+      disabled: boolean;
+      submit: (command: Update) => void;
+    };
+
+function investigationBlocker(c: Local) {
+  if (c.referenceIssues?.length || !c.personId)
+    return 'Operations must verify the patient link and reference records against the original claim.';
+  if (c.acknowledgmentIssue)
+    return 'Operations must compare the original receipt with the intake acknowledgments.';
+  if (c.responseIssue)
+    return (
+      remittanceGuidance(c.responseProblem)[1] +
+      (c.missingAcceptance ? ' Operations must also locate the original 999.' : '')
+    );
+  if (c.bankIssue || c.approvalAuditIssue || c.payment !== 'NONE')
+    return 'Finance must verify the approval and payment history before further review.';
+  if (c.documents.some((d) => !d.sent || d.failed || d.kind === '835'))
+    return 'Operations must check document delivery and the outbound history.';
+  if (!c.submission || !c.review || !pricingMatches(c))
+    return 'Compare the original 837 with the recorded service lines in Operations.';
+  if (
+    !c.review.evidence?.length ||
+    c.review.evidence.length !== c.submission.lines.length ||
+    c.submission.lines.some((l, i) => l.serviceDate !== c.review?.evidence?.[i]?.date)
+  )
+    return 'Verify the dated roster with Benefits for each service line before proceeding.';
+  const warning = comparisonWarning(c);
+  if (warning) return warning;
+  if (c.scenario === 'possible-duplicate')
+    return comparisonAdvice(c) ?? 'A claims reviewer must compare both encounters before clearing the duplicate flag.';
+  // A missing fee entry also produces the derived PRICING_REQUIRED hold.
+  if (c.reasons.filter((r) => r !== 'PRICING_REQUIRED').length > 1)
+    return 'Review each open finding with the assigned team before choosing a referral.';
+}
+
+function planState(context: InvestigationContext) {
+  const local = context.kind === 'local' ? context.claim : undefined;
+  const demo = context.kind === 'demo' ? context.claim : undefined;
+  const draft = local && investigationDraft(local.reasons, local.escalated, local.owner);
+  const owner = draft?.owner;
+  const blocker = local && investigationBlocker(local);
+  const blocked = !!blocker;
+  const authorized =
+    context.kind === 'demo' ||
+    (context.claim.escalated
+      ? ownsEscalation(context.role, context.claim.owner)
+      : allowed(context.role, 'approve'));
+  const note = draft?.note;
+  const canSend =
+    !!draft && !blocked && !(context.kind === 'local' && (context.editing || context.saved));
+  const demoEscalation = !demo?.resolved && demo?.flowActions.includes('Escalate review');
+  function nextStep() {
+    if (context.kind === 'demo') {
+      if (demoEscalation) return 'Ask a specialist to review this claim.';
+      return context.review?.proposal ?? 'Check the claim evidence with the assigned team.';
+    }
+    if (blocker) return 'Unable to resolve from the available evidence. ' + blocker;
+    if (context.editing) return 'Continue your specialist note. Your draft has been preserved.';
+    if (context.saved)
+      return 'Specialist note saved. Keep the escalation open until the team verifies the finding.';
+    if (!canSend) {
+      const teams = suggestedRoles(context.claim.reasons);
+      if (
+        context.claim.escalated &&
+        teams.length === 1 &&
+        context.claim.owner !== teams[0]!.toUpperCase()
+      )
+        return (
+          'Unresolved · ' +
+          teams[0] +
+          ' needs to review this finding. Check the request and transfer it with your note.'
+        );
+      return 'Review the evidence manually. No single specialist action is available.';
+    }
+    return context.claim.escalated
+      ? 'Unresolved · ' +
+          human(owner!) +
+          ' follow-up required. Record the finding and keep this escalation open.'
+      : 'Escalate to ' + human(owner!) + '.';
+  }
+  const proposal = nextStep();
+  return {
+    local,
+    demo,
+    draft,
+    owner,
+    blocked,
+    authorized,
+    note,
+    canSend,
+    demoEscalation,
+    proposal,
+  };
+}
+
+export function investigationSummary(context: InvestigationContext) {
+  const { demoEscalation, draft, blocked, authorized, proposal } = planState(context);
+  const referral = demoEscalation || (authorized && !blocked && draft?.operation === 'ESCALATE');
+  return {
+    action: referral ? 'Escalate with AI' : 'Investigate with AI',
+    proposal: authorized ? proposal : 'Review the evidence with the assigned team.',
+  };
+}
+
+export function InvestigationPlan({
+  context,
+  close,
+}: {
+  context: InvestigationContext;
+  close: (toSpecialist?: boolean) => void;
+}) {
+  const [step, set] = useState<'review' | 'approved' | 'declined'>('review');
+  const {
+    local,
+    demo,
+    draft,
+    owner,
+    blocked,
+    authorized,
+    note,
+    canSend,
+    demoEscalation,
+    proposal,
+  } = planState(context);
+  const displayNote = step === 'review' && note?.startsWith(investigationPrefix)
+    ? note.slice(investigationPrefix.length)
+    : note;
+  const confirm = demoEscalation
+    ? 'Send demo escalation'
+    : local && canSend
+      ? local.escalated
+        ? 'Save specialist note'
+        : 'Send escalation to ' + human(owner!)
+      : null;
+  const review = context.kind === 'demo' && !demoEscalation ? context.review : undefined;
+  const actionable = !!confirm || !!review;
+  const command: Update | undefined =
+    context.kind === 'local' && authorized && canSend && draft && local?.submission && local.review
+      ? {
+          id: local.id,
+          version: local.version,
+          action: 'review_update',
+          ...draft,
+          investigation: {
+            source: local.submission.source.sha256,
+            roster: local.review.roster,
+            schedule: local.review.schedule,
+          },
+        }
+      : undefined;
+  function decide(value: typeof step) {
+    if (context.kind === 'local' && local?.escalated) {
+      context.acceptNote(
+        value === 'approved' && command?.operation === 'NOTE' ? command : undefined,
+      );
+    }
+    set(value);
+  }
+  function apply() {
+    if (step !== 'approved' || !confirm || !authorized || context.disabled) return;
+    if (context.kind === 'demo') {
+      context.escalate();
+      return;
+    }
+    if (!command) return;
+    close();
+    context.submit(command);
+  }
+  const specialist = context.kind === 'local' && local?.escalated && authorized;
+  const manualAction = (
+    <button type="button" disabled={context.disabled} onClick={() => close(!!specialist)}>
+      {specialist
+        ? context.editing
+          ? 'Continue specialist note'
+          : context.saved
+            ? 'Write specialist follow-up'
+            : 'Open specialist review'
+        : 'Continue manual review'}
+    </button>
+  );
+  const fallback = context.kind === 'local' && (
+    <div className="plan-actions">
+      {local &&
+      (local.responseIssue ||
+        local.bankIssue ||
+        local.approvalAuditIssue ||
+        local.payment !== 'NONE') ? (
+        <Link
+          className="claim-button"
+          to={'/operations?tab=Payments&run=' + context.batch + '&claim=' + local.id}
+        >
+          Review payment evidence
+        </Link>
+      ) : (
+        local?.claim === 'HELD' && (
+          <Link
+            className="claim-button"
+            to={'/operations?tab=Exceptions&run=' + context.batch + '&claim=' + local.id}
+          >
+            Review exception
+          </Link>
+        )
+      )}
+      {manualAction}
+    </div>
+  );
+  return (
+    <div className="investigation-plan">
+      <p>
+        {demo
+          ? 'Demo · Scripted claim evidence. Actions stay in this walkthrough.'
+          : 'Local Claims · Recorded synthetic checks.'}{' '}
+        No live AI request.
+      </p>
+      <strong>Suggested action</strong>
+      <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
+      {local &&
+        (blocked || !canSend) &&
+        local.reasons
+          .filter((r) => r !== 'PRICING_REQUIRED' && notes[r])
+          .map((r) => (
+            <p key={r}>
+              <strong>{notes[r]![0]} · </strong>
+              {notes[r]![2]}
+            </p>
+          ))}
+      <InvestigationEvidence
+        source={context.claim}
+        earlier={context.kind === 'local' ? context.earlier : undefined}
+        decision={
+          blocked || !authorized || !actionable
+            ? undefined
+            : demoEscalation
+              ? 'if a specialist needs to verify the sample finding before this claim can proceed.'
+              : local && canSend
+                ? local.escalated
+                  ? 'if the draft note accurately describes the remaining check for the assigned team.'
+                  : owner === 'BENEFITS'
+                    ? 'if the dated roster discrepancy needs Benefits to verify coverage or the provider.'
+                    : 'if Pricing needs to verify which rate applies to the submitted service and date.'
+                : demo?.flowActions.includes('Approve claim')
+                  ? 'if the recorded finding resolves the hold and the priced lines reconcile.'
+                  : demo?.reason === 'Potential duplicate'
+                    ? 'if the earlier and current 837 show separate encounters. Check the visit times in Show evidence.'
+                    : 'if the proposed manual check addresses the remaining question.'
+        }
+      />
+      {review?.comparison}
+      {context.kind === 'demo' && context.notice}
+      {local && canSend && authorized && step !== 'declined' && (
+        <section className="specialist-finding">
+          {local.escalated ? (
+            <>
+              <label>
+                <strong>Specialist note draft</strong>
+                <textarea value={displayNote} rows={6} readOnly />
+              </label>
+              <small>
+                {step === 'approved' ? 'Ready to save' : 'Preview only'} · Saving keeps this
+                escalation with {human(owner!)}. No outside request is sent.
+              </small>
+            </>
+          ) : (
+            <>
+              <strong>Draft note</strong>
+              <p>{displayNote}</p>
+            </>
+          )}
+        </section>
+      )}
+      {blocked ? (
+        <>
+          <p role="status">
+            Assisted updates paused. Check the original claim, service dates and review flags with
+            the assigned team.
+          </p>
+          {fallback}
+        </>
+      ) : !authorized ? (
+        <p>Read only. The responsible reviewer or specialist must decide.</p>
+      ) : !actionable ? (
+        context.kind === 'local' ? (
+          <>
+            {context.saved || context.editing ? null : (
+              <p role="status">
+                Confirm the responsible team before recording a finding. Use manual review to route
+                the claim.
+              </p>
+            )}
+            {fallback}
+          </>
+        ) : (
+          <>
+            <p role="status">
+              The sample evidence cannot resolve this issue. Keep the claim with the assigned team
+              for review.
+            </p>
+            {context.manualEscalation || context.leaveOnHold}
+          </>
+        )
+      ) : (
+        <>
+          {step === 'review' && (
+            <>
+              <p>This decision applies only to the suggested step. The claim remains unchanged.</p>
+              <div className="plan-actions">
+                <button
+                  type="button"
+                  disabled={context.disabled}
+                  onClick={() => decide('approved')}
+                >
+                  Approve suggestion
+                </button>
+                <button
+                  type="button"
+                  disabled={context.disabled}
+                  onClick={() => decide('declined')}
+                >
+                  Decline suggestion
+                </button>
+              </div>
+            </>
+          )}
+          {step === 'approved' && (
+            <>
+              <p role="status">
+                {command?.operation === 'NOTE' ? 'Specialist note filled in. ' : 'Plan accepted. '}
+                {confirm
+                  ? 'Confirm below to record the action.'
+                  : 'Confirm your decision below to update this Demo claim.'}{' '}
+                Claim approval and payment remain separate.
+              </p>
+              <div className="plan-actions">
+                {review?.control}
+                {confirm && (
+                  <button type="button" disabled={context.disabled} onClick={apply}>
+                    {confirm}
+                  </button>
+                )}
+                <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
+                  Reconsider
+                </button>
+              </div>
+            </>
+          )}
+          {step === 'declined' && (
+            <>
+              <p role="status">Suggestion declined. The claim is unchanged.</p>
+              {context.kind === 'demo' && (
+                <p>
+                  {demoEscalation
+                    ? context.review?.proposal
+                    : context.manualEscalation
+                      ? 'Send the claim back to a specialist for another review. Approval and payment will stay on hold.'
+                      : 'The assigned team keeps this hold. Return to the queue or review the evidence again.'}
+                </p>
+              )}
+              <div className="plan-actions">
+                {context.kind === 'demo' ? (
+                  demoEscalation ? (
+                    context.review?.control
+                  ) : (
+                    context.manualEscalation || context.leaveOnHold
+                  )
+                ) : (
+                  manualAction
+                )}
+                <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
+                  Review suggestion again
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

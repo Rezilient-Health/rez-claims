@@ -1,0 +1,74 @@
+.flow-detail .audit-trigger {
+  min-height: 44px;
+}
+.claim-trail {
+  padding: 0 clamp(14px, 4vw, 24px) 24px;
+  color: var(--rez-primary);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.trail-heading,
+.trail-controls,
+.claim-trail li > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.trail-heading {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 12px 0;
+  border-bottom: 1px solid #dae6f1;
+}
+.claim-trail :is(button, select, summary, a) {
+  cursor: pointer;
+  min-height: 44px;
+}
+.claim-trail a,
+.claim-trail summary {
+  display: block;
+  padding: 10px 0;
+  color: var(--rez-action-blue);
+  font-weight: 600;
+}
+.claim-trail summary {
+  display: list-item;
+}
+.claim-trail input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.claim-trail input,
+.claim-trail select {
+  border-radius: 8px;
+  padding: 8px;
+  border: 1px solid #bfd1ec;
+  background: white;
+  color: inherit;
+}
+.claim-trail :is(small, p, time, .trail-controls) {
+  color: #52677a;
+}
+.claim-trail ol {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.claim-trail li {
+  border: 1px solid #d6e2f1;
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.claim-trail li :is(span, small) {
+  display: block;
+  margin-top: 5px;
+}
+.claim-trail time {
+  font-size: 12px;
+}

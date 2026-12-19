@@ -97,6 +97,7 @@ try {
   await visible('Insufficient funds');
   await click('Run tools');
   await summary('Operational alerts');
+  await p.getByLabel('Alert scope').selectOption('selected');
   await click('Apply thresholds');
   await p.locator('.lab .work-item').filter({ hasText: 'Funding wait' }).first().waitFor();
   await summary('Operational alerts');
@@ -117,7 +118,7 @@ try {
   await summary('Payment register');
   const [download] = await Promise.all([
     p.waitForEvent('download'),
-    p.getByRole('link', { name: /Export full register/ }).click(),
+    p.getByRole('button', { name: /Export full register/ }).click(),
   ]);
   const csv = await readFile(await download.path(), 'utf8');
   assert.match(csv, /11200/);
@@ -159,9 +160,14 @@ try {
     assert.ok(!calls.includes('/api/preview'));
     await p.getByLabel('Search claims').fill(receiptId);
     await p.locator('tbody tr td a').first().click();
+    const launch = p.locator('.local-launch');
+    await launch.waitFor({ state: 'attached' });
+    if (await launch.isVisible()) await launch.click();
     await check('.run-layout .next-step');
     assert.ok(p.url().includes('/runs?batch=') && p.url().includes('&claim='));
     await p.getByText('Settlement and remittance matched.', { exact: true }).waitFor();
+    const closeActions = p.getByRole('button', { name: 'Close claim actions' });
+    if (await closeActions.isVisible()) await closeActions.click();
     await nav('Activity');
     await check('.event');
     assert.ok(!calls.includes('/api/preview'));

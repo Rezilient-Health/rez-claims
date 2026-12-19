@@ -57,4 +57,38 @@ Each disposable exchange uses a temporary JWT issuer and an in-memory session re
 | Finance | Reserve, initiate, settle, reconcile and record the return |
 | Observer | Cannot start a batch |
 
-The operator rehearsal leaves the default browser sandbox and Demo unchanged. User sign-in, identity lifecycle, persistent session storage and actor-level audit attribution still require implementation and review.
+The synthetic verifier in `apps/api/src/employeeAccess.ts` accepts only the disposable lab issuer and audience. Each signed employee session has an independent random workspace key and a maximum five-minute lifetime. The session response contains the role, expiration, mode and workspace key. The key separates cached views and cannot authenticate a request. The server checks the signed credential against the registry on every protected request. It rejects missing, expired or malformed session metadata. The lab lifetime and group names apply only to generated fixtures.
+
+The operator rehearsal leaves the default browser sandbox and Demo unchanged. For signed test commands, the server records the directory fixture’s opaque employee ID and role on the same audit event as the action. The browser cannot provide the ID in a command. The workspace key, token ID and subject are separate from the employee ID. Operations → Audit permits admin and observer searches by full employee ID. Unsigned simulations, prior history and workers remain without individual attribution. The signed drill runs with isolated data. Employee sign-in, directory lifecycle, retention and production audit controls still require review.
+
+Run `node scripts/employee-audit.mjs` with the preview and disposable PostgreSQL available to verify permissions, concurrent approvals, failed reservations and mobile audit search. Restoring an older local handoff now applies migrations only to its disposable copy before starting the worker.
+
+### Changing employees during a claim decision
+
+The browser sends the displayed role and workspace key in `X-Claims-Workspace` for protected claim and report reads, claim decisions, Operations changes, reference imports, connector tests and payment rehearsals. Named simulated sessions also receive a random key when they sign in. The default sandbox and fixed-role previews have no individual session key. The header serves only to catch stale screens. Direct API clients can omit it. Each request still uses the server's session and role checks.
+
+A mismatch returns 401 before dispatch. The browser closes the old workspace, checks access again and displays a notice. Verify the current claim status and evidence before making another decision. A late response from an earlier workspace cannot close the new review. If a request already reached the store, check the audit and payment history before retrying.
+
+Run `node scripts/workspace-action-browser.mjs` with the built web app and disposable PostgreSQL to test a reviewer replacement, a Finance handoff and a delayed rejection. The drill verifies the original claim stays unchanged until a fresh approval and checks the recorded employee.
+
+The signed mobile drill (`node scripts/signed-employee-browser.mjs`) uses a temporary database and a loopback gateway that supplies signed test credentials outside the browser. Two sessions share a role and expiry. The drill verifies that the second session clears the first reviewer’s search and dialog, that revocation removes the workspace on the next check, and that offline expiry removes access. This does not exercise Okta sign-in.
+
+### Receiving evidence after a session change
+
+The browser checks the active session after receiving an 837 detail or a CSV and before showing the file or starting the download. If verification fails, the contents stay hidden. If the session changes, reopen the record or request the export again in the current workspace. A previously downloaded file stays on the device.
+
+Run `node scripts/workspace-evidence-browser.mjs` with the built web app and disposable PostgreSQL. It holds a valid receipt and payment register in transit, replaces the session, tests unavailable verification, and verifies recovery on a phone-sized screen. The test uses the local session endpoint and generated data only.
+
+## Test an unsaved route
+
+An admin or local sandbox operator can open **Operations → Settings**, select a route and choose **Test synthetic route**. The API validates the full profile and runs one isolated check using the selected path and transport. SFTP uses ephemeral keys and a loopback server. The bank uses a fictional account and a local API. The S3 and HTTP adapters use in-memory receivers. The check does not resolve the configured host, access credentials, save the draft, activate a destination or verify partner readiness. The UI clears the result when the draft changes.
+
+### Signed claim dispatch to the loopback bank
+
+The HTTP and SFTP exchange rehearsals pass a loopback bank into the claim store. The signed Finance initiation command checks the original reviewer, reservation, version, fresh pricing, intake evidence and available balance. The API records one authorization per claim before submitting anything. It never holds the batch lock across the bank call. Only the request that commits that authorization may submit. A later request for the same pending claim can only look up its original reference.
+
+A matched acceptance records initiation and permits the configured remittance trigger. An unavailable result leaves the claim reserved. A confirmed rejection keeps the reservation paused for Finance. Preserve the original authorization and investigate the original reference. Never delete an attempt to force another submission. The simulated bank is separate from the standalone Stripe test. Neither the default preview nor the independent Demo connects to an external bank.
+
+Run `node scripts/bank-dispatch-drill.mjs` to exercise an interrupted submission with disposable PostgreSQL. A child process exits after the parent’s test bank accepts the transfer. The next process tests unavailable, absent and mismatched replies before recovering the original payment. The drill also races two signed initiation requests and tests a funding shortfall. All three accepted payments must have one submission, one authorization and one remittance each.
+
+For a connected rehearsal, manual settlement and reconciliation require a fresh settled result for the original claim, exact amount and bank reference. A return requires a returned result with its own matching return reference. The API checks the Finance grant before lookup and again in the posting transaction. Repeating an identical recorded settlement or return does not create a second posting. A pending, unreachable or mismatched bank result leaves the register unchanged. Separate role-only simulations without a connected dispatch retain their manual demo controls.

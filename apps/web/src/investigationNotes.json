@@ -1,0 +1,47 @@
+{
+  "POTENTIAL_DUPLICATE": {
+    "question": "Do the two submissions represent separate encounters?",
+    "check": "Compare encounter identifiers, service times, and service lines across both submissions.",
+    "escalate": "Seek specialist review if the available records cannot distinguish the encounters."
+  },
+  "NOT_ELIGIBLE_ON_DOS": {
+    "question": "Was the member covered on the service date?",
+    "check": "Compare the claim member identifier and service date with the eligibility roster and its coverage dates.",
+    "escalate": "Seek specialist review if roster gaps or conflicting coverage dates leave eligibility unresolved."
+  },
+  "PROVIDER_NOT_ON_LIST": {
+    "question": "Was the billing provider listed on the service date?",
+    "check": "Compare the billing provider identifier and service date with roster identifiers and effective dates.",
+    "escalate": "Seek specialist review if no effective roster entry can be verified for the billing provider."
+  },
+  "CODE_NOT_ON_SCHEDULE": {
+    "question": "Does the schedule in effect on the service date contain an applicable entry?",
+    "check": "Compare the billed code, any modifiers, and service date with schedule entries and effective dates.",
+    "escalate": "Seek specialist review if the effective schedule still yields no applicable entry."
+  },
+  "MANUAL_REVIEW": {
+    "question": "Do the service lines agree with the supporting records?",
+    "check": "Compare each billed service, date, and unit count with the supporting records.",
+    "escalate": "Seek specialist review if the second review identifies a discrepancy the supporting records cannot resolve."
+  },
+  "BILLED_LESS_THAN_ALLOWED": {
+    "question": "Which policy applies when the billed amount is below the contracted allowance?",
+    "check": "Compare the billed amount with the contracted allowance and review the policy effective on the service date.",
+    "escalate": "Seek specialist review if the applicable policy remains unclear or conflicting."
+  },
+  "ZERO_PAY_REVIEW": {
+    "question": "What accounts for the proposed zero amount?",
+    "check": "Compare the recorded reason and calculation with the claim details and supporting records.",
+    "escalate": "Seek specialist review if the records cannot substantiate the reason for the zero amount."
+  },
+  "AMBIGUOUS_CODE_MATCH": {
+    "question": "What distinguishes the two matching pricing rules?",
+    "check": "Compare both rules against the claim code, any modifiers, service date, and documented precedence criteria.",
+    "escalate": "Seek specialist review if both rules remain equally applicable after checking documented precedence."
+  },
+  "BALANCE_ERROR": {
+    "question": "Which amount or adjustment accounts for the difference?",
+    "check": "Recalculate totals from line amounts and recorded adjustments, then compare them with the reported claim totals.",
+    "escalate": "Seek specialist review if a difference remains after tracing the amounts to their source records."
+  }
+}

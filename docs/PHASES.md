@@ -1,6 +1,6 @@
 # Phase plan
 
-**E1.5 employee roles and partner boundaries · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**B2.23 surface archive control conflicts and duplicate links in File intake · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,338 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **B2.23** — Show the original receipt, conflict reason and comparison in File intake.
+- [x] **B2.22** — Check archived 837 controls atomically across concurrent workers and retries.
+- [x] **B2.21** — Test same-size 837 replacement and interrupted archive routing through a worker restart.
+- [x] **B2.20** — Validate sender, receiver, direction and transaction controls against a supplied route before handing an archive to a mapper.
+- [x] **E2.49** — Route outstanding reassessments to the reviewer queue and open changed evidence directly.
+- [x] **E2.48** — Verify both signed findings and their link before and after restoring the synthetic backup.
+- [x] **E2.47** — Show status changes and record an audited reassessment of a historical comparison without clearing the hold.
+- [x] **E2.46** — Identify disputed comparisons in the queue and verify Operations routing and recovery.
+- [x] **E2.45** — Verify signed prior comparisons before and after restoring the synthetic recovery handoff.
+- [x] **E2.44** — Verify saved comparisons against both submissions and the reviewer audit record before showing advice.
+- [x] **E2.43** — Validate prior patient claims and record a reviewer comparison without changing payment or disposition.
+- [x] **B2.19** — Bind envelope-only intake to the trusted batch and scenario and test substitutions before claim creation.
+- [x] **E2.42** — Group exception evidence and validate searchable replay choices against available versions.
+- [x] **B2.18** — Verify generated ISA metadata, paired controls and scalar claim references across single and mixed receipts.
+- [x] **B2.17** — Reject lossy JSON number tokens and test single and mixed receipts through archive replay.
+- [x] **G2.14** — Route posting conflicts to Finance, display the reason on the queue and verify recovery.
+- [x] **G2.13** — Remove blocked payment actions and stale funding proposals. Link reviewers to the affected run and test recovery.
+- [x] **G2.12** — Verify registered and daily reports against ledger evidence before export and test filtered comparisons.
+- [x] **G2.11** — Test 835 preflight, transactional publication and retry against disputed run postings.
+- [x] **G2.10** — Check locked run postings before simulated financial changes and verify independent run isolation.
+- [x] **G2.9** — Compare per-run ledger balances to claim history and show the affected postings in Finance. Verify mobile holds, recovery and isolation.
+- [x] **G2.8** — Compare ledger entries and balances to hand-calculated amounts during duplicate requests, simultaneous reservations, settlement and reversal.
+- [x] **F3.18** — Inventory the verification evidence and provide a packet-specific review record for unresolved partner checks.
+- [x] **F3.17** — Link pending and rejected replies, returns and reservation disputes to scoped evidence and verify independent handoffs.
+- [x] **F3.16** — Show grouped reservation membership and verify each claim retains its own 835 response and Finance status.
+- [x] **F3.15** — Restore pending and confirmed replies after a return. Verify unpaid balances, matching receipts, idempotent decisions and no external effects.
+- [x] **F3.14** — Exercise signed confirmation of archived 999 and TA1 replies after a full return. Keep both review tasks visible without reopening payment.
+- [x] **F3.13** — Keep bank returns and rejected 835 reviews visible to both teams, show each outcome independently and verify that reviews never trigger payment or resubmission.
+- [x] **F3.12** — Show the observed 837, pricing, settlement and 835 amounts beside fixed expectations for both sample types. Flag missing and conflicting evidence without inferring partner acceptance.
+- [x] **H2.61** — Preserve a specialist draft after a failed save within the same review and clear it when another specialist takes over.
+- [x] **H2.60** — Hide suspended claim views until access is verified and preserve work only for the same session.
+- [x] **H2.59** — Bind evidence reads to the displayed workspace and recheck access before opening received files or saving report downloads. Test late mobile handoffs.
+- [x] **H2.58** — Bind pending browser decisions to the displayed workspace and require a fresh decision after access changes. Verify mobile recovery and audit attribution.
+- [x] **H2.57** — Recheck the original session before dispatching synthetic actions and prove delayed requests cannot apply after sign-out or role changes. Require an explicit save after reconnecting for employer and reference drafts.
+- [x] **H2.56** — Recheck session, employee, workspace and role after delayed reporting, registry, audit and claim reads. Verify revocation and recovery.
+- [x] **H2.55** — Pause daily totals and registered comparisons and exports on disputed approved claim evidence. Verify recovery and scope isolation.
+- [x] **G1.27** — Withhold proposals on failed intake, identity, reference or financial checks and verify recovery with isolated fixtures.
+- [x] **H2.54** — Preserve the existing timeline ID, record all commits by Denver day and verify both pages.
+- [x] **C2.27** — Use verified mixed receipt projections for failed and successful specialist checks. Verify claim isolation and mobile controls.
+- [x] **H2.53** — Publish the Claims timeline in Integration and prepare issue-specific work notes with sign-off gaps.
+- [x] **E2.41** — Route claims with missing reservation evidence to Finance, explain each hold, and check the filtered queue against payment records.
+- [x] **E2.40** — Filter by calendar days since receipt, preserve team and escalation filters on return, and test date boundaries and mobile layouts.
+- [x] **H2.52** — Open the assigned specialist form from an unresolved investigation and preserve existing notes. Verify authorization, saved findings and mobile handoff.
+- [x] **H2.51** — Report one Operations alert per completed replay conflict. Show the mismatched checks and scoped audit history. Verify recovery and exclude earlier unverified runs.
+- [x] **H2.50** — Pin new replay starts to their source receipt, scenario, reference versions and audit actor. Verify substitutions fail before intake and cannot redirect reviewer links.
+- [x] **H2.49** — Verify pending and completed replay links, attributed audit and original receipts after restore. Stop processing when replay authorization evidence is missing or inconsistent.
+- [x] **H2.48** — Add a versioned Benefits handoff to the synthetic recovery drill, verify team transfers and repeat protection before and after restart, and show the result in Operations.
+- [x] **E2.39** — Check current escalation history before drafting or recording the same finding after manual notes and team transfers. Verify new escalations independently.
+- [x] **E2.38** — Preview the specialist field in the drawer, explain why assisted work stops and guide the reviewer to the next check without making an automatic update.
+- [x] **H2.47** — Distinguish missing posting actors, publication and reply gaps on held remittances and link to scoped Finance and Operations evidence. Test isolated faults and inspect saved records read-only.
+- [x] **H2.46** — Measure concurrent queue and payment reads, reduce repeated snapshot work and verify access changes and failures with isolated tests.
+- [x] **H2.45** — Show pending 999, TA1, 277CA and 835 deliveries and route overdue reviews by current escalation or technical hold before pagination. Verify transfer and recovery on synthetic claims.
+- [x] **H2.44** — Connect job alerts and review queues to the Operations exception, audit and linked local replay. Verify isolation and recovery with a synthetic worker failure.
+- [x] **H2.43** — Use the recorded dead-letter time, expose attempt counts and safe failure categories in Engineering alerts, and include job events in the claim audit search.
+- [x] **E2.37** — Include recorded replay starts in both claim searches, show the reference versions and preserve role checks, pagination and sibling isolation.
+- [x] **E2.36** — Show the matching replay outcome and link to its claim or remaining exception. Keep sibling scenarios separate and enforce exact duplicate replay exclusion on the server.
+- [x] **G3.34** — Isolate payment export reads from enrollment lookups, bound recovery of connection failures and verify unresolved evidence and session changes still block downloads.
+- [x] **B2.16** — Reject duplicate JSON keys, conflicting companion fields and unsupported envelope fields in generated single and mixed 837s. Verify malformed archives retain receipts without creating claims or patients.
+- [x] **G3.33** — Validate sample benchmark cents, show the comparison basis and coverage per site, and bind employer CSV and preview to the selected reporting period.
+- [x] **H2.42** — Show pending decisions by review area with responsible parties and required evidence in Operations Tests and the JSON download.
+- [x] **G3.32** — Check held register downloads on the refreshed local services and verify Operations and Demo history.
+- [x] **G3.31** — Withhold disputed bank totals and full-register downloads while retaining evidence rows, and verify claim audit checks.
+- [x] **G3.30** — Check registered employer totals, comparisons and scoped downloads for shared references outside the selected runs.
+- [x] **G3.29** — Verify that a shared bank reference blocks every affected daily report even across source and date filters.
+- [x] **G2.7** — Compare deployed Finance alerts to the claim and run in Reports, then verify return navigation and signed Finance access.
+- [x] **G2.6** — Identify missing approval and reservation actors in Finance alerts and open the matching payment evidence.
+- [x] **G2.5** — Compare report filters and posted evidence to the current local overview at phone, tablet and desktop widths.
+- [x] **G2.4** — Filter report exceptions by reason and carry the specific evidence check into the claim payment view.
+- [x] **H2.40** — Reconcile readiness guidance with local approval recovery, investigation, routing and exchange results.
+- [x] **H2.39** — Distinguish verified pending replies from missing, disputed and recorded replies in the pilot handoff for both release timings.
+- [x] **H2.38** — Exercise the role, escalation and payment journeys and refresh the web container without changing PostgreSQL, API or worker.
+- [x] **H2.37** — Verify interrupted refresh, claim navigation, team filters and access changes without reviving an earlier queue or review note.
+- [x] **H2.36** — Refresh local application images, compare paired requests, confirm no data changes and recheck role and mobile flows.
+- [x] **H2.35** — Measure queue and alert contention, prevent redundant database work and verify role and evidence isolation.
+- [x] **F2.51** — Verify signed mobile navigation from a late reply to evidence and stale review recovery.
+- [x] **F2.50** — Distinguish missing and archived replies in alerts and worklists, time the review from receipt and test both transports.
+- [x] **F2.49** — Identify missing evidence by reason and verify the same rules on isolated reservations.
+- [x] **F2.48** — Refresh the application containers only and compare health, review queue, report and Demo before and after.
+- [x] **F2.47** — Match archived reply evidence across independently refreshed views and count outstanding confirmations separately from acknowledged 835s.
+- [x] **F2.46** — Show receipt review separately from bank settlement and verify the register before and after confirmation.
+- [x] **F2.45** — Withdraw the archive audit after opening a restored reply and confirm stale administrator actions cannot record or settle it.
+- [x] **F2.44** — Show the matched receipt and administrator action in place of simulated choices and verify mobile layout.
+- [x] **F2.43** — Recover only the matching archived reply from a restored pending 835 and require the administrator acknowledgment gate.
+- [x] **F2.42** — Restore a disposable exchange database and archives, challenge missing or substituted response evidence and prove safe recovery.
+- [x] **A1.4** — Check the matching Prisma patch set, rebuild, re-audit and verify database, exchange and app behavior.
+- [x] **F2.41** — Show claim, receipt and remittance references together and hide disputed evidence on desktop and mobile.
+- [x] **F2.40** — Record response receipt IDs with claim events and detect missing or conflicting archived evidence before reconciliation.
+- [x] **F2.39** — Run accepted 999, rejected 999 and rejected TA1 replies through both transports with duplicate, conflict and role checks.
+- [x] **F2.38** — Bind synthetic replies to the archived original receipt, published 835 digest, document ID and claim trace.
+- [x] **B3.13** — Publish mixed samples atomically and verify simultaneous retries keep patient IDs and claim links stable after rollback.
+- [x] **B3.12** — Exercise two workers on shared synthetic inputs and prove safe retry after transaction and publication failure.
+- [x] **B3.11** — Use the locked pg driver's native pipeline for overlapping Prisma reads and verify rollback and recovery.
+- [x] **B3.10** — Verify delayed and corrupt 999 responses leave the 835 pending until a verified retry, with no second payment.
+- [x] **B3.9** — Reject partial SFTP listings and verify each read against the synthetic publication digest.
+- [x] **B3.8** — Bind local reads to the listed file revision, reject mid-read changes and verify interrupted listings reset stability.
+- [x] **E2.35** — Draft a specialist finding, preserve human confirmation and show the next safe action for unresolved claims.
+- [x] **B3.7** — Distinguish replays from new receipts and verify repeated deliveries, archive faults and recovery across fresh worker processes.
+- [x] **B3.6** — Separate worker failure stages and verify recovery without exposing claim data or masking archive failures.
+- [x] **F3.11** — Generate a blank independent comparison worksheet and validate entered amounts against a pinned offline packet without granting approval.
+- [x] **F3.10** — Verify the recorded event order and roles for both release settings and expose the timeline on the offline review page.
+- [x] **F3.9** — Attach original synthetic 999 and 277CA files to the manual packet and verify receipt, type, acceptance and digest.
+- [x] **F3.8** — Validate 837 envelope controls, line references and 835 links in offline packets and show control pairs in the generated review.
+- [x] **H2.34** — Replace the role buttons with Filter by Team next to employer groups and verify combined filters.
+- [x] **H2.33** — Show role counts under the four status cards and preserve linked queues on desktop and mobile.
+- [x] **H2.32** — Diagnose intermittent Operations reads, verify the current reader against saved synthetic runs and exercise refresh recovery on the main queue.
+- [x] **F3.7** — Check baseline 837P and 837I evidence against fixed synthetic cases, separate local outcomes from outstanding partner requirements and expose both in Operations and the review packet.
+- [x] **F3.6** — Generate and verify a responsive offline review page for both trigger settings with links to all original synthetic documents.
+- [x] **F3.5** — Add an offline verifier for the generated manual remittance packet and challenge altered inputs, outputs and manifest references.
+- [x] **F2.37** — Validate worker restart against a substituted outbound 835 and altered publication journal, then verify original file identity and acknowledgment recovery.
+- [x] **F2.36** — Exercise a bank collision before publication, verify the 835 stays unsent, and retry only the original document after correction.
+- [x] **F2.35** — Challenge a saved settlement with a return from another run, verify reconciliation is rejected, then restore evidence and verify exactly one reconciliation.
+- [x] **F2.34** — Detect cross-claim bank reference conflicts, show each affected claim and withhold settlement and return controls until records agree.
+- [x] **F2.33** — Share the verified run snapshot between settlement review and lookup, withhold inconsistent results and test automatic recovery without posting.
+- [x] **F2.32** — Compare claim revisions, return and settlement references, and approval holds across the Operations overview and payment detail before enabling Finance actions.
+- [x] **F2.31** — Verify local claim payment evidence on export and suspend statement actions when the run or overview reports disputed approval records.
+- [x] **F2.30** — Recheck the complete payment register at export and pause disputed approvals in the register and bank lookup.
+- [x] **F2.29** — Separate Finance approval audit alerts and worklist entries from bank history disputes and verify recovery.
+- [x] **F2.28** — Distinguish approval audit conflicts from statement discrepancies and guide Finance to claim evidence without exposing employee IDs.
+- [x] **F2.27** — Challenge signed 835 publication before release and after worker restart, then verify recovery with the original file and payment.
+- [x] **F2.26** — Check employee roles, independent Finance review and audit completeness before reserving or paying and in payment reports.
+- [x] **F2.25** — Check approval and reservation evidence, intake publication and 835 history before displaying or exporting daily, registered and comparison totals.
+- [x] **F2.24** — Generate daily CSV from a fresh server snapshot and compare it with the visible receipt selection before saving. Block changes to filters, session, bank evidence or totals.
+- [x] **F2.23** — Hide cached report and comparison figures and cancel in-flight exports when Operations detects a bank conflict in either selected run.
+- [x] **F2.22** — Separate reserved payment holds from disputed bank evidence. Withhold unverified financial totals and check audience screen and export boundaries.
+- [x] **F2.21** — Block statement rows referencing unresolved bank authorizations across runs and link directly to the original evidence.
+- [x] **F2.20** — Verify a Finance reviewer can search a bank reference across runs, inspect a missing authorization and return to the original claim on mobile.
+- [x] **F2.19** — Retain a signed Finance exception if the test bank finds a matching payment without local authorization. Block replay even if the bank later becomes unavailable.
+- [x] **F2.18** — Restore an uncertain instruction with a surviving bank record. Verify role checks, lookup only, settlement and exactly one 835 under both release settings.
+- [x] **F2.17** — Verify pending, accepted, rejected and reviewed instructions before and after restoring a synthetic handoff and restarting the worker.
+- [x] **F2.16** — Record the Finance decision against the exact rejected instruction. Preserve the audit trail, reservation and no-resubmission guard.
+- [x] **F2.15** — Separate pending and rejected bank instructions from new payout work and verify rejection audit evidence for Finance.
+- [x] **F2.14** — Check reference ownership across bank dispatches, settlements, mismatches and returns under a shared lock. Show outstanding dispatches in Finance lookup.
+- [x] **E2.34** — Keep a declined suggestion read-only and show the current alternative or return to queue. Verify separate escalation and reviewer decisions.
+- [x] **F2.13** — Require matching audit evidence for bank events and explain missing and conflicting late statement rows before settlement.
+- [x] **G1.26** — Restore a verified Demo snapshot into an isolated directory, reject stale decisions and prove that reviewer and Finance gates survive recovery.
+- [x] **G1.25** — Compare the persisted Demo journal with a fresh replay and the running queue. Reject drift during verification and support a retained fingerprint.
+- [x] **E2.33** — Confirm the proposed WM-10472 review step in the investigation drawer and verify the audit event.
+- [x] **G1.24** — Check the role sequence, recorded payee and amount, delivery and settlement for one selected run. Block stale or incomplete evidence.
+- [x] **G1.22** — Separate funding, settlement, bank returns and 835 response handoffs. Verify queue filters, wait clocks and cross-run evidence.
+- [x] **G1.23** — Verify responsive drawers, confirmation, review check details and browser-cached evidence card ordering.
+- [x] **G1.21** — Link the queue to unresolved deliveries, distinguish review from correction and verify per-run evidence and audit on phones and desktop.
+- [x] **G1.20** — Place AI and manual actions beside the claim. Show TA1 and 999 rejection evidence, independent settlement and Operations review, with replay and phone tests.
+- [x] **F2.12** — Verify the payment register and pilot evidence distinguish reviewed rejections before and after restore.
+- [x] **G1.19** — Unify AI, manual, confirmation and follow-up button dimensions and verify phone and desktop layouts.
+- [x] **E2.32** — Filter by team and flow stage, surface parallel payment and remittance tasks and show role handoffs on claims. Preserve Demo guidance across restarts.
+- [x] **G1.18** — Show automation and role handoffs on each claim, in the queue and throughout activity and audit history.
+- [x] **G1.17** — Show WakeMed funding the account, Rezilient administering provider payment, and FinThrive exchanging the 837 and 835 through S3.
+- [x] **F2.11** — Compare the original delivery and verified rejection with payment history, show the appropriate investigation and preserve the reconciliation block.
+- [x] **E2.31** — Carry claim and run through payment review, display matching evidence and reject mismatched handoffs before showing controls.
+- [x] **E2.30** — Match the returned amount and references under the run lock, record the human review and keep the payment unpaid and open for follow-up.
+- [x] **E2.29** — Exercise every Demo fixture and local scenario, repair missing or misleading transitions and use explicit action buttons.
+- [x] **E2.28** — Reconcile full returns with a Finance decision and retain the original unpaid outcome in audit and payments.
+- [x] **E2.27** — Pause decisions after failed reads, avoid queued writes on reconnect and verify recovery without duplicate approvals or payments.
+- [x] **E2.26** — Verify competing reviewers, preserve the winning decision and suspend stale actions until the claim refreshes.
+- [x] **E2.25** — Capture synthetic reference snapshots for future decisions and mark older entries where only an action was recorded.
+- [x] **E2.24** — Show receipt, reopening, review, remediation and financial history with available attribution and links to associated records.
+- [x] **E2.23** — Open each Demo hold with relevant evidence and require a specific resolution before resuming the interrupted step.
+- [x] **E2.22** — Use a single reviewer action for an escalated receipt and reserve investigation for evidence checks and decisions.
+- [x] **E2.21** — Keep manual review inside the selected workspace and present exceptions with reviewer actions and expandable evidence.
+- [x] **E2.20** — Show manual or assisted action immediately after the switch, then reviewer-facing evidence cards in both flows.
+- [x] **D4.12** — Show submitted services beside recorded pricing and eligibility checks, explain decision tradeoffs and verify gaps.
+- [x] **E2.19** — Track open requests and active assignments through transfers, notes and returns without substituting receipt time.
+- [x] **E2.18** — Restore the filtered review queue after opening a claim, reloading, or completing an escalation in Operations and Demo.
+- [x] **D4.11** — Replace manual next-step guidance with the recommended action when AI is on and keep confirmation separate.
+- [x] **H2.31** — Verify the assigned team, confirmed referral, specialist note, evidence and audit records across restore and worker restart.
+- [x] **D4.10** — Record verified evidence references with confirmed review actions and distinguish assisted referrals in Demo history.
+- [x] **D4.9** — Open a separate AI review panel from a stable claim header and verify geometry across Demo and Local Claims.
+- [x] **D4.8** — Recheck the permitted team, action, exact note, current claim and service date evidence before an assisted write.
+- [x] **D4.7** — Evaluate synthetic evidence and offer reviewer-controlled recommendations in Local Claims and Demo.
+- [x] **G3.28** — Trace disputed statement references to the recorded payment, return or mismatch and original 835 across runs.
+- [x] **G3.27** — Verify settlement and return lookup, full-run CSV, exception handling and resizing against the simulated bank.
+- [x] **G3.26** — Verify the original payment, returned balance and 835 history through Finance review and a fresh Demo run.
+- [x] **F2.10** — Check a synthetic reply against the exact 835 delivery and retain the disputed reference through recovery.
+- [x] **G3.25** — Show a bank discrepancy, preserve the reservation and require a corrected confirmation before reconciliation.
+- [x] **D2.11** — Compare billed, recorded and hypothetical amounts with member and plan impact in Local Claims and Demo.
+- [x] **D5.7** — Check evidence exceptions, decision mismatches and incomplete runs in Operations, Local Claims and the independent Demo.
+- [x] **E2.17** — Verify that changed duplicate evidence pauses worklist actions and registered reporting, and confirm recovery after restoration.
+- [x] **E2.16** — Verify both synthetic sources under the run lock and show the original submission alongside the flagged encounter in Local Claims and Demo.
+- [x] **D2.10** — Compare standard and high deductible examples on the selected claim in Local Claims and Demo, including missing opening evidence.
+- [x] **C2.26** — Show a persisted Demo hold, source comparison and separate reviewer approval without changing patient records.
+- [x] **H2.30** — Surface missing or mismatched patient links on the affected claim and in Operations alerts, then verify safe recovery.
+- [x] **H2.29** — Extend the synthetic handoff, verify restored family and repeat-visit links and show version-specific evidence in Operations.
+- [x] **C2.25** — Detect changes between directory and visit pages and require an explicit refresh before presenting shifted records.
+- [x] **C2.24** — Page directory matches and claim history on the server, preserving exact claim navigation and family isolation.
+- [x] **C2.23** — Limit focused lookups to a single linked patient and verify role, isolation and ambiguity handling.
+- [x] **C2.22** — Link authorized claim views to exact registry history and test missing links, repeat visits and narrow layouts.
+- [x] **C2.21** — Show separate person and submitted payer evidence in Operations and the full Demo with MPI disconnected.
+- [x] **E2.15** — Remove fixed label sizing and verify controls, navigation and patient details at narrow and intermediate window widths.
+- [x] **B2.15** — Verify the 835 against the original receipt and patient link and show what each document carries on mobile.
+- [x] **C2.20** — Add an Operations patient registry with separate claim history, eligibility links and unlinked MPI status.
+- [x] **B2.14** — Verify a synthetic subscriber and dependent in a mixed receipt, with same-file duplicates and separate routing outcomes.
+- [x] **B2.13** — Apply intake checks in archived order before routing, isolate duplicate and invalid claims, and show outcomes in receipt detail.
+- [x] **B2.12** — Import a known generated original and duplicate through local archive verification, test repeat execution and open both in File intake.
+- [x] **B2.11** — Provide checked receipt summaries and individual service lines for mixed files and duplicate deliveries on mobile and desktop.
+- [x] **B2.10** — Re-read mixed archives and verify every saved claim and identity link before startup without creating or repairing records.
+- [x] **B2.9** — Reuse the existing synthetic person registry for multiple claims and verify links survive replay and rollback.
+- [x] **B2.8** — Persist verified claims atomically by receipt, verify exact replay and suppress duplicate receipts without posting jobs.
+- [x] **B2.7** — Expose the generated mixed file, hold reasons and resolution comparison in a mobile-friendly Files rehearsal.
+- [x] **B2.6** — Verify per-claim routing, role ownership and duplicate suppression from a single archived synthetic file.
+- [x] **B2.5** — Verify every group, transaction, claim, line and companion in one archived fixture before returning the batch.
+- [x] **G3.24** — Check dispatch authority, reservation, initiation and settlement references together and exercise inconsistent records in isolation.
+- [x] **G3.23** — Rehearse signed bank status recovery and manual settlement on mobile.
+- [x] **G3.22** — Expose unresolved test-bank dispatches in Finance review and the register.
+- [x] **G3.21** — Verify settlement and returns against the test bank before changing the register.
+- [x] **G1.16** — Verify uncertain bank outcomes across process restarts and concurrent attempts.
+- [x] **G1.15** — Gate bank submission on signed Finance authorization and persist the attempt before dispatch.
+- [x] **E1.13** — Prevent one signed employee from preparing and reserving the same payment.
+- [x] **E1.12** — Attribute synthetic employee review and payment actions to individual operators.
+- [x] **E1.11** — Exercise employee replacement and revocation on mobile with signed sessions.
+- [x] **E1.10** — Verify signed synthetic employee credentials and enforce session-specific expiry and workspace isolation.
+- [x] **G1.14** — Explain missing approval evidence on reservation alerts.
+- [x] **H2.28** — Preserve the alert queue when returning from claim review.
+- [x] **H2.27** — Verify filtered alerts across runs and mobile claim navigation.
+- [x] **H2.26** — Filter alerts by team before pagination and show next actions in Operations.
+- [x] **H1.15** — Verify payment exceptions in the exported handoff.
+- [x] **H1.14** — Include recovery checks in the pilot evidence handoff.
+- [x] **H2.25** — Verify recovery status refresh, failed checks and access boundaries on mobile.
+- [x] **H2.24** — Surface recovery drill status for reviewers in Operations.
+- [x] **H2.23** — Verify payment and 835 continuity across a persisted recovery handoff.
+- [x] **H2.22** — Verify locally archived member and employer evidence during handoff recovery.
+- [x] **C2.19** — Verify employer evidence after backup and restore including dates and transfer links.
+- [x] **C2.18** — Verify stored employer history and audit evidence before using registered enrollment.
+- [x] **C2.17** — Verify concurrent group onboarding and rejected enrollment changes leave audited history intact.
+- [x] **C2.16** — Allow continuous synthetic enrollment across adjacent compatible plan routes.
+- [x] **C2.15** — Identify enrollment and route gaps across a selected onboarding period.
+- [x] **C2.14** — Check employer onboarding prerequisites for missing route and coverage dates.
+- [x] **C2.13** — Flag discrepancies between an explicitly selected route and whole-claim coverage.
+- [x] **C2.12** — Verify enrollment changes across group transfers without asserting identity ownership.
+- [x] **D2.9** — Show how correcting a synthetic opening balance changes deductible allocation.
+- [x] **D2.8** — Rehearse missing opening balances for a single benefit year.
+- [x] **D2.7** — Compare simultaneous service ordering in the synthetic benefit lab.
+- [x] **D2.6** — Compare member and plan amounts before and after each new event, including replays and benefit-year boundaries.
+- [x] **G1.12** — Build a human-confirmed $1 transfer with an offline path, a fixed sandbox destination and independent verification.
+- [ ] **G1.13** — Verify an authorized Stripe Connect sandbox account and transfer reference when provisioned.
+- [x] **H2.21** — Verify sandbox volume and recipient failure handling before confirmation.
+- [x] **H2.20** — Verify payment authorization recovery on mobile after a lost response.
+- [x] **H2.19** — Protect uncertain sandbox transfer attempts across API restarts.
+- [x] **H2.18** — Verify restoration of pending and rejected remittance evidence under both timing settings.
+- [x] **H2.17** — Verify pilot evidence after restoration of a reconciled or returned payment.
+- [x] **H1.13** — Run synthetic regression checks against the pilot evidence and record release dependencies.
+- [x] **H1.12** — Verify the cross-phase synthetic pilot acceptance matrix and remaining evidence gaps.
+- [x] **G3.20** — Verify service-period filters and ledger reconciliation for registered employer payments.
+- [x] **G3.19** — Add scoped site CSVs and side-by-side site comparisons to registered payments.
+- [x] **G3.18** — Verify employer report attribution for multiple plan and system combinations.
+- [x] **G3.17** — Verify narrow phone layouts for detailed carrier and employer reports.
+- [x] **G3.16** — Test employer and carrier report permissions across mobile session changes.
+- [x] **G3.15** — Verify employee session expiry and recovery on mobile.
+- [x] **G3.14** — Verify registered payment report scope across employee role changes.
+- [x] **G3.13** — Prevent stale CSV downloads when payment or enrollment totals change.
+- [x] **G3.12** — Make employer reports and payment review usable on narrow phones.
+- [x] **G3.11** — Verify employer report exceptions and recovery across historical plan changes.
+- [x] **G3.10** — Reconcile scoped funding reports and bank evidence for employer groups.
+- [x] **G3.9** — Surface bank history conflicts in alerts and the reviewer worklist.
+- [x] **G3.8** — Flag incomplete bank evidence in payment review and financial reporting.
+- [x] **G3.7** — Verify settlement, return and reconciliation history after recovery.
+- [x] **G3.6** — Verify duplicate bank reference handling across payments and statement imports.
+- [x] **G3.5** — Distinguish disputed remittance evidence from confirmed reconciliation in the payment register and export.
+- [x] **A2.4** — Ensure newly queued claims are immediately eligible at database timestamp precision.
+- [x] **F2.9** — Include inconsistent remittance responses in alerts and reviewer worklist.
+- [x] **F2.8** — Verify response correlation and expose follow-up for pending or disputed 835 replies.
+- [x] **F2.7** — Show acknowledgment delivery evidence and recovery steps per document in claim history.
+- [x] **F2.6** — Surface acknowledgment mismatches in worklist and explain recovery.
+- [x] **F2.5** — Verify published local acknowledgment evidence before approval and payment.
+- [x] **F2.4** — Check local acknowledgment payloads and receipt correlation before release.
+- [x] **H2.16** — Verify local publication audit entries against document state.
+- [x] **H2.15** — Reconcile local outbound artifacts against the publication journal on restore.
+- [x] **H2.14** — Recheck local archive evidence before outbound publication.
+- [x] **H2.13** — Check archive hashes before restarting local processing.
+- [x] **H2.12** — Verify reference integrity after synthetic backup restoration.
+- [x] **H2.11** — Alert on changes to saved schedules, references and roster snapshots.
+- [x] **E2.14** — Show reference failures directly in review and prevent invalid actions.
+- [x] **E2.13** — Flag reference integrity exceptions in the local worklist.
+- [x] **E2.12** — Show action-specific verification failures in claim review and payments.
+- [x] **C2.11** — Verify pinned eligibility inputs before pricing and claim decisions.
+- [x] **C1.13** — Verify schedule provenance before approval and release.
+- [x] **C1.12** — Show saved-version differences against recorded worker pricing.
+- [x] **C1.11** — Reconcile draft pricing with the worker on a saved synthetic version.
+- [x] **C1.10** — Preview the effect of a synthetic draft on line pricing and holds.
+- [x] **C1.9** — Compare draft and source periods against run dates before sign-off.
+- [x] **C1.8** — Check signed schedule coverage across claim service dates without activating rates.
+- [x] **D3.6** — Test all documented hold paths with independent synthetic scenarios.
+- [x] **D3.5** — Verify role suggestions and ownership against escalations.
+- [x] **D3.4** — Check reviewer-facing explanations against the hold inventory.
+- [x] **D4.6** — Enforce bounded synthetic Codex guide generation and safe failure logging.
+- [x] **H2.10** — Keep fresh outbound deliveries and retries progressing through a failure backlog.
+- [x] **G1.11** — Exercise mismatched group traces and payment recovery after restore.
+- [x] **G1.10** — Expose reservation mismatches in worklist and alerts.
+- [x] **G1.9** — Show group reconciliation and receipt links in Payments.
+- [x] **G1.8** — Check grouped reservation membership and shared trace consistency.
+- [x] **G1.7** — Verify distinct recorded actors before and after reservation.
+- [x] **G1.6** — Compare combined demand with separate synthetic balances by employer and account.
+- [x] **G1.5** — Review mixed employer funding boundaries using synthetic routing only.
+- [x] **H1.11** — Reject inconsistent employer report totals and duplicate rows.
+- [x] **H1.10** — Compare group and unresolved totals across local runs without double counting repeated cohorts.
+- [x] **H1.9** — Verify registered approvals and add scoped financial downloads with benchmark limits.
+- [x] **H1.8** — Check report API and export scope by audience, period and group.
+- [x] **E2.11** — Show dated group matches and unresolved coverage in the internal review queue and local claims.
+- [x] **H2.9** — Avoid scanning historical synthetic files and rerun both browser suites.
+- [x] **D5.6** — Verify the approval outbox, rollback, replay and recovery after restore.
+- [x] **F3.4** — Prepare synthetic professional and institutional manual remittance evidence.
+- [x] **E1.9** — Prepare a role-restricted synthetic line override proposal with a reason and balance checks. Keep unapproved rules outside active pricing.
+- [x] **H2.8** — Distinguish safe failure stages for archive and worker interruptions and verify recovery.
+- [x] **H2.7** — Verify local readiness and map acceptance dependencies to remaining work.
+- [x] **H2.6** — Identify concurrent transaction reads, verify isolated exchanges and rehearse restore.
+- [x] **D2.5** — Test synthetic plan differences, family balances, replay, reversals, rollover and late claims outside active pricing.
+- [x] **C1.7** — Compare proposed workbook versions and test expected synthetic results without activation.
+- [x] **C1.6** — Simulate proposed schedule matches privately and explain unmatched or unsupported methods without activating rates.
+- [x] **C2.10** — Compare saved employer routes with selected intake records using explicit simulation inputs.
+- [x] **C2.8** — Build synthetic group onboarding and enrollment history with role checks and an audit trail. Keep identity ownership deferred.
+- [ ] **C2.9** — Confirm authoritative partner field mappings and ownership before real routing activation.
+- [x] **C2.7** — Document input sources and compare proposed routes with baseline synthetic intake in Operations.
+- [x] **C2.6** — Build synthetic identity and mixed-group fixtures for ID-01–04 and GR-01–03. Keep C2.5 ownership open.
+- [ ] **D2.4** — Exercise plan design and accumulator cases PL-01–02 against approved examples once responsibility is confirmed.
+- [x] **E1.7** — Verify simulated employee identity mappings and fail-closed role handling before external sign-in.
+- [x] **E1.8** — Verify pending review and payment commands after revocation and role changes.
+- [x] **D5.5** — Compare deterministic review readiness against recorded synthetic decisions while leaving automatic finalization off.
+- [x] **H1.7** — Check report attribution against registered group history and recorded synthetic payments.
+- [x] **H1.6** — Verify employer reporting, scoped carrier exports and Yuzu visibility using RP-01–03 and YZ-01. [Scenario matrix](EMPLOYER_SCENARIOS.md).
+- [x] **H1.5** — Map identity, multi-system routing, benefits and reporting cases to synthetic acceptance criteria.
+- [x] **D4.5** — Regenerate and verify the synthetic investigation guides using Codex CLI.
+- [x] **D4.4** — Enable advisory investigation for generated claim issues with an off switch.
+- [x] **D5.4** — Document synthetic behavior, production decisions and human checkpoints.
+- [ ] **C2.5** — Deferred by Richard. Decide organization ownership, onboarding, membership history and MPI matching before implementing links. See [open decisions](DECISIONS.md).
+- [x] **C2.4** — Link decoded synthetic submissions to reusable claims identities without assigning ownership.
+- [x] **C1.5** — Stage both workbooks privately and verify source rows, unmatched rules and activation gates.
+- [x] **H1.4** — Add operational reporting, audit review and end-to-end regression evidence.
+- [x] **G3.4** — Extend payment reconciliation and exception recovery controls.
+- [x] **C1.4** — Build fee schedule and eligibility administration with version comparisons.
+- [x] **E2.10** — Build a role queue with aging and audited reassignment.
+- [x] **H2.4** — Add scheduled synthetic intake controls, worker health and retry monitoring.
+- [x] **E2.9** — Test connector settings with isolated adapters and show diagnostic results.
+- [x] **E1.6** — Build a synthetic employee session UI with role enforcement, sign-out and expiry.
 - [x] **E1.5** — Map employee access and connectors, restrict specialist returns and verify partner drop and pickup isolation.
 - [x] **E1.4** — Verify short-lived operator sessions, revocation and role separation across the exchange.
 - [x] **B3.5** — Exercise inbound and outbound SFTP with ephemeral client keys and a pinned server key.
@@ -107,7 +439,9 @@ Prerequisites: B1; canonical contracts. Source: §§6–8.
 - [ ] **B2.2** — Map professional and institutional parties, lines, codes, units, dates and bill types.
 - [ ] **B2.3** — Golden-test both formats against synthetic samples and reject unsupported input.
 
-Acceptance evidence: Professional and institutional contract tests passed. Partner loop mappings and golden comparisons pending guides and samples.
+- [x] **B2.4** — Bind the fixture mapping to the archived bytes, transaction type, service line positions and cents, and reject unsupported batches before posting.
+
+Acceptance evidence: Professional and institutional contract tests and synthetic archive checks passed. Partner loop mappings and golden comparisons pending guides and samples.
 
 ### B3 — S3 intake, archive, receipts, stable-file detection
 
@@ -311,7 +645,7 @@ Prerequisites: Approved synthetic samples, guides, structured test schedule and 
 - [ ] **F3.2** — Prepare reproducible manual test-835 tooling and add the missing facility case.
 - [ ] **F3.3** — Validate balance/control counts with human review and record FinThrive/WakeMed test feedback.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Manual review guide](REMITTANCE_REVIEW.md) and `scripts/remittance-packet.mjs` cover generated professional and facility samples under both release settings. `scripts/pilot-evidence.mjs` checks the amounts and failures shown in Operations. The [feedback sheet](REMITTANCE_REVIEW.md#record-review-feedback-offline) tracks open reviews against a saved manifest. Approved source samples, independently agreed amounts, licensed guides and recorded partner feedback remain open.
 
 ## Phase G — Payment and reconciliation
 
@@ -339,7 +673,7 @@ Prerequisites: A2, G1; human-approved posting rules. Source: §§6, 12.
 - [ ] **G2.2** — Prepare unique posting keys and atomic reservation/initiation/settlement/return recording.
 - [ ] **G2.3** — Prove replay cannot double-post and reconcile derived balances with independently approved examples.
 
-Acceptance evidence: pending. Record artifact/test links and required named human sign-off before marking done.
+Acceptance evidence: [Synthetic ledger drill](LOCAL_EVIDENCE.md#synthetic-ledger) covers rollback, concurrent requests, retry, return, immutable history, restore and upgrade. Production posting rules and independent Finance acceptance remain open.
 
 ### G3 — Reconciliation and bank-reference handling
 
@@ -388,3 +722,17 @@ Acceptance evidence: [Draft operations runbook](OPERATIONS.md) and local health 
 ## Excluded from launch
 
 No benefit adjudication, accumulators, NCCI/medical necessity, COB, appeals, multiple health systems, 837D, 276/277 inquiries, NACHA generation or member portal. RH App/S7 read-only data integration is Phase 2 design only; it is not one of the 24 launch packages. Revisit scope through an approved decision if patient cost-sharing is required.
+
+## Local delivery sequence after E1.5
+
+The following items extend the synthetic rehearsal. Use the tracked checklist above for active work and verification. Partner acceptance remains separate.
+
+| Item | Deliverable |
+| --- | --- |
+| E1.6 | Employee session and role simulation |
+| E2.9 | Settings connector checks with isolated test data |
+| H2.4 | Processing schedule, worker health and retry visibility |
+| E2.10 | Role queue, age and escalation handoff |
+| C1.4 | Fee schedule and roster administration |
+| G3.4 | Payment reconciliation and exception controls |
+| H1.4 | Operational reporting, audit and regression checks |

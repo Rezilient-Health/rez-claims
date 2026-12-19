@@ -1,0 +1,111 @@
+import { z } from 'zod';
+import {
+  bankReferenceConflicts,
+  bankHoldSummary,
+  claimTotals,
+  type CaseRow,
+  type Overview,
+} from './operations.js';
+
+export const DailyQuery = z
+  .strictObject({
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    source: z.enum(['local', 's3']).optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to);
+
+const referenceLabels: Record<NonNullable<CaseRow['referenceIssues']>[number], string> = {
+  PATIENT_LINK_MISMATCH: 'Patient identity',
+  DUPLICATE_EVIDENCE_MISMATCH: 'Duplicate review',
+  REFERENCE_MISMATCH: 'Reference version',
+  SCHEDULE_MISMATCH: 'Fee schedule',
+  ROSTER_MISMATCH: 'Eligibility roster',
+};
+
+export function paymentEvidenceIssues(row: CaseRow, shared?: ReadonlyMap<string, string>) {
+  const issues: string[] = [];
+  if (row.ledgerIssue && !row.bankIssue) issues.push('Run ledger');
+  if (row.approvalAuditIssue) issues.push('Approval audit');
+  else if (row.reservationIssue) issues.push('Approval and reservation');
+  if (row.missingBatchApproval) issues.push('Batch approval list missing');
+  if (row.missingPaymentActor) issues.push('Approval or reservation actor ID missing');
+  if (row.claim === 'APPROVED') {
+    for (const issue of row.referenceIssues ?? []) issues.push(referenceLabels[issue]);
+    if (row.acknowledgmentIssue) issues.push('837 acknowledgments');
+    if (row.responseIssue) issues.push('835 history');
+  }
+  if (shared?.has(row.id)) issues.push('Shared bank reference');
+  return issues;
+}
+
+export function dailyReport(
+  data: Pick<Overview, 'runs' | 'rows'>,
+  { from, to, source }: z.infer<typeof DailyQuery>,
+) {
+  const ids = new Set(
+    data.runs.filter((r) => !source || (source === 's3') === r.s3).map((r) => r.id),
+  );
+  const rows = data.rows.filter(
+    (r) =>
+      ids.has(r.batch) && (!from || r.at.slice(0, 10) >= from) && (!to || r.at.slice(0, 10) <= to),
+  );
+  // A filter can hide the other owner of a reference, but cannot clear the dispute.
+  const shared = bankReferenceConflicts(data.rows);
+  const { holds, reserved } = bankHoldSummary(
+    rows.map((row) => (shared.has(row.id) ? { ...row, bankIssue: true } : row)),
+  );
+  const evidence = rows.flatMap((row) => {
+    const reasons = paymentEvidenceIssues(row, shared);
+    return reasons.length ? [{ row, reasons }] : [];
+  });
+  const disputedIds = new Set([
+    ...holds.filter((h) => h.disputed).map((h) => h.row.id),
+    ...evidence.map((e) => e.row.id),
+  ]);
+  const conflicts = disputedIds.size;
+
+  const days = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const d = z.iso.date().parse(r.at.slice(0, 10));
+    if (!days.has(d)) days.set(d, []);
+    days.get(d)!.push(r);
+  }
+  const daily = [...days]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([day, items]) => ({
+      day,
+      ...claimTotals(items),
+      disputed: items.some((r) => disputedIds.has(r.id)),
+    }));
+  const csv = [
+    'dateUTC,received,approved,held,escalated,billedCents,approvedCents,netPaidCents,outstandingCents,returnedCents,adjustmentCents,meanApprovalMinutes,acknowledged,repliesToConfirm',
+    ...daily.map((d) =>
+      [
+        d.day,
+        d.received,
+        d.approved,
+        d.held,
+        d.escalated,
+        d.billed,
+        d.approvedCents,
+        d.paid,
+        d.outstanding,
+        d.returned,
+        d.adjustment,
+        d.averageMinutes,
+        d.acknowledged,
+        d.repliesToConfirm,
+      ].join(','),
+    ),
+  ].join('\r\n');
+  return {
+    holds,
+    evidence,
+    conflicts,
+    reserved,
+    totals: claimTotals(rows),
+    daily,
+    csv: conflicts || !daily.length ? null : csv,
+  };
+}

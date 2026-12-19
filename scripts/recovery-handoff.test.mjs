@@ -1,0 +1,223 @@
+import { comparisonDigest } from './comparison-backup.mjs';
+import { dispatchDigest } from './dispatch-backup.mjs';
+import { createLocalClaims } from '@rez-claims/db';
+import { archiveDatabase, sandbox } from './recovery-lab.mjs';
+import { reviewDigest, followUpDigest } from './review-backup.mjs';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, writeFile, rm, rename, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+const root = await mkdtemp(join(tmpdir(), 'claims-handoff-'));
+const tool = resolve('scripts/recovery-handoff.mjs');
+const run = (...args) => {
+  const result = spawnSync(process.execPath, [tool, ...args], {
+    encoding: 'utf8',
+    cwd: root,
+    env: { ...process.env, COMPOSE_FILE: resolve('compose.yaml') },
+  });
+  assert.ifError(result.error);
+  return result;
+};
+try {
+  const prepare = run('prepare');
+  assert.equal(prepare.status, 0, prepare.stderr);
+  const key = prepare.stdout.match(/-- ([a-f0-9]{64})/)[1];
+  const status = () =>
+    JSON.parse(readFileSync(join(root, '.local', 'recovery-status', 'latest.json'), 'utf8'));
+  const verify = () => {
+    const verified = run('verify', key);
+    assert.equal(verified.status, 0, verified.stderr);
+    assert.deepEqual(status(), { state: 'verified', version: 8, checkedAt: status().checkedAt });
+    assert.match(verified.stdout, /Linked reassessment and original finding/);
+    assert.match(verified.stdout, /Signed comparison verified from both claims/);
+    assert.match(verified.stdout, /Four bank instructions and Finance review/);
+    assert.match(verified.stdout, /Open Pricing escalation/);
+    assert.match(verified.stdout, /Benefits follow-up, transfers and duplicate prevention/);
+    assert.match(verified.stdout, /12 mixed claims verified across pages/);
+    assert.match(verified.stdout, /14 submissions · 6 employer revisions/);
+    assert.match(verified.stdout, /one resumed 835 verified across worker restart/);
+  };
+  const blocked = (hash = key) => {
+    const failed = run('verify', hash);
+    assert.equal(failed.status, 1);
+    assert.deepEqual(status(), { state: 'failed', checkedAt: status().checkedAt });
+    assert.match(failed.stderr, /Recovery check failed/);
+    assert.doesNotMatch(failed.stdout + failed.stderr, /SYN-|postgresql:|claims_drill_/);
+  };
+  verify();
+  const manifest = join(root, '.local', 'recovery-manifests', key + '.json');
+  const record = JSON.parse(await readFile(manifest, 'utf8'));
+  assert.match(record.comparison, /^[a-f0-9]{64}$/);
+  assert.match(record.dispatch, /^[a-f0-9]{64}$/);
+  assert.match(record.followUp, /^[a-f0-9]{64}$/);
+  assert.match(record.review, /^[a-f0-9]{64}$/);
+  assert.match(record.family, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(record), /Avery|Riley|SYN-M|SYN-SUB/);
+  const folder = join(root, '.local', 'recovery', record.id);
+  const archive = join(folder, 'exchange');
+  // Change one fact at a time in a new restored copy. Never edit the source.
+  const dump = await readFile(join(folder, 'claims.dump'));
+  const reviewFaults = [
+    "UPDATE local_claims SET owner='BENEFITS' WHERE id=$1",
+    "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='ESCALATE'",
+    "UPDATE local_review_actions SET note='Changed finding.' WHERE claim_id=$1 AND action='NOTE'",
+    "DELETE FROM audit_events WHERE entity_id=$1 AND action='REVIEW_NOTE'",
+    "UPDATE audit_events SET at=at+interval '1 second' WHERE entity_id=$1 AND action='REVIEW_ESCALATE'",
+  ].map((sql) => ['unlisted', sql]);
+  for (const [scenario, sql] of [
+    ...reviewFaults,
+    ['possible-duplicate', "UPDATE local_review_actions SET comparison=NULL WHERE claim_id=$1 AND action='ASSIGN'"],
+    ['possible-duplicate', "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='REVIEW_NOTE'"],
+    ['possible-duplicate', "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='REVIEW_ASSIGN'"],
+    ['possible-duplicate', "UPDATE local_review_actions SET note='Changed finding.' WHERE claim_id=$1 AND action='NOTE'"],
+    ...[
+      "DELETE FROM local_review_actions WHERE claim_id=$1 AND action='NOTE' AND investigation IS NULL",
+      "UPDATE local_review_actions SET investigation=NULL WHERE claim_id=$1 AND action='NOTE' AND investigation IS NOT NULL",
+      "UPDATE local_review_actions SET note='Different instructions.' WHERE claim_id=$1 AND action='ASSIGN' AND owner='PRICING'",
+      "DELETE FROM audit_events WHERE entity_id=$1 AND action='ESCALATION_TRANSFERRED' AND actor='simulated benefits'",
+      "UPDATE audit_events SET at=at+interval '1 second' WHERE entity_id=$1 AND action='ESCALATION_TRANSFERRED' AND actor='simulated pricing'",
+    ].map((sql) => ['unknown-provider', sql]),
+    [
+      'facility',
+      "UPDATE local_bank_dispatch SET authorized_at=authorized_at+interval '1 second' WHERE claim_id=$1",
+    ],
+    [
+      'multi-line',
+      'UPDATE local_bank_dispatch SET bank_reference=gen_random_uuid() WHERE claim_id=$1',
+    ],
+    [
+      'multi-unit',
+      "DELETE FROM audit_events WHERE entity_id=$1 AND action='BANK_DISPATCH_REJECTED'",
+    ],
+    [
+      'modifier',
+      "UPDATE audit_events SET employee_id=gen_random_uuid() WHERE entity_id=$1 AND action='PAYOUT_REVIEWED'",
+    ],
+    ['modifier', "DELETE FROM local_events WHERE claim_id=$1 AND action='PAYOUT_REVIEWED'"],
+    [
+      'facility',
+      "UPDATE audit_events SET at=at+interval '1 second' WHERE entity_id=$1 AND action='BANK_DISPATCH_AUTHORIZED'",
+    ],
+    ['multi-line', "DELETE FROM audit_events WHERE entity_id=$1 AND action='INITIATE'"],
+  ]) {
+    await sandbox(
+      async (target) => {
+        archiveDatabase(
+          'pg_restore',
+          target.name,
+          ['--exit-on-error', '--single-transaction', '--no-owner', '--no-acl'],
+          dump,
+        );
+        const store = createLocalClaims(target.url);
+        try {
+          await target.db.query("SET TIME ZONE 'America/Denver'");
+          const [digest, expected] =
+            scenario === 'possible-duplicate'
+              ? [comparisonDigest, record.comparison]
+              : scenario === 'unlisted'
+              ? [reviewDigest, record.review]
+              : scenario === 'unknown-provider'
+                ? [followUpDigest, record.followUp]
+                : [dispatchDigest, record.dispatch];
+          const check = async () =>
+            assert.equal(await digest(target.db, store, record.batch), expected);
+          await check();
+          const [batch] = await store.list(undefined, record.batch);
+          const claim = batch.claims.find((c) => c.scenario === scenario);
+          if (sql.startsWith('UPDATE local_bank_dispatch')) {
+            await assert.rejects(target.db.query(sql, [claim.id]), /Bank dispatch is immutable/);
+            await check();
+          } else {
+            assert.equal((await target.db.query(sql, [claim.id])).rowCount, 1);
+            await assert.rejects(check, { code: 'ERR_ASSERTION' });
+          }
+        } finally {
+          await store.close();
+        }
+      },
+      { migrate: false },
+    );
+  }
+  // Earlier manifests verify only their declared evidence.
+  for (const version of [3, 4, 5, 6]) {
+    const legacy = { ...record, version };
+    delete legacy.comparison;
+    if (version < 6) delete legacy.followUp;
+    if (version < 5) delete legacy.dispatch;
+    if (version === 3) delete legacy.review;
+    const legacyBytes = JSON.stringify(legacy);
+    const legacyKey = createHash('sha256').update(legacyBytes).digest('hex');
+    await writeFile(join(root, '.local', 'recovery-manifests', legacyKey + '.json'), legacyBytes, {
+      flag: 'wx',
+    });
+    const previous = run('verify', legacyKey);
+    assert.equal(previous.status, 0, previous.stderr);
+    assert.equal(status().version, version);
+    assert.equal(previous.stdout.includes('Open Pricing escalation'), version >= 4);
+    assert.equal(previous.stdout.includes('Four bank instructions'), version >= 5);
+    assert.equal(previous.stdout.includes('Benefits follow-up'), version >= 6);
+    assert.doesNotMatch(previous.stdout, /Signed comparison/);
+  }
+
+  const sample = join(archive, record.files.find(([name]) => name.includes('/archive/'))[0]);
+  // A well-formed manifest can still describe the wrong register or pending file.
+  for (const field of [
+    'register',
+    'content',
+    'document',
+    'family',
+    'review',
+    'dispatch',
+    'followUp',
+    'comparison',
+    'version',
+  ]) {
+    const mismatch = structuredClone(record);
+    if (field === 'version') mismatch.version = 5;
+    else if (
+      field === 'comparison' ||
+      field === 'followUp' ||
+      field === 'dispatch' ||
+      field === 'family' ||
+      field === 'review'
+    )
+      mismatch[field] = '0'.repeat(64);
+    else mismatch.settlement[field] = field === 'document' ? crypto.randomUUID() : '0'.repeat(64);
+    const bytes = JSON.stringify(mismatch);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    await writeFile(join(root, '.local', 'recovery-manifests', hash + '.json'), bytes, {
+      flag: 'wx',
+    });
+    blocked(hash);
+  }
+  blocked('0'.repeat(64));
+  blocked('../invalid');
+  for (const path of [manifest, join(folder, 'claims.dump'), sample]) {
+    const original = await readFile(path);
+    const changed = Buffer.from(original);
+    changed[changed.length - 1] ^= 1;
+    await writeFile(path, changed);
+    blocked();
+    await writeFile(path, original);
+  }
+  const extra = join(archive, 'unexpected');
+  await writeFile(extra, 'test', { flag: 'wx' });
+  blocked();
+  await rm(extra);
+  const saved = join(root, 'outside');
+  await rename(sample, saved);
+  blocked();
+  await symlink(saved, sample);
+  blocked();
+  await rm(sample);
+  await rename(saved, sample);
+  verify();
+  console.log(
+    'Fresh process verified twice. Bank evidence faults, wrong dispatch digest, review digest, family digest, payment register, remittance content or ID, invalid fingerprint, changed manifest, dump and archive, extra file, missing file and symbolic link blocked.',
+  );
+} finally {
+  await rm(root, { recursive: true, force: true });
+}

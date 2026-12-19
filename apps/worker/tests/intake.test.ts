@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -16,6 +16,7 @@ async function fixture(t: TestContext) {
   const receipts = {
     async record(row: ArchivedReceipt) {
       records.push(row);
+      return 'recorded' as const;
     },
   };
   const inbound = join(root, 'inbound', 'synthetic.dat');
@@ -58,10 +59,12 @@ test('old files ingest immediately and retry a failed database write using the s
   const poller = new InboundReceiptPoller(files, {
     async record(row) {
       if (!attempts++) throw new Error('database offline');
-      await receipts.record(row);
+      return receipts.record(row);
     },
   });
-  assert.equal((await poller.poll(now)).failed, 1);
+  const failure = await poller.poll(now);
+  assert.equal(failure.failed, 1);
+  assert.equal(failure.firstFailure, 'SAVE_RECEIPT');
   assert.equal(records.length, 0);
   assert.equal((await poller.poll(now)).recorded, 1);
   assert.equal(records.length, 1);
@@ -78,7 +81,9 @@ test('archive mismatch and changing bytes prevent a receipt until verified', asy
   await poller.poll(now);
   files.readInbound = read;
   files.archive = async (key, bytes) => ({ ...(await archive(key, bytes)), sha256: 'corrupt' });
-  assert.equal((await poller.poll(now)).verificationFailures, 1);
+  const mismatch = await poller.poll(now);
+  assert.equal(mismatch.verificationFailures, 1);
+  assert.equal(mismatch.firstFailure, 'VERIFY_ARCHIVE');
   assert.equal(records.length, 0);
   files.archive = archive;
   assert.equal((await poller.poll(now)).recorded, 1);
@@ -91,13 +96,191 @@ test('shutdown drains the active poll without an additional pass', async (t) => 
   const poller = new InboundReceiptPoller(files, {
     async record(row) {
       controller.abort();
-      await receipts.record(row);
+      return receipts.record(row);
     },
   });
   let heartbeats = 0;
-  await runIntake(poller, controller.signal, async () => {
+  await runIntake(poller, controller.signal, undefined, async () => {
     heartbeats++;
   });
   assert.equal(heartbeats, 1);
   assert.equal(records.length, 1);
+});
+
+test('read and archive faults expose only the stage and clear after retry', async (t) => {
+  const { now, files, receipts, put } = await fixture(t);
+  await put('SYNTHETIC', 61000);
+  const read = files.readInbound.bind(files);
+  const archive = files.archive.bind(files);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const fail = async () => {
+    throw Error('private file location');
+  };
+  files.readInbound = fail;
+  assert.equal((await poller.poll(now)).firstFailure, 'READ_INPUT');
+  files.readInbound = read;
+  files.archive = fail;
+  const result = await poller.poll(now);
+  assert.equal(result.firstFailure, 'WRITE_ARCHIVE');
+  assert.doesNotMatch(JSON.stringify(result), /private file location/);
+  files.archive = archive;
+  const retry = await poller.poll(now);
+  assert.equal(retry.recorded, 1);
+  assert.equal(retry.firstFailure, null);
+});
+
+test('worker distinguishes poll, processing and heartbeat failures without logging private details', async (t) => {
+  const { files, receipts } = await fixture(t);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const errors: string[] = [];
+  t.mock.method(console, 'error', (line: string) => errors.push(line));
+  const list = files.listInbound.bind(files);
+  const calls: string[] = [];
+  for (const step of ['poll', 'process', 'heartbeat']) {
+    const controller = new AbortController();
+    const fail = async () => {
+      controller.abort();
+      throw Error('private file path and patient information');
+    };
+    files.listInbound = step === 'poll' ? fail : list;
+    await runIntake(
+      poller,
+      controller.signal,
+      async () => {
+        calls.push('process');
+        if (step === 'process') await fail();
+      },
+      async () => {
+        calls.push('heartbeat');
+        await fail();
+      },
+    );
+  }
+  assert.deepEqual(calls, ['process', 'process', 'heartbeat']);
+  assert.deepEqual(
+    errors.map((line) => JSON.parse(line)),
+    [
+      { event: 'inbound_poll_failed' },
+      { event: 'local_processing_failed' },
+      { event: 'worker_heartbeat_failed' },
+    ],
+  );
+});
+
+test('failed archive verification withholds processing and health until the retry succeeds', async (t) => {
+  const { files, receipts, records, put } = await fixture(t);
+  await put('SYNTHETIC', 61000);
+  const poller = new InboundReceiptPoller(files, receipts);
+  const archive = files.archive.bind(files);
+  let attempts = 0;
+  files.archive = async (key, bytes) => {
+    const result = await archive(key, bytes);
+    return ++attempts === 1 ? { ...result, sha256: 'mismatch' } : result;
+  };
+  const messages: string[] = [];
+  for (const method of ['info', 'error'] as const)
+    t.mock.method(console, method, (line: string) => messages.push(line));
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const stop = setTimeout(() => controller.abort(), 15000);
+  t.after(() => clearTimeout(stop));
+  await runIntake(
+    poller,
+    controller.signal,
+    async () => {
+      calls.push('process');
+    },
+    async () => {
+      calls.push('heartbeat');
+      controller.abort();
+    },
+  );
+  assert.equal(attempts, 2);
+  assert.equal(records.length, 1);
+  assert.deepEqual(calls, ['process', 'heartbeat']);
+  assert.deepEqual(
+    messages.map((line) => JSON.parse(line)),
+    [
+      { event: 'archive_verification_failed' },
+      { event: 'receipt_poll_completed', recorded: 1 },
+      { event: 'worker_poll_recovered' },
+    ],
+  );
+});
+
+test('missing and failed listings interrupt consecutive size checks at the age threshold', async (t) => {
+  const { now, files, receipts, put } = await fixture(t);
+  await put('SYNTHETIC');
+  const list = files.listInbound.bind(files);
+  const threshold = (await list())[0]!.modifiedAt.getTime() + 60_000;
+  const poller = new InboundReceiptPoller(files, receipts);
+  assert.equal((await poller.poll(now)).recorded, 0);
+  files.listInbound = async () => [];
+  await poller.poll(now);
+  files.listInbound = list;
+  assert.equal((await poller.poll(threshold)).recorded, 0);
+  files.listInbound = async () => { throw Error('offline'); };
+  await assert.rejects(poller.poll(threshold), /offline/);
+  files.listInbound = list;
+  assert.equal((await poller.poll(threshold)).recorded, 0);
+  assert.equal((await poller.poll(threshold)).recorded, 1);
+  assert.equal((await new InboundReceiptPoller(files, receipts).poll(threshold + 1)).recorded, 1);
+});
+
+test('same-size swaps preserve timestamps but invalidate the listed and cached revisions', async (t) => {
+  const { root, now, files, records, receipts, inbound, put } = await fixture(t);
+  await put('FIRST', 61_000);
+  const replace = async (value: string) => {
+    const temp = join(root, 'replacement');
+    const date = new Date(now - 61_000);
+    await writeFile(temp, value);
+    await utimes(temp, date, date);
+    await rename(temp, inbound);
+  };
+  const poller = new InboundReceiptPoller(files, receipts);
+  const read = files.readInbound.bind(files);
+  files.readInbound = async (key, revision) => {
+    await replace('OTHER');
+    return read(key, revision);
+  };
+  assert.equal((await poller.poll(now)).firstFailure, 'READ_INPUT');
+  assert.deepEqual(await readdir(join(root, 'archive')), []);
+  files.readInbound = read;
+  assert.equal((await poller.poll(now)).recorded, 1);
+  await replace('THIRD');
+  assert.equal((await poller.poll(now)).recorded, 1);
+  assert.deepEqual(records.map(row => row.sha256),
+    ['OTHER', 'THIRD'].map(value => createHash('sha256').update(value).digest('hex')));
+});
+
+test('a fresh same-size replacement needs its own second observation even with the same mtime', async (t) => {
+  const { root, now, files, receipts, records, put, inbound } = await fixture(t);
+  const poller = new InboundReceiptPoller(files, receipts);
+  await put('FIRST');
+  await poller.poll(now);
+  for (const value of ['OTHER', 'FINAL']) {
+    const path = join(root, 'replacement');
+    await writeFile(path, value);
+    await utimes(path, new Date(now), new Date(now));
+    await rename(path, inbound);
+    assert.equal((await poller.poll(now)).recorded, 0);
+    assert.deepEqual(await readdir(join(root, 'archive')), []);
+  }
+  assert.equal((await poller.poll(now)).recorded, 1);
+  assert.deepEqual(records.map((r) => r.sha256), [createHash('sha256').update('FINAL').digest('hex')]);
+});
+
+test('an adapter without a revision must observe the same modification time twice for fresh files', async (t) => {
+  const { now, files, receipts, put } = await fixture(t);
+  await put('FIRST');
+  const list = files.listInbound.bind(files);
+  let time = now;
+  files.listInbound = async () => (await list()).map(({ key, size }) => ({
+    key, size, modifiedAt: new Date(time),
+  }));
+  const poller = new InboundReceiptPoller(files, receipts);
+  assert.equal((await poller.poll(now)).recorded, 0);
+  time++;
+  assert.equal((await poller.poll(time)).recorded, 0);
+  assert.equal((await poller.poll(time)).recorded, 1);
 });

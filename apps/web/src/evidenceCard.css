@@ -1,0 +1,168 @@
+:is(.flow-detail, .exception-case) .claim-evidence {
+  container-type: inline-size;
+  margin-block: 22px;
+  min-width: 0;
+}
+:is(.flow-detail, .exception-case) .claim-evidence > h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.evidence-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card {
+  flex: 1 1 0;
+  scroll-margin-top: 12px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  background: white;
+  border: 1px solid #d6e1ef;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card[open] {
+  order: -1;
+  flex-basis: 100%;
+}
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  min-height: 78px;
+  gap: 12px;
+  padding: 12px 14px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 11px;
+  color: #092748;
+  line-height: 1.4;
+}
+.evidence-card > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary:hover,
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card[open] > summary {
+  background: #f4f8ff;
+}
+.evidence-grid [data-evidence] .evidence-icon {
+  touch-action: none;
+  cursor: grab;
+  position: relative;
+}
+.evidence-grid [data-evidence] .evidence-icon::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.evidence-grid [data-evidence] .evidence-icon:active {
+  cursor: grabbing;
+}
+.evidence-icon {
+  background: #eaf2ff;
+  color: #174bd1;
+  border-radius: 9px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary small {
+  display: block;
+  color: #49637d;
+  font-size: 13px;
+  font-weight: 400;
+  margin: 3px 0 0;
+}
+.evidence-body {
+  line-height: 1.5;
+  padding: 14px;
+  border-top: 1px solid #d6e1ef;
+}
+.evidence-body .demo-identity {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+.evidence-body ul {
+  padding-inline-start: 20px;
+}
+.evidence-body .link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@container (max-width: 570px) {
+  :is(.flow-detail, .exception-case) .claim-evidence .evidence-card {
+    flex-basis: 100%;
+  }
+}
+.evidence-body .service-evidence dl {
+  display: grid;
+  gap: 6px 18px;
+}
+.flow-detail .evidence-body .service-evidence summary {
+  display: list-item;
+  min-height: 44px;
+}
+
+:is(.flow-detail, .exception-case) .claim-evidence .evidence-card:not([open]) > summary {
+  height: 100%;
+}
+@container (min-width: 571px) and (max-width: 745px) {
+  :is(.flow-detail, .exception-case) .claim-evidence .evidence-card > summary {
+    padding: 10px;
+    gap: 6px;
+  }
+}
+.evidence-card[data-target] {
+  outline: 2px solid var(--rez-action-blue);
+}
+.flow-detail .check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 9px 4px;
+  color: var(--rez-primary);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #dce5f2;
+}
+.check-row svg {
+  flex: none;
+  color: var(--rez-action-blue);
+}
+.flow-detail .check-row:is(:hover, [aria-pressed='true']) {
+  background: #eef4ff;
+  color: #174bd1;
+}
+.check-detail {
+  overflow-wrap: anywhere;
+  margin-top: 14px;
+  padding: 14px;
+  background: white;
+  border: 1px solid #cad9ee;
+  border-radius: 10px;
+  line-height: 1.5;
+  scroll-margin-top: 150px;
+}
+.check-detail > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.check-detail button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.check-detail p {
+  margin: 6px 0;
+}

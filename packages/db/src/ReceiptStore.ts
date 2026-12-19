@@ -1,15 +1,19 @@
+import { mixedIntake } from '@rez-claims/domain';
+import { labReplyReceipts, pendingLabReply, responseIssues } from './responseEvidence.js';
+import { mixedIndex } from './mixedIndex.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, scenarios, parseCanonicalClaim } from '@rez-claims/contracts';
+import { mixedExample, familyExample } from './mixedFixture.js';
 import { fixture } from './fixture.js';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from './generated/prisma/client.js';
+import { claimsAdapter } from './claimsAdapter.js';
+import { Prisma, PrismaClient } from './generated/prisma/client.js';
 
 type ReceiptInput = { sourceHash: string; sha256: string; size: number; archiveRef: string };
 
 export function createReceiptStore(url: string) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: claimsAdapter(url) });
   return {
-    async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<void> {
+    async record({ sourceHash, sha256, size, archiveRef }: ReceiptInput): Promise<'recorded' | 'replayed'> {
       const digest = /^[a-f0-9]{64}$/;
       if (
         !digest.test(sourceHash) ||
@@ -20,7 +24,7 @@ export function createReceiptStore(url: string) {
       )
         throw new Error('INVALID_RECEIPT');
 
-      await db.$transaction(
+      return db.$transaction(
         async (tx) => {
           // A digest-scoped lock serializes original selection even before the first row exists.
           // READ COMMITTED gives the lookup a fresh snapshot after waiting on another delivery.
@@ -43,7 +47,7 @@ export function createReceiptStore(url: string) {
             select: { receipt_id: true },
             skipDuplicates: true,
           });
-          if (!receipt) return;
+          if (!receipt) return 'replayed' as const;
           await tx.audit_events.create({
             data: {
               actor: 'system',
@@ -52,11 +56,241 @@ export function createReceiptStore(url: string) {
               action: original ? 'DUPLICATE_RECEIVED' : 'FILE_ARCHIVED',
             },
           });
+          return 'recorded' as const;
         },
         { isolationLevel: 'ReadCommitted' },
       );
     },
 
+    // A quiescent restore can span many batches. Return only receipt evidence,
+    // never a payload, source name or database-supplied filesystem path.
+    async *localArchiveEvidence(claimIds?: string[]) {
+      if (claimIds?.length === 0) return;
+      const scope = claimIds
+        ? Prisma.sql`AND c.id IN (${Prisma.join(claimIds.map((id) => Prisma.sql`${id}::uuid`))})`
+        : Prisma.empty;
+      let after: string | null = null;
+      for (;;) {
+        const rows: { id: string; sha256: string; size: bigint; linked: boolean }[] =
+          await db.$queryRaw`
+          SELECT c.id, f.sha256, f.size,
+            (f.archive_ref = f.sha256 || '.bin' AND
+              (c.canonical IS NULL OR
+                (c.canonical #>> '{source,receiptId}' = f.receipt_id::text AND
+                 c.canonical #>> '{source,sha256}' = f.sha256))) AS linked
+          FROM local_claims c JOIN local_batches b ON b.id=c.batch_id
+          LEFT JOIN inbound_files f ON f.receipt_id=c.receipt_id
+          WHERE NOT b.s3_demo ${scope} AND (${after}::uuid IS NULL OR c.id > ${after}::uuid)
+          ORDER BY c.id LIMIT 100`;
+        for (const row of rows) {
+          yield {
+            id: row.id,
+            evidence: row.linked ? { sha256: row.sha256, size: row.size } : null,
+          };
+          after = row.id;
+        }
+        if (rows.length < 100) return;
+      }
+    },
+
+    // Only the isolated HTTP/SFTP lab has a dedicated response archive.
+    async *labResponseEvidence() {
+      // Starting from events alone misses a lost acknowledgment event. Check
+      // the payment, document and independent audit before reading the files.
+      if ((await responseIssues(db)).size) throw Error('LOCAL_ARCHIVE_MISMATCH');
+      let after: string | undefined;
+      for (;;) {
+        const events = await db.local_events.findMany({
+          where: {
+            action: { in: ['999_ACCEPTED', '999_REJECTED', 'TA1_REJECTED'] },
+            ...(after ? { id: { gt: after } } : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: 100,
+          select: {
+            id: true, action: true, actor: true, evidence_ref: true, claim_id: true,
+            claim: { select: { documents: {
+              where: { kind: '835' }, select: { id: true, sha256: true, sent_at: true },
+            } } },
+          },
+        });
+        const receiptFor = await labReplyReceipts(db,
+          events.flatMap((event) => event.claim.documents.map((doc) => doc.id)),
+        );
+        for (const event of events) {
+          const [doc] = event.claim.documents;
+          if (
+            event.actor !== 'synthetic exchange' || !event.evidence_ref ||
+            event.claim.documents.length !== 1 || !doc?.sent_at || !doc.sha256
+          ) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          const receipt = receiptFor(doc.id, event.claim_id, doc.sha256, event.action);
+          if (receipt?.receipt_id !== event.evidence_ref) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          yield { sha256: receipt.sha256, size: receipt.size };
+          after = event.id;
+        }
+        if (events.length < 100) return;
+      }
+    },
+
+    async *pendingLabReplies(claimId?: string) {
+      if (claimId && (await responseIssues(db, { claim: claimId })).size)
+        throw Error('LOCAL_ARCHIVE_MISMATCH');
+      let after: string | undefined;
+      for (;;) {
+        const docs = await db.local_documents.findMany({
+          where: {
+            kind: '835', sent_at: { not: null }, responded_at: null,
+            claim: { remit_state: 'SENT', batch: { s3_demo: false } },
+            ...(claimId ? { claim_id: claimId } : {}),
+            ...(after ? { id: { gt: after } } : {}),
+          },
+          select: { id: true, sha256: true, claim_id: true, claim: { select: { version: true } } },
+          orderBy: { id: 'asc' },
+          take: 100,
+        });
+        const lookup = await labReplyReceipts(db, docs.map((d) => d.id));
+        for (const doc of docs) {
+          after = doc.id;
+          if (!doc.sha256) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          const pending = pendingLabReply(lookup, { ...doc, sha256: doc.sha256 });
+          if (pending === null) throw Error('LOCAL_ARCHIVE_MISMATCH');
+          if (!pending) continue;
+          const { receipt, response } = pending;
+          yield {
+            sha256: receipt.sha256, size: receipt.size, receiptId: receipt.receipt_id,
+            command: {
+              action: 'acknowledge', receiptId: receipt.receipt_id, id: doc.claim_id, version: doc.claim.version,
+              documentId: doc.id, response,
+            },
+          };
+        }
+        if (docs.length < 100) return;
+      }
+    },
+
+    async *localPublicationEvidence() {
+      let after: string | undefined;
+      for (;;) {
+        const rows: {
+          id: string;
+          sha256: string | null;
+          sent_at: Date | null;
+          payload: Prisma.JsonValue;
+          publications: number;
+          worker: boolean | null;
+        }[] = await db.$queryRaw`
+          SELECT d.id,d.sha256,d.sent_at,d.payload,a.publications,a.worker
+          FROM local_documents d
+          JOIN local_claims c ON c.id=d.claim_id
+          JOIN local_batches b ON b.id=c.batch_id
+          CROSS JOIN LATERAL (
+            SELECT count(*)::int publications,bool_and(actor='worker') worker
+            FROM audit_events WHERE entity='local_document' AND entity_id=d.id AND action='LOCAL_PUBLICATION'
+          ) a
+          WHERE NOT b.s3_demo AND (${after ?? null}::uuid IS NULL OR d.id>${after ?? null}::uuid)
+          ORDER BY d.id LIMIT 100`;
+        for (const row of rows) {
+          const digest = createHash('sha256').update(JSON.stringify(row.payload)).digest('hex');
+          const sent = row.sent_at !== null;
+          if (
+            row.publications !== (sent ? 1 : 0) ||
+            (sent && !row.worker) ||
+            row.sha256 !== (sent ? digest : null)
+          )
+            throw Error('LOCAL_PUBLICATION_MISMATCH');
+          yield { id: row.id, digest, sent };
+          after = row.id;
+        }
+        if (rows.length < 100) return;
+      }
+    },
+
+    async batchReceived(expected: { source_hash: string; sha256: string }[]) {
+      // An archive can be visible before the worker writing its receipt commits.
+      if (!expected.length) return false;
+      const matches = await db.inbound_files.findMany({
+        where: { OR: expected },
+        select: { duplicate_of: true },
+      });
+      // A replay from a different source cannot become this batch's original.
+      if (matches.some((row) => row.duplicate_of)) throw Error('BATCH_SOURCE_CONFLICT');
+      return matches.length === expected.length;
+    },
+    async delivery(source_hash: string, sha256: string) {
+      return db.inbound_files.findUniqueOrThrow({
+        where: { source_hash_sha256: { source_hash, sha256 } },
+        select: { receipt_id: true, duplicate_of: true },
+      });
+    },
+    indexMixed: mixedIndex(db, 'index'),
+    verifyMixed: mixedIndex(db, 'verify'),
+    async *mixedReceipts() {
+      // Include the audit side too. A restore missing an entire receipt index must fail.
+      let after: string | null = null;
+      for (;;) {
+        const rows: { id: string }[] = await db.$queryRaw`
+        SELECT id FROM (
+          SELECT receipt_id AS id FROM local_mixed_claims
+          UNION SELECT entity_id FROM audit_events
+            WHERE entity='inbound_file' AND action='MIXED_CLAIMS_INDEXED'
+        ) evidence WHERE (${after}::uuid IS NULL OR id>${after}::uuid) ORDER BY id LIMIT 100`;
+        for (const row of rows) {
+          after = row.id;
+          yield row.id;
+        }
+        if (rows.length < 100) return;
+      }
+    },
+    // Only verified originals enter this test registry. A losing receipt keeps
+    // its own audit event and a permanent link to the first verified receipt.
+    async registerTestControl(receiptId: string, sha256: string, scopeHash: string) {
+      if (!/^[a-f0-9]{64}$/.test(scopeHash)) throw Error('INVALID_CONTROL_SCOPE');
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${scopeHash}, 1))`;
+        const source = await tx.inbound_files.findUniqueOrThrow({ where: { receipt_id: receiptId } });
+        if (source.duplicate_of || source.sha256 !== sha256 || source.archive_ref !== sha256 + '.bin')
+          throw Error('INVALID_CONTROL_SOURCE');
+        const controls = tx.test_interchange_controls;
+        const owner = await controls.findFirst({
+          where: { scope_hash: scopeHash, conflict_with: null },
+          include: { receipt: true },
+        });
+        if (owner && (owner.receipt.duplicate_of || owner.receipt.sha256 !== owner.sha256 ||
+            owner.receipt.archive_ref !== owner.sha256 + '.bin' ||
+            (owner.receipt_id === receiptId) !== (owner.sha256 === sha256)))
+          throw Error('INVALID_CONTROL_OWNER');
+        const conflict = owner && owner.receipt_id !== receiptId ? owner.receipt_id : null;
+        const prior = await controls.findUnique({ where: { receipt_id: receiptId } });
+        if (prior) {
+          if (prior.scope_hash !== scopeHash || prior.sha256 !== sha256 || prior.conflict_with !== conflict)
+            throw Error('CONTROL_EVIDENCE_MISMATCH');
+          return conflict;
+        }
+        await controls.create({
+          data: { receipt_id: receiptId, sha256, scope_hash: scopeHash, conflict_with: conflict },
+        });
+        await tx.audit_events.create({
+          data: {
+            entity: 'inbound_file', entity_id: receiptId, actor: 'system',
+            action: conflict ? 'TEST_837_CONTROL_REUSED' : 'TEST_837_CONTROL_REGISTERED',
+          },
+        });
+        return conflict;
+      }, { isolationLevel: 'ReadCommitted' });
+    },
+
+    async archiveMetadata(id: string) {
+      return db.inbound_files.findUnique({
+        where: { receipt_id: id },
+        select: {
+          receipt_id: true,
+          duplicate_of: true,
+          sha256: true,
+          size: true,
+          archive_ref: true,
+        },
+      });
+    },
     async detail(id: string) {
       const receipt = await db.inbound_files.findUnique({ where: { receipt_id: id } });
       if (!receipt) return null;
@@ -64,6 +298,9 @@ export function createReceiptStore(url: string) {
       const row = await db.local_claims.findUnique({
         where: { receipt_id: original },
         select: {
+          id: true,
+          person_id: true,
+          person: { select: { namespace: true, person_token: true } },
           batch_id: true,
           batch: { select: { s3_demo: true, replay_of: true } },
           scenario: true,
@@ -72,7 +309,61 @@ export function createReceiptStore(url: string) {
           reasons: true,
         },
       });
-      if (!row) return null;
+      if (!row) {
+        if (
+          !(await db.local_mixed_claims.findFirst({
+            where: { receipt_id: original },
+            select: { id: true },
+          }))
+        )
+          return null;
+        // Only reconstruct known generated examples. Never serve arbitrary archive content.
+        const example = [mixedExample(), mixedExample(true), familyExample()].find(
+          ({ bytes }) =>
+            BigInt(bytes.length) === receipt.size &&
+            createHash('sha256').update(bytes).digest('hex') === receipt.sha256,
+        );
+        if (!example) throw Error('RECEIPT_MISMATCH');
+        const { bytes, companions, interchange } = example;
+        const claims = companions.map((entry) =>
+          parseCanonicalClaim({
+            ...entry.companion,
+            claimReference: entry.claimReference,
+            billedCents: entry.companion.lines.reduce((sum, line) => sum + line.billedCents, 0),
+            source: {
+              receiptId: original,
+              sha256: receipt.sha256,
+              group: entry.group,
+              interchange,
+              transaction: entry.transaction,
+              claimSegment: entry.claimSegment,
+              version: 'FIXTURE',
+            },
+          }),
+        );
+        const verified = await mixedIndex(db, 'verify')(
+          original,
+          receipt.sha256,
+          bytes.length,
+          claims,
+        );
+        const decisions = mixedIntake(claims, 'SYN-P');
+        return ReceivedFile.parse({
+          format: 'MIXED_837',
+          claims: claims.map((c, i) => ({
+            intake: decisions[i],
+            claimId: verified.claims[i]!.id,
+            claimsPatientId: verified.claims[i]!.personId,
+            syntheticParties: c.syntheticParties,
+            type: c.type,
+            claimReference: c.claimReference,
+            transaction: c.source.transaction,
+            segment: c.source.claimSegment,
+            billedCents: c.billedCents,
+            lines: c.lines,
+          })),
+        });
+      }
       const scenario = scenarios.find((s) => s === row.scenario);
       if (!scenario) throw Error('UNKNOWN_FIXTURE');
       // Only regenerate known synthetic inputs. Never fetch an archive path or an S3 key.
@@ -85,7 +376,8 @@ export function createReceiptStore(url: string) {
           ).scenario
         : undefined;
       const json = fixture(row.batch_id, scenario, correction).toString();
-      const text: string = row.batch.s3_demo ? JSON.parse(json).envelope : json;
+      const { companion: expected, envelope } = JSON.parse(json);
+      const text: string = row.batch.s3_demo ? envelope : json;
       if (
         BigInt(Buffer.byteLength(text)) !== receipt.size ||
         createHash('sha256').update(text).digest('hex') !== receipt.sha256
@@ -95,6 +387,16 @@ export function createReceiptStore(url: string) {
       if (claim && (claim.source.receiptId !== original || claim.source.sha256 !== receipt.sha256))
         throw Error('CLAIM_MISMATCH');
       return ReceivedFile.parse({
+        claimId: row.id,
+        claimsPatientId:
+          claim &&
+          receipt.archive_ref === receipt.sha256 + '.bin' &&
+          row.person?.namespace === 'synthetic-v1' &&
+          row.person.person_token === claim.memberId &&
+          claim.memberId === expected.memberId &&
+          claim.payerId === expected.payerId
+            ? row.person_id
+            : null,
         scenario,
         format: row.batch.s3_demo ? '837' : 'JSON',
         text,
@@ -107,13 +409,17 @@ export function createReceiptStore(url: string) {
     async list() {
       const rows = await db.inbound_files.findMany({
         orderBy: [{ received_at: 'desc' }, { receipt_id: 'desc' }],
-        select: { receipt_id: true, received_at: true, size: true, duplicate_of: true },
+        select: {
+          receipt_id: true, received_at: true, size: true, duplicate_of: true,
+          test_control: { select: { conflict_with: true } },
+        },
       });
       return rows.map((row) => ({
         id: row.receipt_id,
         receivedAt: row.received_at.toISOString(),
         size: Number(row.size),
         duplicateOf: row.duplicate_of,
+        ...(row.test_control && { testControl: { conflictWith: row.test_control.conflict_with } }),
       }));
     },
 
