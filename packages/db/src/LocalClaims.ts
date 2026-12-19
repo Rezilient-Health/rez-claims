@@ -1,4 +1,4 @@
-import { priorClaims, disputedComparisons, checkedComparisons, checkedUpdates } from './priorClaims.js';
+import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
@@ -241,7 +241,7 @@ async function queueChecks(tx: Tx, batch?: string) {
   const affected = await acknowledgmentIssues(tx, batch ? [batch] : undefined);
   const patients = await patientLinkIssues(tx, batch ? [batch] : undefined);
   const duplicates = await duplicateChecks(tx, patients, affected, batch ? [batch] : undefined);
-  const disputes = await disputedComparisons(tx, batch);
+  const { disputes } = await comparisonQueue(tx, batch);
   return Prisma.sql` LEFT JOIN jsonb_to_recordset(${JSON.stringify(catalog)}::jsonb) p(version text,valid boolean,schedule text,roster text) ON p.version IS NOT DISTINCT FROM b.reference_version
  LEFT JOIN inbound_files reply_file ON reply_file.receipt_id=(${JSON.stringify(receipts)}::jsonb ->> c.id::text)::uuid
  CROSS JOIN LATERAL (SELECT
@@ -1428,7 +1428,7 @@ export function createLocalClaims(
         enrollment,
         patients,
         duplicates,
-        disputes,
+        { disputes, pending: reassessments },
         issues,
         ackIssues,
         replyIssues,
@@ -1552,7 +1552,7 @@ export function createLocalClaims(
             ...result,
             patients,
             await duplicateChecks(tx, patients, acks),
-            await disputedComparisons(tx),
+            await comparisonQueue(tx),
             issues,
             acks,
             await responseIssues(tx, undefined, pending),
@@ -1669,6 +1669,9 @@ export function createLocalClaims(
                 patients.has(c.id),
                 duplicates.issues.has(c.id),
               ),
+              ...(reassessments.has(c.id) && eligibleForComparison(c) && !patients.has(c.id) &&
+                !duplicates.issues.has(c.id) && !revokedByBatch.get(b.id)?.some((r) => r.role === 'reviewer')
+                ? { reassessmentPending: true } : {}),
               ...(disputes.has(c.id) ? { comparisonIssue: true } : {}),
               ...(approvalAudit.has(c.id) ? { approvalAuditIssue: true } : {}),
               ...(ledgerIssue ? { ledgerIssue: true } : {}),
@@ -2366,6 +2369,14 @@ export function createLocalClaims(
             ]),
           );
           const updates = await checkedUpdates(tx, where.claim_id.in);
+          const reassessments = new Set(updates.filter((u) =>
+            u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy).map((u) => u.claim_id));
+          for (const u of updates)
+            if (u.comparisonStatus === 'UNVERIFIED') reassessments.delete(u.claim_id);
+          const reviewers = new Set(reassessments.size ? (await tx.local_roles.findMany({
+            where: { batch_id, actor_id: preparer, role: 'reviewer', revoked: false },
+            select: { batch_id: true },
+          })).map((r) => r.batch_id) : []);
           const events = await tx.local_events.findMany({ where, orderBy: { revision: 'asc' } });
           const documents = await tx.local_documents.findMany({ where, orderBy: { kind: 'asc' } });
           const issues = await issueLookup(
@@ -2387,6 +2398,8 @@ export function createLocalClaims(
               .filter((c) => c.batch_id === run.id)
               .map((c) => ({
                 ...c,
+                ...(reassessments.has(c.id) && eligibleForComparison(c) && reviewers.has(c.batch_id) &&
+                  !patients.has(c.id) && !duplicates.issues.has(c.id) ? { reassessmentPending: true } : {}),
                 parsed: c.canonical === null ? null : CanonicalClaim.safeParse(c.canonical).data,
               }))
               .map((c) => ({
@@ -2477,6 +2490,7 @@ export function createLocalClaims(
             receipt: c.receipt_id,
             owner: c.owner,
             escalated: c.escalated,
+            ...(c.reassessmentPending ? { reassessmentPending: true } : {}),
             ...(c.updates.some((u) => 'comparisonStatus' in u && u.comparisonStatus === 'UNVERIFIED')
               ? { comparisonIssue: true } : {}),
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),

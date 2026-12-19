@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.48 verify reassessments in recovery and restart drills · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.49 surface changed prior submissions in the reviewer team queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.47 guide reviewers through follow-up on historical comparisons | E2.48 verify reassessments in recovery and restart drills · awaiting_review | Route outstanding reassessments to reviewers with a direct link to the changed evidence | E2.49 surface changed prior submissions in the reviewer team queue |
+| E2.48 verify reassessments in recovery and restart drills | E2.49 surface changed prior submissions in the reviewer team queue · awaiting_review | Verify reassessment visibility after escalation, return to reviewer and a second change to the prior claim | E2.50 check reassessment eligibility across ownership changes and queue refreshes |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -112,6 +112,8 @@ The exchange is the existing S3 SFTP boundary used by FinThrive. The raw archive
 Only accepted claims enter the pricing queue. Claim, payment and remittance states advance independently. Production release timing is still open. See [decisions](docs/DECISIONS.md).
 
 ## Delivery status
+
+See the [non-Demo build and remaining partner work](docs/READINESS.md#non-demo-build). Operations runs against generated claims. The isolated S3 rehearsal exchanged test files, including simulated JSON responses. FinThrive X12 acceptance remains open.
 
 | Phase | Scope | Packages | Estimate | Status |
 | --- | --- | --- | --- | --- |

@@ -104,6 +104,11 @@ export const notes: Record<string, Note> = {
     'The saved claim could not be read. Its patient and service details are hidden.',
     'Ask Operations to verify the archived 837 before continuing.',
   ],
+  PRIOR_STATUS_CHANGED: [
+    'Prior claim changed',
+    'The earlier claim or payment status changed after comparison.',
+    'Review the previous finding alongside the current status. Saving a reassessment keeps the hold in place.',
+  ],
   COMPARISON_UNVERIFIED: [
     'Comparison unverified',
     'The saved finding could not be verified against the claims and review history.',
@@ -343,6 +348,7 @@ export function reasons(row: CaseRow) {
       ...(row.acknowledgmentIssue ? ['ACKNOWLEDGMENT_MISMATCH'] : []),
       ...(row.referenceIssues ?? []),
       ...(row.submissionIssue ? ['INVALID_SUBMISSION'] : []),
+      ...(row.reassessmentPending ? ['PRIOR_STATUS_CHANGED'] : []),
       ...(row.comparisonIssue ? ['COMPARISON_UNVERIFIED'] : []),
       ...(primary && primary !== row.reasons.join(', ') ? [primary] : []),
       ...(row.remit === 'REJECTED' ? ['Gateway rejected'] : []),

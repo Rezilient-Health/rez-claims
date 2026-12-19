@@ -283,6 +283,9 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
             onChange={(e) => change({ reason: e.target.value })}
           >
             <option value="">All reasons</option>
+            {reason && !all.some((r) => reasons(r).includes(reason)) && (
+              <option value={reason}>{label(reason)} · 0</option>
+            )}
             {Array.from(new Set(all.flatMap(reasons)))
               .sort()
               .map((k) => (
@@ -358,6 +361,13 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
                   </td>
                   <td>
                     <ReviewBadge row={r} open={() => show(r.id)} />
+                    {r.reassessmentPending && !isError && ['reviewer', 'sandbox'].includes(data.role) && (
+                      <Link className="claim-button reassess-link"
+                        to={'/operations?tab=Exceptions&claim=' + r.id + '&evidence=comparison'}
+                        state={{ fromReviewQueue: true }}>
+                        Review changes
+                      </Link>
+                    )}
                   </td>
                 </tr>
               ))}

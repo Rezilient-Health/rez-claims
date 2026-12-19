@@ -31,6 +31,8 @@ Run `node scripts/local-review-smoke.mjs` after refreshing the local web app. Ch
 
 ## Check the main review queue
 
+For a held claim with an earlier comparison, choose **Claims reviewer** under **Filter by Team** and **Prior claim changed** under **Review reason**. Select **Review changes** to open History at the previous and current status. Choose **Reassess comparison**, inspect both submissions, select a finding and save. **Back to review queue** preserves the filters. The task clears after all changed comparisons are reassessed. The claim stays on hold until a separate resolution. If verification fails, Operations must review the original evidence.
+
 Run `node scripts/local-refresh-smoke.mjs` against the local synthetic app to compare one queue and alert request pair, three simultaneous pairs and a final single pair. The script checks response status, schema and cache policy and prints elapsed milliseconds and counts. Aging alerts can change during this test. If the workspace includes disputed registers, it also requests two queue reads, one Finance alert page and four copies of the same blocked register concurrently for up to three runs. Every download must return HTTP 409 with no attachment.
 
 The local API groups matching requests received within 20 milliseconds before opening a database snapshot. The role, employee, workspace and simulation session must match. Alert filters can share evidence as described below. A register and its claim audit can share the underlying batch read. The API verifies each request independently, checks access again after the read and builds each download separately. Once a read starts, later requests take a new snapshot. No response is cached.

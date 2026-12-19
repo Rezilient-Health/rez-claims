@@ -390,6 +390,7 @@ export const LocalRuns = z.array(
           ])
           .optional(),
         submissionIssue: z.boolean().optional(),
+        reassessmentPending: z.boolean().optional(),
         comparisonIssue: z.boolean().optional(),
         approvalAuditIssue: z.boolean().optional(),
         bankIssue: z.boolean().optional(),

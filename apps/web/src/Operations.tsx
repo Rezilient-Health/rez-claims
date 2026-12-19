@@ -282,6 +282,8 @@ export function Operations({ simulation }: { simulation: boolean }) {
         ? 'operations'
         : 'local-runs';
       const res = await postCommand(submitAction, route, input);
+      if (res.status === 409 && input.action === 'review_update' && input.prior?.reassesses)
+        throw Error('The comparison changed. Review the refreshed claim before saving again.');
       if (res.status === 409 && input.action === 'settle')
         throw Error(
           'Settlement could not be confirmed. Check the refreshed payment status and bank reference before retrying.',
@@ -403,6 +405,11 @@ export function Operations({ simulation }: { simulation: boolean }) {
     return [...teams];
   };
   const inExceptions = tab === 'Exceptions';
+  const comparisonLink = inExceptions && params.get('evidence') === 'comparison';
+  const changed = comparePrior && !!c?.reassessmentPending;
+  const reassessed = mutation.isSuccess && mutation.variables.action === 'review_update' &&
+    mutation.variables.id === c?.id && !!mutation.variables.prior?.reassesses;
+  const fromQueue = comparisonLink && location.state?.fromReviewQueue;
   const findings = focus ? reasons(focus).filter((code) => code !== 'Escalated') : [];
   const primary = findings[0];
   const owner = params.get('team');
@@ -687,12 +694,12 @@ export function Operations({ simulation }: { simulation: boolean }) {
                     <button
                       className="claim-button"
                       onClick={() =>
-                        location.state?.fromAlerts
+                        fromQueue || location.state?.fromAlerts
                           ? goTo(-1)
                           : navigate(owner ? { tab, team: owner } : { tab })
                       }
                     >
-                      {location.state?.fromAlerts ? 'Back to alerts' : 'Back to exceptions'}
+                      {fromQueue ? 'Back to review queue' : location.state?.fromAlerts ? 'Back to alerts' : 'Back to exceptions'}
                     </button>
                     {preview(focus)}
                   </div>
@@ -862,10 +869,16 @@ export function Operations({ simulation }: { simulation: boolean }) {
                   )}
                   <div key={c.id} className={inExceptions ? 'claim-evidence' : undefined}>
                     {inExceptions && <h3>Claim evidence</h3>}
+                    {comparisonLink && !changed && !stale && (
+                      <p role="status">{reassessed
+                        ? 'Reassessment saved. The original finding remains in History.'
+                        : 'No reassessment is currently available for this claim and role.'}</p>
+                    )}
                     <div className={inExceptions ? 'evidence-grid' : 'op-grid'}>
                       <EvidenceSection folded={inExceptions} title="History" icon="history"
-                        finding={comparePrior ? 'Compare prior claims' : c.events.length + ' events · ' + c.updates.length + ' notes'}>
-                        {comparePrior && <PriorClaims key={c.version} claim={c} disabled={!can('review_update')} send={send} />}
+                        expanded={comparisonLink && (changed || reassessed)}
+                        finding={changed ? 'Prior claim changed' : comparePrior ? 'Compare prior claims' : c.events.length + ' events · ' + c.updates.length + ' notes'}>
+                        {comparePrior && <PriorClaims key={c.version} claim={c} focusChanges={comparisonLink && changed} disabled={!can('review_update')} send={send} />}
                         {c.events.map((e, i) => (
                           <div className="op-line" key={i}>
                             {stamp(e.at)}{' '}

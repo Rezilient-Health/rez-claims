@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { PriorResults, priorNotes, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
@@ -89,7 +89,16 @@ function Reassessment({ claim, disabled, send, entry }: ReviewProps & { entry: C
   );
 }
 
-export function PriorClaims({ claim, disabled, send }: ReviewProps) {
+export function PriorClaims({ claim, disabled, send, focusChanges }: ReviewProps & { focusChanges?: boolean }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusChanges || !panel.current) return;
+    const target = panel.current.querySelector<HTMLButtonElement>('.prior-change button');
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+    }
+  }, [focusChanges]);
   const [active, open] = useState(false);
   const [search, filter] = useState('');
   const [selected, select] = useState('');
@@ -117,8 +126,8 @@ export function PriorClaims({ claim, disabled, send }: ReviewProps) {
   const result = query.isError ? undefined : query.data;
   const prior = result?.candidates.find((item) => item.id + '/' + item.version === selected);
   return (
-    <section className="prior-search" aria-label="Prior claim review">
-      {!claim.comparisonIssue && claim.updates.map((entry) => (
+    <section ref={panel} className="prior-search" aria-label="Prior claim review">
+      {claim.reassessmentPending && claim.updates.map((entry) => (
         <Reassessment key={entry.revision + '/' + entry.latestPrior?.version} entry={entry}
           claim={claim} disabled={disabled} send={send} />
       ))}

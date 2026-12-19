@@ -34,14 +34,19 @@ function snapshot(row: Claim) {
 
 // The synthetic registry has one namespace. A future tenant boundary must come
 // from verified enrollment and access grants, never the submitted payer alone.
+export function eligibleForComparison(current: Pick<Claim,
+  'person_id' | 'claim_state' | 'escalated' | 'owner' | 'payment_state' | 'remit_state' | 'scenario' | 'reasons'
+>) {
+  return !!current.person_id && current.claim_state === 'HELD' && !current.escalated &&
+    (!current.owner || current.owner === 'REVIEWER') &&
+    current.payment_state === 'NONE' && current.remit_state === 'NONE' &&
+    ((current.scenario === 'zero-pay' && current.reasons.includes('ZERO_PAY_REVIEW')) ||
+      (current.scenario === 'possible-duplicate' && current.reasons.includes('POTENTIAL_DUPLICATE')));
+}
+
 export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string, reassesses?: number) {
   const current = await tx.local_claims.findUniqueOrThrow({ where: { id: query.id }, include });
-  if (!current.person_id || current.claim_state !== 'HELD' || current.escalated ||
-      (current.owner && current.owner !== 'REVIEWER') ||
-      current.payment_state !== 'NONE' || current.remit_state !== 'NONE' ||
-      !((current.scenario === 'zero-pay' && current.reasons.includes('ZERO_PAY_REVIEW')) ||
-        (current.scenario === 'possible-duplicate' && current.reasons.includes('POTENTIAL_DUPLICATE'))))
-    throw Error('STALE');
+  if (!eligibleForComparison(current)) throw Error('STALE');
   const source = snapshot(current);
   // Same-run files can arrive together or out of order. Only the existing
   // verified intake link establishes the original inside this run.
@@ -152,7 +157,16 @@ export async function checkedComparisons(tx: Tx, where: Prisma.local_comparison_
   }));
 }
 
-export async function disputedComparisons(tx: Tx, batch?: string) {
+function successors(links: Awaited<ReturnType<typeof checkedComparisons>>) {
+  const next = new Map<string, number>();
+  for (const { claim, revision, result } of links) {
+    if ('comparison' in result && result.comparison.reassesses)
+      next.set(claim + '/' + result.comparison.reassesses, revision);
+  }
+  return next;
+}
+
+export async function comparisonQueue(tx: Tx, batch?: string) {
   const claim = { ...(batch ? { batch_id: batch } : {}), batch: { ready: true } };
   const links = await checkedComparisons(tx, { review: { claim } });
   // Older comparison notes lack the signed audit link. Never infer a match by time.
@@ -163,7 +177,12 @@ export async function disputedComparisons(tx: Tx, batch?: string) {
   const ids = new Set(unsigned.map((row) => row.claim_id));
   for (const link of links)
     if (link.result.comparisonStatus === 'UNVERIFIED') ids.add(link.claim);
-  return ids;
+  const pending = new Set<string>();
+  const next = successors(links);
+  for (const { claim, revision, result } of links)
+    if (result.comparisonStatus === 'HISTORICAL' && !ids.has(claim) && !next.has(claim + '/' + revision))
+      pending.add(claim);
+  return { disputes: ids, pending };
 }
 
 export async function checkedUpdates(tx: Tx, claims: string[]) {
@@ -171,11 +190,7 @@ export async function checkedUpdates(tx: Tx, claims: string[]) {
   const updates = await tx.local_review_actions.findMany({ where, orderBy: { revision: 'asc' } });
   const links = await checkedComparisons(tx, where);
   const byRevision = new Map(links.map((l) => [l.claim + '/' + l.revision, l.result]));
-  const successors = new Map<string, number>();
-  for (const { claim, revision, result } of links) {
-    if ('comparison' in result && result.comparison.reassesses)
-      successors.set(claim + '/' + result.comparison.reassesses, revision);
-  }
+  const next = successors(links);
   return updates.map<(typeof updates)[number] & {
     comparisonStatus?: 'UNVERIFIED' | 'HISTORICAL' | 'VERIFIED';
     reassessedBy?: number;
@@ -185,7 +200,7 @@ export async function checkedUpdates(tx: Tx, claims: string[]) {
     if (!result && u.comparison === null) return u;
     if (!result || !('comparison' in result))
       return { ...u, ...unverified, comparison: null, note: 'Prior comparison could not be verified.' };
-    const successor = successors.get(u.claim_id + '/' + u.revision);
+    const successor = next.get(u.claim_id + '/' + u.revision);
     return { ...u, ...result, ...(successor ? { reassessedBy: successor } : {}) };
   });
 }

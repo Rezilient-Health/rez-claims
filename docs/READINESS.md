@@ -1,5 +1,22 @@
 # Local readiness review · December 18, 2026
 
+## Non-Demo build
+
+**Local integration testing is underway. Partner acceptance and production release are pending.** The Review queue and Operations use a database, API and worker. They run independently of the presentation walkthrough under Demo.
+
+| Capability | Working locally | Required before partner use |
+| --- | --- | --- |
+| Claim intake | Generated 837P and 837I envelopes, archive and receipt inspection, duplicate holds and [isolated S3 exchange](S3_READINESS.md) | Implement full X12 mappings and responses against licensed guides. Confirm FinThrive test folders and controls. |
+| Identity and pricing | Provisional patient IDs distinct from claim IDs, enrollment history, eligibility checks, versioned pricing and benefit simulations | Confirm identity ownership and enrollment keys, approve rates and compare independent totals. MPI remains unlinked. |
+| Review | Team queues, role-owned escalations, evidence, audited reassessments and assisted suggestions using synthetic data | Confirm employee access and decision authority. Automatic finalization and live AI remain off. |
+| Settlement | Human approval, simulated employer-funded provider payouts, ledger, returns and reconciliation | Agree on bank instructions, settlement evidence and 835 release timing. No real funds move. |
+| Remittance | [Professional and facility test cases](REMITTANCE_REVIEW.md), JSON response simulations, retry and reply checks | Produce standards-compliant 835 files, confirm the partner can accept them and record the response. |
+| Operations | Employer and carrier reports, alerts, recovery and mobile tests | Validate data scope and access, rehearse with the partner and complete pilot sign-off. |
+
+For the manual 835 milestone, start with **Operations → Tests → Manual 835 review**. The $125 professional and $400 facility payments use fixed sample rates. These examples exercise the workflow and provide no evidence of approved WakeMed pricing or FinThrive acceptance.
+
+## Package evidence
+
 This review includes updated local evidence for signed synthetic sessions, audit history, payment separation, recovery and mobile workflows. Each row names the local evidence and what remains to close the [phase checklist](PHASES.md). See [verification history](STATUS.md) for measured results. All 24 work packages still require acceptance review.
 
 | Package | Local evidence | Remaining work or decision |

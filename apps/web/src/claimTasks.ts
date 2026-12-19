@@ -67,6 +67,10 @@ export function claimTasks(
   localHold?: ReturnType<typeof localLedgerHold>,
 ): Task[] {
   const tasks = workflowTasks(c, blocked, localHold);
+  if (c.reassessmentPending) {
+    const reviewer = task('Review', 'reviewer', 'Reassess prior claim');
+    return [reviewer, ...tasks.filter((t) => t.team !== 'reviewer')];
+  }
   if (c.submissionIssue) tasks.unshift(task('Intake', 'admin', 'Check original 837'));
   if (!c.comparisonIssue && !c.submissionIssue) return tasks;
   return [

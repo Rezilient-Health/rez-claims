@@ -251,8 +251,26 @@ export async function verifyPriorClaims(store, db) {
       await assert.rejects(store.command({ ...follow, prior: { ...follow.prior, ...override } },
         'reviewer'), /STALE/);
     }
-    await page.goto(root + '/operations?tab=Exceptions&claim=' + held.id);
-    await history.click();
+    const checkPending = async (pending) => {
+      const rows = (await store.overview()).rows.filter((r) => r.reassessmentPending);
+      assert.deepEqual(rows.map((r) => r.id), pending ? [held.id] : []);
+      assert.equal(!!(await readHeld()).reassessmentPending, pending);
+    };
+    await checkPending(true);
+    const access = { action: 'access', role: 'reviewer', batch: last.id };
+    await store.operate({ ...access, revoked: true });
+    await checkPending(false);
+    await store.operate({ ...access, revoked: false });
+    await checkPending(true);
+    const filtered = root + '/?team=reviewer&reason=PRIOR_STATUS_CHANGED';
+    const changesLink = page.getByRole('link', { name: 'Review changes' });
+    await page.goto(filtered);
+    await changesLink.waitFor();
+    assert.equal(await page.locator('tbody tr').count(), 1);
+    await checkPhonePanel(page, changesLink);
+    await changesLink.click();
+    await page.getByRole('button', { name: 'Reassess comparison' }).waitFor();
+    assert.ok(await page.locator('.prior-change button').first().evaluate((el) => el === document.activeElement));
     const change = page.locator('.prior-change');
     await change.getByText(/Review · Payment/).waitFor();
     await change.getByText(/Approved · Payment/).waitFor();
@@ -279,9 +297,15 @@ export async function verifyPriorClaims(store, db) {
     assert.deepEqual(records.find((e) => e.id !== historyEvent.id).comparison, newest.comparison);
     assert.equal((await store.priorClaims({ id: held.id, search: original.id })).candidates.length, 0);
     await assert.rejects(store.command({ ...follow, version: updated.version }, 'reviewer'), /STALE/);
-    await page.reload();
-    await history.click();
+    await checkPending(false);
+    await page.getByText(/Reassessment saved/).waitFor();
     await page.getByText(/Saved comparisons · 2/).waitFor();
+    await page.getByRole('button', { name: 'Back to review queue' }).click();
+    await page.waitForURL(filtered);
+    await page.getByRole('option', { name: 'Prior claim changed · 0' }).waitFor({ state: 'attached' });
+    assert.equal(await changesLink.count(), 0);
+    await page.goto(root + '/operations?tab=Exceptions&claim=' + held.id + '&evidence=comparison');
+    await page.getByText(/No reassessment is currently available/).waitFor();
     assert.equal(await change.count(), 0);
     await page.goto(root + '/runs?batch=' + last.id + '&claim=' + held.id);
     await inspect();
