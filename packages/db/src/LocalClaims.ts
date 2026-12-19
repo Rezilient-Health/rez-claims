@@ -2137,12 +2137,17 @@ export function createLocalClaims(
                 batch: { s3_demo: false },
                 payment_state: { in: ['SETTLED', 'RECONCILED'] },
               },
-              include: { events: true },
+              include: {
+                ...identityEvidence,
+                batch: { select: { s3_demo: true, replay_of: true } },
+                events: true,
+              },
             });
             const previous = c.events.find((e) => e.action === 'PAYMENT_RETURNED');
             await verifyBank(tx, c.id);
             if (input.action === 'review_return') {
               if (employee && employee.role !== 'finance') throw Error('FORBIDDEN');
+              await requireOriginalSubmission(tx, c);
               const settlement = c.events.find((e) => e.action === 'SETTLE');
               if (
                 !previous ||
@@ -2188,6 +2193,9 @@ export function createLocalClaims(
               if (prior.action === 'PAYMENT_RETURNED' && prior.claim_id === c.id) return;
               throw Error('REFERENCE_CONFLICT');
             }
+            // An existing posting can be acknowledged idempotently above.
+            // A new simulated return must still match the original claim.
+            await requireOriginalSubmission(tx, c);
             await confirmDispatch(tx, c.id, employee, proof, input.reference);
             const amount = c.events.find((e) => e.action === 'SETTLE')?.amount;
             if (

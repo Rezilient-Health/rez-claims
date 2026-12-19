@@ -98,6 +98,8 @@ function ReturnReview({
   blocked: boolean;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  if (claim.referenceIssues?.includes('SUBMISSION_MISMATCH'))
+    return <p role="alert">Return review paused. Ask Operations to verify the original 837.</p>;
   const settled = claim.events.find((e) => e.action === 'SETTLE');
   const returned = claim.events.find((e) => e.action === 'PAYMENT_RETURNED');
   const reviewed = claim.events.find((e) => e.action === 'RETURN_REVIEWED');
@@ -1285,7 +1287,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
               )}
               {focus.returned && !batch.s3Demo ? (
                 <ReturnReview
-                  key={c.id + '-' + c.version + '-' + paymentBlocked(c)}
+                  key={c.id + '-' + c.version + '-' + paymentBlocked(c) + '-' + !!c.referenceIssues?.includes('SUBMISSION_MISMATCH')}
                   claim={c}
                   send={send}
                   authorized={
@@ -1428,7 +1430,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
                 {batch.claims
                   .filter((x) => x.claim === 'APPROVED')
                   .map((x) => {
-                    const blocked = paymentBlocked(x);
+                    const blocked = paymentBlocked(x) || !!x.referenceIssues?.includes('SUBMISSION_MISMATCH');
                     const current = paymentRecordsAgree(batch.id, x, paymentRows.get(x.id));
                     const returned = x.events.find((e) => e.action === 'PAYMENT_RETURNED');
                     const trace = x.events.find((e) => e.action === 'RESERVE')?.evidence_ref;
