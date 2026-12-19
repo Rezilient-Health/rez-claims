@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
-import { priorNotes } from '@rez-claims/contracts';
+import { investigationDraft, priorNotes } from '@rez-claims/contracts';
 import { operatorLab } from './operator-lab.mjs';
 import { checkPhonePanel } from './phone-layout.mjs';
 
@@ -89,6 +89,66 @@ export async function verifyPriorClaims(store, db) {
     assert.equal(after.remit, 'NONE');
     assert.deepEqual(zero((await store.list(undefined, first.id))[0]), earlier);
     await assert.rejects(store.command({ ...action, version: after.version, operation: 'NOTE' }), /STALE/);
+    const comparisonEvents = async (search) =>
+      (await store.audit({ search })).rows.filter((e) => e.comparisonStatus);
+    const [event] = await comparisonEvents(current.id);
+    assert.equal(event.comparisonStatus, 'VERIFIED');
+    assert.deepEqual(await comparisonEvents(earlier.id), [event]);
+    assert.equal(event.comparison.finding, 'UNCERTAIN');
+    await page.goto(root + '/operations?tab=Audit&claim=' + earlier.id);
+    const audit = page.locator('.audit-history');
+    await audit.getByText('Reviewer comparison · ' + earlier.id.slice(0, 8)).click();
+    await audit.getByText(/Reviewer finding · More evidence needed/).waitFor();
+    await checkPhonePanel(page, audit);
+    const investigation = page.getByRole('dialog', { name: 'AI investigation' });
+    const inspect = async () => {
+      await page.locator('.ai-launch').click();
+      await investigation.getByRole('button', { name: 'Show evidence' }).click();
+    };
+    const zeroUrl = root + '/runs?batch=' + last.id + '&claim=' + current.id;
+    await page.goto(zeroUrl);
+    await inspect();
+    await investigation.getByText(/cannot establish a zero-payment rule/).waitFor();
+    await investigation.getByText('Saved comparison · ' + earlier.id.slice(0, 8)).click();
+    await investigation.getByText(/provider matches/).waitFor();
+    const assisted = {
+      action: 'review_update', id: after.id, version: after.version,
+      ...investigationDraft(after.reasons, false, after.owner),
+      investigation: {
+        source: after.submission.source.sha256, roster: after.review.roster, schedule: after.review.schedule,
+      },
+    };
+    const blocked = async () => {
+      const update = zero((await store.list(undefined, last.id))[0]).updates.at(-1);
+      assert.equal(update.comparisonStatus, 'UNVERIFIED');
+      assert.equal(update.comparison, null);
+      const [broken] = await comparisonEvents(earlier.id);
+      assert.equal(broken.comparisonStatus, 'UNVERIFIED');
+      assert.equal(broken.comparison, undefined);
+      await assert.rejects(store.command(assisted, 'reviewer'), /INVALID_REVIEW_UPDATE/);
+    };
+    await assert.rejects(db.query('DELETE FROM local_comparison_audit WHERE event_id=$1', [event.id]),
+      /immutable/);
+    await db.query("UPDATE audit_events SET actor='unexpected' WHERE id=$1", [event.id]);
+    await blocked();
+    await page.reload();
+    await inspect();
+    await investigation.getByText(/Comparison unverified/).waitFor();
+    assert.equal(await investigation.getByRole('button', { name: 'Approve suggestion' }).count(), 0);
+    await db.query('UPDATE audit_events SET actor=$2 WHERE id=$1', [event.id, event.actor]);
+    await db.query("UPDATE local_review_actions SET comparison=NULL WHERE claim_id=$1", [current.id]);
+    await blocked();
+    assert.equal((await store.priorClaims(request)).candidates.length, 0);
+    await db.query('UPDATE local_review_actions SET comparison=$2 WHERE claim_id=$1',
+      [current.id, event.comparison]);
+    await db.query("UPDATE local_claims SET canonical=jsonb_set(canonical,'{billingNpi}', 'null') WHERE id=$1",
+      [earlier.id]);
+    await blocked();
+    await db.query("UPDATE local_claims SET canonical=jsonb_set(canonical,'{billingNpi}',to_jsonb($2::text)) WHERE id=$1",
+      [earlier.id, event.comparison.prior.provider]);
+    assert.deepEqual(await comparisonEvents(current.id), [event]);
+    await store.command(assisted, 'reviewer');
+    assert.equal(zero((await store.list(undefined, last.id))[0]).escalated, true);
     await page.goto(root + '/runs?batch=' + last.id + '&claim=' + possible.id);
     await page.locator('[data-evidence="identity"] > summary').click();
     await open.click();
@@ -102,6 +162,12 @@ export async function verifyPriorClaims(store, db) {
     assert.equal(held.duplicateOf, original.id);
     assert.equal(held.claim, 'HELD');
     assert.equal(held.updates.at(-1).comparison.finding, 'RELATED');
+    await inspect();
+    await investigation.getByText(/reviewer flagged a possible repeat/).first().waitFor();
+    await store.command({ action: 'approve', id: original.id, version: original.version }, 'reviewer');
+    const [historyEvent] = await comparisonEvents(original.id);
+    assert.equal(historyEvent.comparisonStatus, 'HISTORICAL');
+    assert.equal(historyEvent.comparison.prior.state, 'REVIEW');
     const previous = first.claims.find((c) => c.scenario === 'possible-duplicate');
     await store.command({ action: 'resolve', id: previous.id, version: previous.version }, 'reviewer');
     await store.command({ action: 'approve', id: previous.id, version: previous.version + 1 }, 'reviewer');
@@ -118,6 +184,15 @@ export async function verifyPriorClaims(store, db) {
       assert.equal((await db.query(`SELECT count(*)::int n FROM audit_events WHERE entity_id=$1
           AND action='REVIEW_NOTE' AND employee_id=$2 AND employee_role='reviewer'`,
         [held.id, reviewer.employeeId])).rows[0].n, 1);
+      const [signedEvent] = await comparisonEvents(previous.id);
+      assert.equal(signedEvent.employee_id, reviewer.employeeId);
+      assert.equal(signedEvent.comparisonStatus, 'VERIFIED');
+      await db.query('UPDATE audit_events SET employee_id=$2 WHERE id=$1', [signedEvent.id, randomUUID()]);
+      const [invalid] = await comparisonEvents(previous.id);
+      assert.equal(invalid.comparisonStatus, 'UNVERIFIED');
+      assert.equal(invalid.comparison, undefined);
+      await db.query('UPDATE audit_events SET employee_id=$2 WHERE id=$1', [signedEvent.id, reviewer.employeeId]);
+      assert.deepEqual(await comparisonEvents(previous.id), [signedEvent]);
       assert.equal((await store.priorClaims({ id: held.id, search: previous.id })).candidates.length, 0);
     } finally {
       signed.close();

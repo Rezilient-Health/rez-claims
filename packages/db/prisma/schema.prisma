@@ -28,6 +28,7 @@ model inbound_files {
 }
 
 model audit_events {
+ comparison_link local_comparison_audit?
  replay_start local_replay_starts?
   employee_id String? @db.Uuid
   employee_role String?
@@ -181,7 +182,24 @@ model local_batches {
  ready Boolean @default(false)
  claims local_claims[]
 }
+model local_comparison_audit {
+ event_id String @id @db.Uuid
+ event audit_events @relation(fields:[event_id], references:[id],onDelete:NoAction,onUpdate:NoAction)
+ claim_id String @db.Uuid
+ revision Int
+ review local_review_actions @relation(fields:[claim_id,revision], references:[claim_id,revision],onDelete:NoAction,onUpdate:NoAction)
+ prior_id String @db.Uuid
+ prior local_claims @relation(fields:[prior_id], references:[id],onDelete:NoAction,onUpdate:NoAction)
+ employee_id String? @db.Uuid
+ confirmed_at DateTime @db.Timestamptz(3)
+ action String
+ evidence Json
+ @@unique([claim_id,revision])
+ @@unique([claim_id,prior_id])
+ @@index([prior_id],map:"comparison_history")
+}
 model local_review_actions {
+ comparison_link local_comparison_audit?
  comparison Json?
  investigation Json?
  acting_role String?
@@ -207,6 +225,7 @@ model local_claim_people {
  @@unique([namespace,person_token])
 }
 model local_claims {
+ prior_comparisons local_comparison_audit[]
  ledger local_ledger_entries[]
  replay_starts local_replay_starts[]
  bank_dispatch local_bank_dispatch?

@@ -103,7 +103,8 @@ export const PriorResults = z.strictObject({
 });
 export type PriorResults = z.infer<typeof PriorResults>;
 const finding = z.enum(['RELATED', 'DISTINCT', 'UNCERTAIN']);
-const PriorComparison = z.strictObject({ current: PriorSnapshot, prior: PriorSnapshot, finding });
+export const PriorComparison = z.strictObject({ current: PriorSnapshot, prior: PriorSnapshot, finding });
+export const ComparisonStatus = z.enum(['VERIFIED', 'HISTORICAL', 'UNVERIFIED']);
 export const priorNotes = {
   RELATED: 'Prior submission appears related. Verify the encounter before resolution.',
   DISTINCT: 'Prior submission appears distinct. Separate review is required to clear the hold.',
@@ -334,6 +335,7 @@ export const LocalRuns = z.array(
             owner: z.enum(reviewTeams),
             acting_role: z.enum(reviewTeams).nullable().optional(),
             note: z.string(),
+            comparisonStatus: ComparisonStatus.optional(),
             comparison: PriorComparison.nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),

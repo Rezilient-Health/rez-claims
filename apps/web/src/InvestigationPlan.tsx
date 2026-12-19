@@ -1,3 +1,4 @@
+import { comparisonAdvice, comparisonWarning } from './ComparisonEvidence.js';
 import { InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
 import { useState, type ReactNode } from 'react';
 import {
@@ -64,8 +65,10 @@ function investigationBlocker(c: Local) {
     c.submission.lines.some((l, i) => l.serviceDate !== c.review?.evidence?.[i]?.date)
   )
     return 'Verify the dated roster with Benefits for each service line before proceeding.';
+  const warning = comparisonWarning(c);
+  if (warning) return warning;
   if (c.scenario === 'possible-duplicate')
-    return 'A claims reviewer must compare both encounters before clearing the duplicate flag.';
+    return comparisonAdvice(c) ?? 'A claims reviewer must compare both encounters before clearing the duplicate flag.';
   // A missing fee entry also produces the derived PRICING_REQUIRED hold.
   if (c.reasons.filter((r) => r !== 'PRICING_REQUIRED').length > 1)
     return 'Review each open finding with the assigned team before choosing a referral.';

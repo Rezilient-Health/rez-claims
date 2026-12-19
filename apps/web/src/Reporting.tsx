@@ -1,3 +1,4 @@
+import { ComparisonEvidence } from './ComparisonEvidence.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { PaymentEvidence } from './PaymentEvidence.js';
 import { CsvDownload } from './CsvDownload.js';
@@ -280,7 +281,7 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
       <p>
         Signed test actions show the employee ID and role. Other events show the simulated role or
         service. Search by employee ID for their actions or by claim ID for its history, including
-        replays started from that claim or resulting in it.
+        replays and reviewer comparisons involving either claim.
       </p>
       {result.isError && (
         <p role="alert">Audit history unavailable. Check your role and try again.</p>
@@ -344,6 +345,7 @@ export function Audit({ data, initialSearch }: { data: Overview; initialSearch: 
                 </>
               )}
             </details>
+            <ComparisonEvidence entry={row} audit />
           </div>
         );
       })}

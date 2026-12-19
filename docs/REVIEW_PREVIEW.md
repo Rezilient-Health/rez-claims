@@ -99,6 +99,12 @@ Use a sandbox or claims reviewer session. Run two local batches to create an ear
 
 This action records evidence only. It cannot authorize payment, resolve a hold, change the intake duplicate link or send an 835. A zero-payment disposition still requires policy confirmation. If the underlying claim or reviewer role changes before submission, refresh and review the latest evidence.
 
+### Verify a saved comparison
+
+In Local Claims, turn on **AI assistance**, open the investigation and select **Show evidence**. Expand **Saved comparison** to see what matched, what differed and the reviewer’s finding. A possible duplicate uses the finding for its original intake pair. A zero-payment comparison still requires Pricing to check the dated rate.
+
+In **Operations → Audit**, search for either full claim ID and open **Reviewer comparison**. A historical snapshot shows the states at confirmation. If a status changed, check the latest claim before acting. If verification fails, ask Operations to check the original receipts and review event. The app hides disputed comparison details and pauses assisted updates. Older comparisons without a recorded event link cannot be verified.
+
 ## Check a reference version in Operations
 
 Open **Exceptions** and select the claim. Under **Claim evidence**, use **History** to review events and notes, or **Archive and outbound files** to inspect the receipt and responses. Use **Compare replay** to check a linked result before starting another run.

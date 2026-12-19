@@ -1,16 +1,10 @@
-import { PriorPair } from './PriorClaims.js';
+import { ComparisonEvidence } from './ComparisonEvidence.js';
 import type { LocalRuns } from '@rez-claims/contracts';
 
 type Entry = LocalRuns[number]['claims'][number]['updates'][number];
 
 export function InvestigationHistory({ entry }: { entry: Entry }) {
-  if (entry.comparison) return (
-    <details>
-      <summary>Saved comparison · {entry.comparison.prior.id.slice(0, 8)}</summary>
-      <p>Evidence at confirmation · Revision {entry.revision} · Claims reviewer</p>
-      <PriorPair {...entry.comparison} />
-    </details>
-  );
+  if (entry.comparison || entry.comparisonStatus) return <ComparisonEvidence entry={entry} />;
   const evidence = entry.investigation;
   if (!evidence) return null;
   return (

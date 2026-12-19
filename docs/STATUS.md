@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.43 compare historical claims during zero-payment and duplicate investigations with reviewer confirmation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.44 surface verified prior-claim findings in assisted investigation and the audit view · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 18, 2026 (America/Denver). Local implementation resumed. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | B2.19 verify that a supplied synthetic exchange companion matches the generated source before indexing |
-| Current item | E2.43 compare historical claims during zero-payment and duplicate investigations with reviewer confirmation |
+| Previous item | E2.43 compare historical claims during zero-payment and duplicate investigations with reviewer confirmation |
+| Current item | E2.44 surface verified prior-claim findings in assisted investigation and the audit view |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/patient-link-alerts / 8aad166 |
-| Scope / paths | RP-1743 · claim history, reviewer evidence and audit tests |
-| Next concrete step | Verify saved comparison evidence before showing it in assisted investigations and audit details |
-| Next item in phase | E2.44 surface verified prior-claim findings in assisted investigation and the audit view |
-| Next queued package | E2.44 surface verified prior-claim findings in assisted investigation and the audit view |
+| Branch / base | feat/patient-link-alerts / b36586e |
+| Scope / paths | RP-1743 · prior comparison verification, audit, assisted evidence and recovery tests |
+| Next concrete step | Verify signed prior comparisons before and after restoring the synthetic recovery handoff |
+| Next item in phase | E2.45 verify comparison history across backup and recovery drills |
+| Next queued package | E2.45 verify comparison history across backup and recovery drills |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.43 evidence below. |
+| Verification | See dated E2.44 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 30 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 394 commits through `8aad166`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 31 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 18, 2026. Daily history spans 395 commits through `b36586e`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
@@ -1680,3 +1680,7 @@ RP-1724 · Reproduced a substituted synthetic member in envelope-only decoding. 
 ### December 18, 2026 — E2.43 compare historical claims during zero-payment and duplicate investigations with reviewer confirmation — awaiting_review
 
 RP-1743 · Reviewers can search earlier verified patient submissions in Operations History and Local Claims patient evidence for zero-payment and possible-duplicate holds. Each comparison saves both snapshots and one finding without altering disposition or payment. Migration 20261218000300 applied only to disposable databases. npm run build, npm test (261), 24 Demo scenarios, isolated Operations (14 scenarios and replay), prior-only, duplicate-review and investigation drills passed. Verified approved history, signed concurrent confirmations, rejected wrong-patient, stale and damaged records, and mobile use at 320/390/430 px. Production tenant scope, MPI ownership and zero-payment disposition require decisions. No AI conclusion is derived from comparison notes yet.
+
+### December 18, 2026 — E2.44 surface verified prior-claim findings in assisted investigation and the audit view — awaiting_review
+
+RP-1743 · Migration 20261218000400 ties each new reviewer comparison to its immutable confirmation and exact audit event. Search either claim, see matched fields and findings in assisted review, and retain historical status snapshots. Missing and altered evidence pauses assisted writes. Legacy comparisons without an event link remain unverified. The full build, 261 automated tests, 24 Demo claims, 14 Operations scenarios, desktop and mobile audit, duplicate review and assisted investigation drills passed. Compared signed and sandbox events and tested altered actors, patient evidence, deleted comparison fields and later approval. Disposable databases only. No shared migration or live model request.

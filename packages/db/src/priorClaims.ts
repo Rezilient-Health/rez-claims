@@ -1,4 +1,6 @@
-import { PriorResults, type PriorSearch } from '@rez-claims/contracts';
+import { isDeepStrictEqual } from 'node:util';
+import { syntheticPreparer } from '@rez-claims/domain';
+import { PriorComparison, priorNotes, PriorResults, type PriorSearch } from '@rez-claims/contracts';
 import { Prisma } from './generated/prisma/client.js';
 import { acknowledgmentIssues } from './acknowledgmentEvidence.js';
 import { patientLinkIssues } from './patientLinkIssues.js';
@@ -60,6 +62,8 @@ export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string
       AND b.s3_demo=${current.batch.s3_demo} AND c.id<>${current.id}::uuid
       AND (c.id=${original}::uuid OR (c.batch_id<>${current.batch_id}::uuid
         AND f.received_at < ${current.receipt.received_at}))
+      AND NOT EXISTS (SELECT 1 FROM local_comparison_audit p
+        WHERE p.claim_id=${current.id}::uuid AND p.prior_id=c.id)
       AND NOT EXISTS (SELECT 1 FROM local_review_actions a WHERE a.claim_id=${current.id}::uuid
         AND a.comparison->'prior'->>'id'=c.id::text)
       AND (strpos(c.id::text,${term})>0 OR strpos(lower(c.canonical->>'claimReference'),${term})>0)
@@ -77,4 +81,74 @@ export async function priorClaims(tx: Tx, query: PriorSearch, confirmId?: string
     return item;
   });
   return PriorResults.parse({ current: source, candidates, more: matches.length > 10 });
+}
+
+const proof = {
+  event: true,
+  review: { include: { claim: { include } } },
+  prior: { include },
+} as const;
+type Proof = Prisma.local_comparison_auditGetPayload<{ include: typeof proof }>;
+const unverified = { comparisonStatus: 'UNVERIFIED' } as const;
+
+function checkComparison(link: Proof) {
+  const { review, event, prior, confirmed_at, employee_id, action } = link;
+  const current = review.claim;
+  const parsed = PriorComparison.safeParse(link.evidence);
+  if (!parsed.success) return unverified;
+  const comparison = parsed.data;
+  if (!isDeepStrictEqual(review.comparison, comparison) ||
+      review.action !== action || review.actor_id !== syntheticPreparer ||
+      review.owner !== 'REVIEWER' || review.acting_role !== 'REVIEWER' ||
+      review.note !== priorNotes[comparison.finding] ||
+      review.at.getTime() !== confirmed_at.getTime() ||
+      event.at.getTime() !== confirmed_at.getTime() ||
+      event.actor !== 'simulated reviewer' || event.action !== 'REVIEW_' + action ||
+      event.entity !== 'local_claim' || event.entity_id !== current.id ||
+      event.employee_id !== employee_id || event.employee_role !== (employee_id ? 'reviewer' : null) ||
+      !current.person_id || current.person_id !== prior.person_id ||
+      current.batch.s3_demo !== prior.batch.s3_demo ||
+      comparison.current.version + 1 !== review.revision ||
+      current.version < review.revision || prior.version < comparison.prior.version)
+    return unverified;
+
+  // An ordinary later decision can change status, but never the underlying 837.
+  let historical = false;
+  for (const [row, saved] of [[current, comparison.current], [prior, comparison.prior]] as const) {
+    let fresh;
+    try {
+      fresh = snapshot(row);
+    } catch {
+      return unverified;
+    }
+    const { version, payment, state } = saved;
+    if (!isDeepStrictEqual({ ...fresh, version, payment, state }, saved)) return unverified;
+    if (payment !== fresh.payment || state !== fresh.state) {
+      if (fresh.version === (row === current ? review.revision : version)) return unverified;
+      historical = true;
+    }
+  }
+  return { comparison, comparisonStatus: historical ? 'HISTORICAL' as const : 'VERIFIED' as const };
+}
+
+export async function checkedComparisons(tx: Tx, where: Prisma.local_comparison_auditWhereInput) {
+  const links = await tx.local_comparison_audit.findMany({ where, include: proof });
+  return links.map((link) => ({
+    event: link.event_id, claim: link.claim_id, revision: link.revision,
+    result: checkComparison(link),
+  }));
+}
+
+export async function checkedUpdates(tx: Tx, claims: string[]) {
+  const where = { claim_id: { in: claims } };
+  const updates = await tx.local_review_actions.findMany({ where, orderBy: { revision: 'asc' } });
+  const links = await checkedComparisons(tx, where);
+  const byRevision = new Map(links.map((l) => [l.claim + '/' + l.revision, l.result]));
+  return updates.map((u) => {
+    const result = byRevision.get(u.claim_id + '/' + u.revision);
+    if (!result && u.comparison === null) return u;
+    if (!result || !('comparison' in result))
+      return { ...u, ...unverified, comparison: null, note: 'Prior comparison could not be verified.' };
+    return { ...u, ...result };
+  });
 }

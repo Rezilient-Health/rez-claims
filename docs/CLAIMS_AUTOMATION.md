@@ -138,3 +138,7 @@ Compare the recorded approval separately. The pilot export distinguishes pending
 
 - [Pricing implementation](../packages/domain/src/localPricing.ts) supports synthetic professional and outpatient whole-unit per-unit and percentage-of-charge calculations. [Review gate](../packages/domain/src/reviewGate.ts) checks eligibility and balancing. [Local worker persistence](../packages/db/src/LocalClaims.ts) selects the batch schedule and records review or hold.
 - [Build handoff §§9–12](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md) specify the intended gates. Real processing also needs partner guides and acceptance testing, authorized exchange paths, approved identity and reference data, access controls, bank connectivity and production sign-off.
+
+### Prior submissions in local investigations
+
+The server checks each saved comparison against both generated 837 sources, the patient links, the reviewer action and its audit event. Local guidance uses fixed text for the verified finding and compares service lines, billed amounts, reference and billing provider. A finding for another claim cannot decide the original duplicate flag. A prior charge cannot establish a zero-payment policy. Historical and unverified comparisons pause assisted updates until manual review. The Demo keeps its own scripted encounter comparison. No comparison data goes to a model.

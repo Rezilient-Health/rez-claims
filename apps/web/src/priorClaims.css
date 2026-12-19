@@ -31,3 +31,18 @@
   padding: 14px;
 }
 .prior-search .run-button {min-height: 44px;}
+
+.comparison-proof, .comparison-warning {
+  min-width: 0;
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+}
+.comparison-proof > summary {
+  padding: 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  background: #edf4ff;
+  color: var(--rez-primary);
+  cursor: pointer;
+  font-weight: 600;
+}

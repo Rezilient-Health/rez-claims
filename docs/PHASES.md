@@ -1,6 +1,6 @@
 # Phase plan
 
-**E2.43 compare historical claims during zero-payment and duplicate investigations with reviewer confirmation · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.44 surface verified prior-claim findings in assisted investigation and the audit view · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -8,6 +8,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
+- [x] **E2.44** — Verify saved comparisons against both submissions and the reviewer audit record before showing advice.
 - [x] **E2.43** — Validate prior patient claims and record a reviewer comparison without changing payment or disposition.
 - [x] **B2.19** — Bind envelope-only intake to the trusted batch and scenario and test substitutions before claim creation.
 - [x] **E2.42** — Group exception evidence and validate searchable replay choices against available versions.

@@ -1,7 +1,7 @@
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
-import { ReplayIssue, ResponseProblem, ArchivedReply, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
+import { PriorComparison, ComparisonStatus, ReplayIssue, ResponseProblem, ArchivedReply, ReferenceIssue, CoverageLabel, scenarios, type LocalRuns } from './localRun.js';
 export const Operator = z.enum([
   'sandbox',
   'reviewer',
@@ -376,6 +376,8 @@ export const AuditPage = z.object({
       employee_id: z.uuidv4().nullish(),
       employee_role: Operator.exclude(['sandbox']).nullish(),
       action: z.string(),
+      comparisonStatus: ComparisonStatus.optional(),
+      comparison: PriorComparison.optional(),
       replay: z
         .strictObject({
           original: z.uuid(),

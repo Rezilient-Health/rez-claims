@@ -1,3 +1,4 @@
+import { comparisonAdvice, comparisonWarning, ComparisonEvidence } from './ComparisonEvidence.js';
 import { useId, useState } from 'react';
 import type { Claim, LocalReview, LocalRuns } from '@rez-claims/contracts';
 import { money, totals } from './demoModel.js';
@@ -126,6 +127,7 @@ function LocalComparison({ claim: c, earlier }: { claim: Local; earlier: Local |
             ))}
         </section>
       )}
+      {c.updates.map((entry) => <ComparisonEvidence key={entry.revision} entry={entry} />)}
       <ServiceEvidence claim={c} />
       <LocalDuplicate claim={c} rows={earlier ? [earlier] : []} />
     </>
@@ -335,6 +337,9 @@ export function InvestigationEvidence({
     <section className="ai-evidence" aria-label="Evidence reviewed">
       <strong>Evidence reviewed</strong>
       <p>{why}</p>
+      {!demo && source.updates.some((u) => u.comparisonStatus) && (
+        <p>{comparisonWarning(source) ?? comparisonAdvice(source)}</p>
+      )}
       <button
         type="button"
         className="evidence-toggle"

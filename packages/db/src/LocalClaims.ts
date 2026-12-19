@@ -1,4 +1,4 @@
-import { priorClaims } from './priorClaims.js';
+import { priorClaims, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
 import { localLedgers, requireRemittanceLedger, requireRunLedger } from './localLedger.js';
 import { duplicateChecks, verifyDuplicate } from './duplicateEvidence.js';
@@ -161,12 +161,18 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
         SELECT b.id ${replayJoin}
         WHERE src.id = ${search}::uuid OR dest.id = ${search}::uuid`
     : [];
+  const comparisonEvents = identifier
+    ? await tx.local_comparison_audit.findMany({
+        where: { OR: [{ prior_id: search }, { claim_id: search }] }, select: { event_id: true },
+      })
+    : [];
   const pricing = identifier
     ? await tx.local_claims.findUnique({ where: { id: search }, select: { job_id: true } })
     : null;
   const rows = await tx.audit_events.findMany({
     where: {
       OR: [
+        ...(comparisonEvents.length ? [{ id: { in: comparisonEvents.map((c) => c.event_id) } }] : []),
         { actor: query },
         { action: query },
         { entity: query },
@@ -199,9 +205,12 @@ async function readAudit(tx: Tx, { cursor, search }: AuditFilter) {
         ${replayJoin} WHERE b.id IN (${Prisma.join(replayIds.map((id) => Prisma.sql`${id}::uuid`))})`
     : [];
   const byBatch = new Map(pairs.map(({ id, ...pair }) => [id, pair]));
+  const confirmations = await checkedComparisons(tx, { event_id: { in: page.map((e) => e.id) } });
+  const byEvent = new Map(confirmations.map((c) => [c.event, c.result]));
   return AuditPage.parse({
     rows: page.map((e) => ({
       ...e,
+      ...byEvent.get(e.id),
       at: e.at.toISOString(),
       ...(e.entity === 'local_batch' && e.action === 'REPLAY_STARTED'
         ? { replay: byBatch.get(e.entity_id) }
@@ -600,6 +609,9 @@ export function createLocalClaims(
         comparison = { current, prior, finding };
       } else if (Object.values(priorNotes).includes(note)) throw Error('INVALID_REVIEW_UPDATE');
       if (command.investigation) {
+        const historyChecks = await checkedUpdates(tx, [id]);
+        if (historyChecks.some((u) => 'comparisonStatus' in u && u.comparisonStatus !== 'VERIFIED'))
+          throw Error('INVALID_REVIEW_UPDATE');
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
         if (!plan || plan.operation !== operation || plan.owner !== owner || plan.note !== note)
           throw Error('INVALID_REVIEW_UPDATE');
@@ -648,7 +660,7 @@ export function createLocalClaims(
           escalated: transfer || (operation === 'NOTE' ? c.escalated : operation === 'ESCALATE'),
         },
       });
-      await tx.local_review_actions.create({
+      const reviewAction = await tx.local_review_actions.create({
         data: {
           claim_id: id,
           revision,
@@ -661,8 +673,9 @@ export function createLocalClaims(
           note,
         },
       });
-      await tx.audit_events.create({
+      const event = await tx.audit_events.create({
         data: {
+          ...(comparison && { at: reviewAction.at }),
           ...attribution(employee),
           entity: 'local_claim',
           entity_id: id,
@@ -670,6 +683,14 @@ export function createLocalClaims(
           action: transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
+      if (comparison) {
+        await tx.local_comparison_audit.create({
+          data: {
+            event_id: event.id, claim_id: id, revision, prior_id: comparison.prior.id,
+            employee_id: event.employee_id, confirmed_at: event.at, action: operation, evidence: comparison,
+          },
+        });
+      }
       return;
     }
     if (c.escalated) throw Error('ESCALATED');
@@ -2335,10 +2356,7 @@ export function createLocalClaims(
               },
             ]),
           );
-          const updates = await tx.local_review_actions.findMany({
-            where,
-            orderBy: { revision: 'asc' },
-          });
+          const updates = await checkedUpdates(tx, where.claim_id.in);
           const events = await tx.local_events.findMany({ where, orderBy: { revision: 'asc' } });
           const documents = await tx.local_documents.findMany({ where, orderBy: { kind: 'asc' } });
           const issues = await issueLookup(
