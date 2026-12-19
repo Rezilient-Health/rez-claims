@@ -1,3 +1,4 @@
+import { confirmEvidence } from './investigation-steps.mjs';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createReceiptStore } from '@rez-claims/db';
@@ -19,6 +20,10 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await audit.waitFor();
     for (const width of [320, 390, 430, 1440]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
       const a = await audit.boundingBox();
       const b = await header.getByRole('button', { name: 'Analyze 837' }).boundingBox();
       assert.equal(a.y, b.y);
@@ -31,9 +36,19 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await page.keyboard.press('Escape');
     await history.waitFor({ state: 'hidden' });
     await button('Escalate with AI').click();
+    await confirmEvidence(panel);
+    await button('Decline suggestion').click();
+    await panel.getByText(/Suggestion declined/).waitFor();
+    await panel.getByRole('button', { name: /Review confirmed/ }).click();
+    await panel.getByText(/Review confirmed · Suggestion declined/).waitFor();
+    await panel.getByText('ZERO × 1', { exact: false }).first().waitFor();
+    await button('Back to decision').click();
+    await button('Review suggestion again').click();
+    await confirmEvidence(panel);
     await button('Approve suggestion').click();
     await button('Send escalation to Pricing').click();
     await button('Investigate with AI').click();
+    await confirmEvidence(panel);
     await button('Approve suggestion').click();
     const finding = await panel.getByLabel('Specialist note draft').inputValue();
     await panel.getByRole('button', { name: 'Save specialist note' }).click();
@@ -72,6 +87,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await field.fill('');
     await button('Investigate with AI').click();
     await panel.getByText(finding, { exact: true }).waitFor();
+    await confirmEvidence(panel);
+    await panel.getByRole('button', { name: /Review confirmed/ }).click();
+    await panel.getByRole('button', { name: 'Back to decision' }).click();
     const resolve = panel.getByRole('button', { name: 'Resolve and save follow-up' });
     assert.ok(await resolve.isDisabled());
     for (const width of [1440, 430, 390, 320]) {
@@ -88,7 +106,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     }
     await panel.getByText('I verified the service and rate against the schedule.').click();
     assert.ok(await resolve.isEnabled());
-    assert.deepEqual(await current(), saved);
+    const afterReview = await current();
+    assert.equal(afterReview.investigationSteps.length, saved.investigationSteps.length + 1);
+    assert.deepEqual({ ...afterReview, investigationSteps: saved.investigationSteps }, saved);
     const note = await panel.locator('.pricing-return p').innerText();
     await resolve.click();
     await panel.waitFor({ state: 'hidden' });
@@ -109,6 +129,9 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await history.getByRole('button', { name: 'Export review confirmations' }).click();
     const csv = await readFile(await (await download).path(), 'utf8');
     assert.ok(csv.includes('Simulation'));
+    assert.ok(csv.includes('DECLINED'));
+    assert.equal(csv.split('REVIEWED').length - 1, 4);
+    await history.getByText('AI suggestion declined', { exact: true }).waitFor();
     await history.getByLabel('Review confirmation report scope').selectOption('run');
     const full = page.waitForEvent('download');
     await history.getByRole('button', { name: 'Export review confirmations' }).click();

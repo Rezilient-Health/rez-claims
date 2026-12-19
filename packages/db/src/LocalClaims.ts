@@ -51,7 +51,7 @@ import {
   type AuditFilter,
   AuditPage,
   ownsEscalation,
-  investigationDraft, reviewStatements, ReviewConfirmation,
+  investigationDraft, reviewEvidenceText, reviewStatements, ReviewConfirmation,
   investigationPrefix,
   savedSpecialistFinding,
   allowed,
@@ -652,6 +652,13 @@ export function createLocalClaims(
       );
     if (command.action === 'reconcile' && c.events.some((e) => e.action === 'PAYMENT_RETURNED'))
       throw Error('RETURNED');
+    // Reuse the same evidence checks without changing ownership or claim state.
+    const step = command.action === 'investigation_step' ? command : undefined;
+    if (command.action === 'investigation_step') {
+      const plan = investigationDraft(c.reasons, c.escalated, c.owner);
+      if (!plan) throw Error('INVALID_REVIEW_UPDATE');
+      command = { id, version: command.version, action: 'review_update', ...plan, investigation: command.evidence };
+    }
     if (command.action === 'review_update') {
       const transfer = command.operation === 'ASSIGN' && c.escalated;
       const specialist =
@@ -710,7 +717,7 @@ export function createLocalClaims(
             select: { action: true, owner: true, investigation: true },
             orderBy: { revision: 'asc' },
           });
-          if (savedSpecialistFinding(history, owner, command.investigation))
+          if (!step && savedSpecialistFinding(history, owner, command.investigation))
             throw Error('INVALID_REVIEW_UPDATE');
         }
         await requireOriginalSubmission(tx, c);
@@ -741,6 +748,27 @@ export function createLocalClaims(
       } else if (note.startsWith(investigationPrefix)) throw Error('INVALID_REVIEW_UPDATE');
       const revision = c.version + 1;
       const actingRole = specialist ? c.owner! : 'REVIEWER';
+      if (step) {
+        const prior = await tx.local_investigation_steps.findMany({
+          where: { review_id: step.reviewId }, include: { event: true },
+        });
+        const signed = prior[0];
+        if (step.step === 'REVIEWED' ? prior.length !== 0 :
+          prior.length !== 1 || !signed || signed.step !== 'REVIEWED' ||
+          signed.claim_id !== id || signed.revision !== c.version || signed.team !== actingRole ||
+          signed.event.employee_id !== (employee?.employeeId ?? null))
+          throw Error('INVALID_REVIEW_UPDATE');
+        const event = await tx.audit_events.create({ data: {
+          ...attribution(employee), entity: 'local_claim', entity_id: id,
+          actor: 'simulated ' + actingRole.toLowerCase(), action: 'INVESTIGATION_' + step.step,
+        } });
+        await tx.local_investigation_steps.create({ data: {
+          event_id: event.id, claim_id: id, revision: c.version, review_id: step.reviewId,
+          team: actingRole, step: step.step, evidence: step.evidence,
+          summary: step.step === 'REVIEWED' ? reviewEvidenceText : note.slice(investigationPrefix.length),
+        } });
+        return;
+      }
       await tx.local_claims.update({
         where: { id, version: c.version },
         data: {
@@ -2539,6 +2567,9 @@ export function createLocalClaims(
             ]),
           );
           const updates = await checkedUpdates(tx, where.claim_id.in);
+          const investigations = await tx.local_investigation_steps.findMany({
+            where, include: { event: true }, orderBy: { event: { at: 'asc' } },
+          });
           const reassessments = new Set(updates.filter((u) =>
             u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy).map((u) => u.claim_id));
           for (const u of updates)
@@ -2598,6 +2629,7 @@ export function createLocalClaims(
                 acknowledgmentIssue: ackIssues.has(c.id),
                 acknowledgmentProblems: ackIssues.get(c.id),
                 updates: updates.filter((u) => u.claim_id === c.id),
+                investigationSteps: investigations.filter(s => s.claim_id === c.id),
                 events: events.filter((e) => e.claim_id === c.id),
                 documents: documents.filter((d) => d.claim_id === c.id),
               }));
@@ -2671,6 +2703,11 @@ export function createLocalClaims(
             ...(c.updates.some((u) => 'comparisonStatus' in u && u.comparisonStatus === 'UNVERIFIED')
               ? { comparisonIssue: true } : {}),
             updates: c.updates.map((u) => ({ ...u, at: u.at.toISOString() })),
+            ...(c.investigationSteps.length && { investigationSteps: c.investigationSteps.map(s => ({
+              event_id: s.event_id, review_id: s.review_id, at: s.event.at.toISOString(),
+              employee_id: s.event.employee_id, employee_role: s.event.employee_role, team: s.team, step: s.step, revision: s.revision,
+              summary: s.summary, evidence: s.evidence,
+            })) }),
             ...(c.parsed === undefined ? { submissionIssue: true } : {}),
             ...(c.patientIssue ? { patientLinkProblems: c.patientLinkProblems } : {}),
             personId: c.patientIssue || c.parsed === undefined ? null : c.person_id,

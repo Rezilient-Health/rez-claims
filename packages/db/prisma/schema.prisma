@@ -29,6 +29,7 @@ model inbound_files {
 }
 
 model audit_events {
+ investigation_step local_investigation_steps?
  review_confirmation local_review_confirmations?
  service_review local_service_reviews?
  comparison_link local_comparison_audit?
@@ -237,7 +238,22 @@ model local_claim_people {
  claims local_claims[]
  @@unique([namespace,person_token])
 }
+model local_investigation_steps {
+ event_id String @id @db.Uuid
+ event audit_events @relation(fields:[event_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ claim_id String @db.Uuid
+ claim local_claims @relation(fields:[claim_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ revision Int
+ review_id String @db.Uuid
+ step String
+ team String
+ evidence Json
+ summary String
+ @@unique([review_id,step])
+ @@index([claim_id,revision], map: "investigation_history")
+}
 model local_claims {
+ investigation_steps local_investigation_steps[]
  service_reviews local_service_reviews[]
  prior_comparisons local_comparison_audit[]
  ledger local_ledger_entries[]

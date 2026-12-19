@@ -1,11 +1,13 @@
 import { patientLinkGuidance } from './PatientLinkEvidence.js';
 import { comparisonAdvice, comparisonWarning } from './ComparisonEvidence.js';
-import { InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
-import { useState, type ReactNode } from 'react';
+import { DecisionGuide, InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { postCommand, useWorkspaceSubmit } from './commandAccess.js';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   allowed,
   investigationDraft,
-  investigationPrefix,
+  investigationPrefix, reviewEvidenceText,
   ownsEscalation,
   type Claim,
   type LocalRuns,
@@ -259,31 +261,50 @@ export function InvestigationPlan({
       {manualAction}
     </div>
   );
-  return (
-    <div className="investigation-plan">
-      <p>
-        {demo
-          ? 'Demo · Scripted claim evidence. Actions stay in this walkthrough.'
-          : 'Local Claims · Recorded synthetic checks.'}{' '}
-        No live AI request.
-      </p>
-      <strong>Suggested action</strong>
-      <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
-      {local &&
-        (blocked || !canSend) &&
-        local.reasons
-          .filter((r) => r !== 'PRICING_REQUIRED' && notes[r])
-          .map((r) => (
-            <p key={r}>
-              <strong>{notes[r]![0]} · </strong>
-              {notes[r]![2]}
-            </p>
-          ))}
-      <InvestigationEvidence
-        source={context.claim}
-        earlier={context.kind === 'local' ? context.earlier : undefined}
-        decision={
-          blocked || !authorized || !actionable
+  const guided = authorized && !blocked && (actionable || (context.kind === 'local' && !!context.resolution));
+  const [reviewId, signed] = useState('');
+  const [checked, check] = useState(false);
+  const [inspected, inspect] = useState(false);
+  const [lookingBack, goBack] = useState(false);
+  const [saving, save] = useState(false);
+  const [error, report] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const submit = useWorkspaceSubmit();
+  const client = useQueryClient();
+  function top() {
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.closest('[role="dialog"]')?.scrollTo(0, 0);
+    });
+  }
+  async function record(action: 'REVIEWED' | 'DECLINED') {
+    if (saving || context.disabled || (action === 'REVIEWED' && (!checked || !inspected))) return;
+    const id = action === 'REVIEWED' ? crypto.randomUUID() : reviewId;
+    save(true);
+    report('');
+    try {
+      if (local) {
+        if (!local.submission || !local.review) throw Error();
+        const response = await postCommand(submit, 'local-runs', {
+          action: 'investigation_step', id: local.id, version: local.version,
+          reviewId: id, step: action, evidence: {
+            source: local.submission.source.sha256, roster: local.review.roster, schedule: local.review.schedule,
+          },
+        });
+        if (!response.ok) throw Error();
+        void client.invalidateQueries({ queryKey: ['local-runs'] });
+        void client.invalidateQueries({ queryKey: ['audit'] });
+      }
+      if (action === 'REVIEWED') signed(id);
+      else decide('declined');
+      top();
+    } catch {
+      report('Confirmation unavailable. Check the audit trail and reopen the current claim before continuing.');
+    } finally {
+      save(false);
+    }
+  }
+  const decision = blocked || !authorized || !actionable
             ? undefined
             : demoEscalation
               ? 'if a specialist needs to verify the sample finding before this claim can proceed.'
@@ -297,10 +318,67 @@ export function InvestigationPlan({
                   ? 'if the recorded finding resolves the hold and the priced lines reconcile.'
                   : demo?.reason === 'Potential duplicate'
                     ? 'if the earlier and current 837 show separate encounters. Check the visit times in Show evidence.'
-                    : 'if the proposed manual check addresses the remaining question.'
-        }
+                    : 'if the proposed manual check addresses the remaining question.';
+  const evidence = <>
+      <InvestigationEvidence initiallyOpen={lookingBack} onInspect={() => inspect(true)}
+        source={context.claim}
+        earlier={context.kind === 'local' ? context.earlier : undefined}
       />
       {review?.comparison}
+  </>;
+  const scope = demo ? 'Demo · Scripted claim evidence. Actions stay in this walkthrough.'
+    : 'Local Claims · Recorded synthetic checks.';
+  const resolution = context.kind === 'local' && !!context.resolution;
+  if (guided && (!reviewId || lookingBack)) return (
+    <div className="investigation-plan">
+      <small>{scope} No live AI request.</small>
+      <h3 ref={heading} tabIndex={-1}>1 · Review evidence</h3>
+      {local && context.kind === 'local' && context.saved && <p>{context.saved}</p>}
+      {evidence}
+      {reviewId ? (
+        <>
+          <p>Review confirmed · {step === 'declined' ? 'Suggestion declined' : step === 'approved' ? 'Awaiting final confirmation' : 'Decision pending'}</p>
+          <button type="button" className="step-next" onClick={() => { goBack(false); top(); }}>Back to decision</button>
+        </>
+      ) : (
+        <>
+          <label className="review-confirmation">
+            <input type="checkbox" checked={checked} disabled={!inspected || saving}
+              onChange={e => check(e.currentTarget.checked)} />
+            <span>{reviewEvidenceText}</span>
+          </label>
+          {!inspected && <p>Open the evidence before confirming review.</p>}
+          <button type="button" className="step-next" disabled={!checked || saving || context.disabled || !!error}
+            onClick={() => record('REVIEWED')}>{saving ? 'Saving…' : 'Confirm review and continue'}</button>
+          {error && <p role="alert">{error}</p>}
+        </>
+      )}
+    </div>
+  );
+  return (
+    <div className="investigation-plan">
+      <small>{scope} No live AI request.</small>
+      {guided && <>
+        <button type="button" className="review-receipt" onClick={() => { goBack(true); top(); }} disabled={saving}>
+          <strong>1 · Review confirmed</strong><span>View evidence</span>
+        </button>
+        <h3 ref={heading} tabIndex={-1}>{step === 'review' ? '2 · AI recommendation' :
+          step === 'approved' ? '3 · Confirm action' : '3 · Suggestion declined'}</h3>
+        {error && <p role="alert">{error}</p>}
+      </>}
+      {!guided && <strong>Suggested action</strong>}
+      <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
+      {local && !guided &&
+        (blocked || !canSend) &&
+        local.reasons
+          .filter((r) => r !== 'PRICING_REQUIRED' && notes[r])
+          .map((r) => (
+            <p key={r}>
+              <strong>{notes[r]![0]} · </strong>
+              {notes[r]![2]}
+            </p>
+          ))}
+      {!guided && evidence}
       {context.kind === 'demo' && context.notice}
       {local && canSend && authorized && step !== 'declined' && (
         <section className="specialist-finding">
@@ -336,7 +414,7 @@ export function InvestigationPlan({
       ) : !actionable ? (
         context.kind === 'local' ? (
           <>
-            {context.saved && (
+            {context.saved && !resolution && (
               <section className="specialist-finding">
                 <strong>Recorded specialist note</strong>
                 <p>{context.saved}</p>
@@ -363,19 +441,20 @@ export function InvestigationPlan({
         <>
           {step === 'review' && (
             <>
-              <p>This decision applies only to the suggested step. The claim remains unchanged.</p>
+              {decision && <DecisionGuide source={context.claim} decision={decision} />}
+              <p>{local ? 'Declining records your decision and leaves the claim unchanged.' : 'This decision applies only to the suggested step. The claim remains unchanged.'}</p>
               <div className="plan-actions">
                 <button
                   type="button"
-                  disabled={context.disabled}
-                  onClick={() => decide('approved')}
+                  disabled={context.disabled || saving || !!error}
+                  onClick={() => { decide('approved'); top(); }}
                 >
                   Approve suggestion
                 </button>
                 <button
                   type="button"
-                  disabled={context.disabled}
-                  onClick={() => decide('declined')}
+                  disabled={context.disabled || saving || !!error}
+                  onClick={() => record('DECLINED')}
                 >
                   Decline suggestion
                 </button>
@@ -398,7 +477,7 @@ export function InvestigationPlan({
                     {confirm}
                   </button>
                 )}
-                <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
+                <button type="button" disabled={context.disabled} onClick={() => { decide('review'); top(); }}>
                   Reconsider
                 </button>
               </div>
@@ -406,7 +485,7 @@ export function InvestigationPlan({
           )}
           {step === 'declined' && (
             <>
-              <p role="status">Suggestion declined. The claim is unchanged.</p>
+              <p role="status">The claim is unchanged.</p>
               {context.kind === 'demo' && (
                 <p>
                   {demoEscalation
@@ -426,7 +505,10 @@ export function InvestigationPlan({
                 ) : (
                   manualAction
                 )}
-                <button type="button" disabled={context.disabled} onClick={() => decide('review')}>
+                <button type="button" disabled={context.disabled} onClick={() => {
+                  if (local) { signed(''); inspect(false); check(false); }
+                  decide('review'); top();
+                }}>
                   Review suggestion again
                 </button>
               </div>

@@ -1,3 +1,4 @@
+import { confirmEvidence } from './investigation-steps.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -140,9 +141,12 @@ try {
           await tap(source.getByText('Close analysis'), 'Return to investigation');
           await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
           await evidence.getByText('Line 1 · Facility visit').waitFor();
-          await evidence.getByText(/if all lines reconcile/).waitFor();
+          assert.equal(await evidence.getByText(/if all lines reconcile/).count(), 0);
           assert.deepEqual(demo.list(), saved);
           await planStep('Hide evidence');
+          await confirmEvidence(page.getByRole('dialog', { name: 'AI investigation' }), true);
+          await tap(page.getByText('How to decide'), 'Check decision criteria');
+          await page.getByText(/if all lines reconcile/).waitFor();
           await planStep('Decline suggestion');
           await page.getByText(/Suggestion declined/).waitFor();
           const declinedPlan = page.getByRole('dialog', { name: 'AI investigation' });
@@ -169,6 +173,7 @@ try {
         if (action === 'Resolve hold') {
           await tap(page.getByRole('button', { name: 'Investigate with AI' }), 'Investigate');
           const dialog = page.getByRole('dialog', { name: 'AI investigation' });
+          await confirmEvidence(dialog);
           for (const name of ['Approve suggestion', 'Resolve hold'])
             await tap(dialog.getByRole('button', { name, exact: true }), name);
           await nextStep();

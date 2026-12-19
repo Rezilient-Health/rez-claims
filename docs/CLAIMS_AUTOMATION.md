@@ -30,7 +30,7 @@ Choose **Show evidence** in the investigation. Compare each parsed 837 line with
 
 ## Review confirmed actions
 
-In Local Claims, expand **Review team** and choose **Evidence at confirmation** on a new AI-assisted referral or note. Operations history shows the same entry. It records the review revision, acting role, 837 fingerprint, roster ID and schedule ID checked at confirmation. The references identify the inputs used at that moment. They do not prove coverage or establish a payable rate. Older entries without these references stay unlabeled. Manual actions, declined suggestions and closed drafts never receive an assisted evidence record.
+In Local Claims, expand **Review team** and choose **Evidence at confirmation** on a new AI-assisted referral or note. Operations history shows the same entry. It records the review revision, acting role, 837 fingerprint, roster ID and schedule ID checked at confirmation. The references identify the inputs used at that moment. They do not prove coverage or establish a payable rate. Older entries without these references stay unlabeled. A declined suggestion has a separate audit entry. A closed draft creates no referral or specialist note.
 
 In Demo, **AI-assisted referral** marks a confirmed scripted escalation in the walkthrough and history. It has no operational evidence record.
 
@@ -40,13 +40,14 @@ The investigation panel combines a prepared claims guide with checks of the curr
 
 | Decision | Demo | Local Claims |
 | --- | --- | --- |
+| Confirm review and continue | Open the evidence and check the box to unlock the scripted recommendation | Record the sign-off before displaying the recommendation. Use **Review confirmed** to revisit evidence without signing twice |
 | Approve suggestion | Show the current confirmation in the investigation panel without saving a change | Preview the specific role and note when authorized |
-| Decline suggestion | Keep the current stage and offer the permitted human alternative in the panel, or keep an existing hold with its owner | Leave the claim, assignment and history unchanged and offer a return to manual controls |
+| Decline suggestion | Keep the current stage and offer the permitted human alternative in the panel, or keep an existing hold with its owner | Log the decline against the signed review and keep the claim and assignment unchanged. Offer manual controls |
 | Confirm a referral | **Send demo escalation** moves a review to the sample hold | A reviewer sends the displayed request to Benefits or Pricing when one team applies |
 | Work an open escalation | Compare the scripted finding and confirm the specialist action in the panel | The assigned specialist can save a proposed note. The escalation stays open |
 | Resolve | Use the separate resolution step and return to review or pricing | The specialist records their own findings and returns the claim for independent review |
 
-A plan decision lasts only on the current screen. Reconsider it before confirming. Changing the record or turning assistance off discards the draft. Only confirmed actions appear in history. For a missing or disputed source, verify the underlying evidence manually. No suggestion can authorize a price, decide a claim, transmit a file or move money.
+Use **Reconsider** before submitting an accepted suggestion. Local Claims retains sign-offs and declines even if the drawer closes. In **Audit trail**, inspect **Reviewed evidence** for the 837 fingerprint, roster and schedule. Export review confirmations for this claim or the full run. A sign-off records a reviewer’s declaration. It cannot establish how thoroughly the reviewer inspected the evidence. Changing the record or turning assistance off discards the draft. Only confirmed actions appear in history. For a missing or disputed source, verify the underlying evidence manually. No suggestion can authorize a price, decide a claim, transmit a file or move money.
 
 ### Work an unresolved escalation
 

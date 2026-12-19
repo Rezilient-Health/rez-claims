@@ -143,7 +143,13 @@ export const priorNotes = {
   UNCERTAIN: 'Prior submission needs further investigation. Keep the hold pending verification.',
 };
 
+export const reviewEvidenceText = 'I reviewed the evidence for this claim.';
 export const LocalCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('investigation_step'),
+    id: z.uuid(), version: z.int().nonnegative(), reviewId: z.uuid(),
+    step: z.enum(['REVIEWED', 'DECLINED']), evidence: InvestigationEvidence,
+  }),
   z.strictObject({
     action: z.literal('propose_line'),
     id: z.uuid(),
@@ -368,6 +374,11 @@ export const LocalRuns = z.array(
         receipt: z.uuid(),
         owner: z.enum(reviewTeams).nullable(),
         escalated: z.boolean(),
+        investigationSteps: z.array(z.object({
+          event_id: z.uuid(), review_id: z.uuid(), revision: z.int(), at: z.iso.datetime(),
+          step: z.enum(['REVIEWED', 'DECLINED']), team: z.enum(reviewTeams),
+          employee_id: z.uuid().nullable(), employee_role: z.string().nullable(), evidence: InvestigationEvidence, summary: z.string(),
+        })).optional(),
         updates: z.array(
           z.object({
             at: z.string(),
@@ -577,16 +588,27 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
     .flatMap(claim => claim.updates.filter(u => u.action === 'RETURN').map(u => ({ claim, u })))
     .sort((a, b) => a.u.at.localeCompare(b.u.at) || a.claim.id.localeCompare(b.claim.id) ||
       a.u.revision - b.u.revision);
-  if (!returns.length) return;
-  const rows = returns.map(({ claim, u }) => {
+  const rows: (string | number)[][] = returns.map(({ claim, u }) => {
     const recorded = u.confirmation;
     return [batch.id, claim.id, u.revision, u.at, u.acting_role ?? '', u.owner,
       recorded ? 'Confirmed' : 'Not recorded', recorded?.statement ?? '',
       recorded?.event_id ?? '', recorded ? recorded.event.employee_id ? 'Employee' : 'Simulation' : '',
-      recorded?.event.employee_id ?? '', recorded?.event.employee_role ?? '', u.actor_id];
+      recorded?.event.employee_id ?? '', recorded?.event.employee_role ?? '', u.actor_id, 'RETURN', '', '', '', ''];
   });
+  for (const claim of batch.claims) {
+    if (claimId !== 'run' && claim.id !== claimId) continue;
+    for (const s of claim.investigationSteps ?? []) {
+      rows.push([batch.id, claim.id, s.revision, s.at, s.team, '',
+        s.step === 'REVIEWED' ? 'Confirmed' : 'Declined', s.summary, s.event_id,
+        s.employee_id ? 'Employee' : 'Simulation', s.employee_id ?? '',
+        s.employee_role ?? '', '', s.step, s.review_id,
+        s.evidence.source, s.evidence.roster, s.evidence.schedule]);
+    }
+  }
+  if (!rows.length) return;
+  rows.sort((a, b) => String(a[3]).localeCompare(String(b[3])) || String(a[1]).localeCompare(String(b[1])));
   return [
-    'batch_id,claim_id,revision,returned_at_utc,specialist_role,returned_to,review_status,statement,event_id,identity_type,employee_id,employee_role,actor_reference',
+    'batch_id,claim_id,revision,recorded_at_utc,acting_role,returned_to,review_status,statement,event_id,identity_type,employee_id,employee_role,actor_reference,action,review_id,source_sha256,roster_id,schedule_id',
     ...rows.map(row => row.map(value => {
       const text = String(value);
       if (/^\s*[=+@-]/.test(text)) throw Error('Invalid review field');

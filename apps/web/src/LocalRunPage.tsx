@@ -78,6 +78,7 @@ type Step = Exclude<
   | 'review_payout'
   | 'propose_line'
   | 'review_update'
+  | 'investigation_step'
   | 'start'
   | 'retry'
   | 'acknowledge'

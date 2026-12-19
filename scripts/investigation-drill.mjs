@@ -191,6 +191,30 @@ await browserSandbox((lab) =>
         investigationDraft(['NOT_ELIGIBLE_ON_DOS', 'CODE_NOT_ON_SCHEDULE'], false, null),
         undefined,
       );
+      const zero = await find('zero-pay');
+      const signer = await api.issue('reviewer');
+      const otherSigner = await api.issue('reviewer');
+      const step = {
+        action: 'investigation_step', id: zero.id, version: zero.version,
+        reviewId: randomUUID(), step: 'REVIEWED', evidence: plan(zero).investigation,
+      };
+      const decline = { ...step, step: 'DECLINED' };
+      const submitStep = async (cmd, who = signer) => (await api.request(who.jwt, cmd)).status;
+      assert.equal(await submitStep(decline), 409);
+      assert.equal(await submitStep(step, observer), 403);
+      assert.equal(await submitStep({ ...step, version: zero.version + 1 }), 409);
+      assert.equal(await submitStep({ ...step, evidence: { ...step.evidence, roster: randomUUID() } }), 409);
+      assert.equal(await submitStep(step), 200);
+      assert.equal(await submitStep(step), 409);
+      assert.equal(await submitStep(decline, otherSigner), 409);
+      assert.equal(await submitStep(decline), 200);
+      assert.equal(await submitStep(decline), 409);
+      const { investigationSteps, ...unchanged } = await find('zero-pay');
+      assert.deepEqual(unchanged, zero);
+      assert.deepEqual(investigationSteps.map(s => s.step), ['REVIEWED', 'DECLINED']);
+      const reportSteps = await (await api.request(observer.jwt, undefined, runRoute)).text();
+      for (const value of [signer.employeeId, step.reviewId, step.evidence.source, 'DECLINED', 'REVIEWED'])
+        assert.ok(reportSteps.includes(value));
       console.log(
         'Assisted review gates passed for Pricing and Benefits, changed evidence, permissions and competing confirmations.',
       );

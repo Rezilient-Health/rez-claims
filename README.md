@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.53 record specialist review confirmations for audit and reporting · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.54 separate investigation evidence, recommendation and decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,11 +10,11 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.52 order exception review before the confirmed specialist return | E2.53 record specialist review confirmations for audit and reporting · awaiting_review | Validate the guided investigation and access to recorded decisions | E2.54 separate investigation evidence, recommendation and decision |
+| E2.53 record specialist review confirmations for audit and reporting | E2.54 separate investigation evidence, recommendation and decision · awaiting_review | Validate a declined suggestion and a confirmed specialist return in the claim audit export | E2.55 verify team handoffs from the review queue across mobile layouts |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
-[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** in that card, review the evidence, then approve or decline the suggestion. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
+[AI assistance](docs/CLAIMS_AUTOMATION.md#work-through-an-escalation) appears at the top of Demo and Local Claims. On a supported review, the switch replaces **What happens next** with **AI recommendation**. Choose **Escalate with AI** or **Investigate with AI** to open the evidence. Select **Show evidence**, check the review box and choose **Confirm review and continue**. Use **Review confirmed** to revisit evidence at the decision step. Local Claims records confirmation and decline in **Claim evidence → Audit trail → Export review confirmations**. Sending a referral or saving a note requires a separate confirmation. Codex CLI guides are prepared offline. Claim decisions and payment release remain human-controlled.
 
 Try the [payment authorization test](http://127.0.0.1:4311/operations?tab=Payments) without a subscription. The default $1 rehearsal uses a local bank. [Stripe Connect sandbox setup](docs/PAYMENT_REHEARSAL.md) is optional.
 

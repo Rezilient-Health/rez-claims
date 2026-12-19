@@ -1,3 +1,4 @@
+import { confirmEvidence } from './investigation-steps.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -131,6 +132,7 @@ try {
       await panel.getByText(/Checked in at 9 AM/).waitFor();
       await panel.getByText(/Checked in at 3 PM/).waitFor();
     }
+    await confirmEvidence(panel, true);
     await decision('Approve suggestion').click();
     if (label === 'Confirm separate encounter') {
       assert.ok(await decision(label).isDisabled());
@@ -226,6 +228,7 @@ try {
         const decline = async () => {
           const before = structuredClone(current());
           await click('Investigate with AI');
+          await confirmEvidence(panel);
           await panel.getByRole('button', { name: 'Decline suggestion' }).click();
           await panel.getByText(/Suggestion declined/).waitFor();
           assert.equal(await panel.getByRole('button', { name: 'Approve claim' }).count(), 0);
@@ -264,6 +267,7 @@ try {
         const before = structuredClone(snapshot());
         await click('Escalate with AI');
         const panel = page.getByRole('dialog', { name: 'AI investigation' });
+        await confirmEvidence(panel);
         await panel.getByRole('button', { name: 'Decline suggestion' }).click();
         await panel.getByText(/Suggestion declined/).waitFor();
         assert.deepEqual(snapshot(), before);
