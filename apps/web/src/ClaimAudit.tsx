@@ -1,3 +1,4 @@
+import { planPrefix } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
 import { reviewAuditCsv, localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
@@ -218,7 +219,7 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
   let escalated = false;
   for (const u of c.updates) {
     const team = human(u.owner);
-    const title =
+    const title = u.note.startsWith(planPrefix) ? 'Plan evidence · ' + team :
       u.action === 'RETURN'
         ? 'Resolved and returned to review'
         : u.action === 'ASSIGN'

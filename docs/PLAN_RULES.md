@@ -1,0 +1,52 @@
+# Plan rules and exception coverage
+
+**Claims Review or Benefits owns the case end to end.** An internal employee contacts the designated plan authority outside the platform, obtains written evidence and records it internally. The external party has no interactive account. The sample plan administrator is a placeholder until the employer identifies its authorized source. FinThrive handles exchange. File exchange does not convey authority to change a plan.
+
+## What the reviewer does
+
+1. Identify the issue. A missing rate is unknown. A matched zero is a calculation. Neither establishes why a plan owes zero. Pricing verifies codes, modifiers, effective schedule, contractual adjustments and conflicting matches. Claims Review can verify an existing plan provision directly or refer the case to Benefits.
+2. If the reference is missing, wrong or unclear, ask for the governing document, amendment, version, employer group, plan, affected service and dates. Record a request only after contacting the authority. The internal owner stays assigned. No communication is sent by the application.
+3. Record the response. Link a matching source, draft the missing reference or correct a mismatch. Missing, stale or contradictory answers require clarification. A request to change the actual benefit needs a formally authorized amendment before configuration can begin. A general email or a specialist opinion alone cannot create policy.
+4. Compare the proposed reference with the service date and original source. Explicitly confirm or reject the comparison. Rejection returns to clarification. Keep versions and prior findings accessible. Benefits returns its confirmed finding to Claims Review. A reviewer working directly retains ownership. Neither needs to send the same claim through Pricing again unless a rate is disputed.
+5. Keep the payment hold until each remaining issue is resolved. For example, the fictional Section Blue requires evidence of a bundled visit. Verifying that section does not prove the visit was bundled. Document missing evidence or dispute the rate. A valid final zero still needs an approved disposition and 835 treatment.
+
+## Exercise the current build
+
+In **Local Claims → Zero pay**, turn guidance off and choose **Check with the plan administrator**. With guidance enabled, use **Check with plan administrator** or the same resolution menu after Pricing returns a finding. On a Benefits escalation use **Check with plan administrator** inside the assigned specialist panel. At phone widths open **Claim actions** for each step.
+
+Use **Record external request**, choose a simulated response, then check the proposed reference and confirm it or request clarification. The example uses Plan Alpha and service ZERO for April through December 2026. These are fixed test assumptions. The sample does not establish the person's actual plan. The claim audit retains the dated internal actions and simulated role. Withdrawing the request leaves the original hold in place.
+
+AI can suggest the missing comparison and next check. A reviewer makes every selection. The optional model lab receives only a fixed fictional example. No notes, source documents or external replies are submitted to the model. Manual mode uses the same actions and confirmation checks. Demo remains a separate scripted presentation.
+
+## Coverage inventory
+
+Baseline sources are the [14 local intake cases](../packages/contracts/src/localRun.ts), [Demo walkthrough checks](../scripts/demo-scenarios.mjs), [benefits lab](../apps/web/src/BenefitLab.tsx), [employer matrix](EMPLOYER_SCENARIOS.md) and [plan review drill](../scripts/plan-rule-browser.mjs). “Partial” indicates a sample or isolated test exists but the complete claim pathway is missing. “Gap” indicates a new end-to-end scenario is needed. This is a review of current pilot scope, not an exhaustive payer policy catalog.
+
+| ID | Scenario | Current coverage | Next test and expected outcome |
+|---|---|---|---|
+| P01 | Reviewer obtains a missing section | Sandbox | Request, draft, reject, correct and verify on the same held claim. Reload and inspect each audit event. |
+| P02 | Benefits contacts the plan authority | Sandbox | Clarify an incomplete reply, match the dated section and return a finding. No external login, payment or 835. |
+| P03 | Source missing, verbal only, contradictory or expired | Partial | Attach two conflicting dated responses. Prevent activation until the designated source resolves the conflict. |
+| P04 | Wrong employer, network, facility, tier or plan | Gap | Apply the same code to two systems and groups. Cross-group references must not appear in the picker. |
+| P05 | Effective-date boundaries and retroactive amendments | Partial | Test day before, first and last covered day, termination and overlapping versions. Identify impacted historical claims without rewriting them. |
+| P06 | New policy versus correcting an existing mapping | Gap | Require an authorized amendment for new policy. Compare old and new mappings, test affected claims, approve publication independently and retain rollback history. |
+| P07 | No reply, repeated request or owner leaves | Gap | Track due date, internal backup, reminders and overdue queue without sending duplicate requests. |
+| P08 | Same issue holds many claims | Gap | Link a single evidence case to scoped claims, revalidate each separately and avoid duplicate effects. |
+| P09 | Rate missing, zero, above billed or tied | Partial | Compare fee schedule version separately from plan policy. Preserve unknown amounts and route ambiguous rates to Pricing. |
+| P10 | Bundled or inclusive service | Gap | Match the related primary service, dates and provider. Hold absent or ambiguous evidence. Never infer a denial from a zero rate. |
+| P11 | Deductible consumes the allowance | Partial | Verify the individual and family balances against the authorized source. Distinguish plan zero from member responsibility and excluded services. |
+| P12 | Multiple lines, different rules or mid-stay plan change | Gap | Evaluate each line and date. Block duplicate payments and unbalanced partial dispositions. |
+| P13 | Eligibility ends retroactively or identity is ambiguous | Partial | Resolve enrollment, dependent and employer before rule lookup. Preserve historical coverage and future MPI references. |
+| P14 | Valid final zero with no bank transfer | Gap | Validate approved disposition, adjustment reasons, member liability and balanced zero-dollar 835. Do not generate test codes by assumption. |
+| P15 | Corrected claim after payment or 835 acknowledgment | Partial | Reconcile original, replacement, reversal, accumulator impact and remittance history. Avoid a second full payment. |
+| P16 | Concurrent decisions, stale revision, reopened case | Partial | Reject stale writes, reset confirmation after edits and require fresh evidence for a new version. Never reuse prior sign-off. |
+| P17 | AI unavailable, contradictory recommendation or unsupported source | Partial | Complete the same steps manually. Suppress unsafe output, retain evidence and measure rejected suggestions separately from claim denials. |
+| P18 | Prior authorization, medical necessity, exclusions or benefit limits | Gap | Route to the authorized specialist with source evidence. No automated clinical or denial decision. |
+| P19 | Coordination of benefits, appeals or exception outside contract | Gap | Define human authority and separate review and reporting before adding these out-of-scope pathways. |
+| P20 | Benefits receives an assignment without a formal escalation | Gap | Distinguish assignment from escalation in the queue. Ensure an internal owner can accept the case before confirming evidence. |
+
+## Before shared rule publication
+
+A verified claim reference is a case note. There is no active rule editor or shared plan-rule registry today. A future version needs an immutable source reference, issuer, received date, internal verifier, plan and group, service scope, dates, version and superseded version. Store the source securely outside free text. Validate overlaps and run an impact preview before a separately authorized internal publisher can activate a version. Confirm who may publish and whether independent approval is required. Production benefit adjudication remains outside the current launch scope per the [handoff](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md).
+
+Prioritize source capture and scope (P03–P06), follow-up ownership (P07–P08) and complete zero-dollar disposition (P10–P14) before automating closure. Do not let the administrative workflow override the payment hold.

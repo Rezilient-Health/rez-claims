@@ -120,3 +120,7 @@ Open for policy approval before implementing final disposition
 - Which plan or contract evidence supports a valid zero, who approves it, and which adjustment and remittance response should be issued?
 - For a correction, how should the replacement supersede the original and prevent duplicate payment?
 - If exceptions outside the contract are permitted, define the authorized roles, independent approver, amount limits, supporting documentation and reporting. Until then, allow no direct override.
+
+### E2.58 · Plan evidence ownership
+
+Richard confirmed that Claims Review or Benefits contacts the external plan authority and records the outcome internally. No external interactive role is needed. [Plan-rule workflow and gaps](PLAN_RULES.md) documents the sample reference, source checks and exclusions. Authority to publish a shared rule, final zero-payment disposition and corresponding 835 treatment remain open.

@@ -1,3 +1,5 @@
+import { PlanRuleReview } from './PlanRuleReview.js';
+import { planProgress, planPending } from '@rez-claims/contracts';
 import { requestReason } from './ZeroPayment.js';
 import { useState, type ReactNode, type Ref } from 'react';
 import { escalationTiming, reviewStatements } from '@rez-claims/contracts';
@@ -34,6 +36,9 @@ export function Escalation({
   edit: (active: boolean) => void;
 }) {
   const now = useReviewTime();
+  const [openPlan, showPlan] = useState(false);
+  const plan = planProgress(claim.updates);
+  const benefitCheck = manualZero && claim.owner === 'BENEFITS';
   const [outcome, selectOutcome] = useState('RETURN');
   const [confirmed, confirm] = useState(false);
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
@@ -109,7 +114,15 @@ export function Escalation({
           </p>
         ))}
       </>}
-      {!canResolve ? (
+      {canResolve && benefitCheck && !planPending(plan) && (
+        plan === 'VERIFY' ? <p>Section Blue verified for this sample. Return the finding to Claims Review. Payment stays held.</p>
+          : <button className="claim-button" type="button" onClick={() => showPlan(!openPlan)}>
+            {openPlan ? 'Back to specialist review' : 'Check with plan administrator'}
+          </button>
+      )}
+      {canResolve && benefitCheck && (openPlan || planPending(plan)) ?
+        <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} /> :
+        !canResolve ? (
         <p>
           Waiting for {human(claim.owner ?? 'REVIEWER')}. Only the assigned role can add findings
           and return this claim to review.

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.57a standardize claim menus · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.58 plan rule correction and scenario coverage · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.57 add optional Codex analysis for synthetic investigations |
-| Current item | E2.57a standardize claim menus |
+| Previous item | E2.57a standardize claim menus |
+| Current item | E2.58 plan rule correction and scenario coverage |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | fix/claims-menu-sizing / b31216a |
-| Scope / paths | RP-1743 · Claim disclosure sizing in apps/web/src and browser regression tests. |
-| Next concrete step | Richard to verify menu consistency under Service breakdown |
-| Next item in phase | E2.58 validate role handoffs in the partner pilot |
-| Next queued package | E2.58 validate role handoffs in the partner pilot |
+| Branch / base | feat/plan-rule-review / d363d6b |
+| Scope / paths | RP-1743 · Zero-payment plan rule handoffs and gap analysis. Synthetic only. No benefit adjudication or payment change. |
+| Next concrete step | Richard to verify both internal roles and review the shared publication and final disposition gaps |
+| Next item in phase | E2.59 validate policy ownership and handoffs in the pilot |
+| Next queued package | E2.59 validate policy ownership and handoffs in the pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.57a evidence below. |
+| Verification | See dated E2.58 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 98 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 466 commits through `b31216a`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 100 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 468 commits through `bb80572`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1925,6 +1925,12 @@ RP-1743 · Codex implementation on PR #26. Shared instructions, controlled vocab
 ### December 19, 2026 — E2.57a standardize claim menus — awaiting_review
 
 RP-1743 · Codex removed the extra cost-sharing padding. Compare cost sharing, Review team and Files and history share a full-width header with a 44 px minimum height. Longer labels can wrap. The web build, manual role browser and 24 Demo scenarios passed. Browser checks at 320, 390, 430, 768 and 1440 px verified matching header widths, heights, left alignment and edge clicks. Phone and desktop captures showed matching labels and spacing. Refreshed the local web preview. No permissions or claim actions changed. Human QA pending.
+
+### December 19, 2026 — E2.58 plan rule correction and scenario coverage — awaiting_review
+
+RP-1743 · Richard confirmed external plan responses are recorded by Claims Review or Benefits without external access. Codex added a synthetic zero-payment reference exercise with request, clarification, link, draft, correction, rejection and verification recorded in existing claim history. Shared publication and final disposition remain open. See PLAN_RULES.md for 20 scenarios, including ten gaps and eight partial cases.
+
+Web and API builds and 292 tests passed. Isolated browser and database checks covered manual and guided paths, rejected transitions, stale requests, recorded findings, reload and retained holds. Manual role and specialist return regressions passed. Inspected 320 and 1440 pixel views and checked 390, 430 and 768 pixel layouts. Service dates stayed together, audit text was expandable and the confirmation shared its row with the checkbox. Refreshed local API and web. The scripted Demo has no plan-rule editor. No actual plan evidence, communications, external login, active plan updates, remittance or payment. Human QA pending.
 
 ### December 19, 2026 — E2.56a restore browser validation for claim handoffs — awaiting_review
 

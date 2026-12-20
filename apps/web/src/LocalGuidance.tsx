@@ -1,7 +1,9 @@
+import { needsZeroDecision } from './ZeroPayment.js';
+import { PlanRuleReview } from './PlanRuleReview.js';
 import { ReviewAnalysis } from './ReviewAnalysis.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ownsEscalation, reviewStatements,
+  ownsEscalation, reviewStatements, planProgress, planPending,
   savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
@@ -46,6 +48,7 @@ export function LocalGuidance({
   const [manual, setManual] = useState(false);
   const [editing, setEditing] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const plan = planProgress(claim.updates);
   const canResolve = ownsEscalation(role, claim.owner);
   const saved =
     claim.escalated && claim.owner && claim.submission && claim.review
@@ -75,7 +78,11 @@ export function LocalGuidance({
     <>
       {guidedZero && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
         <strong>AI recommendation</strong>
-        <p>{claim.escalated
+        <p>{plan === 'VERIFY' ? 'Check for evidence of a bundled visit. If it is missing, keep the hold and record what is needed.'
+          : planPending(plan) ? ['DRAFT','CORRECT','MATCH'].includes(plan!)
+            ? 'Compare the proposed section with the dated administrator response. Return conflicting evidence for clarification.'
+            : 'Keep the hold until the plan administrator supplies the approved rule. Record the response here.'
+          : claim.escalated
           ? claim.owner === 'BENEFITS'
             ? 'Check the plan rule for this service date. If coverage is unclear, keep the hold and record which policy is missing.'
             : 'Compare the service and modifiers with the effective rate. If the entry is wrong, identify the correction before returning the finding.'
@@ -83,8 +90,8 @@ export function LocalGuidance({
             ? 'A zero rate alone does not establish plan policy. If the rate is correct, ask Benefits to confirm the plan rule.'
             : guides.ZERO_PAY_REVIEW.check}</p>
         <small>Recorded guidance</small>
-        {role === 'sandbox' && !disabled && <ReviewAnalysis reasons={claim.reasons}
-          policy={claim.owner === 'BENEFITS' || (!claim.escalated && claim.updates.at(-1)?.acting_role === 'PRICING')} />}
+        {role === 'sandbox' && !disabled && plan !== 'VERIFY' && <ReviewAnalysis reasons={claim.reasons}
+          policy={planPending(plan) || claim.owner === 'BENEFITS' || (!claim.escalated && claim.updates.at(-1)?.acting_role === 'PRICING')} />}
       </section>}
       {enabled ? (
         <Investigation
@@ -116,6 +123,11 @@ export function LocalGuidance({
       ) : (
         children
       )}
+      {enabled && !claim.escalated && (!claim.owner || claim.owner === 'REVIEWER') && needsZeroDecision(claim, false) &&
+        <details className="reply-evidence">
+          <summary>Check with plan administrator</summary>
+          <PlanRuleReview claim={claim} disabled={disabled} submit={submit} />
+        </details>}
       <AcknowledgmentWarnings claim={claim} />
       {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&
         !claim.pendingReply && claim.remit === 'SENT' && claim.documents.some(d => d.kind === '835' && !d.failed && !d.responseFailed)
