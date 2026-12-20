@@ -38,16 +38,37 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
         id:crypto.randomUUID(), result:{gap:'RATE', check:'MODIFIERS', process:'RATE_HISTORY'},
       }}));
     await page.setViewportSize({width:1440,height:900});
-    await page.goto(preview + '/runs?batch=' + batch + '&claim=' + id);
-    await button('Escalate with AI').click();
     const run = button('Run AI analysis');
-    assert.equal(await run.count(), 0);
-    await confirmEvidence(panel);
-    await run.waitFor();
+    const provider = (await store.list(undefined, batch))[0].claims.find(c => c.scenario === 'unknown-provider');
+    for (const claim of [provider, await current()]) {
+      await page.goto(preview + '/runs?batch=' + batch + '&claim=' + claim.id);
+      await button('Escalate with AI').click();
+      await confirmEvidence(panel);
+      await button('Approve suggestion').waitFor();
+      assert.equal(await page.locator('.model-review').count(), 0);
+      if (claim.id === provider.id) {
+        await panel.getByText(/No active roster match/).waitFor();
+        await panel.getByText('Escalate to Benefits.', {exact:true}).waitFor();
+        for (const width of [1440,768,430,390,320]) {
+          await page.setViewportSize({width,height:900});
+          assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+          if (process.env.CLAIMS_ROLE_SHOTS)
+            await panel.screenshot({path:process.env.CLAIMS_ROLE_SHOTS + 'provider' + width + '.png'});
+        }
+        await page.setViewportSize({width:1440,height:900});
+      }
+      await panel.getByRole('button', { name: /Review confirmed/ }).click();
+      await button('Back to decision').click();
+      await button('Decline suggestion').click();
+      await panel.getByText(/Suggestion declined/).waitFor();
+      assert.equal(await run.count(),0);
+    }
     assert.equal(calls.length,0);
     const before = await current();
+    await page.goto(preview + '/operations?tab=Tests');
+    await run.waitFor();
     await run.click();
-    const section = panel.locator('.model-review');
+    const section = page.locator('.model-review');
     await section.getByText('Check next').or(section.getByRole('alert')).waitFor({timeout:70000});
     assert.equal(await section.getByRole('alert').count(),0);
     assert.deepEqual(calls,[{topic:'ZERO_PAY_REVIEW'}]);
@@ -63,16 +84,12 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
       await section.getByText('Feedback saved locally.').waitFor();
       assert.deepEqual(Object.keys(calls[1]).sort(), ['id','rating']);
       unavailable = true;
-      await panel.getByRole('button', { name: /Review confirmed/ }).click();
-      await button('Back to decision').click();
+      await page.getByLabel('Fictional scenario').selectOption('PROVIDER_NOT_ON_LIST');
       await run.click();
       await section.getByRole('alert').waitFor();
-      assert.ok(await button('Decline suggestion').isEnabled());
+      assert.deepEqual(calls.at(-1), {topic:'PROVIDER_NOT_ON_LIST'});
     }
     assert.deepEqual(await current(),before);
-    await button('Decline suggestion').click();
-    await panel.getByText(/Suggestion declined/).waitFor();
-    assert.equal(await section.count(),0);
     assert.equal((await current()).payment,'NONE');
     console.log('Analysis remained separate from the claim decision.',live ? 'Live adapter' : 'Test adapter');
   }, store).finally(() => receipts.close());

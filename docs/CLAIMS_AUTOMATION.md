@@ -10,13 +10,13 @@ In Local Claims, the reviewer or assigned specialist can switch on recorded assi
 
 For employee roles, the team’s task appears first. Claims Review selects a referral, assignment or note. The assigned specialist selects a return, note or transfer. Changing the outcome clears the return confirmation. Finance checks the bank and ledger. Operations matches a reply to the published 835. A pending archived reply fixes the response type. The sandbox retains additional simulation controls.
 
-## Optional model analysis in Local Claims
+## Optional model analysis
 
 The lab is off by default. The presentation Demo stays scripted and works without the lab. To run the sandbox with an authenticated local Codex CLI, build the web client with `VITE_CLAIMS_AI_LAB=on docker compose --profile app build web`, refresh it with `docker compose --profile app up -d --no-deps web`, then run `npm run ai:lab` from the repository on the host. Stop the lab with Ctrl+C. Never mount CLI credentials into the app. A deployment with `VITE_CLAIMS_ASSISTANCE=off` hides the entire assistance path.
 
-1. At [Local Claims](http://127.0.0.1:4311/runs), use the sandbox role and a fresh zero-payment, missing-rate or unmatched-provider claim. Turn on assistance. The switch alone never sends a request.
-2. Open the investigation, inspect evidence and confirm the review. On the recommendation step, select **Run AI analysis**. A returned zero-payment case has the same option beside its existing guidance. The request selects one of eight fixed fictional examples. The model never receives the underlying claim, notes, identifiers, rates, prior comparisons or approval history.
-3. Compare the model's proposed first check with the actual evidence. Expand **Example and process feedback** to inspect the input example and process suggestion. Rate the check as helpful, wrong or missing context within thirty minutes. Ratings do not train the model or record claim decisions. A failed analysis leaves the recorded and manual flows available.
+1. Use the sandbox role and open **Operations → Tests → AI review lab**. Choose a fictional scenario. This lab is separate from [claim decisions](CLAIMS_ORCHESTRATION.md).
+2. Inspect the example and select **Run AI analysis**. The adapter receives a fixed example and controlled choices. No claim, employee notes, identifiers, rates or approval history are sent.
+3. Expand **Example and process feedback** and rate the suggested check within thirty minutes. A failed analysis has no effect on the claim.
 4. Run `npm run ai:report` for local counts by adapter, example and proposed check. Unrated runs and unavailable results are separate. The local file `.local/ai-review/events.jsonl` records time, analysis ID, contract version, provider, scenario, validated codes, elapsed time and optional rating. It is separate from the claim audit and does not establish who approved a claim. Keep test feedback out of production metrics.
 
 ### Adding another AI module
