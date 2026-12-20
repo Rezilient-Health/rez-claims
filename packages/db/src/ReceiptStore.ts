@@ -1,3 +1,4 @@
+import { receiptEligibility } from './mixedEligibility.js';
 import { isDeepStrictEqual } from 'node:util';
 import { inspectFixture837 } from '@rez-claims/x12';
 import { patientLinkFindings } from './patientLinkIssues.js';
@@ -358,7 +359,7 @@ export function createReceiptStore(url: string) {
         },
       });
     },
-    async detail(id: string) {
+    async detail(id: string, withCoverage = false) {
       // Resolve the delivery, canonical claim and registry findings against one snapshot.
       const snapshot = await db.$transaction(async tx => {
         const receipt = await tx.inbound_files.findUnique({ where: { receipt_id: id } });
@@ -432,11 +433,18 @@ export function createReceiptStore(url: string) {
           claims,
         );
         const decisions = mixedIntake(claims, 'SYN-P');
+        const assess = withCoverage ? await db.$transaction(
+          tx => receiptEligibility(tx, new Set(verified.claims.map(c => c.personId))),
+          { isolationLevel: 'RepeatableRead' },
+        ) : undefined;
         return ReceivedFile.parse({
           format: 'MIXED_837',
           envelope: JSON.parse(bytes.toString()).envelope,
           claims: claims.map((c, i) => ({
             intake: decisions[i],
+            ...(assess && decisions[i]?.status === 'passed' && {
+              eligibility: assess(c, verified.claims[i]!.personId),
+            }),
             claimId: verified.claims[i]!.id,
             claimsPatientId: verified.claims[i]!.personId,
             syntheticParties: c.syntheticParties,
