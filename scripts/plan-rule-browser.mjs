@@ -148,10 +148,28 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
         await support.getByLabel(name,{exact:true}).fill(value);
       await support.getByLabel('Evidence type').selectOption('COST_SHARE');
       await support.getByLabel('Response outcome').selectOption(outcome);
-      assert.ok(await attest.isDisabled());
+      assert.ok(await (outcome==='SUPPORTS' ? button('Check deductible balances') : attest).isDisabled());
       await support.getByLabel('Source version').fill('V2');
+      if (outcome==='SUPPORTS') {
+        await button('Check deductible balances').click();
+        assert.ok(await attest.isDisabled());
+        await support.getByLabel('Deductible structure').selectOption('EMBEDDED');
+        for(const [name,value] of Object.entries({'Benefit period start':'2026-01-01','Benefit period end':'2026-12-31',
+          'Opening balance date':'2026-04-10','Individual deductible':'1500','Individual credit':'500',
+          'Family deductible':'3000','Family credit':'3000','Written allowed amount':'125',
+          'Member coinsurance (%)':'20','Reported member share':'125'}))
+          await support.getByLabel(name,{exact:true}).fill(value);
+        assert.ok(await attest.isDisabled());
+        await support.getByLabel('Family credit').fill('1000');
+        await attest.check();
+        await support.getByLabel('Family credit').fill('1100');
+        assert.equal(await attest.isChecked(),false);
+        await support.getByText('Member $125.00 · Plan $0.00').waitFor();
+      }
       await attest.check();
+      if(outcome==='SUPPORTS') await button('Edit response').click();
       await support.getByLabel('Response reference').fill(source+'A');
+      if(outcome==='SUPPORTS') await button('Check deductible balances').click();
       assert.equal(await attest.isChecked(),false);
       assert.ok(await button('Save response').isDisabled());
       await attest.check();
@@ -179,11 +197,19 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await verifyQueue('Awaiting corrected evidence',768);
     await enterReply('SYN-SECOND','SUPPORTS');
     await open(ids[0]);
+    for(const width of [1440,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      await support.getByText('Member $125.00 · Plan $0.00').waitFor();
+      assert.ok(await support.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await support.screenshot({path:process.env.PLAN_SHOTS+'balances-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
     assert.ok(await button('Confirm evidence').isDisabled());
     await attest.check();
     await button('Confirm evidence').click();
-    await support.getByText('Policy disposition pending').waitFor();
-    await verifyQueue('Policy disposition pending',320);
+    await support.getByText('Pricing review needed').waitFor();
+    await verifyQueue('Pricing review needed',320);
     const resolved=await current(ids[0]);
     assert.deepEqual([resolved.claim,resolved.payment,resolved.remit],['HELD','NONE','NONE']);
     const csv = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
@@ -191,6 +217,7 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     assert.match(csv,/PLAN_SUPPORT_DISPUTE/);
     assert.match(csv,/PLAN_SUPPORT_CONFIRM/);
     assert.match(csv,/SYN-SECONDA/);
+    assert.match(csv,/Family 110000 of 300000/);
     assert.equal(csv.split(held.updates.at(-1).support_record.request).length>=6,true);
     await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND support_record IS NOT NULL",[first.id]), /immutable/);
     assert.match(csv,/Section B-5/);
@@ -198,6 +225,13 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await button('Audit trail').click();
     await page.getByRole('dialog').getByText(/I rejected the proposed rule/).waitFor();
     await page.keyboard.press('Escape');
+    assert.ok(await button('Send to Pricing').isDisabled());
+    await attest.check();
+    await button('Send to Pricing').click();
+    await page.getByText(/Written allowance · SYN-SECONDA/).first().waitFor();
+    const assigned = await current(ids[0]);
+    assert.deepEqual([assigned.owner,assigned.escalated,assigned.claim,assigned.payment,assigned.remit],
+      ['PRICING',true,'HELD','NONE','NONE']);
     const second = await current(ids[1]);
     await store.command({id:second.id,version:second.version,action:'review_update',owner:'BENEFITS',
       operation:'ESCALATE', note:'Verify the plan.'},'reviewer');

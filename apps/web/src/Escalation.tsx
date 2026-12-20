@@ -1,3 +1,4 @@
+import { BalanceComparison } from './BalanceEvidence.js';
 import { PlanRuleReview, VerifiedPlan } from './PlanRuleReview.js';
 import { planProgress, planPending, type RosterRecord } from '@rez-claims/contracts';
 import { requestReason } from './ZeroPayment.js';
@@ -40,6 +41,8 @@ export function Escalation({
   const now = useReviewTime();
   const [openPlan, showPlan] = useState(false);
   const plan = planProgress(claim.updates);
+  const supporting = [...claim.updates].reverse().find(u=>u.support_record)?.support_record;
+  const written = supporting?.step === 'CONFIRM' && supporting.reply?.balances ? supporting.reply : undefined;
   const benefitCheck = manualZero && claim.owner === 'BENEFITS';
   const needsRoster = rosterFinding && rosterFinding !== 'RECHECK_PROVIDER';
   const [outcome, selectOutcome] = useState(needsRoster ? 'NOTE' : 'RETURN');
@@ -119,6 +122,10 @@ export function Escalation({
         ))}
       </>}
       </>}
+      {claim.owner === 'PRICING' && written?.balances &&
+        <details className="zero-decision"><summary>Written allowance · {written.source}</summary>
+          <BalanceComparison value={written.balances} service={written.serviceDate} priced={claim.review?.total}/>
+        </details>}
       {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold. Choose another review path or start a new request.</p> }
       {canResolve && benefitCheck && !planPending(plan) && (
         plan === 'VERIFY' ? <VerifiedPlan claim={claim} />

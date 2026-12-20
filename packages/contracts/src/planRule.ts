@@ -1,3 +1,4 @@
+import { AccumulatorEvidence, balanceSummary } from './accumulatorEvidence.js';
 import { z } from 'zod';
 
 // Local rehearsal only. These entries document an internal review, never an
@@ -125,6 +126,7 @@ export const supportTypes = {
 } as const;
 export const SupportStep = z.enum(['REQUEST','RECEIVE','CONFIRM','DISPUTE']);
 export const SupportReply = z.strictObject({
+  balances: AccumulatorEvidence.optional(),
   source: z.string().regex(/^SYN-[A-Z0-9]{1,20}$/),
   serviceDate: z.iso.date(),
   received: z.iso.date(),
@@ -162,5 +164,5 @@ export function supportSummary(item:SupportRecord) {
   return [planSummary(item.reference),'Service date '+item.serviceDate,'Request revision '+item.requestRevision,
     'Verified provision '+item.planEvent, ...(r ? [r.source,'Received '+r.received,
     {SUPPORTS:'Supports the provision',CONFLICTS:'Conflicting evidence',INCOMPLETE:'Incomplete evidence'}[r.outcome],
-    'Response '+item.response] : [])].join(' · ');
+    ...(r.balances ? [balanceSummary(r.balances,r.serviceDate)] : []), 'Response '+item.response] : [])].join(' · ');
 }

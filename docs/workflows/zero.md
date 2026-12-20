@@ -32,11 +32,19 @@ R --> S{Matches request, revision and provision?}
 S -->|No| T[Correct the response or reload the claim]
 T --> R
 S -->|Yes| U[Save receipt and compare response]
-U --> V{Supports the provision?}
+U --> BA{Cost share?}
+BA -->|No| V{Supports the provision?}
+BA -->|Yes| BB[Check benefit period and opening balances on service date]
+BB --> BC{Member share matches and plan share is zero?}
+BC -->|Yes| V
+BC -->|Missing or conflict| W
 V -->|No or disputed| W[Record dispute and request new source]
 W --> Y[Claims Review queue shows awaiting corrected evidence]
 Y --> R
 V -->|Yes| X[Claims reviewer explicitly confirms evidence]
-X --> L
+X --> BD{Written allowance differs from price?}
+BD -->|Yes| BE[Reviewer confirms discrepancy and sends to Pricing]
+BE --> C
+BD -->|No| L
 M -->|Available| L[Manual disposition pending policy approval]
 ```

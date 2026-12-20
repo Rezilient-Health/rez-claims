@@ -1723,8 +1723,10 @@ export function createLocalClaims(
               select: { claim_id: true, revision: true, action: true, owner: true, at: true },
             }),
             // Project only the current task. Notes and source references stay in claim review.
-            await tx.$queryRaw<{ id: string; step: string | null; plan: string | null }[]>`
-              SELECT c.id, a.support_record->>'step' AS step, a.plan_record->>'step' AS plan
+            await tx.$queryRaw<{ id: string; step: string | null; plan: string | null; pricing: boolean }[]>`
+              SELECT c.id, a.support_record->>'step' AS step, a.plan_record->>'step' AS plan,
+                COALESCE(a.support_record->>'step' = 'CONFIRM' AND
+                  a.support_record#>>'{reply,balances,allowed}' <> c.review->>'total',false) AS pricing
               FROM local_review_actions a
               JOIN local_claims c ON c.id = a.claim_id AND c.version = a.revision
               WHERE (a.support_record IS NOT NULL OR a.plan_record IS NOT NULL) AND c.claim_state = 'HELD'
@@ -1829,7 +1831,7 @@ export function createLocalClaims(
       }
       const label = coverageProjection(enrollment);
       const revokedByBatch = groupRows(revoked, (r) => r.batch_id);
-      const supportByClaim = new Map(evidenceSteps.map(({ id, step, plan }) => [id, { supportStep: step ?? undefined, planStep: plan ?? undefined }]));
+      const supportByClaim = new Map(evidenceSteps.map(({ id, step, plan, pricing }) => [id, { allowanceMismatch: pricing || undefined, supportStep: step ?? undefined, planStep: plan ?? undefined }]));
       const routingByClaim = groupRows(escalations, (e) => e.claim_id);
       const eventsByClaim = groupRows(postings, (e) => e.claim_id);
       const docsByClaim = groupRows(documents, (d) => d.claim_id);

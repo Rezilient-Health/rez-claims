@@ -38,6 +38,14 @@ Claims Review records a request for the evidence required by the provision. When
 
 Dispute incomplete or conflicting replies. Keep the same request and use a new source reference for each correction. The receipt date must be on or after the preceding receipt and no later than today. The audit trail preserves each response and decision. Confirming support moves the case to **Policy disposition pending**. Payment remains held and no 835 is created.
 
+## Deductible evidence
+
+For a cost-share provision, use the written benefit period and the opening credit immediately before the service. The comparison accepts an individual deductible, an embedded deductible limited by both individual and family balances, or a family aggregate. A calendar-year reset is never inferred. Enter the written allowance, member coinsurance percentage and reported member share. The local comparison applies the remaining deductible first and rounds coinsurance on the remainder to the nearest cent, half up.
+
+A positive allowance, matching member responsibility and zero calculated plan share are required to support zero payment. Missing balances, other benefit designs or an unconfirmed sequence of same-day services require clarification. The comparison cannot infer HSA use, apply a copay or alter an accumulator. Historical replies without balances stay in the audit trail.
+
+If the written allowance differs from the claim price, Claims Review can confirm the discrepancy and send the held claim to Pricing. Pricing can compare the written allowance and schedule. A confirmed comparison never authorizes final disposition or changes a payment.
+
 ## Coverage inventory
 
 Baseline sources are the [14 local intake cases](../packages/contracts/src/localRun.ts), [Demo walkthrough checks](../scripts/demo-scenarios.mjs), [benefits lab](../apps/web/src/BenefitLab.tsx), [employer matrix](EMPLOYER_SCENARIOS.md) and [plan review drill](../scripts/plan-rule-browser.mjs). “Partial” indicates a sample or isolated test exists but the complete claim pathway is missing. “Gap” indicates a new end-to-end scenario is needed. This is a review of current pilot scope, not an exhaustive payer policy catalog.

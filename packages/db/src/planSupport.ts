@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  accumulatorIssue,
+  compareAccumulator,
   latestPlan,
   PlanRecord,
   planReferenceApplies,
@@ -66,6 +68,8 @@ export async function recordPlanSupport(
     if (prior.step !== 'REQUEST' && prior.step !== 'DISPUTE') throw Error('STALE');
     const { reply } = check;
     if (
+      (reply.balances && (reply.kind !== 'COST_SHARE' || 'error' in compareAccumulator(reply.balances, serviceDate))) ||
+      (reply.kind === 'COST_SHARE' && reply.outcome === 'SUPPORTS' && accumulatorIssue(reply.balances, serviceDate)) ||
       reply.serviceDate !== serviceDate ||
       reply.received < (prior.reply?.received ?? serviceDate) ||
       reply.received > new Date().toISOString().slice(0, 10) ||
@@ -85,6 +89,7 @@ export async function recordPlanSupport(
     return { ...linked, step: 'RECEIVE', reply, response: event };
   }
   if (prior.step !== 'RECEIVE' || check.response !== prior.event || !prior.reply) throw Error('STALE');
-  if (check.step === 'CONFIRM' && prior.reply.outcome !== 'SUPPORTS') throw Error('INVALID_REVIEW_UPDATE');
+  if (check.step === 'CONFIRM' && (prior.reply.outcome !== 'SUPPORTS' ||
+    (prior.reply.kind === 'COST_SHARE' && accumulatorIssue(prior.reply.balances, serviceDate)))) throw Error('INVALID_REVIEW_UPDATE');
   return { ...linked, step: check.step, reply: prior.reply, response: prior.event };
 }
