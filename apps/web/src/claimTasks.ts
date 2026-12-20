@@ -123,16 +123,34 @@ function workflowTasks(
   if (c.claim === 'REJECTED') return [task('Intake', 'admin', 'Review rejection')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Queued'))
     return [task('Intake', 'automation', 'Publish acknowledgments')];
+  const last = local ? c.updates.at(-1) : undefined;
+  const current = local && last?.revision === c.version ? last : undefined;
+  const plan = local ? current?.plan_record?.step : c.planStep;
+  const planTask = plan && {
+    REQUEST: 'Awaiting plan response', CLARIFY: 'Awaiting clarification',
+    CANCEL: 'Request withdrawn · Choose next step', MATCH: 'Verify linked rule',
+    CORRECT: 'Verify correction', DRAFT: 'Verify written provision',
+    REJECT: 'Correct plan reference', VERIFY: c.escalated ? 'Return verified finding' : 'Check supporting evidence',
+  }[plan];
   if (c.escalated)
     return [
       task(
         'Escalation',
         c.owner === 'PRICING' ? 'pricing' : c.owner === 'BENEFITS' ? 'benefits' : 'reviewer',
-        'Review escalation',
+        planTask ?? 'Review escalation',
       ),
     ];
   if (needsPricingRecovery(c)) return [task('Review', 'admin', 'Review failed pricing job')];
-  if (c.claim === 'HELD') return [task('Review', 'reviewer', 'Investigate hold')];
+  if (c.claim === 'HELD') {
+    const step = local ? current?.support_record?.step : c.supportStep;
+    const actions = {
+      REQUEST: 'Awaiting written evidence',
+      RECEIVE: 'Compare evidence response',
+      DISPUTE: 'Awaiting corrected evidence',
+      CONFIRM: 'Policy disposition pending',
+    };
+    return [task('Review', 'reviewer', step ? actions[step] : planTask ?? 'Investigate hold')];
+  }
   if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
   if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];
   const tasks: Task[] = [];

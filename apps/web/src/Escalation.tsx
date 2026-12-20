@@ -119,6 +119,7 @@ export function Escalation({
         ))}
       </>}
       </>}
+      {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold. Choose another review path or start a new request.</p> }
       {canResolve && benefitCheck && !planPending(plan) && (
         plan === 'VERIFY' ? <VerifiedPlan claim={claim} />
           : <button className="claim-button" type="button" onClick={() => showPlan(!openPlan)}>

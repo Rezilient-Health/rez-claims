@@ -104,6 +104,10 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   };
 }
 
+export async function currentPlanFinding(tx: Tx, id: string, role: Operator) {
+  return (await inspect(tx, await library(tx), id, role)).finding;
+}
+
 function comparisonAccess(role: Operator, employee?: EmployeeAudit) {
   return role === 'sandbox'
     ? !employee

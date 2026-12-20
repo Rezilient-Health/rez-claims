@@ -1,3 +1,4 @@
+import { planReasons } from '@rez-claims/contracts';
 import { planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
@@ -243,6 +244,8 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
             <small>Request · {u.support_record.request}</small>
             <p>Confirmation · {u.support_record.event}</p>
           </div>}
+          {u.plan_record?.reason && <p>{planReasons[u.plan_record.reason]}</p>}
+          {u.plan_record?.ruleId && <p>Linked plan revision · {u.plan_record.ruleId}</p>}
           {u.plan_record?.reference && <p>{planSummary(u.plan_record.reference)}</p>}
           {u.roster_record && <div>
             <strong>{u.roster_record.version} · Line {u.roster_record.line}</strong>

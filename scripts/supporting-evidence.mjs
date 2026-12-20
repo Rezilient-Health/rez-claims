@@ -155,6 +155,14 @@ await browserSandbox((lab) =>
     assert.ok(events.every((e, i) => !i || e.at >= events[i - 1].at));
     assert.equal((await history(b.id)).length, 1);
     assert.deepEqual(await financials(), before);
+    const { rows } = await store.overview();
+    assert.deepEqual(rows.filter(r=>r.supportStep).map(r=>[r.id,r.supportStep]).sort(),
+      [[a.id,'CONFIRM'],[b.id,'REQUEST']].sort());
+    assert.doesNotMatch(JSON.stringify(rows),/SYN-CORRECTED|SYN-BALANCES|support_record/);
+    // Advance the isolated fixture to ensure old evidence cannot drive a newer revision.
+    await query('UPDATE local_claims SET version=version+1 WHERE id=$1',[b.id]);
+    const refreshed = await store.overview();
+    assert.equal(refreshed.rows.find(r=>r.id===b.id).supportStep,undefined);
     console.log(
       'Supporting plan evidence verified across two held claims. No financial or outbound changes.',
     );

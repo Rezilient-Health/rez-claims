@@ -34,8 +34,22 @@ export const ruleTypes = {
   EXCLUSION: ['Coverage exclusion','Verify that the exclusion applies and check for exceptions.'],
   COST_SHARE: ['Member cost share','Check the deductible, accumulators and member responsibility.'],
 } as const;
+export const clarificationReasons = {
+  DATES: 'Please confirm the effective dates for the service date shown.',
+  VERSION: 'Please provide the governing plan ID, section and document version.',
+  CONFLICT: 'Please reconcile the conflicting provisions and identify which applies.',
+  ENROLLMENT: 'Please confirm the employer group and plan enrollment for this service date.',
+} as const;
+export const withdrawalReasons = {
+  DUPLICATE: 'Another request covers this question.',
+  WRONG_SOURCE: 'The request went to the wrong source.',
+  RATE: 'Pricing needs to review the rate first.',
+} as const;
+export const PlanReason = z.enum(['DATES','VERSION','CONFLICT','ENROLLMENT','DUPLICATE','WRONG_SOURCE','RATE']);
+export const planReasons = { ...clarificationReasons, ...withdrawalReasons };
 export const PlanRecord = z.strictObject({
   step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true),
+  reason:PlanReason.optional(), ruleId:z.uuid().optional(),
   event:z.uuid(), employee:z.uuid().nullable(),
 });
 export type PlanRecord = z.infer<typeof PlanRecord>;
@@ -71,7 +85,7 @@ export function planPending(step:PlanStep | undefined) {
 export function planChoices(step:PlanStep | undefined): PlanStep[] {
   switch (step) {
     case 'REQUEST': case 'CLARIFY': case 'REJECT':
-      return ['MATCH','DRAFT','CORRECT', ...(step === 'CLARIFY' ? [] : ['CLARIFY' as const]),'CANCEL'];
+      return ['MATCH','DRAFT','CORRECT', 'CLARIFY','CANCEL'];
     case 'MATCH': case 'DRAFT': case 'CORRECT':
       return ['VERIFY','REJECT'];
     case 'VERIFY': return [];

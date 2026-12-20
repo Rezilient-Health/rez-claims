@@ -5,10 +5,18 @@ flowchart TD
 A[Calculated payment is zero] --> B{Is the rate correct?}
 B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| D[Obtain governing provision]
-D -->|Unclear| E[Clarify or withdraw and keep hold]
-D -->|Written response| F[Link, add or correct dated reference]
+D -->|Unclear| E[Choose reason and send clarification externally]
+E --> EA[Record request and await written clarification]
+EA --> D
+D -->|Withdraw| EB[Record reason and retain hold with current owner]
+D -->|Existing rule| EC{Dated group, plan and service match?}
+EC -->|Yes| ED[Link exact comparison revision]
+ED --> G
+EC -->|No| E
+EC -->|Written source available| F
+D -->|Written response| F[Add or correct dated reference]
 F --> G{Verified by internal owner?}
-G -->|Rejected| E
+G -->|Rejected| D
 G -->|Yes| H{Provision type}
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]
@@ -26,7 +34,8 @@ T --> R
 S -->|Yes| U[Save receipt and compare response]
 U --> V{Supports the provision?}
 V -->|No or disputed| W[Record dispute and request new source]
-W --> R
+W --> Y[Claims Review queue shows awaiting corrected evidence]
+Y --> R
 V -->|Yes| X[Claims reviewer explicitly confirms evidence]
 X --> L
 M -->|Available| L[Manual disposition pending policy approval]

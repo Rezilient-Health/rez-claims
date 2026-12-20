@@ -936,7 +936,7 @@ export function createApiServer(
             return send(400, { error: 'invalid_request' });
           }
           // Dated replies include the original request and verified provision IDs.
-          if (body.length > 512 && !(value && typeof value==='object' && 'supportCheck' in value))
+          if (body.length > 512 && !(value && typeof value==='object' && ('supportCheck' in value || 'planCheck' in value)))
             return send(413,{error:'too_large'});
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
