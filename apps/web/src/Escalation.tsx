@@ -11,6 +11,7 @@ type Update = Extract<LocalCommand, { action: 'review_update' }>;
 export function Escalation({
   claim,
   manualZero,
+  guided,
   disabled,
   canResolve,
   submit,
@@ -22,6 +23,7 @@ export function Escalation({
 }: {
   claim: Claim;
   manualZero: boolean;
+  guided: boolean;
   disabled: boolean;
   canResolve: boolean;
   submit: (command: Update) => void;
@@ -77,7 +79,7 @@ export function Escalation({
           }}
         />
       </div>
-      {manualZero && handoff ? (
+      {(manualZero || (guided && !request?.proposal && !comments.length)) && handoff ? (
         <div className="manual-handoff">
           <strong>{handoff.action === 'NOTE' ? 'Latest note' : 'Request'} from {human(handoff.acting_role ?? 'REVIEWER')}</strong>
           <p>{requestReason(handoff.note)}</p>
@@ -172,7 +174,7 @@ export function Escalation({
                   const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
                     'value',
                   );
-                  if (manualZero && operation !== outcome) return;
+                  if (guided && operation !== outcome) return;
                   if (operation !== 'ASSIGN' && operation !== 'NOTE' && operation !== 'RETURN')
                     return;
                   const note = String(new FormData(event.currentTarget).get('note')).trim();
@@ -217,7 +219,7 @@ export function Escalation({
                 <small>
                   Synthetic notes only. Use letters and punctuation without patient details.
                 </small>
-                {manualZero && <label className="specialist-outcome">Next step
+                {guided && <label className="specialist-outcome">Next step
                   <select value={outcome} disabled={disabled}
                     onChange={e => { selectOutcome(e.target.value); confirm(false); }}>
                     <option value="RETURN">Return finding to Claims Review</option>
@@ -225,24 +227,24 @@ export function Escalation({
                     <option value="ASSIGN">Transfer to {human(other)}</option>
                   </select>
                 </label>}
-                {(!manualZero || outcome === 'RETURN') && <label className="review-confirmation">
+                {(!guided || outcome === 'RETURN') && <label className="review-confirmation">
                   <input type="checkbox" checked={confirmed} disabled={disabled}
                     onChange={e => confirm(e.currentTarget.checked)} />
                   <span>{reviewStatements.CLAIM_EVIDENCE}</span>
                 </label>}
                 <div className="run-actions">
-                  {(!manualZero || outcome === 'RETURN') && <button type="submit" className="run-button" value="RETURN" disabled={disabled || !confirmed}>
+                  {(!guided || outcome === 'RETURN') && <button type="submit" className="run-button" value="RETURN" disabled={disabled || !confirmed}>
                     Resolve and return to review
                   </button>}
-                  {(!manualZero || outcome === 'NOTE') && <button
+                  {(!guided || outcome === 'NOTE') && <button
                     type="submit"
-                    className={manualZero ? 'run-button' : 'link'}
+                    className={guided ? 'run-button' : 'link'}
                     value="NOTE"
                     disabled={disabled || !claim.owner}
                   >
                     Add note and keep escalated
                   </button>}
-                  {(!manualZero || outcome === 'ASSIGN') && <button type="submit" className={manualZero ? 'run-button' : 'link'} value="ASSIGN" disabled={disabled}>
+                  {(!guided || outcome === 'ASSIGN') && <button type="submit" className={guided ? 'run-button' : 'link'} value="ASSIGN" disabled={disabled}>
                     Transfer to {human(other)}
                   </button>}
                 </div>

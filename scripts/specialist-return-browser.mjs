@@ -16,20 +16,32 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     const panel = page.getByRole('dialog', { name: 'AI investigation' });
     await page.setViewportSize({ width: 1440, height: 950 });
     await page.goto(origin + '/runs?batch=' + batch + '&claim=' + id);
-    const header = page.locator('.claim-evidence .evidence-heading');
+    const header = page.locator('.claim-id-tools');
     const audit = header.getByRole('button', { name: 'Audit trail' });
     await audit.waitFor();
-    for (const width of [320, 390, 430, 1440]) {
+    for (const width of [320, 390, 430, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       const a = await audit.boundingBox();
-      const b = await header.getByRole('button', { name: 'Analyze 837' }).boundingBox();
-      assert.equal(a.y, b.y);
-      assert.equal(a.height, b.height);
-      assert.ok(b.x + b.width <= width);
+      assert.ok(a.x >= 0 && a.x + a.width <= width);
+      const checks = page.locator('.review-checks');
+      await checks.locator(':scope > summary').click();
+      const analyze = checks.getByRole('button', { name: 'Analyze 837' });
+      const b = await analyze.boundingBox();
+      assert.ok(b.x >= 0 && b.x + b.width <= width);
+      if (process.env.CLAIMS_ROLE_SHOTS) await checks.screenshot({
+        path: process.env.CLAIMS_ROLE_SHOTS + 'checks' + width + '.png'});
+      await analyze.click();
+      const viewer = page.getByRole('dialog', {name:'Received 837'});
+      await viewer.getByText(/Verified synthetic receipt/).waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('dialog.edi-evidence').waitFor({state:'detached'});
+      if (process.env.CLAIMS_ROLE_SHOTS) await page.locator('.claim-summary').screenshot({
+        path: process.env.CLAIMS_ROLE_SHOTS + 'summary' + width + '.png'});
+      await checks.locator(':scope > summary').click();
     }
     await audit.click();
     const history = page.getByRole('dialog', { name: 'Claim audit trail' });
@@ -120,6 +132,13 @@ await browserSandbox(lab => stage(lab, 1, async ({ store, ids: [batch] }) => {
     await page.setViewportSize({ width: 1440, height: 950 });
     const decision = page.getByRole('region', { name: 'Zero payment resolution' });
     await decision.waitFor();
+    const assist = page.getByRole('switch', {name:'Show AI investigation guidance'});
+    await page.locator('.assisted-finding').waitFor();
+    await assist.click();
+    await page.locator('.assisted-finding').waitFor({state:'detached'});
+    await decision.waitFor();
+    await assist.click();
+    await page.locator('.assisted-finding').waitFor();
     assert.equal(await button('Investigate with AI').count(), 0);
     assert.equal(await page.getByRole('link', { name: 'Review exception' }).count(), 0);
     await decision.getByText('Service and schedule evidence').click();

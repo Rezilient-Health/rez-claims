@@ -157,7 +157,8 @@ try {
       await page.goto(root + c.id);
       await card.waitFor();
       if (c.id === 'WM-10482') {
-        await page.locator('.claim-evidence .evidence-heading').getByRole('button', { name: 'Audit trail' }).waitFor();
+        await page.locator('.claim-id-tools').getByRole('button', { name: 'Audit trail' }).waitFor();
+        await page.locator('.review-checks > summary').click();
         await button('Analyze 837').click();
         const received = page.getByRole('dialog', { name: 'Demo 837' });
         for (const [query, expected] of [
@@ -168,6 +169,7 @@ try {
           await received.locator('.x12-detail').getByText(expected, { exact: true }).waitFor();
         }
         await received.getByRole('button', { name: 'Close analysis' }).click();
+        await page.locator('.review-checks > summary').click();
         assert.equal(await button('Analyze 835').count(), 0);
       }
       if (c.stage === 'receipt') {
@@ -217,11 +219,13 @@ try {
         await toggle.click();
       if (c.id === 'WM-10472') {
         assert.equal(await button('Analyze 835').count(), 0);
+        await page.locator('.review-checks > summary').click();
         await button('Analyze 837').click();
         const projection = page.getByRole('dialog', { name: 'Demo 837' });
         await projection.getByText(/No original file was received/).waitFor();
         await projection.locator('.x12-detail').getByText(c.id, { exact: true }).waitFor();
         await projection.getByText('Close analysis').click();
+        await page.locator('.review-checks > summary').click();
         if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
         const current = () => demo.list().find((row) => row.id === c.id);
         const panel = page.getByRole('dialog', { name: 'AI investigation' });

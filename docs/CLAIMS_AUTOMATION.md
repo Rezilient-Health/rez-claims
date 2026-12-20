@@ -2,6 +2,14 @@
 
 **Current status** · Local synthetic processing only. Demo offers prepared CLI guidance on request. Runtime AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
 
+## Claim evidence and role handoffs
+
+In Demo and Local Claims, **Audit trail** sits beside the claim ID. Expand **Claim evidence → Review checks** and select **Analyze 837** to inspect the submission. A withheld or unverified local receipt has no analysis action. Demo labels its synthetic projection.
+
+In Local Claims, the reviewer or assigned specialist can switch on recorded assistance for supported reviews and holds. After a zero-payment handoff, the recommendation appears beside the current decision. Switching guidance off keeps the manual decision available. A specialist return closes that referral and preserves the hold. A reviewer still needs the applicable plan rule or corrected rate. Neither the toggle nor a recommendation signs a review or moves money.
+
+For employee roles, the team’s task appears first. Claims Review selects a referral, assignment or note. The assigned specialist selects a return, note or transfer. Changing the outcome clears the return confirmation. Finance checks the bank and ledger. Operations matches a reply to the published 835. A pending archived reply fixes the response type. The sandbox retains additional simulation controls.
+
 ## Work without AI
 
 A new Review queue opens on the active employee’s team. Sandbox and observer sessions start with all teams. Select **All teams** to broaden a search. Team selection filters the list. The API checks the employee’s permissions independently.

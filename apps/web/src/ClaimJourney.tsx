@@ -250,15 +250,15 @@ export function JourneySteps({ claim, batch }: { claim: Claim; batch: Batch }) {
     </section>
   );
 }
-export function JourneyHeader({ claim: c, batch }: { claim: Claim; batch: Batch }) {
+export function JourneyHeader({ claim: c, batch, children }: { claim: Claim; batch: Batch; children: React.ReactNode }) {
   const { title, finished, paused } = journey(c, batch);
   const amount = c.review?.total;
   return (
     <>
       <div className="row case-caption">
-        <span className="eyebrow">
+        <div className="claim-id-tools"><span className="eyebrow">
           Claim {c.id.slice(0, 8).toUpperCase()} · {c.submission?.type ?? '837'}
-        </span>
+        </span>{children}</div>
         <span className={'badge ' + (paused ? 'tone0' : finished ? 'tone3' : 'tone1')}>
           <i />
           {finished

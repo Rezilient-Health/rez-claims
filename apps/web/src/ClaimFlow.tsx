@@ -622,10 +622,11 @@ export function ClaimFlow({
           </ol>
         </section>
         <section className="panel flow-detail">
-          <div className="row">
-            <span className="eyebrow">
-              {c.id} · Run {c.run}
-            </span>
+          <div className="row case-caption">
+            <div className="claim-id-tools">
+              <span className="eyebrow">{c.id} · Run {c.run}</span>
+              <ClaimAudit key={c.id} demo={c} />
+            </div>
             <span className={'badge ' + (held ? 'tone0' : index === 14 ? 'tone3' : 'tone1')}>
               {stage}
             </span>
@@ -657,14 +658,12 @@ export function ClaimFlow({
             <div className="evidence-heading">
               <h3>Claim evidence</h3>
               <div className="file-options">
-                <ClaimAudit key={c.id} demo={c} />
-                <DemoAnalysis claim={c} />
                 {docs.some(d => d.kind === '835') && <DemoRemittanceAnalysis claim={c} run={c.run} />}
               </div>
             </div>
             <DemoDuplicate claim={c} />
             <EvidenceGrid>
-              {checks && checkPanel.rows(checks)}
+              {checks && checkPanel.rows(checks, <DemoAnalysis claim={c} />)}
               <EvidenceCard
                 kind="identity"
                 title="Patient and coverage"

@@ -463,3 +463,41 @@
 .manual-handoff p {
   margin: 0;
 }
+
+.claim-id-tools, .check-source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+}
+.flow-detail .case-caption { flex-wrap: wrap; gap: 8px; }
+.claim-id-tools .eyebrow { margin: 0; }
+.check-source { justify-content: space-between; margin-bottom: 8px; }
+.assisted-finding { padding: 12px; background: #edf4ff; border-radius: 10px; }
+.assisted-finding small { color: #486281; }
+.flow-detail .role-fields {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 12px;
+}
+.flow-detail .role-fields label {
+  display: grid;
+  gap: 6px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.flow-detail .role-fields :is(select,input,button) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+}
+.flow-detail .reply-options { width: 100%; min-width: 0; }
+.reply-evidence summary { color: #164dc9; cursor: pointer; padding-block: 10px; }

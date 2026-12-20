@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.55 role-based manual review and optional guidance · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.56a restore browser validation for claim handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.54b route zero-payment findings to manual resolution |
-| Current item | E2.55 role-based manual review and optional guidance |
+| Previous item | E2.56 extend role-specific review to other exception types |
+| Current item | E2.56a restore browser validation for claim handoffs |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-investigation-steps / 9920363 |
-| Scope / paths | RP-1743 · Manual review, role ownership and optional AI |
-| Next concrete step | Validate queue defaults and manual handoffs with Pricing, Benefits and Claims Review |
-| Next item in phase | E2.56 extend role-specific review to other exception types |
-| Next queued package | E2.56 extend role-specific review to other exception types |
+| Branch / base | feat/claims-role-handoffs / b7fb521 |
+| Scope / paths | RP-1743 · Resolve Actions failures on PRs 26 through 29 |
+| Next concrete step | Check GitHub validation before merge |
+| Next item in phase | E2.57 add optional Codex analysis for synthetic investigations |
+| Next queued package | E2.57 add optional Codex analysis for synthetic investigations |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.55 evidence below. |
+| Verification | See dated E2.56a evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 94 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 462 commits through `9920363`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 96 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 464 commits through `5bfa4ea`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1907,3 +1907,15 @@ RP-1743 · Verified the returned Pricing case on desktop and at 320px. The revie
 ### December 19, 2026 — E2.55 role-based manual review and optional guidance — awaiting_review
 
 RP-1743 · Added team defaults for fresh employee queues and a manual-only web build option. Verified 285 tests, queue filters at 390 and 1440px, the assisted specialist flow and two manual browser runs with simulated roles against disposable data. Reviewed desktop and phone screenshots. Fixed a low-contrast heading and replaced repeated notes with the latest handoff. At 320px the Benefits next step and action fit in the drawer. Organization-specific rules within a shared deployment remain open.
+
+### December 19, 2026 — E2.56 extend role-specific review to other exception types — awaiting_review
+
+RP-1743 · Codex updated Demo and Local Claims to place Audit trail beside the claim ID and Analyze 837 inside Review checks. Recorded assistance stays available for the responsible reviewer or specialist after zero-payment handoffs. Employee views prioritize assigned work and separate Finance from Operations. Sandbox retains additional simulation controls. Server permissions, sign-off requirements and payment holds are unchanged.
+
+Both web builds and 285 unit tests passed. Browser checks covered all 24 Demo claims, specialist returns at 320, 390, 430, 768, 1024 and 1440 pixels, patient-link integrity and manual role controls under both preference and deployment opt-out. Inspected phone and desktop captures. The 837 control wraps below the heading on narrow screens and the simulated 835 selector fills its row. Both dialogs opened in the refreshed local preview. Role tests use synthetic sessions and a simulated concurrent payment and 835 state. No live AI calls, partner exchanges or funds. Human review remains open.
+
+The isolated Operations suite passed all 14 scenarios, including payment returns, rejected 835 review, role checks and replay history.
+
+### December 19, 2026 — E2.56a restore browser validation for claim handoffs — awaiting_review
+
+RP-1743 · Pending archived 835 replies stay visible for Finance. Recording remains restricted to authorized users. Pricing recovery checks both saved guidance settings without offering specialist decisions on an unpriced job. Scoped the specialist test to the review disclosure and waited for the 837 dialog to detach. Local builds, pending reply comparison and administrator action, pricing recovery, specialist return, conflicting replies and mobile workspace actions and evidence passed. Both exchange restore sequences passed locally after one loopback retry. GitHub then exposed an outdated Pricing note step. The browser now selects the outcome and checks that the confirmation starts unchecked and gates the return. The mobile bank test waits for the selected claim before opening the run alerts. Local browser workflow, bank review, alerts, registered reports, patient link and multiline remittance passed. GitHub rerun pending.
