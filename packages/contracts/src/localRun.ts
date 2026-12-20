@@ -1,3 +1,4 @@
+import { RosterRecord, RosterStep, rosterNotes } from "./rosterReply.js";
 import { PlanStep } from './planRule.js';
 import { z } from 'zod';
 // First failed verification step. No raw errors, document bodies or actor IDs.
@@ -168,6 +169,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('review_update'),
     confirmedReview: ReviewConfirmation.optional(),
+    rosterStep: RosterStep.optional(),
     planCheck: z.strictObject({step:PlanStep, confirmed:z.literal(true)}).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
@@ -398,6 +400,7 @@ export const LocalRuns = z.array(
             reassessedBy: z.int().positive().optional(),
             latestPrior: PriorSnapshot.pick({ state: true, payment: true, version: true }).optional(),
             comparison: PriorComparison.nullable().optional(),
+            roster_record: RosterRecord.nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),
             actor_id: z.uuid(),
@@ -599,6 +602,15 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
   });
   for (const claim of batch.claims) {
     if (claimId !== 'run' && claim.id !== claimId) continue;
+    for (const u of claim.updates) {
+      const record = u.roster_record;
+      if (!record) continue;
+      rows.push([batch.id,claim.id,u.revision,u.at,u.acting_role ?? '', '',
+        record.step === 'CHECKED' ? 'Confirmed' : 'Received',
+        record.version + ' · Line ' + record.line + ' · ' + rosterNotes[record.result],record.event,
+        record.employee ? 'Employee' : 'Simulation',record.employee ?? '',record.employee ? 'benefits' : '',
+        u.actor_id,'ROSTER_' + record.step,'',record.source,record.roster,'']);
+    }
     for (const s of claim.investigationSteps ?? []) {
       rows.push([batch.id, claim.id, s.revision, s.at, s.team, '',
         s.step === 'REVIEWED' ? 'Confirmed' : 'Declined', s.summary, s.event_id,

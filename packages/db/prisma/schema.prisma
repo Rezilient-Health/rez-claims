@@ -212,6 +212,7 @@ model local_review_confirmations {
  @@unique([claim_id,revision])
 }
 model local_review_actions {
+ roster_record Json?
  confirmation local_review_confirmations?
  comparison_link local_comparison_audit?
  comparison Json?

@@ -219,7 +219,8 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
   let escalated = false;
   for (const u of c.updates) {
     const team = human(u.owner);
-    const title = u.note.startsWith(planPrefix) ? 'Plan evidence · ' + team :
+    const title = u.roster_record ? (u.roster_record.step === 'CHECKED'
+      ? 'Benefits confirmed roster review' : 'Simulated roster received') : u.note.startsWith(planPrefix) ? 'Plan evidence · ' + team :
       u.action === 'RETURN'
         ? 'Resolved and returned to review'
         : u.action === 'ASSIGN'
@@ -237,6 +238,12 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       detail: <span>{u.note}</span>,
       evidence: (
         <>
+          {u.roster_record && <div>
+            <strong>{u.roster_record.version} · Line {u.roster_record.line}</strong>
+            <p>Service date · {u.roster_record.date}</p>
+            {u.roster_record.periods.map(p => <p key={p.end}>{p.start} – {p.end}</p>)}
+            <small>{u.roster_record.instruction} · {u.roster_record.event}</small>
+          </div>}
           {u.action === 'RETURN' && (u.confirmation ? (
             <div className="confirmed-review">
               <strong>Review confirmed</strong>

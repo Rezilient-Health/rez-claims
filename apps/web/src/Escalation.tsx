@@ -1,5 +1,5 @@
 import { PlanRuleReview } from './PlanRuleReview.js';
-import { planProgress, planPending } from '@rez-claims/contracts';
+import { planProgress, planPending, type RosterRecord } from '@rez-claims/contracts';
 import { requestReason } from './ZeroPayment.js';
 import { useState, type ReactNode, type Ref } from 'react';
 import { escalationTiming, reviewStatements } from '@rez-claims/contracts';
@@ -13,6 +13,7 @@ type Update = Extract<LocalCommand, { action: 'review_update' }>;
 export function Escalation({
   claim,
   manualZero,
+  rosterFinding,
   guided,
   disabled,
   canResolve,
@@ -25,6 +26,7 @@ export function Escalation({
 }: {
   claim: Claim;
   manualZero: boolean;
+  rosterFinding: RosterRecord['result'] | undefined;
   guided: boolean;
   disabled: boolean;
   canResolve: boolean;
@@ -39,7 +41,8 @@ export function Escalation({
   const [openPlan, showPlan] = useState(false);
   const plan = planProgress(claim.updates);
   const benefitCheck = manualZero && claim.owner === 'BENEFITS';
-  const [outcome, selectOutcome] = useState('RETURN');
+  const needsRoster = rosterFinding && rosterFinding !== 'RECHECK_PROVIDER';
+  const [outcome, selectOutcome] = useState(needsRoster ? 'NOTE' : 'RETURN');
   const [confirmed, confirm] = useState(false);
   const last = (action: string) => [...claim.updates].reverse().find((u) => u.action === action);
   const result = last('RETURN');
@@ -167,7 +170,7 @@ export function Escalation({
             </>
           ) : (
             <>
-              {manualZero ? <p>{claim.owner === 'PRICING'
+              {rosterFinding ? <h3>Benefits follow-up</h3> : manualZero ? <p>{claim.owner === 'PRICING'
                 ? 'Compare the submitted service with the effective schedule in Eligibility and rates.'
                 : 'Check the plan rule on the service date. Record any missing policy evidence.'}</p> : <>
               <h3>Specialist review</h3>
@@ -213,6 +216,9 @@ export function Escalation({
                   id="specialist-response"
                   ref={noteRef}
                   name="note"
+                  defaultValue={rosterFinding === 'RECHECK_PROVIDER'
+                    ? 'Benefits verified one active roster entry. Recheck the provider before releasing the hold.'
+                    : undefined}
                   autoComplete="off"
                   required
                   minLength={3}
@@ -235,9 +241,9 @@ export function Escalation({
                 {guided && <label className="specialist-outcome">Next step
                   <select value={outcome} disabled={disabled}
                     onChange={e => { selectOutcome(e.target.value); confirm(false); }}>
-                    <option value="RETURN">Return finding to Claims Review</option>
+                    {!needsRoster && <option value="RETURN">Return finding to Claims Review</option>}
                     <option value="NOTE">Keep with {human(claim.owner!)}</option>
-                    <option value="ASSIGN">Transfer to {human(other)}</option>
+                    {!rosterFinding && <option value="ASSIGN">Transfer to {human(other)}</option>}
                   </select>
                 </label>}
                 {(!guided || outcome === 'RETURN') && <label className="review-confirmation">

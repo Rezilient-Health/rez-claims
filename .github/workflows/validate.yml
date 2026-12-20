@@ -145,6 +145,8 @@ jobs:
         run: node scripts/pricing-job-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/specialist-return-browser.mjs
+      - if: steps.scope.outputs.runtime == 'true'
+        run: node scripts/roster-reply-browser.mjs
       - if: env.FULL == 'true'
         run: node scripts/remittance-conflict-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'

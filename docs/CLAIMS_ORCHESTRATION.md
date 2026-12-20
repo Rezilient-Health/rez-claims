@@ -17,9 +17,23 @@ The unit of work is one unresolved decision on one claim revision. A reviewer sh
 
 **Provider example.** A failed dated roster check identifies the affected 837 line. Claims Review can confirm a referral to Benefits. Benefits verifies externally and records the dated response internally. The external organization has no application access. A saved finding stays with the specialist until an explicit return. A roster that contradicts the flag requires source verification. A missing match alone cannot establish eligibility, authorization to pay or a denial.
 
-The `nextComparison` policy accepts only one distinct, unexamined source version for a supported comparison. It returns the allowed read and two possible next steps. No connector supplies those additional versions yet, so the reviewer sees no secondary action.
+The `nextComparison` policy accepts only one distinct, unexamined source version for a supported comparison. It returns the allowed read and two possible next steps. Local Benefits can record a simulated roster response. The other comparisons still lack additional sources.
 
 The current checks use the local claim snapshot and recorded findings. No model reads the claim. Operations → Tests hosts the optional, isolated [model evaluation lab](CLAIMS_AUTOMATION.md#optional-model-analysis). A fictional example cannot add evidence to a claim. Demo remains scripted.
+
+## Benefits roster inspection in Local Claims
+
+Open **Unknown provider** in a local run and escalate to Benefits. The assigned Benefits specialist can use **Simulate a roster response** with assistance on or off. Each sample represents an offline response for that billing provider only. Receipt opens the comparison. Benefits checks the 837 line, original gap, provider number and effective periods before confirming the finding.
+
+| Sample | Finding | Next action |
+| --- | --- | --- |
+| B | Expired before service | Keep with Benefits and request corrected dates offline |
+| C | Two active entries | Keep with Benefits and clarify which entry applies |
+| A | One active entry | Verify the editable handoff, confirm separately and return to Claims Review for a provider recheck |
+
+For a full rehearsal, use B, C and then A. A confirmed active match ends sample intake. Checks use deterministic inclusive dates. The server [plans the comparison](../packages/db/src/rosterReply.ts) under the claim lock and revalidates the original source and role. Separate immutable receipt and inspection records retain the original source digest, roster identifier, reply version, periods, line and event. **Audit trail** shows the records. **Export review confirmations** includes both actions and excludes free-text follow-up.
+
+The local scenario has one service line and three fixed responses. It does not update the shared roster, validate a partner file, rerun eligibility or clear a hold. No external account, transfer of claim data to a model or outbound request is involved. The comparison lab below remains isolated.
 
 ## Running a second comparison in the lab
 

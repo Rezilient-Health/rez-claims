@@ -1,3 +1,4 @@
+import { ProviderReply } from './ProviderReply.js';
 import { needsZeroDecision } from './ZeroPayment.js';
 import { PlanRuleReview } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -26,6 +27,7 @@ export function LocalGuidance({
   enabled,
   manualZero,
   guidedZero,
+  localRoster,
   role,
   disabled,
   submit,
@@ -37,6 +39,7 @@ export function LocalGuidance({
   enabled: boolean;
   manualZero: boolean;
   guidedZero: boolean;
+  localRoster: boolean;
   role: Operator;
   disabled: boolean;
   submit: (command: Update) => void;
@@ -73,6 +76,14 @@ export function LocalGuidance({
         id: claim.id, version: claim.version, note,
       })} />
     ) : null;
+  const rosterCase = localRoster && claim.scenario === 'unknown-provider' && claim.escalated &&
+    claim.owner === 'BENEFITS' && canResolve && claim.claim === 'HELD' &&
+    claim.reasons.length === 1 && claim.reasons[0] === 'PROVIDER_NOT_ON_LIST';
+  const reply = rosterCase && claim.updates.flatMap(u => u.roster_record ?? []).at(-1);
+  const blocked = rosterCase && investigationBlocker(claim);
+  const providerPanel = rosterCase && !blocked && !editing && !pending &&
+    <ProviderReply claim={claim} disabled={disabled} submit={submit} />;
+  if (reply && reply.step === 'RECEIVED') return blocked ? <p role="alert">{blocked}</p> : providerPanel;
   return (
     <>
       {guidedZero && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
@@ -90,7 +101,8 @@ export function LocalGuidance({
             : guides.ZERO_PAY_REVIEW.check}</p>
         <small>Recorded guidance</small>
       </section>}
-      {enabled ? (
+      {providerPanel}
+      {reply ? null : enabled ? (
         <Investigation
           key={disabled ? 'disabled' : 'active'}
           context={{
@@ -135,7 +147,8 @@ export function LocalGuidance({
         : <RemittanceReply claim={claim} />}
       {(!manualZero || claim.escalated) && <Escalation
         manualZero={manualZero}
-        guided={manualZero || role !== 'sandbox'}
+        rosterFinding={reply ? reply.result : undefined}
+        guided={!!reply || manualZero || role !== 'sandbox'}
         noteRef={noteRef}
         claim={claim}
         disabled={disabled}
@@ -143,7 +156,7 @@ export function LocalGuidance({
         submit={submit}
         resolution={resolution?.(() => setManual(true))}
         draft={pending}
-        saved={enabled && !manual ? saved : undefined}
+        saved={enabled && !manual && !reply ? saved : undefined}
         edit={(active) => {
           acceptNote(undefined);
           setEditing(active);
