@@ -1,6 +1,6 @@
 import { clarificationReasons, withdrawalReasons, supportNotes, type SupportRecord } from '@rez-claims/contracts';
 import { recordPlanSupport } from './planSupport.js';
-import { currentPlanFinding, planManager } from './planManager.js';
+import { currentPlanFinding, planManager, savePlanChange } from './planManager.js';
 import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
 import { planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
@@ -641,6 +641,9 @@ export function createLocalClaims(
     proof?: BankRecord,
   ) {
     const id = command.id;
+    // Match Plan Manager lock order before taking the claim write lock.
+    if (command.action === 'review_update' && command.planCheck?.submitRule)
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(70412026)`;
     const { batch_id } = await tx.local_claims.findUniqueOrThrow({ where: { id } });
     await lock(tx, batch_id);
     const c = {
@@ -766,7 +769,9 @@ export function createLocalClaims(
         if (review.total !== 0 || !review.eligible ||
             (planStep === 'VERIFY' && !reference) ||
             (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
-        const { reason, ruleId } = command.planCheck;
+        const { reason, ruleId, submitRule } = command.planCheck;
+        if (submitRule && (planStep !== 'VERIFY' || !['DRAFT', 'CORRECT'].includes(planProgress(history) ?? '')))
+          throw Error('INVALID_REVIEW_UPDATE');
         const reasons = planStep === 'CLARIFY' ? clarificationReasons :
           planStep === 'CANCEL' ? withdrawalReasons : undefined;
         if (reasons ? !reason || !Object.hasOwn(reasons, reason) : reason !== undefined)
@@ -921,6 +926,11 @@ export function createLocalClaims(
           action: confirmedReview ? 'REVIEW_RETURN' : supportRecord ? 'PLAN_SUPPORT_' + supportRecord.step : planRecord ? 'PLAN_EVIDENCE_' + planRecord.step : rosterRecord ? 'ROSTER_' + rosterRecord.step : transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
+      if (command.planCheck?.submitRule) {
+        const { group, base, target } = command.planCheck.submitRule;
+        await savePlanChange(tx, { action: 'link', claim: id, revision, ...(target && { target }) },
+          role, employee, { group, base });
+      }
       if (confirmedReview) {
         await tx.local_review_confirmations.create({ data: {
           event_id: event.id, claim_id: id, revision, statement: reviewStatements[confirmedReview],

@@ -114,6 +114,9 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           {row.candidate ? 'Link existing change request' : 'Create plan change request'}
         </button>
       )}
+      {row.linkedStatus && <small role="status">Plan Manager · {row.linkedStatus}
+        {row.linkedStatus === 'Pending approval' && ' · Independent Admin review required.'}</small>}
+      {plan && !row.group && <small>Claim only. Ask an internal Admin to confirm coverage for {row.date} in Operations → Employers, then reopen this claim to submit the rule.</small>}
       {request && (
         <Link className="claim-button" to={'/operations?tab=Benefits&section=requests&request=' + request}>
           {row.linked ? 'View linked request' : 'View plan history'}

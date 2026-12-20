@@ -72,6 +72,8 @@ export const PlanFinding = z.object({
   candidate: id.optional(),
   linked: id.optional(),
   canLink: z.boolean(),
+  draftBase: z.int().nonnegative().optional(),
+  linkedStatus: z.enum(['Pending approval', 'Approved for comparison']).optional(),
 });
 export type PlanFinding = z.infer<typeof PlanFinding>;
 export const PlanImpactRow = z.object({
