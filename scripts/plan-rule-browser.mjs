@@ -86,7 +86,10 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await box.getByRole('combobox').selectOption('DRAFT');
     await enter('BUNDLE');
     if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'entry.png'});
-    await click(ids[0],'Add missing rule reference','DRAFT');
+    await box.getByText('How to handle ZERO').waitFor();
+    await click(ids[0],'Save rule draft','DRAFT');
+    await box.getByText(/Missing enrollment/).waitFor();
+    assert.equal(await box.locator('option[value=SUBMIT]').count(),0);
     await box.getByRole('combobox').selectOption('VERIFY');
     await box.getByRole('checkbox').check();
     await box.getByRole('combobox').selectOption('REJECT');
@@ -103,7 +106,7 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
       if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+width+'.png'});
     }
     await page.setViewportSize({width:1440,height:900});
-    await click(ids[0],'Confirm rule reference','VERIFY');
+    await click(ids[0],'Use rule for this claim','VERIFY');
     await page.getByText(/Plan reference verified/).waitFor();
     assert.equal(await page.locator('option[value=PLAN]').count(),0);
     await page.getByText(/Check the deductible/).first().waitFor();

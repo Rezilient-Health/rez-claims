@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1724 Stable analysis windows and Close controls · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1787 Claim rule drafts and shared submissions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 20, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,18 +10,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1790 Pricing evidence and correction routing |
-| Current item | RP-1724 Stable analysis windows and Close controls |
+| Previous item | RP-1724 Stable analysis windows and Close controls |
+| Current item | RP-1787 Claim rule drafts and shared submissions |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1724-dialog-sizing / fbe3b98 |
-| Scope / paths | RP-1724 · Evidence, receipt and session dialogs, review and Demo drawers. No claim decision changes. |
-| Next concrete step | Switch 837 segments, scroll to the end and close back to the originating line on desktop and mobile |
+| Branch / base | work/rp-1787-missing-rule / 6b5e8e5 |
+| Scope / paths | RP-1787 · Zero-pay plan rules, verification, plan change requests and audit. No pricing or payment changes. |
+| Next concrete step | Verify claim-only handling and confirm an enrolled draft appears once in Plan Manager for independent review |
 | Next item in phase | RP-1735 mixed-batch routing and eligibility |
 | Next queued package | RP-1735 mixed-batch routing and eligibility |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 312 checks passed. Mixed receipt browser checks passed at 320, 768 and 1210 pixels including segment changes, scrolling and nested focus return. A separate screenshot run hit SAMPLE_NOT_RECEIVED during concurrent fixture import. The isolated rerun passed. |
+| Verification | 312 checks passed. Plan Manager browser checks covered linked drafts, mismatched scopes, stale versions, approval and unchanged claim finances. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 20 · RP-1724 · 6b5e8e5
+
+Receipt and analyzer frames stayed fixed across segment selections. Close stayed visible and focus returned to the selected line at 320, 768 and 1210 pixels. Demo passed at 320, 390 and 430 pixels. Isolated reruns passed after a sample import error and a payment search timeout.
 
 ## Jira tracking
 
@@ -29,7 +33,7 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 118 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 509 commits through `fbe3b98`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 119 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 510 commits through `6b5e8e5`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. Updates to RP-1788, RP-1789, RP-1790 and RP-1738 after this cutoff await daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 

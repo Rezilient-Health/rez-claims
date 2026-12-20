@@ -55,6 +55,7 @@ await browserSandbox((lab) =>
     const reference = { plan, start, end, kind: 'BUNDLE', section: 'B5', version: 'A' };
     for (const c of claims) {
       for (const step of ['REQUEST', 'DRAFT', 'VERIFY']) {
+        if (c === claim && step === 'VERIFY') break;
         await store.command(
           {
             action: 'review_update',
@@ -79,9 +80,32 @@ await browserSandbox((lab) =>
           const button = (name) => page.getByRole('button', { name, exact: true });
           const open = async (i) => page.goto(origin + '/runs?batch=' + ids[i] + '&claim=' + claims[i].id);
           await open(0);
-          await button('Create plan change request').click();
+          const verify = {
+            action: 'review_update', operation: 'NOTE', id: claim.id, version: claim.version,
+            owner: 'REVIEWER', note: planNote('VERIFY'),
+          };
+          for (const submitRule of [{ group: 'SYN-OTHER', base: 0 }, { group, base: 1 }, { group, base: 0, target: randomUUID() }]) {
+            await assert.rejects(store.command({ ...verify,
+              planCheck: { step: 'VERIFY', confirmed: true, submitRule },
+            }, 'reviewer'), /STALE/);
+            assert.equal((await store.planFinding(claim.id, 'reviewer')).revision, claim.version);
+            assert.equal((await store.planLibrary()).events.length, 0);
+          }
+          const panel = page.getByRole('region', { name: 'Plan rule review' });
+          await panel.getByLabel('Verification outcome').selectOption('SUBMIT');
+          const submit = button('Verify and submit rule');
+          assert.ok(await submit.isDisabled());
+          await panel.getByRole('checkbox').check();
+          if (process.env.PLAN_SHOTS) await panel.screenshot({ path: process.env.PLAN_SHOTS + 'shared.png' });
+          await submit.click();
+          claim.version++;
+          await page.getByText(/Pending approval.*Independent Admin/).waitFor();
           await page.getByText('View linked request').waitFor();
           const [proposal] = (await store.planLibrary()).events;
+          assert.equal(proposal.action, 'propose');
+          assert.equal(proposal.claim, claim.id);
+          assert.equal(proposal.revision, claim.version);
+          assert.deepEqual(proposal.line.reference, reference);
           const link = {
             action: 'link',
             claim: second.id,

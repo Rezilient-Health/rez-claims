@@ -61,7 +61,7 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   });
   const evidence = PlanRecord.safeParse(c.updates.find((u) => u.plan_record)?.plan_record).data;
   const proposal =
-    evidence?.step === 'VERIFY' &&
+    (evidence?.step === 'VERIFY' || evidence?.step === 'DRAFT' || evidence?.step === 'CORRECT') &&
     evidence.reference &&
     result.group &&
     result.plan === evidence.reference.plan
@@ -74,9 +74,16 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
   const requests = planRequests(lib.events);
   const open = requests.find((r) => !r.decision && proposal && samePlan(r.line, proposal));
   const linked = requests.find((r) => r.decision?.action !== 'reject' && r.links.some((l) => l.claim === id));
-  const canLink =
+  const previous = requests.filter(r => proposal && samePlan(r.line, proposal));
+  const base = Math.max(0, ...previous.map(r => r.version));
+  const canSubmit =
     !!proposal &&
     !linked &&
+    !previous.some(r => {
+      if (r.decision?.action !== 'publish') return false;
+      const a = r.line.reference, b = proposal.reference;
+      return a.start <= b.end && b.start <= a.end && (a.start !== b.start || a.end !== b.end);
+    }) &&
     (!open || JSON.stringify(open.line) === JSON.stringify(proposal)) &&
     (!result.reference || JSON.stringify(result.reference) !== JSON.stringify(proposal.reference)) &&
     c.claim_state === 'HELD' &&
@@ -88,7 +95,8 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       (role === 'benefits' && c.owner === 'BENEFITS') ||
       (role === 'reviewer' && c.owner === 'REVIEWER'));
   return {
-    proposal,
+    proposal: evidence?.step === 'VERIFY' ? proposal : undefined,
+    base,
     batch: c.batch_id,
     finding: PlanFinding.parse({
       ...result,
@@ -99,7 +107,9 @@ async function inspect(tx: Tx, lib: Awaited<ReturnType<typeof library>>, id: str
       asOf,
       candidate: open?.id,
       linked: linked?.id,
-      canLink,
+      canLink: canSubmit && evidence?.step === 'VERIFY',
+      draftBase: canSubmit && evidence?.step !== 'VERIFY' ? base : undefined,
+      linkedStatus: linked ? (linked.decision ? 'Approved for comparison' : 'Pending approval') : undefined,
     }),
   };
 }
@@ -129,6 +139,133 @@ async function independentDecision(tx: Tx, contributors: string[], employee?: Em
     )
   )
     throw Error('FORBIDDEN');
+}
+
+export async function savePlanChange(
+  tx: Tx, input: PlanChange, role: Operator, employee?: EmployeeAudit,
+  expected?: { group: string; base: number },
+) {
+  const change = PlanChange.parse(input);
+  if (employee && role !== employee.role) throw Error('FORBIDDEN');
+  if (
+    role !== 'sandbox' &&
+    !((change.action === 'publish' || change.action === 'reject') && comparisonAccess(role, employee)) &&
+    !(change.action === 'link' && role === 'reviewer') &&
+    !(change.action === 'propose' && role === 'benefits') &&
+    !(change.action === 'link' && role === 'benefits')
+  )
+    throw Error('FORBIDDEN');
+  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(70412026)`;
+  if (change.action === 'link')
+    await tx.$queryRaw`SELECT id FROM local_claims WHERE id=${change.claim}::uuid FOR UPDATE`;
+  const lib = await library(tx);
+  const requests = planRequests(lib.events);
+  const id: string = randomUUID();
+  let action: PlanEvent['action'] = change.action;
+  let claim = null,
+    batch = null,
+    revision = null,
+    request = id;
+  let line: PlanLine, version: number;
+  let snapshot: Awaited<ReturnType<typeof impact>> | undefined;
+  if (change.action === 'publish' || change.action === 'reject') {
+    const row = requests.find((e) => e.id === change.target);
+    if (!row || row.decision) throw Error('STALE');
+    await independentDecision(
+      tx,
+      lib.events.filter((e) => e.request === row.id).map((e) => e.id),
+      employee,
+    );
+    snapshot = await impact(tx, lib, change.target);
+    if (change.digest !== snapshot.digest) throw Error('STALE');
+    if (change.action === 'publish' && snapshot.conflicts.length) throw Error('STALE');
+    line = row.line;
+    version = row.version;
+    request = row.id;
+    if (action === 'publish') {
+      for (const link of row.links) {
+        const now = await inspect(tx, lib, link.claim!, role);
+        if (!now.proposal || JSON.stringify(now.proposal) !== JSON.stringify(line))
+          throw Error('STALE');
+      }
+    }
+  } else {
+    if (change.action === 'link') {
+      const { proposal, finding, batch: run, base } = await inspect(tx, lib, change.claim, role);
+      if (
+        !proposal ||
+        !finding.canLink ||
+        (expected && (expected.group !== finding.group || expected.base !== base)) ||
+        finding.revision !== change.revision ||
+        finding.candidate !== change.target
+      )
+        throw Error('STALE');
+      line = proposal;
+      claim = change.claim;
+      batch = run;
+      revision = change.revision;
+      if (change.target) {
+        const source = await tx.audit_events.findFirst({
+          where: { entity: 'plan_change', entity_id: change.target },
+        });
+        if (!source || Boolean(source.employee_id) !== Boolean(employee)) throw Error('FORBIDDEN');
+        request = change.target;
+      } else action = 'propose';
+    } else if (change.action === 'propose') line = change.line;
+    else throw Error('INVALID');
+    const prior = requests.filter((r) => samePlan(r.line, line));
+    const last = Math.max(0, ...prior.map((r) => r.version));
+    if (change.action === 'propose' && change.base !== last) throw Error('STALE');
+    if (action === 'propose' && prior.some((r) => !r.decision)) throw Error('OPEN_REQUEST');
+    version = action === 'propose' ? last + 1 : last;
+  }
+  if (action !== 'reject') {
+    if (!lib.scopes.some((s) => s.group === line.group && s.plan === line.reference.plan))
+      throw Error('SCOPE');
+    const next = line.reference;
+    for (const r of requests.filter(
+      (r) => r.decision?.action === 'publish' && samePlan(r.line, line),
+    )) {
+      const prev = r.line.reference;
+      if (
+        prev.start <= next.end &&
+        next.start <= prev.end &&
+        (prev.start !== next.start || prev.end !== next.end)
+      )
+        throw Error('OVERLAP');
+    }
+  }
+  const row = await tx.local_plan_events.create({
+    data: {
+      id,
+      request,
+      action,
+      actor: role,
+      version,
+      line,
+      claim,
+      batch,
+      revision,
+      ...(snapshot && { impact_snapshot: snapshot }),
+    },
+  });
+  if (action === 'publish') {
+    if (!snapshot) throw Error('STALE');
+    await recheckHeldLines(tx, await library(tx), snapshot, id);
+  }
+  await tx.audit_events.create({
+    data: {
+      entity: 'plan_change',
+      entity_id: id,
+      actor: role,
+      action: 'PLAN_' + action.toUpperCase(),
+      ...(employee && {
+        employee_id: employee.employeeId,
+        employee_role: employee.role,
+      }),
+    },
+  });
+  return PlanEvent.parse({ ...row, at: row.at.toISOString() });
 }
 
 export function planManager(db: PrismaClient) {
@@ -175,129 +312,8 @@ export function planManager(db: PrismaClient) {
       });
     },
     async planChange(input: PlanChange, role: Operator, employee?: EmployeeAudit) {
-      const change = PlanChange.parse(input);
-      if (employee && role !== employee.role) throw Error('FORBIDDEN');
-      if (
-        role !== 'sandbox' &&
-        !((change.action === 'publish' || change.action === 'reject') && comparisonAccess(role, employee)) &&
-        !(change.action === 'link' && role === 'reviewer') &&
-        !(change.action === 'propose' && role === 'benefits') &&
-        !(change.action === 'link' && role === 'benefits')
-      )
-        throw Error('FORBIDDEN');
       return db.$transaction(
-        async (tx) => {
-          await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(70412026)`;
-          if (change.action === 'link')
-            await tx.$queryRaw`SELECT id FROM local_claims WHERE id=${change.claim}::uuid FOR UPDATE`;
-          const lib = await library(tx);
-          const requests = planRequests(lib.events);
-          const id: string = randomUUID();
-          let action: PlanEvent['action'] = change.action;
-          let claim = null,
-            batch = null,
-            revision = null,
-            request = id;
-          let line: PlanLine, version: number;
-          let snapshot: Awaited<ReturnType<typeof impact>> | undefined;
-          if (change.action === 'publish' || change.action === 'reject') {
-            const row = requests.find((e) => e.id === change.target);
-            if (!row || row.decision) throw Error('STALE');
-            await independentDecision(
-              tx,
-              lib.events.filter((e) => e.request === row.id).map((e) => e.id),
-              employee,
-            );
-            snapshot = await impact(tx, lib, change.target);
-            if (change.digest !== snapshot.digest) throw Error('STALE');
-            if (change.action === 'publish' && snapshot.conflicts.length) throw Error('STALE');
-            line = row.line;
-            version = row.version;
-            request = row.id;
-            if (action === 'publish') {
-              for (const link of row.links) {
-                const now = await inspect(tx, lib, link.claim!, role);
-                if (!now.proposal || JSON.stringify(now.proposal) !== JSON.stringify(line))
-                  throw Error('STALE');
-              }
-            }
-          } else {
-            if (change.action === 'link') {
-              const { proposal, finding, batch: run } = await inspect(tx, lib, change.claim, role);
-              if (
-                !proposal ||
-                !finding.canLink ||
-                finding.revision !== change.revision ||
-                finding.candidate !== change.target
-              )
-                throw Error('STALE');
-              line = proposal;
-              claim = change.claim;
-              batch = run;
-              revision = change.revision;
-              if (change.target) {
-                const source = await tx.audit_events.findFirst({
-                  where: { entity: 'plan_change', entity_id: change.target },
-                });
-                if (!source || Boolean(source.employee_id) !== Boolean(employee)) throw Error('FORBIDDEN');
-                request = change.target;
-              } else action = 'propose';
-            } else if (change.action === 'propose') line = change.line;
-            else throw Error('INVALID');
-            const prior = requests.filter((r) => samePlan(r.line, line));
-            const last = Math.max(0, ...prior.map((r) => r.version));
-            if (change.action === 'propose' && change.base !== last) throw Error('STALE');
-            if (action === 'propose' && prior.some((r) => !r.decision)) throw Error('OPEN_REQUEST');
-            version = action === 'propose' ? last + 1 : last;
-          }
-          if (action !== 'reject') {
-            if (!lib.scopes.some((s) => s.group === line.group && s.plan === line.reference.plan))
-              throw Error('SCOPE');
-            const next = line.reference;
-            for (const r of requests.filter(
-              (r) => r.decision?.action === 'publish' && samePlan(r.line, line),
-            )) {
-              const prev = r.line.reference;
-              if (
-                prev.start <= next.end &&
-                next.start <= prev.end &&
-                (prev.start !== next.start || prev.end !== next.end)
-              )
-                throw Error('OVERLAP');
-            }
-          }
-          const row = await tx.local_plan_events.create({
-            data: {
-              id,
-              request,
-              action,
-              actor: role,
-              version,
-              line,
-              claim,
-              batch,
-              revision,
-              ...(snapshot && { impact_snapshot: snapshot }),
-            },
-          });
-          if (action === 'publish') {
-            if (!snapshot) throw Error('STALE');
-            await recheckHeldLines(tx, await library(tx), snapshot, id);
-          }
-          await tx.audit_events.create({
-            data: {
-              entity: 'plan_change',
-              entity_id: id,
-              actor: role,
-              action: 'PLAN_' + action.toUpperCase(),
-              ...(employee && {
-                employee_id: employee.employeeId,
-                employee_role: employee.role,
-              }),
-            },
-          });
-          return PlanEvent.parse({ ...row, at: row.at.toISOString() });
-        },
+        (tx) => savePlanChange(tx, input, role, employee),
         { isolationLevel: 'Serializable' },
       );
     },

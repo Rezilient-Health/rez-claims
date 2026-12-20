@@ -14,10 +14,17 @@ EC -->|Yes| ED[Link exact comparison revision]
 ED --> G
 EC -->|No| E
 EC -->|Written source available| F
-D -->|Written response| F[Add or correct dated reference]
+D -->|Written response| F[Draft or correct service rule and preview required evidence]
 F --> G{Verified by internal owner?}
 G -->|Rejected| D
-G -->|Yes| H{Provision type}
+G -->|Existing or claim only| H{Provision type}
+G -->|Submit shared rule| GA{One dated plan and eligible service?}
+GA -->|Missing or ambiguous| GB[Confirm enrollment in Employers or verify for this claim only]
+GB --> G
+GA -->|Yes| GC[Save verification and create or link matching change request together]
+GC --> H
+GC --> GD[Independent Admin reviews impact and approves for comparison or rejects]
+GD --> GE[Keep payment held and preserve decision history]
 H --> I[Bundled service — verify related visit]
 H --> J[Exclusion — verify applicability]
 H --> K[Cost share — verify accumulator evidence]
