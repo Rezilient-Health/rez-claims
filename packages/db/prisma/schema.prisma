@@ -10,6 +10,7 @@ datasource db {
 }
 
 model inbound_files {
+  schedule_tasks local_schedule_tasks[]
   test_control test_interchange_controls?
  replay_starts local_replay_starts[]
   mixed_claims local_mixed_claims[]
@@ -29,6 +30,7 @@ model inbound_files {
 }
 
 model audit_events {
+  schedule_review local_schedule_reviews?
  investigation_step local_investigation_steps?
  review_confirmation local_review_confirmations?
  service_review local_service_reviews?
@@ -515,4 +517,27 @@ model local_mixed_requests {
   fingerprint String @db.Char(64)
   evidence Json
   @@unique([claim_id, fingerprint])
+}
+
+model local_schedule_tasks {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ receipt_id String @db.Uuid
+ receipt inbound_files @relation(fields:[receipt_id], references:[receipt_id],onDelete:Restrict)
+ ordinal Int
+ revision Int
+ policy_revision Int
+ policy_hash String @db.Char(64)
+ fingerprint String @db.Char(64)
+ evidence Json
+ review local_schedule_reviews?
+ @@unique([receipt_id,ordinal,revision])
+}
+
+model local_schedule_reviews {
+ event_id String @id @db.Uuid
+ event audit_events @relation(fields:[event_id],references:[id],onDelete:Restrict)
+ task_id String @unique @db.Uuid
+ task local_schedule_tasks @relation(fields:[task_id],references:[id],onDelete:Restrict)
+ outcome String
+ confirmed Boolean
 }

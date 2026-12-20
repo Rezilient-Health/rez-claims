@@ -277,7 +277,19 @@
       "submission/transport",
       "submission/lab",
       "submission/revenue",
-      "submission/basis"
+      "submission/basis",
+      "submission/drug"
+    ]
+  },
+  {
+    "id": "schedule-gates",
+    "title": "Fee schedule processing controls",
+    "stage": "Pricing and Finance",
+    "file": "docs/workflows/schedule-gates.md",
+    "coverage": [
+      "schedule/CONFIRM_COMPARISON",
+      "schedule/REQUEST_EVIDENCE",
+      "schedule/DISPUTE"
     ]
   }
 ]

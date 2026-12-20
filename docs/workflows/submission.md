@@ -17,6 +17,7 @@ I -->|Nonpayment| M[Confirm reporting policy]
 K --> N[Finance reviews prior financial effects]
 J -->|Authorization supplied| R[Benefits checks authorization scope]
 R --> O[Pricing verifies line exceptions]
+J -->|Drug detail| T[Hold for verified ASP and unit terms]
 J --> O
 O --> S[Check time, units, lab, transport or revenue terms]
 S --> P[Human verifies evidence before disposition]

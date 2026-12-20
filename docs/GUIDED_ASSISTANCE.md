@@ -24,6 +24,10 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 
 | Keys | Owner | Method | Evidence | Question | Supported next check | Missing or conflicting evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+| schedule/CONFIRM_COMPARISON | Pricing | Human | signed version, service date, matched entries | Is the comparison current for every submitted line? | Record the checked comparison and retain all other holds | Obtain current signed terms |
+| schedule/REQUEST_EVIDENCE | Specialist | Human | assigned finding, missing source | What written evidence is still needed? | Record the request and await new evidence | Retain the hold with the assigned team |
+| schedule/DISPUTE | Specialist | Human | source version, disputed entry | What conflicts with the supplied evidence? | Record the dispute for correction | Request an authoritative correction |
+| submission/drug | Pricing | Human | product identifier, drug units, dated ASP terms | Which drug basis applies to these units? | Hold for verified drug pricing terms | Obtain the signed conversion and effective ASP period |
 | submission/authorization | Benefits | Human | authorization reference, approved service interval | Does the authorization cover this service and date? | Verify approved scope against the submission | Obtain dated authorization details |
 | submission/time | Pricing | Human | reported minutes, time conversion policy | How are these minutes priced? | Check the documented time basis and rounding rules | Request the contracted time basis |
 | submission/transport | Pricing | Human | transport setting, origin and destination, mileage | Which transport terms apply? | Verify transport class and supporting trip record | Request the trip detail and applicable rates |

@@ -23,8 +23,10 @@ export type Submission = {
   frequency: string;
   prior: string[];
   authorization: boolean;
+  drugDetail: boolean;
   dependent: boolean;
   order: string;
+  group: string;
   otherCoverage: boolean;
   cents: number;
   provider: boolean;
@@ -74,6 +76,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
     provider = false,
     subscriber = false,
     patient = false,
+    group = '',
     order = '';
   const ids = new Set<string>();
   for (const s of segments) {
@@ -88,7 +91,7 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       transaction++;
       start = results.length;
       ids.clear();
-      level = billing = insured = order = '';
+      level = billing = insured = group = order = '';
       provider = subscriber = patient = false;
     }
     if (tag === 'SE') {
@@ -105,11 +108,11 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
         billing = a;
         insured = '';
         provider = subscriber = patient = false;
-        order = '';
+        group = order = '';
       } else if (c === '22' && billing && b === billing) {
         insured = a;
         subscriber = patient = false;
-        order = '';
+        group = order = '';
       } else if (c === '23' && insured && b === insured) patient = false;
       else throw Error('INVALID_HIERARCHY');
     }
@@ -118,7 +121,11 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       if (level === '22' && a === 'IL') subscriber = !!s[9]?.trim();
       if (level === '23' && a === 'QC') patient = !!c.trim() && !!d.trim();
     }
-    if (!claim && tag === 'SBR' && level === '22') order = a;
+    if (!claim && tag === 'SBR' && level === '22') {
+      if (order || group) throw Error('AMBIGUOUS_SUBSCRIBER');
+      order = a;
+      group = c;
+    }
     if (tag === 'CLM') {
       if (!['22', '23'].includes(level)) throw Error('INVALID_HIERARCHY');
       const [facility = '', qualifier, frequency = ''] = e.split(component);
@@ -132,8 +139,10 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
         frequency,
         prior: [],
         authorization: false,
+        drugDetail: false,
         dependent: level === '23',
         order,
+        group,
         otherCoverage: false,
         cents: money(b),
         provider,
@@ -157,6 +166,9 @@ export function inspectTestSubmissions(bytes: Uint8Array) {
       claim.authorization = true;
       if (!b.trim()) claim.issues.push('AUTH_REFERENCE');
     }
+    // Product detail must never be inferred to be an ordinary per-unit service.
+    if (tag === 'LIN' || tag === 'CTP' || (tag === 'SV2' && /^(025[0-9]|0636)$/.test(a)))
+      claim.drugDetail = true;
     if (tag === 'SBR') claim.otherCoverage = true;
     if (tag === 'REF' && a === 'F8' && !line) claim.prior.push(b.trim());
     if (tag === 'DTP' && a === '434' && !line) {

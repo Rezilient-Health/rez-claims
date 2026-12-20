@@ -1,0 +1,165 @@
+import { ProcessingPolicy, Schedule, type submissionTasks } from '@rez-claims/contracts';
+import { scheduleHold } from './scheduleReadiness.js';
+
+type Input = {
+  form: string;
+  frequency: string;
+  facility: string;
+  group: string;
+  drugDetail: boolean;
+  issues: readonly string[];
+  lines: readonly {
+    number: string;
+    pos: string;
+    revenue: string;
+    code: string;
+    units: string;
+    unitBasis: string;
+    modifiers: readonly string[];
+    dates: readonly string[];
+    cents: number;
+  }[];
+};
+type Plan = ReturnType<typeof submissionTasks>;
+type Match = { line: string; entry: string; allowedCents: number };
+
+// Test comparison only. Deterministic gates run before any optional assistance.
+export function submissionGate(item: Input, plan: Plan, configuration: unknown, schedule: unknown) {
+  const policy = ProcessingPolicy.safeParse(configuration).data;
+  function stop(reason: string, line?: string) {
+    return {
+      status: 'HELD' as const,
+      reason,
+      line: line ?? null,
+      matches: [] as Match[],
+      paymentAllowed: false as const,
+    };
+  }
+  if (!policy || item.drugDetail !== false) return stop('PROCESSING_DISABLED');
+  if (item.group !== policy.group) return stop('GROUP_MISMATCH');
+  const setting =
+    item.form === '837P'
+      ? 'PROFESSIONAL'
+      : item.form === '837I' && item.facility === '13'
+        ? 'OUTPATIENT'
+        : null;
+  if (!setting || !(setting === 'PROFESSIONAL' ? policy.professional : policy.outpatient))
+    return stop('PROCESSING_DISABLED');
+  if (item.frequency !== '1') return stop('NON_ORIGINAL');
+  if (item.issues.length || !item.lines.length) return stop('INTAKE_REVIEW');
+  const allowed = new Set([
+    'submission/professional',
+    'submission/outpatient',
+    'submission/modifier',
+    'submission/units',
+  ]);
+  if ([plan.primary, ...plan.remaining].some((t) => !allowed.has(t.key)))
+    return stop('SPECIAL_REVIEW');
+  const signed = Schedule.safeParse(schedule).data;
+  if (
+    !signed ||
+    signed.version !== policy.scheduleVersion ||
+    signed.sourceSha256 !== policy.sourceSha256
+  )
+    return stop('SCHEDULE_MISMATCH');
+  const matches: Match[] = [];
+  for (const l of item.lines) {
+    if (
+      l.dates.length !== 1 ||
+      !/^\d{8}$/.test(l.dates[0]!) ||
+      l.unitBasis !== 'UN' ||
+      !/^[1-9]\d{0,8}$/.test(l.units) ||
+      !l.code
+    )
+      return stop('LINE_REVIEW', l.number);
+    const date = l.dates[0]!.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+    const hold = scheduleHold(signed, [date]);
+    if (hold) return stop(hold, l.number);
+    const location = setting === 'PROFESSIONAL' ? l.pos : item.facility;
+    const entries = signed.entries.filter(
+      (e) =>
+        e.setting === setting &&
+        e.codeSystem === 'HC' &&
+        e.codeStart === l.code &&
+        e.codeEnd === l.code &&
+        JSON.stringify(e.modifiers) === JSON.stringify(l.modifiers),
+    );
+    if (entries.length !== 1)
+      return stop(entries.length ? 'AMBIGUOUS_RATE' : 'RATE_MISSING', l.number);
+    const entry = entries[0]!;
+    const applicable = policy.mappings.filter(
+      (m) =>
+        m.setting === setting &&
+        m.location === location &&
+        m.revenue === (l.revenue || null) &&
+        m.entry === entry.id,
+    );
+    if (applicable.length !== 1) return stop('SETTING_NOT_AUTHORIZED', l.number);
+    if (entry.basis !== 'PER_UNIT' || entry.rateCents === null)
+      return stop('METHOD_UNCONFIRMED', l.number);
+    const allowedCents = entry.rateCents * Number(l.units);
+    if (!Number.isSafeInteger(allowedCents) || allowedCents > l.cents)
+      return stop('AMOUNT_REVIEW', l.number);
+    if (!allowedCents) return stop('ZERO_PAY_REVIEW', l.number);
+    matches.push({ line: l.number, entry: entry.id, allowedCents });
+  }
+  return {
+    status: 'REVIEW_REQUIRED' as const,
+    reason: 'VERIFY_SCHEDULE',
+    line: null,
+    matches,
+    paymentAllowed: false as const,
+  };
+}
+
+// A missing fee needs new evidence before a comparison can help.
+// The host supplies authorized evidence versions. Never forward raw attachments.
+export function rateReviewTask(
+  library: Parameters<typeof submissionTasks>[1],
+  gate: ReturnType<typeof submissionGate>,
+  policy: ProcessingPolicy,
+  context: {
+    role: string;
+    current: boolean;
+    pending: boolean;
+    enabled: boolean;
+    amendment: string | null;
+    inspected: readonly string[];
+  },
+) {
+  const key =
+    gate.reason === 'RATE_MISSING'
+      ? 'hold/CODE_NOT_ON_SCHEDULE'
+      : gate.reason === 'AMBIGUOUS_RATE'
+        ? 'hold/AMBIGUOUS_CODE_MATCH'
+        : null;
+  if (!key) return;
+  const card = library.instruction(key);
+  const version = context.amendment?.trim();
+  const distinct =
+    !!version && version !== policy.sourceSha256 && version !== policy.scheduleVersion;
+  const decision = library.decide(key, {
+    authorized: context.role === 'pricing',
+    current: context.current,
+    pending: context.pending,
+    facts: card.evidence.map((_, i) =>
+      i !== card.evidence.length - 1 ? 'confirmed' : distinct ? 'interpret' : 'missing',
+    ),
+  });
+  if (
+    policy.assistance !== true ||
+    context.enabled !== true ||
+    !distinct ||
+    context.inspected.includes(version) ||
+    !('canCompare' in decision) ||
+    !decision.canCompare
+  )
+    return decision;
+  return {
+    kind: 'COMPARE' as const,
+    key,
+    manual: decision,
+    question: card.question,
+    sources: card.evidence,
+  };
+}

@@ -1,3 +1,4 @@
+import { submissionGate } from '@rez-claims/domain';
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
@@ -42,7 +43,8 @@ export async function planTest837(library:ReturnType<typeof decisionLibrary>, ..
   if(verified.status==='duplicate')return verified;
   const claims=inspectTestSubmissions(verified.bytes).map(item=>{
     if(verified.index.entries[item.transaction-1]?.format!==item.form)throw Error('TRANSACTION_ROUTE_MISMATCH');
-    return {form:item.form,issues:item.issues,...submissionTasks(item,library)};
+    const plan=submissionTasks(item,library);
+    return {form:item.form,issues:item.issues,...plan,gate:submissionGate(item,plan,null,null)};
   });
   return {status:'planned' as const,receiptId:id,claims};
 }
@@ -75,9 +77,15 @@ export async function register837(
   return result;
 }
 
-// These two generated routes are the entire local test allowlist. An archived
+// These generated routes are the entire local test allowlist. An archived
 // ISA may select a profile, but may never define its own sender or guide.
 function testRoute(sender: string): ClaimRoute {
+  if(sender==='SYN-PARTNER')return {
+    usage:'T',direction:'inbound',interchangeVersion:'00501',
+    sender:{qualifier:'ZZ',interchangeId:sender,applicationId:'SYN-INBOX'},
+    receiver:{qualifier:'ZZ',interchangeId:'SYN-REZ',applicationId:'SYN-CLAIMS'},
+    guides:[{group:'HC',version:'005010X222A1',format:'837P'},{group:'HC',version:'005010X223A2',format:'837I'}]
+  };
   if (sender !== 'SYN' && sender !== 'ALT') throw Error('UNKNOWN_TEST_ROUTE');
   return {
     usage: 'T', direction: 'inbound', interchangeVersion: '00501',
@@ -120,4 +128,23 @@ export async function registerPendingExamples(
 ) {
   for (const row of await receipts.pendingTestControls())
     await register837(receipts, archive, row.receipt_id, testRoute('SYN'));
+}
+
+// Explicit worker call only. The polling loop cannot enable a profile.
+// Resolve the same trusted policy and authenticated employee on every invocation.
+export async function reviewTest837(
+  store: ReturnType<typeof import('@rez-claims/db').createScheduleTasks>,
+  receipts: ReturnType<typeof createReceiptStore>,
+  archive: Pick<LocalFolderExchangeAdapter,'readVerifiedArchive'>,
+  receiptId:string,
+  ordinal:number,
+  policy:unknown,
+  sign?:Parameters<typeof store.evaluate>[5],
+) {
+  const route=testRoute('SYN-PARTNER');
+  const result=await register837(receipts,archive,receiptId,route);
+  if(result.status!=='indexed')return result;
+  const bytes = await archive.readVerifiedArchive(result.index.sha256);
+  if(!bytes)throw Error('ARCHIVE_READ_FAILED');
+  return {status:'review' as const,task:await store.evaluate(receiptId,ordinal,bytes,route,policy,sign)};
 }
