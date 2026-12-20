@@ -139,7 +139,12 @@ await browserSandbox((lab) =>
     await reject(confirm);
     await save(a, { ...confirm, step: 'DISPUTE' });
     await reject(receive);
-    const corrected = { ...receive, reply: { ...reply, source: 'SYN-CORRECTED', outcome: 'SUPPORTS' } };
+    const balances = { design:'EMBEDDED', start:'2026-01-01',end:'2026-12-31',asOf:a.serviceDate,
+      individual:150000,credited:50000,family:300000,familyCredited:100000,allowed:12500,memberBps:2000,reportedMember:12500 };
+    const corrected = { ...receive, reply: { ...reply, balances, source: 'SYN-CORRECTED', outcome: 'SUPPORTS' } };
+    for (const invalid of [undefined,{...balances,asOf:'2026-04-09'},{...balances,reportedMember:0},
+      {...balances,familyCredited:300000},{...balances,end:'2026-04-09'},{...balances,allowed:0,reportedMember:0}])
+      await reject({...corrected,reply:{...corrected.reply,balances:invalid}});
     await reject({ ...corrected, reply: { ...corrected.reply, received: a.serviceDate } });
     const supported = await save(a, corrected);
     await reject(confirm);
@@ -158,6 +163,8 @@ await browserSandbox((lab) =>
     const { rows } = await store.overview();
     assert.deepEqual(rows.filter(r=>r.supportStep).map(r=>[r.id,r.supportStep]).sort(),
       [[a.id,'CONFIRM'],[b.id,'REQUEST']].sort());
+    assert.equal(rows.find(r=>r.id===a.id).allowanceMismatch,true);
+    assert.doesNotMatch(JSON.stringify(rows),/memberBps|familyCredited|reportedMember/);
     assert.doesNotMatch(JSON.stringify(rows),/SYN-CORRECTED|SYN-BALANCES|support_record/);
     // Advance the isolated fixture to ensure old evidence cannot drive a newer revision.
     await query('UPDATE local_claims SET version=version+1 WHERE id=$1',[b.id]);

@@ -147,7 +147,9 @@ function workflowTasks(
       REQUEST: 'Awaiting written evidence',
       RECEIVE: 'Compare evidence response',
       DISPUTE: 'Awaiting corrected evidence',
-      CONFIRM: 'Policy disposition pending',
+      CONFIRM: (local ? current?.support_record?.reply?.balances &&
+        current.support_record.reply.balances.allowed !== c.review?.total : c.allowanceMismatch)
+        ? 'Pricing review needed' : 'Policy disposition pending',
     };
     return [task('Review', 'reviewer', step ? actions[step] : planTask ?? 'Investigate hold')];
   }

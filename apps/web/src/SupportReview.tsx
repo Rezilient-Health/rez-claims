@@ -1,3 +1,5 @@
+import { BalanceFields, BalanceComparison, parseBalances, type BalanceDraft } from './BalanceEvidence.js';
+import { accumulatorIssue, compareAccumulator } from '@rez-claims/contracts';
 import { useState } from 'react';
 import {
   SupportReply,
@@ -25,6 +27,8 @@ const outcomes = {
 };
 
 export function SupportReview({ claim, record, disabled, canReview, submit }: Props) {
+  const [balances, setBalances] = useState<BalanceDraft>({});
+  const [checking, check] = useState(false);
   const [editing, edit] = useState(false);
   const [confirmed, confirm] = useState(false);
   const [draft, set] = useState({
@@ -42,10 +46,19 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
     confirm(false);
   };
   const { step, reference, serviceDate, request, planEvent, reply, response } = record;
+  const priceMismatch = reply?.balances && reply.balances.allowed !== claim.review?.total;
   const comparing = step === 'RECEIVE';
   const done = step === 'CONFIRM';
   const today = new Date().toISOString().slice(0, 10);
-  const parsed = SupportReply.safeParse(draft).data;
+  const cost = reference.kind === 'COST_SHARE';
+  const includeBalances = cost && (draft.outcome === 'SUPPORTS' || draft.outcome === 'CONFLICTS');
+  const entered = includeBalances ? parseBalances(balances) : undefined;
+  const parsed = SupportReply.safeParse({...draft, ...(entered && {balances:entered})}).data;
+  const issue = entered && accumulatorIssue(entered,serviceDate);
+  const missing = includeBalances && !entered && (!!balances.design || draft.outcome === 'SUPPORTS');
+  const invalid = entered && ('error' in compareAccumulator(entered,serviceDate) || (draft.outcome === 'SUPPORTS' && issue));
+  const replyIssue = cost && reply && accumulatorIssue(reply.balances,serviceDate);
+  const canConfirm = reply?.outcome === 'SUPPORTS' && !replyIssue;
   const mismatch = (['serviceDate', 'kind', 'plan', 'section', 'version'] as const).some(
     (key) => draft[key] && draft[key] !== (key === 'serviceDate' ? serviceDate : reference[key]),
   );
@@ -55,7 +68,9 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
   const earliestReceipt = reply?.received ?? serviceDate;
   const wrongDate = draft.received && (draft.received < earliestReceipt || draft.received > today);
   const invalidSource = draft.source && !SupportReply.shape.source.safeParse(draft.source).success;
-  const valid = comparing ? !!reply && !!response : !!parsed && !duplicate && !mismatch && !wrongDate;
+  const ready = !!parsed && !duplicate && !mismatch && !wrongDate;
+  const needsBalances = includeBalances && !comparing && !checking;
+  const valid = comparing ? !!reply && !!response : ready && !needsBalances && !missing && !invalid;
   const blocked = disabled || !valid || !confirmed;
   const save = (action: keyof typeof supportNotes) => {
     if (blocked || !canReview || done) return;
@@ -81,11 +96,11 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
         <small>Claims Review · Payment on hold</small>
         <h3>
           {done
-            ? 'Policy disposition pending'
+            ? priceMismatch ? 'Pricing review needed' : 'Policy disposition pending'
             : comparing
               ? 'Compare response'
               : editing
-                ? 'Record written response'
+                ? checking ? 'Compare deductible balances' : 'Record written response'
                 : step === 'DISPUTE'
                   ? 'Clarification requested'
                   : 'Waiting for evidence'}
@@ -101,7 +116,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
           {claim.updates.at(-1)?.note.replace('Manual review pending. I reviewed the findings. ', '')}
         </p>
       )}
-      {reply && (
+      {reply && !editing && (
         <div className="zero-finding">
           <strong>
             {supportTypes[reply.kind]} · {reply.source}
@@ -115,7 +130,19 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
           <strong>{outcomes[reply.outcome]}</strong>
         </div>
       )}
-      {done ? (
+      {!editing && reply?.balances && <BalanceComparison value={reply.balances} service={serviceDate} priced={claim.review?.total}/>}
+      {!editing && replyIssue && !reply?.balances && <p>{replyIssue}</p>}
+      {done && priceMismatch && canReview ? <>
+        <p>The written allowance differs from the recorded price. Send the evidence to Pricing before a policy decision.</p>
+        <label className="zero-confirm">
+          <input type="checkbox" checked={confirmed} disabled={disabled} onChange={e=>confirm(e.target.checked)}/>
+          I compared the allowance and recorded price.
+        </label>
+        <button className="run-button" disabled={disabled || !confirmed} onClick={()=>submit({
+          action:'review_update',id:claim.id,version:claim.version,operation:'ESCALATE',owner:'PRICING',
+          note:'I compared the allowance and recorded price. Check the written allowance against the fee schedule. Keep payment on hold.',
+        })}>Send to Pricing</button>
+      </> : done ? (
         <p>
           Evidence confirmed. An authorized policy decision is still required before the hold can be
           released.
@@ -135,7 +162,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
         </>
       ) : (
         <>
-          {!comparing && (
+          {!comparing && !checking && (
             <>
               <label>
                 Response reference
@@ -223,10 +250,23 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
               </label>
             </>
           )}
-          {comparing && reply?.outcome !== 'SUPPORTS' && (
+          {needsBalances && <button className="run-button" disabled={disabled || !ready}
+            onClick={()=>{confirm(false);check(true);}}>Check deductible balances</button>}
+          {checking && <>
+            <div className="zero-finding">
+              <strong>{draft.source} · {draft.received}</strong>
+              <span>{outcomes[draft.outcome as keyof typeof outcomes]}</span>
+              <button className="claim-button" disabled={disabled} onClick={()=>{confirm(false);check(false);}}>Edit response</button>
+            </div>
+            <BalanceFields value={balances} disabled={disabled} change={next=>{setBalances(next);confirm(false);}}/>
+            {missing && <small>Complete the dates and amounts with up to two decimal places, or record incomplete evidence.</small>}
+            {entered && <BalanceComparison value={entered} service={serviceDate} priced={claim.review?.total}/>}
+            {invalid && draft.outcome === 'SUPPORTS' && <small>Correct the entry or record a conflict for clarification.</small>}
+          </>}
+          {comparing && !canConfirm && (
             <p>Dispute this response and obtain clarification before continuing.</p>
           )}
-          <label className="zero-confirm">
+          {!needsBalances && <label className="zero-confirm">
             <input
               type="checkbox"
               checked={confirmed}
@@ -236,16 +276,16 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
             {comparing
               ? 'I compared the written response with the verified provision.'
               : 'I checked these details against the written response.'}
-          </label>
+          </label>}
           {comparing ? (
             <>
-              {reply?.outcome === 'SUPPORTS' && (
+              {canConfirm && (
                 <button className="run-button" disabled={blocked} onClick={() => save('CONFIRM')}>
                   Confirm evidence
                 </button>
               )}
               <button
-                className={reply?.outcome === 'SUPPORTS' ? 'claim-button' : 'run-button'}
+                className={canConfirm ? 'claim-button' : 'run-button'}
                 disabled={blocked}
                 onClick={() => save('DISPUTE')}
               >
@@ -254,14 +294,15 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
             </>
           ) : (
             <>
-              <button className="run-button" disabled={blocked} onClick={() => save('RECEIVE')}>
+              {!needsBalances && <button className="run-button" disabled={blocked} onClick={() => save('RECEIVE')}>
                 Save response
-              </button>
+              </button>}
               <button
                 className="claim-button"
                 disabled={disabled}
                 onClick={() => {
                   confirm(false);
+                  check(false);
                   edit(false);
                 }}
               >
