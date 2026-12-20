@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**E2.59a reduce duplicate CI runs and retain regression coverage · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.59b consolidate the claims implementation reference · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
-Richard authorized starting the app/framework in this conversation on December 16, 2026. Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.59 route investigations by evidence and decision |
-| Current item | E2.59a reduce duplicate CI runs and retain regression coverage |
+| Previous item | E2.59a reduce duplicate CI runs and retain regression coverage |
+| Current item | E2.59b consolidate the claims implementation reference |
 | Current status | `awaiting_review` |
-| Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | ci/claims-validation / 095b1e7 |
-| Scope / paths | RP-1743 · Reduce Actions usage and map confirmed failures to PR coverage. |
-| Next concrete step | Review the PR check duration and verify the full run on main after merge |
+| Owner / contributor | Claims engineering |
+| Branch / base | docs/claims-agent-reference / 053b68b |
+| Scope / paths | RP-1743 · Consolidate current claims guidance and update active references. |
+| Next concrete step | Review the consolidated claims reference before resuming pilot handoffs |
 | Next item in phase | E2.60 validate policy ownership and handoffs in the pilot |
 | Next queued package | E2.60 validate policy ownership and handoffs in the pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.59a evidence below. |
+| Verification | See dated E2.59b evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -31,7 +31,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
-Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
+Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ.
 
 ## External inputs
 
@@ -46,7 +46,7 @@ Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and revie
 
 ## Resume procedure
 
-Read AGENTS.md, this file, PHASES.md and DECISIONS.md; inspect Git status and recent commits. Resume the recorded item. Do not repeat the resolved implementation-authorization question. Business decisions and missing guides still block their affected packages.
+Read [the claims reference](../agent-ref.md), this file, PHASES.md and DECISIONS.md. Inspect Git status and recent commits. Resume the recorded item. Business decisions and missing guides still block their affected packages.
 
 ## Handoff history (append; do not replace)
 
@@ -1943,3 +1943,7 @@ RP-1743 · Shared decision routing selects affected lines and approved referral 
 ### December 19, 2026 — E2.59a reduce duplicate CI runs and retain regression coverage — awaiting_review
 
 RP-1743 · Removed feature push duplication and enabled superseded PR cancellation. Markdown uses five baseline commands. Code PRs keep 30 commands including cleanup and the recent failure cases. Main and manual runs retain all 74 commands. Parsed YAML, compared commands and environment in order, and tested code, documentation, full and missing-parent selection. See [validation map](CI_VALIDATION.md). Full-only failures may surface after merge. No change to claims runtime or permissions.
+
+### December 19, 2026 — E2.59b consolidate the claims implementation reference — awaiting_review
+
+RP-1743 · Consolidated intake, pricing, role-based review, investigation, audit and Demo requirements in [the claims reference](../agent-ref.md). Verified all 13 reference links, the Claude import and active handoff links. No runtime changes.

@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.59a reduce duplicate CI runs and retain regression coverage · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**E2.59b consolidate the claims implementation reference · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.59 route investigations by evidence and decision | E2.59a reduce duplicate CI runs and retain regression coverage · awaiting_review | Review the PR check duration and verify the full run on main after merge | E2.60 validate policy ownership and handoffs in the pilot |
+| E2.59a reduce duplicate CI runs and retain regression coverage | E2.59b consolidate the claims implementation reference · awaiting_review | Review the consolidated claims reference before resuming pilot handoffs | E2.60 validate policy ownership and handoffs in the pilot |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -171,7 +171,7 @@ Then run `npm run dev:api` and `npm run dev:web` in separate terminals; open **h
 
 ## Working on a phase
 
-Read [AGENTS.md](AGENTS.md) or [CLAUDE.md](CLAUDE.md) before work. Every session must update the previous item, current item/status, next concrete step, and next item in the phase in [STATUS.md](docs/STATUS.md), with matching phase checklists and this README summary. Completed items retain evidence and dated history so another conversation can resume reliably.
+Read [the claims implementation reference](agent-ref.md) before work. Every session must update the previous item, current item/status, next concrete step, and next item in the phase in [STATUS.md](docs/STATUS.md), with matching phase checklists and this README summary. Completed items retain evidence and dated history so another conversation can resume reliably.
 
 Richard authorized implementation on December 16, 2026. Financial, fee schedule, denial and PHI approvals remain human-owned. All money uses integer cents, raw 837 bytes are immutable, processing is idempotent, and AI is advisory only.
 
