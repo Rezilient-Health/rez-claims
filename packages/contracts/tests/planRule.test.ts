@@ -5,8 +5,14 @@ import { LocalCommand, planChoices, planNote, planProgress, PlanStep, sampleRule
 test('plan reference steps use bounded synthetic statements and require confirmation', () => {
   for (const step of PlanStep.options) {
     const payload = { action:'review_update', id:crypto.randomUUID(), version:1, operation:'NOTE',
-      owner:'BENEFITS', note:planNote(step), planCheck:{step,confirmed:true} };
+      owner:'BENEFITS', note:planNote(step), planCheck:{step,confirmed:true,...(step==='NO_RULE' && {
+        absence:{service:'ZERO',serviceDate:'2026-04-10',received:'2026-04-11',source:'SYN-P'}
+      })} };
     assert.ok(LocalCommand.safeParse(payload).success);
+    if (step==='NO_RULE') {
+      assert.ok(!LocalCommand.safeParse({...payload,planCheck:{step,confirmed:true}}).success);
+      assert.ok(!LocalCommand.safeParse({...payload,planCheck:{...payload.planCheck,step:'VERIFY'}}).success);
+    }
     assert.ok(JSON.stringify(payload).length < 512);
     assert.ok(!LocalCommand.safeParse({...payload,planCheck:{step,confirmed:false}}).success);
     assert.ok(!LocalCommand.safeParse({...payload,planCheck:{step,confirmed:true,text:'untrusted'}}).success);

@@ -1,3 +1,4 @@
+export * from './decisionPolicy.js';
 export * from "./reviewContext.js";
 export * from './investigation.js';
 export * from './localConfiguration.js';

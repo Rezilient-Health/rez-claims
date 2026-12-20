@@ -1,16 +1,17 @@
 import { AllowanceReview } from './AllowanceReview.js';
 import { ProviderReply } from './ProviderReply.js';
-import { needsZeroDecision, awaitingEvidence } from './ZeroPayment.js';
-import { PlanRuleReview, verifiedRule } from './PlanRuleReview.js';
+import { decisions } from './decisionLibrary.js';
+import { awaitingEvidence } from './ZeroPayment.js';
+import { verifiedRule } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  nextPlanEvidence, planActions, ownsEscalation, reviewStatements, planProgress, planPending,
+  nextPlanEvidence, ownsEscalation, reviewStatements, planProgress, planPending,
   savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
   type Operator,
 } from '@rez-claims/contracts';
-import { investigationBlocker } from './InvestigationPlan.js';
+import { investigationBlocker, localReviewTask } from './InvestigationPlan.js';
 import { Investigation } from './Investigation.js';
 import guides from './investigationNotes.json';
 import { Escalation } from './Escalation.js';
@@ -111,19 +112,28 @@ export function LocalGuidance({
   const allowance = claim.updates.at(-1)?.support_record;
   if (claim.escalated && claim.owner === 'PRICING' && allowance &&
       (allowance.step === 'PRICE_REVIEW' || allowance.step === 'RATE_DISPUTE'))
-    return <AllowanceReview key={claim.version+role+String(guidedZero)} record={allowance}
+    return <AllowanceReview key={claim.version+role} record={allowance}
       claim={claim} role={role} disabled={disabled} assisted={guidedZero} batch={batch} submit={submit}/>;
   const reference = verifiedRule(claim);
   const evidence = reference && nextPlanEvidence(reference);
+  const reasons=claim.reasons.filter(r=>r!=='PRICING_REQUIRED');
+  const holdKey='hold/'+reasons[0];
+  const route = !manualZero && !reply && !providerFinding && claim.claim==='HELD'
+    ? localReviewTask(claim,role,!!(editing || saved)).route : undefined;
+  const manualCheck=route?.kind==='PROPOSE' && reasons.length===1 && decisions.keys.includes(holdKey)
+    ? decisions.instruction(holdKey) : undefined;
   const continueRoster = optionalNote && (providerFinding || !!followUp.trim() || !enabled);
   return (
     <>
-      {guidedZero && !awaitingEvidence(claim) && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
+      {!enabled && manualCheck && <section className="zero-finding" aria-label="Manual evidence check">
+        <strong>{route?.evidence?.question ?? manualCheck.question}</strong>
+        {route?.evidence && <span>Service lines · {route.evidence.lines.join(', ')}</span>}
+        <span>{manualCheck.evidence.join(' · ')}</span>
+        <small>{manualCheck.owner} · {manualCheck.missing}</small>
+      </section>}
+      {guidedZero && !planPending(plan) && plan!=='NO_RULE' && !awaitingEvidence(claim) && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
         <strong>AI recommendation</strong>
         <p>{plan === 'VERIFY' ? evidence?.instruction ?? 'Confirm the governing provision with Benefits before disposition.'
-          : planPending(plan) ? planActions(claim.updates).includes('VERIFY')
-            ? 'Compare the proposed section with the dated administrator response. Return conflicting evidence for clarification.'
-            : 'Enter the written provision and dates below. If information is missing, request clarification.'
           : claim.escalated
           ? claim.owner === 'BENEFITS'
             ? 'Check the plan rule for this service date. If coverage is unclear, keep the hold and record which policy is missing.'
@@ -162,15 +172,8 @@ export function LocalGuidance({
           }}
           reasons={claim.reasons.length ? claim.reasons : ['MANUAL_REVIEW']}
         />
-      ) : (
-        children
-      )}
-      {enabled && !claim.escalated && (!claim.owner || claim.owner === 'REVIEWER') && needsZeroDecision(claim, false) &&
-        <details className="reply-evidence">
-          <summary>Check with plan administrator</summary>
-          {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold.</p>}
-          <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
-        </details>}
+      ) : null}
+      {(manualZero || (!enabled && !reply && !continueRoster)) && children}
       <AcknowledgmentWarnings claim={claim} />
       {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&
         !claim.pendingReply && claim.remit === 'SENT' && claim.documents.some(d => d.kind === '835' && !d.failed && !d.responseFailed)

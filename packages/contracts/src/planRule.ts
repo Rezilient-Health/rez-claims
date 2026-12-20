@@ -4,9 +4,10 @@ import { z } from 'zod';
 // Local rehearsal only. These entries document an internal review, never an
 // active rule. A result has no authority over claim or benefit adjudication.
 export const planPrefix = 'Plan evidence. ';
-export const PlanStep = z.enum(['REQUEST','CLARIFY','MATCH','DRAFT','CORRECT','REJECT','VERIFY','CANCEL']);
+export const PlanStep = z.enum(['REQUEST','CLARIFY','MATCH','DRAFT','CORRECT','REJECT','VERIFY','CANCEL','NO_RULE']);
 export type PlanStep = z.infer<typeof PlanStep>;
 const legacyNotes: Record<PlanStep,string> = {
+  NO_RULE: 'The plan administrator confirmed in writing that no provision governs this service date. Keep payment held for manual policy review.',
   REQUEST: 'I recorded the external request for the governing plan section and effective dates. Awaiting the plan administrator.',
   CLARIFY: 'The response is missing, expired or conflicting. I requested clarification from the plan administrator. Keep the hold.',
   MATCH: 'I compared the dated response with the existing sample rule in Plan Alpha, Section Blue. No change proposed.',
@@ -48,11 +49,28 @@ export const withdrawalReasons = {
 } as const;
 export const PlanReason = z.enum(['DATES','VERSION','CONFLICT','ENROLLMENT','DUPLICATE','WRONG_SOURCE','RATE']);
 export const planReasons = { ...clarificationReasons, ...withdrawalReasons };
+export const PolicyAbsence = z.strictObject({
+  source:z.string().regex(/^SYN-[A-Z0-9][A-Z0-9.-]{0,15}$/),
+  received:z.iso.date(),
+  serviceDate:z.iso.date(),
+  service:identifier,
+});
+export type PolicyAbsence=z.infer<typeof PolicyAbsence>;
+export function absenceSummary(a:PolicyAbsence) {
+  return 'No governing rule · '+a.service+' · '+a.serviceDate+' · '+a.source+' · Received '+a.received;
+}
+export function canRecordPolicyAbsence(status:string) {
+  return ['Missing enrollment','Ambiguous enrollment','Missing version','Missing provision'].includes(status);
+}
+export function validPolicyAbsence(value:{step:PlanStep;absence?:PolicyAbsence | undefined}) {
+  return (value.step==='NO_RULE') === !!value.absence;
+}
 export const PlanRecord = z.strictObject({
+  absence:PolicyAbsence.optional(),
   step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true),
   reason:PlanReason.optional(), ruleId:z.uuid().optional(),
   event:z.uuid(), employee:z.uuid().nullable(),
-});
+}).refine(validPolicyAbsence);
 export type PlanRecord = z.infer<typeof PlanRecord>;
 export function planSummary(r:PlanReference) {
   return ruleTypes[r.kind][0]+' · '+r.plan+' · Section '+r.section+' · Version '+r.version+' · '+r.start+' to '+r.end;
@@ -81,12 +99,13 @@ export function planActions(entries:(Entry & {plan_record?:unknown})[]) {
     !latestPlan(entries)?.plan_record ? 'REQUEST' : step);
 }
 export function planPending(step:PlanStep | undefined) {
-  return !!step && step !== 'VERIFY' && step !== 'CANCEL';
+  return !!step && step !== 'VERIFY' && step !== 'CANCEL' && step !== 'NO_RULE';
 }
 export function planChoices(step:PlanStep | undefined): PlanStep[] {
   switch (step) {
     case 'REQUEST': case 'CLARIFY': case 'REJECT':
-      return ['MATCH','DRAFT','CORRECT', 'CLARIFY','CANCEL'];
+      return ['MATCH','DRAFT','CORRECT','NO_RULE','CLARIFY','CANCEL'];
+    case 'NO_RULE': return ['MATCH','DRAFT','CORRECT','CLARIFY'];
     case 'MATCH': case 'DRAFT': case 'CORRECT':
       return ['VERIFY','REJECT'];
     case 'VERIFY': return [];

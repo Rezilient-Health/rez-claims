@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1738 Mixed receipt queues and specialist requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 Shared manual and assisted claim review · awaiting_review** · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -10,8 +10,11 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-Previous work covered mixed funding and rate exceptions. Open a mixed-file hold from the team queue, confirm the evidence and check the handoff in the receiving queue. Next work covers RP-1738 dated replies, reassessment and reporting for mixed-file requests.
+Previous work mapped the synthetic catalog to decision instructions. Verify task continuity across assistance modes and the signed no-rule handoff. Next work under RP-1790 will bind assisted actions to signed reviews before connecting the comparison adapter.
 
+- [x] **RP-1790** — Preserve the zero-payment workflow across modes and record written confirmation of no governing rule.
+- [x] **RP-1790** — Map the supported scenarios to evidence requirements and exercise synthetic comparison and manual fallback paths.
+- [ ] **RP-1790** — Require an exact signed review for each assisted action before integrating the adapter.
 - [x] **PM1** — Build the service-date resolver and admin diagram viewer.
 - [x] **PM2** — Verify proposal linking, rejection and comparison history.
 - [x] **PM3** — Compare linked and unlinked service lines, bind confirmation to the snapshot and test stale decisions, rejection and independent review in isolation.

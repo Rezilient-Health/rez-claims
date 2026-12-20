@@ -1,6 +1,6 @@
 import { BalanceComparison } from './BalanceEvidence.js';
 import { PlanRuleReview, VerifiedPlan } from './PlanRuleReview.js';
-import { planProgress, planPending, type RosterRecord } from '@rez-claims/contracts';
+import { absenceSummary, latestPlan, planProgress, planPending, type RosterRecord } from '@rez-claims/contracts';
 import { requestReason } from './ZeroPayment.js';
 import { useState, type ReactNode, type Ref } from 'react';
 import { escalationTiming, reviewStatements } from '@rez-claims/contracts';
@@ -41,6 +41,7 @@ export function Escalation({
   const now = useReviewTime();
   const [openPlan, showPlan] = useState(false);
   const plan = planProgress(claim.updates);
+  const absence = latestPlan(claim.updates)?.plan_record?.absence;
   const supporting = [...claim.updates].reverse().find(u=>u.support_record)?.support_record;
   const written = supporting?.step === 'CONFIRM' && supporting.reply?.balances ? supporting.reply : undefined;
   const benefitCheck = manualZero && claim.owner === 'BENEFITS';
@@ -127,13 +128,18 @@ export function Escalation({
           <BalanceComparison value={written.balances} service={written.serviceDate} priced={claim.review?.total}/>
         </details>}
       {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold. Choose another review path or start a new request.</p> }
-      {canResolve && benefitCheck && !planPending(plan) && (
+      {benefitCheck && plan==='NO_RULE' && <div className="zero-finding">
+        <strong>Return for manual policy review</strong>
+        {absence && <span>{absenceSummary(absence)}</span>}
+        <p>Return this finding to Claims Review. Payment stays held.</p>
+      </div>}
+      {canResolve && benefitCheck && plan!=='NO_RULE' && !planPending(plan) && (
         plan === 'VERIFY' ? <VerifiedPlan claim={claim} />
           : <button className="claim-button" type="button" onClick={() => showPlan(!openPlan)}>
             {openPlan ? 'Back to specialist review' : 'Check with plan administrator'}
           </button>
       )}
-      {canResolve && benefitCheck && (openPlan || planPending(plan)) ?
+      {canResolve && benefitCheck && ((openPlan && plan!=='NO_RULE') || planPending(plan)) ?
         <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} /> :
         !canResolve ? (
         <p>
@@ -228,6 +234,8 @@ export function Escalation({
                   name="note"
                   defaultValue={rosterFinding === 'RECHECK_PROVIDER'
                     ? 'Benefits verified one active roster entry. Recheck the provider before releasing the hold.'
+                    : benefitCheck && plan === 'NO_RULE'
+                      ? 'Benefits confirmed no governing provision. Keep payment held for manual policy review.'
                     : benefitCheck && plan === 'VERIFY'
                       ? 'Benefits verified the dated plan provision. Check the supporting evidence before disposition. Keep payment on hold.'
                       : undefined}

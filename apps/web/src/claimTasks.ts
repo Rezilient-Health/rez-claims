@@ -125,8 +125,10 @@ function workflowTasks(
     return [task('Intake', 'automation', 'Publish acknowledgments')];
   const last = local ? c.updates.at(-1) : undefined;
   const current = local && last?.revision === c.version ? last : undefined;
-  const plan = local ? current?.plan_record?.step : c.planStep;
+  const plan = local ? current?.plan_record?.step ??
+    (current?.action==='RETURN' && c.updates.at(-2)?.plan_record?.step==='NO_RULE' ? 'NO_RULE' : undefined) : c.planStep;
   const planTask = plan && {
+    NO_RULE: c.escalated ? 'Return policy finding' : 'Manual policy review',
     REQUEST: 'Awaiting plan response', CLARIFY: 'Awaiting clarification',
     CANCEL: 'Request withdrawn · Choose next step', MATCH: 'Verify linked rule',
     CORRECT: 'Verify correction', DRAFT: 'Verify written provision',

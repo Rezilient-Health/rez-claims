@@ -3,7 +3,7 @@ import { recordPlanSupport } from './planSupport.js';
 import { currentPlanFinding, planManager, savePlanChange } from './planManager.js';
 import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
-import { planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
+import { canRecordPolicyAbsence, planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
 import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
@@ -769,7 +769,16 @@ export function createLocalClaims(
         if (review.total !== 0 || !review.eligible ||
             (planStep === 'VERIFY' && !reference) ||
             (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
-        const { reason, ruleId, submitRule } = command.planCheck;
+        const { reason, ruleId, submitRule, absence } = command.planCheck;
+        if ((planStep === 'NO_RULE') !== !!absence) throw Error('INVALID_REVIEW_UPDATE');
+        if (absence) {
+          const current = await currentPlanFinding(tx,id,role);
+          if (absence.service !== current.service || absence.serviceDate !== current.date ||
+              absence.received > current.asOf.slice(0,10) || current.revision !== c.version ||
+              !canRecordPolicyAbsence(current.status) ||
+              history.some(u=>PlanRecord.safeParse(u.plan_record).data?.absence?.source === absence.source))
+            throw Error('STALE');
+        }
         if (submitRule && (planStep !== 'VERIFY' || !['DRAFT', 'CORRECT'].includes(planProgress(history) ?? '')))
           throw Error('INVALID_REVIEW_UPDATE');
         const reasons = planStep === 'CLARIFY' ? clarificationReasons :
@@ -783,7 +792,7 @@ export function createLocalClaims(
           if (match.status !== 'Matched' || match.request !== link || match.revision !== c.version ||
               JSON.stringify(match.reference) !== JSON.stringify(reference)) throw Error('STALE');
         }
-        planRecord = { ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
+        planRecord = { ...(absence && {absence}), ...(reason && { reason }), ...(link && { ruleId:link }), step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
           ...(reference && {reference})};
       } else {
         if (note.startsWith(planPrefix)) throw Error('INVALID_REVIEW_UPDATE');
@@ -1761,12 +1770,14 @@ export function createLocalClaims(
             }),
             // Project only the current task. Notes and source references stay in claim review.
             await tx.$queryRaw<{ id: string; step: string | null; plan: string | null; pricing: boolean }[]>`
-              SELECT c.id, a.support_record->>'step' AS step, a.plan_record->>'step' AS plan,
+              SELECT c.id, a.support_record->>'step' AS step, COALESCE(a.plan_record->>'step', prior.plan_record->>'step') AS plan,
                 COALESCE(a.support_record->>'step' = 'CONFIRM' AND
                   a.support_record#>>'{reply,balances,allowed}' <> c.review->>'total',false) AS pricing
               FROM local_review_actions a
               JOIN local_claims c ON c.id = a.claim_id AND c.version = a.revision
-              WHERE (a.support_record IS NOT NULL OR a.plan_record IS NOT NULL) AND c.claim_state = 'HELD'
+              LEFT JOIN local_review_actions prior ON a.action = 'RETURN' AND prior.claim_id = c.id
+                AND prior.revision = a.revision - 1 AND prior.plan_record->>'step' = 'NO_RULE'
+              WHERE (a.support_record IS NOT NULL OR a.plan_record IS NOT NULL OR prior.plan_record IS NOT NULL) AND c.claim_state = 'HELD'
                 AND (c.owner = 'REVIEWER' OR (c.owner IN ('BENEFITS','PRICING') AND c.escalated))
                 AND c.payment_state = 'NONE' AND c.remit_state = 'NONE'
             `,

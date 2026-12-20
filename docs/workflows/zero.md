@@ -5,6 +5,12 @@ flowchart TD
 A[Calculated payment is zero] --> B{Is the rate correct?}
 B -->|Disputed| C[Pricing checks the schedule]
 B -->|Confirmed| D[Obtain governing provision]
+D -->|Written confirmation of no rule| NR[Owner records dated source and signs finding]
+NR --> NX{With Benefits?}
+NX -->|Yes| NY[Confirm return to Claims Review]
+NY --> NZ[Manual policy review with payment held]
+NX -->|No| NZ
+NZ -->|New written authority| D
 D -->|Unclear| E[Choose reason and send clarification externally]
 E --> EA[Record request and await written clarification]
 EA --> D
