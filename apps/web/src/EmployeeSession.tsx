@@ -203,9 +203,12 @@ export function EmployeeSession({
         {session.role ? human(session.role.toUpperCase()) : 'Sign in'}
       </button>
       <dialog ref={dialog} className="employee-session" aria-label="Employee session">
-        <button className="link" style={{ float: 'right' }} onClick={() => dialog.current?.close()}>
-          Close
-        </button>
+        <div className="popup-heading">
+          <strong>Employee session</strong>
+          <button type="button" className="claim-button" onClick={() => dialog.current?.close()}>
+            Close
+          </button>
+        </div>
         {body}
       </dialog>
     </>

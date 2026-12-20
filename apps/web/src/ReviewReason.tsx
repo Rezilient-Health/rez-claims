@@ -419,17 +419,13 @@ export function ReviewNote({ row, close }: { row: CaseRow; close: () => void }) 
       aria-labelledby="review-note-title"
       onCancel={close}
     >
-      <button
-        className="link"
-        style={{ float: 'right' }}
-        onClick={() => {
+      <div className="popup-heading">
+        <h2 id="review-note-title">Review reason</h2>
+        <button type="button" className="claim-button" onClick={() => {
           ref.current?.close();
           close();
-        }}
-      >
-        Close
-      </button>
-      <h2 id="review-note-title">Review reason</h2>
+        }}>Close</button>
+      </div>
       <p>{row.reference || row.receipt}</p>
       {reasons(row).map((code) => {
         if (code === 'PATIENT_LINK_MISMATCH' && row.patientLinkProblems?.length)
