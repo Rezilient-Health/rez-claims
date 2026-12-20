@@ -1,16 +1,23 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { QueueNavigation } from './queueNavigation.js';
 import { ReplyVersion, rosterNotes, rosterOutcome, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
 
-export function ProviderReply({claim, disabled, submit}: {
+export function ProviderReply({claim, disabled, submit, hasDraft, savedFinding, write}: {
   claim: LocalRuns[number]['claims'][number];
   disabled: boolean;
+  hasDraft: boolean;
+  savedFinding: boolean;
+  write: () => void;
   submit: (command: Extract<LocalCommand,{action:'review_update'}>) => void;
 }) {
+  const { back } = useContext(QueueNavigation);
   const records = claim.updates.flatMap(u => u.roster_record ?? []);
   const last = records.at(-1);
   const pending = last?.step === 'RECEIVED';
   const choices = ReplyVersion.options.filter(v => !records.some(r => r.version === v));
   const [selected, select] = useState('');
+  const [discard, allowDiscard] = useState(false);
   const [confirmed, confirm] = useState(false);
   const result = pending ? rosterOutcome(last.periods,last.date) : 'PENDING';
   const save = () => submit({
@@ -20,6 +27,8 @@ export function ProviderReply({claim, disabled, submit}: {
   });
   return <section className="zero-decision provider-reply" aria-label="Provider roster response">
     <strong>{pending ? 'Compare provider evidence' : last ? 'Roster reviewed' : 'Benefits · Provider roster'}</strong>
+    {!last && <span>{savedFinding ? 'Specialist finding saved. ' : ''}
+      Compare a dated roster response when it arrives. The claim stays with Benefits.</span>}
     {last && <>
       <small>{last.version} · Simulated response</small>
       {pending ? <>
@@ -41,7 +50,7 @@ export function ProviderReply({claim, disabled, submit}: {
         </button>
       </> : <p>{rosterNotes[last.result]}</p>}
     </>}
-    {!pending && last?.result !== 'RECHECK_PROVIDER' && choices.length > 0 && <details>
+    {!pending && last?.result !== 'RECHECK_PROVIDER' && choices.length > 0 && <details open={!!savedFinding || !!last || hasDraft}>
       <summary>Simulate a roster response</summary>
       <label>Sample reply
         <select value={selected} disabled={disabled} onChange={e=>select(e.target.value)}>
@@ -50,8 +59,22 @@ export function ProviderReply({claim, disabled, submit}: {
             'Active' : v === 'SYN-ROSTER-B' ? 'Expired' : 'Overlapping'}</option>)}
         </select>
       </label>
-      <button className="claim-button" disabled={!selected || disabled} onClick={save}>Receive sample roster</button>
+      {hasDraft && <label className="zero-confirm">
+        <input type="checkbox" checked={discard} onChange={e=>allowDiscard(e.target.checked)} />
+        <span>Discard my unsaved follow-up when receiving this roster.</span>
+      </label>}
+      <button className="run-button" disabled={!selected || disabled || (hasDraft && !discard)} onClick={save}>Receive sample roster</button>
     </details>}
+    {!pending && last?.result !== 'RECHECK_PROVIDER' && <>
+      <button type="button" className="claim-button" disabled={disabled}
+        onClick={write}>{hasDraft ? 'Resume follow-up' : 'Write follow-up'}</button>
+      {!hasDraft && <Link className="claim-button" to={back}>Back to review queue</Link>}
+      <details>
+        <summary>Escalation and notes</summary>
+        {claim.updates.filter(u => u.action === 'ESCALATE' || u.action === 'NOTE').map(u =>
+          <p key={u.revision}><strong>{u.action === 'ESCALATE' ? 'Referral' : 'Note'} · {new Date(u.at).toLocaleString()}</strong><br />{u.note}</p>)}
+      </details>
+    </>}
     <small>Local simulation only. The original roster and payment hold stay in place.</small>
   </section>;
 }

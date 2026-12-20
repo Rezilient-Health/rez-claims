@@ -23,7 +23,9 @@ The current checks use the local claim snapshot and recorded findings. No model 
 
 ## Benefits roster inspection in Local Claims
 
-Open **Unknown provider** in a local run and escalate to Benefits. The assigned Benefits specialist can use **Simulate a roster response** with assistance on or off. Each sample represents an offline response for that billing provider only. Receipt opens the comparison. Benefits checks the 837 line, original gap, provider number and effective periods before confirming the finding.
+Open **Unknown provider** in a local run and escalate to Benefits. The assigned Benefits specialist can use **Simulate a roster response** with assistance on or off. Each sample represents an offline response for that billing provider only. After a specialist finding is saved, the response selector opens automatically. **Back to review queue** leaves the claim held with Benefits. **Write follow-up** is optional. **Back to roster review** retains unsaved text in memory for the current claim revision. Resume or discard it before receiving a response. Leaving the claim or refreshing clears unsaved text.
+
+Receipt opens the comparison. Benefits checks the 837 line, original gap, provider number and effective periods before confirming the finding.
 
 | Sample | Finding | Next action |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.59d persist Benefits roster inspections · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.59e unblock Benefits follow-up · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.59c orchestrate scoped agent evidence comparisons |
-| Current item | E2.59d persist Benefits roster inspections |
+| Previous item | E2.59d persist Benefits roster inspections |
+| Current item | E2.59e unblock Benefits follow-up |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | feat/claims-agent-evidence / 05101c8 |
-| Scope / paths | RP-1743 · Dated roster changes, specialist evidence and inspection history |
-| Next concrete step | Validate the Benefits handoff and define how a confirmed correction triggers a separate eligibility recheck |
+| Branch / base | feat/claims-agent-evidence / 0daeda6 |
+| Scope / paths | RP-1743 · Optional provider follow-up and safe editor exit |
+| Next concrete step | Check the roster handoff in the pilot and define a separate eligibility recheck for authorized corrections |
 | Next item in phase | E2.60 validate policy ownership and handoffs in the pilot |
 | Next queued package | E2.60 validate policy ownership and handoffs in the pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.59d evidence below. |
+| Verification | See dated E2.59e evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 105 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 495 commits through `05101c8`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 106 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 496 commits through `0daeda6`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1955,3 +1955,7 @@ RP-1743 · Added scoped read reuse, late-result rejection and cited proposal ver
 ### December 19, 2026 — E2.59d persist Benefits roster inspections — awaiting_review
 
 RP-1743 · Local Benefits receives a versioned sample roster and confirms the comparison. Missing and competing entries stay with Benefits. One match allows a separate held return. Audit records and exports preserve the receipt and inspection. All 299 tests plus roster, plan rule, manual roles and specialist return browser checks passed. Verified reload, duplicate submission, role gating, hold preservation and 320 to 1440 pixel layouts. No shared reference changes, external requests, live inference or automated repricing.
+
+### December 19, 2026 — E2.59e unblock Benefits follow-up — awaiting_review
+
+RP-1743 · The local missing-provider workflow now opens roster review after a saved Benefits note. Follow-up is optional. The editor preserves the draft for the selected revision and supports explicit discard. Web build, roster response, specialist return and manual role browser checks passed. Confirmed queue exit, assisted save, mobile manual mode, draft resume and unchanged revision on cancellation. A held return still requires an active response and separate sign-off.
