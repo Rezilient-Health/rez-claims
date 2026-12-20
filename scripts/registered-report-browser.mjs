@@ -1233,7 +1233,7 @@ await browserSandbox((lab) =>
       // Simulate an authorized file still in transit when a different tab changes role.
       const second = await page.context().newPage();
       await second.route('**/api/**', localApi);
-      await second.goto(root + '/demo/queue');
+      await second.goto(root + '/operations');
       const employee = second.getByRole('button', { name: 'Employee session' });
       await employee.click();
       await second.getByLabel('Employee role').selectOption('reviewer');
@@ -1269,9 +1269,11 @@ await browserSandbox((lab) =>
       await employee.click();
       await second.getByRole('button', { name: 'Sign out' }).click();
       await page.getByRole('heading', { name: 'Sign in to Operations' }).waitFor({ timeout: 8000 });
+      await second.getByRole('heading', { name: 'Sign in to Operations' }).waitFor();
+      await second.goto(root + '/demo/queue');
       await second.getByRole('navigation', { name: 'Demo pages' }).waitFor();
-      await second.locator('.employee-trigger').getByText('Sign in').waitFor();
-      await employee.click();
+      assert.equal(await employee.count(), 0);
+      await second.goto(root + '/operations');
       await second.getByRole('button', { name: 'Return to sandbox' }).click();
       await panel.getByLabel('Payment report run').selectOption(batch, { timeout: 8000 });
       assert.equal(await panel.getByLabel('Registered employer filter').inputValue(), '');
