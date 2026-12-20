@@ -24,6 +24,25 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
     const page = await browser.newPage({ hasTouch: true });
     page.setDefaultTimeout(6000);
     const origin = 'http://127.0.0.1:' + web.httpServer.address().port;
+    if (paging?.specialist) {
+      const signIn = await page.request.post(origin + '/api/session', {
+        headers: { 'x-synthetic-operator': paging.specialist, 'x-synthetic-run': '1' },
+      });
+      assert.equal(signIn.status(), 200);
+      await page.goto(origin + '/operations/intake?receipt=' + original.id);
+      await page.locator('summary').filter({hasText:'Claim B · 837P'}).tap();
+      const panel = page.getByRole('region',{name:'Specialist review'});
+      await panel.getByText(paging.outcome,{exact:true}).waitFor();
+      await panel.getByText(paging.specialist === 'pricing' ? 'Rate dates differ' : 'SYN-X · SYN-SOUTH').waitFor();
+      assert.equal(await panel.locator('button, input, select').count(),0);
+      for (const width of [1280,768,320]) {
+        await page.setViewportSize({width,height:840});
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        if (process.env.MIXED_SHOTS)
+          await panel.screenshot({path:process.env.MIXED_SHOTS+paging.specialist+width+'.png'});
+      }
+      return;
+    }
     if (paging) {
       const registry = page.getByRole('region', { name: 'Claims patient registry' });
       const find = registry.getByLabel('Find a patient or claim');
