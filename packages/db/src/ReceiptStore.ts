@@ -413,7 +413,7 @@ export function createReceiptStore(url: string) {
         )
           return null;
         return db.$transaction(tx => mixedDetail(tx, db, original, receipt, withCoverage,
-          id === original ? siteRole : undefined), { isolationLevel: 'RepeatableRead' });
+          id === original || siteRole === 'finance' || siteRole === 'pricing' ? siteRole : undefined), { isolationLevel: 'RepeatableRead' });
       }
       const scenario = scenarios.find((s) => s === row.scenario);
       if (!scenario) throw Error('UNKNOWN_FIXTURE');

@@ -1,4 +1,4 @@
-import { ReceiptEligibility } from './ReceiptEligibility.js';
+import { ReceiptEligibility, ReceiptHold } from './ReceiptEligibility.js';
 import { PatientLinkEvidence } from './PatientLinkEvidence.js';
 import { FileAnalysis, useReceivedFile } from './ReceiptExplorer.js';
 import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
@@ -363,6 +363,7 @@ export function FileDetail({
                 <p>
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
+                {claim.specialistHold && <ReceiptHold review={claim.specialistHold} />}
                 {claim.eligibility && <ReceiptEligibility review={claim.eligibility} receipt={row.id} claim={claim.claimId} />}
                 <FileAnalysis file={mixed} segment={claim.segment} />
                 {claim.syntheticParties && (

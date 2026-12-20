@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { referenceTemplate } from '@rez-claims/contracts';
+import { createLocalClaims } from '@rez-claims/db';
+
+export async function checkMixedRates(root, url, db, receipts, first) {
+  const original = first.original;
+  const claim = (await receipts.detail(original)).claims[1];
+  const read = async (role = 'reviewer', id = original) =>
+    (await receipts.detail(id, role === 'reviewer', role)).claims[1];
+  const directory = createLocalClaims(url);
+  const group = 'SYN-E', plan = 'SYN-RATES';
+  const period = {start:'2026-01-01', end:'2026-12-31'};
+  try {
+    await directory.importReference(referenceTemplate);
+    await directory.importReference({...referenceTemplate,version:'SYN-LAB-OLD',effectiveThrough:'2026-04-09'});
+    const lab = referenceTemplate.entries[1];
+    for (const [version, entries] of [
+      ['SYN-LAB-NONE',referenceTemplate.entries.filter(e=>e.codeStart !== 'LAB')],
+      ['SYN-LAB-TIE',[...referenceTemplate.entries,{...lab,id:'SYN-TIE',rateCents:3200}]],
+      ['SYN-LAB-ZERO',referenceTemplate.entries.map(e=>e.codeStart === 'LAB' ? {...e,rateCents:0} : e)],
+    ]) await directory.importReference({...referenceTemplate,version,entries});
+    await directory.operate({action:'register_employer', revision:0, group, issuer:'SYN-ISS', roster:referenceTemplate.version});
+    for (const [index, [location, schedule, funding]] of [
+      ['SYN-NORTH','SYN-LAB-1','SYN-ACCOUNT-A'],
+      ['SYN-SOUTH','SYN-LAB-1','SYN-ACCOUNT-B'],
+      ['SYN-WEST','SYN-LAB-OLD','SYN-ACCOUNT-A'],
+      ['SYN-EAST','SYN-LAB-MISSING','SYN-ACCOUNT-A'],
+      ['SYN-ONE','SYN-LAB-NONE','SYN-ACCOUNT-A'],
+      ['SYN-TWO','SYN-LAB-TIE','SYN-ACCOUNT-A'],
+      ['SYN-THREE','SYN-LAB-ZERO','SYN-ACCOUNT-A'],
+    ].entries()) {
+      await directory.operate({action:'add_route',revision:index+1,group,plan,...period,
+        system:'SYN-X',location,schedule,funding,contract:'SYN-C'});
+    }
+    await directory.operate({action:'add_coverage', revision:8, group, plan,...period,
+      eligibilityId:'SYN-POLICY',individual:'SYN-IND',personId:claim.claimsPatientId});
+  } finally { await directory.close(); }
+
+  const save = async (lineNo, location) => {
+    const {date, site} = (await read()).eligibility.lines[lineNo-1];
+    const command = {action:site.history.length ? 'correct_site' : 'confirm_site',
+      receipt:original,claim:claim.claimId, date, lineNo, system:'SYN-X',location,
+      source:'SYN-DOC-'+lineNo, context:site.context,revision:site.history.length,confirmed:true};
+    await receipts.confirmSite(command,'benefits');
+  };
+  const check = async (role, outcome, reason) => {
+    const review = (await read()).eligibility;
+    assert.equal(review.outcome,outcome);
+    assert.equal(review.owner,role === 'finance' ? 'Finance' : 'Pricing');
+    assert.ok(review.lines.every(line => line.site.comparison?.amount == null));
+    const specialist = await read(role);
+    assert.equal(specialist.eligibility, undefined);
+    assert.equal(specialist.specialistHold.outcome,outcome);
+    assert.doesNotMatch(JSON.stringify(specialist),/SYN-ACCOUNT|SYN-DOC|SYN-RATES|context|history|canConfirm/);
+    assert.deepEqual((await read(role,first.duplicate)).specialistHold,specialist.specialistHold);
+    if (reason) {
+      assert.deepEqual(specialist.specialistHold.lines.map(l=>[l.lineNo,l.hold]),[[2,reason]]);
+    } else assert.deepEqual(specialist.specialistHold.lines.map(l=>l.location),['SYN-NORTH','SYN-SOUTH']);
+    for (const other of ['observer', role === 'finance' ? 'pricing' : 'finance'])
+      assert.equal((await read(other)).specialistHold,undefined);
+    if (process.argv.includes('--browser') && (!reason || reason === 'SCHEDULE_NOT_EFFECTIVE')) {
+      const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
+      await reviewMixedFiles(root,receipts,{id:original},null,null,undefined,{specialist:role,outcome});
+    }
+  };
+
+  await save(1,'SYN-NORTH');
+  assert.equal((await read()).eligibility.lines[0].site.comparison,undefined);
+  await save(2,'SYN-SOUTH');
+  await check('finance','Funding conflict');
+  await save(2,'SYN-EAST');
+  await check('pricing','Rate review','REFERENCE_UNAVAILABLE');
+  await save(2,'SYN-WEST');
+  await check('pricing','Rate review','SCHEDULE_NOT_EFFECTIVE');
+  await save(2,'SYN-ONE');
+  await check('pricing','Rate review','CODE_NOT_ON_SCHEDULE');
+  await save(2,'SYN-TWO');
+  await check('pricing','Rate review','AMBIGUOUS_CODE_MATCH');
+  await save(2,'SYN-THREE');
+  await check('pricing','Rate review','ZERO_PAY_REVIEW');
+  await save(2,'SYN-NORTH');
+  const result = (await read()).eligibility;
+  assert.equal(result.outcome,'Rate comparison');
+  assert.deepEqual(result.lines.map(l=>l.site.comparison.amount),[12500,2500]);
+  assert.equal(result.lines[1].site.history.length,7);
+  for (const role of ['pricing','finance']) assert.equal((await read(role)).specialistHold,undefined);
+  for (const table of ['claim_jobs','local_claims','local_documents','local_bank_dispatch'])
+    assert.equal((await db.query('SELECT count(*)::int n FROM '+table)).rows[0].n,0);
+  console.log('Mixed funding, missing and expired rates, specialist isolation and full correction history passed.');
+}

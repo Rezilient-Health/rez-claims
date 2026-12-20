@@ -170,6 +170,11 @@ export const notes: Record<string, Note> = {
     'The advisory check could not provide a reliable result.',
     'Use the original submission and pricing evidence to complete an independent review.',
   ],
+  REFERENCE_UNAVAILABLE: [
+    'Schedule unavailable',
+    'The assigned schedule could not be verified.',
+    'Confirm the imported version and its audit record with Admin.',
+  ],
   SCHEDULE_NOT_EFFECTIVE: [
     'Rate dates differ',
     'The schedule does not cover the service date.',

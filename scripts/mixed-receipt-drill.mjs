@@ -544,6 +544,8 @@ await browserSandbox(async ({ url, root, db }) => {
     assert.equal((await receipts.list()).length, 2);
     assert.equal((await db.query('SELECT count(*)::int n FROM local_mixed_claims')).rows[0].n, 3);
     assert.equal((await db.query('SELECT count(*)::int n FROM claim_jobs')).rows[0].n, 0);
+    const { checkMixedRates } = await import('./mixed-rate-holds.mjs');
+    await checkMixedRates(root,url,db,receipts,first);
     const bad = join(root, 'conflict');
     await LocalFolderExchangeAdapter.create(join(bad, 'rehearsal'));
     const path = join(bad, 'rehearsal', 'inbound', 'mixed-837-example-v1.json');

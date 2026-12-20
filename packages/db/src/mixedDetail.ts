@@ -1,11 +1,29 @@
 import { createHash } from 'node:crypto';
-import { ReceivedFile, parseCanonicalClaim, type EmployeeAudit, type Operator, type SiteConfirmation } from '@rez-claims/contracts';
+import { ReceivedFile, parseCanonicalClaim, type EmployeeAudit, type Operator, type SiteConfirmation, type MixedEligibility, type SpecialistHold } from '@rez-claims/contracts';
 import { mixedIntake } from '@rez-claims/domain';
 import { mixedExample, familyExample } from './mixedFixture.js';
 import { mixedIndex } from './mixedIndex.js';
 import { receiptEligibility } from './mixedEligibility.js';
 import { siteReview } from './siteReview.js';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
+
+function specialistHold(review: MixedEligibility | undefined, role?: Operator): SpecialistHold | undefined {
+  if (!review) return;
+  const { outcome, lines } = review;
+  if (role === 'finance' && outcome === 'Funding conflict') {
+    return { outcome, lines: lines.map(({lineNo, date, site}) => {
+      const last = site?.history.at(-1);
+      return {lineNo, date, system:last?.system, location:last?.location};
+    }) };
+  }
+  if (role === 'pricing' && (outcome === 'No dated route' || outcome === 'Rate review')) {
+    return { outcome, lines: lines.flatMap(({lineNo, date, routes, site}) => {
+      if (outcome === 'No dated route') return routes ? [] : [{lineNo, date}];
+      const rate = site?.comparison;
+      return rate?.hold ? [{lineNo, date, schedule:rate.schedule, hold:rate.hold}] : [];
+    }) };
+  }
+}
 
 export async function mixedDetail(
   tx: Prisma.TransactionClient, db: PrismaClient, original: string, receipt: {size: bigint; sha256: string},
@@ -43,7 +61,7 @@ export async function mixedDetail(
     claims, tx,
   );
   const decisions = mixedIntake(claims, 'SYN-P');
-  const directory = withCoverage
+  const directory = withCoverage || siteRole === 'pricing' || siteRole === 'finance'
     ? await receiptEligibility(tx, new Set(verified.claims.map(c => c.personId)))
     : undefined;
   const rows = [];
@@ -58,7 +76,8 @@ export async function mixedDetail(
       await siteReview(tx, directory, c, claimId, eligibility, siteRole, pending);
       if (pending) recorded = true;
     }
-    rows.push({intake, eligibility, claimId, claimsPatientId,
+    rows.push({intake, eligibility: withCoverage ? eligibility : undefined,
+      specialistHold: specialistHold(eligibility, siteRole), claimId, claimsPatientId,
       syntheticParties:c.syntheticParties, type:c.type, claimReference:c.claimReference,
       transaction:c.source.transaction, segment:c.source.claimSegment, billedCents:c.billedCents, lines:c.lines});
   }
