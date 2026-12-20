@@ -1,3 +1,4 @@
+import { accumulatorIssue } from './accumulatorEvidence.js';
 import type { LocalReview } from './localRun.js';
 import { investigationDraft } from './investigation.js';
 
@@ -94,4 +95,34 @@ export function nextComparison(
   const version = [...versions][0]!;
   if (inspected.some(item => item.read === read && item.version === version)) return;
   return { read, version, question, outcomes: [match, unresolved] } as const;
+}
+
+// Scope a discrepancy to the confirmed reply and one schedule entry. No notes,
+// identifiers or live model calls are needed to choose the next review step.
+export function allowanceDecision(
+  record: import('./planRule.js').SupportRecord,
+  review: LocalReview | null,
+  authorized: boolean,
+) {
+  if (!authorized) return {kind:'WAIT'} as const;
+  const line = review?.lines[0];
+  const p = record.pricing;
+  const reply = record.reply;
+  if (!review?.eligible || review.lines.length !== 1 || !line || !p || !record.response ||
+      !reply?.balances || reply.outcome !== 'SUPPORTS' || reply.kind !== 'COST_SHARE' ||
+      record.reference.kind !== reply.kind || reply.serviceDate !== record.serviceDate ||
+      accumulatorIssue(reply.balances,record.serviceDate) ||
+      (line.serviceDate && line.serviceDate !== record.serviceDate) ||
+      record.reference.start > record.serviceDate || record.reference.end < record.serviceDate ||
+      record.reference.plan !== reply.plan || record.reference.section !== reply.section ||
+      record.reference.version !== reply.version || p.schedule !== review.schedule ||
+      p.entry !== line.entryId || p.code !== line.code || p.priced !== line.paid ||
+      review.total !== p.priced || p.priced !== 0 || reply.balances.allowed <= 0 ||
+      !['PRICE_REVIEW','RATE_DISPUTE'].includes(record.step)) return {kind:'REFRESH'} as const;
+  return {
+    kind:record.step === 'PRICE_REVIEW' ? 'COMPARE' : 'CORRECTION',
+    difference:reply.balances.allowed - p.priced,
+    citations:{source:reply.source,entry:p.entry,section:reply.section,version:reply.version},
+    requiresReview:true,
+  } as const;
 }

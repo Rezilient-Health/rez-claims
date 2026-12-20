@@ -21,6 +21,7 @@ export async function recordPlanSupport(
   check: SupportCheck,
   note: string,
   employee: string | null,
+  pricing?: SupportRecord['pricing'],
 ): Promise<SupportRecord> {
   const history = await tx.local_review_actions.findMany({
     where: { claim_id: claim },
@@ -65,7 +66,7 @@ export async function recordPlanSupport(
   if (note !== supportNotes[check.step]) throw Error('INVALID_REVIEW_UPDATE');
   const linked = { ...base, request: prior.request, requestRevision: prior.requestRevision };
   if (check.step === 'RECEIVE') {
-    if (prior.step !== 'REQUEST' && prior.step !== 'DISPUTE') throw Error('STALE');
+    if (prior.step !== 'REQUEST' && prior.step !== 'DISPUTE' && prior.step !== 'SOURCE_DISPUTE') throw Error('STALE');
     const { reply } = check;
     if (
       (reply.balances && (reply.kind !== 'COST_SHARE' || 'error' in compareAccumulator(reply.balances, serviceDate))) ||
@@ -87,6 +88,19 @@ export async function recordPlanSupport(
     )
       throw Error('STALE');
     return { ...linked, step: 'RECEIVE', reply, response: event };
+  }
+  if (check.step === 'PRICE_REVIEW' || check.step === 'RATE_DISPUTE' || check.step === 'SOURCE_DISPUTE') {
+    const referral = check.step === 'PRICE_REVIEW';
+    const reply = prior.reply;
+    if (!pricing || !reply || reply.kind !== 'COST_SHARE' || reply.outcome !== 'SUPPORTS' ||
+        !reply.balances || accumulatorIssue(reply.balances, serviceDate) || reply.balances.allowed === pricing.priced ||
+        prior.response !== check.response || pricing.code !== lines[0]?.code ||
+        (referral ? prior.step !== 'CONFIRM' :
+          (prior.step !== 'PRICE_REVIEW' && !(prior.step === 'RATE_DISPUTE' && check.step === 'SOURCE_DISPUTE')) ||
+          prior.pricing?.schedule !== pricing.schedule || prior.pricing.entry !== pricing.entry ||
+          prior.pricing.priced !== pricing.priced || prior.pricing.code !== pricing.code))
+      throw Error('STALE');
+    return { ...linked, step:check.step, reply, response:check.response, pricing };
   }
   if (prior.step !== 'RECEIVE' || check.response !== prior.event || !prior.reply) throw Error('STALE');
   if (check.step === 'CONFIRM' && (prior.reply.outcome !== 'SUPPORTS' ||

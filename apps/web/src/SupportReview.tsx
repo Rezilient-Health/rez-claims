@@ -47,6 +47,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
   };
   const { step, reference, serviceDate, request, planEvent, reply, response } = record;
   const priceMismatch = reply?.balances && reply.balances.allowed !== claim.review?.total;
+  const disputed = step === 'DISPUTE' || step === 'SOURCE_DISPUTE';
   const comparing = step === 'RECEIVE';
   const done = step === 'CONFIRM';
   const today = new Date().toISOString().slice(0, 10);
@@ -72,7 +73,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
   const needsBalances = includeBalances && !comparing && !checking;
   const valid = comparing ? !!reply && !!response : ready && !needsBalances && !missing && !invalid;
   const blocked = disabled || !valid || !confirmed;
-  const save = (action: keyof typeof supportNotes) => {
+  const save = (action: 'RECEIVE' | 'CONFIRM' | 'DISPUTE') => {
     if (blocked || !canReview || done) return;
     const base = { planEvent, request, confirmed: true as const };
     const supportCheck =
@@ -101,7 +102,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
               ? 'Compare response'
               : editing
                 ? checking ? 'Compare deductible balances' : 'Record written response'
-                : step === 'DISPUTE'
+                : disputed
                   ? 'Clarification requested'
                   : 'Waiting for evidence'}
         </h3>
@@ -116,6 +117,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
           {claim.updates.at(-1)?.note.replace('Manual review pending. I reviewed the findings. ', '')}
         </p>
       )}
+      {step === 'SOURCE_DISPUTE' && <p>{supportNotes.SOURCE_DISPUTE}</p>}
       {reply && !editing && (
         <div className="zero-finding">
           <strong>
@@ -127,7 +129,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
           <span>
             {reply.plan} · Section {reply.section} · Version {reply.version}
           </span>
-          <strong>{outcomes[reply.outcome]}</strong>
+          <strong>{disputed ? 'Disputed response' : outcomes[reply.outcome]}</strong>
         </div>
       )}
       {!editing && reply?.balances && <BalanceComparison value={reply.balances} service={serviceDate} priced={claim.review?.total}/>}
@@ -140,7 +142,8 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
         </label>
         <button className="run-button" disabled={disabled || !confirmed} onClick={()=>submit({
           action:'review_update',id:claim.id,version:claim.version,operation:'ESCALATE',owner:'PRICING',
-          note:'I compared the allowance and recorded price. Check the written allowance against the fee schedule. Keep payment on hold.',
+          supportCheck:{step:'PRICE_REVIEW',planEvent,request,response:response!,confirmed:true},
+          note:supportNotes.PRICE_REVIEW,
         })}>Send to Pricing</button>
       </> : done ? (
         <p>
@@ -152,7 +155,7 @@ export function SupportReview({ claim, record, disabled, canReview, submit }: Pr
       ) : !editing && !comparing ? (
         <>
           <p>
-            {step === 'DISPUTE'
+            {disputed
               ? 'Obtain a corrected written response with a new reference.'
               : 'Record the written response when it arrives.'}
           </p>

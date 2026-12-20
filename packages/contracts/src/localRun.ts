@@ -611,7 +611,7 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
       const support = u.support_record;
       if (support) rows.push([batch.id,claim.id,u.revision,u.at,u.acting_role ?? '', '',
         supportStatus[support.step],supportSummary(support),support.event,
-        support.employee ? 'Employee' : 'Simulation',support.employee ?? '',support.employee ? 'reviewer' : '',
+        support.employee ? 'Employee' : 'Simulation',support.employee ?? '',support.employee ? u.acting_role?.toLowerCase() ?? '' : '',
         u.actor_id,'PLAN_SUPPORT_'+support.step,support.request,'','','']);
       const plan = u.plan_record;
       if (plan) rows.push([batch.id, claim.id, u.revision, u.at, u.acting_role ?? '', '',

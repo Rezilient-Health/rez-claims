@@ -44,7 +44,12 @@ Y --> R
 V -->|Yes| X[Claims reviewer explicitly confirms evidence]
 X --> BD{Written allowance differs from price?}
 BD -->|Yes| BE[Reviewer confirms discrepancy and sends to Pricing]
-BE --> C
+BE --> BF[Compare written allowance and dated schedule with optional guidance]
+BF --> BG{Pricing confirms which source needs correction}
+BG -->|Schedule| BH[Keep held for linked schedule comparison by Operations]
+BG -->|Written allowance| BI[Return to Claims Review for corrected response]
+BH -->|Revised finding| BI
+BI --> R
 BD -->|No| L
 M -->|Available| L[Manual disposition pending policy approval]
 ```

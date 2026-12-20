@@ -232,6 +232,48 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     const assigned = await current(ids[0]);
     assert.deepEqual([assigned.owner,assigned.escalated,assigned.claim,assigned.payment,assigned.remit],
       ['PRICING',true,'HELD','NONE','NONE']);
+    const price = page.getByRole('region',{name:'Allowance review'});
+    const finding = price.getByLabel('Pricing finding');
+    await price.getByText('Difference · $125.00').waitFor();
+    await price.getByText('Suggested check').waitFor();
+    assert.equal(await button('Investigate with AI').count(),0);
+    for (const width of [1440,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      assert.ok(await price.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await price.screenshot({path:process.env.PLAN_SHOTS+'pricing-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await finding.selectOption('SOURCE_DISPUTE');
+    await price.getByRole('checkbox').check();
+    await finding.selectOption('RATE_DISPUTE');
+    assert.ok(await button('Record schedule discrepancy').isDisabled());
+    await price.getByRole('checkbox').check();
+    await button('Record schedule discrepancy').click();
+    await price.getByText('Schedule correction pending').waitFor();
+    await open(ids[0]);
+    await price.getByText('Schedule correction pending').waitFor();
+    const correction = price.getByRole('link',{name:'Compare corrected schedule'});
+    await correction.waitFor();
+    assert.ok((await correction.getAttribute('href')).includes(first.id));
+    await page.goto(origin+'/?team=admin&search=Compare%20corrected%20schedule');
+    await page.getByText('Operations · Compare corrected schedule',{exact:true}).waitFor();
+    await page.getByRole('link',{name:first.id.slice(0,8).toUpperCase(),exact:true}).click();
+    await price.getByText('Schedule correction pending').waitFor();
+    await page.getByRole('switch').click();
+    await finding.selectOption('SOURCE_DISPUTE');
+    assert.ok(await button('Return for clarification').isDisabled());
+    await price.getByRole('checkbox').check();
+    await button('Return for clarification').click();
+    await support.getByText('Clarification requested').waitFor();
+    await verifyQueue('Obtain corrected allowance',390);
+    const correctedSource = await current(ids[0]);
+    assert.deepEqual([correctedSource.owner,correctedSource.escalated,correctedSource.claim,correctedSource.payment],
+      ['REVIEWER',false,'HELD','NONE']);
+    const log = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
+    for (const step of ['PRICE_REVIEW','RATE_DISPUTE','SOURCE_DISPUTE']) assert.match(log,new RegExp('PLAN_SUPPORT_'+step));
+    await enterReply('SYN-THIRD','INCOMPLETE');
+    await page.getByRole('switch').click();
     const second = await current(ids[1]);
     await store.command({id:second.id,version:second.version,action:'review_update',owner:'BENEFITS',
       operation:'ESCALATE', note:'Verify the plan.'},'reviewer');
