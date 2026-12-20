@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.59 route investigations by evidence and decision · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.59a reduce duplicate CI runs and retain regression coverage · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.58 plan rule correction and scenario coverage |
-| Current item | E2.59 route investigations by evidence and decision |
+| Previous item | E2.59 route investigations by evidence and decision |
+| Current item | E2.59a reduce duplicate CI runs and retain regression coverage |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-investigation-routing / a3001bb |
-| Scope / paths | RP-1743 · Route claim investigations by available evidence. Separate model evaluation from reviewer decisions. |
-| Next concrete step | Verify provider referral and manual fallback. Validate access to corrected source versions before enabling a follow-up read. |
+| Branch / base | ci/claims-validation / 095b1e7 |
+| Scope / paths | RP-1743 · Reduce Actions usage and map confirmed failures to PR coverage. |
+| Next concrete step | Review the PR check duration and verify the full run on main after merge |
 | Next item in phase | E2.60 validate policy ownership and handoffs in the pilot |
 | Next queued package | E2.60 validate policy ownership and handoffs in the pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.59 evidence below. |
+| Verification | See dated E2.59a evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1939,3 +1939,7 @@ RP-1743 · Pending archived 835 replies stay visible for Finance. Recording rema
 ### December 19, 2026 — E2.59 route investigations by evidence and decision — awaiting_review
 
 RP-1743 · Shared decision routing selects affected lines and approved referral or specialist drafts. Provider conflicts stop assisted proposals. The comparison policy requires fresh, unambiguous evidence. No secondary source connector is active. Moved fictional AI tests to Operations → Tests. No real records are sent to a model. Build and 295 tests passed. Checked the opt-in lab with a test adapter, unavailable adapter, manual roles, specialist return, plan rule and provider review at 320, 390, 430, 768 and 1440 pixels. GitHub validation pending.
+
+### December 19, 2026 — E2.59a reduce duplicate CI runs and retain regression coverage — awaiting_review
+
+RP-1743 · Removed feature push duplication and enabled superseded PR cancellation. Markdown uses five baseline commands. Code PRs keep 30 commands including cleanup and the recent failure cases. Main and manual runs retain all 74 commands. Parsed YAML, compared commands and environment in order, and tested code, documentation, full and missing-parent selection. See [validation map](CI_VALIDATION.md). Full-only failures may surface after merge. No change to claims runtime or permissions.
