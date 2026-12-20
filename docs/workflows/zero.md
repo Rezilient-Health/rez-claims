@@ -19,6 +19,15 @@ K --> M
 M -->|Missing| N[Draft an internal evidence request for Claims Review]
 N --> O[Review the draft and explicitly confirm]
 O --> P[Record the reason and keep payment held]
-P -->|New evidence| M
+P --> R[Record dated response and source]
+R --> S{Matches request, revision and provision?}
+S -->|No| T[Correct the response or reload the claim]
+T --> R
+S -->|Yes| U[Save receipt and compare response]
+U --> V{Supports the provision?}
+V -->|No or disputed| W[Record dispute and request new source]
+W --> R
+V -->|Yes| X[Claims reviewer explicitly confirms evidence]
+X --> L
 M -->|Available| L[Manual disposition pending policy approval]
 ```

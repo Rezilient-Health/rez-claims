@@ -1,3 +1,5 @@
+import { supportNotes, type SupportRecord } from '@rez-claims/contracts';
+import { recordPlanSupport } from './planSupport.js';
 import { planManager } from './planManager.js';
 import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
@@ -698,7 +700,23 @@ export function createLocalClaims(
       )
         throw Error('INVALID_REVIEW_UPDATE');
       let planRecord: PlanRecord | undefined;
-      if (command.planCheck) {
+      let supportRecord: SupportRecord | undefined;
+      if (command.supportCheck) {
+        if (command.planCheck || command.prior || command.rosterStep || command.investigation ||
+            command.supportCheck.confirmed !== true || operation !== 'NOTE' ||
+            c.escalated || c.owner !== 'REVIEWER' || owner !== 'REVIEWER' ||
+            c.claim_state !== 'HELD' || c.reasons.length !== 1 || c.reasons[0] !== 'ZERO_PAY_REVIEW' ||
+            c.payment_state !== 'NONE' || c.remit_state !== 'NONE' ||
+            c.documents.some(d=>d.kind === '835' || !d.sent_at)) throw Error('INVALID_REVIEW_UPDATE');
+        await requireOriginalSubmission(tx,c);
+        await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
+        const review=LocalReview.parse(c.review);
+        if (review.total!==0 || !review.eligible) throw Error('REPRICE_REQUIRED');
+        supportRecord=await recordPlanSupport(tx,id,c.version,parseCanonicalClaim(c.canonical).lines,
+          command.supportCheck,note,employee?.employeeId ?? null);
+      } else if (Object.values(supportNotes).some(text=>text===note)) {
+        throw Error('INVALID_REVIEW_UPDATE');
+      } else if (command.planCheck) {
         const { step: planStep, confirmed } = command.planCheck;
         if (confirmed !== true || command.prior || command.investigation ||
             operation !== (c.owner ? 'NOTE' : 'ASSIGN') ||
@@ -842,6 +860,7 @@ export function createLocalClaims(
           actor_id: actor.actorId,
           acting_role: actingRole,
           ...(planRecord && { plan_record: planRecord }),
+          ...(supportRecord && { support_record: supportRecord }),
           ...(rosterRecord && { roster_record: rosterRecord }),
           ...(command.investigation && { investigation: command.investigation }),
           ...(comparison && { comparison }),
@@ -852,14 +871,15 @@ export function createLocalClaims(
       });
       const event = await tx.audit_events.create({
         data: {
-          ...((comparison || confirmedReview || rosterRecord || planRecord) && { at: reviewAction.at }),
+          ...((comparison || confirmedReview || rosterRecord || planRecord || supportRecord) && { at: reviewAction.at }),
           ...(planRecord && {id:planRecord.event}),
+          ...(supportRecord && {id:supportRecord.event}),
           ...(rosterRecord && {id:rosterRecord.event}),
           ...attribution(employee),
           entity: 'local_claim',
           entity_id: id,
           actor: 'simulated ' + actingRole.toLowerCase(),
-          action: planRecord ? 'PLAN_EVIDENCE_' + planRecord.step : rosterRecord ? 'ROSTER_' + rosterRecord.step : transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
+          action: supportRecord ? 'PLAN_SUPPORT_' + supportRecord.step : planRecord ? 'PLAN_EVIDENCE_' + planRecord.step : rosterRecord ? 'ROSTER_' + rosterRecord.step : transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
       if (confirmedReview) {

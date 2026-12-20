@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1790 plan evidence routing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 dated supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,15 +10,15 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | PM4 rechecks and decision audit |
-| Current item | RP-1790 plan evidence routing |
+| Previous item | RP-1790 plan evidence routing |
+| Current item | RP-1738 dated supporting evidence |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1788-plan-impact / 08fcca4 |
-| Scope / paths | RP-1788 · Plan impact, decisions, rechecks and audit. RP-1789 workflow coverage and RP-1790 synthetic comparison checks. |
-| Next concrete step | Verify the role-specific evidence drafts and design the dated response check |
-| Next item in phase | RP-1738 supporting evidence validation |
-| Next queued package | RP-1738 supporting evidence validation |
+| Branch / base | work/rp-1738-supporting-evidence / acf2ca7 |
+| Scope / paths | RP-1738 · Claims Review, supporting evidence, audit export and zero-payment diagram. |
+| Next concrete step | Verify correction history and payment holds in Claims Review |
+| Next item in phase | RP-1738 evidence status in the review queue |
+| Next queued package | RP-1738 evidence status in the review queue |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
 | Verification | See the RP-1790 and PM4 checks below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
@@ -29,8 +29,8 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 113 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 503 commits through `815680d`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
-- December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. The RP-1788 update after this cutoff is pending daily review.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 114 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 504 commits through `acf2ca7`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. Updates to RP-1788, RP-1789, RP-1790 and RP-1738 after this cutoff await daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
 Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ.
@@ -1992,3 +1992,9 @@ RP-1790 · Fictional plan examples test a bounded provider request, both require
 [PR #34](https://github.com/Rezilient-Health/rez-claims/pull/34) · The fictional adapter and plan review use the same provision checks. The assisted view cites the verified section. Manual review supports the same editable internal request. Saved requests hide repeat suggestions. A missing dated reference no longer implies bundling. No external contact, model call or financial action.
 
 Checked the plan handoff, role restrictions, AI toggle, unchecked confirmation, audit notes, preserved holds and comparison export in isolated browser runs. The independent Demo touch checks passed at 320, 390 and 430 pixels. Next, distinguish received evidence from a recorded request before allowing a reviewer to consider disposition. The additional RP-1788, RP-1789 and RP-1790 notes are pending daily approval.
+
+### December 19, 2026 — RP-1738 dated supporting evidence — awaiting_review
+
+After RP-1790 provision routing, Claims Review can record and compare a written response against the verified plan and service date. Disputes require a distinct correction with the same request and a receipt date no earlier than the previous response. The original decision and evidence remain in history and the review export. Verification covers metadata and reviewer confirmation. Source interpretation remains with the reviewer. Final policy authority and 835 treatment remain open.
+
+All 307 local checks passed. Two isolated held claims retained their financial and outbound state. Browser checks covered internal roles, correction, fresh confirmation, reload, audit and phone through desktop layouts. The plan manager and workflow library browser suites passed. Next, surface the evidence status and next action in the reviewer queue. Jira notes after the published cutoff await daily review.

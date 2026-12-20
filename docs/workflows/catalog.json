@@ -148,6 +148,10 @@
     "file": "docs/workflows/zero.md",
     "coverage": [
       "scenario/zero-pay",
+      "support/REQUEST",
+      "support/RECEIVE",
+      "support/CONFIRM",
+      "support/DISPUTE",
       "rule/REQUEST",
       "rule/CLARIFY",
       "rule/MATCH",

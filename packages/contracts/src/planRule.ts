@@ -103,3 +103,50 @@ export function nextPlanEvidence(rule: PlanReference) {
   const [label, draft] = drafts[check];
   return { check, label, draft, citation: planSummary(rule), instruction: ruleTypes[rule.kind][1] };
 }
+
+export const supportTypes = {
+  BUNDLE: 'Related visit',
+  EXCLUSION: 'Exclusion and exceptions',
+  COST_SHARE: 'Accumulator balances',
+} as const;
+export const SupportStep = z.enum(['REQUEST','RECEIVE','CONFIRM','DISPUTE']);
+export const SupportReply = z.strictObject({
+  source: z.string().regex(/^SYN-[A-Z0-9]{1,20}$/),
+  serviceDate: z.iso.date(),
+  received: z.iso.date(),
+  kind: PlanReference.shape.kind,
+  section: PlanReference.shape.section,
+  version: PlanReference.shape.version,
+  plan: PlanReference.shape.plan,
+  outcome: z.enum(['SUPPORTS','CONFLICTS','INCOMPLETE']),
+});
+export type SupportReply = z.infer<typeof SupportReply>;
+const supportBase = z.object({confirmed:z.literal(true), planEvent:z.uuid()});
+export const SupportCheck = z.discriminatedUnion('step',[
+  supportBase.extend({step:z.literal('REQUEST')}).strict(),
+  supportBase.extend({step:z.literal('RECEIVE'), request:z.uuid(), reply:SupportReply}).strict(),
+  supportBase.extend({step:z.enum(['CONFIRM','DISPUTE']), request:z.uuid(), response:z.uuid()}).strict(),
+]);
+export type SupportCheck = z.infer<typeof SupportCheck>;
+export const SupportRecord = z.strictObject({
+  step:SupportStep, planEvent:z.uuid(), reference:PlanReference, event:z.uuid(), employee:z.uuid().nullable(),
+  request:z.uuid(), requestRevision:z.int().positive(), serviceDate:z.iso.date(), response:z.uuid().optional(),
+  reply:SupportReply.optional(), confirmed:z.literal(true),
+});
+export type SupportRecord = z.infer<typeof SupportRecord>;
+export const supportNotes = {
+  RECEIVE:'Supporting evidence received. Compare the written response before disposition.',
+  CONFIRM:'Supporting evidence reviewed. Payment remains held for policy disposition.',
+  DISPUTE:'Supporting evidence disputed. Clarification is required before disposition.',
+} as const;
+
+export const supportStatus = {
+  REQUEST:'Requested', RECEIVE:'Received', CONFIRM:'Confirmed', DISPUTE:'Disputed',
+} as const;
+export function supportSummary(item:SupportRecord) {
+  const r=item.reply;
+  return [planSummary(item.reference),'Service date '+item.serviceDate,'Request revision '+item.requestRevision,
+    'Verified provision '+item.planEvent, ...(r ? [r.source,'Received '+r.received,
+    {SUPPORTS:'Supports the provision',CONFLICTS:'Conflicting evidence',INCOMPLETE:'Incomplete evidence'}[r.outcome],
+    'Response '+item.response] : [])].join(' · ');
+}

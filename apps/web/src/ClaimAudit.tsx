@@ -1,4 +1,4 @@
-import { planPrefix, planSummary } from '@rez-claims/contracts';
+import { planPrefix, planSummary, supportSummary, supportStatus } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
 import { reviewAuditCsv, localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
@@ -219,7 +219,7 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
   let escalated = false;
   for (const u of c.updates) {
     const team = human(u.owner);
-    const title = u.roster_record ? (u.roster_record.step === 'CHECKED'
+    const title = u.support_record ? 'Supporting evidence · ' + supportStatus[u.support_record.step] : u.roster_record ? (u.roster_record.step === 'CHECKED'
       ? 'Benefits confirmed roster review' : u.roster_record.method ? 'Provider roster received' : 'Simulated roster received') : u.note.startsWith(planPrefix) ? 'Plan evidence · ' + team :
       u.action === 'RETURN'
         ? 'Resolved and returned to review'
@@ -238,6 +238,11 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       detail: <span>{u.note}</span>,
       evidence: (
         <>
+          {u.support_record && <div>
+            <p>{supportSummary(u.support_record)}</p>
+            <small>Request · {u.support_record.request}</small>
+            <p>Confirmation · {u.support_record.event}</p>
+          </div>}
           {u.plan_record?.reference && <p>{planSummary(u.plan_record.reference)}</p>}
           {u.roster_record && <div>
             <strong>{u.roster_record.version} · Line {u.roster_record.line}</strong>

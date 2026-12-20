@@ -214,6 +214,7 @@ model local_review_confirmations {
 model local_review_actions {
  roster_record Json?
  plan_record Json?
+ support_record Json?
  confirmation local_review_confirmations?
  comparison_link local_comparison_audit?
  comparison Json?

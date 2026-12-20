@@ -1,3 +1,4 @@
+import { SupportCheck, SupportRecord, supportSummary, supportStatus } from './planRule.js';
 import { RosterRecord, RosterStep, rosterNotes } from "./rosterReply.js";
 import { PlanStep, PlanReference, PlanRecord, planSummary } from './planRule.js';
 import { z } from 'zod';
@@ -170,6 +171,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
     action: z.literal('review_update'),
     confirmedReview: ReviewConfirmation.optional(),
     rosterStep: RosterStep.optional(),
+    supportCheck: SupportCheck.optional(),
     planCheck: z.strictObject({step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true)}).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
@@ -400,6 +402,7 @@ export const LocalRuns = z.array(
             reassessedBy: z.int().positive().optional(),
             latestPrior: PriorSnapshot.pick({ state: true, payment: true, version: true }).optional(),
             comparison: PriorComparison.nullable().optional(),
+            support_record: SupportRecord.nullable().optional(),
             plan_record: PlanRecord.nullable().optional(),
             roster_record: RosterRecord.nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
@@ -605,6 +608,11 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
   for (const claim of batch.claims) {
     if (claimId !== 'run' && claim.id !== claimId) continue;
     for (const u of claim.updates) {
+      const support = u.support_record;
+      if (support) rows.push([batch.id,claim.id,u.revision,u.at,u.acting_role ?? '', '',
+        supportStatus[support.step],supportSummary(support),support.event,
+        support.employee ? 'Employee' : 'Simulation',support.employee ?? '',support.employee ? 'reviewer' : '',
+        u.actor_id,'PLAN_SUPPORT_'+support.step,support.request,'','','']);
       const plan = u.plan_record;
       if (plan) rows.push([batch.id, claim.id, u.revision, u.at, u.acting_role ?? '', '',
         'Confirmed', plan.reference ? planSummary(plan.reference) : 'Plan evidence', plan.event,
