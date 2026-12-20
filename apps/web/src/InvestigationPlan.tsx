@@ -1,3 +1,4 @@
+import { ReviewAnalysis } from './ReviewAnalysis.js';
 import { patientLinkGuidance } from './PatientLinkEvidence.js';
 import { comparisonAdvice, comparisonWarning } from './ComparisonEvidence.js';
 import { DecisionGuide, InvestigationEvidence, pricingMatches } from './InvestigationEvidence.js';
@@ -331,7 +332,7 @@ export function InvestigationPlan({
   const resolution = context.kind === 'local' && !!context.resolution;
   if (guided && (!reviewId || lookingBack)) return (
     <div className="investigation-plan">
-      <small>{scope} No live AI request.</small>
+      <small>{scope}</small>
       <h3 ref={heading} tabIndex={-1}>1 · Review evidence</h3>
       {local && context.kind === 'local' && context.saved && <p>{context.saved}</p>}
       {evidence}
@@ -357,7 +358,7 @@ export function InvestigationPlan({
   );
   return (
     <div className="investigation-plan">
-      <small>{scope} No live AI request.</small>
+      <small>{scope}</small>
       {guided && <>
         <button type="button" className="review-receipt" onClick={() => { goBack(true); top(); }} disabled={saving}>
           <strong>1 · Review confirmed</strong><span>View evidence</span>
@@ -368,6 +369,8 @@ export function InvestigationPlan({
       </>}
       {!guided && <strong>Suggested action</strong>}
       <p>{authorized ? proposal : 'Review the evidence with the assigned team.'}</p>
+      {guided && step === 'review' && context.kind === 'local' && context.role === 'sandbox' &&
+        !context.disabled && <ReviewAnalysis reasons={context.claim.reasons} />}
       {local && !guided &&
         (blocked || !canSend) &&
         local.reasons

@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.56a restore browser validation for claim handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.57 add optional Codex analysis for synthetic investigations · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -9,16 +9,16 @@ Richard authorized starting the app/framework in this conversation on December 1
 | Field | Current value |
 | --- | --- |
 | Previous item | E2.56 extend role-specific review to other exception types |
-| Current item | E2.56a restore browser validation for claim handoffs |
+| Current item | E2.57 add optional Codex analysis for synthetic investigations |
 | Current status | `awaiting_review` |
 | Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-role-handoffs / b7fb521 |
-| Scope / paths | RP-1743 · Resolve Actions failures on PRs 26 through 29 |
-| Next concrete step | Check GitHub validation before merge |
-| Next item in phase | E2.57 add optional Codex analysis for synthetic investigations |
-| Next queued package | E2.57 add optional Codex analysis for synthetic investigations |
+| Branch / base | feat/claims-codex-review / b7fb521 |
+| Scope / paths | RP-1743 · Synthetic Codex analysis and feedback in scripts, apps/web/src and docs. Stacked on PR #26. |
+| Next concrete step | Richard to assess the optional analysis and process ratings on fictional cases |
+| Next item in phase | E2.58 validate role handoffs in the partner pilot |
+| Next queued package | E2.58 validate role handoffs in the partner pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.56a evidence below. |
+| Verification | See dated E2.57 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 96 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 464 commits through `5bfa4ea`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 97 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 465 commits through `b7fb521`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1915,6 +1915,12 @@ RP-1743 · Codex updated Demo and Local Claims to place Audit trail beside the c
 Both web builds and 285 unit tests passed. Browser checks covered all 24 Demo claims, specialist returns at 320, 390, 430, 768, 1024 and 1440 pixels, patient-link integrity and manual role controls under both preference and deployment opt-out. Inspected phone and desktop captures. The 837 control wraps below the heading on narrow screens and the simulated 835 selector fills its row. Both dialogs opened in the refreshed local preview. Role tests use synthetic sessions and a simulated concurrent payment and 835 state. No live AI calls, partner exchanges or funds. Human review remains open.
 
 The isolated Operations suite passed all 14 scenarios, including payment returns, rejected 835 review, role checks and replay history.
+
+### December 19, 2026 — E2.57 add optional Codex analysis for synthetic investigations — awaiting_review
+
+RP-1743 · Codex implementation on PR #26. Shared instructions, controlled vocabulary, timeout and output validation in scripts/analysis serve any compatible adapter. Local sandbox uses an explicit loopback request for a fixed fictional example only. The current adapter uses Codex CLI. A separate local report groups optional ratings. Claim commands, audit events, authorizations and scripted Demo remain separate.
+
+289 tests passed, including the adapter contract across eight examples and invalid results. Checked a live CLI zero-rate example end to end in Chromium with isolated claims and the actual loopback preview. A mock adapter covered rating and unavailable responses. Opening the investigation made no request. Analysis left the claim unchanged and decline remained available. Verified 24 Demo cases, specialist return, manual-only web build and role handoffs. Inspected the expanded result at 320 and 1440 pixels and checked layout at 390, 430 and 768. Provider and fictional scope were visible above the check, with process feedback collapsed by default. Production inference, direct claim analysis and cross-provider quality testing remain outside this synthetic lab. No live partner or financial activity.
 
 ### December 19, 2026 — E2.56a restore browser validation for claim handoffs — awaiting_review
 

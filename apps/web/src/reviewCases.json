@@ -1,0 +1,50 @@
+{
+  "ZERO_PAY_REVIEW": {
+    "sample": "The submitted service has a positive charge. A matched fee schedule entry yields zero. No plan rule or dated rate verification is attached.",
+    "gap": "RATE",
+    "checks": ["RATE_MATCH", "MODIFIERS"],
+    "process": ["RATE_HISTORY", "RULE_SOURCE"]
+  },
+  "ZERO_POLICY": {
+    "sample": "A reviewer has a zero calculation. Pricing has returned its findings. There is no supporting plan rule in the example.",
+    "gap": "POLICY",
+    "checks": ["PLAN_RULE", "POLICY_DATE"],
+    "process": ["RULE_SOURCE", "HANDOFF"]
+  },
+  "CODE_NOT_ON_SCHEDULE": {
+    "sample": "The service has a submitted code and modifier. The dated fee schedule lookup returned no applicable entry. No amount was calculated.",
+    "gap": "MISSING_RATE",
+    "checks": ["MODIFIERS", "RATE_MATCH"],
+    "process": ["RATE_HISTORY", "HANDOFF"]
+  },
+  "AMBIGUOUS_CODE_MATCH": {
+    "sample": "Two fee schedule entries match the same service with equal priority. Neither is uniquely applicable.",
+    "gap": "CONFLICT",
+    "checks": ["MODIFIERS", "PRECEDENCE"],
+    "process": ["RATE_HISTORY", "HANDOFF"]
+  },
+  "NOT_ELIGIBLE_ON_DOS": {
+    "sample": "An enrollment exists but its date range does not establish coverage on the service date. No dated correction is available.",
+    "gap": "COVERAGE",
+    "checks": ["ENROLLMENT", "GROUP"],
+    "process": ["ROSTER_VERSION", "HANDOFF"]
+  },
+  "PROVIDER_NOT_ON_LIST": {
+    "sample": "The billing provider has no active match in the dated roster. There is no verified replacement roster.",
+    "gap": "PROVIDER",
+    "checks": ["PROVIDER_MATCH", "FACILITY"],
+    "process": ["ROSTER_VERSION", "HANDOFF"]
+  },
+  "BILLED_LESS_THAN_ALLOWED": {
+    "sample": "The submitted charge is below the scheduled allowance. The applicable lower-charge provision is not established.",
+    "gap": "LOW_CHARGE",
+    "checks": ["LOWER_RULE", "RATE_MATCH"],
+    "process": ["RULE_SOURCE", "RATE_HISTORY"]
+  },
+  "BALANCE_ERROR": {
+    "sample": "Recorded service adjustments and the claim summary do not reconcile. The affected line is unknown.",
+    "gap": "BALANCE",
+    "checks": ["LINE_TOTALS", "ADJUSTMENTS"],
+    "process": ["BALANCE_TRACE", "HANDOFF"]
+  }
+}

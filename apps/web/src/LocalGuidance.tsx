@@ -1,3 +1,4 @@
+import { ReviewAnalysis } from './ReviewAnalysis.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ownsEscalation, reviewStatements,
@@ -81,7 +82,9 @@ export function LocalGuidance({
           : claim.updates.at(-1)?.acting_role === 'PRICING'
             ? 'A zero rate alone does not establish plan policy. If the rate is correct, ask Benefits to confirm the plan rule.'
             : guides.ZERO_PAY_REVIEW.check}</p>
-        <small>Recorded guidance · No live AI request</small>
+        <small>Recorded guidance</small>
+        {role === 'sandbox' && !disabled && <ReviewAnalysis reasons={claim.reasons}
+          policy={claim.owner === 'BENEFITS' || (!claim.escalated && claim.updates.at(-1)?.acting_role === 'PRICING')} />}
       </section>}
       {enabled ? (
         <Investigation
