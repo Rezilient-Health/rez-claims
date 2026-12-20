@@ -1,6 +1,8 @@
 # Phase plan
 
-**PM2 link zero-pay evidence to change requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+[Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
+
+**PM4 held-line reassessment and audit · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -9,6 +11,9 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 ## Local integration outside production gates
 
 - [x] **PM2** — Verify proposal linking, rejection and comparison history.
+- [x] **PM3** — Compare linked and unlinked service lines, bind confirmation to the snapshot and test stale decisions, rejection and independent review in isolation.
+- [x] **PM4** — Record comparison findings for held lines, preserve financial history and test retrospective amendment, rollback and audit export.
+- [ ] **RP-1790** — Connect scoped guidance to each next evidence check with role filters, explicit decisions and manual fallback.
 - [x] **PM1** — Build the service-date resolver and admin diagram viewer.
 - [x] **E2.59g** — Collect and verify a dated rule in the claim and stop repeated external requests.
 - [x] **E2.59f** — Replace outcome selection with dated evidence and group the roster and notes disclosures.

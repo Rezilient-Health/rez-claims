@@ -8,7 +8,13 @@ Open [Benefits → Plans](http://127.0.0.1:4311/operations?tab=Benefits&section=
 
 Benefits can propose a version for a registered group, plan and code. Claims Review or Benefits can create a request from a verified claim or explicitly link another claim with the same provision. Sandbox publication makes a version visible only to the comparison lookup. Replacing a period requires exactly matching dates. Rejected proposals remain in history. Overlapping periods are blocked.
 
-The diagram below includes planned steps. Independent publication approval, an impact report across unlinked claims and automatic rechecks remain open. The current lookup runs when viewing the claim. No payment, enrollment, claim state or 835 is changed by plan publication.
+In Change requests, open **Preview impact**. Compare each service line with the dated proposal. Expand the held, historical, unresolved and excluded groups. A provision changes which evidence is required. It supplies no price. Retain the recorded payable and leave any financial adjustment undetermined pending adjudication. Review the source and dates, then explicitly confirm the snapshot. Refresh clears confirmation. A changed snapshot requires a new review.
+
+Sandbox decisions cover unsigned synthetic examples only. For attributed requests the server must explicitly allow a verified internal administrator for comparison review. The allowlist defaults to empty. The reviewer must be independent of the author and all contributors, even after a role change. Production publication authority remains undecided. External contacts never sign in.
+
+Publication stores the reviewed snapshot and new findings in one transaction. Each matching held line is rechecked once per decision and revision. Conflicting evidence aborts the transaction. Use **View reviewed impact** in version history to inspect the original comparison and follow-up evidence. No payment, enrollment, claim state or 835 changes. To reverse an amendment, submit the prior provision as a fresh version with its original dates and repeat the review. Earlier decisions remain readable. Historical claims require separate authorized correction review.
+
+AI may explain the current provision and suggest the next evidence check only from scoped sources. When the same evidence has already been reviewed, continue manually or collect the missing source. AI cannot confirm the preview, approve a request or authorize a payment.
 
 ## Where work happens
 
@@ -37,12 +43,22 @@ flowchart TD
     H -->|Response recorded| I[Benefits drafts a version]
     G -->|Yes| I
     I --> J[Compare versions and preview affected claims]
-    J --> K{Authorized human decision}
+    J --> P{Impact group}
+    P -->|Approved or paid| Q[Separate correction review]
+    P -->|Missing evidence| R[Identify missing input]
+    P -->|Excluded| S[Show reason and retain original]
+    P -->|Linked and additional holds| T[Review proposed and current provision]
+    T --> U{Confirmed snapshot still current?}
+    M --> V[Inspect or export saved decision and findings]
+    N --> W{Additional evidence needed?}
+    W -->|Yes| X[Benefits verifies related visit, exceptions or accumulators]
+    W -->|No| O
+    U -->|No| J
+    U -->|Yes| K{Authorized human decision}
     K -->|Needs edits| I
     K -->|Rejected| L[Keep hold and show reason to owner]
-    K -->|Approved| M[Publish with effective dates]
-    M --> N[Queue a linked recheck for eligible held claims]
-    N --> E
+    K -->|Approved| M[Publish comparison and save snapshot]
+    M --> N[Recheck each held line once and preserve payment hold]
     E --> O[Claims Review records the next disposition]
 ```
 
@@ -77,7 +93,7 @@ Use a synthetic single-line claim with a verified service date and zero schedule
 
 - [x] **PM1 · Read-only lookup.** Add versioned records and a synthetic resolver. Test first and last day, future versions, gaps, conflicting matches, two groups sharing a service, changed enrollment, mixed batches and reproduction of an original decision. Prove pricing and payment records are untouched.
 - [x] **PM2 · One complete held-claim path.** Link the existing zero-pay form to a change request. Test both internal roles, AI off and on, duplicate linking, reload, mobile navigation, a rejected draft and reuse of the written response.
-- [ ] **PM3 · Synthetic publication and recheck.** Test impact comparison, separate approval, stale drafts, concurrent publication, a retroactive correction, rollback, audit export and an idempotent held-claim recheck. Verify isolation from Demo.
+- [x] **PM3 · Synthetic publication and recheck.** Test impact comparison, separate approval, stale drafts, concurrent publication, a retroactive correction, rollback, audit export and an idempotent held-claim recheck. Verify isolation from Demo.
 
 Resume the broader goal after PM1 and PM2 establish the shared lookup and handoff. Carry PM3 into that goal. Continue independent connector and intake work without waiting for production policy. Defer active adjudication, accumulator writes and financial changes to explicit scope approval.
 

@@ -1,3 +1,4 @@
+import { comparePlan } from './analysis/compare-plan.mjs';
 import { compareRoster } from './analysis/compare-roster.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,4 +95,57 @@ test('roster orchestration uses only scoped fictional facts and skips unhelpful 
       async () => JSON.stringify({finding:'MATCH', action:'RECHECK_PROVIDER', citations:['invented']})]) {
     assert.deepEqual(await compareRoster('active',{complete},10),{kind:'MANUAL',owner:'BENEFITS'});
   }
+});
+
+test('plan comparison permits only reviewed vocabulary and immutable fictional sections across adapters', async () => {
+  for (const [example, finding, action] of [
+    ['bundle','BUNDLE','VERIFY_RELATED_VISIT'],
+    ['exclusion','EXCLUSION','CHECK_EXCEPTIONS'],
+    ['cost-share','COST_SHARE','CHECK_ACCUMULATORS'],
+    ['expired','MISSING','REQUEST_DATED_PROVISION'],
+  ]) {
+    let prompt;
+    const reply = evidence => JSON.stringify({finding,action,citations:[evidence.proposed.citation,evidence.previous.citation]});
+    const expected = await comparePlan(example,{complete:async ({evidence, schema, instructions}) => {
+      assert.deepEqual(Object.keys(evidence),['evaluationDate','previous','proposed']);
+      assert.throws(() => { evidence.proposed.kind='NEW'; });
+      assert.throws(() => { schema.properties.citations.items.enum.push('spoof'); });
+      prompt = instructions+'\n'+JSON.stringify(evidence);
+      return reply(evidence);
+    }});
+    assert.equal(expected.kind,'PROPOSAL');
+    assert.equal(expected.proposal.requiresReview,true);
+    assert.equal(expected.proposal.owner,'BENEFITS');
+    assert.equal(expected.proposal.action,action);
+    const cli = await comparePlan(example,{complete:request=>complete(request,async (cmd,args,opts,input)=>{
+      assert.equal(input,prompt);
+      await writeFile(args[args.indexOf('--output-last-message')+1],reply(request.evidence));
+    })});
+    assert.deepEqual(cli,expected);
+  }
+});
+
+test('plan comparisons skip repeated or equivalent evidence and fail closed on conflicts or unsafe responses', async () => {
+  let calls = 0;
+  const provider = {complete: async () => { calls++; }};
+  const manual = {kind:'MANUAL',owner:'BENEFITS'};
+  for (const example of ['unchanged','reviewed','no-alternative'])
+    assert.deepEqual(await comparePlan(example,provider),{kind:'SKIP'});
+  assert.deepEqual(await comparePlan('conflict',provider),manual);
+  for (const input of ['constructor',{},['bundle'],'claim']) await assert.rejects(comparePlan(input,provider));
+  assert.equal(calls,0);
+  for (const tamper of [
+    a=>({...a,citations:['invented',a.citations[1]]}),
+    a=>({...a,citations:[a.citations[1],a.citations[1]]}),
+    a=>({...a,citations:[a.citations[0]]}),
+    a=>({...a,action:'PUBLISH'}),
+    a=>({...a,finding:'MISSING',action:'REQUEST_DATED_PROVISION'}),
+    a=>({...a,comment:'unexpected'}),
+  ]) {
+    const result = await comparePlan('bundle',{complete:async ({evidence})=>JSON.stringify(tamper({
+      finding:'BUNDLE',action:'VERIFY_RELATED_VISIT',citations:[evidence.previous.citation,evidence.proposed.citation],
+    }))});
+    assert.deepEqual(result,manual);
+  }
+  assert.deepEqual(await comparePlan('bundle',{complete:()=>new Promise(()=>{})},5),manual);
 });
