@@ -108,3 +108,4 @@ export function inspectFixture837(bytes: Uint8Array) {
   if (claims.length !== 1) throw Error('UNSUPPORTED_FIXTURE_837');
   return claims[0]!;
 }
+export { inspectTestSubmissions, type Submission } from './submission.js';

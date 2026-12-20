@@ -9,6 +9,7 @@ import {
   PlanStep,
   SupportStep,
   RosterStep,
+  submissionChecks,
   scenarios,
   flows,
 } from '@rez-claims/contracts';
@@ -25,6 +26,7 @@ const required = {
   site: SiteAction.options,
   followup: FollowupAction.options,
   demo: ReviewAction.options,
+  submission: submissionChecks,
   scenario: scenarios,
   rule: PlanStep.options,
   support: SupportStep.options,

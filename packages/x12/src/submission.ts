@@ -1,0 +1,241 @@
+import { inspectEnvelope } from './envelope.js';
+
+// Read-only 5010 test profile. No fixture sidecar, partner acceptance or pricing.
+const guides = { '005010X222A1': '837P', '005010X223A2': '837I', '005010X224A2': '837D' } as const;
+type Form = (typeof guides)[keyof typeof guides];
+type Line = {
+  number: string;
+  code: string;
+  modifiers: string[];
+  revenue: string;
+  cents: number;
+  units: string;
+  unitBasis: string;
+  dates: string[];
+  pos: string;
+};
+export type Submission = {
+  form: Form;
+  transaction: number;
+  ordinal: number;
+  reference: string;
+  facility: string;
+  frequency: string;
+  prior: string[];
+  authorization: boolean;
+  dependent: boolean;
+  order: string;
+  otherCoverage: boolean;
+  cents: number;
+  provider: boolean;
+  subscriber: boolean;
+  patient: boolean;
+  statement: string[];
+  lines: Line[];
+  issues: string[];
+};
+function money(s = '') {
+  if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(s)) return -1;
+  const [d, f = ''] = s.split('.');
+  return Number(d) * 100 + Number(f.padEnd(2, '0'));
+}
+function interval(format: string | undefined, value = '') {
+  const parts = value.split('-');
+  if (!((format === 'D8' && parts.length === 1) || (format === 'RD8' && parts.length === 2)))
+    return [];
+  if (
+    parts.some((v) => {
+      if (!/^\d{8}$/.test(v)) return true;
+      const date = new Date(v.slice(0, 4) + '-' + v.slice(4, 6) + '-' + v.slice(6) + 'T00:00:00Z');
+      return (
+        !Number.isFinite(date.valueOf()) ||
+        date.toISOString().slice(0, 10).replaceAll('-', '') !== v
+      );
+    }) ||
+    parts[0]! > parts.at(-1)!
+  )
+    return [];
+  return parts;
+}
+
+export function inspectTestSubmissions(bytes: Uint8Array) {
+  const { segments, component } = inspectEnvelope(bytes, {
+    usage: 'T',
+    versions: Object.keys(guides),
+  });
+  const results: Submission[] = [];
+  let form: Form | undefined, claim: Submission | undefined, line: Line | undefined;
+  let transaction = 0,
+    start = 0,
+    guide = '',
+    level = '',
+    billing = '',
+    insured = '',
+    provider = false,
+    subscriber = false,
+    patient = false,
+    order = '';
+  const ids = new Set<string>();
+  for (const s of segments) {
+    const [tag, a = '', b = '', c = '', d = '', e = ''] = s;
+    if (tag === 'GS') {
+      if (a !== 'HC') throw Error('INVALID_GROUP');
+      guide = s[8]!;
+    }
+    if (tag === 'ST') {
+      if (a !== '837' || c !== guide || !Object.hasOwn(guides, c)) throw Error('INVALID_837');
+      form = guides[c as keyof typeof guides];
+      transaction++;
+      start = results.length;
+      ids.clear();
+      level = billing = insured = order = '';
+      provider = subscriber = patient = false;
+    }
+    if (tag === 'SE') {
+      if (start === results.length) throw Error('EMPTY_837');
+      form = claim = line = undefined;
+    }
+    if (!form) continue;
+    if (tag === 'HL') {
+      claim = line = undefined;
+      if (!a || ids.has(a)) throw Error('INVALID_HIERARCHY');
+      ids.add(a);
+      level = c;
+      if (c === '20' && !b) {
+        billing = a;
+        insured = '';
+        provider = subscriber = patient = false;
+        order = '';
+      } else if (c === '22' && billing && b === billing) {
+        insured = a;
+        subscriber = patient = false;
+        order = '';
+      } else if (c === '23' && insured && b === insured) patient = false;
+      else throw Error('INVALID_HIERARCHY');
+    }
+    if (!claim && tag === 'NM1') {
+      if (level === '20' && a === '85') provider = !!s[9]?.trim();
+      if (level === '22' && a === 'IL') subscriber = !!s[9]?.trim();
+      if (level === '23' && a === 'QC') patient = !!c.trim() && !!d.trim();
+    }
+    if (!claim && tag === 'SBR' && level === '22') order = a;
+    if (tag === 'CLM') {
+      if (!['22', '23'].includes(level)) throw Error('INVALID_HIERARCHY');
+      const [facility = '', qualifier, frequency = ''] = e.split(component);
+      line = undefined;
+      claim = {
+        form,
+        transaction,
+        ordinal: results.length + 1,
+        reference: a,
+        facility,
+        frequency,
+        prior: [],
+        authorization: false,
+        dependent: level === '23',
+        order,
+        otherCoverage: false,
+        cents: money(b),
+        provider,
+        subscriber,
+        patient: level === '22' ? subscriber : patient,
+        statement: [],
+        lines: [],
+        issues: [],
+      };
+      if (
+        !a.trim() ||
+        !/^\d{2}$/.test(facility) ||
+        qualifier !== (form === '837I' ? 'A' : 'B') ||
+        !frequency
+      )
+        claim.issues.push('CLAIM_HEADER');
+      results.push(claim);
+    }
+    if (!claim) continue;
+    if (tag === 'REF' && a === 'G1' && !line) {
+      claim.authorization = true;
+      if (!b.trim()) claim.issues.push('AUTH_REFERENCE');
+    }
+    if (tag === 'SBR') claim.otherCoverage = true;
+    if (tag === 'REF' && a === 'F8' && !line) claim.prior.push(b.trim());
+    if (tag === 'DTP' && a === '434' && !line) {
+      if (claim.statement.length) claim.issues.push('MULTIPLE_STATEMENTS');
+      claim.statement = interval(b, c);
+      if (!claim.statement.length) claim.issues.push('INVALID_STATEMENT');
+    }
+    if (tag === 'LX') {
+      line = {
+        number: a,
+        code: '',
+        modifiers: [],
+        revenue: '',
+        cents: -1,
+        units: '',
+        unitBasis: '',
+        dates: [],
+        pos: '',
+      };
+      claim.lines.push(line);
+    }
+    if (['SV1', 'SV2', 'SV3'].includes(tag!)) {
+      if (
+        !line ||
+        line.cents !== -1 ||
+        tag !== ({ '837P': 'SV1', '837I': 'SV2', '837D': 'SV3' } as const)[form]
+      ) {
+        claim.issues.push('SERVICE_SHAPE');
+        continue;
+      }
+      const institutional = form === '837I';
+      const [qualifier, code = '', ...mods] = (institutional ? b : a).split(component);
+      line.code = code;
+      line.modifiers = mods.filter(Boolean);
+      line.revenue = institutional ? a : '';
+      line.cents = money(institutional ? c : b);
+      line.unitBasis = institutional ? d : c;
+      if (!line.unitBasis.trim()) claim.issues.push('UNIT_BASIS');
+      line.units = institutional ? e : d;
+      if (form === '837P') line.pos = e || claim.facility;
+      if (
+        ((qualifier !== 'HC' || !code.trim()) && !(institutional && !b)) ||
+        (institutional && !/^\d{4}$/.test(a))
+      )
+        claim.issues.push('SERVICE_CODE');
+    }
+    if (tag === 'DTP' && a === '472' && line) {
+      if (line.dates.length) claim.issues.push('MULTIPLE_DATES');
+      line.dates = interval(b, c);
+      if (!line.dates.length) claim.issues.push('INVALID_SERVICE_DATE');
+    }
+  }
+  const seen = new Map<string, Submission>();
+  for (const item of results) {
+    const first = seen.get(item.reference);
+    if (first) {
+      first.issues.push('REPEATED_REFERENCE');
+      item.issues.push('REPEATED_REFERENCE');
+    }
+    seen.set(item.reference, item);
+    if (item.form === '837D') continue;
+    if (item.form === '837I' && !item.statement.length) item.issues.push('STATEMENT_PERIOD');
+    if (
+      !item.lines.length ||
+      item.lines.some(
+        (l, i) =>
+          (!l.code && !l.revenue) ||
+          !l.dates.length ||
+          l.number !== String(i + 1) ||
+          l.cents < 0 ||
+          !/^\d+(?:\.\d+)?$/.test(l.units) ||
+          Number(l.units) <= 0 ||
+          (item.statement.length &&
+            (l.dates[0]! < item.statement[0]! || l.dates.at(-1)! > item.statement.at(-1)!)),
+      )
+    )
+      item.issues.push('LINE_EVIDENCE');
+    if (item.cents < 0 || item.lines.reduce((sum, l) => sum + l.cents, 0) !== item.cents)
+      item.issues.push('CHARGE_TOTAL');
+  }
+  return results;
+}
