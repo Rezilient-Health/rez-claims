@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readdir } from 'node:fs/promises';
+import {
+  LocalCommand,
+  OpsCommand,
+  PlanChange,
+  ReviewAction,
+  PlanStep,
+  RosterStep,
+  scenarios,
+  flows,
+} from '@rez-claims/contracts';
+import { matchingApproval, workflows } from '../apps/api/dist/workflows.js';
+const values = (schema) => schema.options ?? [schema.value];
+const commands = (schema, field = 'action') =>
+  schema.options.flatMap((entry) => values(entry.shape[field]));
+const review = LocalCommand.options.find((s) => s.shape.action.value === 'review_update');
+const investigation = LocalCommand.options.find((s) => s.shape.action.value === 'investigation_step');
+const required = {
+  local: commands(LocalCommand),
+  ops: commands(OpsCommand),
+  plan: commands(PlanChange),
+  demo: ReviewAction.options,
+  scenario: scenarios,
+  rule: PlanStep.options,
+  roster: commands(RosterStep, 'step'),
+  review: review.shape.operation.options,
+  investigation: investigation.shape.step.options,
+  flow: Object.keys(flows),
+};
+const items = await workflows();
+const proof = { revision: items[0].revision, date: '2026-01-01', decision: 'RP-0' };
+assert.equal(matchingApproval(proof.revision, proof), proof);
+assert.equal(matchingApproval(items[1].revision, proof), null);
+assert.equal(matchingApproval(proof.revision), null);
+const expected = Object.entries(required).flatMap(([prefix, keys]) =>
+  keys.map((key) => prefix + '/' + key),
+);
+const actual = items.flatMap((item) => item.coverage);
+assert.deepEqual(
+  actual.sort(),
+  expected.sort(),
+  'Update the diagram and catalog for every added or removed workflow action.',
+);
+for (const file of await readdir('docs/workflows')) {
+  if (file.endsWith('.md'))
+    assert.ok(
+      items.some((i) => i.file === 'docs/workflows/' + file),
+      'Missing catalog entry for ' + file,
+    );
+}
+for (const item of items) console.log(item.id, item.revision, item.approval ? 'approved' : 'pending');
+console.log(items.length + ' diagrams cover ' + actual.length + ' actions, routes and cases.');

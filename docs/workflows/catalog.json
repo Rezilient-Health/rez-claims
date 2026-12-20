@@ -1,0 +1,235 @@
+[
+  {
+    "id": "plans",
+    "title": "Plan versions and corrections",
+    "stage": "Proposed workflow",
+    "file": "docs/PLAN_MANAGER.md",
+    "coverage": [
+      "plan/propose",
+      "plan/link",
+      "plan/publish",
+      "plan/reject"
+    ]
+  },
+  {
+    "id": "claims",
+    "title": "Claim review and payment",
+    "stage": "Decision points",
+    "file": "docs/CLAIMS_AUTOMATION.md",
+    "coverage": [
+      "local/approve",
+      "local/resolve",
+      "scenario/professional",
+      "scenario/facility",
+      "demo/Start review",
+      "demo/Mark reviewed",
+      "demo/Reopen",
+      "demo/Approve claim"
+    ]
+  },
+  {
+    "id": "exchange",
+    "title": "Integration routes",
+    "stage": "Proposed connections",
+    "file": "docs/CONNECTOR_MAP.md",
+    "coverage": [
+      "ops/configure",
+      "ops/access",
+      "local/retry_exchange",
+      "flow/inbound",
+      "flow/outbound",
+      "flow/remit",
+      "flow/response",
+      "flow/archive",
+      "flow/roster",
+      "flow/rates",
+      "flow/funding",
+      "flow/payout",
+      "flow/status"
+    ]
+  },
+  {
+    "id": "platform",
+    "title": "Platform overview",
+    "stage": "Launch design",
+    "file": "README.md",
+    "coverage": []
+  },
+  {
+    "id": "intake",
+    "title": "837 intake and validation",
+    "stage": "Intake",
+    "file": "docs/workflows/intake.md",
+    "coverage": [
+      "local/start",
+      "local/retry",
+      "scenario/bad-isa",
+      "scenario/reused-control",
+      "demo/Archive file",
+      "demo/Accept interchange",
+      "demo/Reject interchange",
+      "demo/Accept claim",
+      "demo/Resubmit correction",
+      "demo/Escalate review",
+      "demo/Simulate missing 837",
+      "demo/Restart demo"
+    ]
+  },
+  {
+    "id": "duplicates",
+    "title": "Duplicate investigation",
+    "stage": "Claims Review",
+    "file": "docs/workflows/duplicates.md",
+    "coverage": [
+      "scenario/exact-duplicate",
+      "scenario/possible-duplicate",
+      "demo/Reject exact duplicate",
+      "demo/Close confirmed duplicate"
+    ]
+  },
+  {
+    "id": "enrollment",
+    "title": "Enrollment and patient identity",
+    "stage": "Benefits",
+    "file": "docs/workflows/enrollment.md",
+    "coverage": [
+      "ops/register_employer",
+      "ops/add_route",
+      "ops/add_coverage",
+      "scenario/ineligible",
+      "demo/Check eligibility",
+      "demo/Request coverage history",
+      "demo/Confirm active coverage",
+      "demo/Reject coverage match",
+      "demo/Restore earlier 837",
+      "demo/Simulate patient mismatch",
+      "demo/Compare 837 and registry",
+      "demo/Confirm original patient link"
+    ]
+  },
+  {
+    "id": "provider",
+    "title": "Provider roster correction",
+    "stage": "Benefits",
+    "file": "docs/workflows/provider.md",
+    "coverage": [
+      "scenario/unknown-provider",
+      "roster/RECEIVED",
+      "roster/CHECKED",
+      "demo/Request updated provider roster",
+      "demo/Confirm provider match",
+      "demo/Reject provider match"
+    ]
+  },
+  {
+    "id": "pricing",
+    "title": "Service pricing and fee schedule review",
+    "stage": "Pricing",
+    "file": "docs/workflows/pricing.md",
+    "coverage": [
+      "ops/schedule",
+      "ops/review_services",
+      "local/propose_line",
+      "scenario/multi-line",
+      "scenario/multi-unit",
+      "scenario/modifier",
+      "scenario/unlisted",
+      "scenario/below-rate",
+      "demo/Price claim",
+      "demo/Request fee schedule entry",
+      "demo/Confirm schedule entry",
+      "demo/Reject schedule entry"
+    ]
+  },
+  {
+    "id": "zero",
+    "title": "Zero-payment resolution",
+    "stage": "Claims Review and Benefits",
+    "file": "docs/workflows/zero.md",
+    "coverage": [
+      "scenario/zero-pay",
+      "rule/REQUEST",
+      "rule/CLARIFY",
+      "rule/MATCH",
+      "rule/DRAFT",
+      "rule/CORRECT",
+      "rule/REJECT",
+      "rule/VERIFY",
+      "rule/CANCEL",
+      "demo/Resolve hold"
+    ]
+  },
+  {
+    "id": "review",
+    "title": "Escalation and assisted review",
+    "stage": "Claims Review",
+    "file": "docs/workflows/review.md",
+    "coverage": [
+      "local/investigation_step",
+      "local/review_update",
+      "review/ASSIGN",
+      "review/NOTE",
+      "review/ESCALATE",
+      "review/RETURN",
+      "investigation/REVIEWED",
+      "investigation/DECLINED",
+      "demo/Escalate"
+    ]
+  },
+  {
+    "id": "funding",
+    "title": "Payment authorization and funding",
+    "stage": "Finance",
+    "file": "docs/workflows/funding.md",
+    "coverage": [
+      "local/reserve",
+      "local/replenish",
+      "local/review_payout",
+      "local/initiate",
+      "ops/group",
+      "demo/Prepare payment run",
+      "demo/Confirm funding",
+      "demo/Report shortfall",
+      "demo/Restore funding",
+      "demo/Approve payment",
+      "demo/Record initiation"
+    ]
+  },
+  {
+    "id": "remit",
+    "title": "835 delivery and response",
+    "stage": "Finance and Operations",
+    "file": "docs/workflows/remit.md",
+    "coverage": [
+      "local/acknowledge",
+      "ops/review_rejection",
+      "demo/Send remittance",
+      "demo/Match 999",
+      "demo/Simulate unmatched 999",
+      "demo/Simulate TA1 rejection",
+      "demo/Simulate 999 rejection",
+      "demo/Record 835 rejection review",
+      "demo/Verify replacement 999"
+    ]
+  },
+  {
+    "id": "settlement",
+    "title": "Settlement, reconciliation and returns",
+    "stage": "Finance",
+    "file": "docs/workflows/settlement.md",
+    "coverage": [
+      "local/settle",
+      "local/reconcile",
+      "ops/review_return",
+      "ops/return_payment",
+      "demo/Confirm settlement",
+      "demo/Simulate bank mismatch",
+      "demo/Request corrected confirmation",
+      "demo/Confirm corrected settlement",
+      "demo/Reconcile payment",
+      "demo/Simulate bank return",
+      "demo/Record return review",
+      "demo/Resolve bank return"
+    ]
+  }
+]

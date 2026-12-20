@@ -1407,6 +1407,7 @@ try {
   assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
   await button('Reset changes').click();
   await tab('Benefits');
+  await button('Benefit comparison').click();
   const standard = p.getByRole('region', { name: 'Standard example' });
   const high = p.getByRole('region', { name: 'High deductible example' });
   await standard.getByText('Member $960.00', { exact: true }).waitFor();

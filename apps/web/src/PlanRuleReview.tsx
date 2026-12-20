@@ -1,3 +1,4 @@
+import { ClaimPlan } from './PlanManager.js';
 import { useState } from 'react';
 import {
   planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
@@ -27,6 +28,7 @@ export function VerifiedPlan({claim}:{claim:Claim}) {
     <strong>{claim.escalated ? 'Ready to return to Claims Review' : 'Plan reference verified'}</strong>
     <span>{rule ? planSummary(rule) : 'Earlier sample · Section Blue'}</span>
     <p>{ruleTypes[rule?.kind ?? 'BUNDLE'][1]}</p>
+    <ClaimPlan id={claim.id} revision={claim.version} plan={rule?.plan} />
     <small>{claim.escalated ? 'Return the finding to Claims Review.' :
       'Record missing evidence or refer a rate mismatch to Pricing.'} Payment stays held.</small>
   </div>;
@@ -57,6 +59,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   };
   return <section className="zero-decision plan-check" aria-label="Plan rule review">
     <div className="zero-heading">
+      <ClaimPlan id={claim.id} revision={claim.version} />
       <small>{claim.escalated ? 'Benefits' : 'Claims Review'} · Plan evidence</small>
       <h3>{comparing ? '3 · Verify the rule' : requesting
         ? '1 · Request the governing rule' : '2 · Record the response'}</h3>

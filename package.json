@@ -26,7 +26,7 @@
     "test:restore": "node scripts/recovery.mjs && node scripts/dispatch-restore.mjs && node scripts/replay-restore.mjs && node scripts/service-review-restore.mjs && node scripts/acknowledgment-restore.mjs",
     "test:load": "node scripts/contention.mjs",
     "s3:demo": "node scripts/synthetic-exchange.mjs",
-    "check": "npm run build && npm test",
+    "check": "npm run build && node scripts/workflow-coverage.mjs && npm test",
     "dev:api": "npm run db:generate && npm run build --workspace @rez-claims/api && node --env-file=.env apps/api/dist/server.js",
     "dev:worker": "npm run db:generate && npm run build --workspace @rez-claims/worker && node --env-file=.env apps/worker/dist/main.js",
     "dev:web": "npm run dev --workspace @rez-claims/web",

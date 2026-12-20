@@ -1,6 +1,6 @@
 # rez-claims
 
-**E2.59g record zero-pay rule evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**PM2 link zero-pay evidence to change requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -10,7 +10,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| E2.59f compare supplied provider dates in Operations | E2.59g record zero-pay rule evidence · awaiting_review | Validate the written provision workflow and confirm authority for publishing shared plan rules | E2.60 validate policy ownership and handoffs in the pilot |
+| PM1 versioned plan lookup and workflow library | PM2 link zero-pay evidence to change requests · awaiting_review | Validate synthetic claim handoff and confirm publication authority and required approval evidence | PM3 impact preview and independent approval |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 
@@ -43,6 +43,10 @@ Try [Local claims](docs/LOCAL_RUNS.md) with a $0 opening balance to see a fundin
 FinThrive drops the 837 in S3 for Rezilient. Rezilient prices the claim against the applicable fee schedule and manages payment on WakeMed’s behalf. WakeMed funds the account. The bank pays the verified provider or facility. Rezilient sends the 835 through S3 to FinThrive. The [Demo](http://127.0.0.1:4311/demo/flow?claim=WM-10472) illustrates both routes with fictional payees, sample amounts and simulated transfers.
 
 [How the fee schedule works and what can be automated](docs/CLAIMS_AUTOMATION.md)
+
+[Workflow diagrams](http://127.0.0.1:4311/operations?tab=Settings&section=workflows) · [Approved workflows](http://127.0.0.1:4311/operations?tab=Settings&section=workflows&status=approved) · [Plan manager](docs/PLAN_MANAGER.md)
+
+Every claims workflow needs a supporting diagram. The [catalog](docs/workflows/catalog.json) maps actions to the diagrams displayed in Settings. Only a recorded approval for the current revision qualifies for the approved view. See [diagram maintenance](agent-ref.md#workflow-diagrams).
 
 Local file intake now archives synthetic files and stores receipts in PostgreSQL. Ordinary intake stops at receipt storage. [Local claims](docs/LOCAL_RUNS.md) runs 14 generated cases through the worker and database, with manual review and simulated payments. This diagram shows the planned launch flow. Payment and remittance timing remain open.
 

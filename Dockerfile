@@ -4,7 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages ./packages
 COPY apps ./apps
-COPY tsconfig*.json ./
+COPY tsconfig*.json README.md ./
+COPY docs/workflows ./docs/workflows
+COPY docs/PLAN_MANAGER.md docs/CLAIMS_AUTOMATION.md docs/CONNECTOR_MAP.md ./docs/
 ARG VITE_CLAIMS_ASSISTANCE=on
 ARG VITE_CLAIMS_AI_LAB=off
 RUN npm install --global npm@11.19.0 && npm ci && npm run build

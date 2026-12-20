@@ -1,0 +1,147 @@
+.workflow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workflow .tools,
+.workflow-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.workflow select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 8px;
+  color: #082543;
+  border: 1px solid #c7d9f6;
+  background: white;
+  font: inherit;
+}
+.workflow-frame {
+  overflow: auto;
+  max-height: 65vh;
+  background: #fcfdff;
+  border: 1px solid #d3e1f4;
+  border-radius: 10px;
+}
+.workflow-frame img {
+  max-width: none;
+  display: block;
+  margin: auto;
+}
+.workflow pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.workflow summary {
+  cursor: pointer;
+  color: #154dd4;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.workflow-tools .claim-button {
+  min-width: 44px;
+  width: auto;
+}
+.plan-library,
+.plan-library article,
+.plan-shadow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.plan-library article,
+.plan-library details {
+  border: 1px solid #d3e1f4;
+  border-radius: 10px;
+  padding: 14px;
+  background: #f6f9ff;
+}
+.plan-library summary {
+  padding: 10px;
+  color: #164cc7;
+  cursor: pointer;
+  font-weight: 600;
+}
+.plan-library input:not([type='checkbox']) {
+  box-sizing: border-box;
+  min-height: 44px;
+  border: 1px solid #c7d9f6;
+  background: white;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.plan-library .tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.plan-library .zero-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.plan-library .zero-confirm input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.plan-library .zero-decision label {
+  margin-bottom: 10px;
+}
+.plan-shadow {
+  border-top: 1px solid #c7d9f6;
+  padding-top: 12px;
+}
+.ops .plan-library.panel {
+  padding: clamp(12px, 2vw, 22px);
+}
+.ops .plan-library .tools,
+.ops .plan-library > p {
+  padding: 0;
+}
+.ops .plan-library article {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ops .plan-library label.zero-confirm {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  height: auto;
+  align-items: start;
+}
+.ops .plan-library .zero-confirm input {
+  margin: 0;
+  min-width: 18px;
+}
+.ops .plan-library article .tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+}
+.ops .plan-library article .tools button {
+  width: 100%;
+  min-height: 44px;
+}
+.ops .plan-library .zero-decision label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.ops .plan-library .zero-decision input {
+  width: 100%;
+}
+.ops .plan-library summary {
+  color: #143b81;
+}
+.ops .workflow-tools {
+  max-width: 100%;
+}

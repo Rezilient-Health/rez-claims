@@ -2,6 +2,8 @@
 
 **Claims Review or Benefits owns the case end to end.** An internal employee contacts the designated plan authority outside the platform, obtains written evidence and records it internally. The external party has no interactive account. The sample plan administrator is a placeholder until the employer identifies its authorized source. FinThrive handles exchange. File exchange does not convey authority to change a plan.
 
+See the proposed [version-controlled plan manager](PLAN_MANAGER.md) for the shared lookup, change request, approval and recheck workflow.
+
 ## What the reviewer does
 
 1. Identify the issue. A missing rate is unknown. A matched zero is a calculation. Neither establishes why a plan owes zero. Pricing verifies codes, modifiers, effective schedule, contractual adjustments and conflicting matches. Claims Review can verify an existing plan provision directly or refer the case to Benefits.

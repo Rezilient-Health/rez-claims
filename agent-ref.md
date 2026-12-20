@@ -6,6 +6,12 @@ Start with the current item in [Status](docs/STATUS.md), its [phase checklist](d
 
 Keep Status, the checklist and the README summary aligned. Record the previous item, active item and status, next concrete action and next item in the phase. Include the branch, scope, verification results, outstanding decisions and blockers in the handoff. Preserve dated evidence. Use `awaiting_review` until required human acceptance is recorded.
 
+## Workflow diagrams
+
+Every new claims workflow requires a supporting Mermaid diagram and an entry in [the workflow catalog](docs/workflows/catalog.json) in the same change. Update the diagram when any decision, actor, handoff, outcome or exception changes. Include the manual route and applicable approval gates. Map new actions, routes and scenarios in the catalog and extend the coverage check for new command families. Verify rendering under Operations → Settings → Workflow diagrams on desktop and mobile. Run `npm run check` before handoff.
+
+Keep a new or changed revision awaiting approval until an authorized decision for that exact revision is recorded. [Approval records](docs/workflows/approvals.json) are keyed by workflow ID with the full `revision` printed by `node scripts/workflow-coverage.mjs`, ISO `date` and `decision` ticket key. Never infer approval from a passing test, PR merge or implementation status. Preserve earlier approvals in Git history.
+
 ## Workspace boundaries
 
 Treat every surface outside Demo as a production workflow under development. Drive actions from the assigned role and supplied evidence. Keep scripted outcomes in Demo and fixtures in test tooling. Share presentation and rules where useful. Separate receipt sources, actions, history and preference keys. Check both mobile and desktop views and verify that opening Demo never requests Operations receipts.

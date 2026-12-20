@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.59g record zero-pay rule evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**PM2 link zero-pay evidence to change requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.59f compare supplied provider dates in Operations |
-| Current item | E2.59g record zero-pay rule evidence |
+| Previous item | PM1 versioned plan lookup and workflow library |
+| Current item | PM2 link zero-pay evidence to change requests |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | feat/claims-agent-evidence / c3e9de1 |
-| Scope / paths | RP-1743 · Zero-pay plan evidence entry, role handoff and audit |
-| Next concrete step | Validate the written provision workflow and confirm authority for publishing shared plan rules |
-| Next item in phase | E2.60 validate policy ownership and handoffs in the pilot |
-| Next queued package | E2.60 validate policy ownership and handoffs in the pilot |
+| Branch / base | feat/claims-agent-evidence / 26be529 |
+| Scope / paths | RP-1743 · Dated plan versions, linked requests, approval-filtered workflow diagrams |
+| Next concrete step | Validate synthetic claim handoff and confirm publication authority and required approval evidence |
+| Next item in phase | PM3 impact preview and independent approval |
+| Next queued package | PM3 impact preview and independent approval |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.59g evidence below. |
+| Verification | See dated PM2 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,7 +27,7 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 108 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 498 commits through `c3e9de1`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 109 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 499 commits through `26be529`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1967,3 +1967,11 @@ RP-1743 · Operations compares supplied dates or a synthetic provider CSV with t
 ### December 19, 2026 — E2.59g record zero-pay rule evidence — awaiting_review
 
 RP-1743 · Claims Review and Benefits record dated plan evidence on a held zero-pay claim. Existing sample comparisons reopen at entry. Verification ends the request and shows the evidence needed for bundling, exclusion or cost share. All 303 local tests passed. Browser checks covered both internal paths, corrections, audit export, role gates, held return, roster review and widths from 320 to 1440 pixels. Apply the additive plan evidence migration. No shared policy publication, adjudication or payment change.
+
+### December 19, 2026 — PM1 versioned plan lookup and workflow library — awaiting_review
+
+RP-1743 · The read-only resolver uses effective-dated enrollment and comparison versions. Added Operations → Settings → Workflow diagrams, exact-revision approval records, a workflow documentation rule and coverage checks for 122 actions, routes and cases. Fourteen diagrams rendered at 320 and 1440 pixels. Five restricted roles were denied API access. No existing approval records were inferred.
+
+### December 19, 2026 — PM2 link zero-pay evidence to change requests — awaiting_review
+
+RP-1743 · Linked two verified zero-pay findings to one change request. Tested stale revisions, overlapping dates, role gates, immutable events, rejection, historical lookup and held-claim integrity. All 305 tests passed, plus the diagram, plan manager, rule review and roster browser drills. The local_plan_events migration is additive. Sandbox publication affects comparison only. Automatic rechecks, unlinked impact reporting and independent release authorization remain open.

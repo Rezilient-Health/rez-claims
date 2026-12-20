@@ -472,3 +472,17 @@ model local_service_reviews {
   findings Json
   @@unique([claim_id, evidence_key])
 }
+
+model local_plan_events {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request String @db.Uuid
+  version Int
+  actor String
+  action String
+  line Json
+  claim String? @db.Uuid
+  batch String? @db.Uuid
+  revision Int?
+  at DateTime @default(now()) @db.Timestamptz(3)
+  @@index([request])
+}

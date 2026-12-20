@@ -1,3 +1,4 @@
+import { planManager } from './planManager.js';
 import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
 import { checkRosterReply } from './rosterReply.js';
 import { planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
@@ -1553,6 +1554,7 @@ export function createLocalClaims(
   }
   return {
     ...ediDrafts(db),
+    ...planManager(db),
     async scheduledTick() {
       if (exchangeId) return;
       return db.$transaction(async (tx) => {
