@@ -363,7 +363,7 @@ export function FileDetail({
                 <p>
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
-                {claim.eligibility && <ReceiptEligibility review={claim.eligibility} />}
+                {claim.eligibility && <ReceiptEligibility review={claim.eligibility} receipt={row.id} claim={claim.claimId} />}
                 <FileAnalysis file={mixed} segment={claim.segment} />
                 {claim.syntheticParties && (
                   <>

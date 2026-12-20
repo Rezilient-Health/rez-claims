@@ -172,7 +172,34 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(await dialog.getByText('Intake passed').count(), 3);
       const panels = dialog.getByRole('region', { name: 'Dated eligibility' });
       assert.equal(await panels.count(), 3);
-      await panels.first().getByText('Site required').waitFor();
+      const site = panels.first();
+      if (!receipt.duplicateOf) {
+        await site.getByText('Site required').waitFor();
+        await site.getByRole('button', {name:'Verify service site'}).tap();
+        const choice = site.getByLabel('Health system and location');
+        assert.equal(await choice.inputValue(),'');
+        const submit = site.getByRole('button',{name:'Confirm service site'});
+        assert.ok(await submit.isDisabled());
+        await choice.selectOption({label:'SYN-X · SYN-LOC'});
+        const source = site.getByLabel('Encounter source ID');
+        await source.fill('SYN-DOC-1');
+        const confirm = site.getByRole('checkbox');
+        await confirm.check();
+        await source.fill('SYN-DOC-11');
+        assert.ok(!await confirm.isChecked());
+        for (const width of [1280,768,320]) {
+          await page.setViewportSize({width,height:860});
+          assert.ok(await site.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (process.env.MIXED_SHOTS) await site.screenshot({path: process.env.MIXED_SHOTS+'site-'+width+'.png'});
+        }
+        await confirm.check();
+        await submit.tap();
+        await site.getByText('Proposed allowance · $125.00').waitFor();
+        await page.setViewportSize({width:1280,height:860});
+      } else {
+        await site.getByText('Proposed allowance · $125.00').waitFor();
+        assert.equal(await site.getByRole('button',{name:'Correct service site'}).count(),0);
+      }
       assert.equal(await panels.nth(1).getByText('Provider · Check').count(), 2);
       await panels.last().getByText('No coverage', { exact: true }).waitFor();
       if (process.env.MIXED_SHOTS)

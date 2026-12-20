@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1735 Dated eligibility for mixed receipts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 Service site verification and dated rate comparison · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 20, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,18 +10,24 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1787 Claim rule drafts and shared submissions |
-| Current item | RP-1735 Dated eligibility for mixed receipts |
+| Previous item | RP-1735 Dated eligibility for mixed receipts |
+| Current item | RP-1733 Service site verification and dated rate comparison |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1735-mixed-eligibility / c0350ef |
-| Scope / paths | RP-1735 · File intake, current enrollment and roster evidence, session access and mixed sample stability. |
-| Next concrete step | Compare two service lines and the provider check on a mixed receipt, then reopen its duplicate |
-| Next item in phase | RP-1733 verified encounter site and dated route |
-| Next queued package | RP-1733 verified encounter site and dated route |
+| Branch / base | work/rp-1733-encounter-site / eedff92 |
+| Scope / paths | RP-1733 / RP-1736 · File intake, audited site confirmations, schedule comparison and intake diagram. |
+| Next concrete step | Confirm a documented site on an original mixed receipt, correct it and verify the read-only duplicate history |
+| Next item in phase | RP-1736 mixed funding and rate exceptions across service lines |
+| Next queued package | RP-1736 mixed funding and rate exceptions across service lines |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 315 checks passed. Database and browser drills passed for mixed, family and duplicate receipts, eligibility visibility across six roles, concurrent imports, and desktop and phone diagrams. |
+| Verification | 315 checks passed. Database and browser checks covered original and duplicate receipts, concurrent corrections, lost roster evidence, 320/768/1280 layouts and diagram access. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 20 · RP-1733 / RP-1736 · Service site verification
+
+In File intake, Claims Review or Benefits can confirm a service line on the original mixed receipt after enrollment and roster checks pass. Select the documented health system and location, enter a synthetic encounter reference and explicitly attest to the date and site. Corrections append to history. Duplicate receipts show the same history without edit controls.
+
+The isolated drill compared $125 and $135 on two dated routes. Invalid roster evidence suppressed the comparison and blocked edits while retaining both records. Imported schedules are drafts. The source ID records a human assertion and does not independently authenticate an external record. No jobs, payments or remittances are created. The [intake diagram](workflows/intake.md) awaits review.
 
 ## December 20 · RP-1735 · Mixed receipts
 
@@ -43,7 +49,7 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 120 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 511 commits through `c0350ef`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 121 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 512 commits through `eedff92`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. Updates to RP-1788, RP-1789, RP-1790 and RP-1738 after this cutoff await daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 

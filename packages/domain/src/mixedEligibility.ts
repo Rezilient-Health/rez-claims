@@ -46,6 +46,6 @@ export function mixedEligibility(
     if (lines.some(l => !l.routes)) return result('No dated route', 'Pricing');
     // These archived examples carry no trusted system/location assignment.
     // Even one configured route is not evidence of where care occurred.
-    return result('Site required', 'Pricing');
+    return result('Site required', 'Claims Review');
   };
 }

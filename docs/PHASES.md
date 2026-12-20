@@ -2,13 +2,15 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1735 Dated eligibility for mixed receipts · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 Service site verification and dated rate comparison · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
 Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1–A8, O1–O5, P1–P6). Y = agent-led; P = agent-assisted with human review; N = human-owned. Estimates and target windows are source planning assumptions, not staffing or delivery commitments. Every item below starts `not_started`; individual checkboxes are completed only with linked evidence in STATUS.md/history. Dependencies and three-part breakdowns are proposed sequencing. Source section references refer to the build handoff.
 
 ## Local integration outside production gates
+
+Previous work covered mixed eligibility. Confirm a documented site on an original mixed receipt, correct it and verify the read-only duplicate history. Next work covers RP-1736 mixed funding and rate exceptions across service lines.
 
 - [x] **PM1** — Build the service-date resolver and admin diagram viewer.
 - [x] **PM2** — Verify proposal linking, rejection and comparison history.
@@ -18,7 +20,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 - [x] **RP-1724** — Stabilize popup dimensions and keep Close visible across segment changes and scrolling.
 - [x] **RP-1787** — Preview required evidence and atomically submit or link an eligible service rule when verifying a claim. Keep claim-only handling available.
 - [x] **RP-1735** — Compare per-line enrollment and imported roster evidence for accepted mixed receipts with the individual eligibility checks.
-- [ ] **RP-1733 / RP-1736** — Bind verified encounter system and location to the correct mixed claim and service date, then resolve the dated schedule and recheck the route.
+- [x] **RP-1733 / RP-1736** — Bind verified encounter system and location to the correct mixed claim and service date, then resolve the dated schedule and recheck the route.
+- [ ] **RP-1736** — Check mixed funding and route rate exceptions across service lines.
 - [x] **RP-1790** — Guide Pricing through the allowance discrepancy using the recorded comparison and the fee schedule.
 - [x] **RP-1737** — Compare dated written balances with the service period and verified provision. Keep the claim held through Pricing review.
 - [x] **RP-1738** — Separate link, add, correction, clarification and withdrawal. Show the next evidence action and owner in the review queue.

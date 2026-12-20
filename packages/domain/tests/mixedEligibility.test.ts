@@ -45,6 +45,7 @@ test('each service date requires exactly one matching enrollment and a consisten
 test('provider expiration affects only the later service and a single route never proves the site', () => {
   const result = compare()(claim, personId);
   assert.equal(result.outcome, 'Site required');
+  assert.equal(result.owner, 'Claims Review');
   assert.ok(result.lines.every(l => l.routes === 1 && l.evidence?.providerListed));
   assert.equal(compare([registration, coverage])(claim, personId).outcome, 'No dated route');
   const records = parseRoster(referenceTemplate.roster);

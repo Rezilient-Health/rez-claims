@@ -52,11 +52,39 @@ const SingleFile = z.object({
     })
     .nullable(),
 });
+const siteCode = z.string().regex(/^SYN-[A-Z0-9][A-Z0-9-]{0,30}$/);
+export const SiteAction = z.enum(['confirm_site', 'correct_site']);
+export const SiteConfirmation = z.strictObject({
+  action: SiteAction, receipt: z.uuid(), claim: z.uuid(), lineNo: z.int().positive(),
+  date: z.iso.date(), revision: z.int().nonnegative(), context: z.string().regex(/^[0-9a-f]{64}$/),
+  system: siteCode, location: siteCode, source: z.string().regex(/^SYN-[A-Z0-9-]{1,30}$/),
+  confirmed: z.literal(true),
+});
+export type SiteConfirmation = z.infer<typeof SiteConfirmation>;
+export const SiteEvidence = SiteConfirmation.extend({
+  group: siteCode, plan: siteCode, schedule: siteCode, contract: siteCode,
+});
+export type SiteEvidence = z.infer<typeof SiteEvidence>;
+const SiteReview = z.object({
+  context: SiteConfirmation.shape.context,
+  canConfirm: z.boolean(),
+  choices: z.array(z.object({ system: siteCode, location: siteCode })),
+  history: z.array(z.object({
+    system: siteCode, location: siteCode, source: SiteConfirmation.shape.source, at: z.iso.datetime(),
+    actor: z.enum(['reviewer','benefits','sandbox']), event: z.uuid(), schedule: siteCode, contract: siteCode,
+  })),
+  comparison: z.object({
+    schedule: siteCode, contract: siteCode, entry: z.string().nullable(),
+    amount: z.int().nonnegative().nullable(), hold: z.string().nullable(),
+  }).optional(),
+});
+export type SiteReview = z.infer<typeof SiteReview>;
+
 export const MixedEligibility = z.object({
   outcome: z.enum(['History unavailable', 'Missing identity', 'Overlapping coverage', 'No coverage',
     'Group or plan changed', 'Group conflict', 'Roster unavailable', 'Eligibility check failed',
-    'No dated route', 'Site required']),
-  owner: z.enum(['Benefits', 'Admin', 'Pricing']),
+    'No dated route', 'Site required', 'Check site', 'Rate review', 'Rate comparison']),
+  owner: z.enum(['Benefits', 'Admin', 'Pricing', 'Claims Review']),
   lines: z.array(z.object({
     lineNo: z.int().positive(),
     date: z.iso.date(),
@@ -65,6 +93,7 @@ export const MixedEligibility = z.object({
     plan: z.string().optional(),
     roster: z.string().optional(),
     routes: z.int().nonnegative().optional(),
+    site: SiteReview.optional(),
     evidence: z.object({
       covered: z.boolean(), engaged: z.boolean(), raleigh: z.boolean(),
       employerActive: z.boolean(), providerListed: z.boolean(),

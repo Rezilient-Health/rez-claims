@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { parseRoster, type Roster } from '@rez-claims/contracts';
+import { parseRoster, type Reference, type Roster } from '@rez-claims/contracts';
 import { mixedEligibility } from '@rez-claims/domain';
 import { enrollmentEvidence } from './employerEvidence.js';
 import { savedReference } from './localReference.js';
@@ -9,11 +9,13 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
   const history = await enrollmentEvidence(tx);
   const changes = history?.map(row => row.change) ?? null;
   const snapshots = new Map<string, { id: string; sourceHash: string; records: Roster }>();
+  const references = new Map<string, Reference>();
   if (changes) {
     const groups = new Set(changes.flatMap(c =>
       c.action === 'add_coverage' && people.has(c.personId) ? [c.group] : []));
     const versions = changes.flatMap(c =>
-      c.action === 'register_employer' && groups.has(c.group) ? [c.roster] : []);
+      !groups.has(c.group) ? [] : c.action === 'register_employer' ? [c.roster] :
+      c.action === 'add_route' ? [c.schedule] : []);
     const refs = await tx.local_references.findMany({ where: { version: { in: versions } } });
     const audits = await tx.audit_events.findMany({
       where: { entity: 'local_reference', entity_id: { in: refs.map(r => r.id) } },
@@ -25,6 +27,7 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
       try {
         const saved = savedReference({ reference_version: ref.version, reference: ref });
         if (!saved) continue;
+        references.set(ref.version, saved);
         snapshots.set(ref.version, {
           id: ref.id, records: parseRoster(saved.roster),
           sourceHash: createHash('sha256').update(JSON.stringify(saved.roster)).digest('hex'),
@@ -36,5 +39,6 @@ export async function receiptEligibility(tx: Prisma.TransactionClient, people: S
       }
     }
   }
-  return mixedEligibility(changes, snapshots);
+  return { assess: mixedEligibility(changes, snapshots), references,
+    routes: changes?.filter(c => c.action === 'add_route') ?? [] };
 }

@@ -881,3 +881,18 @@ body[data-check-access]::before {
 .receipt-eligibility li { padding: 4px 8px; border-radius: 8px; font-size: 13px; }
 .receipt-eligibility .pass { background: #edf8f4; color: #156044; }
 .receipt-eligibility .check { background: #fff4dc; color: #854408; font-weight: 600; }
+.receipt-site, .receipt-site fieldset, .receipt-site details > div, .receipt-site label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.receipt-site { margin-top: 6px; }
+.receipt-site fieldset { margin: 0; border: none; border-radius: 10px; padding: 12px; background: #f0f5fc; }
+.receipt-site legend { font-weight: 700; }
+.receipt-site details > div { margin: 10px; }
+.receipt-site label { height: auto; padding: 0; border: 0; background: transparent; }
+.receipt-site :is(button, select, input:not([type=checkbox])) { min-height: 44px; width: 100%; min-width: 0; }
+.receipt-site :is(select, input:not([type=checkbox])) { border: 1px solid #bfd3ef; background: white; border-radius: 8px; padding: 8px; }
+.receipt-site label.site-confirm { grid-template-columns: 20px minmax(0,1fr); align-items: start; }
+.receipt-site input[type=checkbox] { width: 20px; height: 20px; margin: 0; }

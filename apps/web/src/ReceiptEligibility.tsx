@@ -1,4 +1,9 @@
-import type { MixedEligibility } from '@rez-claims/contracts';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useWorkspaceSubmit } from './commandAccess.js';
+import { label } from './ReviewReason.js';
+import { money } from './demoModel.js';
+import { SiteConfirmation, type SiteReview, type MixedEligibility } from '@rez-claims/contracts';
 
 const next: Record<MixedEligibility['outcome'], string> = {
   'History unavailable': 'Check the employer history and audit records before using enrollment.',
@@ -10,16 +15,21 @@ const next: Record<MixedEligibility['outcome'], string> = {
   'Roster unavailable': 'Verify the registered roster version in Reference data.',
   'Eligibility check failed': 'Verify the flagged roster checks against the service date.',
   'No dated route': 'Check the plan route and its effective dates with Admin.',
+  'Check site': 'The current route differs from the recorded site. Verify the source again.',
+  'Rate review': 'Resolve the schedule exception before using the comparison.',
+  'Rate comparison': 'Compare each proposed allowance with the source. Payment remains on hold.',
   'Site required': 'Confirm the health system and location before selecting a fee schedule.',
 };
 
-export function ReceiptEligibility({ review }: { review: MixedEligibility }) {
+type Origin = { receipt: string; claim: string };
+
+export function ReceiptEligibility({ review, receipt, claim }: Origin & { review: MixedEligibility }) {
   return (
     <section className="receipt-eligibility" aria-label="Dated eligibility">
       <small>Current comparison · Next team · {review.owner}</small>
       <strong>{review.outcome}</strong>
       <span>{next[review.outcome]}</span>
-      {review.lines.map(({lineNo, date, group, plan, roster, evidence, issue, routes}) => (
+      {review.lines.map(({lineNo, date, group, plan, roster, evidence, issue, routes, site}) => (
         <div key={lineNo}>
           <b>Line {lineNo} · {date}</b>
           {group && <span>{group} · {plan}</span>}
@@ -39,10 +49,95 @@ export function ReceiptEligibility({ review }: { review: MixedEligibility }) {
                 </li>
               ))}
             </ul>
-            <small>Dated routes · {routes} · No schedule selected</small>
+            <small>Dated routes · {routes}</small>
           </>}
+          {site && <ServiceSite key={site.context} {...{site,receipt,claim,lineNo,date}} />}
         </div>
       ))}
     </section>
   );
+}
+
+function ServiceSite({site, receipt, claim, lineNo, date}: Origin & {site: SiteReview; lineNo: number; date: string}) {
+  const submit = useWorkspaceSubmit();
+  const cache = useQueryClient();
+  const [editing, edit] = useState(false);
+  const [index, select] = useState('');
+  const [source, update] = useState('');
+  const [checked, confirm] = useState(false);
+  const latest = site.history.at(-1);
+  const rate = site.comparison;
+  const refresh = () => cache.invalidateQueries({ queryKey: ['received-file', receipt] });
+  const save = useMutation({
+    retry: false,
+    mutationFn: async (command: SiteConfirmation) => {
+      const result = await submit('/api/service-site', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Synthetic-Run': '1' },
+        body: JSON.stringify(command),
+      });
+      if (!result.ok || (await result.json()).recorded !== true) throw Error('Site confirmation unavailable');
+    },
+    onSuccess: refresh,
+  });
+  const choice = index ? site.choices[Number(index)] : undefined;
+  const changed = choice && (!rate || choice.system !== latest?.system ||
+    choice.location !== latest.location || source !== latest.source);
+  const command = SiteConfirmation.safeParse({
+    action: latest ? 'correct_site' : 'confirm_site', receipt, claim, lineNo, date,
+    ...choice, source, context: site.context, revision: site.history.length, confirmed: true,
+  }).data;
+  return <div className="receipt-site">
+    {latest && <>
+      <b>{latest.system} · {latest.location}</b>
+      <small>Source · {latest.source}</small>
+      {rate && <>
+        <span>Contract {rate.contract} · Schedule {rate.schedule}</span>
+        {rate.entry && <small>Entry · {rate.entry}</small>}
+        {rate.amount !== null && <strong>Proposed allowance · {money(rate.amount)}</strong>}
+        {rate.hold && <strong>{label(rate.hold)}</strong>}
+      </>}
+      <details>
+        <summary>Site history · {site.history.length}</summary>
+        {site.history.map((item, i) => <div key={item.event}>
+          <b>{i ? 'Correction' : 'Confirmation'} · {item.actor}</b>
+          <span>{new Date(item.at).toLocaleString()}</span>
+          <span>{item.system} · {item.location} · {item.source}</span>
+          <small>{item.contract} · {item.schedule}</small>
+        </div>)}
+      </details>
+    </>}
+    {site.canConfirm && !editing && <button type="button" className="claim-button"
+      onClick={() => edit(true)}>{latest ? 'Correct service site' : 'Verify service site'}</button>}
+    {site.canConfirm && editing && <fieldset disabled={save.isPending || save.isSuccess}>
+      <legend>Service site · Line {lineNo}</legend>
+      <label>Health system and location
+        <select value={index} onChange={e => {select(e.target.value); confirm(false);}}>
+          <option value="">Choose the documented site</option>
+          {site.choices.map((c,i) => <option key={i} value={i}>{c.system} · {c.location}</option>)}
+        </select>
+      </label>
+      <label>Encounter source ID
+        <input value={source} maxLength={34} placeholder="SYN-DOC-1"
+          onChange={e => {update(e.target.value.toUpperCase()); confirm(false);}} />
+      </label>
+      <small>Use a synthetic reference starting with SYN- followed by letters, digits or hyphens.</small>
+      <label className="site-confirm">
+        <input type="checkbox" checked={checked} disabled={!command || !changed}
+          onChange={e => confirm(e.target.checked)} />
+        <span>I verified this service site and date against the encounter record.</span>
+      </label>
+      <button type="button" className="run-button" disabled={!checked || !changed || !command || save.isError}
+        onClick={() => command && save.mutate(command)}>{latest ? 'Save site correction' : 'Confirm service site'}</button>
+      <button type="button" className="claim-button" onClick={() => {
+        edit(false); select(''); update(''); confirm(false);
+      }}>Cancel</button>
+    </fieldset>}
+    {save.isError && <>
+      <span role="alert">Could not confirm the saved site. Refresh and check the latest history.</span>
+      <button type="button" className="claim-button" onClick={async () => {
+        await refresh(); save.reset(); confirm(false);
+      }}>Refresh receipt</button>
+    </>}
+  </div>;
 }

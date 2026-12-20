@@ -245,7 +245,7 @@ await browserSandbox(async ({ url, root: base, db }) => {
         const plan = 'SYN-PLAN-' + i;
         await directory.operate({ action:'register_employer', revision:0, group, issuer:'SYN-ISS', roster });
         await directory.operate({ action:'add_route', revision:1, group, plan, ...period,
-          system:'SYN-X', location:'SYN-LOC', schedule:'SYN-FEE', contract:'SYN-C', funding:'SYN-F' });
+          system:'SYN-X', location:'SYN-LOC', schedule:roster, contract:'SYN-C', funding:'SYN-F' });
         await directory.operate({ action:'add_coverage', revision:2, group, plan, ...period,
           eligibilityId:'SYN-FAMILY', individual:'SYN-IND-' + i, personId:detail.claims[i].claimsPatientId });
         assert.equal((await compare())[i].outcome, 'Roster unavailable');
@@ -256,10 +256,16 @@ await browserSandbox(async ({ url, root: base, db }) => {
         if (i) draft.roster.providers = draft.roster.providers.replace('2026-12-31','2026-04-09');
         await directory.importReference(draft);
       }
+      await directory.operate({action:'add_route', group:'SYN-E', plan:'SYN-PLAN-0', revision:3, ...period,
+        system:'SYN-Y', location:'SYN-SOUTH', schedule:'SYN-LAB-SOUTH', contract:'SYN-C2', funding:'SYN-F'});
+      const south = structuredClone(referenceTemplate);
+      south.version = 'SYN-LAB-SOUTH';
+      south.entries[0].rateCents = 13500;
+      await directory.importReference(south);
       const comparisons = await compare();
       assert.deepEqual(comparisons.map(c => c.outcome), ['Site required','Eligibility check failed','No coverage']);
       assert.deepEqual(comparisons[1].lines.map(l => l.evidence.providerListed), [false,false]);
-      assert.deepEqual(comparisons.map(c => c.owner), ['Pricing','Benefits','Benefits']);
+      assert.deepEqual(comparisons.map(c => c.owner), ['Claims Review','Benefits','Benefits']);
       assert.deepEqual(await receipts.detail(original.id, true), await receipts.detail(duplicate.id, true));
       assert.deepEqual(await receipts.detail(original.id), detail);
       assert.equal((await db.query('SELECT count(*)::int n FROM claim_jobs')).rows[0].n,0);
@@ -271,6 +277,46 @@ await browserSandbox(async ({ url, root: base, db }) => {
       const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
       await reviewMixedFiles(base, receipts, original, duplicate);
     }
+    const readSite = async () => (await receipts.detail(original.id, true, 'reviewer')).claims[0].eligibility.lines[0].site;
+    const currentSite = await readSite();
+    const command = {action:currentSite.history.length ? 'correct_site' : 'confirm_site',
+      receipt: original.id, claim:detail.claims[0].claimId, lineNo:1, date:'2026-04-10',
+      system:'SYN-Y', location:'SYN-SOUTH', source:'SYN-DOC-2', confirmed:true,
+      revision:currentSite.history.length, context:currentSite.context};
+    for (const patch of [{receipt:duplicate.id}, {date:'2026-04-11'}, {lineNo:2}, {location:'SYN-OTHER'},
+      {claim:detail.claims[1].claimId}, {context:'a'.repeat(64)}, {confirmed:false}, {source:'free text'}])
+      await assert.rejects(receipts.confirmSite({...command,...patch},'reviewer'));
+    for (const role of ['pricing','finance','admin','observer'])
+      await assert.rejects(receipts.confirmSite(command,role),/FORBIDDEN/);
+    const writes = await Promise.allSettled([receipts.confirmSite(command,'reviewer'), receipts.confirmSite(command,'benefits')]);
+    assert.equal(writes.filter(r => r.status === 'fulfilled').length,1);
+    await assert.rejects(receipts.confirmSite(command,'reviewer'));
+    const corrected = await readSite();
+    assert.equal(corrected.history.length,command.revision+1);
+    assert.equal(corrected.comparison.amount,13500);
+    assert.equal(corrected.comparison.contract,'SYN-C2');
+    assert.equal(corrected.comparison.schedule,'SYN-LAB-SOUTH');
+    const duplicateSite = (await receipts.detail(duplicate.id,true,'reviewer')).claims[0].eligibility.lines[0].site;
+    assert.equal(duplicateSite.canConfirm,false);
+    assert.deepEqual(duplicateSite.history,corrected.history);
+    const rosterQuery = "UPDATE local_references SET digest=$1 WHERE version='SYN-LAB-1'";
+    const digest = (await db.query("SELECT digest FROM local_references WHERE version='SYN-LAB-1'")).rows[0].digest;
+    await db.query(rosterQuery,['a'.repeat(64)]);
+    try {
+      const blocked = await readSite();
+      assert.equal(blocked.comparison,undefined);
+      assert.equal(blocked.canConfirm,false);
+      assert.deepEqual(blocked.history,corrected.history);
+      await assert.rejects(receipts.confirmSite({...command,action:'correct_site',revision:corrected.history.length,
+        source:'SYN-NEW',context:blocked.context},'benefits'),/STALE/);
+    } finally {
+      await db.query(rosterQuery,[digest]);
+    }
+    assert.deepEqual(await readSite(),corrected);
+    await assert.rejects(db.query('DELETE FROM local_service_sites WHERE claim_id=$1',[command.claim]),/immutable/);
+    await assert.rejects(db.query("DELETE FROM audit_events WHERE entity='service_site'"),/immutable/);
+    assert.equal((await db.query('SELECT count(*)::int n FROM claim_jobs')).rows[0].n,0);
+    console.log('Service date, two site-specific allowances, immutable corrections, duplicate and concurrent submission checks passed.');
     const startup = async (path = base) => {
       const worker = await localRuns(url, path);
       await worker.close();

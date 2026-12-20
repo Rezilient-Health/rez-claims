@@ -61,6 +61,8 @@
     "stage": "Intake",
     "file": "docs/workflows/intake.md",
     "coverage": [
+      "site/confirm_site",
+      "site/correct_site",
       "local/start",
       "local/retry",
       "scenario/bad-isa",
