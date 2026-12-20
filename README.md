@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](docs/BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**PM4 held-line reassessment and audit · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
+**RP-1790 plan evidence routing · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](docs/REVIEW_PREVIEW.md)
 
 Rezilient Health’s planned WakeMed claims platform: receive 837 claims, validate and price them against one contracted fee schedule, route exceptions for human review, return 835 remittances, and track manually approved employer-funded payments.
 
@@ -12,7 +12,7 @@ Rezilient Health’s planned WakeMed claims platform: receive 837 claims, valida
 
 | Previous item | Current item / status | Next action | Next implementation item |
 | --- | --- | --- | --- |
-| PM3 impact preview and independent comparison decision | PM4 held-line reassessment and audit · awaiting_review | Validate the three-claim preview and export, then review missing evidence by role | RP-1790 role-specific plan evidence routing |
+| PM4 rechecks and decision audit | RP-1790 plan evidence routing · awaiting_review | Verify the role-specific evidence drafts and design the dated response check | RP-1738 supporting evidence validation |
 
 [Claims home](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) · [Daily integration updates](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · [Jira epic](https://rezilient.atlassian.net/browse/RP-1718) · [Synthetic remittance review](docs/REMITTANCE_REVIEW.md) · [Local readiness review](docs/READINESS.md) · [Current handoff](docs/STATUS.md) · [Phase plan and checklists](docs/PHASES.md) · [Full build specification](docs/CLAIMS_BUILD_HANDOFF.md) · [Open decisions](docs/DECISIONS.md)
 

@@ -83,3 +83,23 @@ export function sampleRuleApplies(lines: {serviceDate:string;code:string|null}[]
   return lines.length === 1 && lines[0]?.code === 'ZERO' &&
     lines[0].serviceDate >= '2026-04-01' && lines[0].serviceDate <= '2026-12-31';
 }
+
+// Both the fictional adapter and the reviewer workspace use these bounded actions.
+// A verified provision establishes which evidence to check, never final liability.
+export const provisionChecks = {
+  BUNDLE: 'VERIFY_RELATED_VISIT',
+  EXCLUSION: 'CHECK_EXCEPTIONS',
+  COST_SHARE: 'CHECK_ACCUMULATORS',
+  MISSING: 'REQUEST_DATED_PROVISION',
+} as const;
+
+export function nextPlanEvidence(rule: PlanReference) {
+  const check = provisionChecks[rule.kind];
+  const drafts = {
+    VERIFY_RELATED_VISIT: ['Request visit evidence', 'Awaiting the related visit record and proof that this service was included.'],
+    CHECK_EXCEPTIONS: ['Request exception evidence', 'Awaiting confirmation that the exclusion applies and any exceptions were checked.'],
+    CHECK_ACCUMULATORS: ['Request accumulator evidence', 'Awaiting dated deductible balances and member responsibility evidence.'],
+  } as const;
+  const [label, draft] = drafts[check];
+  return { check, label, draft, citation: planSummary(rule), instruction: ruleTypes[rule.kind][1] };
+}
