@@ -92,7 +92,9 @@ export function EdiInspector({ profile, identify, evidence }: {
       {file && <button className="claim-button" onClick={reset}>Clear file</button>}
     </div>}
     <p>{evidence?.sourceLabel ?? <>{evidence ? evidence.point.format + ' · Generated evidence' : file ? 'Local test file' : 'Abbreviated ' + format + ' example'} · {outbound ? 'Rezilient → ' + (profile?.partner || 'partner') : (profile?.partner || 'Partner') + ' → Rezilient'}</>} · {segments.length} segments</p>
-    {evidence ? (query || index !== evidence.point.segment - 1 || field !== evidence.point.element) && <button className="claim-button" onClick={() => {
+    {evidence ? <button type="button" className="claim-button"
+      disabled={!query && index === evidence.point.segment - 1 && field === evidence.point.element}
+      onClick={() => {
       jump(evidence.point.segment - 1); inspect(evidence.point.element); search('');
     }}>Return to {position(evidence.point.tag,evidence.point.element)}</button> : <p>Synthetic data only. Files stay in this browser view. Select a segment, then a field to translate it. Empty positions are shown as ∅.</p>}
     {error && <p role="alert">{error}</p>}
