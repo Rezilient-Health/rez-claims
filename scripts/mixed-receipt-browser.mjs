@@ -29,8 +29,29 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         headers: { 'x-synthetic-operator': paging.specialist, 'x-synthetic-run': '1' },
       });
       assert.equal(signIn.status(), 200);
-      await page.goto(origin + '/operations/intake?receipt=' + original.id);
-      await page.locator('summary').filter({hasText:'Claim B · 837P'}).tap();
+      const queueUrl = origin+'/api/mixed-queue';
+      const queueResponse = await page.request.get(queueUrl);
+      assert.equal(queueResponse.status(),200);
+      const snapshot = await queueResponse.json();
+      assert.equal(snapshot.role,paging.specialist);
+      assert.equal(snapshot.rows.length,1);
+      assert.equal(snapshot.rows[0].receipt,original.id);
+      assert.doesNotMatch(JSON.stringify(snapshot),/fingerprint|source|location|system|claimsPatientId/);
+      const detail = await (await page.request.get(origin+'/api/intake/'+original.id)).json();
+      const command = {action:paging.action,claim:snapshot.rows[0].claim,receipt:original.id,
+        fingerprint:detail.claims[1].work.fingerprint,confirmed:true};
+      const headers = {'x-synthetic-run':'1'};
+      assert.equal((await page.request.post(queueUrl,{data:command})).status(),403);
+      assert.equal((await page.request.post(queueUrl,{headers,data:{...command,confirmed:false}})).status(),400);
+      assert.equal((await page.request.post(queueUrl,{headers,data:{...command,fingerprint:'0'.repeat(64)}})).status(),409);
+      await page.goto(origin + '/');
+      const queue = page.getByRole('region',{name:'Mixed-file holds'});
+      await queue.getByRole('button',{name:'Review hold'}).tap();
+      const card = page.getByRole('region',{name:'Specialist follow-up'});
+      await card.waitFor();
+      if (paging.specialist==='finance') await card.getByRole('combobox').selectOption(paging.action);
+      const button = card.getByRole('button',{name:/Send to/});
+      assert.ok(await button.isDisabled());
       const panel = page.getByRole('region',{name:'Specialist review'});
       await panel.getByText(paging.outcome,{exact:true}).waitFor();
       await panel.getByText(paging.specialist === 'pricing' ? 'Rate dates differ' : 'SYN-X · SYN-SOUTH').waitFor();
@@ -38,9 +59,38 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       for (const width of [1280,768,320]) {
         await page.setViewportSize({width,height:840});
         assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         if (process.env.MIXED_SHOTS)
-          await panel.screenshot({path:process.env.MIXED_SHOTS+paging.specialist+width+'.png'});
+          await card.screenshot({path:process.env.MIXED_SHOTS+paging.specialist+width+'.png'});
       }
+      assert.equal(await page.locator('details[data-focused][open]').count(),1);
+      await card.getByRole('checkbox').check();
+      if (paging.specialist==='finance') {
+        await card.getByRole('combobox').selectOption('verify_route');
+        assert.ok(await button.isDisabled());
+        await card.getByRole('combobox').selectOption(paging.action);
+        await card.getByRole('checkbox').check();
+      }
+      await button.tap();
+      await card.getByText(/Requested by/).waitFor();
+      assert.equal((await page.request.post(queueUrl,{headers,data:command})).status(),409);
+      await page.getByRole('button',{name:'Close',exact:true}).tap();
+      await queue.waitFor({state:'detached'});
+      const login = await page.request.post(origin+'/api/session',{
+        headers:{'x-synthetic-operator':paging.recipient,'x-synthetic-run':'1'},
+      });
+      assert.equal(login.status(),200);
+      assert.equal((await page.request.post(queueUrl,{headers,data:command})).status(),403);
+      await page.reload();
+      await queue.getByRole('button',{name:'Review hold'}).tap();
+      await card.getByText(/Requested by/).waitFor();
+      assert.equal(await card.getByRole('button',{name:/Send to/}).count(),0);
+      if (paging.recipient==='admin') {
+        await card.getByRole('link',{name:'Check Reference data'}).tap();
+        await page.waitForURL(/tab=Reference(%20|\+)data/);
+        await page.getByRole('heading',{name:'Reference library'}).waitFor();
+        await page.waitForLoadState('networkidle');
+      } else await card.getByText(/Check the date and site/).waitFor();
       return;
     }
     if (paging) {

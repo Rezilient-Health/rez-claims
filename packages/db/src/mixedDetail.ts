@@ -1,3 +1,4 @@
+import { mixedWork, type Followup } from './mixedRequests.js';
 import { createHash } from 'node:crypto';
 import { ReceivedFile, parseCanonicalClaim, type EmployeeAudit, type Operator, type SiteConfirmation, type MixedEligibility, type SpecialistHold } from '@rez-claims/contracts';
 import { mixedIntake } from '@rez-claims/domain';
@@ -28,7 +29,7 @@ function specialistHold(review: MixedEligibility | undefined, role?: Operator): 
 export async function mixedDetail(
   tx: Prisma.TransactionClient, db: PrismaClient, original: string, receipt: {size: bigint; sha256: string},
   withCoverage: boolean, siteRole?: Operator,
-  write?: {command: SiteConfirmation; employee: EmployeeAudit | undefined},
+  write?: {command: SiteConfirmation; employee: EmployeeAudit | undefined}, followup?: Followup,
 ) {
   // Only reconstruct known generated examples. Never serve arbitrary archive content.
   const example = [mixedExample(), mixedExample(true), familyExample()].find(
@@ -76,11 +77,14 @@ export async function mixedDetail(
       await siteReview(tx, directory, c, claimId, eligibility, siteRole, pending);
       if (pending) recorded = true;
     }
-    rows.push({intake, eligibility: withCoverage ? eligibility : undefined,
+    const request = followup?.request.claim === claimId ? followup : undefined;
+    const follow = eligibility ? await mixedWork(tx, original, claimId, eligibility, siteRole, request) : undefined;
+    if (request && follow?.work) recorded = true;
+    rows.push({intake, ...follow, eligibility: withCoverage ? eligibility : undefined,
       specialistHold: specialistHold(eligibility, siteRole), claimId, claimsPatientId,
       syntheticParties:c.syntheticParties, type:c.type, claimReference:c.claimReference,
       transaction:c.source.transaction, segment:c.source.claimSegment, billedCents:c.billedCents, lines:c.lines});
   }
-  if (write && !recorded) throw Error('STALE');
+  if ((write || followup) && !recorded) throw Error('STALE');
   return ReceivedFile.parse({format:'MIXED_837', envelope: JSON.parse(bytes.toString()).envelope, claims:rows});
 }

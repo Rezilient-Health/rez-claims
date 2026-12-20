@@ -896,3 +896,14 @@ body[data-check-access]::before {
 .receipt-site :is(select, input:not([type=checkbox])) { border: 1px solid #bfd3ef; background: white; border-radius: 8px; padding: 8px; }
 .receipt-site label.site-confirm { grid-template-columns: 20px minmax(0,1fr); align-items: start; }
 .receipt-site input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
+
+.mixed-queue { padding: 16px; }
+.mixed-queue h2 { font-size: 16px; margin: 0 0 10px; }
+.mixed-queue > div {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px; padding: 10px 0; border-top: 1px solid #d6e3f5;
+}
+.mixed-queue span, .mixed-pending { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.mixed-queue small { color: #465e7c; }
+.mixed-pending { background: #eff5ff; padding: 12px; border-radius: 10px; }
+@media (max-width: 520px) { .mixed-queue button { width: 100%; } }

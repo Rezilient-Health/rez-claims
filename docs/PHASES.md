@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1736 Mixed funding and rate exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 Mixed receipt queues and specialist requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -10,7 +10,7 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-Previous work covered service site verification. Review a two-line funding conflict as Finance and an expired rate as Pricing, then verify a documented correction. Next work covers RP-1738 role queues and audited follow-up for mixed receipts.
+Previous work covered mixed funding and rate exceptions. Open a mixed-file hold from the team queue, confirm the evidence and check the handoff in the receiving queue. Next work covers RP-1738 dated replies, reassessment and reporting for mixed-file requests.
 
 - [x] **PM1** — Build the service-date resolver and admin diagram viewer.
 - [x] **PM2** — Verify proposal linking, rejection and comparison history.
@@ -22,7 +22,8 @@ Previous work covered service site verification. Review a two-line funding confl
 - [x] **RP-1735** — Compare per-line enrollment and imported roster evidence for accepted mixed receipts with the individual eligibility checks.
 - [x] **RP-1733 / RP-1736** — Bind verified encounter system and location to the correct mixed claim and service date, then resolve the dated schedule and recheck the route.
 - [x] **RP-1736** — Check mixed funding and route rate exceptions across service lines.
-- [ ] **RP-1738** — Surface mixed receipt holds in role queues and record specialist follow-up against the current evidence.
+- [x] **RP-1738** — Surface mixed receipt holds in role queues and record specialist follow-up against the current evidence.
+- [ ] **RP-1738** — Record the dated reply from the receiving team, verify the resulting corrections and expose the history for reporting.
 - [x] **RP-1790** — Guide Pricing through the allowance discrepancy using the recorded comparison and the fee schedule.
 - [x] **RP-1737** — Compare dated written balances with the service period and verified provision. Keep the claim held through Pricing review.
 - [x] **RP-1738** — Separate link, add, correction, clarification and withdrawal. Show the next evidence action and owner in the review queue.

@@ -10,7 +10,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
+  MixedQueue, MixedRequest, SiteConfirmation, EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding, PlanImpact, PlanDecisionEvidence, planDecisionCsv,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -118,6 +118,8 @@ export function createApiServer(
   intake?: {
     exerciseStatus?(): Promise<{ state: string; attempt: number }>;
     requestExercise?(restage?: number): Promise<void>;
+    mixedQueue?(role: Operator): Promise<MixedQueue>;
+    requestMixed?(input: MixedRequest, role: Operator, employee?: EmployeeAudit): Promise<void>;
     confirmSite?(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit): Promise<void>;
     detail?(id: string, withCoverage?: boolean, siteRole?: Operator): Promise<ReceivedFile | null>;
     list(): Promise<IntakeResponse['receipts']>;
@@ -819,6 +821,38 @@ export function createApiServer(
       }
       if (request.method === 'GET' && request.url === '/api/status')
         return send(200, createFrameworkStatus());
+      if (path === '/api/mixed-queue') {
+        if (!MixedQueue.shape.role.safeParse(role).success) return send(403,{error:'permission_denied'});
+        if (request.method === 'GET') {
+          if (!intake?.mixedQueue) return send(503,{error:'intake_unavailable'});
+          try {
+            const result = await readForSession(intake.mixedQueue(role));
+            if (!result) return;
+            const queue = MixedQueue.parse(result.data);
+            if (queue.role !== role) throw Error('ROLE_CHANGED');
+            return send(200,queue);
+          } catch { return send(409,{error:'unverified_evidence'}); }
+        }
+        if (request.method !== 'POST') return send(405,{error:'invalid_method'});
+        if (role !== 'finance' && role !== 'pricing') return send(403,{error:'permission_denied'});
+        if (!intake?.requestMixed) return send(503,{error:'intake_unavailable'});
+        if (request.headers['content-type'] !== 'application/json' || request.headers['x-synthetic-run'] !== '1')
+          return send(403,{error:'synthetic_only'});
+        let body = '';
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 2048) return send(413,{error:'too_large'});
+        }
+        let command: MixedRequest;
+        try { command = MixedRequest.parse(JSON.parse(body)); }
+        catch { return send(400,{error:'invalid_request'}); }
+        if (!(await maySubmit())) return;
+        try {
+          await intake.requestMixed(command,role,attribution);
+          if (!(await currentAccess())) return send(401,{error:'unauthorized'});
+          return send(200,{recorded:true});
+        } catch { return send(409,{error:'evidence_changed'}); }
+      }
       if (path === '/api/service-site') {
         if (request.method !== 'POST') return send(405, {error:'invalid_method'});
         if (!['sandbox','reviewer','benefits'].includes(role)) return send(403, {error:'permission_denied'});

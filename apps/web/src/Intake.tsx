@@ -1,3 +1,4 @@
+import { MixedFollowup, FollowupHistory } from './MixedFollowup.js';
 import { ReceiptEligibility, ReceiptHold } from './ReceiptEligibility.js';
 import { PatientLinkEvidence } from './PatientLinkEvidence.js';
 import { FileAnalysis, useReceivedFile } from './ReceiptExplorer.js';
@@ -231,6 +232,7 @@ export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; ex
 type Receipt = IntakeResponse['receipts'][number];
 
 export function FileDetail({
+  focusClaim,
   canBrowse,
   row,
   original,
@@ -238,6 +240,7 @@ export function FileDetail({
   dismiss,
 }: {
   canBrowse: boolean;
+  focusClaim?: string;
   row: Receipt | Pick<Receipt, 'id'>;
   original?: Receipt | undefined;
   openOriginal?: () => void;
@@ -258,6 +261,16 @@ export function FileDetail({
   const c = file?.claim;
   const patientId = file?.patientLinkProblems || file?.recordedClaimDiffers ? null : file?.claimsPatientId;
   const [patient, choosePatient] = useState('');
+  const focused = mixed?.claims.find(item=>item.claimId===focusClaim);
+  useEffect(()=>{
+    if (!focused) return;
+    const element = ref.current?.querySelector<HTMLDetailsElement>('details[data-focused]');
+    if (element) {
+      element.open=true;
+      element.querySelector('summary')?.focus({preventScroll:true});
+      element.querySelector('summary')?.scrollIntoView({block:'center'});
+    }
+  },[focused?.claimId]);
   const people = new Map(
     mixed?.claims.map((item) => [
       item.claimsPatientId,
@@ -342,7 +355,7 @@ export function FileDetail({
           {mixed.claims
             .filter((c) => !patient || c.claimsPatientId === patient)
             .map((claim) => (
-              <details key={claim.segment}>
+              <details key={claim.segment} data-focused={focusClaim===claim.claimId || undefined}>
                 <summary>
                   Claim {claim.claimReference} · {claim.type} · {money(claim.billedCents)}
                   {claim.syntheticParties && (
@@ -364,7 +377,9 @@ export function FileDetail({
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
                 {claim.specialistHold && <ReceiptHold review={claim.specialistHold} />}
-                {claim.eligibility && <ReceiptEligibility review={claim.eligibility} receipt={row.id} claim={claim.claimId} />}
+                {claim.priorRequests && <FollowupHistory entries={claim.priorRequests} />}
+                {claim.work && (claim.work.options.length > 0 || claim.work.requests.length > 0) && <MixedFollowup key={claim.work.fingerprint} work={claim.work} recipient={!!claim.eligibility} receipt={row.id} claim={claim.claimId} />}
+                {claim.eligibility && <ReceiptEligibility assigned={!!claim.work} review={claim.eligibility} receipt={row.id} claim={claim.claimId} />}
                 <FileAnalysis file={mixed} segment={claim.segment} />
                 {claim.syntheticParties && (
                   <>

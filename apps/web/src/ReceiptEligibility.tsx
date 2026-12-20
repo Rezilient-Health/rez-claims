@@ -38,10 +38,10 @@ export function ReceiptHold({ review }: { review: SpecialistHold }) {
 
 type Origin = { receipt: string; claim: string };
 
-export function ReceiptEligibility({ review, receipt, claim }: Origin & { review: MixedEligibility }) {
+export function ReceiptEligibility({ review, receipt, claim, assigned }: Origin & { review: MixedEligibility; assigned?:boolean }) {
   return (
     <section className="receipt-eligibility" aria-label="Dated eligibility">
-      <small>Current comparison · Next team · {review.owner}</small>
+      <small>{assigned ? 'Original finding' : 'Current comparison · Next team'} · {review.owner}</small>
       <strong>{review.outcome}</strong>
       <span>{next[review.outcome]}</span>
       {review.lines.map(({lineNo, date, group, plan, roster, evidence, issue, routes, site}) => (

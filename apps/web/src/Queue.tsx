@@ -1,3 +1,4 @@
+import { MixedQueuePanel } from './MixedQueue.js';
 import { patientLinkSummary } from './PatientLinkEvidence.js';
 import { useWorkspaceEvidence } from './commandAccess.js';
 import { receiptAge, ReceiptAge } from './ReceiptAge.js';
@@ -209,6 +210,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
           </button>
         ))}
       </div>
+      <MixedQueuePanel key={data.role} role={data.role} team={team} />
       {team !== homeTeam && ['benefits', 'pricing'].includes(data.role) && (
         <button
           className="link"

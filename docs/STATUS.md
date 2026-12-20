@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1736 Mixed funding and rate exceptions · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 Mixed receipt queues and specialist requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 20, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,18 +10,28 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1733 Service site verification and dated rate comparison |
-| Current item | RP-1736 Mixed funding and rate exceptions |
+| Previous item | RP-1736 Mixed funding and rate exceptions |
+| Current item | RP-1738 Mixed receipt queues and specialist requests |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1736-mixed-rate-holds / 14caf8a |
-| Scope / paths | RP-1736 · File intake, mixed receipt comparisons and read-only specialist views. |
-| Next concrete step | Review a two-line funding conflict as Finance and an expired rate as Pricing, then verify a documented correction |
-| Next item in phase | RP-1738 role queues and audited follow-up for mixed receipts |
-| Next queued package | RP-1738 role queues and audited follow-up for mixed receipts |
+| Branch / base | work/rp-1738-specialist-queue / e72e6e8 |
+| Scope / paths | RP-1738 · Team queues, original receipt, confirmed verification request and append-only audit. |
+| Next concrete step | Open a mixed-file hold from the team queue, confirm the evidence and check the handoff in the receiving queue |
+| Next item in phase | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
+| Next queued package | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 315 checks passed. Isolated mixed receipt checks covered split funding, missing and expired schedules, missing, tied and zero rates, role visibility, correction and duplicate history. Specialist layouts checked at 320, 768 and 1280 pixels. |
+| Verification | 315 checks passed. Mixed receipt tests covered the role handoff, stale and concurrent requests, immutable audit and previous evidence. Browser coverage includes 320, 768 and 1280 pixels. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 20 · RP-1738 · Mixed receipt requests
+
+The Review queue lists current mixed-file holds for the signed-in team. Review hold opens the affected claim on its original receipt. Finance requests route verification from Admin or a site check from Benefits. Pricing requests a schedule check from Admin or a written zero-payment policy from Benefits. Each handoff requires an explicit confirmation and creates one immutable request and audit event per evidence version. It never creates a payment or external message.
+
+An evidence change triggers a new comparison on read. Earlier requests remain visible to their participating teams. Mixed-file requests currently support internal handoff and site correction. Dated replies, configuration amendments and reporting are pending. The [intake diagram](workflows/intake.md) awaits approval. The extra routes used for these checks are isolated fixtures.
+
+## December 20 · RP-1720 · Report validation
+
+[PR #44](https://github.com/Rezilient-Health/rez-claims/pull/44) passed both report checks and merged to main as `52af2b2`. [Post-merge validation](https://github.com/Rezilient-Health/rez-claims/actions/runs/50661058283) started after the pre-fix run on `329745e`, which was cancelled as superseded. Main validation on `3546487` failed when the cross-tab test searched for employee access on public Demo. Both report tests now change sessions in Operations and the registered report test verifies Demo isolation after sign-out. Both tests passed locally, including cancellation of a pending export on role change. The workflow selects them for affected PRs. [PR #42](https://github.com/Rezilient-Health/rez-claims/pull/42) and [PR #43](https://github.com/Rezilient-Health/rez-claims/pull/43) passed GitHub validation. The #43 merge landed on the intermediate branch after #42 merged into main. The queue change includes the missing rate checks.
 
 ## December 20 · RP-1736 · Mixed funding and rate exceptions
 
@@ -55,7 +65,7 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 122 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 513 commits through `14caf8a`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 124 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 516 commits through `c61f798` across the CI and feature branches. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. Updates to RP-1788, RP-1789, RP-1790 and RP-1738 after this cutoff await daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
