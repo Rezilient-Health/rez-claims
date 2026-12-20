@@ -13,7 +13,8 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
   await store.command({...base,version:first.version,operation:'ESCALATE',note:'Verify provider.'},'reviewer');
   const initial = await current();
   const receive = {...base,version:initial.version, note:rosterNotes.PENDING,
-    rosterStep:{version:'SYN-ROSTER-B',step:'RECEIVED',confirmed:true}};
+    rosterStep:{method:'MANUAL',provider:'1234567893',step:'RECEIVED',confirmed:true,
+      periods:[{start:'2026-01-01',end:'2026-03-31'}]}};
   for(const role of ['admin','finance','observer','pricing','reviewer'])
     await assert.rejects(store.command(receive,role));
   const receipts = createReceiptStore(lab.url);
@@ -37,6 +38,8 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await open();
     await box.getByText(/Specialist finding saved/).waitFor();
     assert.equal(await button('Investigate with AI').count(),0);
+    assert.deepEqual(await box.locator('summary').allTextContents(),['Updated provider roster','Escalation and notes']);
+    assert.ok(await box.locator('details + details').count());
     if (process.env.ROSTER_SHOTS) await box.screenshot({path:process.env.ROSTER_SHOTS+'saved.png'});
     await box.getByRole('link',{name:'Back to review queue'}).click();
     await page.waitForURL(url=>url.pathname==='/');
@@ -54,22 +57,24 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     const draft = page.getByLabel('Specialist note',{exact:true});
     await draft.fill('Checking the service date.');
     await button('Back to roster review').click();
-    await box.getByRole('combobox').selectOption('SYN-ROSTER-B');
-    assert.ok(await button('Receive sample roster').isDisabled());
+    await box.getByLabel('Effective from').fill('2026-01-01');
+    await box.getByLabel('Through').fill('2026-03-31');
+    assert.ok(await button('Record roster response').isDisabled());
     await button('Resume follow-up').click();
     assert.equal(await draft.inputValue(),'Checking the service date.');
     await button('Discard draft').click();
     await box.getByRole('link',{name:'Back to review queue'}).waitFor();
     assert.equal((await current()).version,recorded.version);
-    await box.getByRole('combobox').selectOption('SYN-ROSTER-B');
+    await box.getByLabel('Effective from').fill('2026-01-01');
+    await box.getByLabel('Through').fill('2026-03-31');
     assert.equal(await box.getByLabel(/Discard my unsaved/).count(),0);
-    await button('Receive sample roster').click();
+    await button('Record roster response').click();
     await button('Confirm and save finding').waitFor();
     const waiting = await current();
     await assert.rejects(store.command({...base,version:waiting.version, operation:'RETURN',
       confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Done.'},'benefits'));
     await assert.rejects(store.command({...receive,version:waiting.version,
-      rosterStep:{...receive.rosterStep,step:'CHECKED'},note:rosterNotes.RECHECK_PROVIDER},'benefits'));
+      rosterStep:{version:waiting.updates.at(-1).roster_record.version,confirmed:true,step:'CHECKED'},note:rosterNotes.RECHECK_PROVIDER},'benefits'));
     await open();
     for (const width of [1440,768,430,390,320]) {
       await page.setViewportSize({width,height:900});
@@ -86,7 +91,10 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await page.setViewportSize({width:1440,height:900});
     await open();
     await box.getByText('Roster reviewed').waitFor();
-    assert.equal(await box.locator('option[value="SYN-ROSTER-B"]').count(),0);
+    await box.getByLabel('Effective from').fill('2026-01-01');
+    await box.getByLabel('Through').fill('2026-03-31');
+    await box.getByText(/already reviewed/).waitFor();
+    assert.ok(await button('Record roster response').isDisabled());
     await button('Audit trail').click();
     await page.getByRole('dialog').getByText('Benefits confirmed roster review').waitFor();
     const checked = await current();
@@ -95,15 +103,37 @@ await browserSandbox(lab => stage(lab, 1, async ({store, ids:[batch]}) => {
     await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND roster_record IS NOT NULL",[first.id]), /immutable/);
     assert.equal(checked.updates.at(-1).roster_record.result,'REQUEST_ROSTER');
     await assert.rejects(store.command({...receive,version:checked.version},'benefits'));
-    for(const [version,outcome] of [['SYN-ROSTER-C','CONFLICT'],['SYN-ROSTER-A','RECHECK_PROVIDER']]){
-      const step = {...receive.rosterStep,version};
-      await store.command({...receive,version:(await current()).version,rosterStep:step},'benefits');
-      const check = {...base,version:(await current()).version,rosterStep:{...step,step:'CHECKED'},note:rosterNotes[outcome]};
+    await page.keyboard.press('Escape');
+    const upload = box.locator('input[type=file]');
+    await upload.setInputFiles({name:'provider.csv',mimeType:'text/csv',
+      buffer:Buffer.from('provider,npi,start,end\nSYN-P,0000000006,2026-01-01,2026-12-31')});
+    await box.getByText(/Use a CSV/).waitFor();
+    assert.ok(await button('Record roster response').isDisabled());
+    for(const outcome of ['CONFLICT','RECHECK_PROVIDER']){
+      if(outcome==='CONFLICT') await upload.setInputFiles({name:'provider.csv',mimeType:'text/csv',
+        buffer:Buffer.from('provider,npi,start,end\nSYN-P,1234567893,2026-01-01,2026-09-30\nSYN-P,1234567893,2026-02-01,2026-11-30')});
+      else await upload.setInputFiles('fixtures/provider/roster.csv');
+      await button('Remove CSV').waitFor();
+      await button('Record roster response').click();
+      await button('Confirm and save finding').waitFor();
+      await box.getByText(rosterNotes[outcome]).waitFor();
+      const response = await current();
+      const record = response.updates.at(-1).roster_record;
+      assert.equal(record.method,'CSV');
+      const check = {...base,version:response.version,rosterStep:{version:record.version,
+        step:'CHECKED',confirmed:true},note:rosterNotes[outcome]};
       const results = await Promise.allSettled([store.command(check,'benefits'),store.command(check,'benefits')]);
       assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
       assert.equal((await current()).updates.at(-1).roster_record.result,outcome);
+      await open();
     }
     await open();
+    await box.locator("p").filter({hasText:/One active entry found/}).waitFor();
+    await box.getByText(/Original roster/).waitFor();
+    assert.equal(await page.getByText('Why this was escalated').count(),0);
+    await box.getByText('Escalation and notes').click();
+    assert.equal(await box.getByText('Review confirmed',{exact:true}).count(),3);
+    await box.getByText('Escalation and notes').click();
     const note = page.getByLabel('Specialist note',{exact:true});
     assert.match(await note.inputValue(), /Recheck the provider/);
     await page.getByLabel(/I reviewed the claim evidence/).check();

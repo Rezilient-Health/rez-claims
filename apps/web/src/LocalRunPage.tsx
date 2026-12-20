@@ -965,7 +965,6 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         JSON.stringify(c.review),
                       ].join('-')}
                       manualZero={!!manualZero}
-                      localRoster={!batch.s3Demo}
                       guidedZero={manualZero && !!canAssist && assistance.enabled}
                       enabled={showAssistance && assistance.enabled}
                       claim={c}

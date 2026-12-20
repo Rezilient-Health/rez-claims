@@ -1,9 +1,11 @@
+import { human } from './ReviewReason.js';
 import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QueueNavigation } from './queueNavigation.js';
-import { ReplyVersion, rosterNotes, rosterOutcome, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
+import { RosterPeriods, providerPeriodsCsv, rosterNotes, rosterOutcome, type LocalCommand, type LocalRuns } from '@rez-claims/contracts';
 
-export function ProviderReply({claim, disabled, submit, hasDraft, savedFinding, write}: {
+export function ProviderReply({billingNpi, claim, disabled, submit, hasDraft, savedFinding, write}: {
+  billingNpi: string;
   claim: LocalRuns[number]['claims'][number];
   disabled: boolean;
   hasDraft: boolean;
@@ -14,32 +16,58 @@ export function ProviderReply({claim, disabled, submit, hasDraft, savedFinding, 
   const { back } = useContext(QueueNavigation);
   const records = claim.updates.flatMap(u => u.roster_record ?? []);
   const last = records.at(-1);
+  const received = last && claim.updates.find(u => u.roster_record?.version === last.version &&
+    u.roster_record.step === 'RECEIVED');
+  const stamp = (at:string) => new Date(at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
+  const method = (value?:string) => value === 'CSV' ? 'Provider CSV' :
+    value === 'MANUAL' ? 'Entered by Benefits' : 'Earlier sample';
   const pending = last?.step === 'RECEIVED';
-  const choices = ReplyVersion.options.filter(v => !records.some(r => r.version === v));
-  const [selected, select] = useState('');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [extract, setExtract] = useState<{start:string; end:string}[]>();
+  const [error, setError] = useState('');
+  const [reading, setReading] = useState(false);
+  const periods = RosterPeriods.safeParse(extract ?? [{start,end}]).data;
+  const duplicate = periods && records.some(r => JSON.stringify(r.periods) === JSON.stringify(periods));
+  const ready = periods && !duplicate && !reading && !error;
+  async function load(file: File) {
+    setReading(true);
+    setError('');
+    setStart('');
+    setEnd('');
+    setExtract(undefined);
+    try {
+      if (file.size > 2048) throw Error();
+      setExtract(RosterPeriods.parse(providerPeriodsCsv(await file.text(),billingNpi)));
+    } catch {
+      setError('Use a CSV with up to three distinct, valid periods for this billing NPI. Check the header and dates.');
+    } finally {
+      setReading(false);
+    }
+  }
   const [discard, allowDiscard] = useState(false);
   const [confirmed, confirm] = useState(false);
-  const result = pending ? rosterOutcome(last.periods,last.date) : 'PENDING';
+  const result = pending ? rosterOutcome(last.periods,last.date) : last?.result ?? 'PENDING';
   const save = () => submit({
     id:claim.id, version:claim.version, action:'review_update', operation:'NOTE', owner:'BENEFITS',
-    rosterStep:{version:pending ? last.version : ReplyVersion.parse(selected),
-      step:pending ? 'CHECKED' : 'RECEIVED', confirmed:true}, note:rosterNotes[result],
+    rosterStep:pending ? {version:last.version,step:'CHECKED',confirmed:true}
+      : {step:'RECEIVED',provider:billingNpi,periods:periods!,method:extract?'CSV':'MANUAL',confirmed:true}, note:rosterNotes[pending ? result : 'PENDING'],
   });
   return <section className="zero-decision provider-reply" aria-label="Provider roster response">
     <strong>{pending ? 'Compare provider evidence' : last ? 'Roster reviewed' : 'Benefits · Provider roster'}</strong>
     {!last && <span>{savedFinding ? 'Specialist finding saved. ' : ''}
-      Compare a dated roster response when it arrives. The claim stays with Benefits.</span>}
+      Enter the provider’s effective dates or load a roster CSV.</span>}
     {last && <>
-      <small>{last.version} · Simulated response</small>
-      {pending ? <>
+      <small>{method(last.method)}{received && ' · Received ' + stamp(received.at)}</small>
         <div className="provider-source">
           <strong>837 line {last.line} · {last.date}</strong>
           <span>Billing NPI · {last.provider}</span>
           <span>Original roster · No active match</span>
         </div>
         <strong>Updated roster · {last.provider}</strong>
-        {last.periods.map(p => <span key={p.end}>{p.start} – {p.end}</span>)}
+        {last.periods.map(p => <span key={p.start+p.end}>{p.start} – {p.end}</span>)}
         <p>{rosterNotes[result]}</p>
+        {pending && <>
         <label className="zero-confirm">
           <input type="checkbox" checked={confirmed} disabled={disabled}
             onChange={e=>confirm(e.target.checked)} />
@@ -48,33 +76,61 @@ export function ProviderReply({claim, disabled, submit, hasDraft, savedFinding, 
         <button className="run-button" disabled={disabled || !confirmed} onClick={save}>
           Confirm and save finding
         </button>
-      </> : <p>{rosterNotes[last.result]}</p>}
+        </>}
     </>}
-    {!pending && last?.result !== 'RECHECK_PROVIDER' && choices.length > 0 && <details open={!!savedFinding || !!last || hasDraft}>
-      <summary>Simulate a roster response</summary>
-      <label>Sample reply
-        <select value={selected} disabled={disabled} onChange={e=>select(e.target.value)}>
-          <option value="">Choose a sample</option>
-          {choices.map(v=><option key={v} value={v}>{v} · {v === 'SYN-ROSTER-A' ?
-            'Active' : v === 'SYN-ROSTER-B' ? 'Expired' : 'Overlapping'}</option>)}
-        </select>
-      </label>
+    {!pending && last?.result !== 'RECHECK_PROVIDER' && (
+    <details className="roster-section" open={savedFinding || !!last || hasDraft}>
+      <summary>Updated provider roster</summary>
+      <div className="roster-body">
+        <span>Billing NPI · {billingNpi}<br />Service date · {claim.submission?.lines[0]?.serviceDate}</span>
+        {extract ? <>
+          {extract.map(p=><strong key={p.start+p.end}>{p.start} – {p.end}</strong>)}
+          <button className="claim-button" disabled={disabled} onClick={()=>setExtract(undefined)}>Remove CSV</button>
+        </> : <>
+          <div className="roster-dates">
+            <label>Effective from<input type="date" value={start} disabled={reading || disabled}
+              onChange={e=>{setError(''); setStart(e.target.value);}} /></label>
+            <label>Through<input type="date" value={end} disabled={reading || disabled}
+              onChange={e=>{setError(''); setEnd(e.target.value);}} /></label>
+          </div>
+          {start && end && !periods && <span role="alert">The end date must be on or after the start date.</span>}
+          <label className="claim-button roster-file">Load provider CSV
+            <input type="file" accept=".csv,text/csv" disabled={reading || disabled}
+              onChange={e=>{const file=e.target.files?.[0]; e.target.value=''; if(file) void load(file);}} />
+          </label>
+          <small>CSV header · provider,npi,start,end</small>
+          {error && <span role="alert">{error}</span>}
+        </>}
+        {duplicate && <span role="alert">These dates were already reviewed. See Escalation and notes.</span>}
       {hasDraft && <label className="zero-confirm">
         <input type="checkbox" checked={discard} onChange={e=>allowDiscard(e.target.checked)} />
         <span>Discard my unsaved follow-up when receiving this roster.</span>
       </label>}
-      <button className="run-button" disabled={!selected || disabled || (hasDraft && !discard)} onClick={save}>Receive sample roster</button>
-    </details>}
+      <button className="run-button" disabled={!ready || disabled || (hasDraft && !discard)} onClick={save}>Record roster response</button>
+      </div>
+    </details>)}
+      <details className="roster-section">
+        <summary>Escalation and notes</summary>
+        <div className="roster-body">
+          {[...claim.updates].reverse().filter(u=>u.action === 'ESCALATE' || u.action === 'NOTE').map(u=>{
+            const r = u.roster_record;
+            return <div key={u.revision} className="roster-event">
+              <strong>{r ? r.step === 'RECEIVED' ? 'Roster received' : 'Review confirmed'
+                : u.action === 'ESCALATE' ? 'Referral to ' + human(u.owner) : 'Specialist note'}</strong>
+              <small>{stamp(u.at)} · {u.acting_role === 'REVIEWER' ? 'Claims Review' : human(u.acting_role ?? u.owner)}</small>
+              {r?.step === 'RECEIVED' ? <>
+                <span>{method(r.method)} · NPI {r.provider}</span>
+                {r.periods.map(p=><span key={p.start+p.end}>{p.start} – {p.end}</span>)}
+              </> : <span>{u.note}</span>}
+            </div>;
+          })}
+        </div>
+      </details>
     {!pending && last?.result !== 'RECHECK_PROVIDER' && <>
       <button type="button" className="claim-button" disabled={disabled}
         onClick={write}>{hasDraft ? 'Resume follow-up' : 'Write follow-up'}</button>
       {!hasDraft && <Link className="claim-button" to={back}>Back to review queue</Link>}
-      <details>
-        <summary>Escalation and notes</summary>
-        {claim.updates.filter(u => u.action === 'ESCALATE' || u.action === 'NOTE').map(u =>
-          <p key={u.revision}><strong>{u.action === 'ESCALATE' ? 'Referral' : 'Note'} · {new Date(u.at).toLocaleString()}</strong><br />{u.note}</p>)}
-      </details>
     </>}
-    <small>Local simulation only. The original roster and payment hold stay in place.</small>
+    <small>Synthetic data only. Payment stays on hold.</small>
   </section>;
 }

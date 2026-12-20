@@ -76,6 +76,7 @@ export function Escalation({
   const handoff = comments.at(-1) ?? request;
   return (
     <section className="escalation-case" aria-label="Escalation request">
+      {rosterFinding !== 'RECHECK_PROVIDER' && <>
       <h3>{manualZero ? (canResolve ? human(claim.owner!) + ' · Zero payment' :
         'Waiting for ' + human(claim.owner ?? 'REVIEWER')) : 'Why this was escalated'}</h3>
       <div className="escalation-wait">
@@ -116,6 +117,7 @@ export function Escalation({
             {u.note}
           </p>
         ))}
+      </>}
       </>}
       {canResolve && benefitCheck && !planPending(plan) && (
         plan === 'VERIFY' ? <p>Section Blue verified for this sample. Return the finding to Claims Review. Payment stays held.</p>

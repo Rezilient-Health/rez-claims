@@ -266,7 +266,7 @@ try {
     await row.getByRole('button', { name: 'Review ' + kind }).click();
     await verifyPatient();
   }
-  await p.goto(root + '/demo/intake');
+  await p.goto(root + '/operations/intake');
   await p.getByLabel('Search receipt ID').waitFor();
   await checkResizing(p, p.locator('.intake'));
   await p.goto(root + '/operations');

@@ -223,7 +223,7 @@ Expand **Other claims for this patient** in the details, claim flow or Pipeline.
 
 For local submissions, administrators and sandbox users can choose **View patient history across runs** from **Claim evidence → Patient and coverage**, the 837 receipt or the 835 match panel. The registry shows the selected claim first, followed by the patient's other claims. **Review claim** returns to the corresponding run. A missing or ambiguous link leaves the profile closed. The link uses an opaque claim ID.
 
-The 24 walkthrough claims represent two visits each for 12 fictional people. Their DEMO-PT identifiers belong only to the presentation. **Demo → File intake** and **Operations → Patients** use the separate local receipt registry. To show dependents sharing subscriber coverage, open the synthetic family receipt and change **Claims for** between Avery and Riley. Patient IDs remain distinct.
+The 24 walkthrough claims represent two visits each for 12 fictional people. Their DEMO-PT identifiers belong only to the presentation. **Demo → File intake** uses those walkthrough claims. **Operations → Files** and **Operations → Patients** use the separate local receipt registry. To show dependents sharing subscriber coverage, open the synthetic family receipt and change **Claims for** between Avery and Riley. Patient IDs remain distinct.
 
 For each reviewer-visible workflow change, update the relevant Demo screens and synthetic walkthrough together. Exercise the queue, claim actions, documents, and narrow-window layout in the isolated browser suite. Preserve saved walkthrough progress and keep simulated actions separate from Operations.
 

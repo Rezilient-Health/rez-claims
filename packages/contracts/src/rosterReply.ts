@@ -1,27 +1,30 @@
 import { z } from 'zod';
 
-// Immutable synthetic replies, scoped to the original missing-provider fixture.
-// Never reuse these version identifiers for different evidence.
-export const replies = {
-  'SYN-ROSTER-A': ['2026-12-31'],
-  'SYN-ROSTER-B': ['2026-03-31'],
-  'SYN-ROSTER-C': ['2026-10-31','2026-12-31'],
-} as const;
-export const ReplyVersion = z.enum(['SYN-ROSTER-A','SYN-ROSTER-B','SYN-ROSTER-C']);
-export const RosterStep = z.strictObject({
-  version: ReplyVersion, step:z.enum(['RECEIVED','CHECKED']), confirmed:z.literal(true),
-});
+// Existing inspections keep their original A/B/C identifiers. New replies
+// are identified by the server from the provider and normalized periods.
+const ReplyVersion = z.string().regex(/^SYN-ROSTER-(?:[ABC]|[a-f0-9]{64})$/);
+const Period = z.strictObject({start:z.iso.date(),end:z.iso.date()}).refine(p=>p.start<=p.end);
+export const RosterPeriods = z.array(Period).min(1).max(3)
+  .transform(rows=>rows.sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)))
+  .refine(rows=>new Set(rows.map(p=>p.start+'/'+p.end)).size===rows.length);
+export const RosterStep = z.discriminatedUnion('step',[
+  z.strictObject({step:z.literal('RECEIVED'), provider:z.string().regex(/^\d{10}$/),
+    periods:RosterPeriods, method:z.enum(['CSV','MANUAL']), confirmed:z.literal(true)}),
+  z.strictObject({step:z.literal('CHECKED'), version:ReplyVersion, confirmed:z.literal(true)}),
+]);
 export type RosterStep = z.infer<typeof RosterStep>;
-export const RosterRecord = RosterStep.extend({
+export const RosterRecord = z.strictObject({
+  version:ReplyVersion, step:z.enum(['RECEIVED','CHECKED']), confirmed:z.literal(true),
+  method:z.enum(['CSV','MANUAL']).optional(),
   source:z.string().length(64), roster:z.uuid(), line:z.int().positive(), date:z.iso.date(),
   result:z.enum(['PENDING','RECHECK_PROVIDER','REQUEST_ROSTER','CONFLICT']),
-  periods:z.array(z.strictObject({start:z.iso.date(),end:z.iso.date()})),
+  periods:RosterPeriods,
   instruction:z.string(), event:z.uuid(), employee:z.uuid().nullable(),
-  provider:z.literal('1234567893'),
+  provider:z.string().regex(/^\d{10}$/),
 });
 export type RosterRecord = z.infer<typeof RosterRecord>;
 export const rosterNotes = {
-  PENDING: 'Simulated provider roster received. Benefits must inspect the dated response.',
+  PENDING: 'Provider roster received. Benefits must inspect the dated response.',
   RECHECK_PROVIDER: 'One active entry found. Request a provider recheck before releasing the hold.',
   REQUEST_ROSTER: 'No active entry found. Request a corrected roster for the service date.',
   CONFLICT: 'Overlapping entries found. Benefits must clarify the authoritative entry.',

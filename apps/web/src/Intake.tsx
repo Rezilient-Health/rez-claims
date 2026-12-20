@@ -9,7 +9,7 @@ import { label as reasonLabel, human, notes } from './ReviewReason.js';
 import { money } from './demoModel.js';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { IntakeResponse } from '@rez-claims/contracts';
 import { Icon } from './Icon.js';
 
@@ -138,9 +138,6 @@ export function Intake({ canBrowse, exercise = false }: { canBrowse: boolean; ex
                 </span>
                 <h3>No files received yet</h3>
                 <p>Receipts appear here after the worker verifies each archived copy.</p>
-                <Link className="link" to="/demo">
-                  Explore the demo queue <Icon name="next" />
-                </Link>
               </div>
             ) : !visible.length ? (
               <p className="empty">
@@ -435,7 +432,7 @@ export function FileDetail({
       {file && (
         <>
           <p>
-            <strong>{file.format === '837' ? 'S3 demo · 837' : 'Local run · JSON with 837'}</strong>{' '}
+            <strong>{file.format === '837' ? 'S3 exchange · 837' : 'Local run · JSON with 837'}</strong>{' '}
             · {file.scenario} · {human(file.state)} {file.reasons.map(reasonLabel).join(', ')}
           </p>
           {file.patientLinkProblems && <PatientLinkEvidence claim={file} receipt />}

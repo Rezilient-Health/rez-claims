@@ -220,7 +220,7 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
   for (const u of c.updates) {
     const team = human(u.owner);
     const title = u.roster_record ? (u.roster_record.step === 'CHECKED'
-      ? 'Benefits confirmed roster review' : 'Simulated roster received') : u.note.startsWith(planPrefix) ? 'Plan evidence · ' + team :
+      ? 'Benefits confirmed roster review' : u.roster_record.method ? 'Provider roster received' : 'Simulated roster received') : u.note.startsWith(planPrefix) ? 'Plan evidence · ' + team :
       u.action === 'RETURN'
         ? 'Resolved and returned to review'
         : u.action === 'ASSIGN'
@@ -240,8 +240,8 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
         <>
           {u.roster_record && <div>
             <strong>{u.roster_record.version} · Line {u.roster_record.line}</strong>
-            <p>Service date · {u.roster_record.date}</p>
-            {u.roster_record.periods.map(p => <p key={p.end}>{p.start} – {p.end}</p>)}
+            <p>{u.roster_record.method === 'CSV' ? 'Provider CSV · ' : u.roster_record.method ? 'Manual entry · ' : ''}Service date · {u.roster_record.date}</p>
+            {u.roster_record.periods.map(p => <p key={p.start+p.end}>{p.start} – {p.end}</p>)}
             <small>{u.roster_record.instruction} · {u.roster_record.event}</small>
           </div>}
           {u.action === 'RETURN' && (u.confirmation ? (

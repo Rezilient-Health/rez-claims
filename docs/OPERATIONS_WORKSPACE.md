@@ -1,6 +1,6 @@
 # Claims operations
 
-Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake continues to show shared synthetic receipts.
+Open [Operations](http://127.0.0.1:4311/operations) for synthetic work. [Demo](http://127.0.0.1:4311/demo) still uses the separate walkthrough history. The default landing page is Review queue. Demo → File intake shows only the walkthrough submissions.
 
 ## Verify an original 837
 
@@ -34,7 +34,7 @@ In the local sandbox, open **Operations → Files → View all receipts** and se
 
 The **Simulated response** section shows what the recorded intake result would mean for this exercise. A 999 preview covers structural checks. A TA1 preview shows a rejected interchange when different content reuses the control. An identical resend creates no second response. A 277CA requires separate claim edits, which these examples do not perform. **Response withheld** means Intake needs to review the evidence. Nothing is sent to FinThrive.
 
-If a staged file disappears, select **Restage missing files**. If staging is blocked, have the local operator inspect the inbound folder before retrying. The worker preserves conflicting files. These actions are available only in the sandbox. Demo → File intake can inspect the results.
+If a staged file disappears, select **Restage missing files**. If staging is blocked, have the local operator inspect the inbound folder before retrying. The worker preserves conflicting files. These actions are available only in the sandbox. Operations → Files → View all receipts can inspect the results.
 
 ## Exception review
 

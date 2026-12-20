@@ -11,7 +11,8 @@ After refreshing the local app, run `node scripts/local-review-smoke.mjs` agains
 Start Docker Desktop and run `docker compose --profile app up -d --build --wait` from the repository root. This starts PostgreSQL, applies the local receipt migration, and starts the worker, API and web app. Docker keeps the services running after the terminal closes. All local files must be synthetic.
 
 - [Review queue](http://127.0.0.1:4311/) and [Activity](http://127.0.0.1:4311/activity) share the same synthetic history as their Demo counterparts.
-- [Demo → File intake](http://127.0.0.1:4311/demo/intake) refreshes every ten seconds from `GET /api/intake`. It shows receipt IDs, arrival times, sizes and duplicate links. No filenames, hashes or claim contents reach the page.
+- [Demo → File intake](http://127.0.0.1:4311/demo/intake) shows the walkthrough 837 records.
+- [Operations → File intake](http://127.0.0.1:4311/operations/intake) refreshes every ten seconds from `GET /api/intake`. It shows receipt IDs, arrival times, sizes and duplicate links. No filenames, hashes or claim contents reach the page.
 - [Demo](http://127.0.0.1:4311/demo) opens Pipeline with Received claims, Payments and Outbound. It also includes the review queue and [Activity](http://127.0.0.1:4311/demo/activity). The claim walkthrough reads and writes only `/api/preview` using the existing review_data volume. It works without PostgreSQL when running the web and API alone.
 - For a local intake exercise, after installing dependencies and building, run `node scripts/intake-smoke.mjs`. It writes two uniquely named synthetic text files with identical bytes to the worker volume. Both files and receipts remain available for inspection. Select **View original** on the duplicate to find the first receipt.
 

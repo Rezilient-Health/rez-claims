@@ -27,7 +27,6 @@ export function LocalGuidance({
   enabled,
   manualZero,
   guidedZero,
-  localRoster,
   role,
   disabled,
   submit,
@@ -39,7 +38,6 @@ export function LocalGuidance({
   enabled: boolean;
   manualZero: boolean;
   guidedZero: boolean;
-  localRoster: boolean;
   role: Operator;
   disabled: boolean;
   submit: (command: Update) => void;
@@ -78,7 +76,8 @@ export function LocalGuidance({
         id: claim.id, version: claim.version, note,
       })} />
     ) : null;
-  const rosterCase = localRoster && claim.scenario === 'unknown-provider' && claim.escalated &&
+  const billingNpi = claim.submission?.billingNpi;
+  const rosterCase = !!billingNpi && claim.submission?.lines.length === 1 && claim.escalated &&
     claim.owner === 'BENEFITS' && canResolve && claim.claim === 'HELD' &&
     claim.reasons.length === 1 && claim.reasons[0] === 'PROVIDER_NOT_ON_LIST';
   const reply = rosterCase && claim.updates.flatMap(u => u.roster_record ?? []).at(-1);
@@ -90,7 +89,7 @@ export function LocalGuidance({
     u.action === 'ESCALATE' || u.action === 'RETURN' || (u.action === 'NOTE' && u.owner === 'BENEFITS')
   )?.action === 'NOTE';
   const optionalNote = rosterFlow && (!reply || reply.result !== 'RECHECK_PROVIDER');
-  const providerPanel = rosterFlow && <ProviderReply claim={claim} disabled={disabled}
+  const providerPanel = rosterFlow && billingNpi && <ProviderReply billingNpi={billingNpi} claim={claim} disabled={disabled}
     submit={submit} write={() => setWriting(true)} hasDraft={!!followUp.trim()} savedFinding={!!providerFinding} />;
   if (reply && reply.step === 'RECEIVED') return blocked ? <p role="alert">{blocked}</p> : providerPanel;
   if (optionalNote && writing) return <section className="zero-decision provider-reply" aria-label="Benefits follow-up">

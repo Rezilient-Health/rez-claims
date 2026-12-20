@@ -412,6 +412,7 @@ export const LocalRuns = z.array(
           .object({
             type: z.enum(['837P', '837I']),
             claimReference: z.string(),
+            billingNpi: z.string().regex(/^\d{10}$/).optional(),
             billedCents: z.int(),
             source: z.object({
               interchange: z.string(),

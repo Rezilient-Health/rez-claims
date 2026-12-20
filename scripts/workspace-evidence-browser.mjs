@@ -86,7 +86,7 @@ await browserSandbox((lab) =>
         );
       const button = (name) => page.getByRole('button', { name, exact: true });
       await signIn('admin');
-      await page.goto(root + '/demo/intake');
+      await page.goto(root + '/operations/intake');
       const open = () => page.getByText(claim.receipt, { exact: true }).tap();
       await held('**/api/intake/' + claim.receipt, 'admin', open);
       await page.locator('.received-file').waitFor({ state: 'detached' });

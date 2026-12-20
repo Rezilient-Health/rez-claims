@@ -17,25 +17,25 @@ The unit of work is one unresolved decision on one claim revision. A reviewer sh
 
 **Provider example.** A failed dated roster check identifies the affected 837 line. Claims Review can confirm a referral to Benefits. Benefits verifies externally and records the dated response internally. The external organization has no application access. A saved finding stays with the specialist until an explicit return. A roster that contradicts the flag requires source verification. A missing match alone cannot establish eligibility, authorization to pay or a denial.
 
-The `nextComparison` policy accepts only one distinct, unexamined source version for a supported comparison. It returns the allowed read and two possible next steps. Local Benefits can record a simulated roster response. The other comparisons still lack additional sources.
+The `nextComparison` policy accepts only one distinct, unexamined source version for a supported comparison. It returns the allowed read and two possible next steps. Local Benefits can record a dated roster response. The other comparisons still lack additional sources.
 
 The current checks use the local claim snapshot and recorded findings. No model reads the claim. Operations → Tests hosts the optional, isolated [model evaluation lab](CLAIMS_AUTOMATION.md#optional-model-analysis). A fictional example cannot add evidence to a claim. Demo remains scripted.
 
 ## Benefits roster inspection in Local Claims
 
-Open **Unknown provider** in a local run and escalate to Benefits. The assigned Benefits specialist can use **Simulate a roster response** with assistance on or off. Each sample represents an offline response for that billing provider only. After a specialist finding is saved, the response selector opens automatically. **Back to review queue** leaves the claim held with Benefits. **Write follow-up** is optional. **Back to roster review** retains unsaved text in memory for the current claim revision. Resume or discard it before receiving a response. Leaving the claim or refreshing clears unsaved text.
+Escalate **Unknown provider** to Benefits. With assistance on or off, Benefits can record effective dates from an offline response or load a [synthetic CSV](../fixtures/provider/roster.csv). The browser reads up to 2 KB with header `provider,npi,start,end`, one synthetic provider, the submitted billing NPI and one to three distinct inclusive date ranges. Only structured periods and provider evidence reach the service. The original file stays in the browser.
 
-Receipt opens the comparison. Benefits checks the 837 line, original gap, provider number and effective periods before confirming the finding.
+The action panel shows the source, receipt time, affected 837 line, billing NPI, service date, original gap and updated periods. Compare the evidence before confirming the finding. **Escalation and notes** lists earlier responses and reviews newest first. Follow-up is optional. Resume or discard a draft before recording a response. Unsaved text lasts only for the current claim revision in memory.
 
-| Sample | Finding | Next action |
-| --- | --- | --- |
-| B | Expired before service | Keep with Benefits and request corrected dates offline |
-| C | Two active entries | Keep with Benefits and clarify which entry applies |
-| A | One active entry | Verify the editable handoff, confirm separately and return to Claims Review for a provider recheck |
+| Active entries on service date | Next action |
+| --- | --- |
+| None | Keep with Benefits and request corrected dates offline |
+| Multiple | Keep with Benefits and clarify which entry applies |
+| One | Verify the editable handoff, confirm separately and return to Claims Review for a provider recheck |
 
-For a full rehearsal, use B, C and then A. A confirmed active match ends sample intake. Checks use deterministic inclusive dates. The server [plans the comparison](../packages/db/src/rosterReply.ts) under the claim lock and revalidates the original source and role. Separate immutable receipt and inspection records retain the original source digest, roster identifier, reply version, periods, line and event. **Audit trail** shows the records. **Export review confirmations** includes both actions and excludes free-text follow-up.
+The [server](../packages/db/src/rosterReply.ts) checks role and evidence under the claim lock. Repeated periods cannot start another review. Receipt and confirmation each retain the original source digest, roster identifier, response version, periods, line and event in **Audit trail**. **Export review confirmations** excludes free-text follow-up.
 
-The local scenario has one service line and three fixed responses. It does not update the shared roster, validate a partner file, rerun eligibility or clear a hold. No external account, transfer of claim data to a model or outbound request is involved. The comparison lab below remains isolated.
+This path covers one held service line with only a missing provider. It leaves the shared roster and payment hold intact. Eligibility reprocessing and partner file approval remain open. Demo uses separate walkthrough records.
 
 ## Running a second comparison in the lab
 

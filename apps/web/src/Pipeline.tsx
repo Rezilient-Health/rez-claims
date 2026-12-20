@@ -251,9 +251,9 @@ function Detail({
   );
 }
 
-export function Pipeline({ claims }: { claims: Claim[] }) {
+export function Pipeline({ claims, intake = false }: { claims: Claim[]; intake?: boolean }) {
   const [params, setParams] = useSearchParams();
-  const requested = params.get('view');
+  const requested = intake ? 'received' : params.get('view');
   const view: View = requested === 'payments' || requested === 'outbound' ? requested : 'received';
   const [filter, search] = useState(params.get('claim') ?? '');
   function setFilter(value: string) {
@@ -364,7 +364,7 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
   const outbound = view === 'outbound';
   return (
     <div className="pipeline">
-      <div className="pipe-views" role="group" aria-label="Pipeline views">
+      {!intake && <div className="pipe-views" role="group" aria-label="Pipeline views">
         {(['received', 'payments', 'outbound'] as const).map((key) => (
           <button key={key} aria-pressed={view === key} onClick={() => change(key)}>
             <span>
@@ -376,12 +376,12 @@ export function Pipeline({ claims }: { claims: Claim[] }) {
             <b>{lists[key].length}</b>
           </button>
         ))}
-      </div>
+      </div>}
       <section className="panel">
         <div className="tools">
           <div>
-            <h2>{labels[view]}</h2>
-            <p>{descriptions[view]}</p>
+            <h2>{intake ? 'File intake' : labels[view]}</h2>
+            <p>{intake ? 'Open a Demo submission to inspect the 837 and submitted services.' : descriptions[view]}</p>
           </div>
           <label>
             <Icon name="search" />

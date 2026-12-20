@@ -6,6 +6,10 @@ Start with the current item in [Status](docs/STATUS.md), its [phase checklist](d
 
 Keep Status, the checklist and the README summary aligned. Record the previous item, active item and status, next concrete action and next item in the phase. Include the branch, scope, verification results, outstanding decisions and blockers in the handoff. Preserve dated evidence. Use `awaiting_review` until required human acceptance is recorded.
 
+## Workspace boundaries
+
+Treat every surface outside Demo as a production workflow under development. Drive actions from the assigned role and supplied evidence. Keep scripted outcomes in Demo and fixtures in test tooling. Share presentation and rules where useful. Separate receipt sources, actions, history and preference keys. Check both mobile and desktop views and verify that opening Demo never requests Operations receipts.
+
 ## Claim processing
 
 - FinThrive submits the 837. Archive and verify the original bytes before parsing. Preserve the original through corrections, retries and reprocessing. Return the 835 to FinThrive through the configured outbound exchange.

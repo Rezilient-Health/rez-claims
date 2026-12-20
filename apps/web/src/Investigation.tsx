@@ -12,7 +12,6 @@ import './investigation.css';
 
 // Deployment policy takes precedence over a browser preference.
 const guidanceAllowed = (import.meta.env.VITE_CLAIMS_ASSISTANCE ?? 'on') === 'on';
-const storageKey = 'rez-claims:synthetic-guidance';
 const aliases = new Map([
   ['Potential duplicate', 'POTENTIAL_DUPLICATE'],
   ['Eligibility gap', 'NOT_ELIGIBLE_ON_DOS'],
@@ -20,15 +19,16 @@ const aliases = new Map([
   ['Rate missing', 'CODE_NOT_ON_SCHEDULE'],
   ['Manual review', 'MANUAL_REVIEW'],
 ]);
-function preference() {
+function preference(storageKey: string) {
   try {
     return localStorage.getItem(storageKey) !== 'off';
   } catch {
     return true;
   }
 }
-export function useAssistance() {
-  const [enabled, setEnabled] = useState(() => guidanceAllowed && preference());
+export function useAssistance(demo = false) {
+  const storageKey = demo ? 'rez-claims:demo-guidance' : 'rez-claims:synthetic-guidance';
+  const [enabled, setEnabled] = useState(() => guidanceAllowed && preference(storageKey));
   if (!guidanceAllowed) return { enabled: false, control: null };
   const control = (
     <div className="ai-controls">
@@ -58,7 +58,7 @@ export function useAssistance() {
 }
 
 export function InvestigationPreview({ reasons, claim }: { reasons: string[]; claim: Claim }) {
-  const { enabled, control } = useAssistance();
+  const { enabled, control } = useAssistance(true);
   if (!reasons.some((r) => Object.hasOwn(guides, aliases.get(r) ?? r))) return null;
   return (
     <>

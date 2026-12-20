@@ -91,7 +91,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         .getByText(/6 claims/)
         .waitFor();
       await page.keyboard.press('Escape');
-      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      await page.goto(origin + '/operations/intake?receipt=' + familyId);
       const dialog = page.getByRole('dialog');
       const filter = dialog.getByLabel('Claims for');
       await checkResizing(page, dialog);
@@ -127,7 +127,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(await registry.locator('article').count(), 5);
       assert.equal(await registry.getByText('Avery Example').count(), 0);
       await checkPhonePanel(page, registry);
-      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      await page.goto(origin + '/operations/intake?receipt=' + familyId);
       await filter.selectOption({ label: 'Avery Example (1)' });
       await dialog.locator('summary').tap();
       await dialog.getByText('Patient · Subscriber').waitFor();
@@ -146,7 +146,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         headers: { 'x-synthetic-operator': 'reviewer', 'x-synthetic-run': '1' },
       });
       assert.equal(signIn.status(), 200);
-      await page.goto(origin + '/demo/intake?receipt=' + familyId);
+      await page.goto(origin + '/operations/intake?receipt=' + familyId);
       await filter.selectOption({ label: 'Avery Example (1)' });
       await dialog.locator('summary').tap();
       await dialog.getByText('Patient · Subscriber').waitFor();
@@ -156,7 +156,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       assert.equal(reads, 0);
       return;
     }
-    await page.goto(origin + '/demo/intake?receipt=' + original.id);
+    await page.goto(origin + '/operations/intake?receipt=' + original.id);
     await page.getByRole('dialog').getByText('3 claims · $1,250.00 billed').waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -193,7 +193,7 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
     const altered = await intake.detail(original.id);
     altered.claims[1].lines[0].sourceSegment = altered.claims[0].lines[0].sourceSegment;
     await page.route('**/api/intake/' + original.id, route => route.fulfill({ json: altered }));
-    await page.goto(origin + '/demo/intake?receipt=' + original.id);
+    await page.goto(origin + '/operations/intake?receipt=' + original.id);
     await page.locator('summary').filter({ hasText: 'Claim B · 837P' }).tap();
     await page.getByRole('button', { name: 'View line 1 in 837' }).tap();
     const blocked = page.getByRole('dialog', { name: 'Received 837' });

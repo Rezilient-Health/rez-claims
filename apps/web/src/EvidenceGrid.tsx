@@ -10,8 +10,7 @@ import {
 
 const defaultOrder = ['review-checks', 'identity', 'rates'] as const;
 export type Kind = (typeof defaultOrder)[number];
-const key = 'claims.evidence-order.v1';
-function preference(): Kind[] {
+function preference(key: string): Kind[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (
@@ -35,8 +34,9 @@ type Controls = {
 };
 export const GridControls = createContext<Controls | null>(null);
 
-export function EvidenceGrid({ children }: { children: ReactNode }) {
-  const [order, setOrder] = useState(preference);
+export function EvidenceGrid({ children, demo = false }: { children: ReactNode; demo?: boolean }) {
+  const key = demo ? 'claims.demo-evidence-order.v1' : 'claims.evidence-order.v1';
+  const [order, setOrder] = useState(() => preference(key));
   const [drag, setDrag] = useState<{
     from: Kind;
     target?: Kind;

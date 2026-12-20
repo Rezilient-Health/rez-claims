@@ -72,3 +72,13 @@ export function parseRoster(input: unknown): Roster {
   if (!result.success) throw new Error('INVALID_ROSTER_SNAPSHOT');
   return result.data;
 }
+
+// Single-provider extracts may contain competing entries. Keep them visible
+// for Benefits instead of admitting them as an authoritative roster.
+export function providerPeriodsCsv(text: string, billingNpi: string) {
+  if (text.length > 2048) throw Error('INVALID_PROVIDER_EXTRACT');
+  const entries = z.array(provider).min(1).max(3).parse(rows(text,'provider,npi,start,end'));
+  if (entries.some(e=>e.npi !== billingNpi || e.provider !== entries[0]!.provider))
+    throw Error('PROVIDER_MISMATCH');
+  return entries.map(({start,end})=>({start,end}));
+}

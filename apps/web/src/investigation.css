@@ -536,6 +536,40 @@
 .zero-decision.provider-reply > button {
   margin: 0;
 }
-.provider-reply details[open] label {
-  margin: 12px 0;
+.run-detail .zero-decision.provider-reply > details.roster-section {
+  background: #f0f6ff;
+  border: 1px solid #cedfff;
+  border-radius: 10px;
+  min-width: 0;
 }
+.provider-reply .roster-section > summary {
+  background: transparent;
+  border: 0;
+  color: #174bd1;
+}
+.provider-reply .roster-body {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  padding: 12px;
+  gap: 10px;
+  border-top: 1px solid #d8e6ff;
+}
+.provider-reply .roster-body :is(label,small,p,button) { margin: 0; }
+.provider-reply .roster-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,136px),1fr));
+  gap: 8px;
+}
+.provider-reply .roster-dates :is(label,input) { min-width: 0; width: 100%; box-sizing: border-box; }
+.provider-reply .roster-dates input { padding: 6px; font: inherit; font-weight: 400; min-height:44px; }
+.provider-reply label.roster-file { position: relative; display: grid; place-items: center; cursor: pointer; }
+.provider-reply label.roster-file:focus-within { outline: 2px solid #174bd1; }
+.provider-reply .roster-file input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.provider-reply .roster-body label.roster-file {
+  border: 1px solid #aac4fa;
+  color: #174bd1;
+  background: white;
+  border-radius: 8px;
+}
+.provider-reply .roster-event { display:grid; gap: 4px; }
+.provider-reply .roster-event + .roster-event { border-top:1px solid #d8e6ff; padding-top:10px; }

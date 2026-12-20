@@ -732,7 +732,7 @@ export function createLocalClaims(
         if (!prior || prior.version !== version) throw Error('STALE');
         comparison = { current, prior, finding, ...(reassesses ? { reassesses } : {}) };
       } else if (Object.values(priorNotes).includes(note)) throw Error('INVALID_REVIEW_UPDATE');
-      if (c.scenario === 'unknown-provider' && c.escalated && c.owner === 'BENEFITS' && !command.rosterStep) {
+      if (c.reasons.includes('PROVIDER_NOT_ON_LIST') && c.escalated && c.owner === 'BENEFITS' && !command.rosterStep) {
         const history = await tx.local_review_actions.findMany({where:{claim_id:id},orderBy:{revision:'desc'}});
         const latest = history.find(u=>u.roster_record);
         const record = latest?.roster_record as RosterRecord | undefined;
@@ -744,7 +744,7 @@ export function createLocalClaims(
       if (command.rosterStep || command.investigation) {
         if (command.rosterStep && (command.investigation || command.planCheck || command.prior ||
             operation !== 'NOTE' || owner !== 'BENEFITS' || !c.escalated || c.owner !== owner ||
-            c.scenario !== 'unknown-provider' || c.batch.s3_demo || c.claim_state !== 'HELD' ||
+            c.claim_state !== 'HELD' ||
             c.reasons.length !== 1 || c.reasons[0] !== 'PROVIDER_NOT_ON_LIST' ||
             c.remit_state !== 'NONE')) throw Error('INVALID_REVIEW_UPDATE');
         const historyChecks = await checkedUpdates(tx, [id]);
