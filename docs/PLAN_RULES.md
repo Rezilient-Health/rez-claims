@@ -2,7 +2,7 @@
 
 **Claims Review or Benefits owns the case end to end.** An internal employee contacts the designated plan authority outside the platform, obtains written evidence and records it internally. The external party has no interactive account. The sample plan administrator is a placeholder until the employer identifies its authorized source. FinThrive handles exchange. File exchange does not convey authority to change a plan.
 
-See the proposed [version-controlled plan manager](PLAN_MANAGER.md) for the shared lookup, change request, approval and recheck workflow.
+See the local [version-controlled plan manager](PLAN_MANAGER.md) for the shared lookup, change request, approval and recheck workflow.
 
 ## What the reviewer does
 
@@ -29,6 +29,12 @@ For synthetic testing, use plan ALPHA, section B-5, version V2, January 1 throug
 These categories guide internal review. No automated benefit calculation, change to a fee schedule, denial or release of funds follows verification. Benefits signs the return to Claims Review separately. Claims Review can record missing evidence or refer a rate dispute to Pricing. The claim audit and review export retain the entry, correction and verification events.
 
 AI can suggest the missing comparison and next check. A reviewer makes every selection. The optional model lab receives only a fixed fictional example. No notes, source documents or external replies are submitted to the model. Manual mode uses the same actions and confirmation checks. Demo remains a separate scripted presentation.
+
+## Supporting evidence after verification
+
+Claims Review records a request for the evidence required by the provision. When a written reply arrives, enter its synthetic source reference, receipt date, service date and matching provision details. Confirm receipt, then compare the reply in a separate step. The application checks metadata. The reviewer must read the underlying source and confirm the finding.
+
+Dispute incomplete or conflicting replies. Keep the same request and use a new source reference for each correction. The receipt date must be on or after the preceding receipt and no later than today. The audit trail preserves each response and decision. Confirming support moves the case to **Policy disposition pending**. Payment remains held and no 835 is created.
 
 ## Coverage inventory
 
@@ -59,6 +65,6 @@ Baseline sources are the [14 local intake cases](../packages/contracts/src/local
 
 ## Before shared rule publication
 
-A verified reference is structured evidence on one claim. There is no active rule editor or shared plan-rule registry today. A future version needs an immutable source reference, issuer, received date, internal verifier, plan and group, service scope, dates, version and superseded version. Store the source securely outside free text. Validate overlaps and run an impact preview before a separately authorized internal publisher can activate a version. Confirm who may publish and whether independent approval is required. Production benefit adjudication remains outside the current launch scope per the [handoff](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md).
+A verified reference is structured evidence on one claim. The local plan manager tracks versions and impact comparisons separately. Production publication still requires an immutable source reference, issuer, received date, internal verifier, plan and group, service scope, dates, version and superseded version. Store the source securely outside free text. Validate overlaps and run an impact preview before a separately authorized internal publisher can activate a version. Confirm who may publish and whether independent approval is required. Production benefit adjudication remains outside the current launch scope per the [handoff](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md).
 
 Prioritize source capture and scope (P03–P06), follow-up ownership (P07–P08) and complete zero-dollar disposition (P10–P14) before automating closure. Do not let the administrative workflow override the payment hold.

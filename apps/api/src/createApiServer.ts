@@ -927,7 +927,7 @@ export function createApiServer(
           let body = '';
           for await (const chunk of request) {
             body += chunk;
-            if (body.length > 512) return send(413, { error: 'too_large' });
+            if (body.length > 1024) return send(413, { error: 'too_large' });
           }
           let value: unknown;
           try {
@@ -935,6 +935,9 @@ export function createApiServer(
           } catch {
             return send(400, { error: 'invalid_request' });
           }
+          // Dated replies include the original request and verified provision IDs.
+          if (body.length > 512 && !(value && typeof value==='object' && 'supportCheck' in value))
+            return send(413,{error:'too_large'});
           const input = LocalCommand.safeParse(value);
           if (!input.success) return send(400, { error: 'invalid_request' });
           if (!allowed(role, input.data.action)) return send(403, { error: 'permission_denied' });
