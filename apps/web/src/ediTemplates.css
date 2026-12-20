@@ -76,9 +76,6 @@
   .x12-viewer .edi-tabs .claim-button {min-width:0;padding-inline:6px}
   .x12-viewer .edi-tabs button:nth-child(n+4) {grid-column:1/-1}
 }
-.edi-evidence {width:min(1060px,96vw);max-width:96vw;max-height:92dvh;margin:auto;padding:clamp(10px,2vw,22px);color:var(--rez-primary);border:1px solid #cbd9e8;border-radius:16px;overscroll-behavior:contain}
-.edi-evidence::backdrop {background:rgb(0 26 58 / 44%)}
-.edi-evidence>.edi-summary {position:sticky;top:0;z-index:1}
 .edi-evidence>label {margin:14px 0;grid-template-columns:minmax(0,1fr)}
 .edi-comparison .claim-button {min-width:0;white-space:normal;overflow-wrap:anywhere}
 

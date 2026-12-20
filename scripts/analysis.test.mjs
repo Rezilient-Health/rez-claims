@@ -149,3 +149,29 @@ test('plan comparisons skip repeated or equivalent evidence and fail closed on c
   }
   assert.deepEqual(await comparePlan('bundle',{complete:()=>new Promise(()=>{})},5),manual);
 });
+
+test('allowance comparison requires new contract evidence, complete citations and a supported review action', async()=>{
+  const { compareAllowance } = await import('./analysis/compare-allowance.mjs');
+  let calls=0;
+  const correct = {finding:'SCHEDULE',action:'CHECK_RATE',citations:['TERMS-A','RATE-B','REPLY-C']};
+  const adapter = result=>({complete:async request=>{
+    calls++;
+    assert.deepEqual(Object.keys(request.evidence),['service','day','contract','schedule','written']);
+    assert.equal(request.version,'claims-allowance-v1');
+    return JSON.stringify(result);
+  }});
+  for (const key of ['unavailable','inspected'])
+    assert.equal((await compareAllowance(key,adapter(correct))).kind,'SKIP');
+  assert.equal((await compareAllowance({notes:'not allowed'},adapter(correct))).kind,'MANUAL');
+  assert.equal(calls,0);
+  const proposal=await compareAllowance('schedule-gap',adapter(correct));
+  assert.equal(proposal.proposal.requiresReview,true);
+  assert.equal(proposal.proposal.owner,'PRICING');
+  const other={...correct,finding:'RESPONSE',action:'CHECK_SOURCE'};
+  assert.equal((await compareAllowance('response-gap',adapter(other))).kind,'PROPOSAL');
+  for (const invalid of [other,{...correct,action:'PAY'},{...correct,citations:['RATE-B','RATE-B','REPLY-C']},
+    {...correct,comment:'unexpected'}])
+    assert.equal((await compareAllowance('schedule-gap',adapter(invalid))).kind,'MANUAL');
+  assert.equal((await compareAllowance('third-amount',adapter(correct))).kind,'MANUAL');
+  assert.equal((await compareAllowance('schedule-gap',{complete:()=>new Promise(()=>{})},5)).kind,'MANUAL');
+});

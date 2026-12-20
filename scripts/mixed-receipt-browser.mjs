@@ -177,12 +177,35 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await viewer.getByText('8 · LX · Service line').waitFor();
       await viewer.getByText('LX01 · Line number').waitFor();
       await checkPhonePanel(page, viewer);
+      const originalSize = page.viewportSize();
+      for (const width of [1210, 768, 320]) {
+        await page.setViewportSize({ width, height: 860 });
+        const frame = await viewer.boundingBox();
+        const close = viewer.getByRole('button', { name: 'Close analysis' });
+        const anchor = await close.boundingBox();
+        for (const tag of ['ISA', 'CLM', 'LX']) {
+          await viewer.locator('.x12-list button').filter({ has: page.getByText(tag, { exact: true }) }).first().tap();
+          await viewer.locator('.x12-inspect > strong').filter({ hasText: ' · ' + tag + ' · ' }).waitFor();
+          assert.deepEqual(await viewer.boundingBox(), frame);
+          await viewer.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+          assert.deepEqual(await close.boundingBox(), anchor);
+          assert.ok(await close.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }));
+          await viewer.evaluate((el) => { el.scrollTop = 0; });
+        }
+      }
+      await page.setViewportSize(originalSize);
       await viewer.getByRole('searchbox').fill('CLM');
       await viewer.locator('.x12-list button').first().tap();
       await viewer.getByText('Return to LX01').tap();
       await viewer.getByText('8 · LX · Service line').waitFor();
       await viewer.getByText('Close analysis').tap();
       await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      assert.equal(await dialog.getByRole('button', { name: 'View line 2 in 837' }).evaluate(
+        (el) => el === document.activeElement,
+      ), true);
       await dialog.getByText('Transaction 02 · Claim segment 11').waitFor();
       assert.equal(await dialog.locator('pre').count(), 0);
       await checkPhonePanel(page, dialog);

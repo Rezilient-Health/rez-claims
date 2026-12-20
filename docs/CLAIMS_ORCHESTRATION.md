@@ -10,10 +10,17 @@ The unit of work is one unresolved decision on one claim revision. A reviewer sh
 | --- | --- |
 | Wrong role | Show the owner and wait. Withhold the draft. |
 | Missing, stale, inconsistent or competing evidence | Show the blocker and route to manual review. |
+| Confirmed allowance differs from the schedule | Show source, entry, service date and difference to Pricing. Verify the dated contract before choosing a correction. |
+| Schedule discrepancy recorded | Keep the claim with Pricing. Show Operations the linked comparison action. Suppress repeated guidance. |
+| Written allowance disputed | Return the original request and response to Claims Review for correction without repeating plan verification. |
 | Pricing returned a zero finding | Continue to plan evidence. Keep payment held. |
 | Existing specialist draft or saved finding | Resume the current task. Preserve typed text. |
 | Supported reason with a matching owner | Show the affected lines, one proposed action and its draft. |
 | No supported action | Preserve manual controls. |
+
+**Allowance example.** A written allowance can be positive even when the plan share is zero. Both review modes use the same pricing evidence and require the specialist to choose and confirm a finding. The optional check is local. It cannot determine which source is wrong. The service verifies the original submission, acknowledgments, roster, schedule and current response again before recording a decision. A source correction retains the request and requires a distinct written reply.
+
+The [allowance comparison lab](../scripts/analysis/compare-allowance.mjs) accepts only fixed fictional examples. A separate contract adds a third citation. Missing or previously inspected terms skip the adapter. Mismatched citations, contradictory actions, disagreements among all three amounts and timeouts fall back to manual review. This exercise does not connect to Operations or a live provider.
 
 **Provider example.** A failed dated roster check identifies the affected 837 line. Claims Review can confirm a referral to Benefits. Benefits verifies externally and records the dated response internally. The external organization has no application access. A saved finding stays with the specialist until an explicit return. A roster that contradicts the flag requires source verification. A missing match alone cannot establish eligibility, authorization to pay or a denial.
 

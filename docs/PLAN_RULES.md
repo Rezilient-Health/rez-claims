@@ -46,6 +46,10 @@ A positive allowance, matching member responsibility and zero calculated plan sh
 
 If the written allowance differs from the claim price, Claims Review can confirm the discrepancy and send the held claim to Pricing. Pricing can compare the written allowance and schedule. A confirmed comparison never authorizes final disposition or changes a payment.
 
+### Pricing decisions
+
+Check the dated contract against the schedule entry and written response. For a schedule discrepancy, confirm the finding to keep the case with Pricing and surface **Compare corrected schedule** for Operations. The comparison uses a separate linked run. If the contract supports the recorded rate, confirm the service and rate, then **Return for clarification**. Claims Review records a new response on the same request. Both outcomes preserve the original evidence and payment hold.
+
 ## Coverage inventory
 
 Baseline sources are the [14 local intake cases](../packages/contracts/src/localRun.ts), [Demo walkthrough checks](../scripts/demo-scenarios.mjs), [benefits lab](../apps/web/src/BenefitLab.tsx), [employer matrix](EMPLOYER_SCENARIOS.md) and [plan review drill](../scripts/plan-rule-browser.mjs). “Partial” indicates a sample or isolated test exists but the complete claim pathway is missing. “Gap” indicates a new end-to-end scenario is needed. This is a review of current pilot scope, not an exhaustive payer policy catalog.

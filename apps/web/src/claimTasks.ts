@@ -132,18 +132,23 @@ function workflowTasks(
     CORRECT: 'Verify correction', DRAFT: 'Verify written provision',
     REJECT: 'Correct plan reference', VERIFY: c.escalated ? 'Return verified finding' : 'Check supporting evidence',
   }[plan];
+  const step = local ? current?.support_record?.step : c.supportStep;
+  const pricingTask = step === 'PRICE_REVIEW' ? 'Compare written allowance' :
+    step === 'RATE_DISPUTE' ? 'Schedule correction pending' : undefined;
   if (c.escalated)
     return [
       task(
         'Escalation',
         c.owner === 'PRICING' ? 'pricing' : c.owner === 'BENEFITS' ? 'benefits' : 'reviewer',
-        planTask ?? 'Review escalation',
+        pricingTask ?? planTask ?? 'Review escalation',
       ),
+      ...(step === 'RATE_DISPUTE' ? [task('Escalation','admin','Compare corrected schedule')] : []),
     ];
   if (needsPricingRecovery(c)) return [task('Review', 'admin', 'Review failed pricing job')];
   if (c.claim === 'HELD') {
-    const step = local ? current?.support_record?.step : c.supportStep;
     const actions = {
+      PRICE_REVIEW:'Review allowance', RATE_DISPUTE:'Schedule correction pending',
+      SOURCE_DISPUTE:'Obtain corrected allowance',
       REQUEST: 'Awaiting written evidence',
       RECEIVE: 'Compare evidence response',
       DISPUTE: 'Awaiting corrected evidence',

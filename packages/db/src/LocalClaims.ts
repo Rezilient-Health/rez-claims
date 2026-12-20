@@ -701,10 +701,24 @@ export function createLocalClaims(
         throw Error('INVALID_REVIEW_UPDATE');
       let planRecord: PlanRecord | undefined;
       let supportRecord: SupportRecord | undefined;
+      if (!command.supportCheck && c.escalated && c.owner === 'PRICING' && c.reasons.includes('ZERO_PAY_REVIEW')) {
+        const current = await tx.local_review_actions.findUnique({
+          where: { claim_id_revision: { claim_id:id, revision:c.version } },
+          select: { support_record:true },
+        });
+        if (current?.support_record) throw Error('INVALID_REVIEW_UPDATE');
+      }
       if (command.supportCheck) {
+        const stage = command.supportCheck.step;
+        const referral = stage === 'PRICE_REVIEW';
+        const correction = stage === 'RATE_DISPUTE';
+        const clarify = stage === 'SOURCE_DISPUTE';
+        const pricingCase = referral || correction || clarify;
         if (command.planCheck || command.prior || command.rosterStep || command.investigation ||
-            command.supportCheck.confirmed !== true || operation !== 'NOTE' ||
-            c.escalated || c.owner !== 'REVIEWER' || owner !== 'REVIEWER' ||
+            command.supportCheck.confirmed !== true || operation !== (referral ? 'ESCALATE' : clarify ? 'RETURN' : 'NOTE') ||
+            c.escalated !== (correction || clarify) || c.owner !== (correction || clarify ? 'PRICING' : 'REVIEWER') ||
+            owner !== (referral || correction ? 'PRICING' : 'REVIEWER') ||
+            (clarify && confirmedReview !== 'SERVICE_RATE') ||
             c.claim_state !== 'HELD' || c.reasons.length !== 1 || c.reasons[0] !== 'ZERO_PAY_REVIEW' ||
             c.payment_state !== 'NONE' || c.remit_state !== 'NONE' ||
             c.documents.some(d=>d.kind === '835' || !d.sent_at)) throw Error('INVALID_REVIEW_UPDATE');
@@ -712,8 +726,21 @@ export function createLocalClaims(
         await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
         const review=LocalReview.parse(c.review);
         if (review.total!==0 || !review.eligible) throw Error('REPRICE_REQUIRED');
-        supportRecord=await recordPlanSupport(tx,id,c.version,parseCanonicalClaim(c.canonical).lines,
-          command.supportCheck,note,employee?.employeeId ?? null);
+        const canonical = parseCanonicalClaim(c.canonical);
+        let pricing: SupportRecord['pricing'];
+        if (pricingCase) {
+          const { schedule, reference } = await verifiedSchedule(tx,batch_id,review.schedule);
+          const roster = await verifiedRoster(tx,reference,review.roster);
+          const fresh = priceLocal(canonical, [], roster, schedule);
+          const line = review.lines[0];
+          if (JSON.stringify(LocalReview.parse(fresh.review)) !== JSON.stringify(review) ||
+              fresh.holds.length !== 1 || fresh.holds[0] !== 'ZERO_PAY_REVIEW' ||
+              review.lines.length !== 1 || !line?.entryId || line.paid !== 0)
+            throw Error('REPRICE_REQUIRED');
+          pricing = {schedule:review.schedule, entry:line.entryId, code:line.code, priced:line.paid};
+        }
+        supportRecord=await recordPlanSupport(tx,id,c.version,canonical.lines,
+          command.supportCheck,note,employee?.employeeId ?? null,pricing);
       } else if (Object.values(supportNotes).some(text=>text===note)) {
         throw Error('INVALID_REVIEW_UPDATE');
       } else if (command.planCheck) {
@@ -891,7 +918,7 @@ export function createLocalClaims(
           entity: 'local_claim',
           entity_id: id,
           actor: 'simulated ' + actingRole.toLowerCase(),
-          action: supportRecord ? 'PLAN_SUPPORT_' + supportRecord.step : planRecord ? 'PLAN_EVIDENCE_' + planRecord.step : rosterRecord ? 'ROSTER_' + rosterRecord.step : transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
+          action: confirmedReview ? 'REVIEW_RETURN' : supportRecord ? 'PLAN_SUPPORT_' + supportRecord.step : planRecord ? 'PLAN_EVIDENCE_' + planRecord.step : rosterRecord ? 'ROSTER_' + rosterRecord.step : transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
       if (confirmedReview) {
@@ -1730,7 +1757,7 @@ export function createLocalClaims(
               FROM local_review_actions a
               JOIN local_claims c ON c.id = a.claim_id AND c.version = a.revision
               WHERE (a.support_record IS NOT NULL OR a.plan_record IS NOT NULL) AND c.claim_state = 'HELD'
-                AND (c.owner = 'REVIEWER' OR (c.owner = 'BENEFITS' AND c.escalated))
+                AND (c.owner = 'REVIEWER' OR (c.owner IN ('BENEFITS','PRICING') AND c.escalated))
                 AND c.payment_state = 'NONE' AND c.remit_state = 'NONE'
             `,
             await tx.local_events.findMany({

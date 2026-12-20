@@ -166,6 +166,34 @@ await browserSandbox((lab) =>
     assert.equal(rows.find(r=>r.id===a.id).allowanceMismatch,true);
     assert.doesNotMatch(JSON.stringify(rows),/memberBps|familyCredited|reportedMember/);
     assert.doesNotMatch(JSON.stringify(rows),/SYN-CORRECTED|SYN-BALANCES|support_record/);
+    const handoff = (step,operation,owner) => ({
+      ...command(a,{...confirm,step,response:supported.event}),operation,owner,
+      ...(operation==='RETURN' && {confirmedReview:'SERVICE_RATE'}),
+    });
+    const refer = handoff('PRICE_REVIEW','ESCALATE','PRICING');
+    await assert.rejects(store.command(refer,'pricing'),/ROLE_DENIED/);
+    await assert.rejects(store.command({...refer,supportCheck:{...refer.supportCheck,response:conflict.event}},'reviewer'));
+    await store.command(refer,'reviewer');
+    a.version++;
+    const discrepancy = handoff('RATE_DISPUTE','NOTE','PRICING');
+    for (const role of ['reviewer','benefits','admin','finance']) await assert.rejects(store.command(discrepancy,role));
+    const back = handoff('SOURCE_DISPUTE','RETURN','REVIEWER');
+    await assert.rejects(store.command({...back,supportCheck:undefined,note:'Reviewed.'},'pricing'));
+    await assert.rejects(store.command({...back,confirmedReview:'CLAIM_EVIDENCE'},'pricing'));
+    await store.command(discrepancy,'pricing');
+    a.version++;
+    await assert.rejects(store.command({...discrepancy,version:a.version},'pricing'));
+    await assert.rejects(store.command(back,'pricing'));
+    await store.command({...back,version:a.version},'pricing');
+    a.version++;
+    const trail=(await history(a.id)).slice(-3);
+    assert.deepEqual(trail.map(r=>r.acting_role),['REVIEWER','PRICING','PRICING']);
+    assert.equal(trail[2].audit,'REVIEW_RETURN');
+    assert.equal((await query('SELECT event_id FROM local_review_confirmations WHERE claim_id=$1 AND revision=$2',[a.id,a.version]))[0].event_id,trail[2].record.event);
+    assert.ok(trail.every(r=>r.record.response===supported.event && r.record.pricing.entry && r.record.pricing.priced===0));
+    assert.deepEqual(await financials(),before);
+    await reject(corrected);
+    await save(a,{...corrected,reply:{...corrected.reply,source:'SYN-REVISED'}});
     // Advance the isolated fixture to ensure old evidence cannot drive a newer revision.
     await query('UPDATE local_claims SET version=version+1 WHERE id=$1',[b.id]);
     const refreshed = await store.overview();

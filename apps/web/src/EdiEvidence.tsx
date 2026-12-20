@@ -25,9 +25,9 @@ export function EdiEvidence({ title, profile, claims, remit, fields }: Props) {
       dialog.current?.showModal();
     }}>{title}</button>
     <dialog ref={dialog} className="edi-evidence" aria-label={title} onClose={() => select(undefined)}>
-      <div className="edi-summary">
+      <div className="popup-heading">
         <strong>{title}</strong>
-        <button className="claim-button" onClick={() => dialog.current?.close()}>Close evidence</button>
+        <button type="button" className="claim-button" onClick={() => dialog.current?.close()}>Close evidence</button>
       </div>
       <label>Source field
         <select value={selected ?? 0} onChange={e => select(Number(e.target.value))}>
