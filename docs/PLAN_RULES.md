@@ -14,7 +14,17 @@
 
 In **Local Claims → Zero pay**, turn guidance off and choose **Check with the plan administrator**. With guidance enabled, use **Check with plan administrator** or the same resolution menu after Pricing returns a finding. On a Benefits escalation use **Check with plan administrator** inside the assigned specialist panel. At phone widths open **Claim actions** for each step.
 
-Use **Record external request**, choose a simulated response, then check the proposed reference and confirm it or request clarification. The example uses Plan Alpha and service ZERO for April through December 2026. These are fixed test assumptions. The sample does not establish the person's actual plan. The claim audit retains the dated internal actions and simulated role. Withdrawing the request leaves the original hold in place.
+Use **Record external request** after contacting the designated authority. Under **External response**, select **Add missing rule reference**, **Link the existing rule** or **Correct rule reference**. Use the written response to enter the provision, plan ID, section, document version and inclusive effective dates. A prior sample comparison without structured evidence resumes here. The earlier event stays in history.
+
+For synthetic testing, use plan ALPHA, section B-5, version V2, January 1 through December 31, 2026. The dates must cover the single service line. Confirm entry, compare the saved reference against the source, then confirm verification separately. A rejection requires clarification. Verification ends external intake and displays the next check.
+
+| Provision | Evidence still needed |
+| --- | --- |
+| Bundled service | Related encounter and evidence that the service was included |
+| Coverage exclusion | Applicability to the service and any exceptions |
+| Member cost share | Deductible, accumulators and member responsibility |
+
+These categories guide internal review. No automated benefit calculation, change to a fee schedule, denial or release of funds follows verification. Benefits signs the return to Claims Review separately. Claims Review can record missing evidence or refer a rate dispute to Pricing. The claim audit and review export retain the entry, correction and verification events.
 
 AI can suggest the missing comparison and next check. A reviewer makes every selection. The optional model lab receives only a fixed fictional example. No notes, source documents or external replies are submitted to the model. Manual mode uses the same actions and confirmation checks. Demo remains a separate scripted presentation.
 
@@ -47,6 +57,6 @@ Baseline sources are the [14 local intake cases](../packages/contracts/src/local
 
 ## Before shared rule publication
 
-A verified claim reference is a case note. There is no active rule editor or shared plan-rule registry today. A future version needs an immutable source reference, issuer, received date, internal verifier, plan and group, service scope, dates, version and superseded version. Store the source securely outside free text. Validate overlaps and run an impact preview before a separately authorized internal publisher can activate a version. Confirm who may publish and whether independent approval is required. Production benefit adjudication remains outside the current launch scope per the [handoff](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md).
+A verified reference is structured evidence on one claim. There is no active rule editor or shared plan-rule registry today. A future version needs an immutable source reference, issuer, received date, internal verifier, plan and group, service scope, dates, version and superseded version. Store the source securely outside free text. Validate overlaps and run an impact preview before a separately authorized internal publisher can activate a version. Confirm who may publish and whether independent approval is required. Production benefit adjudication remains outside the current launch scope per the [handoff](CLAIMS_BUILD_HANDOFF.md) and [open decisions](DECISIONS.md).
 
 Prioritize source capture and scope (P03–P06), follow-up ownership (P07–P08) and complete zero-dollar disposition (P10–P14) before automating closure. Do not let the administrative workflow override the payment hold.

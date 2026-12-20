@@ -28,3 +28,21 @@ test('the sample reference applies only to a single matching service in its effe
   for (const lines of [[],[line,line],[{...line,code:'OTHER'}],[{...line,serviceDate:'2026-03-31'}],
     [{...line,serviceDate:'2027-01-01'}]]) assert.ok(!sampleRuleApplies(lines));
 });
+
+import { planActions, PlanReference, planReferenceApplies } from '@rez-claims/contracts';
+test('older comparisons resume at entry and verified references end external intake', () => {
+  const comparison = {revision:2,action:'NOTE',note:'Plan evidence. I compared the dated response with the existing sample rule in Plan Alpha, Section Blue. No change proposed.'};
+  assert.ok(planActions([comparison]).includes('DRAFT'));
+  assert.ok(!planActions([comparison]).includes('VERIFY'));
+  assert.deepEqual(planActions([comparison,{revision:3,action:'NOTE',note:planNote('VERIFY')}]),[]);
+});
+test('rule evidence requires bounded IDs, a supported provision and one dated service', () => {
+  const reference = PlanReference.parse({plan:'ALPHA',version:'V2',section:'B-5',
+    kind:'BUNDLE',start:'2026-01-01',end:'2026-12-31'});
+  for (const change of [{kind:'APPROVE'},{section:'free text'},{start:'2027-01-01'}])
+    assert.ok(!PlanReference.safeParse({...reference,...change}).success);
+  const line = {code:'ZERO',serviceDate:reference.end};
+  assert.ok(planReferenceApplies(reference,[line]));
+  assert.ok(!planReferenceApplies(reference,[line,line]));
+  assert.ok(!planReferenceApplies(reference,[{...line,serviceDate:'2027-01-01'}]));
+});

@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const planPrefix = 'Plan evidence. ';
 export const PlanStep = z.enum(['REQUEST','CLARIFY','MATCH','DRAFT','CORRECT','REJECT','VERIFY','CANCEL']);
 export type PlanStep = z.infer<typeof PlanStep>;
-export const planNotes: Record<PlanStep,string> = {
+const legacyNotes: Record<PlanStep,string> = {
   REQUEST: 'I recorded the external request for the governing plan section and effective dates. Awaiting the plan administrator.',
   CLARIFY: 'The response is missing, expired or conflicting. I requested clarification from the plan administrator. Keep the hold.',
   MATCH: 'I compared the dated response with the existing sample rule in Plan Alpha, Section Blue. No change proposed.',
@@ -15,15 +15,55 @@ export const planNotes: Record<PlanStep,string> = {
   VERIFY: 'I confirmed the sample plan, service date and Section Blue against the administrator response. Bundling evidence is still required. Payment remains held.',
   CANCEL: 'I withdrew this request. The plan question remains unresolved and payment stays on hold.',
 };
+export const planNotes = {
+  ...legacyNotes,
+  MATCH: 'I linked the existing provision from the dated plan response to this claim.',
+  DRAFT: 'I recorded a missing provision from the dated plan response for verification.',
+  CORRECT: 'I proposed a corrected reference from the dated plan response.',
+  VERIFY: 'I verified the plan reference against the written response and service date. Payment remains held.',
+};
+const identifier = z.string().regex(/^[A-Z0-9][A-Z0-9.-]{0,19}$/);
+export const PlanReference = z.strictObject({
+  plan:identifier, section:identifier, version:identifier,
+  kind:z.enum(['BUNDLE','EXCLUSION','COST_SHARE']),
+  start:z.iso.date(), end:z.iso.date(),
+}).refine(r => r.start <= r.end);
+export type PlanReference = z.infer<typeof PlanReference>;
+export const ruleTypes = {
+  BUNDLE: ['Bundled service','Check for a related visit and evidence that this service was included.'],
+  EXCLUSION: ['Coverage exclusion','Verify that the exclusion applies and check for exceptions.'],
+  COST_SHARE: ['Member cost share','Check the deductible, accumulators and member responsibility.'],
+} as const;
+export const PlanRecord = z.strictObject({
+  step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true),
+  event:z.uuid(), employee:z.uuid().nullable(),
+});
+export type PlanRecord = z.infer<typeof PlanRecord>;
+export function planSummary(r:PlanReference) {
+  return ruleTypes[r.kind][0]+' · '+r.plan+' · Section '+r.section+' · Version '+r.version+' · '+r.start+' to '+r.end;
+}
+export function planReferenceApplies(r:PlanReference, lines:{serviceDate:string;code:string|null}[]) {
+  return lines.length===1 && !!lines[0]?.code && lines[0].serviceDate >= r.start && lines[0].serviceDate <= r.end;
+}
 export function planNote(step:PlanStep) {
   return planPrefix + planNotes[step];
 }
 type Entry = { action:string; note:string; revision:number };
-export function planProgress(entries:Entry[]) {
-  const latest = entries.filter(e => ['ASSIGN','NOTE'].includes(e.action) && e.note.startsWith(planPrefix))
+export function latestPlan<T extends Entry>(entries:T[]) {
+  return entries.filter(e => ['ASSIGN','NOTE'].includes(e.action) && e.note.startsWith(planPrefix))
     .sort((a,b) => b.revision - a.revision)[0];
+}
+export function planProgress(entries:Entry[]) {
+  const latest = latestPlan(entries);
   if (!latest) return;
-  return PlanStep.options.find(step => planNote(step) === latest.note);
+  return PlanStep.options.find(step => planNote(step) === latest.note || planPrefix + legacyNotes[step] === latest.note);
+}
+// Older comparisons saved a sample note with no written provision. Resume at
+// evidence entry without repeating the external request or verifying a sample.
+export function planActions(entries:(Entry & {plan_record?:unknown})[]) {
+  const step = planProgress(entries);
+  return planChoices(step && ['MATCH','DRAFT','CORRECT'].includes(step) &&
+    !latestPlan(entries)?.plan_record ? 'REQUEST' : step);
 }
 export function planPending(step:PlanStep | undefined) {
   return !!step && step !== 'VERIFY' && step !== 'CANCEL';
@@ -34,6 +74,7 @@ export function planChoices(step:PlanStep | undefined): PlanStep[] {
       return ['MATCH','DRAFT','CORRECT', ...(step === 'CLARIFY' ? [] : ['CLARIFY' as const]),'CANCEL'];
     case 'MATCH': case 'DRAFT': case 'CORRECT':
       return ['VERIFY','REJECT'];
+    case 'VERIFY': return [];
     default:
       return ['REQUEST'];
   }

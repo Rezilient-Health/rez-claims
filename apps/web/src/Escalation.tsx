@@ -1,4 +1,4 @@
-import { PlanRuleReview } from './PlanRuleReview.js';
+import { PlanRuleReview, VerifiedPlan } from './PlanRuleReview.js';
 import { planProgress, planPending, type RosterRecord } from '@rez-claims/contracts';
 import { requestReason } from './ZeroPayment.js';
 import { useState, type ReactNode, type Ref } from 'react';
@@ -120,7 +120,7 @@ export function Escalation({
       </>}
       </>}
       {canResolve && benefitCheck && !planPending(plan) && (
-        plan === 'VERIFY' ? <p>Section Blue verified for this sample. Return the finding to Claims Review. Payment stays held.</p>
+        plan === 'VERIFY' ? <VerifiedPlan claim={claim} />
           : <button className="claim-button" type="button" onClick={() => showPlan(!openPlan)}>
             {openPlan ? 'Back to specialist review' : 'Check with plan administrator'}
           </button>
@@ -220,7 +220,9 @@ export function Escalation({
                   name="note"
                   defaultValue={rosterFinding === 'RECHECK_PROVIDER'
                     ? 'Benefits verified one active roster entry. Recheck the provider before releasing the hold.'
-                    : undefined}
+                    : benefitCheck && plan === 'VERIFY'
+                      ? 'Benefits verified the dated plan provision. Check the supporting evidence before disposition. Keep payment on hold.'
+                      : undefined}
                   autoComplete="off"
                   required
                   minLength={3}

@@ -516,7 +516,19 @@
 .model-review details div { display: grid; gap: 8px; }
 .model-review .claim-button { min-height: 44px; width: 100%; }
 
-.plan-check time { white-space: nowrap; }
+.plan-check input:not([type=checkbox]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #c9dcff;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.plan-check .zero-finding, .plan-check label { min-width: 0; overflow-wrap: anywhere; }
 .plan-check .zero-finding { gap: 8px; }
 
 .zero-decision.provider-reply {

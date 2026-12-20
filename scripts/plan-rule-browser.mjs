@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { planNote, planProgress } from '@rez-claims/contracts';
+import { planNote, planProgress, reviewAuditCsv } from '@rez-claims/contracts';
 import { createReceiptStore } from '@rez-claims/db';
 import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
@@ -23,6 +23,16 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
       await page.goto(origin+'/runs?batch='+batch+'&claim='+c.id);
       await page.locator('.claim-id-tools').waitFor();
     };
+    const enter = async kind => {
+      await box.getByLabel('Rule type').selectOption(kind);
+      for (const [label,value] of Object.entries({'Plan ID':'ALPHA',Section:'B-4','Document version':'V2',
+        'Effective from':'2026-01-01',Through:'2026-01-31'})) await box.getByLabel(label,{exact:true}).fill(value);
+      assert.ok(await box.getByRole('checkbox').isDisabled());
+      await box.getByLabel('Through').fill('2026-12-31');
+      await box.getByRole('checkbox').check();
+      await box.getByLabel('Section',{exact:true}).fill('B-5');
+      assert.ok(!await box.getByRole('checkbox').isChecked());
+    };
     const click = async (batch,name,step) => {
       const action = box.getByRole('button',{name,exact:true});
       assert.ok(await action.isDisabled());
@@ -41,13 +51,22 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await page.getByLabel('What needs resolution?').selectOption('PLAN');
     await click(ids[0],'Record external request','REQUEST');
     await assert.rejects(store.command(request,'reviewer'));
+    const waitingForRule = await current(ids[0]);
+    const draft = {...request,operation:'NOTE',version:waitingForRule.version,note:planNote('DRAFT'),
+      planCheck:{step:'DRAFT',confirmed:true}};
+    await assert.rejects(store.command(draft,'reviewer'));
+    await assert.rejects(store.command({...draft,planCheck:{...draft.planCheck,reference:{
+      kind:'BUNDLE',plan:'A',section:'S',version:'V',start:'2025-01-01',end:'2025-12-31'}}},'reviewer'));
     await box.getByRole('combobox').selectOption('DRAFT');
+    await enter('BUNDLE');
+    if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'entry.png'});
     await click(ids[0],'Add missing rule reference','DRAFT');
     await box.getByRole('combobox').selectOption('VERIFY');
     await box.getByRole('checkbox').check();
     await box.getByRole('combobox').selectOption('REJECT');
     await click(ids[0],'Return for clarification','REJECT');
     await box.getByRole('combobox').selectOption('CORRECT');
+    await enter('COST_SHARE');
     await click(ids[0],'Correct rule reference','CORRECT');
     await box.getByRole('combobox').selectOption('VERIFY');
     for (const width of [1440,768,430,390,320]) {
@@ -59,6 +78,12 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await page.setViewportSize({width:1440,height:900});
     await click(ids[0],'Confirm rule reference','VERIFY');
     await page.getByText(/Plan reference verified/).waitFor();
+    assert.equal(await page.locator('option[value=PLAN]').count(),0);
+    await page.getByText(/Check the deductible/).first().waitFor();
+    const csv = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
+    assert.match(csv,/PLAN_EVIDENCE_VERIFY/);
+    assert.match(csv,/Section B-5/);
+    await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND plan_record IS NOT NULL",[first.id]), /immutable/);
     await button('Audit trail').click();
     await page.getByRole('dialog').getByText(/I rejected the proposed rule/).waitFor();
     await page.keyboard.press('Escape');
@@ -75,10 +100,11 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await box.getByRole('combobox').selectOption('CLARIFY');
     await click(ids[1],'Request clarification','CLARIFY');
     await box.getByRole('combobox').selectOption('MATCH');
+    await enter('EXCLUSION');
     await click(ids[1],'Link the existing rule','MATCH');
     await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[1],'Confirm rule reference','VERIFY');
-    await page.getByLabel('Specialist note',{exact:true}).fill('Plan reference confirmed. Keep the zero rate on hold.');
+    assert.match(await page.getByLabel('Specialist note',{exact:true}).inputValue(), /Benefits verified/);
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await button('Resolve and return to review').click();
     await page.getByText(/Plan reference verified/).waitFor();

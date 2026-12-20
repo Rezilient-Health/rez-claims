@@ -1,9 +1,9 @@
 import { ProviderReply } from './ProviderReply.js';
 import { needsZeroDecision } from './ZeroPayment.js';
-import { PlanRuleReview } from './PlanRuleReview.js';
+import { PlanRuleReview, verifiedRule } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ownsEscalation, reviewStatements, planProgress, planPending,
+  ruleTypes, planActions, ownsEscalation, reviewStatements, planProgress, planPending,
   savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
@@ -112,10 +112,10 @@ export function LocalGuidance({
     <>
       {guidedZero && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
         <strong>AI recommendation</strong>
-        <p>{plan === 'VERIFY' ? 'Check for evidence of a bundled visit. If it is missing, keep the hold and record what is needed.'
-          : planPending(plan) ? ['DRAFT','CORRECT','MATCH'].includes(plan!)
+        <p>{plan === 'VERIFY' ? ruleTypes[verifiedRule(claim)?.kind ?? 'BUNDLE'][1]
+          : planPending(plan) ? planActions(claim.updates).includes('VERIFY')
             ? 'Compare the proposed section with the dated administrator response. Return conflicting evidence for clarification.'
-            : 'Keep the hold until the plan administrator supplies the approved rule. Record the response here.'
+            : 'Enter the written provision and dates below. If information is missing, request clarification.'
           : claim.escalated
           ? claim.owner === 'BENEFITS'
             ? 'Check the plan rule for this service date. If coverage is unclear, keep the hold and record which policy is missing.'

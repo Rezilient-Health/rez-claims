@@ -1,4 +1,4 @@
-import { PlanRuleReview } from './PlanRuleReview.js';
+import { PlanRuleReview, VerifiedPlan } from './PlanRuleReview.js';
 import { planProgress, planPending } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -76,10 +76,7 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
         <p>{u.note}</p>
       </details>)}
       {pending && <p>{requestReason(last.note)}</p>}
-      {plan === 'VERIFY' && <div className="zero-finding">
-        <strong>Plan reference verified · Section Blue</strong>
-        <p>Check whether the visit was bundled. If proof is missing, choose Wait for missing evidence. Dispute an incorrect rate with Pricing.</p>
-      </div>}
+      {plan === 'VERIFY' && <VerifiedPlan claim={claim} />}
       {canRoute && planPending(plan) ? <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
         : !canRoute ? <p>{role === 'admin' && !batch.s3Demo && !batch.replayOf
         ? 'Compare a corrected schedule only when Pricing has identified a mismatch.'
@@ -91,8 +88,8 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
             choose(e.target.value); edit(''); check(false);
           }}>
             <option value="">Choose a next step</option>
-            <option value="PLAN">Check with the plan administrator</option>
-            {routes.map(r => <option key={r.team} value={r.team}>{r.title}</option>)}
+            {plan !== 'VERIFY' && <option value="PLAN">Check with the plan administrator</option>}
+            {routes.filter(r=>plan!=='VERIFY' || r.team!=='BENEFITS').map(r => <option key={r.team} value={r.team}>{r.title}</option>)}
           </select>
         </label>
         {choice === 'PLAN' && <PlanRuleReview claim={claim} disabled={disabled} submit={submit} />}

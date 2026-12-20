@@ -1,5 +1,5 @@
 import { RosterRecord, RosterStep, rosterNotes } from "./rosterReply.js";
-import { PlanStep } from './planRule.js';
+import { PlanStep, PlanReference, PlanRecord, planSummary } from './planRule.js';
 import { z } from 'zod';
 // First failed verification step. No raw errors, document bodies or actor IDs.
 export const ResponseProblem = z.enum([
@@ -170,7 +170,7 @@ export const LocalCommand = z.discriminatedUnion('action', [
     action: z.literal('review_update'),
     confirmedReview: ReviewConfirmation.optional(),
     rosterStep: RosterStep.optional(),
-    planCheck: z.strictObject({step:PlanStep, confirmed:z.literal(true)}).optional(),
+    planCheck: z.strictObject({step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true)}).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
@@ -400,6 +400,7 @@ export const LocalRuns = z.array(
             reassessedBy: z.int().positive().optional(),
             latestPrior: PriorSnapshot.pick({ state: true, payment: true, version: true }).optional(),
             comparison: PriorComparison.nullable().optional(),
+            plan_record: PlanRecord.nullable().optional(),
             roster_record: RosterRecord.nullable().optional(),
             investigation: InvestigationEvidence.nullable().optional(),
             proposal: LineProposal.nullable().optional(),
@@ -604,6 +605,11 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
   for (const claim of batch.claims) {
     if (claimId !== 'run' && claim.id !== claimId) continue;
     for (const u of claim.updates) {
+      const plan = u.plan_record;
+      if (plan) rows.push([batch.id, claim.id, u.revision, u.at, u.acting_role ?? '', '',
+        'Confirmed', plan.reference ? planSummary(plan.reference) : 'Plan evidence', plan.event,
+        plan.employee ? 'Employee' : 'Simulation', plan.employee ?? '', plan.employee ? u.acting_role ?? '' : '',
+        u.actor_id, 'PLAN_EVIDENCE_' + plan.step, '', '', '', '']);
       const record = u.roster_record;
       if (!record) continue;
       rows.push([batch.id,claim.id,u.revision,u.at,u.acting_role ?? '', '',

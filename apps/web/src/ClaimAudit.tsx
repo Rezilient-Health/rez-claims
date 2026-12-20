@@ -1,4 +1,4 @@
-import { planPrefix } from '@rez-claims/contracts';
+import { planPrefix, planSummary } from '@rez-claims/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CsvDownload } from './CsvDownload.js';
 import { reviewAuditCsv, localPaymentAuditCsv, mayExportPaymentAudit } from '@rez-claims/contracts';
@@ -238,6 +238,7 @@ function localEntries(c: Batch['claims'][number], s3: boolean): Entry[] {
       detail: <span>{u.note}</span>,
       evidence: (
         <>
+          {u.plan_record?.reference && <p>{planSummary(u.plan_record.reference)}</p>}
           {u.roster_record && <div>
             <strong>{u.roster_record.version} · Line {u.roster_record.line}</strong>
             <p>{u.roster_record.method === 'CSV' ? 'Provider CSV · ' : u.roster_record.method ? 'Manual entry · ' : ''}Service date · {u.roster_record.date}</p>
