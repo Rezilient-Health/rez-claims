@@ -23,10 +23,10 @@ import { BenefitLab } from './BenefitLab.js';
 
 const path = '/api/plan-manager';
 
-function usePlanData<T>(key: string, schema: { parse(input: unknown): T }) {
+function usePlanData<T>(key: string, schema: { parse(input: unknown): T }, revision?:number) {
   const { read, confirm } = useWorkspaceEvidence();
   return useQuery({
-    queryKey: ['plan-manager', key],
+    queryKey: ['plan-manager', key, revision],
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {
@@ -66,8 +66,12 @@ function usePlanChange() {
   });
 }
 
+export function useClaimPlan(id: string, revision: number) {
+  return usePlanData('?claim=' + id, PlanFinding, revision);
+}
+
 export function ClaimPlan({ id, revision, plan }: { id: string; revision: number; plan?: string }) {
-  const q = usePlanData('?claim=' + id, PlanFinding);
+  const q = useClaimPlan(id, revision);
   const change = usePlanChange();
   const row = q.data;
   if (q.isError || (row && row.revision !== revision))
@@ -110,6 +114,9 @@ export function ClaimPlan({ id, revision, plan }: { id: string; revision: number
           {row.candidate ? 'Link existing change request' : 'Create plan change request'}
         </button>
       )}
+      {row.linkedStatus && <small role="status">Plan Manager · {row.linkedStatus}
+        {row.linkedStatus === 'Pending approval' && ' · Independent Admin review required.'}</small>}
+      {plan && !row.group && <small>Claim only. Ask an internal Admin to confirm coverage for {row.date} in Operations → Employers, then reopen this claim to submit the rule.</small>}
       {request && (
         <Link className="claim-button" to={'/operations?tab=Benefits&section=requests&request=' + request}>
           {row.linked ? 'View linked request' : 'View plan history'}

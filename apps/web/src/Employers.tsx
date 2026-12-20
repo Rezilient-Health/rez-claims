@@ -156,7 +156,8 @@ export function Employers({
           <form className="op-fields" onSubmit={(e) => submit(e, 'register_employer')}>
             {field('group', 'Group code', 'SYN-A')}
             {field('issuer', 'Identifier issuer', 'SYN-ISSUER')}
-            {field('roster', 'Roster version', 'SYN-ROSTER-1')}
+            {field('roster', 'Roster version', 'SYN-LAB-1')}
+            <small>Use the exact imported Reference data version for mixed-file eligibility. The roster employer must match the group code.</small>
             <button className="run-button" disabled={disabled}>
               Register employer
             </button>

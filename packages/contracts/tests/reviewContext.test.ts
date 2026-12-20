@@ -1,7 +1,7 @@
 import { comparisonSession, planComparison, verifyComparison } from '@rez-claims/contracts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextComparison, reviewDecision } from '@rez-claims/contracts';
+import { allowanceDecision, type SupportRecord, nextComparison, reviewDecision } from '@rez-claims/contracts';
 
 const date = '2026-04-10';
 const input = {
@@ -100,4 +100,28 @@ test('citation and outcome must agree with every affected line and dated source'
       {citations:[]},{citations:['entry-a','entry-a']},{note:'untrusted'}]) {
     assert.equal(verifyComparison(plan,facts,{...response,...change}),undefined);
   }
+});
+
+test('Pricing guidance uses only the dated written response and matched fee entry',()=>{
+  const reference = {kind:'COST_SHARE' as const, plan:'SYN-A',section:'B5',version:'A',start:'2026-01-01',end:'2026-12-31'};
+  const review = {...input.review, eligible:true, total:0,
+    lines:[{...input.review.lines[0]!, entryId:'SYN-FEE', paid:0,adjustment:30000}]};
+  const record:SupportRecord = {
+    step:'PRICE_REVIEW', employee:null, confirmed:true, serviceDate:date, reference,
+    request:'request',requestRevision:1, planEvent:'plan',event:'event',response:'response',
+    pricing:{schedule:review.schedule,entry:'SYN-FEE',code:'VISIT',priced:0},
+    reply:{kind:reference.kind,plan:reference.plan,version:'A',section:'B5',serviceDate:date,
+      received:date,source:'SYN-SOURCE',outcome:'SUPPORTS',
+      balances:{design:'INDIVIDUAL',start:reference.start,end:reference.end,asOf:date,
+        individual:50000,credited:10000,allowed:12500,reportedMember:12500,memberBps:0}},
+  };
+  assert.deepEqual(allowanceDecision(record,review,false),{kind:'WAIT'});
+  const result = allowanceDecision(record,review,true);
+  assert.equal(result.kind,'COMPARE');
+  assert.equal(result.difference,12500);
+  assert.deepEqual(result.citations,{source:'SYN-SOURCE',entry:'SYN-FEE',version:'A',section:'B5'});
+  assert.equal(allowanceDecision({...record,step:'RATE_DISPUTE'},review,true).kind,'CORRECTION');
+  assert.equal(allowanceDecision(record,{...review,schedule:'other'},true).kind,'REFRESH');
+  assert.equal(allowanceDecision({...record,reference:{...reference,section:'B6'}},review,true).kind,'REFRESH');
+  assert.equal(allowanceDecision({...record,serviceDate:'2026-04-11'},review,true).kind,'REFRESH');
 });

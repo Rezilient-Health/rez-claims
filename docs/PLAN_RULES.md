@@ -16,9 +16,15 @@ See the local [version-controlled plan manager](PLAN_MANAGER.md) for the shared 
 
 In **Local Claims → Zero pay**, turn guidance off and choose **Check with the plan administrator**. With guidance enabled, use **Check with plan administrator** or the same resolution menu after Pricing returns a finding. On a Benefits escalation use **Check with plan administrator** inside the assigned specialist panel. At phone widths open **Claim actions** for each step.
 
-Use **Record external request** after contacting the designated authority. Under **External response**, select **Add missing rule reference**, **Link the existing rule** or **Correct rule reference**. Use the written response to enter the provision, plan ID, section, document version and inclusive effective dates. A prior sample comparison without structured evidence resumes here. The earlier event stays in history.
+Use **Record external request** after contacting the designated authority. Under **External response**, select **Add missing rule**, **Link the existing rule** or **Correct rule reference**. Link uses the published comparison matching the claim’s dated enrollment, service and group. Review the proposed revision before linking. A missing match offers written entry or clarification. Add starts a service rule with the dated plan ID when available. Choose a rule type to preview the required evidence. Correct shows the previous entry when available and requires a change. Use the written response to enter the provision, plan ID, section, document version and inclusive effective dates.
 
-For synthetic testing, use plan ALPHA, section B-5, version V2, January 1 through December 31, 2026. The dates must cover the single service line. Confirm entry, compare the saved reference against the source, then confirm verification separately. A rejection requires clarification. Verification ends external intake and displays the next check.
+Choose **Request clarification** to prepare a message for the plan administrator. Send it outside the application, then explicitly confirm and record the request. Choose **Withdraw request and keep hold** to close the request with a reason and preserve the current owner and payment hold. A prior sample comparison without structured evidence resumes here. The earlier event stays in history.
+
+Select **Save rule draft**. Compare the rule to the written response before confirming. **Verify and submit rule** creates a linked Plan Manager version request for the dated employer group, plan and service. **Verify and link pending rule** joins an identical pending request. A stale scope or version rolls back both actions. Independent Admin approval is required for comparison. Production adjudication remains disabled.
+
+**Use rule for this claim** directs the evidence check without creating a shared version. If enrollment is missing or ambiguous, an internal Admin must first confirm coverage under Operations → Employers before a shared request can be created. Never infer enrollment from the written response.
+
+For synthetic claim-only testing, use plan ALPHA, section B-5, version V2, January 1 through December 31, 2026. The dates must cover the single service line. Confirm entry, compare the saved reference against the source, then confirm verification separately. A rejection requires clarification. Verification ends external intake and displays the next check.
 
 | Provision | Evidence still needed |
 | --- | --- |
@@ -35,6 +41,18 @@ AI can suggest the missing comparison and next check. A reviewer makes every sel
 Claims Review records a request for the evidence required by the provision. When a written reply arrives, enter its synthetic source reference, receipt date, service date and matching provision details. Confirm receipt, then compare the reply in a separate step. The application checks metadata. The reviewer must read the underlying source and confirm the finding.
 
 Dispute incomplete or conflicting replies. Keep the same request and use a new source reference for each correction. The receipt date must be on or after the preceding receipt and no later than today. The audit trail preserves each response and decision. Confirming support moves the case to **Policy disposition pending**. Payment remains held and no 835 is created.
+
+## Deductible evidence
+
+For a cost-share provision, use the written benefit period and the opening credit immediately before the service. The comparison accepts an individual deductible, an embedded deductible limited by both individual and family balances, or a family aggregate. A calendar-year reset is never inferred. Enter the written allowance, member coinsurance percentage and reported member share. The local comparison applies the remaining deductible first and rounds coinsurance on the remainder to the nearest cent, half up.
+
+A positive allowance, matching member responsibility and zero calculated plan share are required to support zero payment. Missing balances, other benefit designs or an unconfirmed sequence of same-day services require clarification. The comparison cannot infer HSA use, apply a copay or alter an accumulator. Historical replies without balances stay in the audit trail.
+
+If the written allowance differs from the claim price, Claims Review can confirm the discrepancy and send the held claim to Pricing. Pricing can compare the written allowance and schedule. A confirmed comparison never authorizes final disposition or changes a payment.
+
+### Pricing decisions
+
+Check the dated contract against the schedule entry and written response. For a schedule discrepancy, confirm the finding to keep the case with Pricing and surface **Compare corrected schedule** for Operations. The comparison uses a separate linked run. If the contract supports the recorded rate, confirm the service and rate, then **Return for clarification**. Claims Review records a new response on the same request. Both outcomes preserve the original evidence and payment hold.
 
 ## Coverage inventory
 

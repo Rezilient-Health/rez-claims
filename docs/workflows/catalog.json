@@ -61,6 +61,8 @@
     "stage": "Intake",
     "file": "docs/workflows/intake.md",
     "coverage": [
+      "site/confirm_site",
+      "site/correct_site",
       "local/start",
       "local/retry",
       "scenario/bad-isa",
@@ -152,6 +154,9 @@
       "support/RECEIVE",
       "support/CONFIRM",
       "support/DISPUTE",
+      "support/PRICE_REVIEW",
+      "support/RATE_DISPUTE",
+      "support/SOURCE_DISPUTE",
       "rule/REQUEST",
       "rule/CLARIFY",
       "rule/MATCH",

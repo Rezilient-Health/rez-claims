@@ -25,9 +25,14 @@ export async function loadMixedSample(
     } catch {
       throw Error('SAMPLE_NOT_VERIFIED');
     }
+    let observed: string | undefined;
     const poller = new InboundReceiptPoller(
       {
-        listInbound: () => files.listExpectedInbound([key]),
+        listInbound: async () => {
+          const listed = await files.listExpectedInbound([key]);
+          observed = listed[0]?.revision;
+          return listed;
+        },
         readInbound: async (_, revision) => {
           const current = await files.readInbound(key, revision);
           if (!bytes.equals(current)) throw Error('SAMPLE_MISMATCH');
@@ -37,8 +42,12 @@ export async function loadMixedSample(
       },
       receipts,
     );
-    for (let attempt = 0; attempt < 2; attempt++) {
+    // A concurrent publisher can unlink its staging hard link after our
+    // first observation. The resulting ctime change needs a new stable pair.
+    for (let attempt = 0; attempt < 4; attempt++) {
       const result = await poller.poll(Date.now());
+      if (result.firstFailure === 'READ_INPUT' && observed &&
+          (await files.listExpectedInbound([key]))[0]?.revision !== observed) continue;
       if (result.failed || result.verificationFailures) throw Error('SAMPLE_NOT_VERIFIED');
       if (result.recorded + result.replayed === 1) return receipts.delivery(hash(key), sha256);
     }

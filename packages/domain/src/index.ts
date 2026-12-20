@@ -1,3 +1,4 @@
+export { mixedEligibility } from './mixedEligibility.js';
 export type {
   ClaimFileExchangePort,
   InboundObject,

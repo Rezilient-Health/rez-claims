@@ -169,6 +169,7 @@ export function Queue({ activity, role }: { activity: boolean; role: Operator | 
         r.coverageLabel,
         r.receipt,
         r.scenario,
+        ...tasks.get(r.id)!.map(taskLabel),
         r.serviceWork && serviceLabels[r.serviceWork],
         ...r.reasons,
         ...reasons(r).map(label),

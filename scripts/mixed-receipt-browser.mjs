@@ -170,6 +170,40 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         await dialog.locator('summary').filter({ hasText: claim }).tap();
       }
       assert.equal(await dialog.getByText('Intake passed').count(), 3);
+      const panels = dialog.getByRole('region', { name: 'Dated eligibility' });
+      assert.equal(await panels.count(), 3);
+      const site = panels.first();
+      if (!receipt.duplicateOf) {
+        await site.getByText('Site required').waitFor();
+        await site.getByRole('button', {name:'Verify service site'}).tap();
+        const choice = site.getByLabel('Health system and location');
+        assert.equal(await choice.inputValue(),'');
+        const submit = site.getByRole('button',{name:'Confirm service site'});
+        assert.ok(await submit.isDisabled());
+        await choice.selectOption({label:'SYN-X · SYN-LOC'});
+        const source = site.getByLabel('Encounter source ID');
+        await source.fill('SYN-DOC-1');
+        const confirm = site.getByRole('checkbox');
+        await confirm.check();
+        await source.fill('SYN-DOC-11');
+        assert.ok(!await confirm.isChecked());
+        for (const width of [1280,768,320]) {
+          await page.setViewportSize({width,height:860});
+          assert.ok(await site.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (process.env.MIXED_SHOTS) await site.screenshot({path: process.env.MIXED_SHOTS+'site-'+width+'.png'});
+        }
+        await confirm.check();
+        await submit.tap();
+        await site.getByText('Proposed allowance · $125.00').waitFor();
+        await page.setViewportSize({width:1280,height:860});
+      } else {
+        await site.getByText('Proposed allowance · $125.00').waitFor();
+        assert.equal(await site.getByRole('button',{name:'Correct service site'}).count(),0);
+      }
+      assert.equal(await panels.nth(1).getByText('Provider · Check').count(), 2);
+      await panels.last().getByText('No coverage', { exact: true }).waitFor();
+      if (process.env.MIXED_SHOTS)
+        await panels.nth(1).screenshot({path:process.env.MIXED_SHOTS + page.viewportSize().width + '.png'});
       await dialog.getByText('Line 2 · LAB').waitFor();
       await dialog.getByRole('button', { name: 'View line 2 in 837' }).tap();
       const viewer = page.getByRole('dialog', { name: 'Received 837' });
@@ -177,18 +211,49 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await viewer.getByText('8 · LX · Service line').waitFor();
       await viewer.getByText('LX01 · Line number').waitFor();
       await checkPhonePanel(page, viewer);
+      const originalSize = page.viewportSize();
+      for (const width of [1210, 768, 320]) {
+        await page.setViewportSize({ width, height: 860 });
+        const frame = await viewer.boundingBox();
+        const close = viewer.getByRole('button', { name: 'Close analysis' });
+        const anchor = await close.boundingBox();
+        for (const tag of ['ISA', 'CLM', 'LX']) {
+          await viewer.locator('.x12-list button').filter({ has: page.getByText(tag, { exact: true }) }).first().tap();
+          await viewer.locator('.x12-inspect > strong').filter({ hasText: ' · ' + tag + ' · ' }).waitFor();
+          assert.deepEqual(await viewer.boundingBox(), frame);
+          await viewer.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+          assert.deepEqual(await close.boundingBox(), anchor);
+          assert.ok(await close.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }));
+          await viewer.evaluate((el) => { el.scrollTop = 0; });
+        }
+      }
+      await page.setViewportSize(originalSize);
       await viewer.getByRole('searchbox').fill('CLM');
       await viewer.locator('.x12-list button').first().tap();
       await viewer.getByText('Return to LX01').tap();
       await viewer.getByText('8 · LX · Service line').waitFor();
       await viewer.getByText('Close analysis').tap();
       await page.locator('dialog.edi-evidence').waitFor({ state: 'detached' });
+      assert.equal(await dialog.getByRole('button', { name: 'View line 2 in 837' }).evaluate(
+        (el) => el === document.activeElement,
+      ), true);
       await dialog.getByText('Transaction 02 · Claim segment 11').waitFor();
       assert.equal(await dialog.locator('pre').count(), 0);
       await checkPhonePanel(page, dialog);
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached' });
       await page.setViewportSize({ width: 320, height: 760 });
+    }
+    for (const role of ['observer', 'finance', 'pricing', 'reviewer', 'benefits', 'admin']) {
+      const signIn = await page.request.post(origin + '/api/session', {
+        headers: { 'x-synthetic-operator': role, 'x-synthetic-run': '1' },
+      });
+      assert.equal(signIn.status(), 200);
+      const file = await (await page.request.get(origin + '/api/intake/' + original.id)).json();
+      assert.equal(file.claims.every(c => !!c.eligibility), ['admin', 'reviewer', 'benefits'].includes(role));
     }
     const altered = await intake.detail(original.id);
     altered.claims[1].lines[0].sourceSegment = altered.claims[0].lines[0].sourceSegment;

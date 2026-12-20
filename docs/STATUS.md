@@ -2,26 +2,46 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1738 dated supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1733 Service site verification and dated rate comparison · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 20, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
 Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1790 plan evidence routing |
-| Current item | RP-1738 dated supporting evidence |
+| Previous item | RP-1735 Dated eligibility for mixed receipts |
+| Current item | RP-1733 Service site verification and dated rate comparison |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-supporting-evidence / acf2ca7 |
-| Scope / paths | RP-1738 · Claims Review, supporting evidence, audit export and zero-payment diagram. |
-| Next concrete step | Verify correction history and payment holds in Claims Review |
-| Next item in phase | RP-1738 evidence status in the review queue |
-| Next queued package | RP-1738 evidence status in the review queue |
+| Branch / base | work/rp-1733-encounter-site / eedff92 |
+| Scope / paths | RP-1733 / RP-1736 · File intake, audited site confirmations, schedule comparison and intake diagram. |
+| Next concrete step | Confirm a documented site on an original mixed receipt, correct it and verify the read-only duplicate history |
+| Next item in phase | RP-1736 mixed funding and rate exceptions across service lines |
+| Next queued package | RP-1736 mixed funding and rate exceptions across service lines |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See the RP-1790 and PM4 checks below. |
+| Verification | 315 checks passed. Database and browser checks covered original and duplicate receipts, concurrent corrections, lost roster evidence, 320/768/1280 layouts and diagram access. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 20 · RP-1733 / RP-1736 · Service site verification
+
+In File intake, Claims Review or Benefits can confirm a service line on the original mixed receipt after enrollment and roster checks pass. Select the documented health system and location, enter a synthetic encounter reference and explicitly attest to the date and site. Corrections append to history. Duplicate receipts show the same history without edit controls.
+
+The isolated drill compared $125 and $135 on two dated routes. Invalid roster evidence suppressed the comparison and blocked edits while retaining both records. Imported schedules are drafts. The source ID records a human assertion and does not independently authenticate an external record. No jobs, payments or remittances are created. The [intake diagram](workflows/intake.md) awaits review.
+
+## December 20 · RP-1735 · Mixed receipts
+
+Open Operations → File intake and expand a claim on a mixed receipt. Each accepted claim compares its verified patient with current registration history for every service date. Under Employers, the group code must match the roster employer and the roster version must identify a saved Reference data import. Neither a default roster nor the schedule from an unrelated run is used. Submitted group conflicts need Benefits review. Closing and reopening the file refreshes the comparison.
+
+These are read-only findings. The team shown is the next contact. No assignment, new review job or payment is created. Pricing still needs verified system and location evidence. A single configured route cannot establish the encounter site. The local sample loader now rechecks stability after a concurrent staging link changes metadata and still rejects conflicting bytes.
+
+## December 20 · RP-1787 · c0350ef
+
+Dated claim rule drafts support claim-only handling or independent review through Plan Manager. Plan Manager browser checks covered linked drafts, mismatched scopes, stale versions, approval and unchanged claim finances.
+
+## December 20 · RP-1724 · 6b5e8e5
+
+Receipt and analyzer frames stayed fixed across segment selections. Close stayed visible and focus returned to the selected line at 320, 768 and 1210 pixels. Demo passed at 320, 390 and 430 pixels. Isolated reruns passed after a sample import error and a payment search timeout.
 
 ## Jira tracking
 
@@ -29,7 +49,7 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 114 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 504 commits through `acf2ca7`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 121 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 512 commits through `eedff92`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. Updates to RP-1788, RP-1789, RP-1790 and RP-1738 after this cutoff await daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
@@ -1998,3 +2018,21 @@ Checked the plan handoff, role restrictions, AI toggle, unchecked confirmation, 
 After RP-1790 provision routing, Claims Review can record and compare a written response against the verified plan and service date. Disputes require a distinct correction with the same request and a receipt date no earlier than the previous response. The original decision and evidence remain in history and the review export. Verification covers metadata and reviewer confirmation. Source interpretation remains with the reviewer. Final policy authority and 835 treatment remain open.
 
 All 307 local checks passed. Two isolated held claims retained their financial and outbound state. Browser checks covered internal roles, correction, fresh confirmation, reload, audit and phone through desktop layouts. The plan manager and workflow library browser suites passed. Next, surface the evidence status and next action in the reviewer queue. Jira notes after the published cutoff await daily review.
+
+### December 20, 2026 — RP-1738 plan responses and role queue — awaiting_review
+
+[PR #35](https://github.com/Rezilient-Health/rez-claims/pull/35) passed CI and merged into the PR #34 branch as `59696af`. Claims Review and Benefits now have separate response paths for linking an eligible plan revision, adding a provision, correcting a prior entry, preparing a clarification or withdrawing a request. The API rechecks the selected revision at link and verification. Clarification is sent outside the platform by the internal owner. Withdrawal closes the request and preserves the hold. The audit and CSV retain the selected reason or linked revision.
+
+The queue shows the current owner task and supports searching task text. A newer claim revision supersedes earlier tasks. Local checks passed across 307 tests, isolated PostgreSQL review and browser flows from 320 to 1440 pixels. The next item is RP-1737 comparison of dated accumulator records. Final zero-payment policy and 835 treatment remain open. The RP-1738 daily note awaits review.
+
+### December 20, 2026 — RP-1737 dated accumulator comparison — awaiting_review
+
+Claims Review records the written service-date balance and benefit period separately from the reply. Individual, embedded family and aggregate family comparisons use cents and explicit member coinsurance. The server rejects unsupported confirmation. Conflicts and incomplete evidence can be disputed. A written allowance that differs from recorded pricing requires a separate reviewer confirmation to route the held claim to Pricing. Review history and CSV retain comparison inputs and results. No active benefit, HSA, payment, remittance or accumulator posting changes.
+
+All 310 local tests passed. The isolated PostgreSQL exercise covered stale dates, inconsistent member responsibility and unchanged financial records. The final two-step form, Pricing handoff and diagrams passed browser checks on generated claims at phone and desktop sizes. PR #34 passed CI. PR #36 remains open. The current Jira note awaits daily review. Next, use the confirmed written evidence to guide Pricing without repeating the plan review. Production authority, same-day sequencing, policy terms and disposition remain open.
+
+### December 20, 2026 — RP-1790 Pricing evidence and correction routing — awaiting_review
+
+The confirmed allowance, service, response and schedule entry now travel together to Pricing. A specialist can flag the schedule for an Operations comparison or confirm the rate and return the same request for corrected evidence. The server rechecks the source and schedule. The return and specialist confirmation share an immutable audit event. Changes leave balances, original payment and outbound documents untouched. The optional guidance is local. A separate adapter exercise uses fixed fictional contract evidence only.
+
+The local suite passed 311 checks. All eight analysis lab tests passed after adding the allowance case. Isolated PostgreSQL checks covered stale revisions, unauthorized actions, duplicate correction attempts, return confirmation identity and unchanged financials. Browser checks covered assisted and manual choices, Operations and reviewer queues, source correction, CSV history, diagrams and phone widths. PR #36 passed CI. Daily notes for RP-1790 and prior unpublished work await review. Next, check mixed-batch routing against dated eligibility under RP-1735. Live policy authority and release decisions remain open.

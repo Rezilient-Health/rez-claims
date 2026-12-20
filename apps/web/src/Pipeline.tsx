@@ -79,10 +79,10 @@ function Detail({
   const paymentAdvice = payment && documents(claim).find((d) => d.run === run && d.kind === '835');
   return (
     <article className="pipe-detail">
-      <div className="row">
+      <div className="row popup-heading">
         <span className="pipe-tag">Demo · Run {run}</span>
-        <button aria-label="Close" onClick={close}>
-          <Icon name="close" />
+        <button type="button" className="claim-button" aria-label="Close" onClick={close}>
+          Close
         </button>
       </div>
       <h1>
@@ -564,7 +564,7 @@ export function Pipeline({ claims, intake = false }: { claims: Claim[]; intake?:
         open={!!active}
         onClose={() => setSelected('')}
         PaperProps={{
-          role: 'dialog',
+          role: 'dialog', sx: { width: 'min(100%, 510px)' },
           'aria-label': active?.doc?.kind ?? (received ? 'Incoming 837' : 'Payment details'),
         }}
       >

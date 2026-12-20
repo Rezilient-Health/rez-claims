@@ -8,7 +8,27 @@ C -->|No| D[Quarantine and record rejection]
 D --> E[Correct source and submit a new linked file]
 C -->|Yes| F[Parse claims and issue intake responses]
 F --> G[Check duplicates and identity]
-G --> H[Queue accepted claims]
+G -->|Individual run| H[Queue accepted claims]
+G -->|Mixed file| J{Claim passed intake?}
+J -->|No| K[Keep intake hold or rejection and skip eligibility]
+J -->|Yes| L[Verify patient link and compare each service date]
+L --> M{One continuous group and plan?}
+M -->|Missing or conflicting| N[Benefits checks enrollment and submitted group]
+M -->|Yes| O{Registered roster and history verified?}
+O -->|No| P[Admin checks audit and imported version]
+O -->|Yes| Q{Member employer engagement Raleigh and provider checks pass?}
+Q -->|No| R[Benefits reviews dated exceptions]
+Q -->|Yes| S{Dated routes available?}
+S -->|No| U[Pricing checks route dates]
+S -->|Yes| V[Claims Review or Benefits checks external encounter record]
+V --> W{One confirmed site per service line?}
+W -->|No| X[Keep unresolved and request the missing evidence]
+X --> V
+W -->|Yes| Y[Confirm source and record site history]
+Y -->|Correction| V
+Y --> Z{Exact dated schedule and rate match?}
+Z -->|No or zero| AA[Pricing reviews schedule exception]
+Z -->|Yes| T[Compare proposed allowance only. No payment or posting]
 H -->|Processing error| I[Retry with the same receipt]
 I --> H
 ```

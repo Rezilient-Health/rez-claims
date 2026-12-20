@@ -1,6 +1,6 @@
 import { SupportCheck, SupportRecord, supportSummary, supportStatus } from './planRule.js';
 import { RosterRecord, RosterStep, rosterNotes } from "./rosterReply.js";
-import { PlanStep, PlanReference, PlanRecord, planSummary } from './planRule.js';
+import { PlanReason, planReasons, PlanStep, PlanReference, PlanRecord, planSummary } from './planRule.js';
 import { z } from 'zod';
 // First failed verification step. No raw errors, document bodies or actor IDs.
 export const ResponseProblem = z.enum([
@@ -172,7 +172,9 @@ export const LocalCommand = z.discriminatedUnion('action', [
     confirmedReview: ReviewConfirmation.optional(),
     rosterStep: RosterStep.optional(),
     supportCheck: SupportCheck.optional(),
-    planCheck: z.strictObject({step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true)}).optional(),
+    planCheck: z.strictObject({step:PlanStep,
+      submitRule: z.strictObject({group:z.string().min(1).max(34), base:z.int().nonnegative(), target:z.uuid().optional()}).optional(),
+       reason:PlanReason.optional(), ruleId:z.uuid().optional(), reference:PlanReference.optional(), confirmed:z.literal(true)}).optional(),
     prior: z.strictObject({ id: z.uuid(), version: z.int().nonnegative(), finding, reassesses: z.int().positive().optional() }).optional(),
     investigation: InvestigationEvidence.optional(),
     id: z.uuid(),
@@ -611,11 +613,11 @@ export function reviewAuditCsv(batch: LocalRuns[number], claimId: string) {
       const support = u.support_record;
       if (support) rows.push([batch.id,claim.id,u.revision,u.at,u.acting_role ?? '', '',
         supportStatus[support.step],supportSummary(support),support.event,
-        support.employee ? 'Employee' : 'Simulation',support.employee ?? '',support.employee ? 'reviewer' : '',
+        support.employee ? 'Employee' : 'Simulation',support.employee ?? '',support.employee ? u.acting_role?.toLowerCase() ?? '' : '',
         u.actor_id,'PLAN_SUPPORT_'+support.step,support.request,'','','']);
       const plan = u.plan_record;
       if (plan) rows.push([batch.id, claim.id, u.revision, u.at, u.acting_role ?? '', '',
-        'Confirmed', plan.reference ? planSummary(plan.reference) : 'Plan evidence', plan.event,
+        'Confirmed', [plan.reference && planSummary(plan.reference),plan.ruleId,plan.reason && planReasons[plan.reason]].filter(Boolean).join(' · ') || 'Plan evidence', plan.event,
         plan.employee ? 'Employee' : 'Simulation', plan.employee ?? '', plan.employee ? u.acting_role ?? '' : '',
         u.actor_id, 'PLAN_EVIDENCE_' + plan.step, '', '', '', '']);
       const record = u.roster_record;

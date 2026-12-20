@@ -139,7 +139,12 @@ await browserSandbox((lab) =>
     await reject(confirm);
     await save(a, { ...confirm, step: 'DISPUTE' });
     await reject(receive);
-    const corrected = { ...receive, reply: { ...reply, source: 'SYN-CORRECTED', outcome: 'SUPPORTS' } };
+    const balances = { design:'EMBEDDED', start:'2026-01-01',end:'2026-12-31',asOf:a.serviceDate,
+      individual:150000,credited:50000,family:300000,familyCredited:100000,allowed:12500,memberBps:2000,reportedMember:12500 };
+    const corrected = { ...receive, reply: { ...reply, balances, source: 'SYN-CORRECTED', outcome: 'SUPPORTS' } };
+    for (const invalid of [undefined,{...balances,asOf:'2026-04-09'},{...balances,reportedMember:0},
+      {...balances,familyCredited:300000},{...balances,end:'2026-04-09'},{...balances,allowed:0,reportedMember:0}])
+      await reject({...corrected,reply:{...corrected.reply,balances:invalid}});
     await reject({ ...corrected, reply: { ...corrected.reply, received: a.serviceDate } });
     const supported = await save(a, corrected);
     await reject(confirm);
@@ -155,6 +160,44 @@ await browserSandbox((lab) =>
     assert.ok(events.every((e, i) => !i || e.at >= events[i - 1].at));
     assert.equal((await history(b.id)).length, 1);
     assert.deepEqual(await financials(), before);
+    const { rows } = await store.overview();
+    assert.deepEqual(rows.filter(r=>r.supportStep).map(r=>[r.id,r.supportStep]).sort(),
+      [[a.id,'CONFIRM'],[b.id,'REQUEST']].sort());
+    assert.equal(rows.find(r=>r.id===a.id).allowanceMismatch,true);
+    assert.doesNotMatch(JSON.stringify(rows),/memberBps|familyCredited|reportedMember/);
+    assert.doesNotMatch(JSON.stringify(rows),/SYN-CORRECTED|SYN-BALANCES|support_record/);
+    const handoff = (step,operation,owner) => ({
+      ...command(a,{...confirm,step,response:supported.event}),operation,owner,
+      ...(operation==='RETURN' && {confirmedReview:'SERVICE_RATE'}),
+    });
+    const refer = handoff('PRICE_REVIEW','ESCALATE','PRICING');
+    await assert.rejects(store.command(refer,'pricing'),/ROLE_DENIED/);
+    await assert.rejects(store.command({...refer,supportCheck:{...refer.supportCheck,response:conflict.event}},'reviewer'));
+    await store.command(refer,'reviewer');
+    a.version++;
+    const discrepancy = handoff('RATE_DISPUTE','NOTE','PRICING');
+    for (const role of ['reviewer','benefits','admin','finance']) await assert.rejects(store.command(discrepancy,role));
+    const back = handoff('SOURCE_DISPUTE','RETURN','REVIEWER');
+    await assert.rejects(store.command({...back,supportCheck:undefined,note:'Reviewed.'},'pricing'));
+    await assert.rejects(store.command({...back,confirmedReview:'CLAIM_EVIDENCE'},'pricing'));
+    await store.command(discrepancy,'pricing');
+    a.version++;
+    await assert.rejects(store.command({...discrepancy,version:a.version},'pricing'));
+    await assert.rejects(store.command(back,'pricing'));
+    await store.command({...back,version:a.version},'pricing');
+    a.version++;
+    const trail=(await history(a.id)).slice(-3);
+    assert.deepEqual(trail.map(r=>r.acting_role),['REVIEWER','PRICING','PRICING']);
+    assert.equal(trail[2].audit,'REVIEW_RETURN');
+    assert.equal((await query('SELECT event_id FROM local_review_confirmations WHERE claim_id=$1 AND revision=$2',[a.id,a.version]))[0].event_id,trail[2].record.event);
+    assert.ok(trail.every(r=>r.record.response===supported.event && r.record.pricing.entry && r.record.pricing.priced===0));
+    assert.deepEqual(await financials(),before);
+    await reject(corrected);
+    await save(a,{...corrected,reply:{...corrected.reply,source:'SYN-REVISED'}});
+    // Advance the isolated fixture to ensure old evidence cannot drive a newer revision.
+    await query('UPDATE local_claims SET version=version+1 WHERE id=$1',[b.id]);
+    const refreshed = await store.overview();
+    assert.equal(refreshed.rows.find(r=>r.id===b.id).supportStep,undefined);
     console.log(
       'Supporting plan evidence verified across two held claims. No financial or outbound changes.',
     );

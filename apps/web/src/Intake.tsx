@@ -1,3 +1,4 @@
+import { ReceiptEligibility } from './ReceiptEligibility.js';
 import { PatientLinkEvidence } from './PatientLinkEvidence.js';
 import { FileAnalysis, useReceivedFile } from './ReceiptExplorer.js';
 import { IntakePreview, ReceiptHistory, needsVerification } from './IntakePreview.js';
@@ -265,17 +266,13 @@ export function FileDetail({
   );
   return (
     <dialog ref={ref} className="received-file" aria-labelledby="file-heading" onCancel={dismiss}>
-      <button
-        className="link"
-        style={{ float: 'right' }}
-        onClick={() => {
+      <div className="popup-heading">
+        <h2 id="file-heading">Received file</h2>
+        <button type="button" className="claim-button" onClick={() => {
           ref.current?.close();
           dismiss();
-        }}
-      >
-        Close
-      </button>
-      <h2 id="file-heading">Received file</h2>
+        }}>Close</button>
+      </div>
       <code>{row.id}</code>
       {'receivedAt' in row && (
         <p>
@@ -366,6 +363,7 @@ export function FileDetail({
                 <p>
                   Transaction {claim.transaction} · Claim segment {claim.segment}
                 </p>
+                {claim.eligibility && <ReceiptEligibility review={claim.eligibility} receipt={row.id} claim={claim.claimId} />}
                 <FileAnalysis file={mixed} segment={claim.segment} />
                 {claim.syntheticParties && (
                   <>

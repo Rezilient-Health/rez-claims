@@ -1,3 +1,4 @@
+import { PlanStep, SupportStep } from './planRule.js';
 import { employerChanges } from './employers.js';
 import { Connections, initialRoutes } from './connections.js';
 import { z } from 'zod';
@@ -218,6 +219,9 @@ export const Overview = z.object({
       missingBatchApproval: z.literal(true).optional(),
       missingPaymentActor: z.literal(true).optional(),
       submissionIssue: z.boolean().optional(),
+      allowanceMismatch: z.boolean().optional(),
+      supportStep: SupportStep.optional(),
+      planStep: PlanStep.optional(),
       reassessmentPending: z.boolean().optional(),
       comparisonIssue: z.boolean().optional(),
       approvalAuditIssue: z.boolean().optional(),

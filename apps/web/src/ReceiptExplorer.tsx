@@ -47,7 +47,7 @@ function Analysis({ title, children, line, action }: Selection & {
         event.stopPropagation();
         setOpen(false);
       }}>
-      <div className="edi-summary">
+      <div className="popup-heading">
         <strong>{title}</strong>
         <button type="button" className="claim-button" onClick={() => dialog.current?.close()}>Close analysis</button>
       </div>

@@ -457,14 +457,14 @@ export function Demo() {
         anchor="right"
         open={!!claim}
         onClose={() => open('')}
-        PaperProps={{ role: 'dialog', 'aria-label': 'Claim details' }}
+        PaperProps={{ role: 'dialog', sx: { width: 'min(100%, 510px)' }, 'aria-label': 'Claim details' }}
       >
         {claim && (
           <article>
-            <div className="row">
+            <div className="row popup-heading">
               <Badge claim={claim} />
-              <button aria-label="Close" onClick={() => open('')}>
-                <Icon name="close" />
+              <button type="button" className="claim-button" aria-label="Close" onClick={() => open('')}>
+                Close
               </button>
             </div>
             <h1>{claim.id}</h1>

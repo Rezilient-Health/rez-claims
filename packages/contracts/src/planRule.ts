@@ -1,3 +1,4 @@
+import { AccumulatorEvidence, balanceSummary } from './accumulatorEvidence.js';
 import { z } from 'zod';
 
 // Local rehearsal only. These entries document an internal review, never an
@@ -34,8 +35,22 @@ export const ruleTypes = {
   EXCLUSION: ['Coverage exclusion','Verify that the exclusion applies and check for exceptions.'],
   COST_SHARE: ['Member cost share','Check the deductible, accumulators and member responsibility.'],
 } as const;
+export const clarificationReasons = {
+  DATES: 'Please confirm the effective dates for the service date shown.',
+  VERSION: 'Please provide the governing plan ID, section and document version.',
+  CONFLICT: 'Please reconcile the conflicting provisions and identify which applies.',
+  ENROLLMENT: 'Please confirm the employer group and plan enrollment for this service date.',
+} as const;
+export const withdrawalReasons = {
+  DUPLICATE: 'Another request covers this question.',
+  WRONG_SOURCE: 'The request went to the wrong source.',
+  RATE: 'Pricing needs to review the rate first.',
+} as const;
+export const PlanReason = z.enum(['DATES','VERSION','CONFLICT','ENROLLMENT','DUPLICATE','WRONG_SOURCE','RATE']);
+export const planReasons = { ...clarificationReasons, ...withdrawalReasons };
 export const PlanRecord = z.strictObject({
   step:PlanStep, reference:PlanReference.optional(), confirmed:z.literal(true),
+  reason:PlanReason.optional(), ruleId:z.uuid().optional(),
   event:z.uuid(), employee:z.uuid().nullable(),
 });
 export type PlanRecord = z.infer<typeof PlanRecord>;
@@ -71,7 +86,7 @@ export function planPending(step:PlanStep | undefined) {
 export function planChoices(step:PlanStep | undefined): PlanStep[] {
   switch (step) {
     case 'REQUEST': case 'CLARIFY': case 'REJECT':
-      return ['MATCH','DRAFT','CORRECT', ...(step === 'CLARIFY' ? [] : ['CLARIFY' as const]),'CANCEL'];
+      return ['MATCH','DRAFT','CORRECT', 'CLARIFY','CANCEL'];
     case 'MATCH': case 'DRAFT': case 'CORRECT':
       return ['VERIFY','REJECT'];
     case 'VERIFY': return [];
@@ -109,8 +124,9 @@ export const supportTypes = {
   EXCLUSION: 'Exclusion and exceptions',
   COST_SHARE: 'Accumulator balances',
 } as const;
-export const SupportStep = z.enum(['REQUEST','RECEIVE','CONFIRM','DISPUTE']);
+export const SupportStep = z.enum(['REQUEST','RECEIVE','CONFIRM','DISPUTE','PRICE_REVIEW','RATE_DISPUTE','SOURCE_DISPUTE']);
 export const SupportReply = z.strictObject({
+  balances: AccumulatorEvidence.optional(),
   source: z.string().regex(/^SYN-[A-Z0-9]{1,20}$/),
   serviceDate: z.iso.date(),
   received: z.iso.date(),
@@ -125,28 +141,35 @@ const supportBase = z.object({confirmed:z.literal(true), planEvent:z.uuid()});
 export const SupportCheck = z.discriminatedUnion('step',[
   supportBase.extend({step:z.literal('REQUEST')}).strict(),
   supportBase.extend({step:z.literal('RECEIVE'), request:z.uuid(), reply:SupportReply}).strict(),
-  supportBase.extend({step:z.enum(['CONFIRM','DISPUTE']), request:z.uuid(), response:z.uuid()}).strict(),
+  supportBase.extend({step:z.enum(['CONFIRM','DISPUTE','PRICE_REVIEW','RATE_DISPUTE','SOURCE_DISPUTE']), request:z.uuid(), response:z.uuid()}).strict(),
 ]);
 export type SupportCheck = z.infer<typeof SupportCheck>;
 export const SupportRecord = z.strictObject({
   step:SupportStep, planEvent:z.uuid(), reference:PlanReference, event:z.uuid(), employee:z.uuid().nullable(),
   request:z.uuid(), requestRevision:z.int().positive(), serviceDate:z.iso.date(), response:z.uuid().optional(),
   reply:SupportReply.optional(), confirmed:z.literal(true),
+  pricing:z.strictObject({schedule:z.uuid(), entry:z.string(), code:z.string(), priced:z.int().nonnegative()}).optional(),
 });
 export type SupportRecord = z.infer<typeof SupportRecord>;
 export const supportNotes = {
+  PRICE_REVIEW:'I compared the allowance and recorded price. Check the written allowance against the fee schedule. Keep payment on hold.',
+  RATE_DISPUTE:'Pricing found a schedule discrepancy. Keep the claim held for a corrected schedule and comparison.',
+  SOURCE_DISPUTE:'Pricing verified the rate against the schedule. Obtain a corrected written allowance before disposition.',
   RECEIVE:'Supporting evidence received. Compare the written response before disposition.',
   CONFIRM:'Supporting evidence reviewed. Payment remains held for policy disposition.',
   DISPUTE:'Supporting evidence disputed. Clarification is required before disposition.',
 } as const;
 
 export const supportStatus = {
+  PRICE_REVIEW:'Sent to Pricing', RATE_DISPUTE:'Schedule correction pending', SOURCE_DISPUTE:'Written correction requested',
   REQUEST:'Requested', RECEIVE:'Received', CONFIRM:'Confirmed', DISPUTE:'Disputed',
 } as const;
 export function supportSummary(item:SupportRecord) {
   const r=item.reply;
   return [planSummary(item.reference),'Service date '+item.serviceDate,'Request revision '+item.requestRevision,
+    ...(item.pricing ? ['Schedule '+item.pricing.schedule,'Entry '+item.pricing.entry,
+      'Service '+item.pricing.code,'Recorded cents '+item.pricing.priced] : []),
     'Verified provision '+item.planEvent, ...(r ? [r.source,'Received '+r.received,
     {SUPPORTS:'Supports the provision',CONFLICTS:'Conflicting evidence',INCOMPLETE:'Incomplete evidence'}[r.outcome],
-    'Response '+item.response] : [])].join(' · ');
+    ...(r.balances ? [balanceSummary(r.balances,r.serviceDate)] : []), 'Response '+item.response] : [])].join(' · ');
 }

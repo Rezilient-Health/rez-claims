@@ -1,7 +1,7 @@
-import { ClaimPlan } from './PlanManager.js';
+import { ClaimPlan, useClaimPlan } from './PlanManager.js';
 import { useState } from 'react';
 import {
-  planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
+  clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
   ruleTypes, planSummary, type LocalCommand, type LocalRuns, type PlanStep,
 } from '@rez-claims/contracts';
 
@@ -10,11 +10,17 @@ const labels: Record<PlanStep,string> = {
   REQUEST:'Record external request',
   CLARIFY:'Request clarification',
   MATCH:'Link the existing rule',
-  DRAFT:'Add missing rule reference',
+  DRAFT:'Add missing rule',
   CORRECT:'Correct rule reference',
   REJECT:'Return for clarification',
   VERIFY:'Confirm rule reference',
   CANCEL:'Withdraw request and keep hold',
+};
+
+const reasonTitles: Record<keyof typeof planReasons,string> = {
+  DATES:'Effective dates', VERSION:'Plan section or version', CONFLICT:'Conflicting provisions',
+  ENROLLMENT:'Plan enrollment', DUPLICATE:'Duplicate request', WRONG_SOURCE:'Wrong source',
+  RATE:'Pricing review needed',
 };
 
 export function verifiedRule(claim:Claim) {
@@ -43,53 +49,141 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const options = planActions(claim.updates);
   const resume = previous && ['DRAFT','CORRECT','MATCH'].includes(previous) && options.includes('DRAFT');
   const [choice, select] = useState<PlanStep | ''>(options.length === 1 ? 'REQUEST' : resume ? 'DRAFT' : '');
+  const [submission, setSubmission] = useState('');
   const [checked, confirm] = useState(false);
-  const [fields, setFields] = useState({plan:'',section:'',version:'',kind:'',start:'',end:''});
+  const empty = {plan:'',section:'',version:'',kind:'',start:'',end:''};
+  const [fields, setFields] = useState(empty);
+  const handling = Object.entries(ruleTypes).find(([kind]) => kind === fields.kind)?.[1];
+  const [reason, setReason] = useState<keyof typeof planReasons | ''>('');
+  const history = [...claim.updates].reverse();
+  const prior = history.find(u=>u.plan_record?.reference)?.plan_record?.reference;
+  const saved = latestPlan(claim.updates)?.plan_record;
+  const lookup = useClaimPlan(claim.id, claim.version);
+  const row = !lookup.isError && lookup.data?.revision === claim.version ? lookup.data : undefined;
+  const match = row?.status === 'Matched' && row.request && row.reference ? row : undefined;
+  const proposal = row?.group && row.draftBase !== undefined
+    ? {group:row.group,base:row.draftBase,...(row.candidate && {target:row.candidate})} : undefined;
+  const submitLabel = proposal?.target ? 'Verify and link pending rule' : 'Verify and submit rule';
+  const picking = choice === 'MATCH';
+  const clarifying = choice === 'CLARIFY';
+  const withdrawing = choice === 'CANCEL';
+  const reasons = clarifying ? clarificationReasons : withdrawing ? withdrawalReasons : undefined;
+  const choose = (next: PlanStep | '') => {
+    select(next);
+    setSubmission('');
+    confirm(false);
+    setReason('');
+    setFields(next === 'CORRECT' ? prior ?? match?.reference ?? empty :
+      next === 'DRAFT' ? {...empty,plan:row?.plan ?? ''} : empty);
+  };
   const lines = claim.submission?.lines ?? [];
   const comparing = options.includes('VERIFY');
   const requesting = choice === 'REQUEST';
   const entering = ['DRAFT','CORRECT','MATCH'].includes(choice);
   const reference = comparing ? latestPlan(claim.updates)?.plan_record?.reference
-    : PlanReference.safeParse(fields).data;
+    : picking ? match?.reference : PlanReference.safeParse(fields).data;
   const applies = reference && planReferenceApplies(reference,lines);
-  const eligible = choice && (!(entering || choice === 'VERIFY') || applies);
+  const original = prior ?? match?.reference;
+  const unchanged = choice === 'CORRECT' && !!original && !!reference &&
+    planSummary(original) === planSummary(reference);
+  const eligible = choice && (!submission || (!!proposal && !lookup.isFetching &&
+    submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!picking || !lookup.isFetching) &&
+    (!(entering || choice === 'VERIFY') || applies);
   const change = (field:keyof typeof fields,value:string) => {
     setFields({...fields,[field]:value.toUpperCase()});
     confirm(false);
   };
   return <section className="zero-decision plan-check" aria-label="Plan rule review">
     <div className="zero-heading">
-      <ClaimPlan id={claim.id} revision={claim.version} />
+      {requesting && <ClaimPlan id={claim.id} revision={claim.version} />}
       <small>{claim.escalated ? 'Benefits' : 'Claims Review'} · Plan evidence</small>
       <h3>{comparing ? '3 · Verify the rule' : requesting
         ? '1 · Request the governing rule' : '2 · Record the response'}</h3>
       {requesting ? <p>Ask the plan administrator for the written provision, version and effective dates outside the platform.</p>
         : <p>Service {lines[0]?.code} · {lines[0]?.serviceDate}</p>}
     </div>
+    {previous === 'CLARIFY' && !choice && <div className="zero-finding" role="status">
+      <strong>Awaiting clarification</strong>
+      <span>{saved?.reason && planReasons[saved.reason]}</span>
+      <small>Record the reply when it arrives. Payment stays on hold.</small>
+    </div>}
     {resume && <p>The earlier entry has no dated rule. Use the written response already received.</p>}
     {comparing && (reference ? <div className="zero-finding">
-      <strong>{previous && labels[previous]}</strong>
+      <strong>{previous === 'DRAFT' ? 'Draft rule' : previous === 'CORRECT' ? 'Corrected rule' : 'Existing rule'}</strong>
       <span>{planSummary(reference)}</span>
       <p>{ruleTypes[reference.kind][1]}</p>
+      {previous !== 'MATCH' && (proposal ? <>
+        <strong>Plan Manager · {row?.group} · {row?.plan}</strong>
+        <span>{proposal.target ? 'A matching request is pending. Link this claim to it.' :
+          'Submit this service rule for independent Admin review, or limit verification to this claim.'}</span>
+      </> : <small>{lookup.isLoading ? 'Checking dated enrollment…' : !row ? 'Shared rule lookup unavailable. Refresh before submitting a plan change.' :
+        !row.group ? row.status + '. Ask an internal Admin to confirm dated coverage in Operations → Employers. Only this claim can use the finding until enrollment is resolved.' :
+        row.plan !== reference.plan ? 'The response differs from enrollment. Return for clarification before submitting a shared rule.' :
+        'Check existing versions, dates and pending requests in Plan Manager before adding a shared rule.'}</small>)}
+
     </div> : <p>Earlier entries lack a dated source. Return for clarification to enter the reference.</p>)}
     {!requesting && <label>{comparing ? 'Verification outcome' : 'External response'}
-      <select disabled={disabled} value={choice} onChange={e => {
-        select(e.target.value as PlanStep | ''); confirm(false);
+      <select disabled={disabled} value={submission ? 'SUBMIT' : choice} onChange={e => {
+        if (e.target.value === 'SUBMIT' && proposal) {
+          choose('VERIFY');
+          setSubmission(JSON.stringify(proposal));
+        } else choose(e.target.value as PlanStep | '');
       }}>
         <option value="">Choose an outcome</option>
+        {comparing && proposal && <option value="SUBMIT">{submitLabel}</option>}
         {options.map(step => <option key={step} value={step} disabled={step==='VERIFY' && !applies}>
-          {labels[step]}
+          {step === 'VERIFY' && previous !== 'MATCH' ? 'Verify for this claim only' : labels[step]}
         </option>)}
       </select>
     </label>}
-    {entering && <div className="zero-finding">
-      <strong>Rule for this claim</strong>
+    {picking && <div className="zero-finding" aria-live="polite">
+      <strong>Link a plan rule</strong>
+      {lookup.isFetching ? <p>Checking enrollment and effective dates…</p> :
+        !row ? <p role="alert">Lookup unavailable. Refresh the claim to check again.</p> :
+        match?.reference ? <>
+          <span>{match.group} · {match.service} · {match.date}</span>
+          <span>{planSummary(match.reference)}</span>
+          <small>Plan manager revision {match.version} · Compare with the written response before linking.</small>
+        </> : <>
+          <p>{row.status} · No eligible rule for this service and date.</p>
+          <small>Only a published comparison for the enrolled group, plan and service can be linked. Record a written provision separately or ask for clarification.</small>
+          <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('DRAFT')}>Enter written provision</button>
+          <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('CLARIFY')}>Prepare clarification</button>
+        </>}
+    </div>}
+    {reasons && <div className="zero-finding">
+      <strong>{clarifying ? 'Prepare clarification request' : 'Withdraw this plan request'}</strong>
+      <label>{clarifying ? 'What needs clarification?' : 'Reason for withdrawal'}
+        <select disabled={disabled} value={reason} onChange={e=>{
+          setReason(PlanReason.parse(e.target.value)); confirm(false);
+        }}>
+          <option value="" disabled>Choose a reason</option>
+          {Object.keys(reasons).map(key=><option key={key} value={key}>{reasonTitles[PlanReason.parse(key)]}</option>)}
+        </select>
+      </label>
+      {clarifying ? <>
+        {reason && <label>Request for the plan administrator
+          <textarea readOnly rows={5} value={'Service '+lines[0]?.code+' on '+lines[0]?.serviceDate+'. '+planReasons[reason]+' Please respond in writing.'}/>
+        </label>}
+        <small>Send this through the approved external channel, then record the request here. No message is sent automatically.</small>
+      </> : <p>The request will close. The claim stays on hold with {claim.escalated ? 'Benefits' : 'Claims Review'}. Prior responses remain in history.</p>}
+    </div>}
+    {entering && !picking && <div className="zero-finding">
+      <strong>{choice === 'CORRECT' ? 'Correct the written provision' : 'Draft a service rule'}</strong>
+      {choice === 'CORRECT' && (original ? <span>Previous · {planSummary(original)}</span> :
+        <small>No earlier reference on file. Enter the corrected details from the written reply.</small>)}
+      {unchanged && <small>Change the incorrect field before confirming.</small>}
       <label>Rule type
         <select disabled={disabled} value={fields.kind} onChange={e=>change('kind',e.target.value)}>
           <option value="">Choose a provision</option>
           {Object.entries(ruleTypes).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
         </select>
       </label>
+      {handling && <div role="status">
+        <strong>How to handle {lines[0]?.code}</strong>
+        <p>{handling[1]}</p>
+        <small>Claims Review collects the evidence. Payment stays held until a separate decision.</small>
+      </div>}
       <small>Use synthetic document IDs only. Enter up to 20 letters, numbers, dots or hyphens per ID.</small>
       {(['plan','section','version','start','end'] as const).map(field=><label key={field}>
         {({plan:'Plan ID',section:'Section',version:'Document version',start:'Effective from',end:'Through'})[field]}
@@ -101,20 +195,33 @@ export function PlanRuleReview({claim,disabled,submit}: {
           'Check the dates and IDs. Start each ID with a letter or number.'}
       </small>}
     </div>}
-    {choice && <>
-      <details><summary>Preview audit note</summary><p>{planNotes[choice]}</p></details>
+    {submission && submission !== JSON.stringify(proposal) && <p role="alert">The plan changed. Choose a new outcome before confirming.</p>}
+    {choice && (!picking || match) && <>
+      <details><summary>Preview audit note</summary><p>{planNotes[choice]}</p>
+        {reason && <p>{planReasons[reason]}</p>}
+        {reference && entering && <p>{planSummary(reference)}</p>}
+      </details>
       <label className="zero-confirm">
         <input type="checkbox" disabled={disabled || !eligible} checked={checked}
           onChange={e => confirm(e.target.checked)} />
         <span>{requesting ? 'I made this request outside the platform.' :
+          clarifying ? 'I sent this clarification request outside the platform.' :
+          withdrawing ? 'I confirm withdrawal and understand that the payment stays held.' :
+          submission ? 'I verified the written rule, service date and employer plan for independent review.' :
           choice==='VERIFY' ? 'I verified the provision and service date against the written response.' :
           'I checked the source and confirm this entry.'}</span>
       </label>
       <button className="run-button" disabled={disabled || !checked || !eligible}
         onClick={() => submit({id:claim.id, version:claim.version, action:'review_update',
           operation:claim.owner ? 'NOTE' : 'ASSIGN', owner:claim.escalated ? 'BENEFITS' : 'REVIEWER',
-          planCheck:{step:choice, confirmed:true, ...(entering && {reference})}, note:planNote(choice)})}>{labels[choice]}</button>
+          planCheck:{step:choice, confirmed:true, ...(submission && proposal && {submitRule:proposal}), ...(entering && {reference}),
+            ...(picking && {ruleId:match?.request}), ...(reason && {reason})}, note:planNote(choice)})}>{clarifying ? 'Record clarification request' : withdrawing ? 'Confirm withdrawal' :
+              submission ? submitLabel : choice === 'DRAFT' ? 'Save rule draft' :
+              choice === 'VERIFY' && previous !== 'MATCH' ? 'Use rule for this claim' : labels[choice]}</button>
     </>}
-    <small>Claim history only. No shared rule, payment or 835 changes.</small>
+    <small> {submission ? 'This saves the verified finding and links a Plan Manager request. Admin approval is required before comparison.' :
+      choice === 'VERIFY' && previous !== 'MATCH' ? 'Claims Review will use this rule to request evidence. No shared version will be created.' :
+      choice === 'DRAFT' ? 'Next, verify the rule and choose its scope. Saving a draft does not publish it.' :
+      'Claim history only. No payment or 835 changes.'}</small>
   </section>;
 }

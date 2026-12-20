@@ -1,3 +1,4 @@
+import { AllowanceReview } from './AllowanceReview.js';
 import { ProviderReply } from './ProviderReply.js';
 import { needsZeroDecision, awaitingEvidence } from './ZeroPayment.js';
 import { PlanRuleReview, verifiedRule } from './PlanRuleReview.js';
@@ -107,6 +108,11 @@ export function LocalGuidance({
     {followUp.trim() && <button type="button" className="claim-button" disabled={disabled}
       onClick={() => { setFollowUp(''); setWriting(false); }}>Discard draft</button>}
   </section>;
+  const allowance = claim.updates.at(-1)?.support_record;
+  if (claim.escalated && claim.owner === 'PRICING' && allowance &&
+      (allowance.step === 'PRICE_REVIEW' || allowance.step === 'RATE_DISPUTE'))
+    return <AllowanceReview key={claim.version+role+String(guidedZero)} record={allowance}
+      claim={claim} role={role} disabled={disabled} assisted={guidedZero} batch={batch} submit={submit}/>;
   const reference = verifiedRule(claim);
   const evidence = reference && nextPlanEvidence(reference);
   const continueRoster = optionalNote && (providerFinding || !!followUp.trim() || !enabled);
@@ -162,7 +168,8 @@ export function LocalGuidance({
       {enabled && !claim.escalated && (!claim.owner || claim.owner === 'REVIEWER') && needsZeroDecision(claim, false) &&
         <details className="reply-evidence">
           <summary>Check with plan administrator</summary>
-          <PlanRuleReview claim={claim} disabled={disabled} submit={submit} />
+          {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold.</p>}
+          <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
         </details>}
       <AcknowledgmentWarnings claim={claim} />
       {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&

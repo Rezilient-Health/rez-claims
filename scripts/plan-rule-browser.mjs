@@ -41,6 +41,9 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
         {timeout:5000});
       await action.click();
       await saved;
+      if(step==='CLARIFY') await box.getByText('Awaiting clarification').waitFor();
+      if(step==='CANCEL') await page.getByText(/Request withdrawn/).first().waitFor();
+      if(['MATCH','DRAFT','CORRECT'].includes(step)) await box.getByLabel('Verification outcome').waitFor();
       const next = await current(batch);
       assert.equal(planProgress(next.updates),step);
       assert.deepEqual([next.claim,next.payment,next.remit],['HELD','NONE','NONE']);
@@ -55,17 +58,44 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     const draft = {...request,operation:'NOTE',version:waitingForRule.version,note:planNote('DRAFT'),
       planCheck:{step:'DRAFT',confirmed:true}};
     await assert.rejects(store.command(draft,'reviewer'));
+    for (const [step,reason] of [['CLARIFY',undefined],['CANCEL','DATES'],['CLARIFY','RATE']]) {
+      await assert.rejects(store.command({...draft,note:planNote(step),planCheck:{step,reason,confirmed:true}},'reviewer'));
+    }
     await assert.rejects(store.command({...draft,planCheck:{...draft.planCheck,reference:{
       kind:'BUNDLE',plan:'A',section:'S',version:'V',start:'2025-01-01',end:'2025-12-31'}}},'reviewer'));
+    await box.getByRole('combobox').selectOption('MATCH');
+    await box.getByText(/Missing enrollment/).waitFor();
+    await button('Prepare clarification').click();
+    await box.getByLabel('What needs clarification?').selectOption('DATES');
+    for (const width of [1440,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'clarify-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
+    assert.match(await box.getByRole('textbox').inputValue(), /2026-04-10/);
+    await box.getByRole('checkbox').check();
+    await box.getByLabel('External response').selectOption('CANCEL');
+    await box.getByLabel('Reason for withdrawal').selectOption('WRONG_SOURCE');
+    if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'cancel.png'});
+    await click(ids[0],'Confirm withdrawal','CANCEL');
+    await page.getByText(/Request withdrawn/).first().waitFor();
+    await page.getByLabel('What needs resolution?').selectOption('PLAN');
+    await click(ids[0],'Record external request','REQUEST');
     await box.getByRole('combobox').selectOption('DRAFT');
     await enter('BUNDLE');
     if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'entry.png'});
-    await click(ids[0],'Add missing rule reference','DRAFT');
+    await box.getByText('How to handle ZERO').waitFor();
+    await click(ids[0],'Save rule draft','DRAFT');
+    await box.getByText(/Missing enrollment/).waitFor();
+    assert.equal(await box.locator('option[value=SUBMIT]').count(),0);
     await box.getByRole('combobox').selectOption('VERIFY');
     await box.getByRole('checkbox').check();
     await box.getByRole('combobox').selectOption('REJECT');
     await click(ids[0],'Return for clarification','REJECT');
     await box.getByRole('combobox').selectOption('CORRECT');
+    assert.equal(await box.getByLabel('Section',{exact:true}).inputValue(),'B-5');
     await enter('COST_SHARE');
     await click(ids[0],'Correct rule reference','CORRECT');
     await box.getByRole('combobox').selectOption('VERIFY');
@@ -76,7 +106,7 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
       if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+width+'.png'});
     }
     await page.setViewportSize({width:1440,height:900});
-    await click(ids[0],'Confirm rule reference','VERIFY');
+    await click(ids[0],'Use rule for this claim','VERIFY');
     await page.getByText(/Plan reference verified/).waitFor();
     assert.equal(await page.locator('option[value=PLAN]').count(),0);
     await page.getByText(/Check the deductible/).first().waitFor();
@@ -97,6 +127,21 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     assert.match(held.updates.at(-1).note,/deductible balances/);
     assert.deepEqual([held.claim,held.payment,held.remit],['HELD','NONE','NONE']);
     const support = page.getByRole('region',{name:'Supporting evidence'});
+    const verifyQueue = async (title, width) => {
+      await page.setViewportSize({width, height:900});
+      await page.goto(origin+'/?team=reviewer&search='+encodeURIComponent(title));
+      const link = page.getByRole('link',{name:first.id.slice(0,8).toUpperCase(),exact:true});
+      await link.waitFor({timeout:10000});
+      await page.getByText('Claims reviewer · '+title,{exact:true}).waitFor({timeout:5000});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      if(process.env.PLAN_SHOTS) await page.screenshot({path:process.env.PLAN_SHOTS+'queue-'+width+'.png',fullPage:true});
+      await link.click();
+      await page.locator('.claim-id-tools').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('claim'), first.id);
+      await page.setViewportSize({width:1440,height:900});
+      await support.waitFor();
+    };
+    await verifyQueue('Awaiting written evidence',1440);
     const attest = support.getByRole('checkbox');
     const enterReply = async (source,outcome) => {
       await button('Record response').click();
@@ -106,10 +151,28 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
         await support.getByLabel(name,{exact:true}).fill(value);
       await support.getByLabel('Evidence type').selectOption('COST_SHARE');
       await support.getByLabel('Response outcome').selectOption(outcome);
-      assert.ok(await attest.isDisabled());
+      assert.ok(await (outcome==='SUPPORTS' ? button('Check deductible balances') : attest).isDisabled());
       await support.getByLabel('Source version').fill('V2');
+      if (outcome==='SUPPORTS') {
+        await button('Check deductible balances').click();
+        assert.ok(await attest.isDisabled());
+        await support.getByLabel('Deductible structure').selectOption('EMBEDDED');
+        for(const [name,value] of Object.entries({'Benefit period start':'2026-01-01','Benefit period end':'2026-12-31',
+          'Opening balance date':'2026-04-10','Individual deductible':'1500','Individual credit':'500',
+          'Family deductible':'3000','Family credit':'3000','Written allowed amount':'125',
+          'Member coinsurance (%)':'20','Reported member share':'125'}))
+          await support.getByLabel(name,{exact:true}).fill(value);
+        assert.ok(await attest.isDisabled());
+        await support.getByLabel('Family credit').fill('1000');
+        await attest.check();
+        await support.getByLabel('Family credit').fill('1100');
+        assert.equal(await attest.isChecked(),false);
+        await support.getByText('Member $125.00 · Plan $0.00').waitFor();
+      }
       await attest.check();
+      if(outcome==='SUPPORTS') await button('Edit response').click();
       await support.getByLabel('Response reference').fill(source+'A');
+      if(outcome==='SUPPORTS') await button('Check deductible balances').click();
       assert.equal(await attest.isChecked(),false);
       assert.ok(await button('Save response').isDisabled());
       await attest.check();
@@ -129,16 +192,27 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
       assert.equal(await attest.isChecked(),false);
     };
     await enterReply('SYN-FIRST','INCOMPLETE');
+    await verifyQueue('Compare evidence response',390);
     assert.equal(await button('Confirm evidence').count(),0);
     await attest.check();
     await button('Dispute response').click();
     await support.getByText('Clarification requested').waitFor();
+    await verifyQueue('Awaiting corrected evidence',768);
     await enterReply('SYN-SECOND','SUPPORTS');
     await open(ids[0]);
+    for(const width of [1440,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      await support.getByText('Member $125.00 · Plan $0.00').waitFor();
+      assert.ok(await support.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await support.screenshot({path:process.env.PLAN_SHOTS+'balances-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
     assert.ok(await button('Confirm evidence').isDisabled());
     await attest.check();
     await button('Confirm evidence').click();
-    await support.getByText('Policy disposition pending').waitFor();
+    await support.getByText('Pricing review needed').waitFor();
+    await verifyQueue('Pricing review needed',320);
     const resolved=await current(ids[0]);
     assert.deepEqual([resolved.claim,resolved.payment,resolved.remit],['HELD','NONE','NONE']);
     const csv = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
@@ -146,6 +220,7 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     assert.match(csv,/PLAN_SUPPORT_DISPUTE/);
     assert.match(csv,/PLAN_SUPPORT_CONFIRM/);
     assert.match(csv,/SYN-SECONDA/);
+    assert.match(csv,/Family 110000 of 300000/);
     assert.equal(csv.split(held.updates.at(-1).support_record.request).length>=6,true);
     await assert.rejects(lab.db.query("UPDATE local_review_actions SET note='Edited' WHERE claim_id=$1 AND support_record IS NOT NULL",[first.id]), /immutable/);
     assert.match(csv,/Section B-5/);
@@ -153,6 +228,55 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await button('Audit trail').click();
     await page.getByRole('dialog').getByText(/I rejected the proposed rule/).waitFor();
     await page.keyboard.press('Escape');
+    assert.ok(await button('Send to Pricing').isDisabled());
+    await attest.check();
+    await button('Send to Pricing').click();
+    await page.getByText(/Written allowance · SYN-SECONDA/).first().waitFor();
+    const assigned = await current(ids[0]);
+    assert.deepEqual([assigned.owner,assigned.escalated,assigned.claim,assigned.payment,assigned.remit],
+      ['PRICING',true,'HELD','NONE','NONE']);
+    const price = page.getByRole('region',{name:'Allowance review'});
+    const finding = price.getByLabel('Pricing finding');
+    await price.getByText('Difference · $125.00').waitFor();
+    await price.getByText('Suggested check').waitFor();
+    assert.equal(await button('Investigate with AI').count(),0);
+    for (const width of [1440,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      assert.ok(await price.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(process.env.PLAN_SHOTS) await price.screenshot({path:process.env.PLAN_SHOTS+'pricing-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await finding.selectOption('SOURCE_DISPUTE');
+    await price.getByRole('checkbox').check();
+    await finding.selectOption('RATE_DISPUTE');
+    assert.ok(await button('Record schedule discrepancy').isDisabled());
+    await price.getByRole('checkbox').check();
+    await button('Record schedule discrepancy').click();
+    await price.getByText('Schedule correction pending').waitFor();
+    await open(ids[0]);
+    await price.getByText('Schedule correction pending').waitFor();
+    const correction = price.getByRole('link',{name:'Compare corrected schedule'});
+    await correction.waitFor();
+    assert.ok((await correction.getAttribute('href')).includes(first.id));
+    await page.goto(origin+'/?team=admin&search=Compare%20corrected%20schedule');
+    await page.getByText('Operations · Compare corrected schedule',{exact:true}).waitFor();
+    await page.getByRole('link',{name:first.id.slice(0,8).toUpperCase(),exact:true}).click();
+    await price.getByText('Schedule correction pending').waitFor();
+    await page.getByRole('switch').click();
+    await finding.selectOption('SOURCE_DISPUTE');
+    assert.ok(await button('Return for clarification').isDisabled());
+    await price.getByRole('checkbox').check();
+    await button('Return for clarification').click();
+    await support.getByText('Clarification requested').waitFor();
+    await verifyQueue('Obtain corrected allowance',390);
+    const correctedSource = await current(ids[0]);
+    assert.deepEqual([correctedSource.owner,correctedSource.escalated,correctedSource.claim,correctedSource.payment],
+      ['REVIEWER',false,'HELD','NONE']);
+    const log = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
+    for (const step of ['PRICE_REVIEW','RATE_DISPUTE','SOURCE_DISPUTE']) assert.match(log,new RegExp('PLAN_SUPPORT_'+step));
+    await enterReply('SYN-THIRD','INCOMPLETE');
+    await page.getByRole('switch').click();
     const second = await current(ids[1]);
     await store.command({id:second.id,version:second.version,action:'review_update',owner:'BENEFITS',
       operation:'ESCALATE', note:'Verify the plan.'},'reviewer');
@@ -164,12 +288,29 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await assert.rejects(store.command({id:waiting.id,version:waiting.version,action:'review_update',
       operation:'RETURN',confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Done.'},'benefits'));
     await box.getByRole('combobox').selectOption('CLARIFY');
-    await click(ids[1],'Request clarification','CLARIFY');
+    await box.getByLabel('What needs clarification?').selectOption('VERSION');
+    await click(ids[1],'Record clarification request','CLARIFY');
+    await box.getByText('Awaiting clarification').waitFor();
+    const group='SYN-A', plan='SYN-P', start='2026-01-01',end='2026-12-31';
+    await store.operate({action:'register_employer',revision:0,group,issuer:'SYN-I',roster:'SYN-R'});
+    await store.operate({action:'add_route',revision:1,group,plan,start,end,system:'SYN-X',location:'SYN-N',schedule:'SYN-V1',contract:'SYN-C',funding:'SYN-F'});
+    await store.operate({action:'add_coverage',revision:2,group,plan,start,end,eligibilityId:'SYN-M',individual:'SYN-I',personId:second.personId});
+    const reference={plan, start,end,kind:'EXCLUSION',section:'B-5',version:'V2'};
+    const proposal=await store.planChange({action:'propose',line:{group,service:'ZERO',reference},base:0},'benefits');
+    const {digest}=await store.planImpact(proposal.id,'sandbox');
+    await store.planChange({action:'publish',confirmed:true,target:proposal.id,digest},'sandbox');
+    await open(ids[1]);
     await box.getByRole('combobox').selectOption('MATCH');
-    await enter('EXCLUSION');
+    await box.getByText(/Plan manager revision 1/).waitFor();
+    if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'link.png'});
+    const latest=await current(ids[1]);
+    await assert.rejects(store.command({id:latest.id,version:latest.version,action:'review_update',operation:'NOTE',
+      owner:'BENEFITS',note:planNote('MATCH'),planCheck:{step:'MATCH',confirmed:true,ruleId:proposal.id,
+        reference:{...reference,section:'WRONG'}}},'benefits'));
     await click(ids[1],'Link the existing rule','MATCH');
     await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[1],'Confirm rule reference','VERIFY');
+    assert.equal((await current(ids[1])).updates.at(-1).plan_record.ruleId,proposal.id);
     assert.match(await page.getByLabel('Specialist note',{exact:true}).inputValue(), /Benefits verified/);
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await button('Resolve and return to review').click();

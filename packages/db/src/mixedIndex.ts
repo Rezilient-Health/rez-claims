@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parseCanonicalClaim, type CanonicalClaim } from '@rez-claims/contracts';
-import type { PrismaClient } from './generated/prisma/client.js';
+import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 import { jobKey } from './JobStore.js';
 
 export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
@@ -9,6 +9,7 @@ export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
     sha256: string,
     size: number,
     claims: readonly CanonicalClaim[],
+    transaction?: Prisma.TransactionClient,
   ) => {
     if (claims.length < 2) throw Error('MIXED_BATCH_REQUIRED');
     const rows = claims
@@ -33,8 +34,7 @@ export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
         };
       })
       .sort((a, b) => a.segment - b.segment);
-    return db.$transaction(
-      async (tx) => {
+    const run = async (tx: Prisma.TransactionClient) => {
         // Lock only after archive I/O. Concurrent importers must see the winner's complete index.
         const [receipt] = await tx.$queryRaw<{ receipt_id: string }[]>`
  SELECT receipt_id FROM inbound_files WHERE receipt_id=${receiptId}::uuid AND duplicate_of IS NULL
@@ -109,8 +109,7 @@ export function mixedIndex(db: PrismaClient, mode: 'index' | 'verify') {
           status: prior.length ? ('replayed' as const) : ('indexed' as const),
           claims: indexed,
         };
-      },
-      { isolationLevel: 'ReadCommitted' },
-    );
+    };
+    return transaction ? run(transaction) : db.$transaction(run, { isolationLevel: 'ReadCommitted' });
   };
 }

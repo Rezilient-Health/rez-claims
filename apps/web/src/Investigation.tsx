@@ -128,9 +128,9 @@ export function Investigation({
         }}
       >
         <div className="investigation">
-          <div className="ai-panel-header">
+          <div className="ai-panel-header popup-heading">
             <h2>AI investigation</h2>
-            <button type="button" className="link" onClick={() => close()}>
+            <button type="button" className="claim-button" onClick={() => close()}>
               Close investigation
             </button>
           </div>

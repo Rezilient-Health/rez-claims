@@ -123,16 +123,41 @@ function workflowTasks(
   if (c.claim === 'REJECTED') return [task('Intake', 'admin', 'Review rejection')];
   if (docs.some((d) => d.kind !== '835' && d.state === 'Queued'))
     return [task('Intake', 'automation', 'Publish acknowledgments')];
+  const last = local ? c.updates.at(-1) : undefined;
+  const current = local && last?.revision === c.version ? last : undefined;
+  const plan = local ? current?.plan_record?.step : c.planStep;
+  const planTask = plan && {
+    REQUEST: 'Awaiting plan response', CLARIFY: 'Awaiting clarification',
+    CANCEL: 'Request withdrawn · Choose next step', MATCH: 'Verify linked rule',
+    CORRECT: 'Verify correction', DRAFT: 'Verify written provision',
+    REJECT: 'Correct plan reference', VERIFY: c.escalated ? 'Return verified finding' : 'Check supporting evidence',
+  }[plan];
+  const step = local ? current?.support_record?.step : c.supportStep;
+  const pricingTask = step === 'PRICE_REVIEW' ? 'Compare written allowance' :
+    step === 'RATE_DISPUTE' ? 'Schedule correction pending' : undefined;
   if (c.escalated)
     return [
       task(
         'Escalation',
         c.owner === 'PRICING' ? 'pricing' : c.owner === 'BENEFITS' ? 'benefits' : 'reviewer',
-        'Review escalation',
+        pricingTask ?? planTask ?? 'Review escalation',
       ),
+      ...(step === 'RATE_DISPUTE' ? [task('Escalation','admin','Compare corrected schedule')] : []),
     ];
   if (needsPricingRecovery(c)) return [task('Review', 'admin', 'Review failed pricing job')];
-  if (c.claim === 'HELD') return [task('Review', 'reviewer', 'Investigate hold')];
+  if (c.claim === 'HELD') {
+    const actions = {
+      PRICE_REVIEW:'Review allowance', RATE_DISPUTE:'Schedule correction pending',
+      SOURCE_DISPUTE:'Obtain corrected allowance',
+      REQUEST: 'Awaiting written evidence',
+      RECEIVE: 'Compare evidence response',
+      DISPUTE: 'Awaiting corrected evidence',
+      CONFIRM: (local ? current?.support_record?.reply?.balances &&
+        current.support_record.reply.balances.allowed !== c.review?.total : c.allowanceMismatch)
+        ? 'Pricing review needed' : 'Policy disposition pending',
+    };
+    return [task('Review', 'reviewer', step ? actions[step] : planTask ?? 'Investigate hold')];
+  }
   if (c.claim === 'REVIEW') return [task('Review', 'reviewer', 'Review pricing')];
   if (c.claim !== 'APPROVED') return [task('Intake', 'automation', 'Process submission')];
   const tasks: Task[] = [];
