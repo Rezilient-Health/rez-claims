@@ -1,6 +1,7 @@
 import { PlanRuleReview, VerifiedPlan, verifiedRule } from './PlanRuleReview.js';
 import { SupportReview } from './SupportReview.js';
-import { latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
+import { decisions } from './decisionLibrary.js';
+import { absenceSummary, latestPlan, planProgress, planPending, nextPlanEvidence } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { allowed, type LocalCommand, type LocalRuns, type Operator } from '@rez-claims/contracts';
@@ -12,12 +13,15 @@ import { human } from './ReviewReason.js';
 type Run = LocalRuns[number];
 type Claim = Run['claims'][number];
 
-export function needsZeroDecision(c: Claim, assisted: boolean) {
+export function needsZeroDecision(c: Claim) {
   return c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'ZERO_PAY_REVIEW' &&
     c.review?.total === 0 && c.payment === 'NONE' && c.remit === 'NONE' &&
-    (!assisted || !!planProgress(c.updates) || c.owner === 'BENEFITS' || c.updates.some(u => u.action === 'RETURN' ||
-      routes.some(r => u.note.startsWith(r.note)))) &&
     !investigationBlocker(c);
+}
+
+export function initialZeroReview(c:Claim){
+  return !planProgress(c.updates) && c.owner!=='BENEFITS' && !c.updates.some(u=>u.action==='RETURN' ||
+    routes.some(r=>u.note.startsWith(r.note)));
 }
 
 const routes = [
@@ -102,7 +106,13 @@ function ZeroDecision({ claim, batch, role, disabled, submit }: ZeroProps) {
       {pending && <p>{requestReason(last.note)}</p>}
       {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold. Choose another review path or start a new request.</p> }
       {plan === 'VERIFY' && <VerifiedPlan claim={claim} />}
-      {canRoute && planPending(plan) ? <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
+      {plan==='NO_RULE' && <div className="zero-finding" role="status">
+        <strong>Manual policy review</strong>
+        {verified?.absence && <span>{absenceSummary(verified.absence)}</span>}
+        <p>{decisions.instruction('lookup/No governing rule').missing}. Payment stays held.</p>
+        {canRoute && !changing && <button type="button" className="claim-button" onClick={()=>change(true)}>Review new written evidence</button>}
+      </div>}
+      {plan==='NO_RULE' && !changing ? null : canRoute && (planPending(plan)||plan==='NO_RULE') ? <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
         : !canRoute ? <p>{role === 'admin' && !batch.s3Demo && !batch.replayOf
         ? 'Compare a corrected schedule only when Pricing has identified a mismatch.'
         : 'Claims Review is checking the rate and plan rule. No action is needed from you.'}</p> : pending && !changing ? (

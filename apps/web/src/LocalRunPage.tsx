@@ -1,4 +1,4 @@
-import { needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
+import { initialZeroReview, needsZeroDecision, ZeroPayment } from './ZeroPayment.js';
 import { ClaimAnalysis } from './ReceiptExplorer.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
@@ -276,8 +276,8 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
   const suggested = suggestedRoles([...(c?.referenceIssues ?? []), ...(c?.reasons ?? [])]);
   const pricingRecovery = c && needsPricingRecovery(c);
   const canAssist = c && (c.escalated ? ownsEscalation(role, c.owner) : allowed(role, 'approve'));
-  const manualZero = !!c && needsZeroDecision(c, !!canAssist && assistance.enabled);
-  const showAssistance = !!canAssist && !manualZero && !pricingRecovery && !!c &&
+  const manualZero = !!c && needsZeroDecision(c);
+  const showAssistance = !!canAssist && !pricingRecovery && !!c && (!manualZero || initialZeroReview(c)) &&
     ['HELD', 'REVIEW'].includes(c.claim);
   const finance = role === 'finance' || role === 'sandbox';
   const operations = role === 'admin' || role === 'sandbox';
@@ -965,7 +965,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                         JSON.stringify(c.review),
                       ].join('-')}
                       manualZero={!!manualZero}
-                      guidedZero={manualZero && !!canAssist && assistance.enabled}
+                      guidedZero={manualZero && !showAssistance && !!canAssist && assistance.enabled}
                       enabled={showAssistance && assistance.enabled}
                       claim={c}
                       earlier={rows.find((r) => r.id === c.duplicateOf)}

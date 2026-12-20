@@ -162,6 +162,7 @@
       "support/RATE_DISPUTE",
       "support/SOURCE_DISPUTE",
       "rule/REQUEST",
+      "rule/NO_RULE",
       "rule/CLARIFY",
       "rule/MATCH",
       "rule/DRAFT",

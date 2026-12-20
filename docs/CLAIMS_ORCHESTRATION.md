@@ -2,6 +2,25 @@
 
 The unit of work is one unresolved decision on one claim revision. A reviewer should be able to close the screen, switch off AI or hand off to another team without losing the finding. The claim and its audit history own that state.
 
+See the [scenario instructions and replay suite](GUIDED_ASSISTANCE.md) and [audit findings](ORCHESTRATION_AUDIT.md). The fixture adapter runs offline.
+
+## Manual and assisted work
+
+The role, open finding and claim revision select the task. The assistance toggle controls help during that task. Operations uses the same role and evidence checks to select affected service lines. Plan response entry stays mounted during a toggle. Demo remains separate.
+
+| Work | Optional assistance | Manual equivalent | Completion gate |
+| --- | --- | --- | --- |
+| Locate a discrepancy | Highlight affected lines | Inspect the received 837 and cited dated source | Verify the current claim and source revision |
+| Compare evidence | Suggest a finding with citations in the offline lab | Compare the same sources against the same question | Reject stale results and review any gaps |
+| Request evidence | Prepare the question and identify the owner | Choose the missing item and record the external request | Internal employee confirms the request and waits for a reply |
+| Review a provision | Identify a dated match or suggest a lookup correction | Link, enter or correct the written reference | Verify applicability and obtain independent approval for shared changes |
+| Confirm no rule | Explain what evidence is required | Claims Review or Benefits records the written response reference and date | Explicit confirmation, audit entry and manual policy hold |
+| Return a finding | Suggest a follow-up note | Write and sign the finding | Receiving reviewer evaluates remaining holds |
+
+A missing lookup result cannot establish that no rule exists. A written absence finding ends the evidence request. Benefits returns it to Claims Review. The claim stays held until authorized policy direction arrives. Neither mode creates a rule or authorizes a payment from that finding.
+
+The catalog defines handoffs for all supported scenarios. Runtime adoption is incremental. The offline comparison adapter has no command access. Remaining work includes binding comparison results and reviewer decisions to the same signed evidence revision across workflows.
+
 ## Current implementation
 
 [Review context](../packages/contracts/src/reviewContext.ts) selects a question, relevant 837 line numbers and the version of the evidence used. The [investigation panel](../apps/web/src/InvestigationPlan.tsx) supplies the current role, handoff, evidence checks and draft state. Both the sidebar and the investigation use the same decision. The [command templates](../packages/contracts/src/investigation.ts) limit assisted writes to referrals and findings. The service remains responsible for validation and authorization.

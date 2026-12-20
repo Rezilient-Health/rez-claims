@@ -79,26 +79,31 @@ export function investigationBlocker(c: Local) {
     return 'Review each open finding with the assigned team before choosing a referral.';
 }
 
+export function localReviewTask(local:Local, role:Operator, hasWork:boolean) {
+  const handoff = [...local.updates].reverse().find(
+    (u) => u.action === 'ESCALATE' || u.action === 'RETURN',
+  );
+  const returned = !local.escalated && local.reasons.includes('ZERO_PAY_REVIEW') &&
+    handoff?.action === 'RETURN' && handoff.acting_role === 'PRICING';
+  const blocker = investigationBlocker(local);
+  const authorized = (local.escalated
+      ? ownsEscalation(role, local.owner)
+      : allowed(role, 'approve'));
+  const route = reviewDecision({
+    submitted: local.submission?.lines ?? [],
+    reasons: local.reasons, owner: local.owner, escalated: local.escalated,
+    review: local.review, authorized, blocked: !!blocker,
+    pricingReturned: !!returned, hasWork,
+  });
+  return {route, blocker, returned, authorized};
+}
+
 function planState(context: InvestigationContext) {
   const local = context.kind === 'local' ? context.claim : undefined;
   const demo = context.kind === 'demo' ? context.claim : undefined;
-  const handoff = local && [...local.updates].reverse().find(
-    (u) => u.action === 'ESCALATE' || u.action === 'RETURN',
-  );
-  const returned = !local?.escalated && local?.reasons.includes('ZERO_PAY_REVIEW') &&
-    handoff?.action === 'RETURN' && handoff.acting_role === 'PRICING';
-  const blocker = local && investigationBlocker(local);
-  const authorized =
-    context.kind === 'demo' ||
-    (context.claim.escalated
-      ? ownsEscalation(context.role, context.claim.owner)
-      : allowed(context.role, 'approve'));
-  const route = context.kind === 'local' ? reviewDecision({
-    submitted: context.claim.submission?.lines ?? [],
-    reasons: context.claim.reasons, owner: context.claim.owner, escalated: context.claim.escalated,
-    review: context.claim.review, authorized, blocked: !!blocker,
-    pricingReturned: !!returned, hasWork: !!(context.editing || context.saved),
-  }) : undefined;
+  const {route,blocker,returned,authorized} = context.kind==='local'
+    ? localReviewTask(context.claim,context.role,!!(context.editing || context.saved))
+    : {route:undefined,blocker:undefined,returned:false,authorized:true};
   const blocked = !!blocker || route?.kind === 'CONFLICT';
   const draft = route?.draft;
   const owner = draft?.owner;

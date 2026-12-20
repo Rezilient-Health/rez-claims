@@ -21,9 +21,9 @@ function relevantLines(issue: Issue, review: LocalReview, submitted: ReviewInput
   review.lines.forEach((line, i) => {
     const check = review.evidence?.[i];
     const relevant = source === 'roster' ? check?.providerListed === false
-      : source === 'coverage' ? check?.covered === false
-      : source === 'balance' ? line.paid != null && line.adjustment != null &&
-        line.billed !== line.paid + line.adjustment
+      : source === 'coverage' ? !!check && [check.covered, check.engaged, check.raleigh, check.employerActive].includes(false)
+      : source === 'balance' ? line.hold === 'BALANCE_ERROR' ||
+        (line.paid != null && line.adjustment != null && line.billed !== line.paid + line.adjustment)
       : issue === 'ZERO_PAY_REVIEW' ? line.paid === 0 && !!line.entryId
       : line.hold === issue;
     if (relevant) lines.push(submitted[i]!.lineNo);
@@ -63,6 +63,8 @@ export function reviewDecision(input: ReviewInput) {
   // Do not send an outdated missing-provider finding when the roster disagrees.
   if (issue === 'PROVIDER_NOT_ON_LIST' && !evidence?.lines.length)
     return { kind: 'CONFLICT' } as const;
+  // A claim-level total mismatch may have no failing line. Keep that review manual.
+  if (evidence && !evidence.lines.length) return { kind: 'MANUAL' } as const;
   return { kind: 'PROPOSE', draft, evidence } as const;
 }
 

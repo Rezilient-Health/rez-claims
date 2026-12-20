@@ -5,7 +5,7 @@ import { browserSandbox } from './lab-db.mjs';
 import { stage } from './contention.mjs';
 import { withControlBrowser } from './control-browser.mjs';
 
-await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
+await browserSandbox(lab => stage(lab, 4, async ({store, ids}) => {
   const current = async batch => (await store.list(undefined,batch))[0].claims.find(c=>c.scenario==='zero-pay');
   const receipts = createReceiptStore(lab.url);
   await withControlBrowser(lab.root, receipts, async (page,origin) => {
@@ -49,6 +49,44 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
       assert.deepEqual([next.claim,next.payment,next.remit],['HELD','NONE','NONE']);
       await open(batch);
     };
+    for (const [batch,role] of [[ids[2],'reviewer'],[ids[3],'benefits']]) {
+      const initial=await current(batch);
+      if(role==='benefits') await store.command({id:initial.id,version:initial.version,action:'review_update',
+        owner:'BENEFITS',operation:'ESCALATE',note:'Verify the plan.'},'reviewer');
+      await open(batch);
+      const toggle=page.getByRole('switch');
+      if(role==='reviewer')await page.getByLabel('What needs resolution?').selectOption('PLAN');
+      else await button('Check with plan administrator').click();
+      await toggle.click();
+      await click(batch,'Record external request','REQUEST');
+      await button('Prepare enrollment request').click();
+      assert.equal(await box.getByLabel('What needs clarification?').inputValue(),'ENROLLMENT');
+      await box.getByLabel('External response').selectOption('NO_RULE');
+      await box.getByLabel('Response reference').fill('SYN-REPLY');
+      await box.getByLabel('Received on').fill('2026-04-11');
+      await toggle.click();
+      assert.equal(await box.getByLabel('Response reference').inputValue(),'SYN-REPLY');
+      const pending=await current(batch);
+      const absence={source:'SYN-REPLY',received:'2026-04-11',service:'ZERO',serviceDate:'2026-04-10'};
+      const cmd={...request,id:pending.id,version:pending.version,owner:role.toUpperCase(),operation:'NOTE',
+        note:planNote('NO_RULE'),planCheck:{step:'NO_RULE',confirmed:true,absence}};
+      await assert.rejects(store.command(cmd,role==='reviewer'?'benefits':'reviewer'));
+      for (const invalid of [undefined,{...absence,service:'OTHER'},{...absence,received:'2099-01-01'}])
+        await assert.rejects(store.command({...cmd,planCheck:{...cmd.planCheck,absence:invalid}},role));
+      if(process.env.PLAN_SHOTS)await box.screenshot({path:process.env.PLAN_SHOTS+role+'.png'});
+      await click(batch,'Record no governing rule','NO_RULE');
+      await assert.rejects(store.command(cmd,role));
+      if(role==='benefits'){
+        await page.getByLabel(/I reviewed the claim evidence/).check();
+        await button('Resolve and return to review').click();
+      }
+      await button('Review new written evidence').waitFor({timeout:5000});
+      const held=await current(batch);
+      assert.deepEqual([held.owner,held.escalated,held.claim,held.payment,held.remit],['REVIEWER',false,'HELD','NONE','NONE']);
+      assert.match(reviewAuditCsv((await store.list(undefined,batch))[0],held.id),/SYN-REPLY.*2026-04-11/);
+      await page.goto(origin+'/?team=reviewer&search=Manual%20policy%20review');
+      await page.getByRole('link',{name:held.id.slice(0,8).toUpperCase(),exact:true}).waitFor({timeout:5000});
+    }
     await open(ids[0]);
     await page.getByRole('switch').click();
     await page.getByLabel('What needs resolution?').selectOption('PLAN');

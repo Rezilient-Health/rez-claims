@@ -206,7 +206,7 @@ function compareClaim(source: Claim, result: Claim) {
   if (sum('costShare') !== result.costShare) issues.push('Patient responsibility differs from the line adjustments.');
   if (sum('paid') !== result.paid)
     issues.push('Check the reported payment against the claim and service lines.');
-  return { issues, parties, evidence: { rows, charges, claim: source.ref, paid: result.paid } };
+  return { issues, parties, evidence: { rows, charges, claim: source.ref, paid: result.paid, costShare: result.costShare } };
 }
 
 export function compareGeneratedPair(pair: { claim: string; remit: string }) {

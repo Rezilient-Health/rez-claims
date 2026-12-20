@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1738 Mixed receipt queues and specialist requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 Shared manual and assisted claim review · awaiting_review** · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 20, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,18 +10,26 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1736 Mixed funding and rate exceptions |
-| Current item | RP-1738 Mixed receipt queues and specialist requests |
+| Previous item | RP-1790 Scenario instructions and synthetic replay |
+| Current item | RP-1790 Shared manual and assisted claim review |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1738-specialist-queue / e72e6e8 |
-| Scope / paths | RP-1738 · Team queues, original receipt, confirmed verification request and append-only audit. |
-| Next concrete step | Open a mixed-file hold from the team queue, confirm the evidence and check the handoff in the receiving queue |
-| Next item in phase | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
+| Branch / base | work/rp-1790-guided-instructions / 8c4a5ca |
+| Scope / paths | RP-1790 · Shared evidence selection, manual comparison fallback and signed policy absence. |
+| Next concrete step | Verify task continuity across assistance modes and the signed no-rule handoff |
+| Next item in phase | RP-1790 bind assisted actions to signed reviews before connecting the comparison adapter |
 | Next queued package | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 315 checks passed. Mixed receipt tests covered the role handoff, stale and concurrent requests, immutable audit and previous evidence. Browser coverage includes 320, 768 and 1280 pixels. |
+| Verification | 325 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 14 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 20 · RP-1790 · Shared decision tasks
+
+The 239 catalog keys map to instructions that keep manual work available. All 17 comparison questions have offline test data. Operations shares affected-line selection for eligible holds and plan lookup guidance across modes. A written finding of no governing rule requires a source, date and explicit confirmation. Claims Review retains the policy hold after a Benefits return. No automatic rule, payment or remittance is created.
+
+## December 20 · RP-1790 · Guided assistance
+
+The [audit](ORCHESTRATION_AUDIT.md) identified incomplete evidence selection for engagement, region, employer and invalid amounts. The selector now includes those lines and routes unsupported line findings to manual review. The [decision table](GUIDED_ASSISTANCE.md) maps the Operations catalog, Demo actions and related findings. Only fictional comparisons run in the offline adapter. No model access, policy approval or payment authority was enabled. The next gate is binding assisted actions to signed evidence. The mixed-file response work remains queued.
 
 ## December 20 · RP-1738 · Mixed receipt requests
 

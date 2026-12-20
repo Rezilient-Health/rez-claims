@@ -61,7 +61,7 @@ await browserSandbox(async ({ root, url }) => {
               );
               throw e;
             });
-          for (const width of [1440, 320]) {
+          for (const width of [1440, 768, 320]) {
             await page.setViewportSize({ width, height: 860 });
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             if (process.env.FLOW_SHOTS && id === 'plans')
@@ -82,7 +82,7 @@ await browserSandbox(async ({ root, url }) => {
         await filter.selectOption('pending');
         assert.equal(await panel.locator('select[aria-label=Workflow] option').count(), library.length - 1);
         console.log(
-          'All catalog diagrams rendered at phone and desktop widths. Restricted roles denied.',
+          'All catalog diagrams rendered at phone, tablet and desktop widths. Restricted roles denied.',
         );
       },
       store,

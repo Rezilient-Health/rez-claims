@@ -1,14 +1,16 @@
 import { ClaimPlan, useClaimPlan } from './PlanManager.js';
+import { decisions } from './decisionLibrary.js';
 import { useState } from 'react';
 import {
   clarificationReasons, withdrawalReasons, planReasons, PlanReason, planActions, latestPlan, planNote, planNotes, planProgress, PlanReference, planReferenceApplies,
-  ruleTypes, planSummary, type LocalCommand, type LocalRuns, type PlanStep,
+  canRecordPolicyAbsence, PolicyAbsence, planResponseTask, ruleTypes, planSummary, type LocalCommand, type LocalRuns, type PlanStep,
 } from '@rez-claims/contracts';
 
 type Claim = LocalRuns[number]['claims'][number];
 const labels: Record<PlanStep,string> = {
   REQUEST:'Record external request',
   CLARIFY:'Request clarification',
+  NO_RULE:'Record no governing rule',
   MATCH:'Link the existing rule',
   DRAFT:'Add missing rule',
   CORRECT:'Correct rule reference',
@@ -50,6 +52,8 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const resume = previous && ['DRAFT','CORRECT','MATCH'].includes(previous) && options.includes('DRAFT');
   const [choice, select] = useState<PlanStep | ''>(options.length === 1 ? 'REQUEST' : resume ? 'DRAFT' : '');
   const [submission, setSubmission] = useState('');
+  const [source,setSource]=useState('');
+  const [received,setReceived]=useState('');
   const [checked, confirm] = useState(false);
   const empty = {plan:'',section:'',version:'',kind:'',start:'',end:''};
   const [fields, setFields] = useState(empty);
@@ -59,7 +63,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const prior = history.find(u=>u.plan_record?.reference)?.plan_record?.reference;
   const saved = latestPlan(claim.updates)?.plan_record;
   const lookup = useClaimPlan(claim.id, claim.version);
-  const row = !lookup.isError && lookup.data?.revision === claim.version ? lookup.data : undefined;
+  const row = !lookup.isError && lookup.data?.claim === claim.id && lookup.data.revision === claim.version ? lookup.data : undefined;
   const match = row?.status === 'Matched' && row.request && row.reference ? row : undefined;
   const proposal = row?.group && row.draftBase !== undefined
     ? {group:row.group,base:row.draftBase,...(row.candidate && {target:row.candidate})} : undefined;
@@ -70,6 +74,8 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const reasons = clarifying ? clarificationReasons : withdrawing ? withdrawalReasons : undefined;
   const choose = (next: PlanStep | '') => {
     select(next);
+    setSource('');
+    setReceived('');
     setSubmission('');
     confirm(false);
     setReason('');
@@ -77,6 +83,15 @@ export function PlanRuleReview({claim,disabled,submit}: {
       next === 'DRAFT' ? {...empty,plan:row?.plan ?? ''} : empty);
   };
   const lines = claim.submission?.lines ?? [];
+  const line=lines[0];
+  const status = row?.service===line?.code && row?.date===line?.serviceDate && row &&
+    (row.status!=='Matched' || match) && decisions.keys.includes('lookup/'+row.status) ? row.status : 'Unavailable';
+  const task=planResponseTask(status);
+  const card=decisions.instruction('lookup/'+status);
+  const noRule=choice==='NO_RULE';
+  const canRecordAbsence=canRecordPolicyAbsence(status);
+  const absence=noRule && canRecordAbsence && row && !lookup.isFetching && received<=row.asOf.slice(0,10)
+    ? PolicyAbsence.safeParse({source,received,service:line?.code,serviceDate:line?.serviceDate}).data : undefined;
   const comparing = options.includes('VERIFY');
   const requesting = choice === 'REQUEST';
   const entering = ['DRAFT','CORRECT','MATCH'].includes(choice);
@@ -86,7 +101,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
   const original = prior ?? match?.reference;
   const unchanged = choice === 'CORRECT' && !!original && !!reference &&
     planSummary(original) === planSummary(reference);
-  const eligible = choice && (!submission || (!!proposal && !lookup.isFetching &&
+  const eligible = choice && (!noRule || !!absence) && (!submission || (!!proposal && !lookup.isFetching &&
     submission === JSON.stringify(proposal))) && (!reasons || !!reason) && !unchanged && (!picking || !lookup.isFetching) &&
     (!(entering || choice === 'VERIFY') || applies);
   const change = (field:keyof typeof fields,value:string) => {
@@ -106,6 +121,18 @@ export function PlanRuleReview({claim,disabled,submit}: {
       <strong>Awaiting clarification</strong>
       <span>{saved?.reason && planReasons[saved.reason]}</span>
       <small>Record the reply when it arrives. Payment stays on hold.</small>
+    </div>}
+    {!choice && !comparing && previous!=='CLARIFY' && <div className="zero-finding" aria-live="polite">
+      {lookup.isFetching ? <span>Checking dated plan evidence…</span> : <>
+        <strong>{status==='Unavailable'?'Plan lookup unavailable':status}</strong>
+        <span>{match?.reference && status==='Matched' ? planSummary(match.reference) : card.missing}</span>
+        {task.step==='DRAFT' && <small>Only enter a provision supported by a written response. A missing entry alone cannot establish policy.</small>}
+        <button type="button" className="claim-button" disabled={disabled} onClick={()=>{
+          if(task.step==='REFRESH'){void lookup.refetch();return;}
+          choose(task.step);
+          if(task.step==='CLARIFY')setReason(task.reason);
+        }}>{task.label}</button>
+      </>}
     </div>}
     {resume && <p>The earlier entry has no dated rule. Use the written response already received.</p>}
     {comparing && (reference ? <div className="zero-finding">
@@ -131,7 +158,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       }}>
         <option value="">Choose an outcome</option>
         {comparing && proposal && <option value="SUBMIT">{submitLabel}</option>}
-        {options.map(step => <option key={step} value={step} disabled={step==='VERIFY' && !applies}>
+        {options.map(step => <option key={step} value={step} disabled={(step==='VERIFY' && !applies) || (step==='NO_RULE' && !canRecordAbsence)}>
           {step === 'VERIFY' && previous !== 'MATCH' ? 'Verify for this claim only' : labels[step]}
         </option>)}
       </select>
@@ -150,6 +177,21 @@ export function PlanRuleReview({claim,disabled,submit}: {
           <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('DRAFT')}>Enter written provision</button>
           <button type="button" className="claim-button" disabled={disabled} onClick={()=>choose('CLARIFY')}>Prepare clarification</button>
         </>}
+    </div>}
+    {noRule && <div className="zero-finding">
+      <strong>Written confirmation required</strong>
+      <p>The administrator must explicitly confirm that no rule applies to this service and date. A missing document or unanswered request is insufficient.</p>
+      <label>Response reference
+        <input value={source} disabled={disabled} placeholder="SYN-REPLY" maxLength={20}
+          onChange={e=>{setSource(e.target.value.toUpperCase());confirm(false);}}/>
+      </label>
+      <small>Use a synthetic reference beginning with SYN-.</small>
+      <label>Received on
+        <input type="date" max={row?.asOf.slice(0,10)} disabled={disabled} value={received}
+          onChange={e=>{setReceived(e.target.value);confirm(false);}}/>
+      </label>
+      {!canRecordAbsence && <p role="alert">Review the current plan evidence before recording this finding.</p>}
+      <small>Payment stays held for manual policy review. No rule will be created.</small>
     </div>}
     {reasons && <div className="zero-finding">
       <strong>{clarifying ? 'Prepare clarification request' : 'Withdraw this plan request'}</strong>
@@ -205,6 +247,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
         <input type="checkbox" disabled={disabled || !eligible} checked={checked}
           onChange={e => confirm(e.target.checked)} />
         <span>{requesting ? 'I made this request outside the platform.' :
+          noRule ? 'I verified the written confirmation for this service and date.' :
           clarifying ? 'I sent this clarification request outside the platform.' :
           withdrawing ? 'I confirm withdrawal and understand that the payment stays held.' :
           submission ? 'I verified the written rule, service date and employer plan for independent review.' :
@@ -214,7 +257,7 @@ export function PlanRuleReview({claim,disabled,submit}: {
       <button className="run-button" disabled={disabled || !checked || !eligible}
         onClick={() => submit({id:claim.id, version:claim.version, action:'review_update',
           operation:claim.owner ? 'NOTE' : 'ASSIGN', owner:claim.escalated ? 'BENEFITS' : 'REVIEWER',
-          planCheck:{step:choice, confirmed:true, ...(submission && proposal && {submitRule:proposal}), ...(entering && {reference}),
+          planCheck:{step:choice, confirmed:true, ...(absence && {absence}), ...(submission && proposal && {submitRule:proposal}), ...(entering && {reference}),
             ...(picking && {ruleId:match?.request}), ...(reason && {reason})}, note:planNote(choice)})}>{clarifying ? 'Record clarification request' : withdrawing ? 'Confirm withdrawal' :
               submission ? submitLabel : choice === 'DRAFT' ? 'Save rule draft' :
               choice === 'VERIFY' && previous !== 'MATCH' ? 'Use rule for this claim' : labels[choice]}</button>

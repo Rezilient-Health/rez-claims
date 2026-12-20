@@ -2,15 +2,29 @@
 
 ```mermaid
 flowchart TD
-A[Review evidence] --> B{Use assistance?}
-B -->|No| C[Manual findings]
-B -->|Yes| D[Confirm review and inspect cited recommendation]
+A[Check role and claim revision] --> B[Select question and affected lines]
+B --> Q{Evidence for the current question}
+Q -->|Missing or disputed| N[Identify owner and missing source]
+N --> W{New evidence available}
+W -->|No| P[Keep held for internal follow-up]
+W -->|Yes| A
+Q -->|Established check| D[Confirm review and inspect cited recommendation]
+Q -->|Interpretation needed| R{New authorized comparison with assistance enabled?}
+R -->|Manual or assistance unavailable| C[Review same sources and record finding]
+T -->|Invalid or timed out| C
+T -->|Revision changed| A
+R -->|Synthetic evaluation only| T{Validated finding}
+T -->|Insufficient or conflicting| N
+T -->|Supported| D
 D -->|Decline| C
 D -->|Approve referral| E[Assign Benefits or Pricing]
 C -->|Specialist needed| E
+C -->|Missing source| N
 E --> F[Record finding and evidence]
 F -->|Unresolved| G[Keep escalated with next action]
 F -->|Confirmed| H[Sign return to reviewer]
 H --> I[Reviewer evaluates remaining holds]
 C -->|Findings complete| I
 ```
+
+[Guided assistance instructions](../GUIDED_ASSISTANCE.md) cover read-only synthetic evaluation. The comparison adapter remains offline. Human decisions and manual work remain available independently.
