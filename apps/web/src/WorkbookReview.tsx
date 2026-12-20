@@ -11,6 +11,13 @@ const headings = {
   Notes: [],
 };
 
+const sections = [
+  ['Professional', 'Professional', 'Verify the code, modifier and facility setting.'],
+  ['OP', 'Outpatient', 'Confirm service grouping and the visit or case rate.'],
+  ['IP', 'Inpatient', 'Confirm the grouping method and inpatient contract.'],
+  ['ASP', 'Drugs', 'Verify the ASP period and unit conversion.'],
+] as const;
+
 export function WorkbookReview() {
   const [report, load] = useState<ScheduleReview>();
   const rows = report?.rows ?? [];
@@ -55,6 +62,29 @@ export function WorkbookReview() {
         />
       ) : (
         <>
+          <section className="schedule-scope" aria-label="Schedule coverage">
+            <h3>Schedule coverage</h3>
+            <p>Processing is off for this proposal. Select a section to inspect its rows.</p>
+            <div>
+              {sections.map(([section, title, check]) => {
+                const entries = rows.filter(row => row.section === section);
+                const flagged = entries.filter(row => row.flags.length).length;
+                return (
+                  <button type="button" key={section} aria-pressed={filter === section}
+                    disabled={!entries.length}
+                    onClick={() => {
+                      select(filter === section ? '' : section);
+                      search('');
+                      go(0);
+                    }}>
+                    <strong>{title}</strong>
+                    <span>{entries.length.toLocaleString()} rows · {flagged.toLocaleString()} flagged</span>
+                    <small>{check}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
           <div className="tools">
             <input
               aria-label="Search schedule"

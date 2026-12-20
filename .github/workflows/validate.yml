@@ -65,6 +65,8 @@ jobs:
         run: node --test scripts/exchange.postgres.mjs
         env:
           DATABASE_URL: postgresql://claims_local:claims_local_only@127.0.0.1:54329/claims_integration_test
+      - if: steps.scope.outputs.runtime == 'true'
+        run: node scripts/schedule-tasks.postgres.mjs
       - if: env.FULL == 'true'
         run: node scripts/receipt-restart.mjs
       - if: env.FULL == 'true'
@@ -104,7 +106,7 @@ jobs:
       - if: steps.scope.outputs.runtime == 'true'
         run: npx playwright install --with-deps chromium
       - if: steps.scope.outputs.runtime == 'true'
-        run: node scripts/workflows-browser.mjs
+        run: node scripts/workflows-browser.mjs && node scripts/schedule-scope-browser.mjs
       - if: env.FULL == 'true'
         run: node scripts/plan-manager-browser.mjs
       - if: env.FULL == 'true'

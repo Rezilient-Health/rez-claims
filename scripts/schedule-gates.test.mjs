@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ProcessingPolicy, submissionTasks } from '@rez-claims/contracts';
+import {
+  submissionGate,
+  rateReviewTask,
+  correctionReview,
+  financeReview,
+} from '@rez-claims/domain';
+import { inspectTestSubmissions } from '@rez-claims/x12';
+import { generatedPair, compareGeneratedPair } from '@rez-claims/x12/examples';
+import { file, policy, schedule, library } from './schedule-task-fixtures.mjs';
+import { testFiles } from './submission-fixtures.mjs';
+const claim = (name) => inspectTestSubmissions(file(name))[0];
+const gate = (name, p = policy, s = schedule) => {
+  const item = claim(name);
+  return submissionGate(item, submissionTasks(item, library), p, s);
+};
+test('feature flags default off for every generated claim and isolate the contracted settings', () => {
+  const { professional, outpatient, ...off } = policy;
+  for (const { text } of testFiles)
+    for (const item of inspectTestSubmissions(Buffer.from(text))) {
+      const plan = submissionTasks(item, library);
+      for (const config of [null, {}, off, { ...policy, professional: 'true' }]) {
+        const result = submissionGate(item, plan, config, schedule);
+        assert.equal(result.reason, 'PROCESSING_DISABLED');
+        assert.deepEqual(result.matches, []);
+      }
+      assert.equal(submissionGate(item, plan, policy, schedule).paymentAllowed, false);
+    }
+  assert.equal(gate('office', { ...off, outpatient }).reason, 'PROCESSING_DISABLED');
+  assert.equal(gate('outpatient', { ...off, professional }).reason, 'PROCESSING_DISABLED');
+  for (const name of ['inpatient', 'dental', 'other-facility', 'drug-detail'])
+    assert.equal(gate(name).reason, 'PROCESSING_DISABLED');
+  for (const name of [
+    'dependent',
+    'secondary',
+    'authorization',
+    'anesthesia',
+    'range',
+    'remote',
+    'lab',
+    'air',
+    'ground',
+    'room',
+  ])
+    assert.equal(gate(name).status, 'HELD');
+  for (const name of ['office', 'outpatient', 'multiple'])
+    assert.equal(gate(name).status, 'REVIEW_REQUIRED');
+  assert.deepEqual(
+    gate('multiple').matches.map((m) => m.allowedCents),
+    [2000, 1000],
+  );
+});
+test('exact dated reference required and any unmatched line suppresses the entire comparison', () => {
+  const one = schedule.entries[0];
+  const check = (patch) => gate('office', policy, { ...schedule, ...patch }).reason;
+  assert.equal(check({ status: 'PROPOSED', signedBy: null }), 'SCHEDULE_NOT_SIGNED');
+  assert.equal(check({ sourceSha256: 'a'.repeat(64) }), 'SCHEDULE_MISMATCH');
+  assert.equal(check({ version: 'OTHER' }), 'SCHEDULE_MISMATCH');
+  assert.equal(check({ effectiveThrough: '2026-12-07' }), 'SCHEDULE_NOT_EFFECTIVE');
+  assert.equal(check({ entries: [one, { ...one, id: 'COPY' }] }), 'AMBIGUOUS_RATE');
+  assert.equal(check({ entries: [{ ...one, modifiers: ['25'] }] }), 'RATE_MISSING');
+  assert.equal(check({ entries: [{ ...one, rateCents: 0 }] }), 'ZERO_PAY_REVIEW');
+  assert.equal(check({ entries: [{ ...one, basis: 'DRG' }] }), 'METHOD_UNCONFIRMED');
+  assert.equal(check({ entries: [{ ...one, rateCents: 99999 }] }), 'AMOUNT_REVIEW');
+  assert.equal(gate('office', { ...policy, group: 'OTHER' }).reason, 'GROUP_MISMATCH');
+  assert.equal(gate('office', { ...policy, mappings: [] }).reason, 'SETTING_NOT_AUTHORIZED');
+  const partial = gate('multiple', policy, { ...schedule, entries: [one] });
+  assert.deepEqual([partial.line, partial.reason, partial.matches], ['2', 'RATE_MISSING', []]);
+});
+test('Pricing can compare new evidence only once and only with both switches on', () => {
+  const missing = gate('multiple', policy, { ...schedule, entries: [schedule.entries[0]] });
+  const context = {
+    role: 'pricing',
+    current: true,
+    pending: false,
+    enabled: true,
+    amendment: 'SYN-ADDENDUM',
+    inspected: [],
+  };
+  const run = (patch, assistance = true) =>
+    rateReviewTask(library, missing, ProcessingPolicy.parse({ ...policy, assistance }), {
+      ...context,
+      ...patch,
+    });
+  const assisted = run({});
+  assert.equal(assisted.kind, 'COMPARE');
+  assert.deepEqual(run({}, false), assisted.manual);
+  assert.deepEqual(run({ enabled: false }), assisted.manual);
+  assert.deepEqual(run({ inspected: ['SYN-ADDENDUM'] }), assisted.manual);
+  assert.equal(run({ role: 'reviewer' }).kind, 'WAIT_FOR_OWNER');
+  assert.equal(run({ pending: true }).kind, 'WAIT_FOR_REPLY');
+  assert.equal(run({ current: false }).kind, 'REFRESH');
+  assert.equal(run({ amendment: null }).kind, 'NEEDS_EVIDENCE');
+  assert.equal(run({ amendment: policy.sourceSha256 }).kind, 'NEEDS_EVIDENCE');
+});
+test('corrections require a unique verified payer control and preserve previous financial effects', () => {
+  const h = {
+    ...policy,
+    form: '837P',
+    payerControl: 'SYN-ORIGINAL',
+    claimId: 'original',
+    verified: true,
+    payment: 'NONE',
+    remit: 'NONE',
+  };
+  const run = (history, name = 'P-replace') => correctionReview(claim(name), policy, history);
+  assert.equal(run([h], 'P-replace-missing').step, 'REQUEST_ORIGINAL_CONTROL');
+  for (const candidates of [
+    [],
+    [h, h],
+    [{ ...h, organization: 'OTHER' }],
+    [{ ...h, verified: false }],
+    [{ ...h, group: 'OTHER' }],
+  ])
+    assert.equal(run(candidates).step, 'VERIFY_ORIGINAL');
+  assert.equal(run([h]).step, 'COMPARE_REPLACEMENT');
+  assert.equal(run([h], 'P-void').step, 'CONFIRM_VOID');
+  for (const [payment, step] of [
+    ['SETTLED', 'REVIEW_REVERSAL_AND_835'],
+    ['PENDING', 'CHECK_PENDING_PAYMENT'],
+    ['RETURNED', 'RECONCILE_RETURN'],
+  ]) {
+    const review = run([{ ...h, payment }], 'P-void');
+    assert.deepEqual([review.step, review.role, review.paymentAllowed], [step, 'finance', false]);
+  }
+  assert.equal(run([{ ...h, remit: 'ACKNOWLEDGED' }]).step, 'REVIEW_REVERSAL_AND_835');
+});
+test('Finance checks the 835 separately from settlement, returns and acknowledgment', () => {
+  for (const type of ['837P', '837I']) {
+    const report = compareGeneratedPair(generatedPair(type));
+    const amount = report.evidence.paid;
+    const bank = { trace: report.evidence.trace, amount, state: 'SETTLED' };
+    const run = (patch, ack = true) => financeReview(report, { ...bank, ...patch }, amount, ack);
+    assert.equal(run({}).step, 'CONFIRM_RECONCILIATION');
+    assert.equal(run({}).paymentAllowed, false);
+    assert.equal(run({}, false).step, 'AWAIT_ACKNOWLEDGMENT');
+    assert.equal(run({ state: 'RETURNED' }).step, 'RECONCILE_RETURN');
+    assert.equal(run({ state: 'PENDING' }).step, 'AWAIT_SETTLEMENT');
+    assert.equal(run({ trace: 'OTHER' }).step, 'MATCH_BANK_TRACE');
+    assert.equal(run({ amount: amount - 1 }).step, 'MATCH_BANK_TRACE');
+    for (const scenario of [
+      'adjustment',
+      'charge',
+      'reference',
+      'patient',
+      'provider',
+      'payment',
+      'units',
+      'date',
+    ]) {
+      assert.equal(
+        financeReview(compareGeneratedPair(generatedPair(type, scenario)), bank, amount, true).step,
+        'REVIEW_835',
+      );
+    }
+  }
+});

@@ -1,0 +1,84 @@
+// Trusted, already-scoped prior adjudications. F8 is a payer control, never CLM01.
+// No reversal or repayment is posted by a recommendation.
+type History = {
+  organization: string;
+  group: string;
+  form: string;
+  payerControl: string;
+  claimId: string;
+  payment: 'NONE' | 'PENDING' | 'SETTLED' | 'RETURNED';
+  remit: 'NONE' | 'SENT' | 'ACKNOWLEDGED';
+  verified: boolean;
+};
+export function correctionReview(
+  item: {
+    frequency: string;
+    group: string;
+    form: string;
+    prior: readonly string[];
+    issues: readonly string[];
+  },
+  scope: { organization: string; group: string },
+  history: readonly History[],
+) {
+  const hold = (step: string, role = 'reviewer') => ({
+    step,
+    role,
+    paymentAllowed: false as const,
+  });
+  if (!['7', '8'].includes(item.frequency)) return;
+  if (!scope.organization || !scope.group || item.group !== scope.group || item.issues.length)
+    return hold('VERIFY_SOURCE');
+  if (item.prior.length !== 1 || !item.prior[0]?.trim()) return hold('REQUEST_ORIGINAL_CONTROL');
+  const matches = history.filter(
+    (h) =>
+      h.organization === scope.organization &&
+      h.group === scope.group &&
+      h.form === item.form &&
+      h.payerControl === item.prior[0],
+  );
+  const match = matches[0];
+  if (!match || matches.length !== 1 || !match.verified || !match.claimId)
+    return hold('VERIFY_ORIGINAL');
+  const result =
+    match.payment === 'PENDING'
+      ? hold('CHECK_PENDING_PAYMENT', 'finance')
+      : match.payment === 'RETURNED'
+        ? hold('RECONCILE_RETURN', 'finance')
+        : match.payment !== 'NONE' || match.remit !== 'NONE'
+          ? hold('REVIEW_REVERSAL_AND_835', 'finance')
+          : item.frequency === '7'
+            ? hold('COMPARE_REPLACEMENT', 'pricing')
+            : hold('CONFIRM_VOID');
+  return { ...result, original: match.claimId };
+}
+
+// Settlement and remittance are independent evidence. Review remains human-owned.
+export function financeReview(
+  report: {
+    issues: readonly string[];
+    evidence: { trace: string | undefined; payment: number; paid: number } | null;
+  },
+  bank: { trace: string; amount: number; state: 'SETTLED' | 'PENDING' | 'RETURNED' } | null,
+  expected: number,
+  acknowledged: boolean,
+) {
+  const result = (step: string) => ({ step, role: 'finance', paymentAllowed: false as const });
+  const e = report.evidence;
+  if (
+    !e ||
+    report.issues.length ||
+    !e.trace?.trim() ||
+    !Number.isSafeInteger(expected) ||
+    expected < 0 ||
+    e.paid !== expected ||
+    e.payment !== expected
+  )
+    return result('REVIEW_835');
+  if (bank?.state === 'RETURNED') return result('RECONCILE_RETURN');
+  if (expected === 0) return result(bank ? 'CHECK_UNEXPECTED_PAYMENT' : 'VERIFY_ZERO_POLICY');
+  if (!bank || bank.trace !== e.trace || bank.amount !== expected)
+    return result('MATCH_BANK_TRACE');
+  if (bank.state !== 'SETTLED') return result('AWAIT_SETTLEMENT');
+  return result(acknowledged ? 'CONFIRM_RECONCILIATION' : 'AWAIT_ACKNOWLEDGMENT');
+}

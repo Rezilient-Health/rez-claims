@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1724 / RP-1790 837 submission routing · awaiting_review** · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1790 Fee schedule controls and review tasks · awaiting_review** · [Schedule controls](SCHEDULE_PROCESSING.md) · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -10,8 +10,9 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 
 ## Local integration outside production gates
 
-Previous work unified manual and assisted evidence tasks. Review professional and institutional 837 routing. Next, bind each task to the verified claim revision and signed outcome.
+Previous work routed generated 837 claims. Verify disabled processing, signed schedule comparisons and role-specific outcomes. Next, bind workspace policy and employee review to these persisted tasks.
 
+- [x] **RP-1790** — Gate test comparisons by approved schedule context, preserve review revisions and exercise corrections and financial follow-up.
 - [x] **RP-1724 / RP-1790** — Generate test 837s and verify claim-level routing and role handoffs without downstream writes.
 - [x] **RP-1790** — Preserve the zero-payment workflow across modes and record written confirmation of no governing rule.
 - [x] **RP-1790** — Map the supported scenarios to evidence requirements and exercise synthetic comparison and manual fallback paths.

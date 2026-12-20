@@ -743,3 +743,47 @@
   .ledger-summary { margin: 10px 0; padding: 12px; }
   .ledger-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.ops .schedule-scope {
+  margin: 16px 0;
+}
+.ops .schedule-scope h3 {
+  margin-bottom: 4px;
+}
+.ops .schedule-scope > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.ops .schedule-scope button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 5px;
+  height: auto;
+  padding: 14px;
+  border: 1px solid #cfdef3;
+  border-radius: 10px;
+  background: white;
+  color: #001e40;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.4;
+}
+.ops .schedule-scope button span,
+.ops .schedule-scope button small {
+  color: #506781;
+  font-weight: 400;
+}
+.ops .schedule-scope button[aria-pressed=true] {
+  background: #eff5ff;
+  color: var(--rez-action-blue);
+  border-color: var(--rez-action-blue);
+}
+
+@media (hover: hover) {
+  .ops .schedule-scope button:enabled:hover {
+    border-color: var(--rez-action-blue);
+  }
+}

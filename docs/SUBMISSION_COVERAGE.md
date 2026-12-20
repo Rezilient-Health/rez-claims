@@ -2,13 +2,14 @@
 
 RP-1724 and RP-1790 · Synthetic review only · [Workflow](workflows/submission.md) · [Decision table](GUIDED_ASSISTANCE.md)
 
-Run `npm run build` and then `npm run replay:837` from the repository root. Each run creates a new directory under `.local` with 39 generated test interchanges and `tasks.json`. Use the filename and ordinal to locate a task. The report contains no member identifiers. Two files contain two claims apiece. The replay reads each file and uses the encoded segments to select work. File names and expected outcomes are only test metadata.
+Run `npm run build` and then `npm run replay:837` from the repository root. Each run creates a new directory under `.local` with 40 generated test interchanges and `tasks.json`. Use the filename and ordinal to locate a task. The report contains no member identifiers. Two files contain two claims apiece. The replay reads each file and uses the encoded segments to select work. File names and expected outcomes are only test metadata.
 
 ## What to check
 
 | Input | First decision and follow-up |
 | --- | --- |
 | Professional office, remote, modifier, time, unit, multiple services and date ranges | Claims Review establishes the provider and setting. Pricing checks the affected line numbers against the dated contract. |
+| Product detail | Hold for confirmed drug conversion and effective ASP terms, even on an otherwise enabled professional claim. |
 | Independent lab, air and ground transport | Pricing verifies setting and supporting evidence. A setting alone does not establish coverage. |
 | Inpatient, outpatient and room revenue with no procedure | Review the statement interval and service dates. Pricing confirms whether revenue alone supports a rate. |
 | Authorization reference | Benefits verifies scope and effective dates. Presence alone does not confirm authorization. |
@@ -25,7 +26,7 @@ The worker's read-only `planTest837` entry point checks the receipt hash, size, 
 
 These examples use fictional identities, simplified loops and placeholder identifiers. Several have deliberate defects. They are not submission-ready or proof of full guide compliance. Keep them out of partner exchanges. The existing compact FIXTURE dialect uses integer cents. This profile reads decimal charges and converts them to integer cents once.
 
-The task planner is available to test tooling. Live polling, persisted work queues and adjudication remain unchanged. Next, bind each task to a verified receipt, organization, claim revision and dated evidence. Require a signed outcome before advancing. Recheck eligibility, duplicates and existing payments before superseding any prior submission. Retain other open findings when one task closes.
+The task planner is available to test tooling. Live polling, persisted work queues and adjudication remain unchanged. The separate [fee schedule worker](SCHEDULE_PROCESSING.md) persists review tasks by verified receipt, claim ordinal and evidence revision. Require a signed outcome before advancing. Recheck eligibility, duplicates and existing payments before superseding any prior submission. Retain other open findings when one task closes.
 
 Request de-identified partner examples for dependent identity, institutional stays, cross-file corrections, reversals, mixed batches, prior payments, payer coordination, specialty units and matching 835s. Confirm sender controls, frequency conventions, provider identifiers, response codes and contract scope against the FinThrive companion guide before enabling any route. Pharmacy, dental adjudication, attachments, appeals and unfamiliar facility types remain outside this profile.
 

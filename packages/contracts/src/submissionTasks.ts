@@ -12,6 +12,7 @@ type Facts = {
   dependent: boolean;
   provider: boolean;
   authorization: boolean;
+  drugDetail: boolean;
   subscriber: boolean;
   patient: boolean;
   order: string;
@@ -55,6 +56,7 @@ export const submissionChecks = [
   'lab',
   'revenue',
   'basis',
+  'drug',
 ] as const;
 type Check = (typeof submissionChecks)[number];
 export function submissionTasks(item: Facts, library: ReturnType<typeof decisionLibrary>) {
@@ -77,6 +79,7 @@ export function submissionTasks(item: Facts, library: ReturnType<typeof decision
     if (!item.subscriber || !item.patient) add('identity');
     if (!item.provider) add('provider');
     if (item.order !== 'P' || item.otherCoverage) add('coordination');
+    if (item.drugDetail) add('drug');
     const correction = ['7', '8'].includes(item.frequency);
     if (correction ? item.prior.length !== 1 || !item.prior[0] : item.prior.length !== 0)
       add('prior');
