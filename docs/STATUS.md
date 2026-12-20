@@ -1,6 +1,6 @@
 # Current work and conversation handoff
 
-**E2.59b consolidate the claims implementation reference · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**E2.59c orchestrate scoped agent evidence comparisons · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -8,17 +8,17 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.59a reduce duplicate CI runs and retain regression coverage |
-| Current item | E2.59b consolidate the claims implementation reference |
+| Previous item | E2.59b consolidate the claims implementation reference |
+| Current item | E2.59c orchestrate scoped agent evidence comparisons |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | docs/claims-agent-reference / 053b68b |
-| Scope / paths | RP-1743 · Consolidate current claims guidance and update active references. |
-| Next concrete step | Review the consolidated claims reference before resuming pilot handoffs |
+| Branch / base | feat/claims-agent-evidence / 7703633 |
+| Scope / paths | RP-1743 · Claims investigation orchestration and adapter validation |
+| Next concrete step | Connect the comparison session to an authorized, versioned synthetic source and persisted inspection history |
 | Next item in phase | E2.60 validate policy ownership and handoffs in the pilot |
 | Next queued package | E2.60 validate policy ownership and handoffs in the pilot |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.59b evidence below. |
+| Verification | See dated E2.59c evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -1947,3 +1947,7 @@ RP-1743 · Removed feature push duplication and enabled superseded PR cancellati
 ### December 19, 2026 — E2.59b consolidate the claims implementation reference — awaiting_review
 
 RP-1743 · Consolidated intake, pricing, role-based review, investigation, audit and Demo requirements in [the claims reference](../agent-ref.md). Verified all 13 reference links, the Claude import and active handoff links. No runtime changes.
+
+### December 19, 2026 — E2.59c orchestrate scoped agent evidence comparisons — awaiting_review
+
+RP-1743 · Added scoped read reuse, late-result rejection and cited proposal verification. All 299 tests, local smoke, manual role and specialist return browser checks passed. Codex CLI proposed a recheck for the active fictional roster and a request for the expired entry. Unchanged and overlapping examples skipped inference. No claim data enters the lab. A persistent source and audited inspection history remain open.

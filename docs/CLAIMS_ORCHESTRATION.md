@@ -21,6 +21,21 @@ The `nextComparison` policy accepts only one distinct, unexamined source version
 
 The current checks use the local claim snapshot and recorded findings. No model reads the claim. Operations → Tests hosts the optional, isolated [model evaluation lab](CLAIMS_AUTOMATION.md#optional-model-analysis). A fictional example cannot add evidence to a claim. Demo remains scripted.
 
+## Running a second comparison in the lab
+
+The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Discard the session on sign-out. Rebuild inspected history from authorized records when integrating a persistent source.
+
+The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed examples. After building the contracts package, run `node scripts/analysis/compare-roster.mjs active` or substitute another example below. Active and expired use the local Codex CLI through the same adapter interface as the analysis lab. The prompt contains a fictional date, effective periods, the question and a citation. It excludes the session key and claim. No screen or database is connected to this exercise.
+
+| Example | Agent call | Expected result |
+| --- | --- | --- |
+| unchanged | None | Skip the comparison and continue the original referral |
+| conflict | None | Benefits resolves overlapping entries manually |
+| active | One | Propose a dated provider recheck for Benefits |
+| expired | One | Propose requesting updated roster evidence |
+
+Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. Failure, abstention or an unsupported answer leaves manual review with the owner. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
+
 ## Retrieval and model contract for the next integration
 
 1. **Authorize before reading.** Resolve the employee, organization, workspace, role and allowed operation on the server. Check the organization’s AI policy. Keep manual operation available when AI is disabled.

@@ -1,3 +1,4 @@
+import { comparisonSession, planComparison, verifyComparison } from '@rez-claims/contracts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextComparison, reviewDecision } from '@rez-claims/contracts';
@@ -49,4 +50,54 @@ test('only an unexamined, distinct, applicable record enables another comparison
   assert.equal(nextComparison(decision, [corrected], [corrected]), undefined);
   assert.equal(nextComparison(reviewDecision({...input, authorized:false}), [corrected], []), undefined);
   assert.deepEqual(nextComparison(decision, [corrected], [])?.outcomes, ['RECHECK_PROVIDER','REQUEST_ROSTER']);
+});
+
+
+function snapshot() {
+  return { organization:'sample', workspace:'lab', claim:'a', revision:1, session:'one',
+    role:'REVIEWER', policy:'sandbox', enabled:true, decision:reviewDecision(input),
+    available:[{read:'UPDATED_ROSTER' as const, version:'updated'}], inspected:[] };
+}
+const facts = [{line:17, matches:1, version:'updated', citation:'entry-a'}];
+const response = {finding:'MATCH', action:'RECHECK_PROVIDER', citations:['entry-a']};
+
+test('a comparison is single flight and reauthorized on every use', async () => {
+  const state = snapshot();
+  const compare = comparisonSession(() => state);
+  let calls = 0;
+  const inspect = async () => { calls++; return {facts,response}; };
+  const [first, second] = await Promise.all([compare(inspect), compare(inspect)]);
+  assert.equal(first.kind, 'PROPOSAL');
+  assert.deepEqual(first, second);
+  first.proposal.citations.pop();
+  assert.deepEqual(await compare(inspect), second);
+  state.enabled = false;
+  assert.equal((await compare(inspect)).kind, 'SKIP');
+  assert.equal(calls, 1);
+});
+
+test('late responses cannot cross scopes or survive a handoff', async () => {
+  for (const change of [{organization:'other'}, {workspace:'other'}, {revision:2}, {session:'two'},
+      {claim:'b'}, {policy:'changed'}, {role:'BENEFITS'}, {enabled:false}, {available:[]},
+      {decision:reviewDecision({...input, hasWork:true})}]) {
+    const state = snapshot();
+    const compare = comparisonSession(() => state);
+    const late = await compare(async () => {
+      Object.assign(state,change);
+      return {facts,response};
+    });
+    assert.equal(late.kind, 'STALE');
+  }
+});
+
+test('citation and outcome must agree with every affected line and dated source', () => {
+  const plan = planComparison(snapshot())!;
+  for (const invalid of [[], [...facts,...facts], ...[{line:2},{version:'old'},{matches:0},{matches:2}]
+      .map(change => [{...facts[0]!,...change}])]) {
+    assert.equal(verifyComparison(plan,invalid,response),undefined);
+  }
+  for (const change of [{action:'PAY'},{finding:'MISSING'},{citations:['other']},
+      {citations:[]},{citations:['entry-a','entry-a']},{note:'untrusted'}]) {
+    assert.equal(verifyComparison(plan,facts,{...response,...change}),undefined);
+  }
 });

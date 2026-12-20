@@ -21,19 +21,22 @@ export async function analyze(topic, provider, timeout = 65000) {
     properties: Object.fromEntries(Object.entries(vocabulary).map(([key, entries]) =>
       [key, { type: 'string', enum: [...Object.keys(entries), 'UNSURE'] }])),
   };
+  const evidence = { example: cases[topic].sample, choices: structuredClone(vocabulary) };
+  return runAnalysis(provider, { instructions, version, schema, evidence }, timeout,
+    response => validate(topic, response));
+}
+
+export async function runAnalysis(provider, task, timeout, verify) {
   const controller = new AbortController();
   let timer;
   try {
-    const request = {
-      instructions, version, schema, signal: controller.signal,
-      evidence: { example: cases[topic].sample, choices: structuredClone(vocabulary) },
-    };
+    const request = { ...task, signal: controller.signal };
     const deadline = new Promise((_, reject) => {
       timer = setTimeout(() => { controller.abort(); reject(Error()); }, timeout);
     });
     const text = await Promise.race([provider.complete(request), deadline]);
     if (typeof text !== 'string' || Buffer.byteLength(text) > 512) throw Error();
-    return validate(topic, JSON.parse(text));
+    return verify(JSON.parse(text));
   } catch {
     throw Error('analysis_unavailable');
   } finally {

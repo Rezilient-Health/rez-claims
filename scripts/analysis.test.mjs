@@ -1,3 +1,4 @@
+import { compareRoster } from './analysis/compare-roster.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -71,4 +72,26 @@ test('loopback lab rejects extra input and counts one rating per analysis separa
   assert.equal((await post(rating,'feedback')).status,400);
   assert.equal(summarize(events)[0].MISSING_CONTEXT,1);
   assert.equal(summarize(events)[0].unrated,0);
+});
+
+
+test('roster orchestration uses only scoped fictional facts and skips unhelpful reads', async () => {
+  let calls = 0;
+  const provider = {complete: async ({evidence}) => {
+    calls++;
+    assert.deepEqual(Object.keys(evidence), ['question','serviceDate','entries','citation']);
+    const active = evidence.entries[0].end >= evidence.serviceDate;
+    return JSON.stringify({finding: active ? 'MATCH' : 'MISSING',
+      action: active ? 'RECHECK_PROVIDER' : 'REQUEST_ROSTER', citations:[evidence.citation]});
+  }};
+  assert.equal((await compareRoster('active',provider)).proposal.action,'RECHECK_PROVIDER');
+  assert.equal((await compareRoster('expired',provider)).proposal.action,'REQUEST_ROSTER');
+  assert.equal((await compareRoster('unchanged',provider)).kind,'SKIP');
+  assert.equal((await compareRoster('conflict',provider)).kind,'MANUAL');
+  await assert.rejects(compareRoster('constructor',provider));
+  assert.equal(calls,2);
+  for (const complete of [async () => '{}', async () => new Promise(() => {}),
+      async () => JSON.stringify({finding:'MATCH', action:'RECHECK_PROVIDER', citations:['invented']})]) {
+    assert.deepEqual(await compareRoster('active',{complete},10),{kind:'MANUAL',owner:'BENEFITS'});
+  }
 });
