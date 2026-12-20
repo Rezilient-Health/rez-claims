@@ -1477,7 +1477,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     </>
                   )}
                   {((assistance.enabled && teamForm) || c.updates.length > 0) && (
-                    <details key={c.escalated ? 'history' : 'review-team'}>
+                    <details className="claim-menu" key={c.escalated ? 'history' : 'review-team'}>
                       <summary>
                         Review team · {readable(c.owner ?? 'UNASSIGNED')}
                         {c.escalated ? ' · Escalated' : ''}
@@ -1504,7 +1504,7 @@ export function LocalRunPage({ signedAdmin }: { signedAdmin: boolean }) {
                     </details>
                   )}
 
-                  <details>
+                  <details className="claim-menu">
                     <summary>Files and history · {c.documents.length} outbound</summary>
                     {receiptOnHold(c) ? (
                       <p role="alert">837 preview withheld. Verify the receipt and archive under Patient and coverage.</p>
