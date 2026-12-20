@@ -37,6 +37,7 @@ export async function siteReview(
   if (!eligible && write) throw Error('STALE');
   if (rows.some(row => !review.lines.some(line => line.lineNo === row.line_no))) throw Error('SITE_HISTORY');
   const editable = role === 'reviewer' || role === 'benefits' || role === 'sandbox';
+  const funding = new Set<string>();
   let saved = false;
   for (const line of review.lines) {
     const { group, plan, date, lineNo } = line;
@@ -76,8 +77,9 @@ export async function siteReview(
       const current = found[0];
       if (found.length === 1 && current && last.group === group && last.plan === plan &&
           current.schedule === last.schedule && current.contract === last.contract) {
+        funding.add(current.funding);
         site.comparison = compare(claim, original, current, directory.references.get(current.schedule));
-      }
+      } else site.needsRecheck = true;
     }
     line.site = site;
     if (write && write.command.lineNo === lineNo) {
@@ -102,7 +104,15 @@ export async function siteReview(
   if (write && !saved) throw Error('STALE');
   if (!eligible) return;
   if (review.lines.some(l => l.site?.history.length && !l.site.comparison)) review.outcome = 'Check site';
+  else if (funding.size > 1) review.outcome = 'Funding conflict';
   else if (review.lines.every(l => l.site?.comparison))
     review.outcome = review.lines.some(l => l.site?.comparison?.hold) ? 'Rate review' : 'Rate comparison';
-  review.owner = review.outcome === 'Rate review' ? 'Pricing' : 'Claims Review';
+  // Never quote a partial claim when another line lacks evidence or funding differs.
+  for (const {site} of review.lines) {
+    if (!site?.comparison || review.outcome === 'Rate comparison') continue;
+    if (review.outcome === 'Rate review') site.comparison.amount = null;
+    else delete site.comparison;
+  }
+  review.owner = review.outcome === 'Funding conflict' ? 'Finance'
+    : review.outcome === 'Rate review' ? 'Pricing' : 'Claims Review';
 }

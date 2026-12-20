@@ -508,3 +508,11 @@ model local_service_sites {
   evidence Json
   @@unique([claim_id, line_no, revision])
 }
+
+model local_mixed_requests {
+  id String @id @db.Uuid
+  claim_id String @db.Uuid
+  fingerprint String @db.Char(64)
+  evidence Json
+  @@unique([claim_id, fingerprint])
+}

@@ -68,6 +68,7 @@ export type SiteEvidence = z.infer<typeof SiteEvidence>;
 const SiteReview = z.object({
   context: SiteConfirmation.shape.context,
   canConfirm: z.boolean(),
+  needsRecheck: z.boolean().optional(),
   choices: z.array(z.object({ system: siteCode, location: siteCode })),
   history: z.array(z.object({
     system: siteCode, location: siteCode, source: SiteConfirmation.shape.source, at: z.iso.datetime(),
@@ -83,8 +84,8 @@ export type SiteReview = z.infer<typeof SiteReview>;
 export const MixedEligibility = z.object({
   outcome: z.enum(['History unavailable', 'Missing identity', 'Overlapping coverage', 'No coverage',
     'Group or plan changed', 'Group conflict', 'Roster unavailable', 'Eligibility check failed',
-    'No dated route', 'Site required', 'Check site', 'Rate review', 'Rate comparison']),
-  owner: z.enum(['Benefits', 'Admin', 'Pricing', 'Claims Review']),
+    'No dated route', 'Site required', 'Check site', 'Funding conflict', 'Rate review', 'Rate comparison']),
+  owner: z.enum(['Benefits', 'Admin', 'Pricing', 'Finance', 'Claims Review']),
   lines: z.array(z.object({
     lineNo: z.int().positive(),
     date: z.iso.date(),
@@ -102,6 +103,43 @@ export const MixedEligibility = z.object({
 });
 export type MixedEligibility = z.infer<typeof MixedEligibility>;
 
+// Specialist views never carry enrollment, source notes, account IDs or write tokens.
+const SpecialistHold = z.strictObject({
+  outcome: z.enum(['Funding conflict', 'No dated route', 'Rate review']),
+  lines: z.array(z.strictObject({
+    lineNo: z.int().positive(), date: z.iso.date(), system: siteCode.optional(),
+    location: siteCode.optional(), schedule: siteCode.optional(), hold: z.string().optional(),
+  })).nonempty(),
+});
+export type SpecialistHold = z.infer<typeof SpecialistHold>;
+
+export const FollowupAction = z.enum(['verify_route','verify_site','verify_rate','verify_policy']);
+export const MixedRequest = z.strictObject({
+  receipt: z.uuid(), claim: z.uuid(), fingerprint: SiteConfirmation.shape.context,
+  action: FollowupAction, confirmed: z.literal(true),
+});
+export type MixedRequest = z.infer<typeof MixedRequest>;
+export const requestOwner = (action: MixedRequest['action']) =>
+  action === 'verify_site' || action === 'verify_policy' ? 'benefits' : 'admin';
+const mixedRole = z.enum(['pricing','finance','admin','benefits']);
+export const MixedWork = z.strictObject({
+  team: mixedRole, outcome: SpecialistHold.shape.outcome, fingerprint: SiteConfirmation.shape.context,
+  options: z.array(FollowupAction),
+  requests: z.array(z.strictObject({
+    id: z.uuid(), action: FollowupAction, by: z.enum(['pricing','finance']), at: z.iso.datetime(),
+    current: z.boolean(), outcome: SpecialistHold.shape.outcome,
+  })),
+});
+export type MixedWork = z.infer<typeof MixedWork>;
+export const MixedQueue = z.strictObject({
+  role: mixedRole,
+  rows: z.array(z.strictObject({
+    claim:z.uuid(), receipt:z.uuid(), reference:z.string(), received:z.iso.datetime(),
+    outcome:SpecialistHold.shape.outcome, action:FollowupAction.optional(),
+  })),
+});
+export type MixedQueue = z.infer<typeof MixedQueue>;
+
 const MixedFile = z.object({
   format: z.literal('MIXED_837'),
   envelope: z.string().max(32768),
@@ -115,6 +153,9 @@ const MixedFile = z.object({
         claimId: z.uuid(),
         claimsPatientId: z.uuid(),
         eligibility: MixedEligibility.optional(),
+        specialistHold: SpecialistHold.optional(),
+        work: MixedWork.optional(),
+        priorRequests: MixedWork.shape.requests.optional(),
         syntheticParties: CanonicalClaim.shape.syntheticParties,
         intake: z.object({
           status: z.enum(['passed', 'held', 'rejected']),

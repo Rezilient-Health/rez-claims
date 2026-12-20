@@ -26,9 +26,23 @@ W -->|No| X[Keep unresolved and request the missing evidence]
 X --> V
 W -->|Yes| Y[Confirm source and record site history]
 Y -->|Correction| V
-Y --> Z{Exact dated schedule and rate match?}
-Z -->|No or zero| AA[Pricing reviews schedule exception]
+Y --> AB{One funding account for all lines?}
+AB -->|No| AC[Finance verifies conflicting locations with Admin. Withhold all amounts]
+AC -->|Documented correction| V
+AB -->|Yes| Z{Every line has a positive dated rate match?}
+Z -->|No or zero| AA[Pricing reviews flagged lines. Withhold all amounts]
 Z -->|Yes| T[Compare proposed allowance only. No payment or posting]
+AC --> AD[Finance opens original claim in review queue]
+U --> AE[Pricing opens original claim in review queue]
+AA --> AE
+AD --> AF{Confirm evidence and select follow-up}
+AE --> AF
+AF -->|Site or zero-payment policy| AG[Benefits verifies written evidence]
+AF -->|Route or schedule| AH[Admin checks configuration and source]
+AF -->|Evidence changed| AI[Reload current hold before acting]
+AG --> AJ[Record documented correction and recheck. Payment stays blocked]
+AH --> AJ
+AJ --> L
 H -->|Processing error| I[Retry with the same receipt]
 I --> H
 ```

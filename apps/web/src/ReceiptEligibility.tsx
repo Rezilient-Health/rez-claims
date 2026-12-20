@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useWorkspaceSubmit } from './commandAccess.js';
 import { label } from './ReviewReason.js';
 import { money } from './demoModel.js';
-import { SiteConfirmation, type SiteReview, type MixedEligibility } from '@rez-claims/contracts';
+import { SiteConfirmation, type SiteReview, type MixedEligibility, type SpecialistHold } from '@rez-claims/contracts';
 
 const next: Record<MixedEligibility['outcome'], string> = {
   'History unavailable': 'Check the employer history and audit records before using enrollment.',
@@ -16,17 +16,32 @@ const next: Record<MixedEligibility['outcome'], string> = {
   'Eligibility check failed': 'Verify the flagged roster checks against the service date.',
   'No dated route': 'Check the plan route and its effective dates with Admin.',
   'Check site': 'The current route differs from the recorded site. Verify the source again.',
-  'Rate review': 'Resolve the schedule exception before using the comparison.',
+  'Funding conflict': 'The sites use different funding accounts. Finance verifies the routes with Admin. Claims Review or Benefits can correct a site with documented evidence. The whole claim stays on hold.',
+  'Rate review': 'Pricing must verify the flagged schedule entries. All allowances are withheld until every line passes.',
   'Rate comparison': 'Compare each proposed allowance with the source. Payment remains on hold.',
   'Site required': 'Confirm the health system and location before selecting a fee schedule.',
 };
 
+export function ReceiptHold({ review }: { review: SpecialistHold }) {
+  return <section className="receipt-eligibility" aria-label="Specialist review">
+    <small>{review.outcome === 'Funding conflict' ? 'Finance' : 'Pricing'} · Claim on hold</small>
+    <strong>{review.outcome}</strong>
+    <span>{next[review.outcome]}</span>
+    {review.lines.map(line => <div key={line.lineNo}>
+      <b>Line {line.lineNo} · {line.date}</b>
+      {line.system && <span>{line.system} · {line.location}</span>}
+      {line.schedule && <span>Schedule · {line.schedule}</span>}
+      {line.hold && <strong>{label(line.hold)}</strong>}
+    </div>)}
+  </section>;
+}
+
 type Origin = { receipt: string; claim: string };
 
-export function ReceiptEligibility({ review, receipt, claim }: Origin & { review: MixedEligibility }) {
+export function ReceiptEligibility({ review, receipt, claim, assigned }: Origin & { review: MixedEligibility; assigned?:boolean }) {
   return (
     <section className="receipt-eligibility" aria-label="Dated eligibility">
-      <small>Current comparison · Next team · {review.owner}</small>
+      <small>{assigned ? 'Original finding' : 'Current comparison · Next team'} · {review.owner}</small>
       <strong>{review.outcome}</strong>
       <span>{next[review.outcome]}</span>
       {review.lines.map(({lineNo, date, group, plan, roster, evidence, issue, routes, site}) => (
@@ -81,7 +96,7 @@ function ServiceSite({site, receipt, claim, lineNo, date}: Origin & {site: SiteR
     onSuccess: refresh,
   });
   const choice = index ? site.choices[Number(index)] : undefined;
-  const changed = choice && (!rate || choice.system !== latest?.system ||
+  const changed = choice && (!latest || site.needsRecheck || choice.system !== latest?.system ||
     choice.location !== latest.location || source !== latest.source);
   const command = SiteConfirmation.safeParse({
     action: latest ? 'correct_site' : 'confirm_site', receipt, claim, lineNo, date,

@@ -61,6 +61,10 @@
     "stage": "Intake",
     "file": "docs/workflows/intake.md",
     "coverage": [
+      "followup/verify_site",
+      "followup/verify_rate",
+      "followup/verify_route",
+      "followup/verify_policy",
       "site/confirm_site",
       "site/correct_site",
       "local/start",

@@ -1,5 +1,5 @@
 import { mixedDetail } from './mixedDetail.js';
-import { SiteConfirmation, type EmployeeAudit, type Operator } from '@rez-claims/contracts';
+import { MixedQueue, MixedRequest, SiteConfirmation, type EmployeeAudit, type Operator } from '@rez-claims/contracts';
 import { isDeepStrictEqual } from 'node:util';
 import { inspectFixture837 } from '@rez-claims/x12';
 import { patientLinkFindings } from './patientLinkIssues.js';
@@ -358,6 +358,38 @@ export function createReceiptStore(url: string) {
         },
       });
     },
+    async mixedQueue(role: Operator) {
+      const team = MixedQueue.shape.role.parse(role);
+      return db.$transaction(async tx => {
+        const rows: MixedQueue['rows'] = [];
+        const originals = await tx.inbound_files.findMany({
+          where:{duplicate_of:null,mixed_claims:{some:{}}},
+          orderBy:[{received_at:'asc'},{receipt_id:'asc'}],
+        });
+        for (const receipt of originals) {
+          if (receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('RECEIPT_MISMATCH');
+          const file = await mixedDetail(tx, db, receipt.receipt_id, receipt,
+            team === 'admin' || team === 'benefits', team);
+          if (file.format !== 'MIXED_837') throw Error('RECEIPT_MISMATCH');
+          for (const c of file.claims) {
+            if (c.work?.team !== team) continue;
+            rows.push({claim:c.claimId,receipt:receipt.receipt_id,reference:c.claimReference,
+              received:receipt.received_at.toISOString(),outcome:c.work.outcome,
+              action:c.work.requests.find(r=>r.current)?.action});
+          }
+        }
+        return MixedQueue.parse({role:team,rows});
+      },{isolationLevel:'RepeatableRead',timeout:15000});
+    },
+    async requestMixed(input: MixedRequest, role: Operator, employee?: EmployeeAudit) {
+      if (role !== 'finance' && role !== 'pricing') throw Error('FORBIDDEN');
+      const request = MixedRequest.parse(input);
+      await db.$transaction(async tx => {
+        const receipt = await tx.inbound_files.findUniqueOrThrow({where:{receipt_id:request.receipt}});
+        if (receipt.duplicate_of || receipt.archive_ref !== receipt.sha256 + '.bin') throw Error('ORIGINAL_REQUIRED');
+        await mixedDetail(tx,db,request.receipt,receipt,false,role,undefined,{request,employee});
+      },{isolationLevel:'Serializable'});
+    },
     async confirmSite(input: SiteConfirmation, role: Operator, employee?: EmployeeAudit) {
       const command = SiteConfirmation.parse(input);
       if (!['reviewer', 'benefits', 'sandbox'].includes(role) ||
@@ -412,8 +444,18 @@ export function createReceiptStore(url: string) {
           }))
         )
           return null;
-        return db.$transaction(tx => mixedDetail(tx, db, original, receipt, withCoverage,
-          id === original ? siteRole : undefined), { isolationLevel: 'RepeatableRead' });
+        return db.$transaction(async tx => {
+          const file = await mixedDetail(tx,db,original,receipt,withCoverage,siteRole);
+          if (id !== original && file.format === 'MIXED_837') {
+            for (const claim of file.claims) {
+              if (claim.work) claim.work.options = [];
+              for (const line of claim.eligibility?.lines ?? []) {
+                if (line.site) { line.site.canConfirm=false; line.site.choices=[]; }
+              }
+            }
+          }
+          return file;
+        }, { isolationLevel: 'RepeatableRead' });
       }
       const scenario = scenarios.find((s) => s === row.scenario);
       if (!scenario) throw Error('UNKNOWN_FIXTURE');
