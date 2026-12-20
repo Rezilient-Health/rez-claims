@@ -1,3 +1,4 @@
+import { referenceTemplate } from '@rez-claims/contracts';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -235,6 +236,37 @@ await browserSandbox(async ({ url, root: base, db }) => {
       JSON.stringify(detail),
       /memberId|payerId|sha256|personId|receiptId|billingNpi|archive_ref|job_key/,
     );
+    const directory = createLocalClaims(url);
+    try {
+      const compare = async () => (await receipts.detail(original.id, true)).claims.map(c => c.eligibility);
+      assert.deepEqual((await compare()).map(c => c.outcome), Array(3).fill('No coverage'));
+      for (const [i, group] of ['SYN-E', 'SYN-B'].entries()) {
+        const roster = 'SYN-LAB-' + (i + 1);
+        const plan = 'SYN-PLAN-' + i;
+        await directory.operate({ action:'register_employer', revision:0, group, issuer:'SYN-ISS', roster });
+        await directory.operate({ action:'add_route', revision:1, group, plan, ...period,
+          system:'SYN-X', location:'SYN-LOC', schedule:'SYN-FEE', contract:'SYN-C', funding:'SYN-F' });
+        await directory.operate({ action:'add_coverage', revision:2, group, plan, ...period,
+          eligibilityId:'SYN-FAMILY', individual:'SYN-IND-' + i, personId:detail.claims[i].claimsPatientId });
+        assert.equal((await compare())[i].outcome, 'Roster unavailable');
+        const draft = structuredClone(referenceTemplate);
+        draft.version = roster;
+        draft.roster.members = draft.roster.members.replaceAll('SYN-E', group);
+        draft.roster.employers = draft.roster.employers.replaceAll('SYN-E', group);
+        if (i) draft.roster.providers = draft.roster.providers.replace('2026-12-31','2026-04-09');
+        await directory.importReference(draft);
+      }
+      const comparisons = await compare();
+      assert.deepEqual(comparisons.map(c => c.outcome), ['Site required','Eligibility check failed','No coverage']);
+      assert.deepEqual(comparisons[1].lines.map(l => l.evidence.providerListed), [false,false]);
+      assert.deepEqual(comparisons.map(c => c.owner), ['Pricing','Benefits','Benefits']);
+      assert.deepEqual(await receipts.detail(original.id, true), await receipts.detail(duplicate.id, true));
+      assert.deepEqual(await receipts.detail(original.id), detail);
+      assert.equal((await db.query('SELECT count(*)::int n FROM claim_jobs')).rows[0].n,0);
+      console.log('Registered coverage, dated roster isolation, missing site and no postings verified.');
+    } finally {
+      await directory.close();
+    }
     if (process.argv.includes('--browser')) {
       const { reviewMixedFiles } = await import('./mixed-receipt-browser.mjs');
       await reviewMixedFiles(base, receipts, original, duplicate);
@@ -444,7 +476,23 @@ await browserSandbox(async ({ url, root: base, db }) => {
 await browserSandbox(async ({ url, root, db }) => {
   const receipts = createReceiptStore(url);
   try {
-    const first = await loadMixedSample(root, receipts);
+    // Force a revision change between the first two observations. Retries
+    // must establish stability again before indexing either copy.
+    const proto = LocalFolderExchangeAdapter.prototype;
+    const list = proto.listExpectedInbound;
+    let observations = 0;
+    proto.listExpectedInbound = async function (keys) {
+      const entries = await list.call(this, keys);
+      if (++observations === 1) entries[0].revision = 'staging-link-present';
+      return entries;
+    };
+    let first;
+    try {
+      first = await loadMixedSample(root, receipts);
+      assert.ok(observations >= 5);
+    } finally {
+      proto.listExpectedInbound = list;
+    }
     assert.equal(first.status, 'indexed');
     assert.deepEqual(await loadMixedSample(root, receipts), { ...first, status: 'replayed' });
     assert.equal((await receipts.list()).length, 2);
@@ -489,6 +537,9 @@ await browserSandbox(async ({ url, root, db }) => {
       const replay = { ...family, status: 'replayed' };
       assert.deepEqual(recovered.find((r) => r.status === 'replayed'), replay);
       const snapshot = await receipts.detail(family.original);
+      const familyChecks = await receipts.detail(family.original, true);
+      for (const c of familyChecks.claims)
+        assert.equal(!!c.eligibility, c.intake.status === 'passed');
       assert.deepEqual(await Promise.all(importFamily()), [replay, replay]);
       assert.deepEqual(await peer.detail(family.duplicate), snapshot);
       assert.equal((await receipts.list()).length, 4);

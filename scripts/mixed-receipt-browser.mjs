@@ -170,6 +170,13 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
         await dialog.locator('summary').filter({ hasText: claim }).tap();
       }
       assert.equal(await dialog.getByText('Intake passed').count(), 3);
+      const panels = dialog.getByRole('region', { name: 'Dated eligibility' });
+      assert.equal(await panels.count(), 3);
+      await panels.first().getByText('Site required').waitFor();
+      assert.equal(await panels.nth(1).getByText('Provider · Check').count(), 2);
+      await panels.last().getByText('No coverage', { exact: true }).waitFor();
+      if (process.env.MIXED_SHOTS)
+        await panels.nth(1).screenshot({path:process.env.MIXED_SHOTS + page.viewportSize().width + '.png'});
       await dialog.getByText('Line 2 · LAB').waitFor();
       await dialog.getByRole('button', { name: 'View line 2 in 837' }).tap();
       const viewer = page.getByRole('dialog', { name: 'Received 837' });
@@ -212,6 +219,14 @@ export async function reviewMixedFiles(root, intake, original, duplicate, family
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached' });
       await page.setViewportSize({ width: 320, height: 760 });
+    }
+    for (const role of ['observer', 'finance', 'pricing', 'reviewer', 'benefits', 'admin']) {
+      const signIn = await page.request.post(origin + '/api/session', {
+        headers: { 'x-synthetic-operator': role, 'x-synthetic-run': '1' },
+      });
+      assert.equal(signIn.status(), 200);
+      const file = await (await page.request.get(origin + '/api/intake/' + original.id)).json();
+      assert.equal(file.claims.every(c => !!c.eligibility), ['admin', 'reviewer', 'benefits'].includes(role));
     }
     const altered = await intake.detail(original.id);
     altered.claims[1].lines[0].sourceSegment = altered.claims[0].lines[0].sourceSegment;

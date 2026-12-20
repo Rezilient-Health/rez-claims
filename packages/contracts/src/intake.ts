@@ -52,6 +52,27 @@ const SingleFile = z.object({
     })
     .nullable(),
 });
+export const MixedEligibility = z.object({
+  outcome: z.enum(['History unavailable', 'Missing identity', 'Overlapping coverage', 'No coverage',
+    'Group or plan changed', 'Group conflict', 'Roster unavailable', 'Eligibility check failed',
+    'No dated route', 'Site required']),
+  owner: z.enum(['Benefits', 'Admin', 'Pricing']),
+  lines: z.array(z.object({
+    lineNo: z.int().positive(),
+    date: z.iso.date(),
+    issue: z.string().optional(),
+    group: z.string().optional(),
+    plan: z.string().optional(),
+    roster: z.string().optional(),
+    routes: z.int().nonnegative().optional(),
+    evidence: z.object({
+      covered: z.boolean(), engaged: z.boolean(), raleigh: z.boolean(),
+      employerActive: z.boolean(), providerListed: z.boolean(),
+    }).optional(),
+  })).nonempty(),
+});
+export type MixedEligibility = z.infer<typeof MixedEligibility>;
+
 const MixedFile = z.object({
   format: z.literal('MIXED_837'),
   envelope: z.string().max(32768),
@@ -64,6 +85,7 @@ const MixedFile = z.object({
         segment: z.int().positive(),
         claimId: z.uuid(),
         claimsPatientId: z.uuid(),
+        eligibility: MixedEligibility.optional(),
         syntheticParties: CanonicalClaim.shape.syntheticParties,
         intake: z.object({
           status: z.enum(['passed', 'held', 'rejected']),

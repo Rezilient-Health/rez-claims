@@ -118,7 +118,7 @@ export function createApiServer(
   intake?: {
     exerciseStatus?(): Promise<{ state: string; attempt: number }>;
     requestExercise?(restage?: number): Promise<void>;
-    detail?(id: string): Promise<ReceivedFile | null>;
+    detail?(id: string, withCoverage?: boolean): Promise<ReceivedFile | null>;
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
@@ -823,7 +823,7 @@ export function createApiServer(
         if (!id.success) return send(404, { error: 'unknown_receipt' });
         if (!intake?.detail) return send(503, { error: 'intake_unavailable' });
         try {
-          const result = await readForSession(intake.detail(id.data));
+          const result = await readForSession(intake.detail(id.data, withCoverage));
           if (!result) return;
           const detail = result.data;
           return send(200, detail ? ReceivedFile.parse(detail) : null);
