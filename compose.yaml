@@ -34,6 +34,7 @@ services:
     build:
       context: .
       args:
+        VITE_CLAIMS_AI_LAB: "${VITE_CLAIMS_AI_LAB:-off}"
         VITE_CLAIMS_ASSISTANCE: "${VITE_CLAIMS_ASSISTANCE:-on}"
       target: preview
     depends_on:

@@ -1,6 +1,6 @@
 # From a received claim to a paid claim
 
-**Current status** · Local synthetic processing only. Demo offers prepared CLI guidance on request. Runtime AI is off. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
+**Current status** · Local synthetic processing only. Demo offers prepared CLI guidance on request. Production inference is off. Local sandbox analysis is optional. Every accepted claim needs human review. The [private workbook viewer](OPERATIONS_WORKSPACE.md#proposed-schedule-review) reads a staged file in the browser. The worker cannot use that file for pricing. The presentation Demo remains separate.
 
 ## Claim evidence and role handoffs
 
@@ -10,11 +10,26 @@ In Local Claims, the reviewer or assigned specialist can switch on recorded assi
 
 For employee roles, the team’s task appears first. Claims Review selects a referral, assignment or note. The assigned specialist selects a return, note or transfer. Changing the outcome clears the return confirmation. Finance checks the bank and ledger. Operations matches a reply to the published 835. A pending archived reply fixes the response type. The sandbox retains additional simulation controls.
 
+## Optional model analysis
+
+The lab is off by default. The presentation Demo stays scripted and works without the lab. To run the sandbox with an authenticated local Codex CLI, build the web client with `VITE_CLAIMS_AI_LAB=on docker compose --profile app build web`, refresh it with `docker compose --profile app up -d --no-deps web`, then run `npm run ai:lab` from the repository on the host. Stop the lab with Ctrl+C. Never mount CLI credentials into the app. A deployment with `VITE_CLAIMS_ASSISTANCE=off` hides the entire assistance path.
+
+1. Use the sandbox role and open **Operations → Tests → AI review lab**. Choose a fictional scenario. This lab is separate from [claim decisions](CLAIMS_ORCHESTRATION.md).
+2. Inspect the example and select **Run AI analysis**. The adapter receives a fixed example and controlled choices. No claim, employee notes, identifiers, rates or approval history are sent.
+3. Expand **Example and process feedback** and rate the suggested check within thirty minutes. A failed analysis has no effect on the claim.
+4. Run `npm run ai:report` for local counts by adapter, example and proposed check. Unrated runs and unavailable results are separate. The local file `.local/ai-review/events.jsonl` records time, analysis ID, contract version, provider, scenario, validated codes, elapsed time and optional rating. It is separate from the claim audit and does not establish who approved a claim. Keep test feedback out of production metrics.
+
+### Adding another AI module
+
+The [shared instruction](../scripts/analysis/instructions.md) and [framework](../scripts/analysis/framework.mjs) own the claims scope, schema and checks. The model selects an evidence gap, next comparison and process improvement from a controlled vocabulary. Unsupported topics, extra fields, out-of-scope combinations, abstentions and timeouts return to human review. The platform supplies the labels and approved command templates. No model text becomes a command.
+
+An adapter supplies a short `name` and `complete({ instructions, evidence, schema, version, signal })` returning a promise for raw JSON text. Honor cancellation, disable tools and use only the supplied instructions and fictional evidence. Pass the adapter instance to `reviewLab(provider)` at startup. Credentials, transport and provider-specific configuration stay in the adapter. The browser cannot select arbitrary providers or submit prompts. Run `node --test scripts/analysis.test.mjs` and the synthetic browser drill before enabling another adapter. The loopback lab is for a trusted development machine only and has no production authentication.
+
 ## Work without AI
 
 A new Review queue opens on the active employee’s team. Sandbox and observer sessions start with all teams. Select **All teams** to broaden a search. Team selection filters the list. The API checks the employee’s permissions independently.
 
-On an isolated zero-payment hold, Claims Review can read the submitted service and dated schedule, then select the missing decision. Policy questions go to Benefits. Schedule disputes go to Pricing. If evidence is missing, document it and keep the hold. The assigned specialist sees the latest request and chooses whether to keep the work, transfer it, or return a finding. Returning requires explicit confirmation. Operations can compare a corrected schedule in a linked test run. Other roles see the owner and status. The full history stays in **Audit trail**. None of those steps requires a model.
+On an isolated zero-payment hold, Claims Review can read the submitted service and dated schedule, then select the missing decision. Claims Review can [record plan evidence directly](PLAN_RULES.md) or ask Benefits to own the external follow-up. Both routes require internal confirmation. Schedule disputes go to Pricing. If evidence is missing, document it and keep the hold. The assigned specialist sees the latest request and chooses whether to keep the work, transfer it, or return a finding. Returning requires explicit confirmation. Operations can compare a corrected schedule in a linked test run. Other roles see the owner and status. The full history stays in **Audit trail**. None of those steps requires a model.
 
 For a dedicated manual-only deployment, set `VITE_CLAIMS_ASSISTANCE=off` when building the web app. For Compose, run `VITE_CLAIMS_ASSISTANCE=off docker compose --profile app build web` and redeploy the web service. Both Demo and Local Claims hide guidance controls even if the browser saved an enabled preference. Existing audited actions remain visible. The synthetic preview defaults to guidance on. This build setting covers the whole web deployment. A shared deployment serving organizations with different policies still needs a trusted organization identifier and server-enforced policy before live inference is enabled.
 
@@ -30,7 +45,7 @@ On desktop, the sidebar holds the active recommendation or manual workflow besid
 
 Open [Demo → Review queue](http://127.0.0.1:4311/demo/queue) and select **Details** on a synthetic escalation. The **AI assistance** switch appears at the top of the claim in Demo and Local Claims. It defaults on and remembers the preference in this browser. In **Details**, choose **Investigate with AI** to preview the guide. Open the claim to work on it. On a supported review or hold, turning the switch on immediately replaces **What happens next** with **AI recommendation**, including the proposed step and action button. Turning it off restores the manual instructions. Choose **Escalate with AI** to review a possible referral or **Investigate with AI** to check an existing escalation or blocked case. Closing the panel saves nothing. An accepted specialist draft stays in the claim sidebar for confirmation. Manual controls remain available. A saved preference never authorizes a claim action.
 
-Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. No runtime inference, claim submission to a model, rate lookup, automated approval or payment is enabled.
+Codex CLI drafted nine guides from fixed fictional scenarios. The app selects by review reason. Claims with the same issue receive the same guide. These prompts identify evidence to check and illustrative reasons to escalate. They cannot establish facts about a claim. Recorded guides require no runtime inference. The optional lab uses a separate explicit request.
 
 To refresh the examples locally with an authenticated Codex CLI, run `node scripts/demo-investigation.mjs`. The script runs a fresh read-only Codex session with shell commands disabled in a temporary directory. It uses the CLI login and a fixed topic list. Leave `CLAIMS_CLI_MODEL` unset for the Codex default or set it to a supported Codex model. It validates the full output before replacing the JSON. Inspect the diff for accuracy, run `node --test scripts/demo-investigation.test.mjs` and rebuild the web client. Keep real records, credentials and private contract material out of prompts. The CLI is unnecessary during presentation or CI.
 

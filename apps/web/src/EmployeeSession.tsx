@@ -24,9 +24,10 @@ const sessionChannel = 'rez-claims-session';
 export function useEmployeeSession(protectedView: boolean) {
   const client = useQueryClient();
   const query = useQuery({
-    queryKey: ['employee-session'],
+    queryKey: protectedView ? ['employee-session'] : ['demo-no-session'],
+    enabled: protectedView,
     retry: false,
-    refetchOnWindowFocus: !protectedView,
+    refetchOnWindowFocus: false,
     refetchInterval: 15000,
     queryFn: async ({ signal }): Promise<Session> => {
       const res = await fetch('/api/session', { signal, cache: 'no-store' });
@@ -40,6 +41,10 @@ export function useEmployeeSession(protectedView: boolean) {
   });
   const expiry = query.data?.expiresAt;
   useEffect(() => {
+    if (!protectedView) {
+      client.removeQueries({queryKey:['employee-session']});
+      return;
+    }
     // Send no identity or role between tabs. Drop protected views until the API confirms access.
     const reset = () => void client.resetQueries({ queryKey: ['employee-session'] });
     const channel =
@@ -50,7 +55,7 @@ export function useEmployeeSession(protectedView: boolean) {
       clearTimeout(timer);
       channel?.close();
     };
-  }, [client, expiry]);
+  }, [client, expiry, protectedView]);
   // Cover the existing tree synchronously before a browser snapshots it. Keeping
   // it mounted preserves unsaved work when the same workspace is confirmed.
   const generation = useRef(0);

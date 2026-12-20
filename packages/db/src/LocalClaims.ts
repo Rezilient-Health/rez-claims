@@ -1,3 +1,7 @@
+import { planManager } from './planManager.js';
+import { rosterNotes, type RosterRecord } from '@rez-claims/contracts';
+import { checkRosterReply } from './rosterReply.js';
+import { planActions, latestPlan, planNote, planPrefix, planPending, planProgress, PlanRecord, planReferenceApplies } from '@rez-claims/contracts';
 import { ediDrafts } from './ediDrafts.js';
 import { priorClaims, eligibleForComparison, comparisonQueue, checkedComparisons, checkedUpdates } from './priorClaims.js';
 import { priorNotes, type PriorSearch } from '@rez-claims/contracts';
@@ -693,6 +697,39 @@ export function createLocalClaims(
         (operation === 'ASSIGN' && (owner === c.owner || (transfer && owner === 'REVIEWER')))
       )
         throw Error('INVALID_REVIEW_UPDATE');
+      let planRecord: PlanRecord | undefined;
+      if (command.planCheck) {
+        const { step: planStep, confirmed } = command.planCheck;
+        if (confirmed !== true || command.prior || command.investigation ||
+            operation !== (c.owner ? 'NOTE' : 'ASSIGN') ||
+            owner !== (c.escalated ? 'BENEFITS' : 'REVIEWER') ||
+            (c.owner && owner !== c.owner) || c.claim_state !== 'HELD' ||
+            c.reasons.length !== 1 || c.reasons[0] !== 'ZERO_PAY_REVIEW' ||
+            c.payment_state !== 'NONE' || c.remit_state !== 'NONE' || c.documents.some(d => d.kind === '835' || !d.sent_at) ||
+            note !== planNote(planStep)) throw Error('INVALID_REVIEW_UPDATE');
+        const history = await tx.local_review_actions.findMany({where:{claim_id:id}});
+        if (!planActions(history).includes(planStep)) throw Error('STALE');
+        await requireOriginalSubmission(tx,c);
+        await verifyAcknowledgments(tx,id,c.batch.s3_demo ? batch_id : undefined);
+        const review = LocalReview.parse(c.review);
+        const canonical = parseCanonicalClaim(c.canonical);
+        const proposing = ['DRAFT','CORRECT','MATCH'].includes(planStep);
+        if (proposing !== !!command.planCheck.reference) throw Error('INVALID_REVIEW_UPDATE');
+        const latest = latestPlan(history);
+        const reference = proposing ? command.planCheck.reference :
+          planStep === 'VERIFY' ? PlanRecord.safeParse(latest?.plan_record).data?.reference : undefined;
+        if (review.total !== 0 || !review.eligible ||
+            (planStep === 'VERIFY' && !reference) ||
+            (reference && !planReferenceApplies(reference,canonical.lines))) throw Error('REPRICE_REQUIRED');
+        planRecord = {step:planStep, confirmed:true, event:randomUUID(), employee:employee?.employeeId ?? null,
+          ...(reference && {reference})};
+      } else {
+        if (note.startsWith(planPrefix)) throw Error('INVALID_REVIEW_UPDATE');
+        if (c.reasons.includes('ZERO_PAY_REVIEW') && (operation === 'RETURN' || owner === 'PRICING')) {
+          const history = await tx.local_review_actions.findMany({where:{claim_id:id}});
+          if (planPending(planProgress(history))) throw Error('INVALID_REVIEW_UPDATE');
+        }
+      }
       let comparison;
       if (command.prior) {
         const { id: priorId, version, finding, reassesses } = command.prior;
@@ -704,14 +741,28 @@ export function createLocalClaims(
         if (!prior || prior.version !== version) throw Error('STALE');
         comparison = { current, prior, finding, ...(reassesses ? { reassesses } : {}) };
       } else if (Object.values(priorNotes).includes(note)) throw Error('INVALID_REVIEW_UPDATE');
-      if (command.investigation) {
+      if (c.reasons.includes('PROVIDER_NOT_ON_LIST') && c.escalated && c.owner === 'BENEFITS' && !command.rosterStep) {
+        const history = await tx.local_review_actions.findMany({where:{claim_id:id},orderBy:{revision:'desc'}});
+        const latest = history.find(u=>u.roster_record);
+        const record = latest?.roster_record as RosterRecord | undefined;
+        if (record && (record.step === 'RECEIVED' || transfer || command.investigation ||
+            (operation === 'RETURN' && record.result !== 'RECHECK_PROVIDER')))
+          throw Error('INVALID_REVIEW_UPDATE');
+      }
+      let rosterRecord: RosterRecord | undefined;
+      if (command.rosterStep || command.investigation) {
+        if (command.rosterStep && (command.investigation || command.planCheck || command.prior ||
+            operation !== 'NOTE' || owner !== 'BENEFITS' || !c.escalated || c.owner !== owner ||
+            c.claim_state !== 'HELD' ||
+            c.reasons.length !== 1 || c.reasons[0] !== 'PROVIDER_NOT_ON_LIST' ||
+            c.remit_state !== 'NONE')) throw Error('INVALID_REVIEW_UPDATE');
         const historyChecks = await checkedUpdates(tx, [id]);
         if (historyChecks.some((u) => u.comparisonStatus === 'UNVERIFIED' || (u.comparisonStatus === 'HISTORICAL' && !u.reassessedBy)))
           throw Error('INVALID_REVIEW_UPDATE');
         const plan = investigationDraft(c.reasons, c.escalated, c.owner);
-        if (!plan || plan.operation !== operation || plan.owner !== owner || plan.note !== note)
+        if (!plan || plan.operation !== operation || plan.owner !== owner || (!command.rosterStep && plan.note !== note))
           throw Error('INVALID_REVIEW_UPDATE');
-        if (operation === 'NOTE') {
+        if (command.investigation && operation === 'NOTE') {
           const history = await tx.local_review_actions.findMany({
             where: { claim_id: id, action: { in: ['ESCALATE', 'RETURN', 'NOTE'] } },
             select: { action: true, owner: true, investigation: true },
@@ -725,7 +776,8 @@ export function createLocalClaims(
         await verifyBank(tx, id);
         const review = LocalReview.parse(c.review);
         const canonical = parseCanonicalClaim(c.canonical);
-        const { source, roster: rosterId, schedule: scheduleId } = command.investigation;
+        const { source, roster: rosterId, schedule: scheduleId } = command.investigation ??
+          {source:canonical.source.sha256, roster:review.roster, schedule:review.schedule};
         if (
           source !== canonical.source.sha256 ||
           canonical.source.receiptId !== c.receipt_id ||
@@ -745,7 +797,13 @@ export function createLocalClaims(
           fresh.holds.length > 0 !== (c.claim_state === 'HELD')
         )
           throw Error('REPRICE_REQUIRED');
-      } else if (note.startsWith(investigationPrefix)) throw Error('INVALID_REVIEW_UPDATE');
+        if (command.rosterStep) {
+          rosterRecord = checkRosterReply(command.rosterStep,
+            historyChecks.flatMap(u => u.roster_record ? [u.roster_record] : []),
+            review, canonical, id, c.version, employee?.employeeId ?? actor.actorId, randomUUID(), employee?.employeeId ?? null);
+          if (note !== rosterNotes[rosterRecord.result]) throw Error('INVALID_REVIEW_UPDATE');
+        }
+      } else if (Object.values(rosterNotes).includes(note) || note.startsWith(investigationPrefix)) throw Error('INVALID_REVIEW_UPDATE');
       const revision = c.version + 1;
       const actingRole = specialist ? c.owner! : 'REVIEWER';
       if (step) {
@@ -783,6 +841,8 @@ export function createLocalClaims(
           revision,
           actor_id: actor.actorId,
           acting_role: actingRole,
+          ...(planRecord && { plan_record: planRecord }),
+          ...(rosterRecord && { roster_record: rosterRecord }),
           ...(command.investigation && { investigation: command.investigation }),
           ...(comparison && { comparison }),
           owner,
@@ -792,12 +852,14 @@ export function createLocalClaims(
       });
       const event = await tx.audit_events.create({
         data: {
-          ...((comparison || confirmedReview) && { at: reviewAction.at }),
+          ...((comparison || confirmedReview || rosterRecord || planRecord) && { at: reviewAction.at }),
+          ...(planRecord && {id:planRecord.event}),
+          ...(rosterRecord && {id:rosterRecord.event}),
           ...attribution(employee),
           entity: 'local_claim',
           entity_id: id,
           actor: 'simulated ' + actingRole.toLowerCase(),
-          action: transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
+          action: planRecord ? 'PLAN_EVIDENCE_' + planRecord.step : rosterRecord ? 'ROSTER_' + rosterRecord.step : transfer ? 'ESCALATION_TRANSFERRED' : 'REVIEW_' + operation,
         },
       });
       if (confirmedReview) {
@@ -1492,6 +1554,7 @@ export function createLocalClaims(
   }
   return {
     ...ediDrafts(db),
+    ...planManager(db),
     async scheduledTick() {
       if (exchangeId) return;
       return db.$transaction(async (tx) => {

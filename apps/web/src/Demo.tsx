@@ -103,13 +103,13 @@ async function load(command?: Command, signal?: AbortSignal) {
 export function Demo() {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const intake = !!useMatch('/demo/intake');
   const pipeline = !!useMatch('/demo/pipeline');
   const flow = !!useMatch('/demo/flow');
   const [params, setParams] = useSearchParams();
   const demoActivity = useMatch('/demo/activity');
-  const homeActivity = useMatch('/activity');
-  const activity = !!(demoActivity || homeActivity);
-  useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity]);
+  const activity = !!demoActivity;
+  useEffect(() => void window.scrollTo(0, 0), [flow, pipeline, activity, intake]);
   const { state } = useLocation();
   const filters = demoFilters(state);
   const { status, search, reason, employer, page, clock, wait, holdArea } = filters;
@@ -218,8 +218,8 @@ export function Demo() {
         <div role="alert">
           Could not load claims. <button onClick={() => query.refetch()}>Retry</button>
         </div>
-      ) : pipeline ? (
-        <Pipeline claims={claims} />
+      ) : pipeline || intake ? (
+        <Pipeline key={intake ? 'intake' : 'pipeline'} claims={claims} intake={intake} />
       ) : flow && claims.length ? (
         <ClaimFlow
           claims={claims}
@@ -235,7 +235,7 @@ export function Demo() {
         />
       ) : activity ? (
         <section className="panel">
-          <h2>{homeActivity ? 'Local reviewer actions' : 'Demo activity'}</h2>
+          <h2>Demo activity</h2>
           {!events.length && <p className="empty">Advance a claim to see its history here.</p>}
           {events.map((e) => (
             <button className="event" key={e.id + e.revision} onClick={() => open(e.id)}>

@@ -266,7 +266,7 @@ try {
     await row.getByRole('button', { name: 'Review ' + kind }).click();
     await verifyPatient();
   }
-  await p.goto(root + '/demo/intake');
+  await p.goto(root + '/operations/intake');
   await p.getByLabel('Search receipt ID').waitFor();
   await checkResizing(p, p.locator('.intake'));
   await p.goto(root + '/operations');
@@ -1407,6 +1407,7 @@ try {
   assert.equal(await p.getByLabel('Connection type').inputValue(), 'Bank API');
   await button('Reset changes').click();
   await tab('Benefits');
+  await button('Benefit comparison').click();
   const standard = p.getByRole('region', { name: 'Standard example' });
   const high = p.getByRole('region', { name: 'High deductible example' });
   await standard.getByText('Member $960.00', { exact: true }).waitFor();

@@ -1,3 +1,5 @@
+import { PlanRuleReview, VerifiedPlan } from './PlanRuleReview.js';
+import { planProgress, planPending } from '@rez-claims/contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { allowed, type LocalCommand, type LocalRuns, type Operator } from '@rez-claims/contracts';
@@ -12,13 +14,13 @@ type Claim = Run['claims'][number];
 export function needsZeroDecision(c: Claim, assisted: boolean) {
   return c.claim === 'HELD' && c.reasons.length === 1 && c.reasons[0] === 'ZERO_PAY_REVIEW' &&
     c.review?.total === 0 && c.payment === 'NONE' && c.remit === 'NONE' &&
-    (!assisted || c.updates.some(u => u.action === 'RETURN' ||
+    (!assisted || !!planProgress(c.updates) || c.owner === 'BENEFITS' || c.updates.some(u => u.action === 'RETURN' ||
       routes.some(r => u.note.startsWith(r.note)))) &&
     !investigationBlocker(c);
 }
 
 const routes = [
-  { title: 'Check the plan policy', team: 'BENEFITS',
+  { title: 'Ask Benefits to verify policy', team: 'BENEFITS',
     note: 'Confirm the plan rule for this service and date. Document whether the zero rate is supported and cite the applicable policy.' },
   { title: 'Dispute the fee schedule entry', team: 'PRICING',
     note: 'Investigate a schedule mismatch. Identify the correct contract, service code, modifiers and effective entry before repricing.' },
@@ -42,6 +44,7 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
   disabled: boolean;
   submit: (command: LocalCommand) => void;
 }) {
+  const plan = planProgress(claim.updates);
   const [choice, choose] = useState('');
   const [reason, edit] = useState('');
   const [confirmed, check] = useState(false);
@@ -73,7 +76,9 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
         <p>{u.note}</p>
       </details>)}
       {pending && <p>{requestReason(last.note)}</p>}
-      {!canRoute ? <p>{role === 'admin' && !batch.s3Demo && !batch.replayOf
+      {plan === 'VERIFY' && <VerifiedPlan claim={claim} />}
+      {canRoute && planPending(plan) ? <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
+        : !canRoute ? <p>{role === 'admin' && !batch.s3Demo && !batch.replayOf
         ? 'Compare a corrected schedule only when Pricing has identified a mismatch.'
         : 'Claims Review is checking the rate and plan rule. No action is needed from you.'}</p> : pending && !changing ? (
         <button className="claim-button" disabled={disabled} onClick={() => change(true)}>Update manual review</button>
@@ -83,9 +88,11 @@ export function ZeroPayment({ claim, batch, role, disabled, submit }: {
             choose(e.target.value); edit(''); check(false);
           }}>
             <option value="">Choose a next step</option>
-            {routes.map(r => <option key={r.team} value={r.team}>{r.title}</option>)}
+            {plan !== 'VERIFY' && <option value="PLAN">Check with the plan administrator</option>}
+            {routes.filter(r=>plan!=='VERIFY' || r.team!=='BENEFITS').map(r => <option key={r.team} value={r.team}>{r.title}</option>)}
           </select>
         </label>
+        {choice === 'PLAN' && <PlanRuleReview claim={claim} disabled={disabled} submit={submit} />}
         {route && <>
           {route.team !== 'REVIEWER' && <div className="zero-finding">
             <strong>Request for {human(route.team)}</strong>

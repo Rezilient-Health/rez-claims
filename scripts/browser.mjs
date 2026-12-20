@@ -195,8 +195,16 @@ try {
     await nav('Pipeline', 'Demo pages');
     await check('.pipeline li');
     await nav('File intake', 'Demo pages');
-    await check('.intake tbody tr');
+    await check('.pipeline li');
     assert.ok(p.url().endsWith('/demo/intake'));
+    calls.length = 0;
+    await p.reload();
+    await check('.pipeline li');
+    await p.getByRole('button',{name:'Review 837'}).first().click();
+    await p.getByRole('dialog',{name:'Incoming 837'}).getByText('Submitted services').waitFor();
+    assert.ok(calls.includes('/api/preview'));
+    assert.deepEqual(calls.filter(path=>path.startsWith('/api/') && path!=='/api/preview'),[]);
+    await p.goto('http://127.0.0.1:4311/operations/intake');
     calls.length = 0;
     await p.reload();
     await check('.intake tbody tr');
@@ -216,7 +224,7 @@ try {
     await file.getByText('Service lines').waitFor();
     await file.getByRole('button', { name: 'Close' }).click();
     await p.locator('dialog.received-file').waitFor({ state: 'detached' });
-    await nav('Review queue', 'Demo pages');
+    await nav('Demo');
     await check('table tbody tr');
     await nav('Activity', 'Demo pages');
     await check('.event, p.empty:text("Advance a claim to see its history here.")');

@@ -1,3 +1,4 @@
+import { workflows } from './workflows.js';
 import { verifiedRead } from './verifiedRead.js';
 import { refreshReads } from './refreshReads.js';
 import { readRecoveryStatus } from './recoveryStatus.js';
@@ -9,7 +10,7 @@ import { routeProbe } from '@rez-claims/integrations';
 import { localSessions } from './localSessions.js';
 import { createServer } from 'node:http';
 import {
-  EdiChange, EdiLibrary, EdiVersion,
+  EdiChange, EdiLibrary, EdiVersion, PlanChange, PlanEvent, PlanLibrary, PlanFinding,
   ScheduleBatch,
   PaymentAuditQuery,
   localPaymentAuditCsv, reviewAuditCsv,
@@ -121,6 +122,9 @@ export function createApiServer(
     list(): Promise<IntakeResponse['receipts']>;
   },
   local?: {
+    planLibrary?():Promise<PlanLibrary>;
+    planFinding?(id:string,role:Operator):Promise<PlanFinding>;
+    planChange?(change:PlanChange,role:Operator,employee?:EmployeeAudit):Promise<PlanEvent>;
     ediVersions?(): Promise<EdiVersion[]>;
     saveEdi?(input: EdiChange, role: 'admin' | 'sandbox', employee?: EmployeeAudit): Promise<EdiVersion>;
     audit?(input: AuditFilter): Promise<AuditPage>;
@@ -689,6 +693,51 @@ export function createApiServer(
           }
           return send(200, { ok: true });
         }
+      }
+      if(path==='/api/plan-manager'){
+        response.setHeader('Cache-Control','no-store');
+        if(!withCoverage) return send(403,{error:'permission_denied'});
+        if(!local?.planLibrary||!local.planFinding||!local.planChange) return send(503,{error:'unavailable'});
+        if(request.method==='GET'){
+          const query=new URLSearchParams(request.url?.slice(path.length));
+          const claim=RegistryClaimId.safeParse(query.get('claim'));
+          if(query.size && (!claim.success||query.size!==1)) return send(400,{error:'invalid_claim'});
+          try {
+            if(claim.success){
+              const result=await readForSession(local.planFinding(claim.data,role));
+              if(result) return send(200,PlanFinding.parse(result.data));
+            }else{
+              const result=await readForSession(local.planLibrary());
+              if(result) return send(200,PlanLibrary.parse(result.data));
+            }
+            return;
+          } catch {return send(409,{error:'unavailable'});}
+        }
+        if(request.method!=='POST') return send(405,{error:'unsupported'});
+        if(request.headers['content-type']!=='application/json'||request.headers['x-synthetic-run']!=='1')
+          return send(403,{error:'synthetic_only'});
+        let body='';
+        for await(const chunk of request){ body+=chunk; if(body.length>2048) return send(413,{error:'too_large'}); }
+        let change:PlanChange;
+        try{change=PlanChange.parse(JSON.parse(body));}catch{return send(400,{error:'invalid_plan'});}
+        if(role!=='sandbox' && !(role==='benefits' && change.action==='propose') &&
+          !(change.action==='link' && (role==='benefits'||role==='reviewer'))) return send(403,{error:'permission_denied'});
+        if(!(await maySubmit())) return;
+        try{
+          const saved=await local.planChange(change,role,attribution);
+          if(!(await currentAccess())) return send(401,{error:'unauthorized'});
+          return send(200,PlanEvent.parse(saved));
+        }catch(error){return send(409,{error:error instanceof Error && error.message==='OVERLAP'?'overlap':'conflict'});}
+      }
+      if (request.url === '/api/workflows') {
+        response.setHeader('Cache-Control','no-store');
+        if (role !== 'admin' && role !== 'sandbox') return send(403,{error:'permission_denied'});
+        if (request.method !== 'GET') return send(405,{error:'read_only'});
+        try {
+          const result = await readForSession(workflows());
+          if (result) return send(200,result.data);
+          return;
+        } catch { return send(503,{error:'workflows_unavailable'}); }
       }
       if (request.url === '/api/edi-drafts') {
         if (role !== 'sandbox' && role !== 'admin') return send(403, { error: 'permission_denied' });

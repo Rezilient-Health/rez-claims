@@ -1,6 +1,9 @@
+import { ProviderReply } from './ProviderReply.js';
+import { needsZeroDecision } from './ZeroPayment.js';
+import { PlanRuleReview, verifiedRule } from './PlanRuleReview.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ownsEscalation, reviewStatements,
+  ruleTypes, planActions, ownsEscalation, reviewStatements, planProgress, planPending,
   savedSpecialistFinding,
   type LocalCommand,
   type LocalRuns,
@@ -44,7 +47,10 @@ export function LocalGuidance({
   const [accepted, acceptNote] = useState<Update>();
   const [manual, setManual] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [followUp, setFollowUp] = useState('');
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const plan = planProgress(claim.updates);
   const canResolve = ownsEscalation(role, claim.owner);
   const saved =
     claim.escalated && claim.owner && claim.submission && claim.review
@@ -70,20 +76,56 @@ export function LocalGuidance({
         id: claim.id, version: claim.version, note,
       })} />
     ) : null;
+  const billingNpi = claim.submission?.billingNpi;
+  const rosterCase = !!billingNpi && claim.submission?.lines.length === 1 && claim.escalated &&
+    claim.owner === 'BENEFITS' && canResolve && claim.claim === 'HELD' &&
+    claim.reasons.length === 1 && claim.reasons[0] === 'PROVIDER_NOT_ON_LIST';
+  const reply = rosterCase && claim.updates.flatMap(u => u.roster_record ?? []).at(-1);
+  const blocked = rosterCase && investigationBlocker(claim);
+  // Keep an optional draft only for this claim revision. A saved Benefits
+  // finding needs a response, not another investigation of the same evidence.
+  const rosterFlow = rosterCase && !blocked && !pending;
+  const providerFinding = rosterFlow && [...claim.updates].reverse().find(u =>
+    u.action === 'ESCALATE' || u.action === 'RETURN' || (u.action === 'NOTE' && u.owner === 'BENEFITS')
+  )?.action === 'NOTE';
+  const optionalNote = rosterFlow && (!reply || reply.result !== 'RECHECK_PROVIDER');
+  const providerPanel = rosterFlow && billingNpi && <ProviderReply billingNpi={billingNpi} claim={claim} disabled={disabled}
+    submit={submit} write={() => setWriting(true)} hasDraft={!!followUp.trim()} savedFinding={!!providerFinding} />;
+  if (reply && reply.step === 'RECEIVED') return blocked ? <p role="alert">{blocked}</p> : providerPanel;
+  if (optionalNote && writing) return <section className="zero-decision provider-reply" aria-label="Benefits follow-up">
+    <strong>Optional follow-up</strong>
+    <label htmlFor="provider-followup">Specialist note</label>
+    <textarea id="provider-followup" ref={noteRef} rows={5} maxLength={240} disabled={disabled}
+        value={followUp} onChange={e => setFollowUp(e.target.value)} />
+    <small>Use letters and punctuation only. Saving keeps the claim with Benefits.</small>
+    <button className="run-button" disabled={disabled || !/^[a-zA-Z .,!?'-]{3,240}$/.test(followUp.trim())}
+      onClick={() => submit({action:'review_update', id:claim.id, version:claim.version,
+        operation:'NOTE', owner:'BENEFITS', note:followUp.trim()})}>Save follow-up</button>
+    <button type="button" className="claim-button" disabled={disabled} onClick={() => setWriting(false)}>
+      Back to roster review
+    </button>
+    {followUp.trim() && <button type="button" className="claim-button" disabled={disabled}
+      onClick={() => { setFollowUp(''); setWriting(false); }}>Discard draft</button>}
+  </section>;
+  const continueRoster = optionalNote && (providerFinding || !!followUp.trim() || !enabled);
   return (
     <>
       {guidedZero && <section className="zero-finding assisted-finding" aria-label="AI recommendation">
         <strong>AI recommendation</strong>
-        <p>{claim.escalated
+        <p>{plan === 'VERIFY' ? ruleTypes[verifiedRule(claim)?.kind ?? 'BUNDLE'][1]
+          : planPending(plan) ? planActions(claim.updates).includes('VERIFY')
+            ? 'Compare the proposed section with the dated administrator response. Return conflicting evidence for clarification.'
+            : 'Enter the written provision and dates below. If information is missing, request clarification.'
+          : claim.escalated
           ? claim.owner === 'BENEFITS'
             ? 'Check the plan rule for this service date. If coverage is unclear, keep the hold and record which policy is missing.'
             : 'Compare the service and modifiers with the effective rate. If the entry is wrong, identify the correction before returning the finding.'
           : claim.updates.at(-1)?.acting_role === 'PRICING'
             ? 'A zero rate alone does not establish plan policy. If the rate is correct, ask Benefits to confirm the plan rule.'
             : guides.ZERO_PAY_REVIEW.check}</p>
-        <small>Recorded guidance · No live AI request</small>
+        <small>Recorded guidance</small>
       </section>}
-      {enabled ? (
+      {reply || continueRoster ? null : enabled ? (
         <Investigation
           key={disabled ? 'disabled' : 'active'}
           context={{
@@ -101,7 +143,8 @@ export function LocalGuidance({
             openSpecialist: () => {
               if (!claim.escalated || !canResolve || disabled) return;
               acceptNote(undefined);
-              if (saved) setManual(true);
+              if (optionalNote) setWriting(true);
+              else if (saved) setManual(true);
               requestAnimationFrame(() => {
                 noteRef.current?.focus();
                 noteRef.current?.scrollIntoView({ block: 'center' });
@@ -113,6 +156,11 @@ export function LocalGuidance({
       ) : (
         children
       )}
+      {enabled && !claim.escalated && (!claim.owner || claim.owner === 'REVIEWER') && needsZeroDecision(claim, false) &&
+        <details className="reply-evidence">
+          <summary>Check with plan administrator</summary>
+          <PlanRuleReview claim={claim} disabled={disabled} submit={submit} />
+        </details>}
       <AcknowledgmentWarnings claim={claim} />
       {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&
         !claim.pendingReply && claim.remit === 'SENT' && claim.documents.some(d => d.kind === '835' && !d.failed && !d.responseFailed)
@@ -121,9 +169,11 @@ export function LocalGuidance({
             <RemittanceReply claim={claim} />
           </details>
         : <RemittanceReply claim={claim} />}
-      {(!manualZero || claim.escalated) && <Escalation
+      {providerPanel}
+      {!optionalNote && (!manualZero || claim.escalated) && <Escalation
         manualZero={manualZero}
-        guided={manualZero || role !== 'sandbox'}
+        rosterFinding={reply ? reply.result : undefined}
+        guided={!!reply || manualZero || role !== 'sandbox'}
         noteRef={noteRef}
         claim={claim}
         disabled={disabled}
@@ -131,9 +181,10 @@ export function LocalGuidance({
         submit={submit}
         resolution={resolution?.(() => setManual(true))}
         draft={pending}
-        saved={enabled && !manual ? saved : undefined}
+        saved={enabled && !manual && !reply ? saved : undefined}
         edit={(active) => {
           acceptNote(undefined);
+          if (rosterCase && pending) setWriting(true);
           setEditing(active);
           setManual(active || !!saved);
         }}

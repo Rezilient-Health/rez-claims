@@ -136,7 +136,7 @@ if (process.argv.includes('--browser')) await browserSandbox(async ({ url, db, r
       const example = page.getByRole('region', { name: 'Intake example' });
       const button = (name) => page.getByRole('button', { name, exact: true });
       await page.goto(origin + '/demo/intake');
-      await page.getByText('No files received yet').waitFor();
+      await page.getByRole('heading',{name:'File intake'}).waitFor();
       assert.equal(await example.count(), 0);
       await page.goto(origin + '/operations/intake');
       await button('Run intake example').waitFor();

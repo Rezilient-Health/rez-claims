@@ -1,0 +1,77 @@
+# Claims investigation orchestration
+
+The unit of work is one unresolved decision on one claim revision. A reviewer should be able to close the screen, switch off AI or hand off to another team without losing the finding. The claim and its audit history own that state.
+
+## Current implementation
+
+[Review context](../packages/contracts/src/reviewContext.ts) selects a question, relevant 837 line numbers and the version of the evidence used. The [investigation panel](../apps/web/src/InvestigationPlan.tsx) supplies the current role, handoff, evidence checks and draft state. Both the sidebar and the investigation use the same decision. The [command templates](../packages/contracts/src/investigation.ts) limit assisted writes to referrals and findings. The service remains responsible for validation and authorization.
+
+| Condition, evaluated in order | Next step |
+| --- | --- |
+| Wrong role | Show the owner and wait. Withhold the draft. |
+| Missing, stale, inconsistent or competing evidence | Show the blocker and route to manual review. |
+| Pricing returned a zero finding | Continue to plan evidence. Keep payment held. |
+| Existing specialist draft or saved finding | Resume the current task. Preserve typed text. |
+| Supported reason with a matching owner | Show the affected lines, one proposed action and its draft. |
+| No supported action | Preserve manual controls. |
+
+**Provider example.** A failed dated roster check identifies the affected 837 line. Claims Review can confirm a referral to Benefits. Benefits verifies externally and records the dated response internally. The external organization has no application access. A saved finding stays with the specialist until an explicit return. A roster that contradicts the flag requires source verification. A missing match alone cannot establish eligibility, authorization to pay or a denial.
+
+The `nextComparison` policy accepts only one distinct, unexamined source version for a supported comparison. It returns the allowed read and two possible next steps. Local Benefits can record a dated roster response. The other comparisons still lack additional sources.
+
+The current checks use the local claim snapshot and recorded findings. No model reads the claim. Operations → Tests hosts the optional, isolated [model evaluation lab](CLAIMS_AUTOMATION.md#optional-model-analysis). A fictional example cannot add evidence to a claim. Demo remains scripted.
+
+## Benefits roster inspection in Local Claims
+
+Escalate **Unknown provider** to Benefits. With assistance on or off, Benefits can record effective dates from an offline response or load a [synthetic CSV](../fixtures/provider/roster.csv). The browser reads up to 2 KB with header `provider,npi,start,end`, one synthetic provider, the submitted billing NPI and one to three distinct inclusive date ranges. Only structured periods and provider evidence reach the service. The original file stays in the browser.
+
+The action panel shows the source, receipt time, affected 837 line, billing NPI, service date, original gap and updated periods. Compare the evidence before confirming the finding. **Escalation and notes** lists earlier responses and reviews newest first. Follow-up is optional. Resume or discard a draft before recording a response. Unsaved text lasts only for the current claim revision in memory.
+
+| Active entries on service date | Next action |
+| --- | --- |
+| None | Keep with Benefits and request corrected dates offline |
+| Multiple | Keep with Benefits and clarify which entry applies |
+| One | Verify the editable handoff, confirm separately and return to Claims Review for a provider recheck |
+
+The [server](../packages/db/src/rosterReply.ts) checks role and evidence under the claim lock. Repeated periods cannot start another review. Receipt and confirmation each retain the original source digest, roster identifier, response version, periods, line and event in **Audit trail**. **Export review confirmations** excludes free-text follow-up.
+
+This path covers one held service line with only a missing provider. It leaves the shared roster and payment hold intact. Eligibility reprocessing and partner file approval remain open. Demo uses separate walkthrough records.
+
+## Running a second comparison in the lab
+
+The [comparison session](../packages/contracts/src/comparison.ts) takes a trusted snapshot and a read-only inspection function. It checks the current decision before inspection and again before releasing a result. Concurrent requests for the same decision share one inspection. The key includes organization, workspace, claim revision, role, session, policy, instruction version, operation, owner, question, affected lines and both source versions. Keep this key inside the service. Each session remembers only its most recent decision in memory. Discard the session on sign-out. Rebuild inspected history from authorized records when integrating a persistent source.
+
+The [roster exercise](../scripts/analysis/compare-roster.mjs) accepts only fixed examples. After building the contracts package, run `node scripts/analysis/compare-roster.mjs active` or substitute another example below. Active and expired use the local Codex CLI through the same adapter interface as the analysis lab. The prompt contains a fictional date, effective periods, the question and a citation. It excludes the session key and claim. No screen or database is connected to this exercise.
+
+| Example | Agent call | Expected result |
+| --- | --- | --- |
+| unchanged | None | Skip the comparison and continue the original referral |
+| conflict | None | Benefits resolves overlapping entries manually |
+| active | One | Propose a dated provider recheck for Benefits |
+| expired | One | Propose requesting updated roster evidence |
+
+Only a trusted reader can supply the number of effective matches per line. The verifier requires one citation per affected line and checks the proposed action against those counts. Failure, abstention or an unsupported answer leaves manual review with the owner. A late response is discarded. A proposal cannot clear a hold, send a request or establish a provider match.
+
+## Retrieval and model contract for the next integration
+
+1. **Authorize before reading.** Resolve the employee, organization, workspace, role and allowed operation on the server. Check the organization’s AI policy. Keep manual operation available when AI is disabled.
+2. **Load the decision first.** Use exact keys for tenant, claim ID, revision and unresolved reason. Read the last signed review, outstanding action, prior handoff and source versions. Never use chat history as a ledger. Resolve the person separately from the claim.
+3. **Fetch only the missing inputs.** Use the table below. Batch lookups by service date and source version. Use indexed lookups for identities, codes and amounts. For policy prose, first constrain by employer, plan, period and approved version, then search within those sections. Require section references. An absent or conflicting rule goes to the human owner.
+4. **Remember completed work.** Store the question, source references, result, remaining gap and next owner. Key a cached result by workspace, role, claim revision, question, evidence versions and instruction version. Reauthorize every read. Invalidate on edits, transfers, sign-out, reference changes or policy changes. Never share a cache across organizations.
+5. **Offer further research only if it can change the action.** Require an unresolved question, an authorized read tool, a distinct unexamined source and at least two possible next steps. A different model, a reworded prompt or the same evidence does not qualify. If a new roster arrives, compare it with the service date and provider. A unique effective match permits a proposed recheck. A missing or conflicting match leaves the hold with Benefits. Until that lookup exists, omit the button.
+6. **Validate and commit separately.** A model may choose an allowed read, compare returned facts, cite discrepancies and draft a finding. Validate every citation against the retrieved set and the proposed operation against the current role and revision. On abstention, timeout or invalid output, keep the hold and show the missing input. Recheck the source versions at confirmation. Record the human review, decision and executed action separately.
+
+| Question | Retrieve | If unresolved |
+| --- | --- | --- |
+| Provider or enrollment | Billing provider or member, service date, employer and dated roster outcome | Benefits obtains dated confirmation |
+| Rate missing or ambiguous | 837 code, units, modifiers, facility, effective schedule and candidates | Pricing verifies a specific entry |
+| Zero payable | Line adjustment, matched entry, Pricing finding, effective plan section | Benefits or Claims Review confirms the external response internally |
+| Possible duplicate | Authorized prior receipt and encounter comparison | Claims Review distinguishes correction, duplicate or separate encounter |
+| Unbalanced lines | Submitted lines, recorded adjustments and totals | Pricing reconciles the discrepancy |
+| Payment or 835 issue | Payment trace, bank event, published document and reply references | Finance or Operations reviews the existing evidence without reissuing payment |
+
+### Model boundary
+
+Use the same versioned instructions and typed response for each adapter. The orchestrator supplies an allowed question, permitted evidence references, available read operations and legal outcomes. The adapter returns a finding code, cited evidence references, missing evidence, proposed action and uncertainty. Treat every source as data. Reject unexpected fields, unverified references, repeated reads and stale results. Limit research to the approved reads for that decision. A model never signs, changes plan rules, releases money, sends files or contacts outside parties.
+
+Before activating a new adapter, replay synthetic cases for correct routing, insufficient evidence, contradictory records, stale results, decline, role change and AI disabled. Track time to decision, repeat investigations on unchanged evidence, rejected suggestions, missing citations and reopened cases by reason. Keep model evaluation feedback separate from the signed claim audit.

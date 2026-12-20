@@ -1,3 +1,5 @@
+import { WorkflowLibrary } from './WorkflowLibrary.js';
+import { ReviewLab } from './ReviewAnalysis.js';
 import { PatientLinkEvidence, patientLinkSummary, receiptOnHold } from './PatientLinkEvidence.js';
 import { EdiTemplates } from './EdiTemplates.js';
 import { canComparePrior, PriorClaims } from './PriorClaims.js';
@@ -31,7 +33,7 @@ import { reservationEvidence } from '@rez-claims/domain/reservation-evidence';
 import { immediateCommand, useWorkspaceEvidence, useWorkspaceSubmit, postCommand } from './commandAccess.js';
 import { EmployeeMapping } from './EmployeeMapping.js';
 import { ReviewReadiness } from './ReviewReadiness.js';
-import { BenefitLab } from './BenefitLab.js';
+import { PlanManager } from './PlanManager.js';
 import { Employers } from './Employers.js';
 import { FundingReview } from './FundingReview.js';
 import { RoutingPreview } from './RoutingPreview.js';
@@ -1699,6 +1701,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
           </p>
         </section>
       )}
+      {tab === 'Tests' && role === 'sandbox' && <ReviewLab />}
       {tab === 'Tests' && (
         <section className="panel">
           <div className="tools">
@@ -1739,7 +1742,7 @@ export function Operations({ simulation }: { simulation: boolean }) {
         <RoutingPreview key={batch.id} batch={batch} />
       )}
       {tab === 'Tests' && batch && <HoldGuide key={'holds-' + batch.id} batch={batch} />}
-      {tab === 'Benefits' && <BenefitLab />}
+      {tab === 'Benefits' && <PlanManager role={role} />}
       {tab === 'Settings' && (
         <SettingsMenu data={data} save={send} editable={allowed(role, 'configure')} disabled={!can('configure')} />
       )}
@@ -1754,6 +1757,7 @@ function SettingsMenu({ data, save, editable, disabled }: {
     ...(editable ? [{ id: 'edi', name: 'EDI templates' }] : []),
     { id: 'environment', name: 'Environment & defaults' },
     { id: 'routes', name: 'Integration routes' },
+    ...(editable ? [{ id: 'workflows', name: 'Workflow diagrams' }] : []),
   ];
   const active = sections.find(section => section.id === params.get('section')) ?? sections[0]!;
   return <>
@@ -1766,7 +1770,8 @@ function SettingsMenu({ data, save, editable, disabled }: {
       ))}
     </nav>
     {editable && <div hidden={active.id !== 'edi'}><EdiTemplates disabled={disabled} /></div>}
-    <div hidden={active.id === 'edi'}>
+    {editable && active.id === 'workflows' && <WorkflowLibrary />}
+    <div hidden={active.id === 'edi' || active.id === 'workflows'}>
       <Profile key={data.version} data={data} save={save} disabled={disabled} routes={active.id === 'routes'} />
     </div>
   </>;

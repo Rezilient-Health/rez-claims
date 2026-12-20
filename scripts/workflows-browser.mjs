@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { createLocalClaims, createReceiptStore } from '@rez-claims/db';
+import { browserSandbox } from './lab-db.mjs';
+import { withControlBrowser } from './control-browser.mjs';
+
+await browserSandbox(async ({ root, url }) => {
+  const store = createLocalClaims(url),
+    receipts = createReceiptStore(url);
+  try {
+    await withControlBrowser(
+      root,
+      receipts,
+      async (page, origin) => {
+        const session = async (role) => {
+          const r = await page.request.post(origin + '/api/session', {
+            headers: { 'x-synthetic-run': '1', 'x-synthetic-operator': role },
+          });
+          assert.ok(r.ok());
+        };
+        const url = origin + '/operations?tab=Settings&section=workflows';
+        for (const role of ['reviewer', 'observer', 'benefits', 'finance', 'pricing']) {
+          await session(role);
+          assert.equal((await page.request.get(origin + '/api/workflows')).status(), 403);
+        }
+        await page.goto(url);
+        await page.getByRole('navigation', { name: 'Settings sections' }).waitFor();
+        assert.equal(await page.getByText('Workflow diagrams').count(), 0);
+        await session('admin');
+        await page.goto(url);
+        const panel = page.getByRole('region', { name: 'Workflow diagrams' });
+        const filter = panel.getByLabel('Approval status');
+        await filter.selectOption('approved');
+        const library = await (await page.request.get(origin + '/api/workflows')).json();
+        assert.equal(
+          await panel.locator('select[aria-label=Workflow] option').count(),
+          library.filter((i) => i.approval).length,
+        );
+        await filter.selectOption('all');
+        for (const { id } of library) {
+          await panel.getByLabel('Workflow', { exact: true }).selectOption(id);
+
+          await page
+            .waitForFunction(
+              (id) => {
+                const image = document.querySelector('.workflow-frame img');
+                return (
+                  image?.naturalWidth > 0 &&
+                  document.querySelector('.workflow a')?.download.startsWith(id + '-')
+                );
+              },
+              id,
+              { timeout: 10000 },
+            )
+            .catch(async (e) => {
+              console.log(
+                page.url(),
+                (await panel.innerText()).slice(0, 230),
+                await panel
+                  .locator('img')
+                  .evaluateAll((imgs) => imgs.map((i) => [i.naturalWidth, i.src.length])),
+              );
+              throw e;
+            });
+          for (const width of [1440, 320]) {
+            await page.setViewportSize({ width, height: 860 });
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            if (process.env.FLOW_SHOTS && id === 'plans')
+              await panel.screenshot({ path: process.env.FLOW_SHOTS + width + '.png' });
+            await panel.getByText('Fit width').click();
+            await panel.getByText('100%').click();
+          }
+        }
+        // An isolated response exercises the approved view without recording a decision.
+        const sample = library.map((item, i) => ({
+          ...item, approval: i === 1 ? { decision: 'RP-0', date: '2026-01-01' } : null,
+        }));
+        await page.route('**/api/workflows', route => route.fulfill({ json: sample }));
+        await page.goto(url + '&status=approved');
+        await panel.getByRole('link', { name: 'RP-0' }).waitFor();
+        assert.equal(await panel.getByLabel('Workflow', { exact: true }).inputValue(), library[1].id);
+        assert.equal(await panel.locator('select[aria-label=Workflow] option').count(), 1);
+        await filter.selectOption('pending');
+        assert.equal(await panel.locator('select[aria-label=Workflow] option').count(), library.length - 1);
+        console.log(
+          'All catalog diagrams rendered at phone and desktop widths. Restricted roles denied.',
+        );
+      },
+      store,
+    );
+  } finally {
+    await receipts.close();
+    await store.close();
+  }
+});

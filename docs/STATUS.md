@@ -1,24 +1,24 @@
 # Current work and conversation handoff
 
-**E2.56a restore browser validation for claim handoffs · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/demo/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**PM2 link zero-pay evidence to change requests · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
-Updated: December 19, 2026 (America/Denver). Development resumed after QA at Richard’s request. The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
+Updated: December 19, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
-Richard authorized starting the app/framework in this conversation on December 16, 2026. Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
+Synthetic test exchange access is verified. FinThrive claim-folder access remains unconfirmed.
 
 | Field | Current value |
 | --- | --- |
-| Previous item | E2.56 extend role-specific review to other exception types |
-| Current item | E2.56a restore browser validation for claim handoffs |
+| Previous item | PM1 versioned plan lookup and workflow library |
+| Current item | PM2 link zero-pay evidence to change requests |
 | Current status | `awaiting_review` |
-| Owner / contributor | Codex; AI implementation, Richard review |
-| Branch / base | feat/claims-role-handoffs / b7fb521 |
-| Scope / paths | RP-1743 · Resolve Actions failures on PRs 26 through 29 |
-| Next concrete step | Check GitHub validation before merge |
-| Next item in phase | E2.57 add optional Codex analysis for synthetic investigations |
-| Next queued package | E2.57 add optional Codex analysis for synthetic investigations |
+| Owner / contributor | Claims engineering |
+| Branch / base | feat/claims-agent-evidence / 26be529 |
+| Scope / paths | RP-1743 · Dated plan versions, linked requests, approval-filtered workflow diagrams |
+| Next concrete step | Validate synthetic claim handoff and confirm publication authority and required approval evidence |
+| Next item in phase | PM3 impact preview and independent approval |
+| Next queued package | PM3 impact preview and independent approval |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | See dated E2.56a evidence below. |
+| Verification | See dated PM2 evidence below. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
 
 ## Jira tracking
@@ -27,11 +27,11 @@ Richard authorized starting the app/framework in this conversation on December 1
 
 ### Publication checkpoints
 
-- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 96 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 464 commits through `5bfa4ea`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
+- [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 109 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 19, 2026. Daily history spans 499 commits through `26be529`. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. RP-1724 and RP-1743 have pending December 19 notes. December 19 updates pending daily review.
 - Jira · December 18 notes through `c275d02` published after approval. Verified the exact text, Richard Fong as author, and unchanged ticket metadata on RP-1718 through RP-1757. [Claims home and links to all 40 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865). The RP-1733 revision for `a49d216` and the G1.27 updates for RP-1733 and RP-1750 await approval. H2.55 and H2.56 add pending reporting updates for RP-1756 (38850). H2.56 through H2.61 update RP-1744 (38838) after approval. F3.12 through F3.18 add pending RP-1748 comparison, return, reply and manual review updates (38842). G2.8 through G2.14 add pending RP-1751 ledger evidence (38845). B2.17 adds a pending RP-1724 update (38818). Start from the dated Confluence summary, preserve the approved baseline and edit the existing daily notes.
 
-Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ. See [Claims delivery tracking](../AGENTS.md#claims-delivery-tracking).
+Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and review `git log --reverse --format='%h %cs %s' c275d02..HEAD` against each live publication checkpoint. Preserve outstanding notes when the two checkpoints differ.
 
 ## External inputs
 
@@ -46,7 +46,7 @@ Before the next build, run `git merge-base --is-ancestor c275d02 HEAD` and revie
 
 ## Resume procedure
 
-Read AGENTS.md, this file, PHASES.md and DECISIONS.md; inspect Git status and recent commits. Resume the recorded item. Do not repeat the resolved implementation-authorization question. Business decisions and missing guides still block their affected packages.
+Read [the claims reference](../agent-ref.md), this file, PHASES.md and DECISIONS.md. Inspect Git status and recent commits. Resume the recorded item. Business decisions and missing guides still block their affected packages.
 
 ## Handoff history (append; do not replace)
 
@@ -1916,6 +1916,62 @@ Both web builds and 285 unit tests passed. Browser checks covered all 24 Demo cl
 
 The isolated Operations suite passed all 14 scenarios, including payment returns, rejected 835 review, role checks and replay history.
 
+### December 19, 2026 — E2.57 add optional Codex analysis for synthetic investigations — awaiting_review
+
+RP-1743 · Codex implementation on PR #26. Shared instructions, controlled vocabulary, timeout and output validation in scripts/analysis serve any compatible adapter. Local sandbox uses an explicit loopback request for a fixed fictional example only. The current adapter uses Codex CLI. A separate local report groups optional ratings. Claim commands, audit events, authorizations and scripted Demo remain separate.
+
+289 tests passed, including the adapter contract across eight examples and invalid results. Checked a live CLI zero-rate example end to end in Chromium with isolated claims and the actual loopback preview. A mock adapter covered rating and unavailable responses. Opening the investigation made no request. Analysis left the claim unchanged and decline remained available. Verified 24 Demo cases, specialist return, manual-only web build and role handoffs. Inspected the expanded result at 320 and 1440 pixels and checked layout at 390, 430 and 768. Provider and fictional scope were visible above the check, with process feedback collapsed by default. Production inference, direct claim analysis and cross-provider quality testing remain outside this synthetic lab. No live partner or financial activity.
+
+### December 19, 2026 — E2.57a standardize claim menus — awaiting_review
+
+RP-1743 · Codex removed the extra cost-sharing padding. Compare cost sharing, Review team and Files and history share a full-width header with a 44 px minimum height. Longer labels can wrap. The web build, manual role browser and 24 Demo scenarios passed. Browser checks at 320, 390, 430, 768 and 1440 px verified matching header widths, heights, left alignment and edge clicks. Phone and desktop captures showed matching labels and spacing. Refreshed the local web preview. No permissions or claim actions changed. Human QA pending.
+
+### December 19, 2026 — E2.58 plan rule correction and scenario coverage — awaiting_review
+
+RP-1743 · Richard confirmed external plan responses are recorded by Claims Review or Benefits without external access. Codex added a synthetic zero-payment reference exercise with request, clarification, link, draft, correction, rejection and verification recorded in existing claim history. Shared publication and final disposition remain open. See PLAN_RULES.md for 20 scenarios, including ten gaps and eight partial cases.
+
+Web and API builds and 292 tests passed. Isolated browser and database checks covered manual and guided paths, rejected transitions, stale requests, recorded findings, reload and retained holds. Manual role and specialist return regressions passed. Inspected 320 and 1440 pixel views and checked 390, 430 and 768 pixel layouts. Service dates stayed together, audit text was expandable and the confirmation shared its row with the checkbox. Refreshed local API and web. The scripted Demo has no plan-rule editor. No actual plan evidence, communications, external login, active plan updates, remittance or payment. Human QA pending.
+
 ### December 19, 2026 — E2.56a restore browser validation for claim handoffs — awaiting_review
 
 RP-1743 · Pending archived 835 replies stay visible for Finance. Recording remains restricted to authorized users. Pricing recovery checks both saved guidance settings without offering specialist decisions on an unpriced job. Scoped the specialist test to the review disclosure and waited for the 837 dialog to detach. Local builds, pending reply comparison and administrator action, pricing recovery, specialist return, conflicting replies and mobile workspace actions and evidence passed. Both exchange restore sequences passed locally after one loopback retry. GitHub then exposed an outdated Pricing note step. The browser now selects the outcome and checks that the confirmation starts unchecked and gates the return. The mobile bank test waits for the selected claim before opening the run alerts. Local browser workflow, bank review, alerts, registered reports, patient link and multiline remittance passed. GitHub rerun pending.
+
+### December 19, 2026 — E2.59 route investigations by evidence and decision — awaiting_review
+
+RP-1743 · Shared decision routing selects affected lines and approved referral or specialist drafts. Provider conflicts stop assisted proposals. The comparison policy requires fresh, unambiguous evidence. No secondary source connector is active. Moved fictional AI tests to Operations → Tests. No real records are sent to a model. Build and 295 tests passed. Checked the opt-in lab with a test adapter, unavailable adapter, manual roles, specialist return, plan rule and provider review at 320, 390, 430, 768 and 1440 pixels. GitHub validation pending.
+
+### December 19, 2026 — E2.59a reduce duplicate CI runs and retain regression coverage — awaiting_review
+
+RP-1743 · Removed feature push duplication and enabled superseded PR cancellation. Markdown uses five baseline commands. Code PRs keep 30 commands including cleanup and the recent failure cases. Main and manual runs retain all 74 commands. Parsed YAML, compared commands and environment in order, and tested code, documentation, full and missing-parent selection. See [validation map](CI_VALIDATION.md). Full-only failures may surface after merge. No change to claims runtime or permissions.
+
+### December 19, 2026 — E2.59b consolidate the claims implementation reference — awaiting_review
+
+RP-1743 · Consolidated intake, pricing, role-based review, investigation, audit and Demo requirements in [the claims reference](../agent-ref.md). Verified all 13 reference links, the Claude import and active handoff links. No runtime changes.
+
+### December 19, 2026 — E2.59c orchestrate scoped agent evidence comparisons — awaiting_review
+
+RP-1743 · Added scoped read reuse, late-result rejection and cited proposal verification. All 299 tests, local smoke, manual role and specialist return browser checks passed. Codex CLI proposed a recheck for the active fictional roster and a request for the expired entry. Unchanged and overlapping examples skipped inference. No claim data enters the lab. A persistent source and audited inspection history remain open.
+
+### December 19, 2026 — E2.59d persist Benefits roster inspections — awaiting_review
+
+RP-1743 · Local Benefits receives a versioned sample roster and confirms the comparison. Missing and competing entries stay with Benefits. One match allows a separate held return. Audit records and exports preserve the receipt and inspection. All 299 tests plus roster, plan rule, manual roles and specialist return browser checks passed. Verified reload, duplicate submission, role gating, hold preservation and 320 to 1440 pixel layouts. No shared reference changes, external requests, live inference or automated repricing.
+
+### December 19, 2026 — E2.59e unblock Benefits follow-up — awaiting_review
+
+RP-1743 · The local missing-provider workflow now opens roster review after a saved Benefits note. Follow-up is optional. The editor preserves the draft for the selected revision and supports explicit discard. Web build, roster response, specialist return and manual role browser checks passed. Confirmed queue exit, assisted save, mobile manual mode, draft resume and unchanged revision on cancellation. A held return still requires an active response and separate sign-off.
+
+### December 19, 2026 — E2.59f compare supplied provider dates in Operations — awaiting_review
+
+RP-1743 · Operations compares supplied dates or a synthetic provider CSV with the 837. The latest result stays visible above the timeline. Demo intake uses walkthrough records and separate preferences. All 301 tests passed. Browser checks covered mobile and desktop roster entry, conflicting dates, confirmation, held return, manual roles, intake, mixed receipts and workspace isolation. The final summary layout passed the web build and roster and manual role checks. Limited to one line and one provider issue. No shared roster update or release of funds.
+
+### December 19, 2026 — E2.59g record zero-pay rule evidence — awaiting_review
+
+RP-1743 · Claims Review and Benefits record dated plan evidence on a held zero-pay claim. Existing sample comparisons reopen at entry. Verification ends the request and shows the evidence needed for bundling, exclusion or cost share. All 303 local tests passed. Browser checks covered both internal paths, corrections, audit export, role gates, held return, roster review and widths from 320 to 1440 pixels. Apply the additive plan evidence migration. No shared policy publication, adjudication or payment change.
+
+### December 19, 2026 — PM1 versioned plan lookup and workflow library — awaiting_review
+
+RP-1743 · The read-only resolver uses effective-dated enrollment and comparison versions. Added Operations → Settings → Workflow diagrams, exact-revision approval records, a workflow documentation rule and coverage checks for 122 actions, routes and cases. Fourteen diagrams rendered at 320 and 1440 pixels. Five restricted roles were denied API access. No existing approval records were inferred.
+
+### December 19, 2026 — PM2 link zero-pay evidence to change requests — awaiting_review
+
+RP-1743 · Linked two verified zero-pay findings to one change request. Tested stale revisions, overlapping dates, role gates, immutable events, rejection, historical lookup and held-claim integrity. All 305 tests passed, plus the diagram, plan manager, rule review and roster browser drills. The local_plan_events migration is additive. Sandbox publication affects comparison only. Automatic rechecks, unlinked impact reporting and independent release authorization remain open.

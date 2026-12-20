@@ -146,8 +146,7 @@ function Workspace() {
   const [interrupted, interrupt] = useState<'read' | 'action' | null>(null);
   const location = useLocation();
   const demo = useMatch('/demo/*');
-  const intake = useMatch('/demo/intake');
-  const publicDemo = !!demo && !intake;
+  const publicDemo = !!demo;
   const session = useEmployeeSession(!publicDemo);
   const workspace = publicDemo
     ? 'demo'
@@ -184,7 +183,7 @@ function Workspace() {
               Demo
             </NavLink>
           </nav>
-          {session.data && !session.isError && (
+          {!publicDemo && session.data && !session.isError && (
             <EmployeeSession
               key={session.data.workspaceKey ?? session.data.role}
               session={session.data}
@@ -249,14 +248,7 @@ function Workspace() {
             <Route path="/demo" element={<DemoLayout />}>
               <Route index element={<DemoStart />} />
               <Route path="pipeline" element={<Demo />} />
-              <Route
-                path="intake"
-                element={
-                  <Intake
-                    canBrowse={allowed(session.data?.role ?? 'observer', 'register_employer')}
-                  />
-                }
-              />
+              <Route path="intake" element={<Demo />} />
               <Route path="flow" element={<Demo />} />
               <Route path="queue" element={<Demo />} />
               <Route path="activity" element={<Demo />} />

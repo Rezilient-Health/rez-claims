@@ -1,0 +1,45 @@
+import { readFileSync } from 'node:fs';
+const instructions = readFileSync(new URL('./instructions.md', import.meta.url), 'utf8');
+import cases from '../../apps/web/src/reviewCases.json' with { type:'json' };
+import vocabulary from '../../apps/web/src/reviewVocabulary.json' with { type:'json' };
+
+export const version = 'claims-review-v1';
+export function validate(topic, result) {
+  const example = cases[topic];
+  if (!Object.hasOwn(cases, topic) || !result || Object.keys(result).length !== 3 ||
+      result.gap !== example.gap || !example.checks.includes(result.check) ||
+      !example.process.includes(result.process)) throw Error('unverified_analysis');
+  return result;
+}
+
+// Send only the selected fixed example and the complete controlled vocabulary.
+// The expected answer and permitted combinations remain outside the prompt.
+export async function analyze(topic, provider, timeout = 65000) {
+  if (!Object.hasOwn(cases, topic)) throw Error('unsupported_example');
+  const schema = {
+    type: 'object', additionalProperties: false, required: Object.keys(vocabulary),
+    properties: Object.fromEntries(Object.entries(vocabulary).map(([key, entries]) =>
+      [key, { type: 'string', enum: [...Object.keys(entries), 'UNSURE'] }])),
+  };
+  const evidence = { example: cases[topic].sample, choices: structuredClone(vocabulary) };
+  return runAnalysis(provider, { instructions, version, schema, evidence }, timeout,
+    response => validate(topic, response));
+}
+
+export async function runAnalysis(provider, task, timeout, verify) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const request = { ...task, signal: controller.signal };
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => { controller.abort(); reject(Error()); }, timeout);
+    });
+    const text = await Promise.race([provider.complete(request), deadline]);
+    if (typeof text !== 'string' || Buffer.byteLength(text) > 512) throw Error();
+    return verify(JSON.parse(text));
+  } catch {
+    throw Error('analysis_unavailable');
+  } finally {
+    clearTimeout(timer);
+  }
+}

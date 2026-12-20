@@ -1,0 +1,84 @@
+# Version-controlled plan manager
+
+Proposed workflow for the [plan evidence cases](PLAN_RULES.md) and [employer scenarios](EMPLOYER_SCENARIOS.md). The first milestone uses synthetic data and records what would have matched. Existing pricing, holds, payments and remittances stay unchanged.
+
+## Current implementation
+
+Open [Benefits → Plans](http://127.0.0.1:4311/operations?tab=Benefits&section=plans). Register a synthetic employer and dated plan route under Employers first. Add coverage for the test patient. Use the same registered plan ID, such as SYN-P, in the verified written reference. A missing or ambiguous enrollment blocks linking. The current handoff supports a single zero-pay service line.
+
+Benefits can propose a version for a registered group, plan and code. Claims Review or Benefits can create a request from a verified claim or explicitly link another claim with the same provision. Sandbox publication makes a version visible only to the comparison lookup. Replacing a period requires exactly matching dates. Rejected proposals remain in history. Overlapping periods are blocked.
+
+The diagram below includes planned steps. Independent publication approval, an impact report across unlinked claims and automatic rechecks remain open. The current lookup runs when viewing the claim. No payment, enrollment, claim state or 835 is changed by plan publication.
+
+## Where work happens
+
+| Surface | Who uses it | What appears |
+| --- | --- | --- |
+| Claim actions | Claims Review or assigned Benefits specialist | Applicable provision, source, service date, reason for the result and one next action. Open prior evidence on demand. |
+| Operations → Benefits → Plans | Benefits | Group and plan search, current and scheduled versions, effective dates, source documents and history. |
+| Operations → Benefits → Change requests | Benefits and designated approver | Linked claims, missing evidence, proposed changes, comparison with the prior version, affected claims and decisions. |
+| Review queue | Assigned internal team | Work awaiting that team, next action and age. Separate waiting for an external response from ready for internal review. |
+| Claim audit | Authorized reviewer | Version used, source citation, decision, actor and time, plus later corrections and rechecks. |
+| Demo | Presentation users | Independent scripted cases with the same steps and separate data and preferences. |
+
+On a phone, show the current action in the claim drawer. Retain the claim and return position when opening a version comparison. Keep publication controls out of the claim drawer. External contacts supply evidence offline. They have no platform role.
+
+## From a claim to a shared correction
+
+```mermaid
+flowchart TD
+    A[Resolve enrollment for the service date] --> B{One group and plan?}
+    B -->|No| C[Benefits verifies enrollment]
+    B -->|Yes| D{One applicable published provision?}
+    D -->|Yes| E[Show dated provision and remaining evidence check]
+    D -->|Missing or conflicting| F[Find or create a linked change request]
+    F --> G{Written authority on file?}
+    G -->|No| H[Internal owner requests evidence offline]
+    H -->|Response recorded| I[Benefits drafts a version]
+    G -->|Yes| I
+    I --> J[Compare versions and preview affected claims]
+    J --> K{Authorized human decision}
+    K -->|Needs edits| I
+    K -->|Rejected| L[Keep hold and show reason to owner]
+    K -->|Approved| M[Publish with effective dates]
+    M --> N[Queue a linked recheck for eligible held claims]
+    N --> E
+    E --> O[Claims Review records the next disposition]
+```
+
+1. Resolve each service line using the claims patient ID, verified enrollment, employer group, plan and service date. Split a service period across amendments only with an approved rule. Otherwise flag the boundary for review. Never infer the plan from the billing provider, clearinghouse, fee schedule or a zero amount.
+2. If a verified reference already exists on the claim, present it alongside the lookup. A claim reference can seed a draft. It cannot establish an active shared rule. Preserve the original note even if it conflicts with a published provision.
+3. For a missing provision, find open requests for the same organization, group, plan, service scope, issue and applicable date range. Show candidate requests for explicit linking. Keep each claim's evidence separate. A prior closed request remains searchable history. Do not reopen it automatically.
+4. Claims Review or Benefits obtains and records the written provision. Record the issuing authority, document version, section, received date, secure source reference and effective period. Ask again only for a specified gap. A reviewer can return a draft for internal edits without triggering another external request.
+5. Benefits prepares a draft from the current version or an initial plan. Show changed fields and affected lines, conflicts, missing inputs and counts of held, paid and remitted claims. A rate error goes to Pricing through the separate fee schedule workflow.
+6. A proposed independent internal approver reviews the exact version and impact preview. Edits invalidate the approval. Reject stale approvals and overlapping releases atomically. Until authority is confirmed, restrict publication to isolated synthetic tests.
+7. Publication schedules a dated version. Recheck each eligible held claim once per version and original revision. Check for intervening edits before recording a result. Show the new finding to the owner. Prior paid or remitted claims enter a separate impact report for authorized correction review. Never replay a payment or 835 from publication.
+8. Keep previous versions readable. A rollback creates a new approved version with a reason and impact review. Preserve both what was known at the original decision and what a retrospective review finds now.
+
+## Shared records and lookup
+
+| Record | Required information |
+| --- | --- |
+| Plan | Stable organization, employer group and plan identifiers, display name and enrollment mapping |
+| Version | Immutable version ID, predecessor, revision, effective start and end, publication time, source, status, approval and replacement history |
+| Provision | Stable rule ID, version, service scope, type, evidence requirements, section and any explicitly authorized location or network restrictions |
+| Change request | Owner, origin, linked claims, evidence, draft, impact preview, decision history, due date and reason |
+| Claim finding | Claim and line revision, enrollment, service date, lookup time, result, matched version and rule IDs, citations, remaining checks and prior finding |
+
+One read-only resolver serves the claim UI, manual review, automation, reporting and AI. Return a unique match, unresolved enrollment, missing version, missing provision, conflicting matches or insufficient evidence. Include the reason, eligible next actions and responsible role. Use inclusive service dates and a separate as-of timestamp for publication history. Never default to the newest version. Keep the contract version and funding route separate from the plan version.
+
+AI can compare sources, identify missing facts and draft a cited change request. Require the same permissions and confirmation as manual entry. Suppress repeat investigation when the evidence and decision are unchanged. Preserve a complete manual path. A model cannot approve, publish, set liability or release funds.
+
+## Zero-pay acceptance test
+
+Use a synthetic single-line claim with a verified service date and zero scheduled rate. The reviewer finds no provision, records the response once and links a change request. Benefits proposes a bundled-service rule. Verify the prior sample comparison resumes at entry. After a synthetic approval and recheck, display **Verify related visit**. If visit evidence is absent, show **Request visit evidence** and keep the hold. Do not ask for the plan response again. For a coverage exclusion check applicability and exceptions. For cost share require authoritative accumulator evidence. None of the three classifications establishes a final zero by itself.
+
+## Build order and return to the broader goal
+
+- [x] **PM1 · Read-only lookup.** Add versioned records and a synthetic resolver. Test first and last day, future versions, gaps, conflicting matches, two groups sharing a service, changed enrollment, mixed batches and reproduction of an original decision. Prove pricing and payment records are untouched.
+- [x] **PM2 · One complete held-claim path.** Link the existing zero-pay form to a change request. Test both internal roles, AI off and on, duplicate linking, reload, mobile navigation, a rejected draft and reuse of the written response.
+- [ ] **PM3 · Synthetic publication and recheck.** Test impact comparison, separate approval, stale drafts, concurrent publication, a retroactive correction, rollback, audit export and an idempotent held-claim recheck. Verify isolation from Demo.
+
+Resume the broader goal after PM1 and PM2 establish the shared lookup and handoff. Carry PM3 into that goal. Continue independent connector and intake work without waiting for production policy. Defer active adjudication, accumulator writes and financial changes to explicit scope approval.
+
+Open decisions are the authoritative plan and enrollment sources, who may publish and whether independent approval is mandatory, who owns accumulator balances, and the disposition and 835 treatment for a supported zero. See [open decisions](DECISIONS.md#e258--plan-evidence-ownership).

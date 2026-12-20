@@ -132,6 +132,25 @@
 .run-layout .run-detail summary {
   color: #2056bc;
 }
+/* Keep the entire disclosure header clickable, including the inset around its label. */
+.flow-detail details.claim-menu {
+  margin: 14px 0;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+}
+.flow-detail details.claim-menu[open] {
+  padding-bottom: 12px;
+}
+.flow-detail .claim-menu > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--rez-action-blue);
+  margin-inline: -12px;
+  padding: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 20px;
+}
 .run-layout .run-states {
   margin-bottom: 0;
 }

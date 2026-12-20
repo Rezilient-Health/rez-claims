@@ -377,7 +377,7 @@ export function ClaimFlow({
   notice: (id: string) => ReactNode;
 }) {
   const { state } = useLocation();
-  const assistance = useAssistance();
+  const assistance = useAssistance(true);
   const c =
     claims.find((row) => row.id === id) ??
     claims.find((row) => row.reason === 'Manual review') ??
@@ -662,7 +662,7 @@ export function ClaimFlow({
               </div>
             </div>
             <DemoDuplicate claim={c} />
-            <EvidenceGrid>
+            <EvidenceGrid demo>
               {checks && checkPanel.rows(checks, <DemoAnalysis claim={c} />)}
               <EvidenceCard
                 kind="identity"

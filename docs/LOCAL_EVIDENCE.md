@@ -116,7 +116,7 @@ A separate AWS test used fresh generated keys for run `2c196edf-7c38-4328-94fa-2
 
 ## Inspect a receipt
 
-Open Demo → File intake. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.
+Open Operations → Files → View all receipts. Click a row or focus the receipt ID and press Enter. Parsed claim shows the stored 837 fields, controls and service lines. File text reconstructs the synthetic input and checks its byte count and SHA-256 against the receipt. Local inputs contain JSON with an envelope and companion fields. S3 demo inputs contain only the envelope. The viewer requires no bucket permissions. A rejected envelope can have text without a parsed claim. A transport-only receipt can have neither. Close or press Escape to return to the filtered list.
 
 ## Review a mixed 837 receipt
 
@@ -142,7 +142,7 @@ The mixed receipt drill archives nine malformed examples in a disposable databas
 
 ### Persist the local example
 
-With a current build, both mixed migrations applied and the local Compose app running, use `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js`. It creates only two named synthetic inbound files under the rehearsal directory. It checks the actual bytes on replay and stops on conflicting content. The output provides the original and duplicate receipt IDs. Use either ID in Demo → File intake or open `/demo/intake?receipt=<receipt-id>`.
+With a current build, both mixed migrations applied and the local Compose app running, use `docker compose exec -T worker node apps/worker/dist/loadMixedSample.js`. It creates only two named synthetic inbound files under the rehearsal directory. It checks the actual bytes on replay and stops on conflicting content. The output provides the original and duplicate receipt IDs. Use either ID in Operations → Files → View all receipts or open `/operations/intake?receipt=<receipt-id>`.
 
 The worker verifies the archive, stores the three canonical claims and links individual synthetic tokens to the local person registry in one database transaction after decoding. A duplicate references the original. Startup checks the archive, stored claims, person links and receipt audit before resuming. The dialog displays a limited projection of known fixture variants after checking the generated content against the receipt and index. It omits the internal person token, raw bytes and job keys. The household example includes a fictional subscriber number.
 
@@ -291,7 +291,7 @@ The synthetic registry uses the first successful registration, regardless of arr
 
 ### B2.23 · File intake comparison
 
-Run `node scripts/claim-archive-drill.mjs --browser` after the build and test browser installation. Operations → Files → View all receipts opens `/operations/intake`. Demo → File intake retains its own route and employee access check. Filter by Control conflicts, inspect the reason and original receipt metadata, then use Open original receipt. An identical resend instead appears under Duplicates. The test covers both routes at mobile and desktop widths and verifies that the comparison needs no raw file request. The list exposes only the related receipt ID for a conflict. It does not include the scope hash, control number or archive contents.
+Run `node scripts/claim-archive-drill.mjs --browser` after the build and test browser installation. Operations → Files → View all receipts opens `/operations/intake`. Employee access applies to Operations receipts. Filter by Control conflicts, inspect the reason and original receipt metadata, then use Open original receipt. An identical resend instead appears under Duplicates. The test covers mobile and desktop widths and verifies that the comparison needs no raw file request. The list exposes only the related receipt ID for a conflict. It does not include the scope hash, control number or archive contents.
 
 Apply the test registry migration before starting this version of the receipt service. Only registered test receipts produce comparison records. No approval, correction request or partner response is sent by the viewer.
 
@@ -309,7 +309,7 @@ The local worker checks four generated examples by source name digest, content d
 
 ### B2.26 · Guided comparison
 
-Open **Compare test submissions** in Operations → Files → View all receipts or Demo → File intake after the generated examples have arrived. Each example is identified by the recorded source digest, content digest and size. Only the example label is added to the receipt response. The sample control number and references come from the same fixed definitions used to generate the files. The displayed outcome comes from the receipt and its actual registration or duplicate link.
+Open **Compare test submissions** in Operations → Files → View all receipts after the generated examples have arrived. Each example is identified by the recorded source digest, content digest and size. Only the example label is added to the receipt response. The sample control number and references come from the same fixed definitions used to generate the files. The displayed outcome comes from the receipt and its actual registration or duplicate link.
 
 Run `npm run test:control-pickup` for both routes and the responsive layout. The browser checks that the changed facility reference, identical bytes and distinct control are distinguishable and that inspecting these examples makes no raw file requests. A different input under a reserved name is excluded. Run `node scripts/claim-archive-drill.mjs --browser --restore` to check that unrelated test receipts do not display the comparison.
 

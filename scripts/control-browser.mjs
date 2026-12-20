@@ -42,7 +42,8 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
     page.on('request', (r) => {
       if (r.url().includes('/api/intake/')) requests.push(r.url());
     });
-    for (const path of ['/operations/intake', '/demo/intake']) {
+    {
+      const path = '/operations/intake';
       await page.goto(origin + path);
       await button(/Control conflicts/).tap();
       await button(rejected).waitFor();
@@ -114,6 +115,6 @@ export async function reviewControls(root, intake, winner, rejected, repeat, fir
     const data = await (await page.request.get(origin + '/api/intake')).json();
     assert.deepEqual(data.receipts.find((r) => r.id === rejected).testControl, { conflictWith: winner });
     assert.doesNotMatch(JSON.stringify(data), /sha256|scope_hash|archive_ref|000000001|CLM\*/);
-    console.log('Operations and Demo control comparison, duplicate links and mobile layout passed.');
+    console.log('Operations control comparison, duplicate links and mobile layout passed.');
   });
 }

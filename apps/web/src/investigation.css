@@ -501,3 +501,87 @@
 }
 .flow-detail .reply-options { width: 100%; min-width: 0; }
 .reply-evidence summary { color: #164dc9; cursor: pointer; padding-block: 10px; }
+
+.model-review {
+  margin-block: 14px;
+  padding: 14px;
+  background: white;
+  border: 1px solid #ccdcf4;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.model-review summary { cursor: pointer; color: #164dc9; padding-block: 10px; }
+.model-review p { margin: 6px 0 12px; }
+.model-review details div { display: grid; gap: 8px; }
+.model-review .claim-button { min-height: 44px; width: 100%; }
+
+.plan-check input:not([type=checkbox]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #c9dcff;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.plan-check .zero-finding, .plan-check label { min-width: 0; overflow-wrap: anywhere; }
+.plan-check .zero-finding { gap: 8px; }
+
+.zero-decision.provider-reply {
+  padding: 14px;
+  background: white;
+  border: 1px solid #d6e2f3;
+  border-radius: 12px;
+}
+.provider-reply .provider-source {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  background: #f1f6fc;
+  border-radius: 8px;
+}
+.zero-decision.provider-reply > :is(strong, small, p),
+.zero-decision.provider-reply > button {
+  margin: 0;
+}
+.run-detail .zero-decision.provider-reply > details.roster-section {
+  background: #f0f6ff;
+  border: 1px solid #cedfff;
+  border-radius: 10px;
+  min-width: 0;
+}
+.provider-reply .roster-section > summary {
+  background: transparent;
+  border: 0;
+  color: #174bd1;
+}
+.provider-reply .roster-body {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  padding: 12px;
+  gap: 10px;
+  border-top: 1px solid #d8e6ff;
+}
+.provider-reply .roster-body :is(label,small,p,button) { margin: 0; }
+.provider-reply .roster-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,136px),1fr));
+  gap: 8px;
+}
+.provider-reply .roster-dates :is(label,input) { min-width: 0; width: 100%; box-sizing: border-box; }
+.provider-reply .roster-dates input { padding: 6px; font: inherit; font-weight: 400; min-height:44px; }
+.provider-reply label.roster-file { position: relative; display: grid; place-items: center; cursor: pointer; }
+.provider-reply label.roster-file:focus-within { outline: 2px solid #174bd1; }
+.provider-reply .roster-file input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.provider-reply .roster-body label.roster-file {
+  border: 1px solid #aac4fa;
+  color: #174bd1;
+  background: white;
+  border-radius: 8px;
+}
+.provider-reply .roster-event { display:grid; gap: 4px; }
+.provider-reply .roster-event + .roster-event { border-top:1px solid #d8e6ff; padding-top:10px; }
