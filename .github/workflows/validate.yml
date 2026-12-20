@@ -30,6 +30,14 @@ jobs:
           else
             echo 'runtime=true' >> "$GITHUB_OUTPUT"
           fi
+          # Report exports rely on the employee session being available outside Demo.
+          # Check both cross-tab flows before merging changes to that boundary.
+          if [[ "$FULL" != true ]] && ! git diff --quiet HEAD^1 HEAD -- \
+            apps/web/src/main.tsx apps/web/src/EmployeeSession.tsx \
+            'apps/web/src/*Report*.tsx' 'apps/api/src/*Session*.ts' \
+            scripts/report-browser.mjs scripts/registered-report-browser.mjs; then
+            echo 'reports=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
@@ -141,11 +149,11 @@ jobs:
         run: node scripts/mixed-receipt-drill.mjs --browser
       - if: steps.scope.outputs.runtime == 'true'
         run: npm run test:browser
-      - if: env.FULL == 'true'
+      - if: env.FULL == 'true' || steps.scope.outputs.reports == 'true'
         run: node scripts/report-browser.mjs
       - if: env.FULL == 'true'
         run: node scripts/pilot-evidence.mjs
-      - if: env.FULL == 'true'
+      - if: env.FULL == 'true' || steps.scope.outputs.reports == 'true'
         run: node scripts/registered-report-browser.mjs
       - if: steps.scope.outputs.runtime == 'true'
         run: node scripts/alert-browser.mjs

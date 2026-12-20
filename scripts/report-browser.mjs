@@ -78,7 +78,7 @@ try {
   await lab.getByLabel('Period end').fill('2026-01-21');
   await lab.getByText('Net paid $100.00', { exact: true }).waitFor();
   const second = await context.newPage();
-  await second.goto(root + '/demo/queue');
+  await second.goto(root + '/operations');
   const signIn = async (role) => {
     await second.getByRole('button', { name: 'Employee session' }).tap();
     await second.getByLabel('Employee role').selectOption(role);
