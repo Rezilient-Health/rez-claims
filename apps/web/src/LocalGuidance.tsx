@@ -162,7 +162,8 @@ export function LocalGuidance({
       {enabled && !claim.escalated && (!claim.owner || claim.owner === 'REVIEWER') && needsZeroDecision(claim, false) &&
         <details className="reply-evidence">
           <summary>Check with plan administrator</summary>
-          <PlanRuleReview claim={claim} disabled={disabled} submit={submit} />
+          {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold.</p>}
+          <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
         </details>}
       <AcknowledgmentWarnings claim={claim} />
       {role !== 'sandbox' && role !== 'admin' && !claim.responseIssue &&

@@ -41,6 +41,9 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
         {timeout:5000});
       await action.click();
       await saved;
+      if(step==='CLARIFY') await box.getByText('Awaiting clarification').waitFor();
+      if(step==='CANCEL') await page.getByText(/Request withdrawn/).first().waitFor();
+      if(['MATCH','DRAFT','CORRECT'].includes(step)) await box.getByLabel('Verification outcome').waitFor();
       const next = await current(batch);
       assert.equal(planProgress(next.updates),step);
       assert.deepEqual([next.claim,next.payment,next.remit],['HELD','NONE','NONE']);
@@ -55,8 +58,31 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     const draft = {...request,operation:'NOTE',version:waitingForRule.version,note:planNote('DRAFT'),
       planCheck:{step:'DRAFT',confirmed:true}};
     await assert.rejects(store.command(draft,'reviewer'));
+    for (const [step,reason] of [['CLARIFY',undefined],['CANCEL','DATES'],['CLARIFY','RATE']]) {
+      await assert.rejects(store.command({...draft,note:planNote(step),planCheck:{step,reason,confirmed:true}},'reviewer'));
+    }
     await assert.rejects(store.command({...draft,planCheck:{...draft.planCheck,reference:{
       kind:'BUNDLE',plan:'A',section:'S',version:'V',start:'2025-01-01',end:'2025-12-31'}}},'reviewer'));
+    await box.getByRole('combobox').selectOption('MATCH');
+    await box.getByText(/Missing enrollment/).waitFor();
+    await button('Prepare clarification').click();
+    await box.getByLabel('What needs clarification?').selectOption('DATES');
+    for (const width of [1440,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      if(width===768) await button('Claim actions').click();
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'clarify-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1440,height:900});
+    assert.match(await box.getByRole('textbox').inputValue(), /2026-04-10/);
+    await box.getByRole('checkbox').check();
+    await box.getByLabel('External response').selectOption('CANCEL');
+    await box.getByLabel('Reason for withdrawal').selectOption('WRONG_SOURCE');
+    if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'cancel.png'});
+    await click(ids[0],'Confirm withdrawal','CANCEL');
+    await page.getByText(/Request withdrawn/).first().waitFor();
+    await page.getByLabel('What needs resolution?').selectOption('PLAN');
+    await click(ids[0],'Record external request','REQUEST');
     await box.getByRole('combobox').selectOption('DRAFT');
     await enter('BUNDLE');
     if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'entry.png'});
@@ -66,6 +92,7 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await box.getByRole('combobox').selectOption('REJECT');
     await click(ids[0],'Return for clarification','REJECT');
     await box.getByRole('combobox').selectOption('CORRECT');
+    assert.equal(await box.getByLabel('Section',{exact:true}).inputValue(),'B-5');
     await enter('COST_SHARE');
     await click(ids[0],'Correct rule reference','CORRECT');
     await box.getByRole('combobox').selectOption('VERIFY');
@@ -97,6 +124,21 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     assert.match(held.updates.at(-1).note,/deductible balances/);
     assert.deepEqual([held.claim,held.payment,held.remit],['HELD','NONE','NONE']);
     const support = page.getByRole('region',{name:'Supporting evidence'});
+    const verifyQueue = async (title, width) => {
+      await page.setViewportSize({width, height:900});
+      await page.goto(origin+'/?team=reviewer&search='+encodeURIComponent(title));
+      const link = page.getByRole('link',{name:first.id.slice(0,8).toUpperCase(),exact:true});
+      await link.waitFor({timeout:10000});
+      await page.getByText('Claims reviewer · '+title,{exact:true}).waitFor({timeout:5000});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      if(process.env.PLAN_SHOTS) await page.screenshot({path:process.env.PLAN_SHOTS+'queue-'+width+'.png',fullPage:true});
+      await link.click();
+      await page.locator('.claim-id-tools').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('claim'), first.id);
+      await page.setViewportSize({width:1440,height:900});
+      await support.waitFor();
+    };
+    await verifyQueue('Awaiting written evidence',1440);
     const attest = support.getByRole('checkbox');
     const enterReply = async (source,outcome) => {
       await button('Record response').click();
@@ -129,16 +171,19 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
       assert.equal(await attest.isChecked(),false);
     };
     await enterReply('SYN-FIRST','INCOMPLETE');
+    await verifyQueue('Compare evidence response',390);
     assert.equal(await button('Confirm evidence').count(),0);
     await attest.check();
     await button('Dispute response').click();
     await support.getByText('Clarification requested').waitFor();
+    await verifyQueue('Awaiting corrected evidence',768);
     await enterReply('SYN-SECOND','SUPPORTS');
     await open(ids[0]);
     assert.ok(await button('Confirm evidence').isDisabled());
     await attest.check();
     await button('Confirm evidence').click();
     await support.getByText('Policy disposition pending').waitFor();
+    await verifyQueue('Policy disposition pending',320);
     const resolved=await current(ids[0]);
     assert.deepEqual([resolved.claim,resolved.payment,resolved.remit],['HELD','NONE','NONE']);
     const csv = reviewAuditCsv((await store.list(undefined,ids[0]))[0],first.id);
@@ -164,12 +209,29 @@ await browserSandbox(lab => stage(lab, 2, async ({store, ids}) => {
     await assert.rejects(store.command({id:waiting.id,version:waiting.version,action:'review_update',
       operation:'RETURN',confirmedReview:'CLAIM_EVIDENCE',owner:'REVIEWER',note:'Done.'},'benefits'));
     await box.getByRole('combobox').selectOption('CLARIFY');
-    await click(ids[1],'Request clarification','CLARIFY');
+    await box.getByLabel('What needs clarification?').selectOption('VERSION');
+    await click(ids[1],'Record clarification request','CLARIFY');
+    await box.getByText('Awaiting clarification').waitFor();
+    const group='SYN-A', plan='SYN-P', start='2026-01-01',end='2026-12-31';
+    await store.operate({action:'register_employer',revision:0,group,issuer:'SYN-I',roster:'SYN-R'});
+    await store.operate({action:'add_route',revision:1,group,plan,start,end,system:'SYN-X',location:'SYN-N',schedule:'SYN-V1',contract:'SYN-C',funding:'SYN-F'});
+    await store.operate({action:'add_coverage',revision:2,group,plan,start,end,eligibilityId:'SYN-M',individual:'SYN-I',personId:second.personId});
+    const reference={plan, start,end,kind:'EXCLUSION',section:'B-5',version:'V2'};
+    const proposal=await store.planChange({action:'propose',line:{group,service:'ZERO',reference},base:0},'benefits');
+    const {digest}=await store.planImpact(proposal.id,'sandbox');
+    await store.planChange({action:'publish',confirmed:true,target:proposal.id,digest},'sandbox');
+    await open(ids[1]);
     await box.getByRole('combobox').selectOption('MATCH');
-    await enter('EXCLUSION');
+    await box.getByText(/Plan manager revision 1/).waitFor();
+    if (process.env.PLAN_SHOTS) await box.screenshot({path:process.env.PLAN_SHOTS+'link.png'});
+    const latest=await current(ids[1]);
+    await assert.rejects(store.command({id:latest.id,version:latest.version,action:'review_update',operation:'NOTE',
+      owner:'BENEFITS',note:planNote('MATCH'),planCheck:{step:'MATCH',confirmed:true,ruleId:proposal.id,
+        reference:{...reference,section:'WRONG'}}},'benefits'));
     await click(ids[1],'Link the existing rule','MATCH');
     await box.getByRole('combobox').selectOption('VERIFY');
     await click(ids[1],'Confirm rule reference','VERIFY');
+    assert.equal((await current(ids[1])).updates.at(-1).plan_record.ruleId,proposal.id);
     assert.match(await page.getByLabel('Specialist note',{exact:true}).inputValue(), /Benefits verified/);
     await page.getByLabel(/I reviewed the claim evidence/).check();
     await button('Resolve and return to review').click();

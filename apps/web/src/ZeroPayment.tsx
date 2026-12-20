@@ -100,6 +100,7 @@ function ZeroDecision({ claim, batch, role, disabled, submit }: ZeroProps) {
         <p>{u.note}</p>
       </details>)}
       {pending && <p>{requestReason(last.note)}</p>}
+      {plan === 'CANCEL' && <p role="status">Request withdrawn. Payment stays on hold. Choose another review path or start a new request.</p> }
       {plan === 'VERIFY' && <VerifiedPlan claim={claim} />}
       {canRoute && planPending(plan) ? <PlanRuleReview key={claim.version} claim={claim} disabled={disabled} submit={submit} />
         : !canRoute ? <p>{role === 'admin' && !batch.s3Demo && !batch.replayOf

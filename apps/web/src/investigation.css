@@ -516,7 +516,7 @@
 .model-review details div { display: grid; gap: 8px; }
 .model-review .claim-button { min-height: 44px; width: 100%; }
 
-.plan-check input:not([type=checkbox]) {
+.plan-check textarea, .plan-check input:not([type=checkbox]) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;

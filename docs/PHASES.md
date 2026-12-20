@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1738 dated supporting evidence · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1738 plan responses and role queue · awaiting_review** · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 **Local implementation authorized December 16, 2026. [Verification by phase](LOCAL_EVIDENCE.md) covers the current synthetic scope. Human acceptance remains open for all 24 packages.** Documentation setup is PREP-01 and is not completion of A1. [Current handoff](STATUS.md) · [Decisions](DECISIONS.md) · [Full specification](CLAIMS_BUILD_HANDOFF.md).
 
@@ -15,7 +15,8 @@ Work-package IDs (A1–H2) differ from pipeline step IDs (I1–I9, C1–C4, A1�
 - [x] **PM3** — Compare linked and unlinked service lines, bind confirmation to the snapshot and test stale decisions, rejection and independent review in isolation.
 - [x] **PM4** — Record comparison findings for held lines, preserve financial history and test retrospective amendment, rollback and audit export.
 - [x] **RP-1790** — Cite the verified provision and offer the reviewer a controlled, editable evidence draft for each rule type. Suppress duplicate guidance after save.
-- [ ] **RP-1738** — Show the next evidence action and owner in the review queue.
+- [ ] **RP-1737** — Compare dated accumulator evidence with the applicable plan and service period.
+- [x] **RP-1738** — Separate link, add, correction, clarification and withdrawal. Show the next evidence action and owner in the review queue.
 - [x] **RP-1738** — Validate incoming supporting evidence against the open request and original claim revision. Keep policy disposition gated.
 - [x] **E2.59g** — Collect and verify a dated rule in the claim and stop repeated external requests.
 - [x] **E2.59f** — Replace outcome selection with dated evidence and group the roster and notes disclosures.
