@@ -245,5 +245,39 @@
       "demo/Record return review",
       "demo/Resolve bank return"
     ]
+  },
+  {
+    "id": "submission",
+    "title": "837 claim types and routing",
+    "stage": "Intake review",
+    "file": "docs/workflows/submission.md",
+    "coverage": [
+      "submission/unsupported",
+      "submission/repair",
+      "submission/identity",
+      "submission/provider",
+      "submission/coordination",
+      "submission/prior",
+      "submission/replace",
+      "submission/void",
+      "submission/interim",
+      "submission/late",
+      "submission/nonpayment",
+      "submission/dependent",
+      "submission/inpatient",
+      "submission/outpatient",
+      "submission/professional",
+      "submission/modifier",
+      "submission/units",
+      "submission/telehealth",
+      "submission/span",
+      "submission/zero",
+      "submission/authorization",
+      "submission/time",
+      "submission/transport",
+      "submission/lab",
+      "submission/revenue",
+      "submission/basis"
+    ]
   }
 ]

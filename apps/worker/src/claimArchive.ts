@@ -1,10 +1,11 @@
 import { controlScope } from '@rez-claims/db';
 import type { createReceiptStore } from '@rez-claims/db';
 import type { LocalFolderExchangeAdapter } from '@rez-claims/integrations';
-import { indexClaimArchive, type ClaimRoute } from '@rez-claims/x12';
+import { submissionTasks, type decisionLibrary } from '@rez-claims/contracts';
+import { inspectTestSubmissions, indexClaimArchive, type ClaimRoute } from '@rez-claims/x12';
 
 // Re-open the recorded archive only. This path cannot enqueue work or publish a response.
-export async function preflight837(
+async function verified837(
   receipts: Pick<ReturnType<typeof createReceiptStore>, 'archiveMetadata'>,
   archive: Pick<LocalFolderExchangeAdapter, 'readVerifiedArchive'>,
   receiptId: string,
@@ -24,7 +25,26 @@ export async function preflight837(
         original.sha256 !== receipt.sha256) throw Error('INVALID_DUPLICATE_RECEIPT');
     return { status: 'duplicate' as const, receiptId, original: original.receipt_id };
   }
-  return { status: 'indexed' as const, receiptId, index };
+  return { status: 'indexed' as const, receiptId, index, bytes };
+}
+
+export async function preflight837(...args: Parameters<typeof verified837>) {
+  const result = await verified837(...args);
+  if (result.status === 'duplicate') return result;
+  return {status:result.status,receiptId:result.receiptId,index:result.index};
+}
+
+// Read the exact archived bytes that passed preflight. Never expose identifiers,
+// create review jobs, accept controls or return tasks for a duplicate receipt.
+export async function planTest837(library:ReturnType<typeof decisionLibrary>, ...args:Parameters<typeof verified837>) {
+  const [receipts,archive,id,route]=args;
+  const verified=await verified837(receipts,archive,id,structuredClone(route));
+  if(verified.status==='duplicate')return verified;
+  const claims=inspectTestSubmissions(verified.bytes).map(item=>{
+    if(verified.index.entries[item.transaction-1]?.format!==item.form)throw Error('TRANSACTION_ROUTE_MISMATCH');
+    return {form:item.form,issues:item.issues,...submissionTasks(item,library)};
+  });
+  return {status:'planned' as const,receiptId:id,claims};
 }
 
 // Separate from read-only preflight. Scope ISA13 to the interchange parties,

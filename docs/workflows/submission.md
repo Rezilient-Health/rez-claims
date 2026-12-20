@@ -1,0 +1,31 @@
+# 837 claim types and routing
+
+```mermaid
+flowchart TD
+A[Verified test envelope] --> B{Recognized medical profile?}
+B -->|No| C[Operations holds for scope review]
+B -->|Yes| D[Isolate claim and service lines]
+D --> E{Complete and balanced?}
+E -->|No| F[Operations requests corrected evidence]
+E -->|Yes| G{Identity and payer clear?}
+G -->|No| H[Benefits checks enrollment or payer order]
+G -->|Yes| I{Bill frequency}
+I -->|Original| J[Check dependent and professional or facility terms]
+I -->|Replacement or void| K[Require a unique original and settlement history]
+I -->|Interim or late| L[Compare stay and prior bills]
+I -->|Nonpayment| M[Confirm reporting policy]
+K --> N[Finance reviews prior financial effects]
+J -->|Authorization supplied| R[Benefits checks authorization scope]
+R --> O[Pricing verifies line exceptions]
+J --> O
+O --> S[Check time, units, lab, transport or revenue terms]
+S --> P[Human verifies evidence before disposition]
+L --> P
+M --> P
+N --> P
+F --> Q[Resume on corrected evidence]
+H --> Q
+Q --> D
+```
+
+The synthetic replay identifies review tasks. Each role can review the same evidence manually. No task signs a decision or moves money. External documents require internal verification.

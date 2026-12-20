@@ -24,6 +24,32 @@ The first field contains exact catalog keys or additional hold and plan outcomes
 
 | Keys | Owner | Method | Evidence | Question | Supported next check | Missing or conflicting evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+| submission/authorization | Benefits | Human | authorization reference, approved service interval | Does the authorization cover this service and date? | Verify approved scope against the submission | Obtain dated authorization details |
+| submission/time | Pricing | Human | reported minutes, time conversion policy | How are these minutes priced? | Check the documented time basis and rounding rules | Request the contracted time basis |
+| submission/transport | Pricing | Human | transport setting, origin and destination, mileage | Which transport terms apply? | Verify transport class and supporting trip record | Request the trip detail and applicable rates |
+| submission/lab | Pricing | Human | laboratory setting, test code, dated contract | Which lab agreement applies? | Check the performing laboratory and contract | Obtain lab participation evidence |
+| submission/revenue | Pricing | Human | revenue code, statement dates, facility terms | Can this line be priced on revenue alone? | Verify the revenue basis against the facility agreement | Request the missing rate basis |
+| submission/basis | Pricing | Human | unit qualifier, rate unit | Can the submitted unit be mapped? | Verify the unit mapping before conversion | Request an approved conversion or correction |
+| submission/unsupported | Operations | Human | guide version, bill type, frequency | Is the claim within the reviewed profile? | Hold for partner scope review | Request the applicable companion guide |
+| submission/repair | Operations | Human | claim header, service lines, control totals | Which fields or totals are inconsistent? | Request corrected claim data and preserve the receipt | Hold until a corrected submission arrives |
+| submission/identity | Benefits | Human | subscriber, patient relationship | Is the covered person identifiable? | Check the dated enrollment and patient registry | Obtain corrected member evidence |
+| submission/provider | Benefits | Human | billing provider, service dates | Is the billing entity identifiable? | Compare the provider with the roster | Obtain a dated provider record |
+| submission/coordination | Benefits | Human | payer sequence, prior adjudication | Which payer is responsible? | Hold for coordination of benefits review | Request primary payer disposition |
+| submission/prior | Claims Review | Human | claim frequency, original reference | Is there exactly one usable original reference? | Confirm the original reference before linking | Request a corrected reference |
+| submission/replace | Claims Review | Human | original claim, replacement lines, payment history | Which prior claim and lines would change? | Verify the scoped original and send settled items to Finance | Hold until the original and settlement history are verified |
+| submission/void | Finance | Human | original claim, bank history, remittance history | What has already been released? | Review reversal exposure before any cancellation | Request the linked original and settlement record |
+| submission/interim | Claims Review | Human | statement interval, prior interim bills | Which stay and billing period apply? | Check continuity and overlapping charges | Obtain the missing stay history |
+| submission/late | Claims Review | Human | original bill, additional charges | Are these additional charges already included? | Compare the original bill and prior payments | Request the original statement |
+| submission/nonpayment | Claims Review | Human | bill frequency, governing policy | Is this an informational bill? | Verify the reporting requirement and keep payment blocked | Request written nonpayment instructions |
+| submission/dependent | Benefits | Human | subscriber, dependent, service dates | Is the dependent covered separately? | Match the dependent against dated eligibility | Request dependent enrollment |
+| submission/inpatient | Claims Review | Human | admission, statement interval, revenue lines | Do the charges belong to this stay? | Check stay dates and applicable facility contract | Request the missing stay evidence |
+| submission/outpatient | Claims Review | Human | facility, revenue lines, service dates | Which facility schedule applies? | Verify the outpatient encounter and contract | Request the dated facility agreement |
+| submission/professional | Claims Review | Human | billing provider, service location, service dates | Which professional schedule applies? | Verify provider eligibility and contracted schedule | Obtain current provider and schedule evidence |
+| submission/modifier | Pricing | Human | procedure modifiers, dated fee schedule | Does the schedule authorize this combination? | Verify the exact modifier combination | Request written modifier terms |
+| submission/units | Pricing | Human | service units, unit rules | How many units are allowed? | Verify the unit basis before pricing | Obtain unit limits and rounding terms |
+| submission/telehealth | Pricing | Human | place of service, contract location terms | Does the contract cover this remote setting? | Check the remote service rate | Request the effective location terms |
+| submission/span | Pricing | Human | date range, effective rates | Does a rate change within the interval? | Check every effective interval before pricing | Request dated service detail |
+| submission/zero | Claims Review | Human | submitted charge, source claim | Was a zero charge submitted intentionally? | Confirm submission intent before pricing | Request billing clarification |
 | plan/propose, rule/DRAFT | Benefits | Compare | written provision, enrolled plan, service date | Does the written section govern this service and interval? | Preview cited fields and choose claim-only or shared scope | Obtain section, version and effective dates |
 | plan/link | Benefits | Check | pending request, verified provision | Is this the identical pending change? | Review the linked revision without duplicating it | Verify open changes and plan scope |
 | plan/publish | Admin | Human | exact revision, impact report, independent reviewer | Is independent approval authorized for this revision? | Inspect impact and record the authorized decision | Obtain independent approval for the current revision |

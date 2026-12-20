@@ -2,7 +2,7 @@
 
 [Build order and Jira coverage](BUILD_GOAL.md) · PM3 and PM4 comparison checks await review. Production publication stays disabled.
 
-**RP-1790 Shared manual and assisted claim review · awaiting_review** · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
+**RP-1724 / RP-1790 837 submission routing · awaiting_review** · [837 coverage](SUBMISSION_COVERAGE.md) · [Scenario instructions](GUIDED_ASSISTANCE.md) · [Review queue](http://127.0.0.1:4311/) · [Local claims](http://127.0.0.1:4311/runs) · [File intake](http://127.0.0.1:4311/operations/intake) · [Demo](http://127.0.0.1:4311/demo) · [Workflow and limits](REVIEW_PREVIEW.md)
 
 Updated: December 20, 2026 (America/Denver). The dedicated rez-claims-demo prefix passed integrated four- and 14-case exercises. Partner locations remain unconfirmed. Local intake is ready for review. Work packages accepted: **0/24**; A1’s three implementation subtasks are complete.
 
@@ -10,18 +10,22 @@ Synthetic test exchange access is verified. FinThrive claim-folder access remain
 
 | Field | Current value |
 | --- | --- |
-| Previous item | RP-1790 Scenario instructions and synthetic replay |
-| Current item | RP-1790 Shared manual and assisted claim review |
+| Previous item | RP-1790 Shared review tasks and written policy gaps |
+| Current item | RP-1724 / RP-1790 837 submission routing |
 | Current status | `awaiting_review` |
 | Owner / contributor | Claims engineering |
-| Branch / base | work/rp-1790-guided-instructions / 8c4a5ca |
-| Scope / paths | RP-1790 · Shared evidence selection, manual comparison fallback and signed policy absence. |
-| Next concrete step | Verify task continuity across assistance modes and the signed no-rule handoff |
-| Next item in phase | RP-1790 bind assisted actions to signed reviews before connecting the comparison adapter |
+| Branch / base | work/rp-1790-837-orchestration / 444f8d6 |
+| Scope / paths | RP-1724 / RP-1790 · Test archive planning and generated 837 scenarios. |
+| Next concrete step | Review 837 task selection across professional and institutional files |
+| Next item in phase | RP-1790 bind tasks to verified claim revisions and signed outcomes |
 | Next queued package | RP-1738 dated replies, reassessment and reporting for mixed-file requests |
 | Blockers | See [external inputs](#external-inputs). Q1 and Q3 resolved locally. Q2 and Q4 remain open. |
-| Verification | 325 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 14 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
+| Verification | 371 local checks passed including the [guided suite](GUIDED_ASSISTANCE.md#run-the-scenarios). All 15 diagrams rendered at 320, 768 and 1440 pixels. Manual role, roster, specialist return and plan response drills passed. Both internal roles preserved response entry across mode changes and the audit export retained the written source and date. |
 | Risks / limits | Generated fixtures only. No partner X12, authenticated production users or real funds. |
+
+## December 20 · RP-1724 and RP-1790 · 837 intake planning
+
+[Replay](SUBMISSION_COVERAGE.md) generated 39 test files with 41 claims. The worker can plan read-only tasks from a verified test archive. The 26 new checks cover intake, claim type and line issues. Duplicate receipts produce no additional work. Archive replacement, restore, mobile control review and role-restricted workflow diagrams passed. The worker entry point is separate from live polling. Persisting the tasks and linking signed decisions remain open.
 
 ## December 20 · RP-1790 · Shared decision tasks
 
@@ -72,6 +76,8 @@ Receipt and analyzer frames stayed fixed across segment selections. Close stayed
 [RP-1718 · Rezilient Claims Platform](https://rezilient.atlassian.net/browse/RP-1718) covers the eight phase tasks and 35 subtasks. Phase links · [A](https://rezilient.atlassian.net/browse/RP-1719) · [B](https://rezilient.atlassian.net/browse/RP-1722) · [C](https://rezilient.atlassian.net/browse/RP-1729) · [D](https://rezilient.atlassian.net/browse/RP-1734) · [E](https://rezilient.atlassian.net/browse/RP-1741) · [F](https://rezilient.atlassian.net/browse/RP-1745) · [G](https://rezilient.atlassian.net/browse/RP-1749) · [H](https://rezilient.atlassian.net/browse/RP-1753). The build checklist and release approvals remain separate from Jira assignment.
 
 ### Publication checkpoints
+
+- December 20 · Integration timeline version 126 includes `8c4a5ca`. PR #45 merged into main at `41d5c8f`. [PR #46](https://github.com/Rezilient-Health/rez-claims/pull/46) contains `444f8d6`. The shared review and 837 routing updates are pending the daily publication review.
 
 - [Integration timeline](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) · version 124 verified under [Rezilient Claims](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) on December 20, 2026. Daily history spans 516 commits through `c61f798` across the CI and feature branches. Check the latest published child before appending new commits. Local commits and synthetic checks only.
 - December 19 · PR #21 merged as `be38a9b`. [PR #22](https://github.com/Rezilient-Health/rez-claims/pull/22) merged as `c3a80ed`. PRs #23–26 merged to main. PRs #27–32 merged to intermediate branches. [PR #33](https://github.com/Rezilient-Health/rez-claims/pull/33) passed validation at `b89e51b` and merged to main as `08fcca4`. December 19 · [11 comments](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251363329) through `b89e51b` verified against approved text and author. [Phase map](https://rezilient.atlassian.net/wiki/spaces/Integratio/pages/251428865) includes RP-1787 through RP-1790. Updates to RP-1788, RP-1789, RP-1790 and RP-1738 after this cutoff await daily review.
